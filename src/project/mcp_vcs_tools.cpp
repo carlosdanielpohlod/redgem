@@ -65,8 +65,10 @@ Json vcs_commit_tool(const Options& options, const Json& args) {
   const std::string problem = unusable(options);
   if (!problem.empty()) return tool_result(problem, true);
   const std::unique_ptr<vcs::GitRunner> git = vcs::system_git(options.game);
+  const bool only_push = vcs::waits_to_push(*git, vcs::read_status(*git));
   const vcs::ActionResult saved = vcs::save_version(*git, options.game, args.at("message").get<std::string>());
   if (!saved.ok()) return tool_result(saved.error, true);
+  if (only_push) return tool_result("nothing changed: pushed the versions saved before\n");
   const std::vector<vcs::Version> last = vcs::read_history(*git, 1);
   const std::string pushed = vcs::has_remote(*git) ? " and pushed" : "";
   return tool_result("saved" + pushed + ": " + (last.empty() ? std::string("\n") : version_line(last.front())));

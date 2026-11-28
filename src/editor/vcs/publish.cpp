@@ -15,13 +15,23 @@ constexpr const char* kSystemHelper = "osxkeychain";
 #else
 constexpr const char* kSystemHelper = "store";
 #endif
+constexpr const char* kGitHubUrl = "https://github.com";
 constexpr const char* kNoReplyHost = "@users.noreply.github.com";
 
 ActionResult failed(const GitResult& result, const char* otherwise) {
   return {result.errors.empty() ? std::string(tr(otherwise)) : result.errors};
 }
 
-bool has_credential_helper(GitRunner& git) { return git.run({"config", "--get", "credential.helper"}).ok(); }
+// (Helpers set for github.com alone count, as `gh auth setup-git` sets one.)
+bool has_credential_helper(GitRunner& git) {
+  return git.run({"config", "--get-urlmatch", "credential.helper", kGitHubUrl}).ok();
+}
+
+// Why no token came: without an OAuth app, the gh CLI's login is the only way in.
+std::string sign_in_problem() {
+  const std::string client_id = kGitHubOAuthClientId;
+  return tr(client_id.empty() ? "editor.vcs.sign_in_needs_gh" : "editor.vcs.sign_in_failed");
+}
 
 // Keeps the sign-in where git keeps sign-ins: what is written goes to the helper alone.
 ActionResult keep_credentials(GitRunner& git, const GitHubUser& user, const std::string& token) {
@@ -44,13 +54,24 @@ ActionResult add_remote(GitRunner& git, const std::string& url) {
   return added.ok() ? ActionResult{} : failed(added, "editor.vcs.git_failed");
 }
 
-// The repository made on GitHub, its remote set and the sign-in kept.
+// The repository made on GitHub; the account's own of that name when an earlier Publish made it
+// and failed after (its versions then decide: a push never overwrites them).
+NewRepository repository_for(WebClient& web, const std::string& token, const GitHubUser& user,
+                             const PublishRequest& request) {
+  NewRepository made = create_repository(web, token, request.name, request.is_private);
+  if (!made.name_taken) return made;
+  NewRepository found = existing_repository(web, token, user.login, request.name);
+  return found.error.empty() ? found : made;
+}
+
+// The repository made on GitHub, the sign-in kept and the remote set (last: with the remote set, a
+// Publish is over, and the next one only pushes).
 ActionResult connect(GitRunner& git, WebClient& web, const PublishRequest& request, const PublishHooks& hooks,
                      const std::string& token) {
   const std::optional<GitHubUser> user = signed_in_user(web, token);
-  if (!user) return {tr("editor.vcs.sign_in_failed")};
+  if (!user) return {sign_in_problem()};
   hooks.say("editor.vcs.step_create");
-  const NewRepository made = create_repository(web, token, request.name, request.is_private);
+  const NewRepository made = repository_for(web, token, *user, request);
   if (!made.error.empty()) return {made.error};
   ActionResult kept = keep_credentials(git, *user, token);
   if (!kept.ok()) return kept;
@@ -70,7 +91,7 @@ ActionResult publish(GitRunner& git, WebClient& web, const std::filesystem::path
   if (!has_remote(git)) {
     hooks.say("editor.vcs.step_sign_in");
     const std::string token = hooks.sign_in();
-    if (token.empty()) return {tr("editor.vcs.sign_in_failed")};
+    if (token.empty()) return {sign_in_problem()};
     const ActionResult connected = connect(git, web, request, hooks, token);
     if (!connected.ok()) return connected;
   }

@@ -281,6 +281,49 @@ TEST_CASE("a version GitHub refused for being behind goes once the changes are i
   CHECK(vcs::read_status(mine.git).ahead == 0);
 }
 
+TEST_CASE("a conflict on a file one side deleted keeps it deleted, or brings it back") {
+  if (!git_installed()) return;
+  without_user_settings();
+  for (const vcs::Side side : {vcs::Side::Mine, vcs::Side::Theirs}) {
+    Game mine("vcs-deleted-mine");
+    redgem::test::TempDir remote = bare_remote();
+    REQUIRE(vcs::set_up(mine.git, mine.dir).ok());
+    REQUIRE(git_in(mine.dir, {"remote", "add", "origin", remote.path().generic_string()}).ok());
+    REQUIRE(vcs::push(mine.git).ok());
+    redgem::test::TempDir theirs_dir = redgem::test::unique_temp_dir("vcs-deleted-theirs");
+    REQUIRE(git_in(theirs_dir.path(), {"clone", "--quiet", remote.path().generic_string(), "."}).ok());
+    LfsFreeGit theirs(theirs_dir.path());
+    write(theirs_dir / "scenes" / "scene.glb", std::string("glTF\0theirs", 11));
+    REQUIRE(vcs::save_version(theirs, theirs_dir, "Their scene").ok());
+
+    fs::remove(mine.dir / "scenes" / "scene.glb");
+    CHECK_FALSE(vcs::save_version(mine.git, mine.dir, "Drop the scene").ok());
+    CHECK_FALSE(vcs::get_changes(mine.git).ok());
+    REQUIRE(vcs::read_status(mine.git).has_conflicts());
+    REQUIRE(vcs::keep_side(mine.git, "scenes/scene.glb", side).ok());
+    CHECK(fs::exists(mine.dir / "scenes" / "scene.glb") == (side == vcs::Side::Theirs));
+    REQUIRE(vcs::save_version(mine.git, mine.dir, "Settle the scene").ok());
+  }
+}
+
+TEST_CASE("a first push that failed goes with the next save, even with nothing changed") {
+  if (!git_installed()) return;
+  without_user_settings();
+  Game game("vcs-first-push");
+  redgem::test::TempDir later = redgem::test::unique_temp_dir("vcs-later-remote");
+  const fs::path remote = later / "remote.git";  // not there yet: the first push fails
+  REQUIRE(vcs::set_up(game.git, game.dir).ok());
+  REQUIRE(git_in(game.dir, {"remote", "add", "origin", remote.generic_string()}).ok());
+  CHECK_FALSE(vcs::push(game.git).ok());
+  CHECK(vcs::waits_to_push(game.git, vcs::read_status(game.git)));
+
+  fs::create_directories(remote);
+  REQUIRE(git_in(remote, {"init", "--bare", "--quiet"}).ok());
+  REQUIRE(vcs::save_version(game.git, game.dir, "").ok());
+  CHECK(git_in(remote, {"log", "--oneline"}).output.find("First version") != std::string::npos);
+  CHECK_FALSE(vcs::waits_to_push(game.git, vcs::read_status(game.git)));
+}
+
 TEST_CASE("an action runs on the job's thread, and its outcome brings the repository's view") {
   if (!git_installed()) return;
   without_user_settings();

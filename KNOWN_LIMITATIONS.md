@@ -268,7 +268,11 @@ the same pull request.
   It publishes to GitHub only, and has no branches or experiments yet. Its sign-in uses GitHub's
   device flow only once the engine has a registered OAuth app; until then it signs in with the
   GitHub CLI's login (`gh auth login`). A push or a pull cannot be stopped from the panel while it
-  runs, only the wait for the sign-in can.
+  runs, only the wait for the sign-in can (a stalled one gives up after a minute). On Linux, when
+  no credential helper is set up, the sign-in is kept in `~/.git-credentials` as plain text. A game
+  folder inside another Git repository gets a repository of its own. The panel and the
+  `vcs_commit` MCP tool do not wait for each other: git refuses one of the two when both run at
+  once.
 - Undo keeps at most 200 steps and 256 MB, and lets go of the vertices, pictures and file data of
   what no step can bring back. What an imported model put on the graphics card, its skeletons and
   animations, and a few hundred bytes of description per object still stay until the editor is

@@ -222,6 +222,7 @@ void ChangesPanel::draw_conflict(const std::string& file) {
 
 void ChangesPanel::draw_save() {
   ImGui::Separator();
+  if (view_.unpushed && ImGui::Button(icon_label(ICON_FA_CLOUD_ARROW_UP, "editor.vcs.send"))) save_version("");
   const ImVec2 size(-1.0f, ImGui::GetTextLineHeightWithSpacing() * kMessageLines);
   ImGui::InputTextMultiline("##vcs_message", &message_, size);
   ImGui::BeginDisabled(message_.empty());

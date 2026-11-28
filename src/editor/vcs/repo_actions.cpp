@@ -23,6 +23,8 @@ constexpr const char* kFallbackName = "Game maker";
 constexpr const char* kLocalEmailHost = "@localhost";
 constexpr const char* kSpaces = " \t\r\n";
 constexpr const char* kRejected = "[rejected]";
+constexpr const char* kMineStage = " 2\t";  // in `git ls-files --unmerged`: "<mode> <hash> <stage>\t<file>"
+constexpr const char* kTheirsStage = " 3\t";
 
 std::string trimmed(const std::string& text) {
   const std::size_t start = text.find_first_not_of(kSpaces);
@@ -74,12 +76,17 @@ std::string user_name() {
 
 // A version needs an author: the one git is set up with, else the computer's user, in this
 // repository alone (publishing names the GitHub account instead).
+// Sets `key` in this repository when git finds it nowhere.
+ActionResult set_if_missing(GitRunner& git, const char* key, const std::string& value) {
+  if (git.run({"config", key}).ok()) return {};
+  return result_of(git.run({"config", key, value}));
+}
+
 ActionResult ensure_identity(GitRunner& git) {
-  if (git.run({"config", "user.name"}).ok()) return {};
   const std::string name = user_name();
-  const GitResult named = git.run({"config", "user.name", name});
-  if (!named.ok()) return failure_of(named);
-  return result_of(git.run({"config", "user.email", name + kLocalEmailHost}));
+  ActionResult named = set_if_missing(git, "user.name", name);
+  if (!named.ok()) return named;
+  return set_if_missing(git, "user.email", name + kLocalEmailHost);
 }
 
 bool has_versions(GitRunner& git) { return git.run({"rev-parse", "--verify", "--quiet", "HEAD"}).ok(); }
@@ -93,9 +100,16 @@ ActionResult save_everything(GitRunner& git, const std::string& message) {
 
 bool merging(GitRunner& git) { return git.run({"rev-parse", "--verify", "--quiet", "MERGE_HEAD"}).ok(); }
 
+// Whether there is something to push: versions the upstream lacks, or no upstream yet (a first
+// push that failed).
+bool has_unpushed(GitRunner& git, const RepoStatus& status) {
+  if (!status.upstream.empty()) return status.ahead > 0;
+  return has_remote(git) && has_versions(git);
+}
+
 // Nothing changed, and versions wait to be pushed (one GitHub refused, or a merge of Get changes).
 bool only_unpushed(GitRunner& git, const RepoStatus& status) {
-  return status.clean() && status.ahead > 0 && !merging(git);
+  return status.clean() && !merging(git) && has_unpushed(git, status);
 }
 
 // Why nothing can be saved now; empty when it can.
@@ -117,6 +131,13 @@ ActionResult first_version(GitRunner& git) {
   ActionResult identity = ensure_identity(git);
   if (!identity.ok() || has_versions(git)) return identity;
   return save_everything(git, tr("editor.vcs.first_version"));
+}
+
+// Whether `side` of a conflict still has `file` (the other side may have deleted it): git lists
+// each side's copy as a stage of the file, 2 for mine and 3 for theirs.
+bool side_has_copy(GitRunner& git, const std::string& file, Side side) {
+  const std::string stage = side == Side::Mine ? kMineStage : kTheirsStage;
+  return git.run({"ls-files", "--unmerged", "--", file}).output.find(stage) != std::string::npos;
 }
 
 bool is_kept(const ChangedFile& file) { return file.change != FileChange::Deleted; }
@@ -191,7 +212,10 @@ ActionResult restore_file(GitRunner& git, const std::string& id, const std::stri
   return result_of(git.run({"checkout", id, "--", file}));
 }
 
+bool waits_to_push(GitRunner& git, const RepoStatus& status) { return only_unpushed(git, status); }
+
 ActionResult keep_side(GitRunner& git, const std::string& file, Side side) {
+  if (!side_has_copy(git, file, side)) return result_of(git.run({"rm", "--quiet", "--", file}));  // it deleted it
   const char* which = side == Side::Mine ? "--ours" : "--theirs";
   const GitResult taken = git.run({"checkout", which, "--", file});
   if (!taken.ok()) return failure_of(taken);

@@ -34,6 +34,7 @@ RepoView read_view(GitRunner& git, const std::filesystem::path& folder, const st
   view.remote = has_remote(git);
   view.status = read_status(git);
   view.history = read_history(git, kHistoryLength, history_file);
+  view.unpushed = waits_to_push(git, view.status);
   return view;
 }
 

@@ -26,6 +26,7 @@ namespace redgem::vcs {
 struct RepoView {
   bool repository = false;  // the folder is a repository
   bool remote = false;      // it has a remote to push to
+  bool unpushed = false;    // nothing changed, and versions wait to be pushed (waits_to_push)
   RepoStatus status;
   std::vector<Version> history;
 };

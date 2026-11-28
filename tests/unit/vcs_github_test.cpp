@@ -125,6 +125,15 @@ TEST_CASE("a new repository on GitHub, or why it could not be made") {
   CHECK(vcs::create_repository(offline, "t", "game", false).error == "could not connect");
 }
 
+TEST_CASE("the account's repository of a name, when an earlier Publish made it") {
+  ScriptedWeb web({{200, R"({"clone_url":"https://github.com/ana/game.git"})"}, {404, R"({"message":"Not Found"})"}});
+  CHECK(vcs::existing_repository(web, "t", "ana", "game").clone_url == "https://github.com/ana/game.git");
+  CHECK(web.posted[0] == std::string(vcs::kApiUrl) + "/repos/ana/game");
+  CHECK_FALSE(vcs::existing_repository(web, "t", "ana", "game").error.empty());
+  ScriptedWeb taken({{422, "{}"}});
+  CHECK(vcs::create_repository(taken, "t", "game", true).name_taken);
+}
+
 TEST_CASE("the signed-in account's name and number") {
   ScriptedWeb web({{200, R"({"login":"ana","id":42})"}, {401, R"({"message":"Bad credentials"})"}});
   const auto user = vcs::signed_in_user(web, "t");

@@ -24,6 +24,12 @@ constexpr const char* kOff = "0";
 // git's messages in English, whatever the system's language, so that they read the same.
 constexpr const char* kLanguageVariable = "LC_ALL";
 constexpr const char* kPlainLanguage = "C";
+// A transfer slower than 1 KB a second for a minute is given up: a stalled push or pull ends
+// with an error instead of keeping the panel (and an editor that closes) waiting.
+constexpr const char* kLowSpeedLimitVariable = "GIT_HTTP_LOW_SPEED_LIMIT";
+constexpr const char* kLowSpeedBytes = "1000";
+constexpr const char* kLowSpeedTimeVariable = "GIT_HTTP_LOW_SPEED_TIME";
+constexpr const char* kLowSpeedSeconds = "60";
 
 using Reader = std::size_t (agent::ChildProcess::*)(char*, std::size_t);
 
@@ -42,7 +48,11 @@ std::string path_with_lfs() {
 }
 
 std::vector<agent::EnvironmentVariable> environment() {
-  return {{kNoPromptVariable, kOff}, {kLanguageVariable, kPlainLanguage}, {kPathVariable, path_with_lfs()}};
+  return {{kNoPromptVariable, kOff},
+          {kLanguageVariable, kPlainLanguage},
+          {kPathVariable, path_with_lfs()},
+          {kLowSpeedLimitVariable, kLowSpeedBytes},
+          {kLowSpeedTimeVariable, kLowSpeedSeconds}};
 }
 
 GitResult ended(agent::ChildProcess& child, const std::string& input) {

@@ -48,6 +48,9 @@ std::vector<std::string> too_large_files(GitRunner& git, const std::filesystem::
 // with nothing saved, when the message is empty, nothing changed, a conflict is open or a file is
 // too large (too_large_files). With nothing changed and versions not pushed yet, it pushes them.
 ActionResult save_version(GitRunner& git, const std::filesystem::path& folder, const std::string& message);
+// Whether nothing changed and versions wait to be pushed (a push GitHub refused, a merge Get changes
+// made, a first push that failed): save_version then pushes them alone.
+bool waits_to_push(GitRunner& git, const RepoStatus& status);
 // Pulls the remote's versions in. A binary both sides changed is left as a conflict, unmerged.
 ActionResult get_changes(GitRunner& git);
 // Puts `file` back as it was in version `id` (a change to save like any other).
@@ -55,7 +58,8 @@ ActionResult restore_file(GitRunner& git, const std::string& id, const std::stri
 
 // Which side a conflict keeps.
 enum class Side { Mine, Theirs };
-// Ends the conflict on `file` with its whole copy from one side.
+// Ends the conflict on `file` with its whole copy from one side (or without the file, when that
+// side deleted it).
 ActionResult keep_side(GitRunner& git, const std::string& file, Side side);
 
 // Pushes the current branch to the remote, setting it as the upstream; LFS files go with it.

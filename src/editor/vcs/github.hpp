@@ -93,8 +93,12 @@ struct NewRepository {
   std::string clone_url;  // https
   std::string web_url;
   std::string error;
+  bool name_taken = false;  // the account has a repository of that name already
 };
 NewRepository create_repository(WebClient& web, const std::string& token, const std::string& name, bool is_private);
+// The account's repository of that name (one an earlier Publish made, then failed after).
+NewRepository existing_repository(WebClient& web, const std::string& token, const std::string& login,
+                                  const std::string& name);
 
 // A repository name GitHub takes, from a game's folder name: what is not a letter, a digit, '-',
 // '_' or '.' becomes '-' ("My Game!" is "My-Game-").

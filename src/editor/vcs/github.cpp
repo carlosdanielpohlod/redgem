@@ -75,6 +75,13 @@ std::string creation_error(const WebAnswer& answer, const std::string& name) {
   return answer.status == 0 ? answer.body : "GitHub answered " + std::to_string(answer.status);
 }
 
+NewRepository repository_of(const WebAnswer& answer) {
+  const Json json = json_of(answer);
+  NewRepository found{text_at(json, "clone_url"), text_at(json, "html_url"), "", false};
+  if (found.clone_url.empty()) found.error = "GitHub did not say where the repository is";
+  return found;
+}
+
 bool keep_waiting(const TokenAnswer& answer) {
   return answer.state == TokenState::Pending || answer.state == TokenState::SlowDown;
 }
@@ -178,11 +185,15 @@ std::optional<GitHubUser> signed_in_user(WebClient& web, const std::string& toke
 NewRepository create_repository(WebClient& web, const std::string& token, const std::string& name, bool is_private) {
   const Json body{{"name", name}, {"private", is_private}};
   const WebAnswer answer = web.post(std::string(kApiUrl) + "/user/repos", body.dump(), token);
-  if (answer.status != kCreated) return {"", "", creation_error(answer, name)};
-  const Json json = json_of(answer);
-  NewRepository made{text_at(json, "clone_url"), text_at(json, "html_url"), ""};
-  if (made.clone_url.empty()) made.error = "GitHub made the repository but did not say where it is";
-  return made;
+  if (answer.status != kCreated) return {"", "", creation_error(answer, name), answer.status == kNameTaken};
+  return repository_of(answer);
+}
+
+NewRepository existing_repository(WebClient& web, const std::string& token, const std::string& login,
+                                  const std::string& name) {
+  const WebAnswer answer = web.get(std::string(kApiUrl) + "/repos/" + login + "/" + name, token);
+  if (answer.status != kOk) return {"", "", creation_error(answer, name), false};
+  return repository_of(answer);
 }
 
 std::string repository_name(const std::string& folder_name) {

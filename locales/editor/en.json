@@ -535,5 +535,7 @@
   "editor.vcs.history": "History",
   "editor.vcs.all_files": "All files",
   "editor.vcs.restore": "Restore this file to this version",
+  "editor.vcs.sign_in_needs_gh": "Not signed in to GitHub. For now the editor signs in through the GitHub CLI: install it (https://cli.github.com) and run gh auth login once in a terminal, then press Publish again.",
+  "editor.vcs.send": "Send saved versions to GitHub",
   "editor.vcs.push_behind": "The version is saved on this computer, but GitHub has newer versions. Press Get changes, then Save version again to send yours."
 }
