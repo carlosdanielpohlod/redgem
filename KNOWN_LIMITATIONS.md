@@ -36,6 +36,11 @@ the same pull request.
 
 ## Rendering and animation
 
+- Graphics memory is told only by NVIDIA's drivers (used and total) and AMD's (what is free); Intel's,
+  Apple's and Android's drivers tell nothing. Running out of it is noticed only when the driver
+  reports GL_OUT_OF_MEMORY: some drivers move textures to the computer's memory instead, and get
+  slow without an error. Textures are kept uncompressed unless imported as KTX2, so a scene of many
+  4K textures can fill a 6 GB card.
 - Only dynamic bodies, characters and vehicles (and what hangs from them) are drawn between their
   last two steps. A kinematic body a script moves in `fixed_update` is drawn in steps, so a body
   riding a moving kinematic platform shifts against it by up to a step at high frame rates. An
@@ -46,6 +51,8 @@ the same pull request.
   (`Animation`) fire no events and move nothing, and a graph received from another machine fires
   no events there. In a blend only the clip with the most weight fires events; a clip a
   character fades from is silent. At most eight laps of a clip fire per frame.
+- The editor's pose preview lists the clips the scene holds, those of its prefabs included. It
+  poses one object at a time with one clip: no blends, animation graphs, head aim or root motion.
 - Authored markers are read from one string custom property of the action (`redgem_events`):
   Blender's timeline and pose markers are not exported by its glTF exporter.
 - Root motion takes the horizontal travel and the yaw of each clip's highest moving node; its
