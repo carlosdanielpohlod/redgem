@@ -41,7 +41,7 @@ std::string environment_header(const SceneDocument& document, int index) {
 std::string settings_lines(const SceneDocument& document, int index) {
   const PropertyMap none;
   const PropertyMap& own = index == kNoIndex ? none : document.node(index).props;
-  const PropertyMap defaults = environment_props(default_environment());
+  const PropertyMap defaults = environment_props(environment_from_props({}));
   std::string text;
   for (const EnvironmentSetting& setting : environment_settings()) text += setting_line(setting, own, defaults);
   return text;

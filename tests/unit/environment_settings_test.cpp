@@ -55,7 +55,7 @@ void check_same(const PropertyMap& a, const PropertyMap& b) {
 }  // namespace
 
 TEST_CASE("every environment setting is one the environment is written back as, and no other") {
-  const PropertyMap written = environment_props(default_environment());
+  const PropertyMap written = environment_props(environment_from_props({}));
   CHECK(written.size() == environment_settings().size());
   for (const EnvironmentSetting& setting : environment_settings())
     CHECK_MESSAGE(written.count(setting.key) == 1, setting.key);
@@ -63,7 +63,7 @@ TEST_CASE("every environment setting is one the environment is written back as, 
 }
 
 TEST_CASE("an environment written as properties reads back as the same environment") {
-  const PropertyMap defaults = environment_props(default_environment());
+  const PropertyMap defaults = environment_props(environment_from_props({}));
   check_same(environment_props(environment_from_props(defaults)), defaults);
   const PropertyMap evening = environment_props(environment_from_props(foggy_evening()));
   check_same(environment_props(environment_from_props(evening)), evening);

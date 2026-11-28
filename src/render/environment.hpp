@@ -77,8 +77,8 @@ Environment default_environment();
 Environment environment_from_props(const PropertyMap& props);
 
 // Every setting of the list above as the properties that read back as `env`, colors as "#rrggbb"
-// (the nearest such), angles in degrees: default_environment()'s are what a scene that says nothing
-// of a setting gets.
+// (the nearest such), angles in degrees. Those of environment_from_props({}) are what a scene that
+// says nothing of a setting gets.
 PropertyMap environment_props(const Environment& env);
 
 // The sky picture and quality settings of `env` as those properties.
