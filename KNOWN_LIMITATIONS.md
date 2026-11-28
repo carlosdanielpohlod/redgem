@@ -36,6 +36,11 @@ the same pull request.
 
 ## Rendering and animation
 
+- Graphics memory is told only by NVIDIA's drivers (used and total) and AMD's (what is free); Intel's,
+  Apple's and Android's drivers tell nothing. Running out of it is noticed only when the driver
+  reports GL_OUT_OF_MEMORY: some drivers move textures to the computer's memory instead, and get
+  slow without an error. Textures are kept uncompressed unless imported as KTX2, so a scene of many
+  4K textures can fill a 6 GB card.
 - Only dynamic bodies, characters and vehicles (and what hangs from them) are drawn between their
   last two steps. A kinematic body a script moves in `fixed_update` is drawn in steps, so a body
   riding a moving kinematic platform shifts against it by up to a step at high frame rates. An
@@ -46,6 +51,8 @@ the same pull request.
   (`Animation`) fire no events and move nothing, and a graph received from another machine fires
   no events there. In a blend only the clip with the most weight fires events; a clip a
   character fades from is silent. At most eight laps of a clip fire per frame.
+- The editor's pose preview lists the clips the scene holds, those of its prefabs included. It
+  poses one object at a time with one clip: no blends, animation graphs, head aim or root motion.
 - Authored markers are read from one string custom property of the action (`redgem_events`):
   Blender's timeline and pose markers are not exported by its glTF exporter.
 - Root motion takes the horizontal travel and the yaw of each clip's highest moving node; its
@@ -339,7 +346,6 @@ menu whose look each game sets:
 - A fixed step and server tick a game picks (64 or 128 Hz), and a send rate of its own.
 - Moving bodies and characters drawn between physics steps, so the camera is smooth above 60 fps.
 - Shots checked by the host against where the shooter saw the others (lag compensation).
-- Rooms of more than 16 machines.
 - Inputs sent as numbered commands, character movement decided by the host, and prediction with
   correction on the player's own machine.
 - An unreliable, sequenced channel for inputs and positions beside the reliable one.
@@ -394,8 +400,10 @@ promise of how it will be closed.
   `images/` afterwards does not change the scene (pick it again). The Inspector does not set a
   texture's sampler or UV set.
 - [Prefab file](docs/prefabs.md) instance overrides are listed, reverted, applied and unpacked
-  from the command line; the editor Inspector does not show them yet. Applying cannot be undone in
-  the prefab file (only in the scene). Overrides do not reach materials (shared by every
+  from the command line and the Inspector's Prefab card. The card lists fields as text, names a part by its path
+  of identities (not its name), and has no per-part "revert part" button (revert each field, or
+  all). Applying cannot be undone in the
+  prefab file (only in the scene). Overrides do not reach materials (shared by every
   instance; use `tint`). Scripted prefab imports are synchronous and support rigid hierarchies
   only, and a running scene does not see a changed prefab file until reloaded. Export needs
   complete skeletons and descendant-only animation; it does not replace the original selection
@@ -747,8 +755,9 @@ promise of how it will be closed.
   travel, and the players load the whole level. A game's own messages (`Network.emit`) are not
   held across a change: one sent as it starts reaches handlers of whichever level the receiver has
   by then.
-- A room holds at most 16 machines (a dedicated server's `--max-players` stops at 15), set by
-  the wire format, not by a game.
+- A room holds at most 64 machines (a game's `network.max_players` and a dedicated server's
+  `--max-players` stop at 63). Every pose still goes to every other machine: there is no
+  interest management, so traffic grows with the square of the room.
 - A dedicated server's status (`--status-port`) is one JSON document of the moment: no history,
   no Prometheus-style metrics, and no IPv6 address to bind it to.
 

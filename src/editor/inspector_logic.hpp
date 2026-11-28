@@ -34,6 +34,9 @@ bool has_mass(const BodyConfig& body);
 bool is_custom(const std::string& key);
 // A name the object can take as a new property: not empty, not taken, not one with a widget of its own.
 bool can_add_property(const PropertyMap& props, const std::string& key);
+// One row of the Prefab card: the part (the placement's own name for its root), the field and its
+// value, as in "Door  position = 0,1,0".
+std::string override_row(const std::string& part, const std::string& field, const std::string& value);
 // Whether an object shows the Vehicle wheel card: it is a wheel, or a child of a vehicle.
 bool wheel_card_shown(const std::optional<std::string>& parent_body, bool is_wheel);
 

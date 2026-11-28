@@ -3,6 +3,7 @@
 #include "app/engine.hpp"
 
 #include <algorithm>
+#include <string>
 
 #include "app/scene_bodies.hpp"
 #include "app/debug_labels.hpp"
@@ -22,7 +23,7 @@ void Engine::frame(float frame_seconds) {
   poll_network();
   answer_requests();
   follow_presenter();
-  advance_or_loading(frame_seconds);
+  advance_and_send(frame_seconds);
   // Audio can query static bodies. Do this before the next physics step runs in parallel.
   audio().update(frame_seconds);
   begin_prepared_step();
@@ -31,6 +32,12 @@ void Engine::frame(float frame_seconds) {
   keep_bindings();
   switch_scene_if_asked();
   profiler_.finish_frame();
+}
+
+// The frame's game (or loading), then what its scripts said goes out together: a write a machine.
+void Engine::advance_and_send(float frame_seconds) {
+  advance_or_loading(frame_seconds);
+  network_.flush();
 }
 
 void Engine::prepare_frame() {
@@ -248,7 +255,8 @@ void Engine::present() {
   // them before any script runs again.
   render_poses_.place(scene_, drawn_share());
   append_debug_labels(context_, debug_draw_);
-  append_profile_overlay(context_, {presenter_->gpu_timings(), &scripts_->vm().sampler().profile()});
+  const std::string card_memory = shows_profile_stats(context_) ? presenter_->card_memory() : std::string();
+  append_profile_overlay(context_, {presenter_->gpu_timings(), &scripts_->vm().sampler().profile(), card_memory});
   const TouchLayout* touch = input_source().touch_layout();
   controls_ = touch != nullptr ? control_circles(*touch) : std::vector<ControlCircle>();
   hand_to_presenter();

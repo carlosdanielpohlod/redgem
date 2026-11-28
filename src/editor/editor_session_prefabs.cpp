@@ -116,6 +116,7 @@ ObjectId EditorSession::place_linked(const std::string& file, const Transform& w
   if (!document_.edit_nodes(edit, error)) return kNoObject;
   prefab_preview_.adopt(std::move(ready.preview));
   preview_ = std::move(ready.scene);
+  show_pose();
   select(ready.object);
   return ready.object;
 }
