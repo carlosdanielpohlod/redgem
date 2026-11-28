@@ -20,5 +20,7 @@ std::optional<bool> get_bool(const PropertyMap& props, const std::string& key);
 
 // "#rrggbb" (sRGB, as color pickers show it) -> linear RGB. nullopt when malformed.
 std::optional<Vec3> parse_hex_color(const std::string& text);
+// Linear RGB -> "#rrggbb" (sRGB), each channel held to 0..1: the nearest color parse_hex_color reads.
+std::string hex_color(Vec3 linear);
 
 }  // namespace redgem

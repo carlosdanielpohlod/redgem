@@ -18,6 +18,11 @@ inline constexpr int kMostSamples = 8;   // samples a pixel: what every desktop 
 inline constexpr int kMostCascades = 4;  // pictures of the sun's shadow map (render_math::kMaxShadowCascades)
 // Point and spot lights that cast shadows in one frame (render_math::kMaxLocalShadows).
 inline constexpr int kMostLocalShadows = 4;
+inline constexpr float kDefaultShadowDistance = 150.0f;  // meters the cascades reach, unless the environment says
+inline constexpr float kFarthestShadows = 2000.0f;       // meters
+// Meters: the nearest shadows reach. More than any camera's near plane, so that a cascade has room.
+inline constexpr float kNearestShadows = 1.0f;
+inline constexpr float kWidestSunDegrees = 10.0f;  // shadow_softness: wider makes every shadow a blur
 
 // --- Cameras and lights ----------------------------------------------------------
 inline constexpr float kDefaultCameraDistance = 10.0f;

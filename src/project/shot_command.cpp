@@ -9,9 +9,11 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "app/frame_painter.hpp"
 #include "app/game_settings.hpp"
@@ -35,10 +37,19 @@ namespace {
 constexpr const char* kAtOption = "--at";
 constexpr const char* kSizeOption = "--size";
 constexpr const char* kCameraOption = "--camera";
+constexpr const char* kFromOption = "--from";
+constexpr const char* kLookAtOption = "--look-at";
 // What the command takes after its name.
 ToolGrammar grammar() {
-  return {{kSceneOption, kAtOption, kFramesOption, kSizeOption, kCameraOption}, {command_line::kHelpOption}};
+  return {{kSceneOption, kAtOption, kFramesOption, kSizeOption, kCameraOption, kFromOption, kLookAtOption},
+          {command_line::kHelpOption}};
 }
+constexpr char kSideSeparator = ',';
+constexpr std::size_t kSides = 3;
+constexpr std::size_t kXSide = 0;
+constexpr std::size_t kYSide = 1;
+constexpr std::size_t kZSide = 2;
+constexpr int kLargestDecimals = 0;
 constexpr double kDefaultAt = 1.0;  // seconds: what starts moving at once has moved
 constexpr FrameSize kDefaultSize{512, 288};
 constexpr const char* kPictureExtension = ".png";
@@ -213,6 +224,57 @@ bool read_timing(const ToolLine& line, ShotRequest& request) {
   return true;
 }
 
+// A side of "x,y,z": a number no farther than the tools reach.
+std::optional<float> side_from(const std::string& text) {
+  const auto number = number_from(text);
+  if (!number || std::fabs(*number) > static_cast<double>(config::kLargestCoordinate)) return std::nullopt;
+  return static_cast<float>(*number);
+}
+
+// "x,y,z" as a point; nothing for anything else.
+std::optional<Vec3> point_from(const std::string& text) {
+  std::vector<float> sides;
+  std::istringstream stream(text);
+  for (std::string part; std::getline(stream, part, kSideSeparator);) {
+    const auto side = side_from(part);
+    if (!side) return std::nullopt;
+    sides.push_back(*side);
+  }
+  if (sides.size() != kSides) return std::nullopt;
+  return Vec3{sides[kXSide], sides[kYSide], sides[kZSide]};
+}
+
+// The point an option gives; nothing when it is not given, or is no point.
+std::optional<Vec3> point_option(const ToolLine& line, const char* option) {
+  const auto text = line.value(option);
+  if (!text) return std::nullopt;
+  return point_from(*text);
+}
+
+bool asks_pose(const ToolLine& line) { return line.value(kFromOption) || line.value(kLookAtOption); }
+
+// The pose of two points apart; nothing for a point missing, or two at one place.
+std::optional<CameraPose> pose_between(const std::optional<Vec3>& from, const std::optional<Vec3>& look_at) {
+  if (!from || !look_at) return std::nullopt;
+  if (length(*look_at - *from) <= kEpsilon) return std::nullopt;
+  return CameraPose{*from, *look_at};
+}
+
+// The pose --from and --look-at give, into `request` (none when neither is given). False when they
+// are not two points apart.
+bool read_pose(const ToolLine& line, ShotRequest& request) {
+  if (!asks_pose(line)) return true;
+  request.play.pose = pose_between(point_option(line, kFromOption), point_option(line, kLookAtOption));
+  return request.play.pose.has_value();
+}
+
+// Whether the line asks for a pose and a camera of the scene at once.
+bool names_two_cameras(const ToolLine& line) { return asks_pose(line) && line.value(kCameraOption).has_value(); }
+
+std::string pose_problem() {
+  return tr("project.shot.needs_pose", {{"largest", number_text(config::kLargestCoordinate, kLargestDecimals)}});
+}
+
 // The shot a line asks for; what is wrong with the line otherwise.
 std::variant<ShotRequest, std::string> request_of(const ToolLine& line) {
   ShotRequest request;
@@ -222,6 +284,8 @@ std::variant<ShotRequest, std::string> request_of(const ToolLine& line) {
   request.file = line.words[kPictureWord];
   if (request.file.extension() != kPictureExtension) return tr("project.shot.needs_png");
   if (!read_timing(line, request)) return tr("project.shot.needs_size_and_time");
+  if (names_two_cameras(line)) return tr("project.shot.pose_or_camera");
+  if (!read_pose(line, request)) return pose_problem();
   return request;
 }
 

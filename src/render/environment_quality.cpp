@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 #include "render/environment.hpp"
 #include "render/render_config.hpp"
@@ -14,11 +15,10 @@ constexpr int kFewestSamples = 2;  // fewer is no multisampling at all
 constexpr int kMostSamples = config::kMostSamples;
 constexpr int kDoubling = 2;  // samples come in powers of two
 constexpr int kMostCascades = config::kMostCascades;
-constexpr float kCascadesReach = 150.0f;     // meters, unless the environment says
-constexpr float kFarthestShadows = 2000.0f;  // meters
-// Meters: the nearest shadows reach. More than any camera's near plane, so that a cascade has room.
-constexpr float kNearestShadows = 1.0f;
-constexpr float kWidestSun = 10.0f;  // degrees: wider makes every shadow a blur
+constexpr float kCascadesReach = config::kDefaultShadowDistance;
+constexpr float kFarthestShadows = config::kFarthestShadows;
+constexpr float kNearestShadows = config::kNearestShadows;
+constexpr float kWidestSun = config::kWidestSunDegrees;
 
 float number_or(const PropertyMap& props, const char* key, float fallback) {
   const auto value = get_number(props, key);
@@ -79,6 +79,19 @@ void read_sky_and_quality(const PropertyMap& props, Environment& env) {
   env.local_shadows = local_shadows_of(
       number_or(props, props::environment::kLocalShadows, static_cast<float>(config::kMostLocalShadows)));
   env.temporal_antialias = get_string(props, props::environment::kAntialias) == props::environment::kTemporalAntialias;
+}
+
+void write_sky_and_quality(const Environment& env, PropertyMap& props) {
+  namespace keys = props::environment;
+  props[keys::kSkyImage] = env.sky_image;
+  props[keys::kSkyRotation] = static_cast<double>(radians_to_degrees(env.sky_rotation));
+  props[keys::kSkyIntensity] = static_cast<double>(env.sky_intensity);
+  props[keys::kMsaa] = static_cast<double>(env.msaa);
+  props[keys::kShadowCascades] = static_cast<double>(env.shadow_cascades);
+  props[keys::kShadowDistance] = static_cast<double>(env.shadow_distance);
+  props[keys::kShadowSoftness] = static_cast<double>(radians_to_degrees(env.shadow_softness));
+  props[keys::kLocalShadows] = static_cast<double>(env.local_shadows);
+  props[keys::kAntialias] = std::string(env.temporal_antialias ? keys::kTemporalAntialias : "");
 }
 
 Environment within_quality(Environment env, const QualityCaps& caps, const GpuAbilities& gpu) {

@@ -43,6 +43,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   the reports a built game wrote when it crashed, and symbolizes one, as `redgem symbolize`
   does. The new `game_record` tool plays the saved game into a video next to it, as
   `redgem <game> --record` does.
+- **Agents change a level's look.** MCP's new `environment` tool lists every sky, fog, light and
+  effect setting of a scene with its value or default, and sets them, each checked for its kind
+  and range, as one undo step in the editor. It covers the height fog (`fog_density`,
+  `fog_height`, `fog_falloff`, `fog_sun_scatter`) and `haze`. `game_shot` takes `from` and
+  `look_at` to see a level from any point, as `redgem shot --from x,y,z --look-at x,y,z` does.
 - Voice input in the editor's Agent panel. Click the microphone beside the message box, or hold
   Ctrl+Space, and speak: the text goes into the box at the cursor, unsent, so you can edit it.
   Esc drops a recording. Speech is turned into text on your own computer, offline, with
