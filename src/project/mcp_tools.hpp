@@ -22,6 +22,10 @@ struct Options {
 };
 // Whether calls look for the running editor themselves, falling back to files when there is none.
 inline bool discovers_editor(const Options& options) { return options.editor_connection == kDiscoverEditor; }
+// The game's folder, whole: what the folders made next to it (builds, recordings) are found from.
+inline std::filesystem::path game_folder(const Options& options) {
+  return std::filesystem::weakly_canonical(std::filesystem::absolute(options.game));
+}
 Json catalog(const Options& options);
 Json invoke(const Options& options, const std::string& name, const Json& args);
 void validate_arguments(const Json& schema, const Json& args);

@@ -23,6 +23,7 @@ their own licenses and are not covered here.
 - **Dear ImGui**: The editor's interface. https://github.com/ocornut/imgui
 - **rlImGui**: Dear ImGui on raylib. https://github.com/raylib-extras/rlImGui
 - **meshoptimizer**: Lighter levels of detail of imported meshes, in the editor. https://github.com/zeux/meshoptimizer
+- **whisper.cpp**: Speech to text for the editor's voice input, with ggml (in the editor only, not in games). https://github.com/ggml-org/whisper.cpp
 - **ImGuizmo**: The editor's move, rotate and scale gizmos. https://github.com/CedricGuillemet/ImGuizmo
 - **Font Awesome Free**: The editor's icons. https://fontawesome.com
 - **libwebp**: Decoding static WebP images. https://developers.google.com/speed/webp
@@ -799,6 +800,32 @@ applications, and to alter it and redistribute it freely, subject to the followi
 MIT License
 
 Copyright (c) 2016-2025 Arseny Kapoulkine
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### whisper.cpp
+
+```
+MIT License
+
+Copyright (c) 2023-2026 The ggml authors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

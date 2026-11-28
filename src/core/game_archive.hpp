@@ -11,15 +11,18 @@
 #include <string_view>
 #include <vector>
 
+#include "core/game_archive_layout.hpp"
+
 // A built game's files packed into one file (game.rgpak): its scripts, scenes, pictures, sounds,
 // fonts and texts, read-only. The format (all numbers little-endian):
 //
-//   header   (32 bytes)
+//   header   (40 bytes)
 //     magic         8 bytes   "RGPAK", 0x1A, '\n', 0
 //     version       u32       kArchiveVersion
 //     entry count   u32
 //     table offset  u64       where the table starts (right after the header)
 //     table size    u64       its bytes
+//     key           u64       the game's obfuscation key; 0: nothing after the header is masked
 //   table    (one record per file, in the order they were written)
 //     name length   u16       bytes of the name that follows
 //     method        u8        0 stored as it is, 1 raw deflate
@@ -32,6 +35,15 @@
 //     name          UTF-8, '/' between folders, relative to the game's folder ("scripts/player.rb")
 //   data     every file's data, one after another
 //
+// Obfuscation: with a key, every byte after the header is XORed with a stream: the table's with a
+// stream of the key and the byte's place in the archive (archive_layout::mask), each file's data
+// with a stream of the key and the file's name, counted from the file's first byte
+// (archive_layout::mask_entry). A file that did not change keeps the same bytes from one build to
+// the next, so a store's delta patch sends only what changed. The key is in the header, so this is
+// no encryption, and a reader who knows the format can undo it: it keeps casual extraction out (an
+// archive tool or a hex viewer sees noise), which store and asset licences ask of a shipped game.
+// A game keeps one key for all its builds (project/archive_key.hpp; new_archive_key makes it).
+//
 // What an archive says is never trusted: every size is bounded, every name must be one a game may
 // name (see safe_archive_name), and a file's bytes are checked against its CRC32 when read. An
 // archive that breaks any rule is refused whole, with a reason.
@@ -39,8 +51,10 @@ namespace redgem {
 
 inline constexpr std::size_t kArchiveMagicBytes = 8;
 inline constexpr std::uint8_t kArchiveMagic[kArchiveMagicBytes] = {'R', 'G', 'P', 'A', 'K', 0x1A, '\n', 0};
-inline constexpr std::uint32_t kArchiveVersion = 1;
-inline constexpr std::uint64_t kArchiveHeaderBytes = 32;
+inline constexpr std::uint32_t kArchiveVersion = 3;
+inline constexpr std::uint64_t kArchiveHeaderBytes = 40;
+// The key of an archive whose bytes are not masked (see the format above).
+inline constexpr std::uint64_t kPlainArchiveKey = archive_layout::kNoMask;
 inline constexpr std::uint64_t kArchiveRecordBytes = 32;  // a table record without its name
 // The bounds every archive is held to.
 inline constexpr std::uint32_t kMaxArchiveEntries = 100000;
@@ -104,13 +118,14 @@ class GameArchive {
 
  private:
   static std::optional<GameArchive> from_source(std::shared_ptr<const ArchiveBytes> source, std::string& error);
-  explicit GameArchive(std::shared_ptr<const ArchiveBytes> source) : source_(std::move(source)) {}
+  GameArchive(std::shared_ptr<const ArchiveBytes> source, std::uint64_t key) : source_(std::move(source)), key_(key) {}
   bool index(const std::vector<std::uint8_t>& table, std::uint32_t count, std::uint64_t data_start, std::string& error);
   bool add(ArchiveEntry entry, std::uint64_t data_start, std::string& error);
   bool no_file_named_as_folder(std::string& error) const;
   std::optional<std::vector<std::uint8_t>> stored_data(const ArchiveEntry& entry, std::string& error) const;
 
   std::shared_ptr<const ArchiveBytes> source_;
+  std::uint64_t key_ = kPlainArchiveKey;
   std::vector<ArchiveEntry> entries_;
   std::map<std::string, std::size_t> by_name_;
 };
@@ -130,7 +145,11 @@ enum class ArchiveCompression { None, Deflate };
 // Writes `inputs` into the archive `file` (replaced). False, with `error` saying why, for a name an
 // archive may not hold, a name given twice, a file too large or unreadable, or a file that cannot
 // be written.
+// With `key` (not kPlainArchiveKey), everything after the header is masked with it.
 bool write_game_archive(const std::filesystem::path& file, const std::vector<ArchiveInput>& inputs,
-                        ArchiveCompression compression, std::string& error);
+                        ArchiveCompression compression, std::string& error, std::uint64_t key = kPlainArchiveKey);
+
+// A new key for a game's archives: random, never kPlainArchiveKey.
+std::uint64_t new_archive_key();
 
 }  // namespace redgem

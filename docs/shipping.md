@@ -35,8 +35,20 @@ OGG) is stored as it is. The player reads project data directly from the archive
 hidden files and folders such as `.git` and `.env`, editor backups, symlinks, signing keys,
 and project instruction files. RedGem 0.5.0 and earlier use a loose `game/` folder by default.
 
+The archive is obfuscated: every byte after the archive's header is mixed with a stream made
+from the game's key. An archive tool or a hex viewer sees noise, not your models, pictures, sounds
+or scripts. The first packed build makes the key and keeps it in the game's folder as
+`.archive_key` (a hidden file, never shipped); later builds reuse it. Commit it with the game, so
+every machine builds the same archive. Each file is mixed from its own first byte, so a file that
+did not change keeps the same bytes from one build to the next, and a store's delta patch sends
+only what changed. This keeps casual extraction out, which store and asset
+licences ask of a shipped game (some asset licences require that players cannot simply pull the
+files out). It is obfuscation, not encryption: the key is in the archive, and someone who reads
+this format can still take the files out.
+
 `--loose` keeps the files as they are instead, in a `game/` folder beside the executable, to look
-into a build while you debug it:
+into a build while you debug it. `"pack_files": false` in `game.json` makes every build of the
+game loose; without it, builds are packed:
 
 ```bash
 ./build/src/redgem build my_game dist/my_game --loose
@@ -101,7 +113,7 @@ A game says in its `game.json` what it is shown by; all of it is optional:
   one that calls `Network.` or `HTTP.` gets the network, and the build warns to say
   `"network": true`. `"network": false` keeps the app offline even then (with a warning). A
   `"network"` object (its settings, such as `{"send_hz": 64}`, `{"max_players": 32}` or
-  `{"max_rewind_ms": 250}`: see [Send rate](scripting/multiplayer.md#send-rate),
+  `{"max_rewind_ms": 500}`: see [Send rate](scripting/multiplayer.md#send-rate),
   [Room size](scripting/multiplayer.md#room-size) and
   [Lag compensation](scripting/multiplayer.md#lag-compensation)) counts as `true`. On computers it changes
   nothing.

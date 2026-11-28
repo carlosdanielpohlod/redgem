@@ -39,6 +39,7 @@ constexpr const char* kSendHzKey = "send_hz";
 constexpr const char* kMaxRewindKey = "max_rewind_ms";
 constexpr const char* kMaxPlayersKey = "max_players";
 constexpr const char* kUiKey = "ui";
+constexpr const char* kPackFilesKey = "pack_files";
 constexpr const char* kUiReferenceKey = "reference";
 constexpr const char* kUiMatchKey = "match";
 constexpr const char* kMenuKey = "menu";
@@ -80,6 +81,17 @@ void read_window(const nlohmann::json& json, GameSettings& settings) {
   if (holds_text(json, kStudioKey)) settings.studio = printable(json[kStudioKey].get<std::string>());
   settings.window_width = window_size(json, kWindowWidthKey, settings.window_width);
   settings.window_height = window_size(json, kWindowHeightKey, settings.window_height);
+}
+
+// Whether a build packs the game's files: true unless game.json says "pack_files": false. What
+// is wrong with a pack_files that is no boolean (the builds stay packed); empty when nothing is.
+std::string read_pack_files(const nlohmann::json& json, GameSettings& settings) {
+  if (!json.contains(kPackFilesKey)) return {};
+  if (json[kPackFilesKey].is_boolean()) {
+    settings.pack_files = json[kPackFilesKey].get<bool>();
+    return {};
+  }
+  return std::string(kGameSettingsFile) + ": " + kPackFilesKey + " must be true or false; builds pack the game's files";
 }
 
 // Whether game.json asks for the game to start in fullscreen.
@@ -347,6 +359,7 @@ void read_checked_fields(const nlohmann::json& json, GameManifest& manifest) {
   manifest.max_players_error = read_max_players(json, manifest.settings);
   manifest.max_rewind_error = read_max_rewind(json, manifest.settings);
   manifest.prefab_budget_error = read_prefab_budget(json, manifest.settings.prefab_budget);
+  manifest.pack_files_error = read_pack_files(json, manifest.settings);
 }
 
 }  // namespace

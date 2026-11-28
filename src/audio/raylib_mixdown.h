@@ -4,6 +4,8 @@
 // no sound device, as a recording needs it. Every other audio call of raylib works as it does on a
 // device.
 
+#include <stddef.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -16,6 +18,10 @@ void InitAudioMixdown(unsigned int sampleRate);
 // The next `frameCount` frames of the mix, as the device would have played them: every stream
 // that plays, through its processors, then the mixed processors, at the master volume.
 void RenderAudioMix(float *frames, unsigned int frameCount);
+
+// sizeof(ma_device) + sizeof(ma_device_config) as raylib's audio module was compiled: what
+// includes miniaudio's header elsewhere must read it with the same options (editor/voice/microphone.cpp).
+size_t RedgemMiniaudioDeviceBytes(void);
 
 #ifdef __cplusplus
 }

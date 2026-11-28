@@ -22,6 +22,27 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   `.glb` models included, as it loads. `"compression": "driver"` has the graphics driver compress
   them (BC1 without alpha, BC3 with it) as they go to the card. Both are off unless given.
 
+- **Obfuscated game archives.** A build's `game.rgpak` is mixed with the game's key, so an archive
+  tool or a hex viewer sees noise instead of the game's models, pictures, sounds and scripts. This
+  keeps casual extraction out, as store and asset licences ask of a shipped game. It is
+  obfuscation, not encryption: the key is in the archive. The first packed build keeps the key in
+  the game's folder (`.archive_key`, never shipped), and a file that did not change keeps the same
+  bytes from one build to the next, so store delta patches stay small. `"pack_files": false` in
+  `game.json` makes a game's builds loose, as `--loose` does for one build; any other value than
+  true or false is an error of `redgem check`.
+- **Agents read crash reports and record videos.** MCP's new `crash_reports` tool lists and reads
+  the reports a built game wrote when it crashed, and symbolizes one, as `redgem symbolize`
+  does. The new `game_record` tool plays the saved game into a video next to it, as
+  `redgem <game> --record` does.
+- Voice input in the editor's Agent panel. Click the microphone beside the message box, or hold
+  Ctrl+Space, and speak: the text goes into the box at the cursor, unsent, so you can edit it.
+  Esc drops a recording. Speech is turned into text on your own computer, offline, with
+  whisper.cpp (a pinned dependency, editor builds only); the audio stays in memory and is never
+  sent anywhere. The language is detected by itself (Portuguese, English and many more), or set in
+  the panel's settings. The speech model is not in the download: the first time you dictate, the
+  panel offers it (190 MB, or 60 MB for the faster one), downloads it into your RedGem data
+  folder with a progress bar, and checks its SHA-256. The settings can remove it. See
+  [Voice input](docs/assistants.md#voice-input).
 - **How much graphics memory a game uses.** `redgem shot` ends with a line such as `graphics
   memory: 2310 of 6141 MB used`, and the statistics overlay shows the same line under the graphics
   card's passes. NVIDIA's drivers tell used and total, AMD's what is free, the others nothing.
@@ -42,13 +63,20 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **Fog that lies low, fog lit by the sun, and haze far away** (experimental). The environment's
+  `fog_height` and `fog_falloff` make fog that is `fog_density` thick at a height and thins going
+  up: a valley holds mist that the hills rise out of. `fog_sun_scatter` lets the fog glow looking
+  toward the sun. `haze` is the thin air of long distances: far hills turn pale and blue. All are 0
+  unless given, so scenes look as before.
+
 - **Lag compensation** (experimental). The host stamps the poses it passes on with its network
   clock (`Network.time`); a guest's `Network.view_time` is the time it shows the others at, and
   every message it sends carries it, so a host's `Network.on` handler gets it as a third argument.
   `Physics.rewind(view_time) { Physics.raycast(...) }` puts every `NetworkSync` object and the
   bodies under it (hit boxes posed on their bones too) where the shooter saw them, runs the
   block, and puts them back. It never goes past now, nor further back than `game.json`'s
-  `"network": {"max_rewind_ms": 200}` (up to 1000; `Physics.max_rewind`).
+  `"network": {"max_rewind_ms": 350}` (up to 1000; `Physics.max_rewind`). The default leaves
+  room for a 100 ms round trip, which puts a guest's view about 210 ms behind the host.
 - **Baking a model from the command line.** `redgem assets <game> --bake models/oak.glb
   [--out file.glb] [--replace] [field=value...]` applies the model's import settings and makes its levels of
   detail outside the editor, the same levels an import makes, and writes them as a GLB of its own

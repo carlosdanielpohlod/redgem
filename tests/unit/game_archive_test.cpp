@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -28,14 +29,23 @@ constexpr std::uint32_t kNoiseSeed = 2463534242u;  // xorshift's: any seed but 0
 constexpr unsigned kShiftA = 13;
 constexpr unsigned kShiftB = 17;
 constexpr unsigned kShiftC = 5;
-constexpr std::size_t kHeaderBytes = 32;
+constexpr std::size_t kHeaderBytes = 40;
 constexpr std::size_t kRecordBytes = 32;
 constexpr std::size_t kVersionAt = 8;
 constexpr std::size_t kCountAt = 12;
 constexpr std::size_t kSizeInRecord = 16;
 constexpr std::uint8_t kFlipped = 0xFF;
 constexpr std::uint64_t kFewBytes = 4;
-constexpr std::size_t kSeedSceneBytes = 8;  // the stand-in scene of the fuzzer's seed
+constexpr std::size_t kSeedSceneBytes = 8;                  // the stand-in scene of the fuzzer's seed
+constexpr std::uint64_t kBuildKey = 0x5EEDC0FFEE123457ull;  // a build's key, fixed for the tests
+constexpr std::size_t kKeyAt = 32;
+constexpr std::size_t kMethodInRecord = 2;
+constexpr std::uint64_t kHalves = 2;  // (a byte in the middle of a file)
+
+// Whether `text` shows anywhere in `bytes`, as an archive tool or a hex viewer would find it.
+bool shows(const Bytes& bytes, const std::string& text) {
+  return std::search(bytes.begin(), bytes.end(), text.begin(), text.end()) != bytes.end();
+}
 
 Bytes bytes_of(const std::string& text) { return Bytes(text.begin(), text.end()); }
 
@@ -85,10 +95,11 @@ std::vector<ArchiveInput> sample_inputs() {
 
 // The bytes of an archive of `inputs`, written as a build writes it.
 Bytes archive_bytes(const Scratch& scratch, const std::vector<ArchiveInput>& inputs,
-                    ArchiveCompression compression = ArchiveCompression::Deflate) {
+                    ArchiveCompression compression = ArchiveCompression::Deflate,
+                    std::uint64_t key = kPlainArchiveKey) {
   const std::filesystem::path file = scratch.dir / "made.rgpak";
   std::string error;
-  REQUIRE_MESSAGE(write_game_archive(file, inputs, compression, error), error);
+  REQUIRE_MESSAGE(write_game_archive(file, inputs, compression, error, key), error);
   return read_all(file);
 }
 
@@ -383,4 +394,112 @@ TEST_CASE("a damaged file of a mounted archive is read as no file, and the log s
   const test::LogCapture log;
   CHECK_FALSE(read_file_up_to(scratch.dir / "game" / "scene.glb", kMaxArchiveEntryBytes).has_value());
   CHECK(log.contains("CRC32"));
+}
+
+TEST_CASE("an obfuscated archive gives back every file, while its bytes show none of them") {
+  const Scratch scratch;
+  std::string error;
+  for (const ArchiveCompression compression : {ArchiveCompression::Deflate, ArchiveCompression::None}) {
+    const Bytes bytes = archive_bytes(scratch, sample_inputs(), compression, kBuildKey);
+    for (const char* text : {"scripts/player.rb", "locales/en.json", "class Player", R"("hello")"}) {
+      CAPTURE(text);
+      CHECK_FALSE(shows(bytes, text));
+    }
+    const auto archive = GameArchive::from_bytes(bytes, error);
+    REQUIRE_MESSAGE(archive.has_value(), error);
+    CHECK(read_entry(*archive, "scene.glb") == noise());
+    CHECK(read_entry(*archive, "scripts/player.rb") == bytes_of(repeated_script()));
+    CHECK(read_entry(*archive, "locales/en.json") == bytes_of(R"({"hello": "Hello"})"));
+    CHECK(read_entry(*archive, "empty.txt").empty());
+  }
+  // A plain archive (key 0) shows its names as they are.
+  CHECK(shows(archive_bytes(scratch, sample_inputs(), ArchiveCompression::None), "class Player"));
+}
+
+TEST_CASE("each build's archive gets a key of its own") {
+  const std::uint64_t first = new_archive_key();
+  const std::uint64_t second = new_archive_key();
+  CHECK(first != kPlainArchiveKey);
+  CHECK(second != kPlainArchiveKey);
+  CHECK(first != second);
+  const Scratch scratch;
+  CHECK(archive_bytes(scratch, sample_inputs(), ArchiveCompression::Deflate, first) !=
+        archive_bytes(scratch, sample_inputs(), ArchiveCompression::Deflate, second));
+}
+
+TEST_CASE("a file an obfuscated archive lacks is no file of the mounted game") {
+  const Scratch scratch;
+  std::string error;
+  archive_bytes(scratch, sample_inputs(), ArchiveCompression::Deflate, kBuildKey);
+  auto archive = GameArchive::open(scratch.dir / "made.rgpak", error);
+  REQUIRE_MESSAGE(archive.has_value(), error);
+  CHECK(archive->find("scripts/enemy.rb") == nullptr);
+  const std::filesystem::path game = scratch.dir / "game";
+  game_files::mount(game, std::move(*archive));
+  CHECK(game_files::is_file(game / "scripts/player.rb"));
+  CHECK_FALSE(game_files::is_file(game / "scripts/enemy.rb"));
+  CHECK_FALSE(game_files::read(game / "scripts/enemy.rb", kMaxArchiveEntryBytes).has_value());
+  CHECK(game_files::read(game / "scripts/player.rb", kMaxArchiveEntryBytes) == bytes_of(repeated_script()));
+}
+
+TEST_CASE("a damaged obfuscated archive is refused: its table, a file's data, or its key") {
+  const Scratch scratch;
+  std::string error;
+  const Bytes bytes = archive_bytes(scratch, sample_inputs(), ArchiveCompression::Deflate, kBuildKey);
+  Bytes table = bytes;
+  table[kHeaderBytes + kMethodInRecord] ^= kFlipped;  // the first record's method: none is known
+  CHECK_FALSE(GameArchive::from_bytes(table, error).has_value());
+  Bytes key = bytes;
+  key[kKeyAt] ^= kFlipped;  // every byte after the header unmasked wrong
+  CHECK_FALSE(GameArchive::from_bytes(key, error).has_value());
+  const auto archive = GameArchive::from_bytes(bytes, error);
+  REQUIRE_MESSAGE(archive.has_value(), error);
+  const ArchiveEntry* script = archive->find("scripts/player.rb");
+  Bytes data = bytes;
+  data[static_cast<std::size_t>(script->offset + script->stored_size / kHalves)] ^= kFlipped;
+  const auto opened = GameArchive::from_bytes(data, error);
+  REQUIRE_MESSAGE(opened.has_value(), error);
+  CHECK_FALSE(opened->read(*opened->find("scripts/player.rb"), kMaxArchiveEntryBytes, error).has_value());
+}
+
+// The bytes a file takes in an archive, as they are on the disk.
+Bytes stored_bytes(const Bytes& archive_bytes, const ArchiveEntry& entry) {
+  const auto from = archive_bytes.begin() + static_cast<std::ptrdiff_t>(entry.offset);
+  return Bytes(from, from + static_cast<std::ptrdiff_t>(entry.stored_size));
+}
+
+TEST_CASE("a file that did not change keeps its bytes in the next build, wherever it lands") {
+  const Scratch scratch;
+  std::string error;
+  const Bytes before = archive_bytes(scratch, sample_inputs(), ArchiveCompression::Deflate, kBuildKey);
+  std::vector<ArchiveInput> changed = sample_inputs();
+  Bytes bigger_scene = noise();
+  bigger_scene.insert(bigger_scene.end(), kFewBytes, kFlipped);  // (the files after it move)
+  changed[0] = archive_input_from_bytes("scene.glb", bigger_scene);
+  const Bytes after = archive_bytes(scratch, changed, ArchiveCompression::Deflate, kBuildKey);
+  const auto old_archive = GameArchive::from_bytes(before, error);
+  const auto new_archive = GameArchive::from_bytes(after, error);
+  REQUIRE_MESSAGE(new_archive.has_value(), error);
+  REQUIRE(old_archive.has_value());
+  for (const char* name : {"scripts/player.rb", "locales/en.json"}) {
+    CAPTURE(name);
+    const ArchiveEntry& old_entry = *old_archive->find(name);
+    const ArchiveEntry& new_entry = *new_archive->find(name);
+    CHECK(new_entry.offset == old_entry.offset + kFewBytes);
+    CHECK(stored_bytes(after, new_entry) == stored_bytes(before, old_entry));
+  }
+  CHECK(read_entry(*new_archive, "scene.glb") == bigger_scene);
+}
+
+TEST_CASE("two files with the same bytes are masked differently") {
+  const Scratch scratch;
+  std::string error;
+  const Bytes text = bytes_of(repeated_script());
+  const Bytes bytes =
+      archive_bytes(scratch, {archive_input_from_bytes("a.rb", text), archive_input_from_bytes("b.rb", text)},
+                    ArchiveCompression::None, kBuildKey);
+  const auto archive = GameArchive::from_bytes(bytes, error);
+  REQUIRE_MESSAGE(archive.has_value(), error);
+  CHECK(stored_bytes(bytes, *archive->find("a.rb")) != stored_bytes(bytes, *archive->find("b.rb")));
+  CHECK(read_entry(*archive, "b.rb") == text);
 }

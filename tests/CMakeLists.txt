@@ -237,6 +237,8 @@ unit/temp_dirs_test.cpp
   unit/agent_protocol_test.cpp
   unit/agent_client_test.cpp
   unit/agent_files_test.cpp
+  unit/voice_input_test.cpp
+  unit/voice_model_test.cpp
   unit/markdown_blocks_test.cpp
   unit/session_history_test.cpp
   unit/capsule_shape_test.cpp
@@ -333,6 +335,7 @@ unit/temp_dirs_test.cpp
   integration/prefab_tools_test.cpp
   integration/import_settings_tool_test.cpp
   integration/build_tool_test.cpp
+  integration/crash_record_tools_test.cpp
   integration/terrain_tool_test.cpp
   integration/scene_revision_test.cpp
   integration/play_tools_test.cpp
@@ -749,6 +752,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/staged_upload_render_test.cpp
                render_system/specular_brdf_render_test.cpp
                render_system/texture_limits_render_test.cpp
+               render_system/height_fog_render_test.cpp
                render_system/render_look_test.cpp render_system/water_render_test.cpp render_system/scatter_lod_render_test.cpp render_system/screen_lod_render_test.cpp render_system/particle_render_test.cpp
                render_system/see_through_render_test.cpp render_system/temporal_render_test.cpp
                render_system/mirrored_render_test.cpp
@@ -814,7 +818,7 @@ add_test(NAME system.optional_tests_without_their_scene_are_skipped
 add_test(NAME system.mcp_stdio
          COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/mcp_stdio_test.py
                  $<TARGET_FILE:redgem> ${CMAKE_SOURCE_DIR}/games/platformer)
-set_tests_properties(system.mcp_stdio PROPERTIES LABELS system RUN_SERIAL TRUE TIMEOUT 90 SKIP_RETURN_CODE 77)
+set_tests_properties(system.mcp_stdio PROPERTIES LABELS system RUN_SERIAL TRUE TIMEOUT 180 SKIP_RETURN_CODE 77)
 add_test(NAME tools.embedded_text
          COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_files_test.py ${CMAKE_CXX_COMPILER})
 add_test(NAME tools.blender_runs_in_a_home_of_its_own

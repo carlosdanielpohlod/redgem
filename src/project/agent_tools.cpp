@@ -4,6 +4,7 @@
 #include "core/translations.hpp"
 #include "editor/agent/session_history.hpp"
 #include "editor/editor_app.hpp"
+#include "editor/voice/voice_input.hpp"
 #include "project/editor_bridge_run.hpp"
 #include "project/scene_text.hpp"
 
@@ -29,6 +30,7 @@ AgentHooks agent_hooks(std::unique_ptr<tools::EditorBridge>& bridge, bool ruby_e
   hooks.client_version = REDGEM_VERSION;
   hooks.sessions_file = agent::sessions_file();
   hooks.reopen_last_session = true;
+  hooks.voice = voice::standard_voice();
   hooks.tool_servers = [&bridge, ruby_eval](EditorApp& editor, std::string& error) -> std::vector<agent::McpServer> {
     if (!bridge) bridge = enable_editor_bridge(editor, {}, ruby_eval);
     if (bridge) return {live_server(editor, *bridge)};

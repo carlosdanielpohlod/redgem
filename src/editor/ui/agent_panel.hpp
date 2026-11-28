@@ -19,6 +19,9 @@
 #include "editor/agent/agent_profiles.hpp"
 #include "editor/agent/markdown_blocks.hpp"
 #include "editor/agent/session_history.hpp"
+#include "editor/voice/voice_input.hpp"
+
+struct ImGuiInputTextCallbackData;
 
 namespace redgem::ui {
 
@@ -36,6 +39,8 @@ struct AgentPanelSetup {
   std::filesystem::path sessions_file;
   // Whether the game's last conversation comes back as the panel opens.
   bool reopen_last = false;
+  // Voice input (dictation into the message box); none when its settings file is empty.
+  voice::VoiceSetup voice;
 };
 
 // What the panel remembers of an agent's answer already read as markdown: it is read again only
@@ -53,6 +58,7 @@ struct AgentSettings {
   std::string arguments;    // the selected agent's, a line each
   std::string environment;  // NAME=value, a line each
   std::string error;
+  voice::VoiceSettings voice;
 };
 
 class AgentPanel {
@@ -86,6 +92,10 @@ class AgentPanel {
   // Why a session could not start (the adapter missing, the editor's tools unavailable).
   const std::string& start_error() const { return start_error_; }
   const std::vector<std::string>& attached() const { return attached_; }
+  // What the message box holds.
+  const std::string& input() const { return input_; }
+  // Voice input (nullptr when there is none).
+  voice::VoiceInput* voice() { return voice_.get(); }
 
  private:
   void give_back_queued();
@@ -126,6 +136,21 @@ class AgentPanel {
   bool running() const;
   bool live() const;
   const std::vector<agent::Block>& markdown(std::size_t entry, const std::string& text);
+  // Voice input (agent_voice_view.cpp).
+  void poll_voice();
+  void handle_voice_keys();
+  void let_go_of_input();
+  void take_dictated();
+  static int follow_cursor(ImGuiInputTextCallbackData* data);
+  void draw_voice_button();
+  bool draw_voice_status();
+  bool draw_voice_error();
+  void draw_recording();
+  void draw_download_progress();
+  void draw_voice_offer();
+  void draw_voice_settings();
+  void draw_model_status();
+  bool keep_voice_settings();
 
   AgentPanelSetup setup_;
   std::vector<agent::AgentProfile> agents_;
@@ -152,6 +177,11 @@ class AgentPanel {
   bool reopen_pending_ = false;  // the game's last conversation comes back when the panel is first shown or used
   AgentSettings settings_;
   bool settings_open_ = false;
+  std::unique_ptr<voice::VoiceInput> voice_;
+  std::string dictated_;                     // dictated text, put into the box when it is next drawn
+  std::size_t cursor_ = std::string::npos;   // where the box's cursor was last (npos: at its end)
+  std::optional<std::size_t> place_cursor_;  // where it goes as the box is next edited
+  bool shortcut_held_ = false;               // Ctrl+Space pressed and not let go yet
 };
 
 }  // namespace redgem::ui
