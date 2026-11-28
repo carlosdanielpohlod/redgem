@@ -69,9 +69,8 @@ void install_network_time_bindings(RClass* network_module, mrb_state* mrb) {
   mrb_define_module_function(mrb, network_module, "__view_time=", network_set_view_time, MRB_ARGS_REQ(1));
 }
 
-}  // namespace
-
-void install_network_state_bindings(RClass* network_module, mrb_state* mrb) {
+// Whether the game is online, and how it holds a dropped player's place.
+void install_connection_functions(RClass* network_module, mrb_state* mrb) {
   mrb_define_module_function(mrb, network_module, "online?", network_online, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, network_module, "connecting?", network_connecting, MRB_ARGS_NONE());
   // How long a game may hold a dropped player's place, at most (Network.reconnect_window=).
@@ -80,6 +79,10 @@ void install_network_state_bindings(RClass* network_module, mrb_state* mrb) {
   mrb_define_module_function(mrb, network_module, "reconnecting?", network_reconnecting, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, network_module, "reconnect_window=", network_set_reconnect_window, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, network_module, "reconnect_window", network_reconnect_window, MRB_ARGS_NONE());
+}
+
+// Who this machine is in the session, who else is in it, and how often poses go out.
+void install_session_functions(RClass* network_module, mrb_state* mrb) {
   mrb_define_module_function(mrb, network_module, "host?", network_hosting, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, network_module, "server?", network_serving, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, network_module, "id", network_id, MRB_ARGS_NONE());
@@ -91,6 +94,13 @@ void install_network_state_bindings(RClass* network_module, mrb_state* mrb) {
   mrb_define_const(mrb, network_module, "MIN_SEND_HZ", mrb_int_value(mrb, config::kMinSendHz));
   mrb_define_const(mrb, network_module, "MAX_SEND_HZ", mrb_int_value(mrb, config::kMaxSendHz));
   install_network_time_bindings(network_module, mrb);
+}
+
+}  // namespace
+
+void install_network_state_bindings(RClass* network_module, mrb_state* mrb) {
+  install_connection_functions(network_module, mrb);
+  install_session_functions(network_module, mrb);
 }
 
 }  // namespace redgem
