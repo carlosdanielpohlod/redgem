@@ -15,6 +15,18 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+### Added
+
+- **How much graphics memory a game uses.** `redgem shot` ends with a line such as `graphics
+  memory: 2310 of 6141 MB used`, and the statistics overlay shows the same line under the graphics
+  card's passes. NVIDIA's drivers tell used and total, AMD's what is free, the others nothing.
+
+### Fixed
+
+- **A graphics card that runs out of memory no longer fails silently.** It drops what it cannot hold,
+  and frames come out black, as noise, or with missing textures. The game now logs an error the
+  first time the card reports it, and `redgem shot` fails with a non-zero exit, as it also does when
+  its picture comes back see-through over much of it. Before, the shot warned and exited 0.
 ### Migrating
 
 - The network protocol is version 3: machines of 0.7.0 or older cannot join a game of this
