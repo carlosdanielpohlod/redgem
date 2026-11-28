@@ -70,6 +70,7 @@ struct Range {
   explicit Range(int max_rewind_ms) : scene(range_scene()), game(game_json(max_rewind_ms)) {
     Engine& host = add_machine();
     Engine& guest = add_machine();
+    ruby(host, kHostScript);
     ruby(host, "Network.discovery_port = 47833");
     REQUIRE(ruby(host, "Network.host(port: 0, visible: false)") == "true");
     network = std::make_unique<Middleman>(static_cast<std::uint16_t>(std::stoi(ruby(host, "Network.port"))));
@@ -78,7 +79,6 @@ struct Range {
     REQUIRE(ruby(guest, "Network.join('127.0.0.1', port: " + std::to_string(network->port()) + ")") == "true");
     REQUIRE(until([&guest] { return guest.network().state() == net::NetworkSession::State::Online; }));
     for (auto& machine : machines) ruby(*machine, "Scene.find('Target').add_component(NetworkSync)");
-    ruby(host, kHostScript);
   }
 
   Engine& host() { return *machines[0]; }
@@ -139,7 +139,7 @@ struct Range {
 TEST_CASE("a shot judged where the guest saw its moving target hits it, and judged where it is now misses") {
   Range range(config::kDefaultMaxRewindMs);
   CHECK(range.shots() == "[[true, false]]");
-  // The guest's view time came with every shot: well behind the host's time, within the cap.
+  // The guest's view time came with every shot: some 200 ms behind the host's time.
   const float behind = number(range.host(), "$shots.map { |s| s[:behind] }.min");
   CHECK(behind > 0.1f);
   CHECK(number(range.host(), "$shots.map { |s| s[:behind] }.max") < 0.5f);
@@ -162,5 +162,5 @@ TEST_CASE("Physics.rewind on the host's own time, or without a time, judges wher
   CHECK(ruby(range.host(), "Physics.rewind(Network.time) { 7 }") == "7");
   CHECK(ruby(range.host(), "Physics.max_rewind") == "0.2");
   // A guest does not rewind: it judges nothing.
-  CHECK(ruby(range.guest(), "Physics.rewind(0.0) { :ran }") == ":ran");
+  CHECK(ruby(range.guest(), "Physics.rewind(0.0) { :ran }") == "ran");
 }

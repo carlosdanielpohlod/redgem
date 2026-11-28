@@ -21,7 +21,7 @@ namespace {
 constexpr double kFrame = 0.1;      // seconds between two recorded frames
 constexpr float kStride = 1.0f;     // meters the target goes along x each frame
 constexpr int kFrames = 20;         // recorded: the target ends at x = 19, at time 1.9
-constexpr double kLongest = 0.5;    // seconds a rewind may go back
+constexpr double kLongest = 0.45;   // seconds a rewind may go back
 constexpr float kBoxHeight = 1.0f;  // meters the box hangs above the target
 constexpr float kNear = 0.01f;      // meters: the same place
 constexpr float kRayLength = 20.0f;
@@ -128,8 +128,8 @@ TEST_CASE("a rewind to before what is kept goes to the oldest frame, and a clear
   Range range;
   range.play_all();
   REQUIRE(range.history.rewind(range.scene, *range.physics, -5.0));
-  // (Frames older than the longest rewind and a margin are forgotten: the oldest left is at 9.)
-  CHECK(range.scene.world_transform(kTarget).position.x == doctest::Approx(9.0f).epsilon(kNear));
+  // (Frames older than the longest rewind and a margin, 0.95 s, are forgotten: the oldest left is at 10.)
+  CHECK(range.scene.world_transform(kTarget).position.x == doctest::Approx(10.0f).epsilon(kNear));
   range.history.restore(range.scene, *range.physics);
 
   range.history.clear();
