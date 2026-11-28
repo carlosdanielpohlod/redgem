@@ -8,9 +8,12 @@
 #include <utility>
 
 #include "app/presenter.hpp"
+#include "core/config.hpp"
+#include "editor/document/scene_document.hpp"
 #include "decal_meshes.hpp"
 #include "integration/physics_game.hpp"
 #include "scene/decals.hpp"
+#include "scene/props.hpp"
 
 using namespace redgem;
 using namespace redgem::test::physics_game;
@@ -46,6 +49,64 @@ std::unique_ptr<Engine> drawn_engine(const TempGame& game, const SceneDesc& scen
 }
 
 const DecalSystem& decals_of(Engine& engine) { return *engine.script_context().decals; }
+
+constexpr const char* kSlabFile = "prefabs/slab.glb";
+constexpr const char* kTemplatesFile = "prefabs/templates.glb";
+constexpr float kSlabSide = 6.0f;
+constexpr float kSlabThickness = 0.5f;
+constexpr float kSlabsApart = 20.0f;                        // along x: the placed slab at 0, the spawned ones beyond
+constexpr float kSecondSpawnX = kSlabsApart + kSlabsApart;  // the spawned prefab, past the spawned template
+constexpr double kDecalReach = 0.01;  // (relative: a hole's corners lie a few centimeters from its middle)
+
+void save(SceneDocument& document) {
+  std::string error;
+  REQUIRE_MESSAGE(document.save(error), error);
+}
+
+// A box that collides, flattened into a slab: a prefab piece shot at.
+int slab(SceneDocument& document, const std::string& name, int parent = kNoIndex) {
+  const int node = document.add_primitive(PrimitiveShape::Cube, name, Color{1, 1, 1, 1}, parent);
+  Transform local;
+  local.scale = {kSlabSide, kSlabThickness, kSlabSide};
+  document.set_local(node, local, false);
+  document.set_prop(node, props::kCollider, std::string("box"), false);
+  return node;
+}
+
+// prefabs/slab.glb: a slab. prefabs/templates.glb: a group of templates for Scene.spawn, a slab
+// among them. And a scene with a camera, a slab placed from the first and the templates placed.
+void prefab_game(const TempGame& game) {
+  std::filesystem::create_directories(game.dir / config::kPrefabsDirName);
+  auto piece = SceneDocument::create_empty(game.dir / kSlabFile);
+  slab(piece, "Slab");
+  save(piece);
+  auto templates = SceneDocument::create_empty(game.dir / kTemplatesFile);
+  const int group = templates.add_empty("Templates");
+  templates.set_prop(slab(templates, "SlabTemplate", group), props::kPrefab, true, false);
+  save(templates);
+  auto scene = SceneDocument::create_empty(game.dir / config::kSceneFileName);
+  scene.add_camera("Camera", 1.0f);
+  scene.set_prop(scene.add_empty("PlacedSlab"), props::kPrefabFile, std::string(kSlabFile), false);
+  scene.set_prop(scene.add_empty("PlacedTemplates"), props::kPrefabFile, std::string(kTemplatesFile), false);
+  save(scene);
+}
+
+std::unique_ptr<Engine> prefab_engine(const TempGame& game, Presenter* presenter) {
+  EngineOptions options;
+  options.game_dir = game.dir;
+  options.fixed_step = true;
+  options.save_file = game.dir / "save.json";
+  options.presenter = presenter;
+  auto created = Engine::create(options);
+  if (auto* error = std::get_if<std::string>(&created)) FAIL(*error);
+  return std::move(std::get<std::unique_ptr<Engine>>(created));
+}
+
+// Shoots straight down at `x` and marks where it lands; whether the mark fell on anything.
+std::string shot_down_at(Engine& engine, float x) {
+  return ruby(engine, "hit = Physics.raycast(Vector3.new(" + std::to_string(x) +
+                          ", 5, 0), Vector3.new(0, -1, 0), 20); hit ? Decals.place(hit) : :missed");
+}
 
 }  // namespace
 
@@ -110,4 +171,38 @@ TEST_CASE("a machine that draws nothing keeps no decals") {
   frames(*engine, 1);
   CHECK(ruby(*engine, "Decals.place(Vector3.zero, Vector3.up)") == "false");
   CHECK(ruby(*engine, "Decals.count") == "0");
+}
+
+TEST_CASE("a bullet hole lands on a piece placed from a prefab, on a spawned template and on a spawned prefab") {
+  const TempGame game(kGame);
+  prefab_game(game);
+  NullPresenter presenter({kScreenWidth, kScreenHeight});
+  auto engine = prefab_engine(game, &presenter);
+  frames(*engine, 1);
+  CHECK(shot_down_at(*engine, 0.0f) == "true");
+  ruby(*engine, "Scene.spawn('SlabTemplate', position: Vector3.new(" + std::to_string(kSlabsApart) + ", 0, 0))");
+  ruby(*engine, "Scene.spawn_prefab('slab.glb', position: Vector3.new(" + std::to_string(kSecondSpawnX) + ", 0, 0))");
+  frames(*engine, 1);
+  CHECK(shot_down_at(*engine, kSlabsApart) == "true");
+  CHECK(shot_down_at(*engine, kSecondSpawnX) == "true");
+  CHECK(ruby(*engine, "Decals.count") == "3");
+}
+
+TEST_CASE("a bullet hole on a spawned prefab piece goes with it as it moves") {
+  constexpr float kMovedBy = 5.0f;
+  const TempGame game(kGame);
+  prefab_game(game);
+  NullPresenter presenter({kScreenWidth, kScreenHeight});
+  auto engine = prefab_engine(game, &presenter);
+  ruby(*engine,
+       "$piece = Scene.spawn_prefab('slab.glb', position: Vector3.new(" + std::to_string(kSlabsApart) + ", 0, 0))");
+  frames(*engine, 1);
+  REQUIRE(shot_down_at(*engine, kSlabsApart) == "true");
+  ruby(*engine, "$piece.transform.position = Vector3.new(" + std::to_string(kSlabsApart + kMovedBy) + ", 0, 0)");
+  const DecalPiece& mark = decals_of(*engine).decals().back().pieces.front();
+  const ObjectId host = engine->scene().resolve(mark.host);
+  REQUIRE(host != kNoObject);
+  const std::vector<DecalCorner> corners = world_corners(mark, engine->scene().world_transform(host));
+  REQUIRE_FALSE(corners.empty());
+  CHECK(corners.front().position.x == doctest::Approx(kSlabsApart + kMovedBy).epsilon(kDecalReach));
 }
