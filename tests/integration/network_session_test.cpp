@@ -459,6 +459,26 @@ TEST_CASE("a host whose game takes 32 machines lets 31 guests in and turns the n
   CHECK(host.peers().back() == kMatchRoom);  // ids go up to the room's size
 }
 
+TEST_CASE("a host with no place left tells the guest it turns away why: the game is full, and its size") {
+  for (const bool approving : {false, true}) {
+    CAPTURE(approving);
+    NetworkSession host, first, second;
+    Table table;
+    std::string error;
+    host.set_room_size(kMinRoomSize);
+    host.require_approval(approving);  // (then the first holds its place while the game decides)
+    REQUIRE_MESSAGE(host.host(0, error), error);
+    table.seat(host);
+    table.seat(first);
+    table.seat(second);
+    REQUIRE(first.join(kLocalhost, host.port(), error));
+    REQUIRE(table.until([&] { return host.peers().size() + host.deciding() == 1; }));
+    REQUIRE(second.join(kLocalhost, host.port(), error));
+    REQUIRE(table.until([&table] { return table.count(2, NetworkEvent::Kind::Failed) == 1; }));
+    CHECK(table.last(2, NetworkEvent::Kind::Failed)->name == "the game is full: it holds 2 players");
+  }
+}
+
 TEST_CASE("a room size is held to what the protocol carries") {
   NetworkSession session;
   CHECK(session.room_size() == kDefaultRoomSize);

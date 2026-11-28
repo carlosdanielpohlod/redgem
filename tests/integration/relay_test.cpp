@@ -792,6 +792,20 @@ TEST_CASE("a room of a game that says nothing takes the default number of machin
   CHECK(party.in_state(NetworkSession::State::Offline) == 1);
 }
 
+TEST_CASE("a relay turning a guest away from a full room tells it why: the game is full, and its size") {
+  Party party(kMinRoomSize, kMinRoomSize);  // one guest more than it has places for
+  REQUIRE(party.everyone_tries(party.opener.room()));
+  REQUIRE(party.in_state(NetworkSession::State::Offline) == 1);
+  int told = 0;
+  for (std::size_t seat = 1; seat <= party.guests.size(); ++seat) {
+    const NetworkEvent* failed = party.meeting.last(seat, NetworkEvent::Kind::Failed);
+    if (failed == nullptr) continue;
+    CHECK(failed->name == "the game is full: it holds 2 players");
+    ++told;
+  }
+  CHECK(told == 1);
+}
+
 TEST_CASE("a whole party getting a room's code wrong, twice, is not kept out for guessing") {
   Party party;
   for (const char* misheard : {"WRONG1", "WRONG2"}) {

@@ -8,6 +8,7 @@
 #include <string>
 
 #include "core/log.hpp"
+#include "net/turn_away.hpp"
 
 namespace redgem::net {
 
@@ -102,10 +103,7 @@ void NetworkSession::admit(Link& link, std::vector<NetworkEvent>& events) {
 void NetworkSession::let_in(Link& link, int peer, std::vector<NetworkEvent>& events) {
   link.peer = peer;
   link.asking_as = 0;
-  if (!link.let_in()) {
-    link.connection.close();  // full
-    return;
-  }
+  if (!link.let_in()) return refuse(link, game_full_reason(room_size_));
   issue_token(link);
   link.connection.send(welcome_for(link));
   queue_for_everyone_but(link.peer, word_about(kArrived, link.peer));

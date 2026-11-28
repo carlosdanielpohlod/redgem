@@ -5,17 +5,28 @@
 
 #include "core/log.hpp"
 #include "net/rooms/room_codes.hpp"
+#include "net/turn_away.hpp"
 #include "server/game_server.hpp"
 
 namespace redgem::server {
 
+namespace {
+
+constexpr int kOneRoom = 1;
+
+// Whether what was full is one game: the room asked for by its code, or a server's only room. (Or
+// else every room, with none left to open, for quick play.)
+bool one_game_full(const net::Arrival& arrival, const RoomLimits& limits) {
+  return !arrival.room.empty() || limits.max_rooms == kOneRoom;
+}
+
+}  // namespace
+
 void GameServer::place(net::Arrival arrival) {
   if (arrival.resumes()) return place_back(arrival);
   const Placement placement = choose_room(seats(), arrival.room, settings_.limits);
-  if (placement.kind == Placement::Kind::UnknownRoom) {
-    lobby_.turn_away_guess(arrival);
-    return;
-  }
+  if (placement.kind == Placement::Kind::UnknownRoom) return lobby_.turn_away_guess(arrival);
+  if (placement.kind == Placement::Kind::Full) return turn_away_full(arrival);
   const bool new_room = placement.kind == Placement::Kind::NewRoom;
   Room* room = new_room ? open_room() : find_room(placement.code);
   if (!handed_to(room, arrival)) {
@@ -24,6 +35,13 @@ void GameServer::place(net::Arrival arrival) {
   }
   // A new room runs once it holds its first machine: empty, it would close at its first turn.
   if (new_room) run(*room);
+}
+
+void GameServer::turn_away_full(net::Arrival& arrival) const {
+  const RoomLimits& limits = settings_.limits;
+  arrival.connection.refuse(one_game_full(arrival, limits)
+                                ? net::game_full_reason(limits.max_players)
+                                : net::server_full_reason(limits.max_rooms, limits.max_players));
 }
 
 void GameServer::place_back(net::Arrival& arrival) {
