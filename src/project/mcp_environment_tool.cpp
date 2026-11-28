@@ -24,13 +24,21 @@ constexpr std::size_t kMostLights = 16;
 constexpr const char* kNoEnvironment =
     "no environment object: the scene has the defaults of a clear day (set makes one holding what it sets)";
 
-// A setting as it is set (the scene's own), or as a scene that says nothing gets it.
-std::string setting_line(const EnvironmentSetting& setting, const PropertyMap& own, const PropertyMap& defaults) {
-  const auto found = own.find(setting.key);
-  const bool set = found != own.end();
-  const PropertyValue& value = set ? found->second : defaults.at(setting.key);
-  return std::string(setting.key) + " = " + property_text(value) + (set ? "  (set)  " : "  (default)  ") +
-         setting.about + "\n";
+// Whose value it is: the scene's ("set", with what it gave when the renderer reads it otherwise:
+// held to its range, say), or the default, which follows the scene's other settings (fog_color
+// follows sky_horizon).
+std::string source_text(const std::string& key, const PropertyMap& own, const std::string& shown) {
+  const auto found = own.find(key);
+  if (found == own.end()) return "(default)";
+  const std::string given = property_text(found->second);
+  return given == shown ? "(set)" : "(set as " + given + ")";
+}
+
+// A setting as the renderer draws it, whose value that is, and what it does.
+std::string setting_line(const EnvironmentSetting& setting, const PropertyMap& own, const PropertyMap& drawn) {
+  const std::string shown = property_text(drawn.at(setting.key));
+  return std::string(setting.key) + " = " + shown + "  " + source_text(setting.key, own, shown) + "  " + setting.about +
+         "\n";
 }
 
 std::string environment_header(const SceneDocument& document, int index) {
@@ -41,9 +49,9 @@ std::string environment_header(const SceneDocument& document, int index) {
 std::string settings_lines(const SceneDocument& document, int index) {
   const PropertyMap none;
   const PropertyMap& own = index == kNoIndex ? none : document.node(index).props;
-  const PropertyMap defaults = environment_props(environment_from_props({}));
+  const PropertyMap drawn = environment_props(environment_from_props(own));
   std::string text;
-  for (const EnvironmentSetting& setting : environment_settings()) text += setting_line(setting, own, defaults);
+  for (const EnvironmentSetting& setting : environment_settings()) text += setting_line(setting, own, drawn);
   return text;
 }
 

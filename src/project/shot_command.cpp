@@ -256,16 +256,18 @@ bool points_apart(const std::optional<Vec3>& from, const std::optional<Vec3>& lo
 }
 
 // The pose --from and --look-at give, into `request` (none when neither is given). False when they
-// are not two points apart, or come with --camera.
+// are not two points apart.
 bool read_pose(const ToolLine& line, ShotRequest& request) {
   if (!asks_pose(line)) return true;
-  if (line.value(kCameraOption)) return false;
   const auto from = point_option(line, kFromOption);
   const auto look_at = point_option(line, kLookAtOption);
   if (!points_apart(from, look_at)) return false;
   request.play.pose = CameraPose{*from, *look_at};
   return true;
 }
+
+// Whether the line asks for a pose and a camera of the scene at once.
+bool names_two_cameras(const ToolLine& line) { return asks_pose(line) && line.value(kCameraOption).has_value(); }
 
 std::string pose_problem() {
   return tr("project.shot.needs_pose", {{"largest", number_text(config::kLargestCoordinate, kLargestDecimals)}});
@@ -280,6 +282,7 @@ std::variant<ShotRequest, std::string> request_of(const ToolLine& line) {
   request.file = line.words[kPictureWord];
   if (request.file.extension() != kPictureExtension) return tr("project.shot.needs_png");
   if (!read_timing(line, request)) return tr("project.shot.needs_size_and_time");
+  if (names_two_cameras(line)) return tr("project.shot.pose_or_camera");
   if (!read_pose(line, request)) return pose_problem();
   return request;
 }

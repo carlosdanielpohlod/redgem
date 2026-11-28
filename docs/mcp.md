@@ -74,7 +74,7 @@ it returns a tool error that says so, and the server keeps answering. Some MCP c
 servers with only a few environment variables; pass `DISPLAY` in the server's configuration
 if pictures are wanted. Prefer `game_run` to find out whether something works and use pictures
 for how it looks. To see a level from anywhere, give `from` and `look_at`: the scene's
-own cameras are left out, and no script moves the still one.
+own cameras are left out, and the still camera carries no script.
 
 ```json
 {"from": [0, 12, 20], "look_at": [0, 0, 0], "width": 1024}
@@ -268,7 +268,7 @@ environment object (the one with `environment = true`; see
 
 | Action | Result |
 |--------|--------|
-| `settings` | Every setting, a line each: its value, `(set)` by the scene or its `(default)`, and what it does. Then the scene's lights, at most 16. |
+| `settings` | Every setting, a line each: its value as the renderer reads it, `(set)` by the scene or its `(default)`, and what it does. A value the renderer reads otherwise than given (held to its range) says `(set as 3)`. Then the scene's lights, at most 16. |
 | `set` | Sets `settings`. Each is checked first, for its kind and range, and the call is refused whole when one is wrong. `null` gives a setting back to its default. A scene with no environment object gets one, holding only these settings. |
 
 ```json

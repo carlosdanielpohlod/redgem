@@ -105,6 +105,20 @@ TEST_CASE("environment set makes an environment object holding only the height f
   CHECK(has(game.settings(), "fog_height = 0  (default)"));
   CHECK(has(game.settings(), "bloom = 0.6  (set)"));
   CHECK_FALSE(has(Game::text_of(game.call(set({{env::kBloom, 0.7}}))), "made"));
+  REQUIRE(ok(game.call(set({{env::kFogColor, nullptr}, {env::kSkyHorizon, "#ff8040"}, {env::kAntialias, ""}}))));
+  CHECK(has(game.settings(), "fog_color = #ff8040  (default)"));  // (the fog takes the horizon's color)
+}
+
+TEST_CASE("environment settings says when the renderer reads a value otherwise than it was given") {
+  const Game game;
+  REQUIRE(ok(game.call(set({{env::kBloom, 0.5}}))));
+  auto document = mcp::saved_scene({game.dir, false, {}}, Json::object());
+  const int index = new_objects::environment_of(document);
+  REQUIRE(index != kNoIndex);
+  document.set_prop(index, env::kVignette, 3.0);  // (as a script may: it checks the kind alone)
+  std::string error;
+  REQUIRE_MESSAGE(document.save(error), error);
+  CHECK(has(game.settings(), "vignette = 1  (set as 3)"));
 }
 
 TEST_CASE("environment set refuses a wrong setting and changes nothing") {
@@ -169,11 +183,12 @@ TEST_CASE("redgem shot refuses a pose that is not two points apart, or one given
   for (const std::vector<std::string>& line :
        {std::vector<std::string>{folder, out, "--from", "1,2", "--look-at", "0,0,0"},
         std::vector<std::string>{folder, out, "--from", "1,2,3"},
-        std::vector<std::string>{folder, out, "--from", "1,2,3", "--look-at", "1,2,3"},
-        std::vector<std::string>{folder, out, "--from", "1,2,3", "--look-at", "0,0,0", "--camera", "Sun"}}) {
+        std::vector<std::string>{folder, out, "--from", "-1,2,3", "--look-at", "-1,2,3"}}) {
     const ToolResult result = run_shot_command(line);
     CHECK(result.exit_code == kExitUsage);
     CHECK(has(result.err + result.out, "--from and --look-at go together"));
   }
+  const ToolResult both = run_shot_command({folder, out, "--from", "-1,2,3", "--look-at", "0,0,0", "--camera", "Sun"});
+  CHECK(has(both.err, "not both"));
   CHECK_FALSE(fs::exists(out));
 }

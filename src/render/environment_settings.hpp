@@ -16,7 +16,7 @@ enum class SettingKind {
   Color,   // "#rrggbb"
   Number,  // a number from `low` to `high`
   Whole,   // a whole number from `low` to `high`
-  Text,    // a text (`choice` the only one it takes, when it names one)
+  Text,    // a text (when it names a `choice`, that or "")
   Flag,    // true or false
 };
 
@@ -26,7 +26,7 @@ struct EnvironmentSetting {
   double low;
   double high;
   const char* about;             // what it does, in a few words
-  const char* choice = nullptr;  // the only text a Text setting takes, if any
+  const char* choice = nullptr;  // the one text a Text setting takes besides "" (none), if any
 };
 
 // The settings, in the order environment.hpp lists them, to go through.

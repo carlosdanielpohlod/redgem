@@ -382,7 +382,8 @@
   "project.shot.needs_game_and_file": "needs <game> and the picture's file (out.png)",
   "project.shot.needs_png": "the picture's file must end in .png",
   "project.shot.needs_pose":
-      "--from and --look-at go together, each x,y,z (meters, at most {largest} from the origin) and apart, and not with --camera",
+      "--from and --look-at go together, each x,y,z (meters, at most {largest} from the origin), and apart",
+  "project.shot.pose_or_camera": "give --camera or --from and --look-at, not both",
   "project.shot.needs_size_and_time":
       "--size needs <width>x<height> (512x288), and --at seconds or --frames N from 0 up to an hour of the game",
   "project.shot.saved": "saved {file} ({width}x{height}, scene {scene} at {seconds} s)",

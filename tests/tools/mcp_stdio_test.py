@@ -108,7 +108,7 @@ class McpStdioTest(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("DISPLAY"), "needs a display")
     def test_shot_from_a_point_returns_a_png_image(self):
         replies, _ = exchange(GAME, [modern_call(1, "game_shot", {"width": 128, "at": 0.2,
-                                                                   "from": [0, 8, 12], "look_at": [0, 0, 0]})])
+                                                                   "from": [-6, 8, 12], "look_at": [0, 0, 0]})])
         content = replies[0]["result"]["content"]
         self.assertFalse(replies[0]["result"]["isError"], replies[0])
         self.assertTrue(base64.b64decode(content[0]["data"]).startswith(PNG_SIGNATURE))

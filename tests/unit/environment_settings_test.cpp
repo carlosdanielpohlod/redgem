@@ -97,6 +97,7 @@ TEST_CASE("a setting takes values of its kind within its range, the height fog's
   CHECK_FALSE(takes(env::kShadowCascades, 0.0));
   CHECK(takes(env::kAntialias, std::string("temporal")));
   CHECK_FALSE(takes(env::kAntialias, std::string("fxaa")));
+  CHECK(takes(env::kAntialias, std::string()));
   CHECK(takes(env::kFogColor, std::string("#aabbcc")));
   CHECK_FALSE(takes(env::kFogColor, std::string("grey")));
   CHECK(takes(env::kAutoExposure, true));
