@@ -1,5 +1,7 @@
 <p align="center"><img src="branding/redgem-logo.svg" alt="RedGem 3D Engine" width="460"></p>
 
+# RedGem
+
 <p align="center">
   <a href="https://github.com/carlosdanielpohlod/redgem/actions/workflows/linux.yml"><img src="https://github.com/carlosdanielpohlod/redgem/actions/workflows/linux.yml/badge.svg?branch=main" alt="Linux"></a>
   <a href="https://github.com/carlosdanielpohlod/redgem/actions/workflows/windows.yml"><img src="https://github.com/carlosdanielpohlod/redgem/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows"></a>
@@ -54,30 +56,33 @@ end
 
 - **Ruby scripting**: behaviours with `start`, `update`, triggers, collisions, timers and tweens;
   scenes set up in Ruby; classes load on first use, no `require`.
-- **Gameplay kit**: keyboard, mouse and gamepad input, menus and a HUD that scales with the
-  screen, particles, camera follow, orbit, shake and cuts, per-character animation with blending,
-  events and root motion, navigation and crowds, saved progress (a game versions its save data
-  and upgrades older saves).
+- **Gameplay kit**: keyboard, mouse and gamepad input, menus and a HUD that scales with the screen,
+  particles, camera follow, orbit, shake and cuts, per-character animation with blending, events
+  and root motion, navigation and crowds, saved progress (a game versions its save data and
+  upgrades older saves).
 - **NPCs**: state machines with sight and hearing, daily schedules, head tracking, crowd
   navigation, voiced branching dialogue and shared [quests](docs/scripting/quests.md).
-- **Multiplayer**: games found by themselves on the local network, rooms by code over the
-  internet through a relay that ships with the engine, named messages, objects kept in sync.
-- **Editor**: scene view with gizmos, hierarchy, inspector, Ruby code tabs with syntax colors,
-  play mode, undo, sculptable terrain, and one-click builds of the game for Linux, Windows and
-  Android (and, on a Mac, for the Mac), made in the background.
+- **Multiplayer**: games found by themselves on the local network, rooms by code over the internet
+  through a relay that ships with the engine, named messages, objects kept in sync, a send rate per
+  game, smooth drawing between physics steps, and hit boxes that follow each character's bones.
+- **Editor**: scene view with gizmos, hierarchy, inspector, Ruby code tabs with syntax colors, play
+  mode, undo, sculptable terrain painted in layers by hand or by rules, prefab overrides, per-asset
+  import settings with automatic levels of detail, and one-click builds of the game for Linux,
+  Windows and Android (and, on a Mac, for the Mac), made in the background.
 - **LLM support through MCP**: an Agent panel in the editor chats with Claude Code, Codex or your
-  own agent, which edits the open scene, writes scripts, presses Play and reads errors through
-  the editor's MCP tools. `redgem mcp` gives any MCP client the same tools, with or without an
-  open editor ([the Agent panel](docs/assistants.md#the-agent-panel), [MCP tools](docs/mcp.md)).
+  own agent, which edits the open scene, writes scripts, presses Play and reads errors through the
+  editor's MCP tools. `redgem mcp` gives any MCP client the same tools, with or without an open
+  editor ([the Agent panel](docs/assistants.md#the-agent-panel), [MCP tools](docs/mcp.md)).
 - **Blender as the modeling tool**: scenes are glTF files; custom properties carry gameplay data.
 - **Advanced graphics**: physically based materials, HDR with filmic tone mapping, sun shadows,
   reflections, ambient occlusion, bloom, fog, temporal anti-aliasing, water with refraction and
-  shore foam, scattered vegetation, particles that cast shadows, skeletal animation.
-- **Audio**: 3D positional sound with occlusion, music crossfades, sound priorities, and mix
-  groups with low-pass filters, reverb, and music ducking during dialogue.
+  shore foam, scattered vegetation, particles that cast shadows, skeletal animation, decals such as
+  bullet holes, and a first-person view model drawn over the scene.
+- **Audio**: 3D positional sound with occlusion and Doppler, music crossfades, sound priorities,
+  and mix groups with low-pass filters, reverb, and music ducking during dialogue.
 - **Physics**: rigid bodies, character controllers, vehicles, triggers, raycasts.
-- **Tests**: games are tested by scripts that play them frame by frame, run by a tool of their
-  own (`redgem-test`): the game your players get has no test code in it, and no editor either.
+- **Tests**: games are tested by scripts that play them frame by frame, run by a tool of their own
+  (`redgem-test`): the game your players get has no test code in it, and no editor either.
 
 ## Built with
 
@@ -93,6 +98,7 @@ RedGem stands on open source. Thank you to the people behind these projects.
 | [cgltf](https://github.com/jkuhlmann/cgltf) 1.15 | Loading glTF scenes | MIT |
 | [Dear ImGui](https://github.com/ocornut/imgui) 1.92.8 (docking) | The editor's interface | MIT |
 | [rlImGui](https://github.com/raylib-extras/rlImGui) | Dear ImGui on raylib | zlib |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) 0.25 | Lighter levels of detail of imported meshes | MIT |
 | [ImGuizmo](https://github.com/CedricGuillemet/ImGuizmo) | Move, rotate and scale gizmos | MIT |
 | [nlohmann/json](https://github.com/nlohmann/json) 3.12.0 | Reading and writing glTF JSON and settings; multiplayer messages (MessagePack) | MIT |
 | [Mbed TLS](https://www.trustedfirmware.org/projects/mbed-tls/) 3.6.7 | HTTPS for the games' web requests | Apache 2.0 |
@@ -112,7 +118,7 @@ The engine itself is **C++17**, built with CMake. Demo assets come from
 | System | Download | Then |
 |--------|----------|------|
 | Linux (x86_64) | [redgem-linux-x86_64.tar.gz](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-linux-x86_64.tar.gz) | unpack, run `bin/redgem` |
-| Linux (x86_64), AppImage | [redgem-linux-x86_64.AppImage](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-linux-x86_64.AppImage) | `chmod +x` it, run it |
+| Linux (x86_64), AppImage | [RedGem-x86_64.AppImage](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/RedGem-x86_64.AppImage) | `chmod +x` it, run it |
 | Windows (x86_64) | [redgem-windows-x86_64.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-windows-x86_64.zip) | unpack, run `redgem.exe` |
 | macOS (Apple Silicon) | [redgem-macos-arm64.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-macos-arm64.zip) | unpack, open `RedGem.app` (unsigned: see the README inside) |
 | macOS (Intel) | [redgem-macos-x86_64.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-macos-x86_64.zip) | unpack, open `RedGem.app` (unsigned: see the README inside) |
@@ -120,6 +126,9 @@ The engine itself is **C++17**, built with CMake. Demo assets come from
 In the project hub, choose **New game**, select **Platformer**, and create a project. Open it and
 press **Play**. Use WASD to move and Space to jump. See the [installation guide](docs/install.md)
 for system requirements and the [first-game tutorial](docs/first-game.md) to edit the level.
+
+The editor's **Agent** panel (optional) needs Node.js 18 or newer with npm and npx
+(`sudo apt install nodejs npm` on Ubuntu or Debian): see [The Agent panel](docs/assistants.md#the-agent-panel).
 
 With Docker, on Linux:
 

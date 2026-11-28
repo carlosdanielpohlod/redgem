@@ -53,6 +53,7 @@
 #include "render/render_math.hpp"
 #include "render/renderer.hpp"
 #include "render/scatter_chunks.hpp"
+#include "render/screen_levels.hpp"
 #include "render/shader_programs.hpp"
 #include "render/shaders/lit_fragment.hpp"
 #include "render/shadow_cascades.hpp"
@@ -145,7 +146,8 @@ struct RecordSource {
   float first_bone = 0.0f;
   float first_morph = 0.0f;
   float sway = 0.0f;
-  float record = 0.0f;  // its number
+  float record = 0.0f;            // its number
+  render_math::DrawnRange range;  // where it fades
 };
 
 // Where a skeleton is this frame: its first bone (what a skinned mesh is judged by) and how many.
@@ -422,7 +424,7 @@ struct Renderer::Impl {
   };
   std::vector<FrameDecal> frame_decals;
   Shader decal_shader{};
-  Texture2D decal_spot{};  // what a decal without a picture shows: a soft round spot
+  Texture2D decal_spot{};                                // what a decal without a picture shows: a soft round spot
   std::vector<render_math::SeeThroughDraw> see_through;  // the frame's, in the order they are drawn
   std::vector<bool> see_through_meshes;                  // by mesh: whether a part of it is drawn see-through
   bool any_see_through = false;                          // of any mesh: when none is, nothing is gathered
@@ -441,6 +443,8 @@ struct Renderer::Impl {
   void use_lit_features(const shaders::LitFeatures& features);
   void load_sky();
   void release();
+  // The buffers each frame fills: its texels, its slots of what the passes see, its particles.
+  void release_frame_buffers();
   void release_sky();
   void release_shaders();
 
@@ -537,6 +541,8 @@ struct Renderer::Impl {
   // the sun's shadow map and one more face of the reflections. `aspect`: width over height.
   void prepare_frame(const Scene& scene, const Camera3D& camera, const Environment& env, float aspect,
                      const ParticleSystem* particles);
+  // The frame's per-object data (texels and decals) and its lights, seen from `eye`.
+  void prepare_scene_data(const Scene& scene, const Environment& env, Vec3 eye);
   // The frame's passes, each timed by gpu_timers: prepare_frame, draw_lit_scene, post_process.
   void draw_timed_passes(const Scene& scene, const Camera3D& camera, const Environment& env, float aspect,
                          const ParticleSystem* particles, const RenderTexture2D* output);
@@ -567,8 +573,10 @@ struct Renderer::Impl {
   // Writes the shape keys an object shows at texel `first` (see morph_shapes.hpp), and says where
   // in `look`. Returns where the next object's texels go.
   std::size_t write_morphs(const GameObject& object, std::size_t first, render_math::InstanceLook& look);
+  // The distances an object is drawn at this frame (its level of detail's among them).
+  render_math::DrawnRange drawn_range_of(const GameObject& object) const;
   // Writes the record of the object in `slot`, unless it was written from the same last frame.
-  bool write_record(std::size_t slot, const render_math::InstanceLook& look);
+  bool write_record(std::size_t slot, const render_math::InstanceLook& look, const render_math::DrawnRange& range);
   // Writes an object's bones from texel `first` on: where each of its joints is now, times the
   // skin's inverse bind matrix. Nothing when the object has no (usable) skeleton.
   std::optional<render_detail::SkeletonPose> pose_skeleton(const Scene& scene, const GameObject& object,

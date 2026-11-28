@@ -7,7 +7,7 @@
 # The AppImage is run as a user runs it, through the runtime in front of its files, unpacking
 # itself each time (APPIMAGE_EXTRACT_AND_RUN): a container has no FUSE.
 #   tools/release/smoke_test.sh dist/release/redgem-linux-x86_64.tar.gz   # on Linux
-#   tools/release/smoke_test.sh dist/release/redgem-linux-x86_64.AppImage # on Linux
+#   tools/release/smoke_test.sh dist/release/RedGem-x86_64.AppImage # on Linux
 #   tools/release/smoke_test.sh dist/release/redgem-windows-x86_64.zip    # on Windows (Git Bash)
 #   tools/release/smoke_test.sh dist/release/redgem-macos-arm64.zip       # on a Mac of that kind
 set -euo pipefail

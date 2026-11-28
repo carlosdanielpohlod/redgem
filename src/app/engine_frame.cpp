@@ -22,7 +22,7 @@ void Engine::frame(float frame_seconds) {
   poll_network();
   answer_requests();
   follow_presenter();
-  advance_or_loading(frame_seconds);
+  advance_and_send(frame_seconds);
   // Audio can query static bodies. Do this before the next physics step runs in parallel.
   audio().update(frame_seconds);
   begin_prepared_step();
@@ -31,6 +31,12 @@ void Engine::frame(float frame_seconds) {
   keep_bindings();
   switch_scene_if_asked();
   profiler_.finish_frame();
+}
+
+// The frame's game (or loading), then what its scripts said goes out together: a write a machine.
+void Engine::advance_and_send(float frame_seconds) {
+  advance_or_loading(frame_seconds);
+  network_.flush();
 }
 
 void Engine::prepare_frame() {
@@ -113,9 +119,7 @@ void Engine::advance_game(float frame_seconds) {
   const float scale = context_.time.scale;
   settle_physics();  // (where the step would have run in place: after the frame's start and its callbacks)
   run_fixed_steps(fixed_steps_due(frame_seconds, scale));
-  // A long stall (a dragged window, a loading hitch) counts as one long frame, not as seconds of game.
-  const float unscaled =
-      options_.fixed_step ? fixed_delta() : std::min(frame_seconds, config::kMaxFrameSeconds);
+  const float unscaled = frame_length(frame_seconds);
   context_.time.unscaled_delta = unscaled;
   update_frame(unscaled * scale);
 }
@@ -143,8 +147,16 @@ void Engine::settle_physics() {
   finish_fixed_step(fixed_delta());
 }
 
+bool Engine::paced_by_clock() const { return !options_.fixed_step || context_.fixed_frame_seconds > 0.0f; }
+
+float Engine::frame_length(float frame_seconds) const {
+  // A long stall (a dragged window, a loading hitch) counts as one long frame, not as seconds of game.
+  if (!options_.fixed_step) return std::min(frame_seconds, config::kMaxFrameSeconds);
+  return context_.fixed_frame_seconds > 0.0f ? context_.fixed_frame_seconds : fixed_delta();
+}
+
 int Engine::fixed_steps_due(float frame_seconds, float scale) {
-  if (!options_.fixed_step) return clock_.advance(frame_seconds * scale);
+  if (paced_by_clock()) return clock_.advance(frame_length(frame_seconds) * scale);
   pending_steps_ += scale;
   const int steps = static_cast<int>(pending_steps_);
   pending_steps_ -= static_cast<float>(steps);
@@ -157,6 +169,7 @@ void Engine::update_frame(float delta) {
   // scripts run after and may override poses.
   animations_.advance(delta, scene_);
   apply_root_motion();
+  snap_hitboxes();
   particles_.update(delta);
   // (Animation events are part of the scripts' update: they come first in it.)
   hand_on_animation_events();
@@ -216,7 +229,9 @@ void Engine::prepare_fixed_step(float dt) {
 
 void Engine::finish_fixed_step(float dt) {
   context_.time.delta = dt;  // (the contacts' callbacks read the step's)
+  render_poses_.begin_step(scene_, *physics_);
   bodies::pull_poses(scene_, *physics_);
+  render_poses_.end_step(scene_);
   update_scene_water(water_, scene_, scene_desc_, *physics_, dt);
   for (const ContactEvent& event : physics_->drain_events()) {
     if (both_alive(event)) scripts_->dispatch(event);
@@ -235,16 +250,31 @@ void Engine::find_water() { update_scene_water(water_, scene_, scene_desc_, *phy
 
 void Engine::present() {
   const FrameProfileScope phase(profiler_, ProfilePhase::Presentation);
+  // Drawn between their last two steps (labels and all), the bodies are back where the steps left
+  // them before any script runs again.
+  render_poses_.place(scene_, drawn_share());
   append_debug_labels(context_, debug_draw_);
   append_profile_overlay(context_, {presenter_->gpu_timings(), &scripts_->vm().sampler().profile()});
   const TouchLayout* touch = input_source().touch_layout();
   controls_ = touch != nullptr ? control_circles(*touch) : std::vector<ControlCircle>();
+  hand_to_presenter();
+  render_poses_.restore(scene_);
+  forget_decoded_pictures();  // (the presenter has the scene's pictures by now)
+}
+
+void Engine::hand_to_presenter() {
   presenter_->present({scene_, scene_desc_, scene_generation_, context_.hud, particles_, context_.motion_blur,
                        context_.auto_exposure, controls_, images_dir_, context_.stop_recording_requested,
                        &water_.snapshot(), shows_profile_stats(context_), &debug_draw_, &water_.surfaces(),
                        &context_.material_emission, context_.backdrop_blur, &decals_});
-  forget_decoded_pictures();  // (the presenter has the scene's pictures by now)
 }
+
+// A frame that took a whole step, or whose step is waiting for or on the physics thread (as its
+// scripts run, then as it is drawn), draws the last step it has: the clock's share is of a step it
+// does not have yet. (Each frame then stays about a step behind the clock.)
+bool Engine::draws_last_step() const { return !paced_by_clock() || step_prepared_ || step_in_flight_; }
+
+float Engine::drawn_share() const { return draws_last_step() ? 1.0f : std::clamp(clock_.alpha(), 0.0f, 1.0f); }
 
 int Engine::run() {
   while (!finished()) frame(presenter_->frame_seconds());

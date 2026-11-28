@@ -40,12 +40,18 @@ the same pull request.
   The sky behind them gets none, so a scene with thick low fog matches its `fog_color` to the
   horizon. What water reflects is fogged as before, as thick at any height. The fog's light is
   one color: it is not shadowed, so fog in the shade of a hill glows toward the sun as in the open.
+- Only dynamic bodies, characters and vehicles (and what hangs from them) are drawn between their
+  last two steps. A kinematic body a script moves in `fixed_update` is drawn in steps, so a body
+  riding a moving kinematic platform shifts against it by up to a step at high frame rates. An
+  object a script places each `update` from a body's `transform.position` follows the step pose.
 - Animation graphs support clip states, one-dimensional blends and rectangular two-dimensional grids. State fades complete
   before another transition is evaluated; there are no hierarchical trees or irregular two-dimensional point clouds.
 - Animation events and root motion come from a character's own clips only: the scene's clips
   (`Animation`) fire no events and move nothing, and a graph received from another machine fires
   no events there. In a blend only the clip with the most weight fires events; a clip a
   character fades from is silent. At most eight laps of a clip fire per frame.
+- The editor's pose preview lists the clips the scene holds, those of its prefabs included. It
+  poses one object at a time with one clip: no blends, animation graphs, head aim or root motion.
 - Authored markers are read from one string custom property of the action (`redgem_events`):
   Blender's timeline and pose markers are not exported by its glTF exporter.
 - Root motion takes the horizontal travel and the yaw of each clip's highest moving node; its
@@ -55,6 +61,12 @@ the same pull request.
   the physics only: root motion leaves them alone. Root motion is not sent over the network:
   `NetworkSync` sends where the owner's character went, and on the other machines a character
   following a graph received from the owner is not pinned (its root moves in the pose).
+- Hit boxes (`Hitboxes.build`) are placed where their bones are after the clips pose them, before
+  scripts run: a head turned by `Animator#look_at` (which turns after the scripts) is met where the
+  clips put it. Their bodies keep the size they were made with when a bone is scaled (the box
+  object's own scale follows the bone), and they are made at run time only (the editor does not
+  show or place them). The host judges hits against its own pose of another player's character,
+  which follows that player's synced animation a moment behind.
 - The view model (`view_model = true`) is drawn over the world in one layer: particles, lights
   and debug lines are the world's, drawn with the world's field of view (start them at
   `Camera.from_view_model`), and the weapon is never hidden behind particles. It writes no motion
@@ -65,12 +77,14 @@ the same pull request.
   off the muzzle by as much as the shake moves the picture.
 - Decals (`Decals.place`) only darken what they lie on (their color multiplies it): a mark lighter
   than its surface (white paint on a dark wall) cannot be made, and they do not shine or reflect.
-  They are cut from the surfaces' triangles when placed, on the machine's main thread: a mark on a
-  dense mesh costs about a millisecond for each 100 000 triangles of the mesh it lands on, and a
-  mark is cut short past 512 triangles. They are not in reflections, and fog does not lighten them
-  with distance. A mesh that changes shape after a mark is placed (a sculpted terrain in the
-  editor) leaves the mark as it was. Skinned meshes, meshes with shape keys, and see-through or
-  cut-out materials (glass, leaves, a fence) take none.
+  They are cut from the surfaces' triangles near them when placed, on the machine's main thread, and
+  a mark is cut short past 512 triangles. The triangles of a dense mesh (512 or more in a part) are
+  sorted for that as the scene loads, about 20 ms for each 130 000 (kept, about 2 MB); a model
+  spawned later is sorted at the first mark on it. A mesh reshaped in place while the game runs is
+  not sorted again: new marks on what moved may fall short. They are not in reflections, and fog
+  does not lighten them with distance. A mesh that changes shape after a mark is placed (a sculpted
+  terrain in the editor) leaves the mark as it was. Skinned meshes, meshes with shape keys, and
+  see-through or cut-out materials (glass, leaves, a fence) take none.
 - Particle shadow casting is opt-in sun-facing alpha-cutout sprites (`cast_shadow: true`), not
   volumetric density shadows. Lit particles receive filtered scene sun shadows. Camera-depth soft
   fading does not affect the cast shadow silhouette; particles cast no shadows from point or spot
@@ -274,6 +288,14 @@ the same pull request.
   picture is read. A sound's settings are read once per name while a game runs; the editor's
   Project panel preview plays sounds as recorded. `mipmaps` needs a picture whose sides are powers
   of two on graphics that only take OpenGL ES 2 (some phones): other pictures get none there.
+- Levels of detail made on import (experimental): each level is a mesh of its own when the game
+  loads, so the vertices it shares with the full mesh in the file are held once per level in
+  memory. Meshes moved by a skeleton or by shape keys get no levels. A level is chosen by its
+  bounding sphere and the view's field of view: the shadow map and reflection captures draw the
+  level the camera sees. Each level copies its mesh object's tint, shadow, sway and visibility
+  props when it is made: a later change to them in the Inspector does not reach the levels.
+  Where two parts of a mesh (two materials) meet, their vertices stay put, so no crack opens;
+  separate meshes are simplified apart and may part a little where they touch.
 - Terrain is one 100 m square with vertex tint painting, no holes cut through it, and no joining of
   several terrains. A terrain re-exported from Blender is an ordinary mesh.
 - The editor's layer brush paints only terrains made in the editor (a ground mesh from Blender is
@@ -323,8 +345,6 @@ menu whose look each game sets:
 - A fixed step and server tick a game picks (64 or 128 Hz), and a send rate of its own.
 - Moving bodies and characters drawn between physics steps, so the camera is smooth above 60 fps.
 - Shots checked by the host against where the shooter saw the others (lag compensation).
-- Hit boxes on the bones of animated characters, posed on a dedicated server.
-- Rooms of more than 16 machines.
 - Inputs sent as numbered commands, character movement decided by the host, and prediction with
   correction on the player's own machine.
 - An unreliable, sequenced channel for inputs and positions beside the reliable one.
@@ -732,8 +752,9 @@ promise of how it will be closed.
   travel, and the players load the whole level. A game's own messages (`Network.emit`) are not
   held across a change: one sent as it starts reaches handlers of whichever level the receiver has
   by then.
-- A room holds at most 16 machines (a dedicated server's `--max-players` stops at 15), set by
-  the wire format, not by a game.
+- A room holds at most 64 machines (a game's `network.max_players` and a dedicated server's
+  `--max-players` stop at 63). Every pose still goes to every other machine: there is no
+  interest management, so traffic grows with the square of the room.
 - A dedicated server's status (`--status-port`) is one JSON document of the moment: no history,
   no Prometheus-style metrics, and no IPv6 address to bind it to.
 
@@ -775,15 +796,22 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
 - The opt-in MCP editor bridge ([docs/mcp.md](docs/mcp.md)) supports live inspection, atomic node
   edits (set, add of the GameObject menu's kinds, copies, groups and removals of several objects),
   selection of several objects and framing, undo/redo, save, play controls, single stepping,
-  bounded viewport images, runtime queries and event history. Model importing, prefabs,
-  materials and terrain brushes still use files or the editor UI. Native
+  bounded viewport images, runtime queries, event history and prefab placements' overrides.
+  Model importing, saving an object as a prefab, materials and terrain brushes still use files or
+  the editor UI. Native
   calls run serially and cannot be interrupted by a cancellation notification. The bridge cannot
   answer the editor's dialogs: `status` says when the editor offers to recover an earlier
   session's edits (`recovery_pending`), and while that dialog is open changes are refused (try
   again once someone answered it in the editor).
+- MCP's `terrain` works on the saved files: `paint` uses the saved mesh, and an open editor
+  shows the new weights once it reads the scene's files again. The editor's layer brush has no MCP
+  action yet.
 - MCP's `build` runs in the MCP server's process, from the files on disk: an open editor's
   unsaved edits are not in it, and its progress is not shown in the editor. A build cannot be
   cancelled, and a server asked to quit waits for its build to end.
+- MCP's `import_settings` `apply` needs a connected editor, and it reaches only the open scene:
+  other scenes keep their old import until they are opened and applied too. It finds only the
+  objects the editor imported (they carry `model_file`).
 - MCP's `project` tool checks a write as `redgem check` does: `game.json`'s physics, input and
   menu sections, and what the locales, dialogues and quests name of each other. Other sections of
   `game.json` and items no quest names are written as given. It edits files only: an open editor
@@ -795,6 +823,9 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   Slash commands and session modes are not offered, and answers are not selectable as text (code
   blocks have a Copy button). Past conversations are reopened through the agent (`session/load`): an
   agent that cannot do that starts anew, and a conversation the agent no longer keeps is gone.
+  The login shell's PATH is read once per editor run, and only when a program is not on the
+  editor's PATH: restart the editor after installing Node.js elsewhere. A shell slower than 3 seconds
+  to start is not waited for. On Windows, only PATH is searched.
 - The opt-in Ruby eval (`game_eval`, [docs/mcp.md](docs/mcp.md#ruby-eval-in-the-playing-game))
   runs in the game an editor plays, only: not in a game played with `--play`, a built game or a
   dedicated server. It needs an editor started with `--ruby-eval` and its token, which the editor

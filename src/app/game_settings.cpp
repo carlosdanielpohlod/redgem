@@ -36,6 +36,7 @@ constexpr const char* kTickHzKey = "tick_hz";
 constexpr const char* kPhysicsKey = "physics";
 constexpr const char* kNetworkKey = "network";
 constexpr const char* kSendHzKey = "send_hz";
+constexpr const char* kMaxPlayersKey = "max_players";
 constexpr const char* kUiKey = "ui";
 constexpr const char* kUiReferenceKey = "reference";
 constexpr const char* kUiMatchKey = "match";
@@ -140,6 +141,11 @@ std::string read_tick_hz(const nlohmann::json& json, GameSettings& settings) {
          std::to_string(config::kDefaultTickHz) + " Hz";
 }
 
+// Whether the game has a "network" object of settings (not just the network flag).
+bool has_network_section(const nlohmann::json& json) {
+  return json.contains(kNetworkKey) && json[kNetworkKey].is_object();
+}
+
 bool within_send_range(std::int64_t asked) { return asked >= config::kMinSendHz && asked <= config::kMaxSendHz; }
 
 bool holds_usable_send_rate(const nlohmann::json& section) {
@@ -150,7 +156,7 @@ bool holds_usable_send_rate(const nlohmann::json& section) {
 // what is wrong with it otherwise. (A "network" that is true or false is the game's network flag:
 // see app/game_identity.hpp.)
 std::string read_send_hz(const nlohmann::json& json, GameSettings& settings) {
-  if (!json.contains(kNetworkKey) || !json[kNetworkKey].is_object()) return {};
+  if (!has_network_section(json)) return {};
   const nlohmann::json& section = json[kNetworkKey];
   if (!section.contains(kSendHzKey)) return {};
   if (holds_usable_send_rate(section)) {
@@ -160,6 +166,28 @@ std::string read_send_hz(const nlohmann::json& json, GameSettings& settings) {
   return std::string(kGameSettingsFile) + ": network." + kSendHzKey + " must be a whole number from " +
          std::to_string(config::kMinSendHz) + " to " + std::to_string(config::kMaxSendHz) + "; objects send " +
          std::to_string(config::kDefaultSendHz) + " poses a second";
+}
+
+bool within_player_range(std::int64_t asked) { return asked >= net::kMinRoomSize && asked <= kMostPlayers; }
+
+bool holds_usable_player_count(const nlohmann::json& section) {
+  return holds_whole_number(section, kMaxPlayersKey) &&
+         within_player_range(section[kMaxPlayersKey].get<std::int64_t>());
+}
+
+// How many players a game holds, when the "network" section gives a number that can be used; what
+// is wrong with it otherwise.
+std::string read_max_players(const nlohmann::json& json, GameSettings& settings) {
+  if (!has_network_section(json)) return {};
+  const nlohmann::json& section = json[kNetworkKey];
+  if (!section.contains(kMaxPlayersKey)) return {};
+  if (holds_usable_player_count(section)) {
+    settings.max_players = section[kMaxPlayersKey].get<int>();
+    return {};
+  }
+  return std::string(kGameSettingsFile) + ": network." + kMaxPlayersKey + " must be a whole number from " +
+         std::to_string(net::kMinRoomSize) + " to " + std::to_string(kMostPlayers) + "; a game holds " +
+         std::to_string(net::kDefaultRoomSize) + " players";
 }
 
 void read_physics(const nlohmann::json& json, GameManifest& manifest) {
@@ -279,6 +307,17 @@ GameManifest default_manifest(const std::filesystem::path& game_dir) {
   return manifest;
 }
 
+// The fields a game can get wrong, each with what was wrong with it.
+void read_checked_fields(const nlohmann::json& json, GameManifest& manifest) {
+  manifest.id_error = read_id(json, manifest.settings.id);
+  manifest.android_error = read_android_section(json, manifest.settings.android);
+  manifest.script_budget_error = read_script_budget(json, manifest.settings);
+  manifest.tick_hz_error = read_tick_hz(json, manifest.settings);
+  manifest.send_hz_error = read_send_hz(json, manifest.settings);
+  manifest.max_players_error = read_max_players(json, manifest.settings);
+  manifest.prefab_budget_error = read_prefab_budget(json, manifest.settings.prefab_budget);
+}
+
 }  // namespace
 
 GameManifest read_game_manifest(const std::filesystem::path& game_dir) {
@@ -289,14 +328,17 @@ GameManifest read_game_manifest(const std::filesystem::path& game_dir) {
   read_window(json, manifest.settings);
   manifest.title_given = holds_text(json, kTitleKey);
   read_display(json, manifest.settings);
-  manifest.id_error = read_id(json, manifest.settings.id);
-  manifest.android_error = read_android_section(json, manifest.settings.android);
-  manifest.script_budget_error = read_script_budget(json, manifest.settings);
-  manifest.tick_hz_error = read_tick_hz(json, manifest.settings);
-  manifest.send_hz_error = read_send_hz(json, manifest.settings);
-  manifest.prefab_budget_error = read_prefab_budget(json, manifest.settings.prefab_budget);
+  read_checked_fields(json, manifest);
   read_sections(json, manifest);
   return manifest;
+}
+
+std::vector<std::string> network_problems(const GameManifest& manifest) {
+  std::vector<std::string> problems;
+  for (const std::string* error : {&manifest.send_hz_error, &manifest.max_players_error}) {
+    if (!error->empty()) problems.push_back(*error);
+  }
+  return problems;
 }
 
 std::vector<std::string> physics_problems(const GameManifest& manifest) {

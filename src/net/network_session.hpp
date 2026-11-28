@@ -171,6 +171,16 @@ class NetworkSession {
   // The code of the room this game is in, on a relay or a dedicated server; empty for a game
   // hosted directly.
   const std::string& room() const { return room_; }
+  // How many machines a game hosted here takes, the host included (a dedicated server counts as
+  // one): kMinRoomSize to kMaxPeers, kDefaultRoomSize until set. A newcomer past it is turned away.
+  // In a room opened on a relay the relay holds it to that, as said when the room opens. It lasts
+  // while hosting other games, until changed; a game already open keeps who is in it.
+  void set_room_size(int machines) { room_size_ = wire::usable_room_size(machines); }
+  int room_size() const { return room_size_; }
+  // Sends what this machine said since the last poll (and passed on, hosting). Messages are
+  // gathered and go out together, one write a machine: call it once the frame's scripts said what
+  // they had to say. (A poll sends what waits as well.)
+  void flush();
   // Leaves the game (ending it for everyone when hosting).
   void leave();
 
@@ -230,16 +240,16 @@ class NetworkSession {
     int peer = 0;  // 0 on the host until the newcomer said hello and was let in
     ByteAllowance allowance{kServedBytesPerSecond, kServedBurstBytes};       // on the game's host
     ByteAllowance messages{kServedMessagesPerSecond, kServedBurstMessages};  // ... counted in messages
-    float idle_for = 0.0f;  // seconds since it last said something to the game, on a dedicated server
-    int asking_as = 0;      // the id a newcomer would have, while the game decides on it
-    int ticket = 0;         // ... and what the decision names
+    float idle_for = 0.0f;      // seconds since it last said something to the game, on a dedicated server
+    int asking_as = kNoPeerId;  // the id a newcomer would have, while the game decides on it
+    int ticket = 0;             // ... and what the decision names
     float asking_for = 0.0f;
-    std::string token{};  // what gets its place back should it drop (empty: none is held for it)
-    float window = 0.0f;  // ... and for how long, as its welcome said
+    std::string token{};       // what gets its place back should it drop (empty: none is held for it)
+    float window = 0.0f;       // ... and for how long, as its welcome said
     std::string let_go_for{};  // why the host let it go, when it did (see kick)
 
-    bool let_in() const { return peer != 0; }
-    bool asking() const { return asking_as != 0; }
+    bool let_in() const { return peer != kNoPeerId; }
+    bool asking() const { return asking_as != kNoPeerId; }
     // A newcomer that has not said hello yet.
     bool before_hello() const { return !let_in() && !asking(); }
     // Whether it is the newcomer a decision with this ticket is about, and still there to hear it.
@@ -249,6 +259,8 @@ class NetworkSession {
     // A newcomer that may still say hello.
     bool waiting() const { return !let_in() && !connection.closed(); }
   };
+  // A connection to another machine, whose messages are gathered (see flush).
+  void add_link(Connection connection, int peer);
 
   // A place the host holds for a machine whose connection dropped (allow_reconnect).
   struct Held {
@@ -375,6 +387,10 @@ class NetworkSession {
   }
   // A pose from the machine at `link`, checked, passed on to everyone as the host believes it.
   void relay_checked_pose(Link& link, const nlohmann::json& passed, std::vector<NetworkEvent>& events);
+  // Checks a decoded pose against where the object was and may go, then passes it on as the host
+  // believes it.
+  void check_and_relay_pose(Link& link, const PoseUpdate& update, const Pose& claimed, const nlohmann::json& passed,
+                            std::vector<NetworkEvent>& events);
   // Passes a checked pose on: as it came while the others place the object where its machine
   // does, whole and where the host believes it once they no longer do (until the next whole pose
   // its machine sends that is believed: from then on they place it alike again).
@@ -502,6 +518,7 @@ class NetworkSession {
   bool approving_ = false;      // the game decides who comes in (require_approval)
   int last_ticket_ = 0;
   int waiting_per_address_ = kDefaultWaitingPerAddress;
+  int room_size_ = kDefaultRoomSize;
   std::string refusal_;  // why the host turned this machine away, while joining
   std::string room_;
   Socket listener_;

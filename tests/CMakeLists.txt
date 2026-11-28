@@ -12,6 +12,8 @@ add_executable(redgem_tests
   unit/script_profile_test.cpp
   unit/profile_overlay_test.cpp
   unit/gpu_timers_test.cpp
+  unit/frame_pacer_test.cpp
+  unit/picture_check_test.cpp
   unit/debug_labels_test.cpp
   unit/coarse_clock_test.cpp
   unit/stopwatch_test.cpp
@@ -55,6 +57,8 @@ unit/temp_dirs_test.cpp
   unit/scene_diff_test.cpp
   unit/asset_search_test.cpp
   unit/import_settings_test.cpp
+  unit/lod_levels_test.cpp
+  unit/pose_preview_test.cpp
   unit/mcp_test.cpp
   unit/project_json_files_test.cpp
   unit/new_object_kinds_test.cpp
@@ -151,6 +155,7 @@ unit/temp_dirs_test.cpp
   unit/morph_shapes_test.cpp
   unit/scatter_test.cpp
   unit/decals_test.cpp
+  unit/triangle_index_test.cpp
   unit/capture_views_test.cpp
   unit/shadow_cascades_test.cpp
   unit/temporal_test.cpp
@@ -254,6 +259,7 @@ unit/temp_dirs_test.cpp
   integration/symbol_cache_test.cpp
   integration/script_budget_test.cpp
   integration/tick_rate_test.cpp
+  integration/render_poses_test.cpp
   integration/script_budget_clock_test.cpp
   integration/save_budget_test.cpp
   integration/crash_handling_test.cpp
@@ -281,6 +287,7 @@ unit/temp_dirs_test.cpp
   integration/ui_input_test.cpp
   integration/ui_scale_test.cpp
   integration/camera_helpers_test.cpp
+  integration/hitboxes_test.cpp
   integration/decals_test.cpp
   integration/camera_switch_test.cpp
   integration/scene_parenting_test.cpp
@@ -317,7 +324,10 @@ unit/temp_dirs_test.cpp
   integration/packed_game_test.cpp
   integration/scene_tools_test.cpp
   integration/project_tools_test.cpp
+  integration/prefab_tools_test.cpp
+  integration/import_settings_tool_test.cpp
   integration/build_tool_test.cpp
+  integration/terrain_tool_test.cpp
   integration/scene_revision_test.cpp
   integration/play_tools_test.cpp
   integration/menu_checks_test.cpp
@@ -476,6 +486,13 @@ add_test(NAME system.tools.shot
          COMMAND redgem shot ${CMAKE_SOURCE_DIR}/games/platformer ${CMAKE_CURRENT_BINARY_DIR}/tools_shot.png --at 0.5)
 set_tests_properties(system.tools.shot PROPERTIES LABELS system RUN_SERIAL TRUE
   PASS_REGULAR_EXPRESSION "saved [^\n]*tools_shot.png \\(512x288, scene main at 0.5 s\\)")
+# (Full HD, a few seconds in: a picture the card does not draw whole warns, see picture_check.hpp.)
+add_test(NAME system.tools.shot_full_hd_drawn_whole
+         COMMAND redgem shot ${CMAKE_SOURCE_DIR}/games/platformer ${CMAKE_CURRENT_BINARY_DIR}/tools_shot_full_hd.png
+                 --at 4 --size 1920x1080)
+set_tests_properties(system.tools.shot_full_hd_drawn_whole PROPERTIES LABELS system RUN_SERIAL TRUE
+  PASS_REGULAR_EXPRESSION "saved [^\n]*tools_shot_full_hd.png \\(1920x1080, scene main at 4 s\\)"
+  FAIL_REGULAR_EXPRESSION "see-through")
 # (--at 0: the game as it starts, before its first step.)
 add_test(NAME system.tools.shot_at_the_start
          COMMAND redgem shot ${CMAKE_SOURCE_DIR}/games/platformer ${CMAKE_CURRENT_BINARY_DIR}/tools_shot_start.png
@@ -690,6 +707,7 @@ set_tests_properties(system.harness_reports_failures PROPERTIES LABELS system RU
 # The editor window itself, driven by a doctest program.
 add_executable(redgem_editor_system_tests editor_system/editor_test_main.cpp editor_system/editor_window_test.cpp
                editor_system/prefab_preview_test.cpp
+               editor_system/pose_preview_test.cpp
                editor_system/script_reload_test.cpp
                editor_system/physics_debug_test.cpp
                editor_system/story_panel_test.cpp
@@ -726,6 +744,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/specular_brdf_render_test.cpp
                render_system/height_fog_render_test.cpp
                render_system/render_look_test.cpp render_system/water_render_test.cpp render_system/scatter_lod_render_test.cpp render_system/particle_render_test.cpp
+               render_system/render_look_test.cpp render_system/water_render_test.cpp render_system/scatter_lod_render_test.cpp render_system/screen_lod_render_test.cpp render_system/particle_render_test.cpp
                render_system/see_through_render_test.cpp render_system/temporal_render_test.cpp
                render_system/mirrored_render_test.cpp
                render_system/view_model_render_test.cpp

@@ -28,6 +28,7 @@ Legacy clients send `initialize`, then `notifications/initialized`, before using
 | `scene_list` | Lists objects, taking optional `scene`, `limit` (default 50, `0` for all) and `depth`. |
 | `scene_get` | Reads one `object` by persistent `#id`, unique name or hierarchy path. |
 | `scene_edit` | Changes objects (see [Editing objects](#editing-objects)): `action` `set`, `add`, `duplicate`, `group` or `remove`, on `object` or several `objects`, with `assignments` (`key=value` strings), `kind`, `from`, `parent`, `scene`. Removal requires `confirm: true`. Saves the scene file. |
+| `scene_prefab` | A [prefab placement](prefabs.md#overrides)'s overrides (see [Prefab placements](#prefab-placements)): `action` `overrides`, `override`, `revert`, `apply` or `unpack`, on `object`. |
 | `scene_diff` | Compares with an earlier scene file named by `against` (a `.glb` inside the game), or with the scene as a Git `revision` saved it (`HEAD`, `HEAD~1`, `main`, a commit hash). Takes one of the two. |
 | `asset_search` | Finds the game's assets by the words of `query` in their name or folder, best match first: a line each with the kind and the path. `kind` keeps one kind (`model`, `texture`, `sound`, `script`, `prefab`: the folders `models/`, `images/`, `sounds/`, `scripts/`, `prefabs/`), `tag` the assets inside a subfolder of that name; `limit` defaults to 20 (`0` for all). |
 | `template_search` | Finds the templates new games start from by the words of `query` in their name or description. |
@@ -37,6 +38,8 @@ Legacy clients send `initialize`, then `notifications/initialized`, before using
 | `game_query` | Asks the playing game: `inspect` an `object`, `raycast` `from` one point `to` another, or `overlap` a sphere `at` a point with a `radius`. |
 | `project` | Reads and changes the game beyond its scenes, as files (see [The project](#the-project)): `action` `settings`, `set_settings`, `texts`, `set_texts`, `story`, `set_story`, `scenes`, `new_scene` or `new_game`. |
 | `build` | Makes a standalone game from the saved files, on a thread of its own (see [Building the game](#building-the-game)): `action` `start` or `status`. |
+| `terrain` | A terrain's ground layers and the rules that paint them, as files (see [Terrain layers](#terrain-layers)): `action` `layers`, `set_layers` or `paint`. |
+| `import_settings` | How the engine takes in one `asset` (see [Import settings](#import-settings)): `action` `settings`, `set` or `apply`. |
 | `api` | Reads the API index, a `class`, or a `search`. |
 | `events` | Reads this server's log history with `since`, `limit` (default 20, maximum 32), `level`. |
 
@@ -161,6 +164,48 @@ warnings it brings, such as texts a new language still lacks, come with the answ
 checked only through the quests that name it. The
 `changes`, `texts` and `content` objects are free-form; the checks, not the schema, judge them.
 
+## Terrain layers
+
+A terrain object blends up to eight ground layers when it has `prop.terrain_layers=<name>`: the
+layers file `terrains/<name>.json` (see [Terrain](levels.md#terrain)). `terrain` reads and writes
+those files and paints them:
+
+| Action | Result |
+|--------|--------|
+| `layers` | The game's layers files; with `name`, that file; with `object`, the file the object names. |
+| `set_layers` | Writes `content` as `terrains/<name>.json`. A file the game could not read is refused, and nothing is written. Replacing a file needs `confirm: true`. |
+| `paint` | Paints the `object`'s layers by the rules of its file, on its saved mesh, and writes the weights beside the file (`terrains/<name>.splat0.png`), as `redgem scene paint` does. |
+
+```json
+{"action": "set_layers", "name": "beach", "content": {"layers": [{"name": "sand", "albedo": "textures/sand/Color.jpg"}, {"name": "grass"}], "rules": [{"layer": "sand"}, {"layer": "grass", "height": {"min": 2, "soft": 1.5}}]}}
+{"action": "paint", "object": "Ground"}
+```
+
+Name the layers with `scene_edit` (`prop.terrain_layers=beach`) and save the scene before `paint`:
+it works on the saved files. `--read-only` keeps `layers`.
+
+## Prefab placements
+
+`scene_prefab` works on one placement of a prefab file, named by `object`:
+
+| Action | Result |
+|--------|--------|
+| `overrides` | What it overrides, a line per field: `lid position=0,3,0`, `lid props.tag=unset`; `.` is the placement itself. |
+| `override` | Sets fields of the inherited `part` (`lid`, `load/wheel`) with `assignments`: the keys of `scene_edit` `set` but `name` and `parent`. `prop.key=` drops a property the file gives, `removed=true` leaves the part out (`revert` brings it back). A field set back to the file's value is no longer overridden. The placement's own fields are set with `scene_edit` `set`. |
+| `revert` | Drops one `field` of a `part` (`part` `.` with a `field`: the placement's own, such as `props.tag`), every override of a `part`, or, with neither, all of them. Added children stay. |
+| `apply` | Writes the overrides and added children into the prefab file, which every placement of it then has. Needs `confirm: true`. |
+| `unpack` | Replaces the placement with plain objects from its file, its overrides applied. Needs `confirm: true`. |
+
+```json
+{"action": "override", "object": "Crate1", "part": "lid", "assignments": ["position=0,3,0", "prop.tag="]}
+{"action": "revert", "object": "Crate1", "part": "lid", "field": "props.tag"}
+```
+
+In a live editor each change is one undo step and stays unsaved until `save`; `apply` writes the
+prefab file at once (undo gives the placement its overrides and added children back, while the
+file keeps them too: apply again, or revert, rather than undo). On
+files, the scene is saved after each change. `--read-only` keeps `overrides`.
+
 ## Building the game
 
 `build` makes the game a player can run, as the editor's Build menu does: `start` returns at once,
@@ -183,6 +228,29 @@ and `status` says how it goes.
 executable, the app, the APK or bundle) or why not, with the last lines the build logged; these
 also reach `events`. A build works from the files on disk: save the editor's edits first. It
 replaces only what an earlier build wrote in that folder. One build runs at a time.
+
+## Import settings
+
+`import_settings` reads and sets the [import settings](import-settings.md) of one model, texture
+or sound, named by `asset`, its path inside the game:
+
+| Action | Result |
+|--------|--------|
+| `settings` | Its fields, a line each with the value and the choices: `up_axis = y (y, z)`. A file without a sidecar shows the defaults. |
+| `set` | Writes `fields` into its sidecar (`<asset>.import.json`). Every field is set, or none is: an unknown field or a value out of range refuses the call. `null` puts a field back to its default. |
+| `apply` | Imports a model of `models/` again wherever the editor's open scene holds it. Only a connected editor does this. |
+
+```json
+{"action": "set", "asset": "models/oak.glb", "fields": {"scale": 0.01, "up_axis": "z", "lod_levels": 2}}
+{"action": "apply", "asset": "models/oak.glb"}
+```
+
+A texture or a sound takes its new settings the next time it is loaded, and a model the next time
+it is imported. `apply` finds the objects the editor imported from that model (their
+`model_file` property). Each one keeps its name, place, properties and scripts, and what it held
+is replaced by the new import. Each object is one undo step, unsaved until `save`. Without an
+editor, `apply` is refused: the settings are saved, and the editor uses them when it imports the
+model. `--read-only` keeps `settings`.
 
 ## Live editor
 

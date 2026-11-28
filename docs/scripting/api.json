@@ -691,6 +691,20 @@
           "example": "transform.position = Vector3.new(0, 1, 0)"
         },
         {
+          "name": "render_position",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "Vector3"},
+          "about": "where it is drawn this frame: between its body's last two physics steps (or those of the body it rides on); its position otherwise. Read it in update or late_update: in fixed_update the frame's steps are not all taken yet"
+        },
+        {
+          "name": "render_rotation",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "Vector3"},
+          "about": "how it is turned as drawn this frame, in degrees (see render_position)"
+        },
+        {
           "name": "local_position",
           "stability": "stable",
           "params": [],
@@ -5677,6 +5691,63 @@
       ],
       "notes": "Marks darken what they lie on (their color multiplies it), so they take its light and shade. They stay on the object they fell on as it moves, and go with it when it is destroyed or hidden. Skinned meshes, meshes with shape keys, prefabs, the view model, water, and see-through or cut-out materials take none; a two-sided surface takes them on both sides. Marks are local: never sent to other machines, and a machine that draws nothing keeps none. A scene loaded anew starts without them.",
       "guide": "gameplay.md#leave-marks-decals"
+    },
+    {
+      "name": "Hitboxes",
+      "stability": "experimental",
+      "kind": "module",
+      "about": "Hit boxes on an animated character's bones, and the body part a shot hit.",
+      "methods": [
+        {
+          "name": "build",
+          "stability": "experimental",
+          "static": true,
+          "params": [
+            {
+              "name": "character",
+              "type": "GameObject"
+            },
+            {
+              "name": "map",
+              "type": "Hash[String | Symbol, Hash[Symbol, untyped]]"
+            },
+            {
+              "name": "layer",
+              "type": "String | Symbol | nil",
+              "keyword": true,
+              "optional": true,
+              "default": "nil"
+            }
+          ],
+          "returns": {
+            "type": "Array[GameObject]"
+          },
+          "about": "makes a kinematic box, capsule or sphere under each named bone (region:, size:, offset:, shape:), kept where its bone is every frame; returns them"
+        },
+        {
+          "name": "region",
+          "stability": "experimental",
+          "static": true,
+          "params": [
+            {
+              "name": "hit",
+              "type": "Hash[Symbol, untyped] | nil"
+            }
+          ],
+          "returns": {
+            "type": "Symbol | nil"
+          },
+          "about": "the region of the hit box a raycast hit met, or nil for no hit or anything else"
+        }
+      ],
+      "internal": [
+        "__box",
+        "__hitbox_props",
+        "__size",
+        "__vector"
+      ],
+      "notes": "A hit box is a child object of its bone (props region, hitbox and layer), so destroying the character takes its boxes along. Boxes are posed where the game runs, a dedicated server included: the host judges hits against the pose it shows, which for another player's character follows that player's synced animation, a moment behind (no lag compensation).",
+      "guide": "gameplay.md#hit-boxes-on-animated-characters"
     },
     {
       "name": "Scatter",

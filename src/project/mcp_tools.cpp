@@ -15,8 +15,11 @@
 #include "core/config.hpp"
 #include "project/mcp_game_tools.hpp"
 #include "project/mcp_build_tool.hpp"
+#include "project/mcp_import_settings_tool.hpp"
 #include "project/mcp_project_tools.hpp"
+#include "project/mcp_terrain_tool.hpp"
 #include "project/scene_command.hpp"
+#include "project/prefab_edits.hpp"
 #include "project/scene_edits.hpp"
 #include "project/scene_revision.hpp"
 #include "project/search_command.hpp"
@@ -53,13 +56,32 @@ Words scene_words(const Options& options, const Json& args, const char* action) 
 
 // scene_edit on the saved scene: opened, edited as the editor would, and saved (not saved when
 // the call is wrong, which throws what to change).
-Json edit_files(const Options& options, const Json& args) {
+SceneDocument saved_scene(const Options& options, const Json& args) {
   std::string error;
   const auto file = named_scene_file(options.game, args.value("scene", std::string(config::kMainSceneName)), error);
   if (!file) throw std::invalid_argument(error);
   auto opened = SceneDocument::open(*file);
   if (const auto* problem = std::get_if<std::string>(&opened)) throw std::invalid_argument(*problem);
-  SceneDocument& document = std::get<SceneDocument>(opened);
+  return std::get<SceneDocument>(std::move(opened));
+}
+
+// scene_prefab on the saved scene: saved when the action changes it.
+// (apply writes the prefab file before the scene: the scene is saved once first, so that a scene
+// that cannot be saved is found before the prefab file changes.)
+Json prefab_files(const Options& options, const Json& args) {
+  SceneDocument document = saved_scene(options, args);
+  const std::string action = args.at("action");
+  std::string error;
+  if (action == "apply" && !document.save(error)) return tool_result(error, true);
+  const PrefabOutcome outcome = edit_prefab(document, options.game, args);
+  if (reads_prefab(action) || document.save(error)) return tool_result(outcome.text);
+  if (action == "apply") error = "the prefab file was written, but the scene was not saved: " + error;
+  return tool_result(error, true);
+}
+
+Json edit_files(const Options& options, const Json& args) {
+  std::string error;
+  SceneDocument document = saved_scene(options, args);
   SceneEdit edit{document, options.game / config::kScriptsDirName, {}};
   const EditOutcome outcome = edit_scene(edit, args);
   if (!document.save(error)) return tool_result(error, true);
@@ -204,8 +226,11 @@ constexpr Native kNativeTools[] = {
     {"game_shot", game_shot},
     {"game_query", game_query},
     {"scene_edit", edit_files},
+    {"scene_prefab", prefab_files},
     {"project", project_tool},
     {"build", build_tool},
+    {"terrain", terrain_tool},
+    {"import_settings", import_settings_tool},
 };
 
 Json native_result(const Options& options, const std::string& name, const Json& args) {
@@ -216,10 +241,11 @@ Json native_result(const Options& options, const std::string& name, const Json& 
   if (!result) throw std::logic_error("missing native command");
   return tool_result(result->out + result->err, result->exit_code != kExitSuccess);
 }
-// The tools a connected editor answers, about its unsaved document and its own process.
+// The tools a connected editor answers, about its unsaved document and its own process
+// (import_settings: its apply imports models again in the open scene).
 bool answered_live(const std::string& name) {
   return name == "editor" || name == "events" || name == "game_query" || name.rfind("scene_", 0) == 0 ||
-         is_ruby_eval_tool(name);
+         name == "import_settings" || is_ruby_eval_tool(name);
 }
 
 constexpr const char* kNoEditor =

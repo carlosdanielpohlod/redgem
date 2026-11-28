@@ -48,7 +48,12 @@ using ProgramFinder = std::function<std::filesystem::path(const std::string& pro
 std::string login_hint(const AgentProfile& agent);
 
 // How to start an agent: its command when it is installed, else its package through npx. nullopt,
-// with `error` saying what to install, when neither is there.
+// with `error` saying what to install, when neither is there. A program found outside the editor's
+// PATH (`editor_path`) runs by its whole path, its folder first on the agent's PATH: npx, and asdf's
+// shims, start node from beside them.
+std::optional<ProgramCall> launch_call(const AgentProfile& agent, const ProgramFinder& find,
+                                       const std::string& editor_path, std::string& error);
+// The same with the editor's own PATH.
 std::optional<ProgramCall> launch_call(const AgentProfile& agent, const ProgramFinder& find, std::string& error);
 
 // The settings' text fields: arguments a line each, and environment variables as NAME=value lines.

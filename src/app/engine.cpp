@@ -49,7 +49,7 @@ void warn_of_unusable(const GameManifest& manifest) {
   if (!manifest.id_error.empty()) log::warning(manifest.id_error);
   if (!manifest.script_budget_error.empty()) log::warning(manifest.script_budget_error);
   if (!manifest.tick_hz_error.empty()) log::warning(manifest.tick_hz_error);
-  if (!manifest.send_hz_error.empty()) log::warning(manifest.send_hz_error);
+  warn_of_all(network_problems(manifest));
   if (!manifest.prefab_budget_error.empty()) log::warning(manifest.prefab_budget_error);
   warn_of_all(physics_problems(manifest));
   warn_of_all(manifest.servers_warnings);
@@ -135,6 +135,9 @@ void Engine::initialize() {
 
 void Engine::open_network(const GameSettings& settings) {
   network_.validate_movement(settings.movement);
+  // A player hosting is one of the game's players. A dedicated server places as many in a room as
+  // it was told (see server/room_choice.hpp), and plays nobody itself.
+  network_.set_room_size(serves_a_room() ? net::kMaxPeers : settings.max_players);
   if (serves_a_room()) network_.serve_room(options_.server_room);
 }
 
@@ -162,8 +165,8 @@ int Engine::chosen_physics_threads(const GameSettings& settings) const {
 void Engine::open_presenter(const GameSettings& settings) {
   if (presenter_ == nullptr) {
     // Shown by nobody, the game is as big as its settings say.
-    own_presenter_ = std::make_unique<NullPresenter>(SurfaceSize{settings.window_width, settings.window_height},
-                                                     fixed_delta());
+    own_presenter_ =
+        std::make_unique<NullPresenter>(SurfaceSize{settings.window_width, settings.window_height}, fixed_delta());
     presenter_ = own_presenter_.get();
   }
   read_surface_sizes();
@@ -276,6 +279,7 @@ void Engine::connect_effects() {
   context_.particle_emitters = &particle_emitters_;
   context_.decals = &decals_;
   context_.renders_particles = options_.presenter != nullptr;
+  decals_.start_over(context_.renders_particles ? &scene_ : nullptr, scene_desc_);  // the first scene's
   context_.debug_draw = options_.presenter != nullptr ? &debug_draw_ : nullptr;
 }
 
@@ -292,6 +296,7 @@ void Engine::connect_world() {
   context_.navigation = &navigation_;
   context_.water = &water_.surfaces();
   context_.bake_navigation = [this] { bake_navigation(); };
+  context_.drawn_transform = [this](ObjectId id) { return render_poses_.drawn(scene_, id, drawn_share()); };
 }
 
 void Engine::connect_network() {
@@ -339,6 +344,9 @@ void Engine::connect_context() {
     if (water_teleport_write(*physics_, id, write)) water_.forget(scene_.handle(id));
   };
   context_.spawn = [this](const SpawnRequest& request) { return spawn(request); };
+  context_.make_object = [this](const NodeDesc& node, const SpawnRequest& request) {
+    return make_object(node, request);
+  };
   context_.spawn_prefab = [this](const std::string& file, const SpawnRequest& request) {
     return spawn_prefab(file, request);
   };
