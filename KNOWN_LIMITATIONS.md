@@ -36,6 +36,10 @@ the same pull request.
 
 ## Rendering and animation
 
+- The `"textures"` section of `game.json` applies to the game (its window and `redgem shot`), not to
+  the editor, which shows every texture at full size. It does not shrink `.ktx2` pictures, which go
+  to the card as they are. Compression by the driver is BC1 and BC3 only: no BC5 for normal maps nor BC7,
+  and none on OpenGL ES (Android, the web).
 - Low fog (`fog_falloff`), its sunlight (`fog_sun_scatter`) and `haze` lie over surfaces only.
   The sky behind them gets none, so a scene with thick low fog matches its `fog_color` to the
   horizon. What water reflects is fogged as before, as thick at any height. The fog's light is

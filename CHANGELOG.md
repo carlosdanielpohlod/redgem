@@ -17,6 +17,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **A cap on the size of a game's textures, and textures compressed by the driver** (experimental).
+  `game.json`'s `"textures": {"max_size": 2048}` scales down every texture of a scene, those inside
+  `.glb` models included, as it loads. `"compression": "driver"` has the graphics driver compress
+  them (BC1 without alpha, BC3 with it) as they go to the card. Both are off unless given.
+
 - **Save a game to GitHub from the editor, without knowing Git.** The new Changes panel sets the
   game's folder up as a repository (a `.gitignore` for build output and recovery files, Git LFS for
   models, pictures and sounds, a first version), publishes it to a new GitHub repository (private by

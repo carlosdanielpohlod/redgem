@@ -176,6 +176,12 @@ void check_classes(const SceneChecks& checks) {
   for (const auto& [script, place] : checks.attached) check_class(checks, (*engine)->scripts(), script, place);
 }
 
+// The game file's settings that were read but sounded wrong.
+void add_manifest_warnings(const GameManifest& manifest, CheckReport& report) {
+  for (const std::string& warning : manifest.physics_warnings) report.warnings.push_back(warning);
+  for (const std::string& warning : manifest.texture_warnings) report.warnings.push_back(warning);
+}
+
 }  // namespace
 
 std::vector<std::string> script_files(const fs::path& scripts_dir) {
@@ -198,7 +204,7 @@ void check_game_file(const fs::path& game_dir, CheckReport& report) {
     if (!error->empty()) report.errors.push_back(*error);
   }
   for (const std::string& problem : network_problems(manifest)) report.errors.push_back(problem);
-  for (const std::string& warning : manifest.physics_warnings) report.warnings.push_back(warning);
+  add_manifest_warnings(manifest, report);
 }
 
 void check_scripts(const fs::path& game_dir, CheckReport& report) {

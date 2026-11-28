@@ -1,5 +1,6 @@
 #include "render/texture_loading.hpp"
 
+#include <atomic>
 #include <cstdint>
 #include <cstdlib>
 #include <optional>
@@ -101,13 +102,37 @@ Texture2D compressed_scene_texture(const std::vector<std::uint8_t>& encoded) {
   return picture ? upload_compressed(*picture) : Texture2D{};
 }
 
-// The texture of a picture decoded on the CPU, with the mipmaps the card makes for it.
+// What a game's textures may take of the card (see texture_limits.hpp): set once, before its scenes
+// load, and read by whichever thread decodes their pictures.
+std::atomic<int>& texture_cap() {
+  static std::atomic<int> cap{kUncappedTextureSize};
+  return cap;
+}
+std::atomic<bool>& compressed_by_driver() {
+  static std::atomic<bool> compressed{false};
+  return compressed;
+}
+
+// A decoded picture on the card with its smaller copies: compressed by the driver when the game
+// asks for it and the card can, as it is otherwise.
+Texture2D card_texture(const Image& picture) {
+  if (compressed_by_driver().load()) {
+    const Texture2D compressed = upload_driver_compressed(picture);
+    if (compressed.id != 0) return filtered(compressed);
+  }
+  return with_smaller_copies(LoadTextureFromImage(picture));
+}
+
+// The texture of a picture decoded on the CPU, no bigger than the game's cap.
 Texture2D decoded_scene_texture(const ImageData& image) {
   Image decoded = decode_picture(image.encoded);
-  if (!IsImageValid(decoded)) log::warning("scene picture is unreadable; using a checkerboard");
-  Texture2D texture = texture_or_placeholder(decoded);
+  if (!IsImageValid(decoded)) {
+    log::warning("scene picture is unreadable; using a checkerboard");
+    return with_smaller_copies(missing_picture_texture());
+  }
+  fit_picture(decoded, texture_cap().load());
+  const Texture2D texture = card_texture(decoded);
   UnloadImage(decoded);
-  if (texture.id != 0) GenTextureMipmaps(&texture);
   return texture;
 }
 
@@ -145,7 +170,7 @@ Texture2D load_scene_texture(const ImageData& image, const DecodedPicture& decod
   if (decoded.empty()) return load_scene_texture(image);
   // (raylib only reads the pixels of an image it uploads.)
   const Image rows{const_cast<std::uint8_t*>(decoded.pixels.data()), decoded.width, decoded.height, 1, decoded.format};
-  return with_smaller_copies(LoadTextureFromImage(rows));
+  return card_texture(rows);
 }
 
 DecodedPicture decode_scene_picture(const ImageData& image) {
@@ -153,6 +178,7 @@ DecodedPicture decode_scene_picture(const ImageData& image) {
   if (brings_mipmaps(image.encoded)) return {};
   Image decoded = decode_picture(image.encoded);
   if (!IsImageValid(decoded)) return DecodedPicture{0, 0, 0, {}, true};
+  fit_picture(decoded, texture_cap().load());
   const auto* first = static_cast<const std::uint8_t*>(decoded.data);
   const auto bytes = static_cast<std::size_t>(GetPixelDataSize(decoded.width, decoded.height, decoded.format));
   DecodedPicture picture{decoded.width, decoded.height, decoded.format, {first, first + bytes}, false};
@@ -178,6 +204,11 @@ Texture2D load_picture_file(const std::filesystem::path& folder, const std::stri
   const Texture2D texture = texture_or_placeholder(decoded);
   UnloadImage(decoded);
   return texture;
+}
+
+void set_scene_texture_limits(const TextureLimits& limits) {
+  texture_cap().store(limits.max_size);
+  compressed_by_driver().store(limits.driver_compression);
 }
 
 }  // namespace redgem::render_detail
