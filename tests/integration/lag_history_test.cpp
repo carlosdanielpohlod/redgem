@@ -77,7 +77,7 @@ struct Range {
 
   // What a ray straight down onto x meets: the box, or nothing.
   bool box_at(float x) const {
-    const auto hit = physics->raycast({x, kBoxHeight + kAbove, 0}, kDown, kRayLength);
+    const auto hit = physics->raycast(Vec3{x, kBoxHeight + kAbove, 0}, kDown, kRayLength, kNoObject);
     return hit && hit->object == kBox;
   }
 };
