@@ -27,19 +27,6 @@ std::string settings_text(const std::string& asset, const import_settings::Setti
   return text;
 }
 
-// Sets each "field=value" word; false and `error` at the first that cannot be set.
-bool assign_all(import_settings::Settings& settings, const std::vector<std::string>& assignments, std::string& error) {
-  for (const std::string& word : assignments) {
-    const auto mark = word.find(kAssignmentMark);
-    if (mark == std::string::npos || mark == 0) {
-      error = tr("project.assets.settings.bad_assignment", {{"word", word}});
-      return false;
-    }
-    if (!import_settings::set(settings, word.substr(0, mark), word.substr(mark + 1), error)) return false;
-  }
-  return true;
-}
-
 ToolResult changed_settings(const fs::path& file, const std::string& asset, import_settings::Settings settings,
                             const std::vector<std::string>& assignments) {
   std::string error;
@@ -52,6 +39,18 @@ ToolResult changed_settings(const fs::path& file, const std::string& asset, impo
 }
 
 }  // namespace
+
+bool assign_all(import_settings::Settings& settings, const std::vector<std::string>& assignments, std::string& error) {
+  for (const std::string& word : assignments) {
+    const auto mark = word.find(kAssignmentMark);
+    if (mark == std::string::npos || mark == 0) {
+      error = tr("project.assets.settings.bad_assignment", {{"word", word}});
+      return false;
+    }
+    if (!import_settings::set(settings, word.substr(0, mark), word.substr(mark + 1), error)) return false;
+  }
+  return true;
+}
 
 ToolResult asset_settings(const fs::path& game_dir, const std::string& asset,
                           const std::vector<std::string>& assignments) {

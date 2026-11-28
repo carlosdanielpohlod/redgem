@@ -3,6 +3,7 @@
 #include "app/engine.hpp"
 
 #include <algorithm>
+#include <string>
 
 #include "app/scene_bodies.hpp"
 #include "app/debug_labels.hpp"
@@ -177,6 +178,7 @@ void Engine::update_frame(float delta) {
   process_destroyed();
   head_aims_.apply(scene_, delta);  // heads turn on top of the clips' pose and the scripts'
   if (context_.renders_particles) particle_emitters_.advance(delta, scene_, particles_);
+  record_lag();  // (where the frame shows them, all moved)
 }
 
 void Engine::apply_root_motion() {
@@ -254,7 +256,8 @@ void Engine::present() {
   // them before any script runs again.
   render_poses_.place(scene_, drawn_share());
   append_debug_labels(context_, debug_draw_);
-  append_profile_overlay(context_, {presenter_->gpu_timings(), &scripts_->vm().sampler().profile()});
+  const std::string card_memory = shows_profile_stats(context_) ? presenter_->card_memory() : std::string();
+  append_profile_overlay(context_, {presenter_->gpu_timings(), &scripts_->vm().sampler().profile(), card_memory});
   const TouchLayout* touch = input_source().touch_layout();
   controls_ = touch != nullptr ? control_circles(*touch) : std::vector<ControlCircle>();
   hand_to_presenter();

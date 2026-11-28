@@ -13,6 +13,7 @@ add_executable(redgem_tests
   unit/profile_overlay_test.cpp
   unit/gpu_timers_test.cpp
   unit/frame_pacer_test.cpp
+  unit/card_memory_test.cpp
   unit/picture_check_test.cpp
   unit/debug_labels_test.cpp
   unit/coarse_clock_test.cpp
@@ -52,12 +53,14 @@ unit/temp_dirs_test.cpp
   unit/prefab_export_test.cpp
   unit/prefab_overrides_test.cpp
   unit/prefab_instances_test.cpp
+  unit/prefab_card_test.cpp
   unit/script_reload_test.cpp
   unit/scene_stable_ids_test.cpp
   unit/scene_diff_test.cpp
   unit/asset_search_test.cpp
   unit/import_settings_test.cpp
   unit/lod_levels_test.cpp
+  unit/lod_bake_test.cpp
   unit/pose_preview_test.cpp
   unit/mcp_test.cpp
   unit/project_json_files_test.cpp
@@ -288,6 +291,8 @@ unit/temp_dirs_test.cpp
   integration/ui_scale_test.cpp
   integration/camera_helpers_test.cpp
   integration/hitboxes_test.cpp
+  integration/lag_history_test.cpp
+  integration/lag_compensation_test.cpp
   integration/decals_test.cpp
   integration/camera_switch_test.cpp
   integration/scene_parenting_test.cpp
@@ -492,7 +497,7 @@ add_test(NAME system.tools.shot_full_hd_drawn_whole
                  --at 4 --size 1920x1080)
 set_tests_properties(system.tools.shot_full_hd_drawn_whole PROPERTIES LABELS system RUN_SERIAL TRUE
   PASS_REGULAR_EXPRESSION "saved [^\n]*tools_shot_full_hd.png \\(1920x1080, scene main at 4 s\\)"
-  FAIL_REGULAR_EXPRESSION "see-through")
+  FAIL_REGULAR_EXPRESSION "see-through;ran out of memory")
 # (--at 0: the game as it starts, before its first step.)
 add_test(NAME system.tools.shot_at_the_start
          COMMAND redgem shot ${CMAKE_SOURCE_DIR}/games/platformer ${CMAKE_CURRENT_BINARY_DIR}/tools_shot_start.png

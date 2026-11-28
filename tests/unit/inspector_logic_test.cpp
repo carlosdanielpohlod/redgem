@@ -66,7 +66,7 @@ TEST_CASE("only the bodies gravity moves have a mass to set") {
 TEST_CASE("properties with a widget of their own stay out of the list, and their names cannot be taken") {
   for (const char* reserved :
        {props::kScript, props::kBody, props::kCollider, props::kTrigger, props::kMass, props::kLayer, props::kTag,
-        props::kWheel, props::kVisible, props::kPrefab, props::kTerrain}) {
+        props::kWheel, props::kVisible, props::kPrefab, props::kTerrain, props::kPrefabFile, props::kPrefabOverrides}) {
     CAPTURE(reserved);
     CHECK_FALSE(is_custom(reserved));
     CHECK_FALSE(can_add_property({}, reserved));
@@ -75,6 +75,11 @@ TEST_CASE("properties with a widget of their own stay out of the list, and their
   CHECK(can_add_property({}, kSpeed));
   CHECK_FALSE(can_add_property({{kSpeed, kFast}}, kSpeed));
   CHECK_FALSE(can_add_property({}, ""));
+}
+
+TEST_CASE("a row of the Prefab card names the part, the field and its value") {
+  CHECK(override_row("Door", "position", "0,1,0") == "Door  position = 0,1,0");
+  CHECK(override_row("Crate", "props.tag", "open") == "Crate  props.tag = open");
 }
 
 TEST_CASE("the wheel card is for wheels and for the children of a vehicle") {

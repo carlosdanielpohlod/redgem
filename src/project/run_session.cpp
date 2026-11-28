@@ -67,8 +67,11 @@ class RunSession {
     apply_run_input(engine_.scripted_input(), *pulsing_, screen(), plugged_);
   }
 
+  // (Out of a --profile's samples: the run's own expressions are not the game's scripts.)
   RubyResult evaluate(const std::string& expression, const char* option) {
+    engine_.scripts().vm().hold_sampling(true);
     RubyResult result = engine_.scripts().eval(expression, kExpressionFile);
+    engine_.scripts().vm().hold_sampling(false);
     if (!result.ok) fail(std::string(option) + ": " + compact_message(result.error, {}));
     return result;
   }

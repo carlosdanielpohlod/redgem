@@ -119,8 +119,10 @@ Apply and unpack skip, with a warning, overrides of parts the file no longer has
 from such a part, or from a removed one, goes under the root. `redgem scene override` records a
 field only while it differs from the file: setting it back to the file's value drops it.
 
-Each is one undo step. From the command line: `redgem scene overrides`, `override`, `revert`,
-`apply` and `unpack` (see [the command line](command-line.md)).
+Each is one undo step. In the editor, select a placement: the Inspector's **Prefab** card lists
+what it overrides, a field per row with a revert button, then **Revert all**, **Apply to prefab**
+and **Unpack** (the last two ask first). From the command line: `redgem scene overrides`,
+`override`, `revert`, `apply` and `unpack` (see [the command line](command-line.md)).
 
 ## Spawning from Ruby
 

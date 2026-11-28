@@ -6,6 +6,7 @@ set(REDGEM_PRELUDE_SOURCES
   ${CMAKE_SOURCE_DIR}/ruby/engine/game_object.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/components.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/physics.rb
+  ${CMAKE_SOURCE_DIR}/ruby/engine/physics_rewind.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/joint.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/navigation.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/scene.rb
@@ -495,6 +496,7 @@ redgem_add_library(redgem_runtime
   script/bindings/physics_bindings.cpp
   script/bindings/physics_args.cpp
   script/bindings/physics_query_bindings.cpp
+  script/bindings/rewind_bindings.cpp
   script/bindings/rigidbody_bindings.cpp
   script/bindings/joint_args.cpp
   script/bindings/joint_bindings.cpp
@@ -551,6 +553,7 @@ redgem_add_library(redgem_runtime
   render/shadow_cascades.cpp
   render/temporal.cpp
   render/gl_extras.cpp
+  render/card_memory.cpp
   render/gpu_timers.cpp
   render/frame_pacer.cpp
   render/picture_check.cpp
@@ -652,6 +655,7 @@ redgem_add_library(redgem_runtime
   app/scene_activation.cpp
   app/scene_bodies.cpp
   app/render_poses.cpp
+  app/lag_history.cpp
   app/scene_joints.cpp
   app/scene_water.cpp
   app/scene_files.cpp
@@ -755,6 +759,7 @@ if(NOT ANDROID)
   editor/editor_session.cpp
     editor/editor_session_create.cpp
     editor/editor_session_models.cpp
+    editor/editor_session_overrides.cpp
     editor/new_object_kinds.cpp
     editor/editor_session_play.cpp
     editor/editor_session_joints.cpp
@@ -803,6 +808,7 @@ if(NOT ANDROID)
     editor/ui/inspector_panel.cpp
     editor/ui/inspector_widgets.cpp
     editor/ui/inspector_object.cpp
+    editor/ui/inspector_prefab.cpp
     editor/ui/inspector_group.cpp
     editor/ui/inspector_material.cpp
     editor/ui/inspector_pose.cpp
@@ -906,6 +912,7 @@ if(NOT ANDROID)
     project/asset_search.cpp
     project/search_command.cpp
     project/asset_settings_command.cpp
+    project/lod_bake_command.cpp
     project/scene_snapshot.cpp
     project/scene_fingerprint.cpp
     project/scene_lookup.cpp
@@ -925,6 +932,7 @@ if(NOT ANDROID)
     project/run_command.cpp
     project/run_input.cpp
     project/run_plan.cpp
+    project/run_profile.cpp
     project/run_session.cpp
     project/runtime_query.cpp
     project/mcp_game_tools.cpp
