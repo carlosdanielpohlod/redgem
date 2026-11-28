@@ -281,9 +281,10 @@ the same pull request.
   single `.glb` from Blender.
 - Import settings (experimental): a model's settings apply only when the editor imports it, and
   only Apply in the editor imports it again; a change made with `redgem assets --settings` or by
-  hand shows at the next import. Importing again replaces everything under the model's object,
-  objects you added there and scripts on its parts included; it is imported again in the open
-  scene only. Extracted pictures are copies: the imported model keeps its own. Texture
+  hand shows at the next import. `redgem assets --bake` writes a new file each time it runs: a
+  placement of the baked prefab follows it, a scene that imported it does not. Importing again
+  replaces everything under the model's object, objects you added there and scripts on its parts
+  included; it is imported again in the open scene only. Extracted pictures are copies: the imported model keeps its own. Texture
   compression is `"none"` only (the engine has no KTX2 encoder), and a texture's color space and
   normal map flag only bring warnings in the Inspector: the material slot still decides how a
   picture is read. A sound's settings are read once per name while a game runs; the editor's

@@ -37,6 +37,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **Baking a model from the command line.** `redgem assets <game> --bake models/oak.glb
+  [--out file.glb] [--replace] [field=value...]` applies the model's import settings and makes its levels of
+  detail outside the editor, the same levels an import makes, and writes them as a GLB of its own
+  (`prefabs/oak.glb` unless `--out` says; an existing file only with `--replace`). Fields on the
+  line change the settings for that bake only.
 - **Profile a run with no window.** `redgem run --profile` times each frame and samples the
   scripts, then lists each phase's mean and largest time and the 10 script methods most often
   running their own code. MCP's `game_run` takes `profile: true`, and `game_check` takes

@@ -60,6 +60,7 @@ unit/temp_dirs_test.cpp
   unit/asset_search_test.cpp
   unit/import_settings_test.cpp
   unit/lod_levels_test.cpp
+  unit/lod_bake_test.cpp
   unit/pose_preview_test.cpp
   unit/mcp_test.cpp
   unit/project_json_files_test.cpp

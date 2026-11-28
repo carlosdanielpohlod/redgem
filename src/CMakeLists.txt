@@ -909,6 +909,7 @@ if(NOT ANDROID)
     project/asset_search.cpp
     project/search_command.cpp
     project/asset_settings_command.cpp
+    project/lod_bake_command.cpp
     project/scene_snapshot.cpp
     project/scene_fingerprint.cpp
     project/scene_lookup.cpp
