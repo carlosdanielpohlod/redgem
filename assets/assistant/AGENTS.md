@@ -32,7 +32,6 @@ redgem assets . orc --kind model           # find the game's files: model, textu
 redgem check .                             # scripts compile, scenes read, attached scripts exist
 redgem check . --run-tests                 # ... and the tests in tests/ pass
 redgem run . --seconds 5                   # play with no window; prints each script error with file:line
-redgem run . --profile                     # ... and where the frames' time went, with the slowest script methods
 redgem shot . shot.png --at 2              # a 512x288 picture of the game 2 seconds in
 redgem api                                 # the scripting API: a line per class
 redgem api Transform                       # one class's methods
@@ -65,8 +64,6 @@ object at a time, as one undo step in an open editor:
   `settings`, `texts`, `story` and `scenes`.
 - `terrain` `set_layers` writes a terrain's layers and rules (terrains/<name>.json); give the
   object `prop.terrain_layers=<name>`, save, then `terrain` `paint` it.
-- `game_check` with `run_tests: true` runs the game's tests too; `game_run` with `profile: true`
-  says where the frames' time went.
 - `build` `start` makes the game for a `target` from the saved files; `build` `status` with
   `wait` says what it made, or why not.
 - `import_settings` reads (`settings`) and changes (`set` with `fields`) how a model, texture or
