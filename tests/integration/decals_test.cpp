@@ -36,11 +36,12 @@ SceneDesc floor_scene() {
   return desc;
 }
 
-std::unique_ptr<Engine> drawn_engine(const TempGame& game, const SceneDesc& scene, Presenter* presenter) {
+// A drawn game of `scene`, or of the game folder's own scene.glb with none.
+std::unique_ptr<Engine> drawn_engine(const TempGame& game, const SceneDesc* scene, Presenter* presenter) {
   EngineOptions options;
   options.game_dir = game.dir;
   options.fixed_step = true;
-  options.scene = &scene;
+  options.scene = scene;
   options.save_file = game.dir / "save.json";
   options.presenter = presenter;
   auto created = Engine::create(options);
@@ -56,6 +57,8 @@ constexpr float kSlabSide = 6.0f;
 constexpr float kSlabThickness = 0.5f;
 constexpr float kSlabsApart = 20.0f;                        // along x: the placed slab at 0, the spawned ones beyond
 constexpr float kSecondSpawnX = kSlabsApart + kSlabsApart;  // the spawned prefab, past the spawned template
+constexpr float kShotHeight = 5.0f;                         // where shots start, straight above what they hit
+constexpr float kShotReach = 20.0f;
 constexpr double kDecalReach = 0.01;  // (relative: a hole's corners lie a few centimeters from its middle)
 
 void save(SceneDocument& document) {
@@ -91,21 +94,18 @@ void prefab_game(const TempGame& game) {
   save(scene);
 }
 
-std::unique_ptr<Engine> prefab_engine(const TempGame& game, Presenter* presenter) {
-  EngineOptions options;
-  options.game_dir = game.dir;
-  options.fixed_step = true;
-  options.save_file = game.dir / "save.json";
-  options.presenter = presenter;
-  auto created = Engine::create(options);
-  if (auto* error = std::get_if<std::string>(&created)) FAIL(*error);
-  return std::move(std::get<std::unique_ptr<Engine>>(created));
-}
-
 // Shoots straight down at `x` and marks where it lands; whether the mark fell on anything.
 std::string shot_down_at(Engine& engine, float x) {
-  return ruby(engine, "hit = Physics.raycast(Vector3.new(" + std::to_string(x) +
-                          ", 5, 0), Vector3.new(0, -1, 0), 20); hit ? Decals.place(hit) : :missed");
+  return ruby(engine, "hit = Physics.raycast(Vector3.new(" + std::to_string(x) + ", " + std::to_string(kShotHeight) +
+                          ", 0), Vector3.new(0, -1, 0), " + std::to_string(kShotReach) +
+                          "); hit ? Decals.place(hit) : :missed");
+}
+
+// Spawns a copy of `what` (a template's name, or a prefab file with `prefab`) at `x` on the floor's
+// level, kept as $piece.
+void spawn_at(Engine& engine, const std::string& what, float x, bool prefab) {
+  ruby(engine, std::string("$piece = Scene.") + (prefab ? "spawn_prefab" : "spawn") + "('" + what +
+                   "', position: Vector3.new(" + std::to_string(x) + ", 0, 0))");
 }
 
 }  // namespace
@@ -114,7 +114,7 @@ TEST_CASE("Decals.place marks the surface a raycast hit, from the hit or its poi
   const TempGame game(kGame);
   const SceneDesc scene = floor_scene();
   NullPresenter presenter({kScreenWidth, kScreenHeight});
-  auto engine = drawn_engine(game, scene, &presenter);
+  auto engine = drawn_engine(game, &scene, &presenter);
   frames(*engine, 1);
   ruby(*engine, "$hit = Physics.raycast(Vector3.new(1, 5, 2), Vector3.new(0, -1, 0), 20)");
   REQUIRE(ruby(*engine, "$hit.nil?") == "false");
@@ -134,7 +134,7 @@ TEST_CASE("Decals.limit keeps the newest marks, and Decals.clear takes them all"
   const TempGame game(kGame);
   const SceneDesc scene = floor_scene();
   NullPresenter presenter({kScreenWidth, kScreenHeight});
-  auto engine = drawn_engine(game, scene, &presenter);
+  auto engine = drawn_engine(game, &scene, &presenter);
   frames(*engine, 1);
   CHECK(ruby(*engine, "Decals.limit") == std::to_string(kDefaultDecalLimit));
   ruby(*engine, "Decals.limit = 3; 5.times { |i| Decals.place(Vector3.new(i, 0, 0), Vector3.up, alpha: i * 10) }");
@@ -150,7 +150,7 @@ TEST_CASE("Decals.place refuses a zero normal, a size or depth that is not a pos
   const TempGame game(kGame);
   const SceneDesc scene = floor_scene();
   NullPresenter presenter({kScreenWidth, kScreenHeight});
-  auto engine = drawn_engine(game, scene, &presenter);
+  auto engine = drawn_engine(game, &scene, &presenter);
   frames(*engine, 1);
   CHECK(error_of(*engine, "Decals.place(Vector3.zero, Vector3.zero)").find("normal") != std::string::npos);
   for (const char* wrong : {"size: 0", "size: -1", "size: 1000", "depth: 0", "alpha: 300", "color: :plaid",
@@ -177,15 +177,16 @@ TEST_CASE("a bullet hole lands on a piece placed from a prefab, on a spawned tem
   const TempGame game(kGame);
   prefab_game(game);
   NullPresenter presenter({kScreenWidth, kScreenHeight});
-  auto engine = prefab_engine(game, &presenter);
+  auto engine = drawn_engine(game, nullptr, &presenter);
   frames(*engine, 1);
   CHECK(shot_down_at(*engine, 0.0f) == "true");
-  ruby(*engine, "Scene.spawn('SlabTemplate', position: Vector3.new(" + std::to_string(kSlabsApart) + ", 0, 0))");
-  ruby(*engine, "Scene.spawn_prefab('slab.glb', position: Vector3.new(" + std::to_string(kSecondSpawnX) + ", 0, 0))");
+  spawn_at(*engine, "SlabTemplate", kSlabsApart, false);
+  spawn_at(*engine, "slab.glb", kSecondSpawnX, true);
   frames(*engine, 1);
   CHECK(shot_down_at(*engine, kSlabsApart) == "true");
   CHECK(shot_down_at(*engine, kSecondSpawnX) == "true");
-  CHECK(ruby(*engine, "Decals.count") == "3");
+  constexpr int kHoles = 3;  // one on each piece
+  CHECK(ruby(*engine, "Decals.count") == std::to_string(kHoles));
 }
 
 TEST_CASE("a bullet hole on a spawned prefab piece goes with it as it moves") {
@@ -193,16 +194,20 @@ TEST_CASE("a bullet hole on a spawned prefab piece goes with it as it moves") {
   const TempGame game(kGame);
   prefab_game(game);
   NullPresenter presenter({kScreenWidth, kScreenHeight});
-  auto engine = prefab_engine(game, &presenter);
-  ruby(*engine,
-       "$piece = Scene.spawn_prefab('slab.glb', position: Vector3.new(" + std::to_string(kSlabsApart) + ", 0, 0))");
+  auto engine = drawn_engine(game, nullptr, &presenter);
+  spawn_at(*engine, "slab.glb", kSlabsApart, true);
   frames(*engine, 1);
   REQUIRE(shot_down_at(*engine, kSlabsApart) == "true");
-  ruby(*engine, "$piece.transform.position = Vector3.new(" + std::to_string(kSlabsApart + kMovedBy) + ", 0, 0)");
-  const DecalPiece& mark = decals_of(*engine).decals().back().pieces.front();
+  const DecalPiece mark = decals_of(*engine).decals().back().pieces.front();
   const ObjectId host = engine->scene().resolve(mark.host);
   REQUIRE(host != kNoObject);
-  const std::vector<DecalCorner> corners = world_corners(mark, engine->scene().world_transform(host));
-  REQUIRE_FALSE(corners.empty());
-  CHECK(corners.front().position.x == doctest::Approx(kSlabsApart + kMovedBy).epsilon(kDecalReach));
+  const std::vector<DecalCorner> before = world_corners(mark, engine->scene().world_transform(host));
+  ruby(*engine, "$piece.transform.position = Vector3.new(" + std::to_string(kSlabsApart + kMovedBy) + ", 0, 0)");
+  frames(*engine, 1);
+  const std::vector<DecalCorner> after = world_corners(mark, engine->scene().world_transform(host));
+  REQUIRE(after.size() == before.size());
+  REQUIRE_FALSE(after.empty());
+  CHECK(after.front().position.x - before.front().position.x == doctest::Approx(kMovedBy).epsilon(kDecalReach));
+  CHECK(after.front().position.z == doctest::Approx(before.front().position.z));
+  CHECK(decals_of(*engine).decals().back().pieces.front().host == mark.host);  // still on the piece
 }
