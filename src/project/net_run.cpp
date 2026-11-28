@@ -115,6 +115,23 @@ std::string bytes_text(const Machine& machine) {
          std::to_string(machine.line->bytes_from_target()) + " back";
 }
 
+// What a host dropped of the others' input commands (Network.input_stats).
+std::string drops_text(const net::InputDrops& drops) {
+  return "input commands dropped: old " + std::to_string(drops.old) + ", overflow " + std::to_string(drops.overflow) +
+         ", caught_up " + std::to_string(drops.caught_up) + ", oversized " + std::to_string(drops.oversized);
+}
+
+// A line for each room of a server: its players, and the input commands its game dropped.
+std::string rooms_text(const server::ServerStatus& status) {
+  std::string text;
+  for (std::size_t at = 0; at < status.rooms.size(); ++at) {
+    const server::RoomStatus& room = status.rooms[at];
+    text += "  room " + std::to_string(at + 1) + ": " + std::to_string(room.players) + " players, " +
+            drops_text(room.inputs) + "\n";
+  }
+  return text;
+}
+
 // What the game's settings make of a match: its room size, and how far back a shot is judged.
 std::string settings_text(const GameSettings& settings) {
   return "the game holds " + std::to_string(settings.max_players) +
@@ -241,7 +258,8 @@ class NetPlay {
 
   std::string server_lines() const {
     if (!server_) return {};
-    std::string text = std::string(kServerName) + ": " + server::status_line(server_->status()) + "\n";
+    const server::ServerStatus status = server_->status();
+    std::string text = std::string(kServerName) + ": " + server::status_line(status) + "\n" + rooms_text(status);
     std::string read;
     if (request_.print && in_server_game([&](Engine& game) { read = shown(game, *request_.print); }))
       text += "  print: " + read + "\n";
@@ -256,7 +274,9 @@ class NetPlay {
   }
 
   std::string machine_lines(Machine& playing) const {
+    const net::NetworkSession& session = playing.engine->network();
     std::string text = playing.name + ": " + state_text(*playing.engine) + bytes_text(playing) + "\n";
+    if (session.hosting()) text += "  " + drops_text(session.input_drops()) + "\n";
     if (request_.print) text += "  print: " + shown(*playing.engine, *request_.print) + "\n";
     return text;
   }

@@ -55,6 +55,7 @@ TEST_CASE("game_net hosts the game on one machine and has the others join it") {
   CHECK(has(result, "guest 2: online as #3"));
   CHECK(has(result, "its link carried "));
   CHECK(has(result, "  print: 3"));
+  CHECK(has(result, "  input commands dropped: old 0, overflow 0, caught_up 0, oversized 0"));
   CHECK(has(result, "network.max_players"));
 }
 
@@ -94,6 +95,7 @@ TEST_CASE("game_net with a dedicated server: the guests join its room, and print
       game.call({{"host", "server"}, {"players", 2}, {"frames", kOneSecond}, {"print", "Network.server?"}});
   REQUIRE_MESSAGE(!failed(result), text_of(result));
   CHECK(has(result, "server: status: 1/7 rooms, 2 players"));
+  CHECK(has(result, "  room 1: 2 players, input commands dropped: old 0"));
   CHECK(has(result, "  print: true"));
   CHECK(has(result, "guest 1: online as #2"));
   CHECK(has(result, ", room "));

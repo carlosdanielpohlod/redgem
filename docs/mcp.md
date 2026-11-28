@@ -320,7 +320,9 @@ seconds at the default tick.
 
 The answer has a line for each machine: in the game with its id, its peers and its room, or why
 not (a game that is full turns a guest away); and the bytes its link carried each way. A server's
-line is its [status](dedicated-server.md#status): rooms, players and frame times. `print` is
+line is its [status](dedicated-server.md#status): rooms, players and frame times. The host, and
+each room of a server, says what it dropped of the guests'
+[input commands](scripting/multiplayer.md#input-commands), as `Network.input_stats` counts them. `print` is
 read on every machine at the end, the server's game too, and `assert` must be true on every one,
 or the call fails and names those where it is not. The answer then says what the game's
 `game.json` makes of a match: `network.max_players` and `network.max_rewind_ms`. When the lag
