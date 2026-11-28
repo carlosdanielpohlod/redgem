@@ -120,6 +120,8 @@ struct GameManifest {
   // What is wrong with the "network" section's "send_hz"; empty when it can be used or there is
   // none. (Objects send config::kDefaultSendHz poses a second instead; `redgem check` refuses it.)
   std::string send_hz_error;
+  // A pack_files that is no boolean.
+  std::string pack_files_error;
   // The same for its "max_rewind_ms". (The host rewinds config::kDefaultMaxRewindMs at most instead;
   // `redgem check` refuses it.)
   std::string max_rewind_error;

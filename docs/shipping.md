@@ -35,9 +35,13 @@ OGG) is stored as it is. The player reads project data directly from the archive
 hidden files and folders such as `.git` and `.env`, editor backups, symlinks, signing keys,
 and project instruction files. RedGem 0.5.0 and earlier use a loose `game/` folder by default.
 
-The archive is obfuscated: each build makes a key of its own, and every byte after the archive's
-header is mixed with a stream made from it. An archive tool or a hex viewer sees noise, not your
-models, pictures, sounds or scripts. This keeps casual extraction out, which store and asset
+The archive is obfuscated: every byte after the archive's header is mixed with a stream made
+from the game's key. An archive tool or a hex viewer sees noise, not your models, pictures, sounds
+or scripts. The first packed build makes the key and keeps it in the game's folder as
+`.archive_key` (a hidden file, never shipped); later builds reuse it. Commit it with the game, so
+every machine builds the same archive. Each file is mixed from its own first byte, so a file that
+did not change keeps the same bytes from one build to the next, and a store's delta patch sends
+only what changed. This keeps casual extraction out, which store and asset
 licences ask of a shipped game (some asset licences require that players cannot simply pull the
 files out). It is obfuscation, not encryption: the key is in the archive, and someone who reads
 this format can still take the files out.

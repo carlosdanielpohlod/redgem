@@ -17,11 +17,14 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
-- **Obfuscated game archives.** A build's `game.rgpak` is mixed with a key made for that build, so
-  an archive tool or a hex viewer sees noise instead of the game's models, pictures, sounds and
-  scripts. This keeps casual extraction out, as store and asset licences ask of a shipped game.
-  It is obfuscation, not encryption: the key is in the archive. `"pack_files": false` in
-  `game.json` makes a game's builds loose, as `--loose` does for one build.
+- **Obfuscated game archives.** A build's `game.rgpak` is mixed with the game's key, so an archive
+  tool or a hex viewer sees noise instead of the game's models, pictures, sounds and scripts. This
+  keeps casual extraction out, as store and asset licences ask of a shipped game. It is
+  obfuscation, not encryption: the key is in the archive. The first packed build keeps the key in
+  the game's folder (`.archive_key`, never shipped), and a file that did not change keeps the same
+  bytes from one build to the next, so store delta patches stay small. `"pack_files": false` in
+  `game.json` makes a game's builds loose, as `--loose` does for one build; any other value than
+  true or false is an error of `redgem check`.
 - **How much graphics memory a game uses.** `redgem shot` ends with a line such as `graphics
   memory: 2310 of 6141 MB used`, and the statistics overlay shows the same line under the graphics
   card's passes. NVIDIA's drivers tell used and total, AMD's what is free, the others nothing.

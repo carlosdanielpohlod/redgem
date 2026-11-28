@@ -197,6 +197,7 @@ void check_game_file(const fs::path& game_dir, CheckReport& report) {
   if (!manifest.tick_hz_error.empty()) report.errors.push_back(manifest.tick_hz_error);
   for (const std::string& problem : network_problems(manifest)) report.errors.push_back(problem);
   if (!manifest.prefab_budget_error.empty()) report.errors.push_back(manifest.prefab_budget_error);
+  if (!manifest.pack_files_error.empty()) report.errors.push_back(manifest.pack_files_error);
   for (const std::string& warning : manifest.physics_warnings) report.warnings.push_back(warning);
 }
 

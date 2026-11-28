@@ -6,6 +6,7 @@
 
 #include "app/bundled_game.hpp"
 #include "app/game_settings.hpp"
+#include "project/archive_key.hpp"
 #include "app/scene_files.hpp"
 #include "core/config.hpp"
 #include "core/files.hpp"
@@ -177,7 +178,8 @@ bool pack_game(const std::filesystem::path& game_dir, const std::filesystem::pat
   for (const std::filesystem::path& file : shipped_files(game_dir)) {
     inputs.push_back(archive_input_from_file(file.generic_u8string(), game_dir / file));
   }
-  if (write_game_archive(archive, inputs, ArchiveCompression::Deflate, error, new_archive_key())) return true;
+  const auto key = game_archive_key(game_dir, error);
+  if (key && write_game_archive(archive, inputs, ArchiveCompression::Deflate, error, *key)) return true;
   error = "cannot pack the game: " + error;
   return false;
 }

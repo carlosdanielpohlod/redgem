@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 // Where each field of a game archive's header and table records is, shared by its reader
@@ -57,11 +58,11 @@ inline std::uint64_t mixed(std::uint64_t seed) {
   return z ^ (z >> kShiftC);
 }
 
-// XORs `count` bytes that sit at `offset` in the archive with the stream of `key` (applying it
-// twice gives the bytes back). Each byte's mask depends only on the key and its place, so any part
-// of the archive can be read alone. kNoMask (a plain archive) leaves the bytes as they are.
-inline void mask(std::uint8_t* bytes, std::size_t count, std::uint64_t offset, std::uint64_t key) {
-  if (key == kNoMask) return;
+// XORs `count` bytes that sit at `offset` of a stream with the stream of `seed` (applying it twice
+// gives the bytes back). Each byte's mask depends only on the seed and its place, so any part can
+// be read alone.
+inline void xor_stream(std::uint8_t* bytes, std::size_t count, std::uint64_t offset, std::uint64_t seed) {
+  const std::uint64_t key = seed;
   std::uint64_t word_at = offset / kU64Bytes;
   std::uint64_t word = mixed(key ^ word_at);
   for (std::size_t i = 0; i < count; ++i) {
@@ -69,6 +70,28 @@ inline void mask(std::uint8_t* bytes, std::size_t count, std::uint64_t offset, s
     if (at / kU64Bytes != word_at) word = mixed(key ^ (word_at = at / kU64Bytes));  // (a new word every 8 bytes)
     bytes[i] ^= static_cast<std::uint8_t>(word >> (kByteBits * (at % kU64Bytes)));
   }
+}
+
+// Masks the archive's table, which sits at `offset` in it, with the archive's key. kNoMask (a
+// plain archive) leaves the bytes as they are.
+inline void mask(std::uint8_t* bytes, std::size_t count, std::uint64_t offset, std::uint64_t key) {
+  if (key != kNoMask) xor_stream(bytes, count, offset, key);
+}
+
+// FNV-1a: a 64-bit hash of a file's name in the archive.
+inline std::uint64_t name_hash(const std::string& name) {
+  constexpr std::uint64_t kOffsetBasis = 0xCBF29CE484222325ull;
+  constexpr std::uint64_t kPrime = 0x100000001B3ull;
+  std::uint64_t hash = kOffsetBasis;
+  for (const char letter : name) hash = (hash ^ static_cast<unsigned char>(letter)) * kPrime;
+  return hash;
+}
+
+// Masks a file's stored bytes with a stream of the key and the file's name, counted from the
+// file's own first byte: a file that did not change keeps the same bytes in the next build, wherever
+// it lands in the archive (so a store's delta patch sends only what changed).
+inline void mask_entry(std::uint8_t* bytes, std::size_t count, const std::string& name, std::uint64_t key) {
+  if (key != kNoMask) xor_stream(bytes, count, 0, mixed(key ^ name_hash(name)));
 }
 
 // Whether `count` bytes from `offset` lie inside `total` bytes (without the sum wrapping around).

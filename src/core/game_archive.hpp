@@ -22,7 +22,7 @@
 //     entry count   u32
 //     table offset  u64       where the table starts (right after the header)
 //     table size    u64       its bytes
-//     key           u64       the build's obfuscation key; 0: nothing after the header is masked
+//     key           u64       the game's obfuscation key; 0: nothing after the header is masked
 //   table    (one record per file, in the order they were written)
 //     name length   u16       bytes of the name that follows
 //     method        u8        0 stored as it is, 1 raw deflate
@@ -35,11 +35,14 @@
 //     name          UTF-8, '/' between folders, relative to the game's folder ("scripts/player.rb")
 //   data     every file's data, one after another
 //
-// Obfuscation: with a key, every byte after the header (the table and the data) is XORed with a
-// stream made from the key and the byte's place in the archive (archive_layout::mask). The key is
-// in the header, so this is no encryption, and a reader who knows the format can undo it: it keeps
-// casual extraction out (an archive tool or a hex viewer sees noise), which store and asset
-// licences ask of a shipped game. Each build gets a key of its own (new_archive_key).
+// Obfuscation: with a key, every byte after the header is XORed with a stream: the table's with a
+// stream of the key and the byte's place in the archive (archive_layout::mask), each file's data
+// with a stream of the key and the file's name, counted from the file's first byte
+// (archive_layout::mask_entry). A file that did not change keeps the same bytes from one build to
+// the next, so a store's delta patch sends only what changed. The key is in the header, so this is
+// no encryption, and a reader who knows the format can undo it: it keeps casual extraction out (an
+// archive tool or a hex viewer sees noise), which store and asset licences ask of a shipped game.
+// A game keeps one key for all its builds (project/archive_key.hpp; new_archive_key makes it).
 //
 // What an archive says is never trusted: every size is bounded, every name must be one a game may
 // name (see safe_archive_name), and a file's bytes are checked against its CRC32 when read. An
@@ -48,7 +51,7 @@ namespace redgem {
 
 inline constexpr std::size_t kArchiveMagicBytes = 8;
 inline constexpr std::uint8_t kArchiveMagic[kArchiveMagicBytes] = {'R', 'G', 'P', 'A', 'K', 0x1A, '\n', 0};
-inline constexpr std::uint32_t kArchiveVersion = 2;
+inline constexpr std::uint32_t kArchiveVersion = 3;
 inline constexpr std::uint64_t kArchiveHeaderBytes = 40;
 // The key of an archive whose bytes are not masked (see the format above).
 inline constexpr std::uint64_t kPlainArchiveKey = archive_layout::kNoMask;
@@ -146,7 +149,7 @@ enum class ArchiveCompression { None, Deflate };
 bool write_game_archive(const std::filesystem::path& file, const std::vector<ArchiveInput>& inputs,
                         ArchiveCompression compression, std::string& error, std::uint64_t key = kPlainArchiveKey);
 
-// A key for one build's archive: random, never kPlainArchiveKey.
+// A new key for a game's archives: random, never kPlainArchiveKey.
 std::uint64_t new_archive_key();
 
 }  // namespace redgem
