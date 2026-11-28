@@ -178,6 +178,15 @@ void play_to_picture(Engine& engine, ShotPresenter& shot) {
   }
 }
 
+// What a shot that was played to its moment says: that it saved the picture, or why not, or what is
+// wrong with it.
+ToolResult outcome(const ShotRequest& request, const ShotPresenter& shot, const MessageCollector& messages) {
+  if (!shot.taken()) return failed(messages.lines() + tr("project.shot.ended_early"));
+  if (!shot.saved()) return failed(tr("project.shot.cannot_write", {{"file", request.file.string()}}));
+  if (const auto problem = picture_problem(request, shot)) return failed(messages.lines() + *problem);
+  return ToolResult{kExitSuccess, said(request, messages, shot.memory()), {}};
+}
+
 ToolResult shoot(const ShotRequest& request) {
   ScratchFolder scratch;
   MessageCollector messages(request.play.game_dir);
@@ -186,10 +195,7 @@ ToolResult shoot(const ShotRequest& request) {
   auto created = engine_for(request.play, &shot, scratch);
   if (auto* problem = std::get_if<std::string>(&created)) return failed(messages.lines() + *problem);
   play_to_picture(*std::get<std::unique_ptr<Engine>>(created), shot);
-  if (!shot.taken()) return failed(messages.lines() + tr("project.shot.ended_early"));
-  if (!shot.saved()) return failed(tr("project.shot.cannot_write", {{"file", request.file.string()}}));
-  if (const auto problem = picture_problem(request, shot)) return failed(messages.lines() + *problem);
-  return ToolResult{kExitSuccess, said(request, messages, shot.memory()), {}};
+  return outcome(request, shot, messages);
 }
 
 // When and how big the picture is, from the line, into `request`. False when the line says
