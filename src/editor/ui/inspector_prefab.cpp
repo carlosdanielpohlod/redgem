@@ -77,7 +77,10 @@ bool confirmed_button(const char* popup_id, const char* icon, const char* label_
     ImGui::PushTextWrapPos(ImGui::GetFontSize() * kQuestionWidthEms);
     ImGui::TextUnformatted(question);
     ImGui::PopTextWrapPos();
-    if (!ImGui::Button(tr(label_key))) return;
+    const bool confirmed = ImGui::Button(tr(label_key));
+    ImGui::SameLine();
+    if (ImGui::Button(tr("editor.command.cancel"))) ImGui::CloseCurrentPopup();
+    if (!confirmed) return;
     acted = act();
     ImGui::CloseCurrentPopup();
   });
@@ -114,7 +117,7 @@ bool draw_prefab(PanelContext& context, int index) {
   const std::vector<Field> fields = session.prefab_fields(index, error);
   if (!error.empty()) ImGui::TextColored(warning_color(), "%s", error.c_str());
   if (!draw_fields(session, index, fields)) return true;
-  draw_revert_all(session, index, !fields.empty());
+  draw_revert_all(session, index, !fields.empty() || !error.empty());  // (also clears unreadable ones)
   return draw_apply_and_unpack(session, index);
 }
 

@@ -19,8 +19,12 @@ std::vector<prefab_instances::Field> EditorSession::prefab_fields(ObjectId place
 }
 
 bool EditorSession::can_change_placement(ObjectId placement, std::string& error) const {
-  if (can_edit(placement) && is_placement(placement)) return true;
-  error = "stop the game and select a prefab placement to change its overrides";
+  if (!can_edit(placement)) {
+    error = "stop the game to change a placement's overrides";
+    return false;
+  }
+  if (is_placement(placement)) return true;
+  error = "the object is not a prefab placement";
   return false;
 }
 

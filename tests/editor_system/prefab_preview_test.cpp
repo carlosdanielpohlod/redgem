@@ -179,6 +179,7 @@ TEST_CASE("the Inspector's Prefab card shows a placement's overrides and reverts
   const std::string part = parts.nodes[parts.find_node("Inherited")].stable_id;  // (its path: one level down)
   REQUIRE_MESSAGE(prefab_instances::set_override(session.document(), placed, part, lifted, error), error);
   session.document().set_prop(placed, "health", 5.0);
+  REQUIRE(session.prefab_fields(placed, error).size() == 2);
   session.refresh_preview();
   session.select(placed);
   picture(app, "prefab_card_overrides");
