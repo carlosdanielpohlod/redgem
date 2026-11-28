@@ -50,6 +50,8 @@ PROJECTS = [
      os.path.join(DEPS, "rlimgui-src", "LICENSE")),
     ("meshoptimizer", "Lighter levels of detail of imported meshes, in the editor",
      "https://github.com/zeux/meshoptimizer", os.path.join(DEPS, "meshoptimizer-src", "LICENSE.md")),
+    ("whisper.cpp", "Speech to text for the editor's voice input, with ggml (in the editor only, not in games)",
+     "https://github.com/ggml-org/whisper.cpp", os.path.join(DEPS, "whisper-src", "LICENSE")),
     ("ImGuizmo", "The editor's move, rotate and scale gizmos", "https://github.com/CedricGuillemet/ImGuizmo",
      os.path.join(DEPS, "imguizmo-src", "LICENSE")),
     ("Font Awesome Free", "The editor's icons", "https://fontawesome.com",

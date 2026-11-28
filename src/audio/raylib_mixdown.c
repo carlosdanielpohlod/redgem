@@ -53,3 +53,11 @@ void RenderAudioMix(float *frames, unsigned int frameCount)
     ma_apply_volume_factor_f32(frames, samples, volume);
     ma_clip_samples_f32(frames, frames, samples);
 }
+
+// How large miniaudio's device and its settings are in raylib's audio module, compiled with the
+// options raylib gives miniaudio: code elsewhere that includes miniaudio's header (the editor's
+// microphone) checks it reads them the same way before it opens a device of its own.
+size_t RedgemMiniaudioDeviceBytes(void)
+{
+    return sizeof(ma_device) + sizeof(ma_device_config);
+}

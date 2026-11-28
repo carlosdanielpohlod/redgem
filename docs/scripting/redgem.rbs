@@ -621,7 +621,7 @@ module Physics
   # on the host, runs the block with every NetworkSync object and the bodies under it (hit boxes too) where they were when shown at that host time (a shot's view_time), then puts them back; the block's value. Never later than now nor longer ago than Physics.max_rewind; elsewhere, or with nil, as things are
   %a{redgem:experimental}
   def self.rewind: (Numeric | nil time) { () -> untyped } -> untyped
-  # seconds Physics.rewind goes back at most: game.json's network max_rewind_ms (200 by default)
+  # seconds Physics.rewind goes back at most: game.json's network max_rewind_ms (350 by default)
   %a{redgem:experimental}
   def self.max_rewind: () -> Float
   # everything a ray hits, nearest first

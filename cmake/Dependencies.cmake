@@ -194,6 +194,31 @@ set(MESHOPT_INSTALL OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(meshoptimizer)
 set_target_properties(meshoptimizer PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# --- whisper.cpp (speech to text for the editor's voice input; with ggml, MIT) ---------------------
+# Only where REDGEM_VOICE is on (editor builds). Only its library and ggml's processor backend are
+# built: no graphics card backends, no OpenMP (ggml's own threads), no examples, tests or server, all
+# static. It is tuned for no machine in particular (GGML_NATIVE off), with the instructions every
+# x86-64 processor of the last ten years has (AVX2, FMA, F16C); ARM processors use NEON.
+set(REDGEM_WHISPER_COMMIT "96ec4d9823e9d0211944172da35f9f29134af990") # v1.9.6
+set(REDGEM_WHISPER_SHA256 "4d46e659151f31535b3947e322a58b0c604d3cbe93dfb284294e989a19d25ad7")
+if(REDGEM_VOICE)
+  FetchContent_Declare(whisper
+    URL https://codeload.github.com/ggml-org/whisper.cpp/tar.gz/${REDGEM_WHISPER_COMMIT}
+    URL_HASH SHA256=${REDGEM_WHISPER_SHA256})
+  set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+  foreach(off WHISPER_BUILD_TESTS WHISPER_BUILD_EXAMPLES WHISPER_BUILD_SERVER WHISPER_CURL WHISPER_SDL2
+              WHISPER_ALL_WARNINGS GGML_NATIVE GGML_OPENMP GGML_METAL GGML_BLAS GGML_ACCELERATE GGML_CCACHE
+              GGML_BACKEND_DL GGML_BUILD_TESTS GGML_BUILD_EXAMPLES GGML_ALL_WARNINGS)
+    set(${off} OFF CACHE BOOL "" FORCE)
+  endforeach()
+  foreach(on GGML_SSE42 GGML_AVX GGML_AVX2 GGML_FMA GGML_F16C GGML_BMI2)
+    set(${on} ON CACHE BOOL "" FORCE)
+  endforeach()
+  FetchContent_MakeAvailable(whisper)
+  # (What the editor does not link stays out of `all`: parakeet, ggml's tools.)
+  set_property(DIRECTORY "${whisper_SOURCE_DIR}" PROPERTY EXCLUDE_FROM_ALL TRUE)
+endif()
+
 # --- SQLite (where a dedicated server keeps its game's saves; one C file, in the public domain) ----
 # Only where the server is built: a game on a phone keeps its saves in a file.
 if(NOT ANDROID)
@@ -222,7 +247,7 @@ set_property(TARGET freetype PROPERTY INTERFACE_SYSTEM_INCLUDE_DIRECTORIES
 # Their headers are included by the engine's own code, which is built with warnings as errors in
 # the continuous integration (REDGEM_WARNINGS_AS_ERRORS): included as system headers, what the
 # compiler finds in them is theirs to fix, and is not reported against the engine.
-foreach(dep raylib Jolt doctest nlohmann_json mbedtls mbedx509 mbedcrypto)
+foreach(dep raylib Jolt doctest nlohmann_json mbedtls mbedx509 mbedcrypto whisper ggml ggml-base)
   if(TARGET ${dep})
     get_target_property(dep_includes ${dep} INTERFACE_INCLUDE_DIRECTORIES)
     if(dep_includes)
