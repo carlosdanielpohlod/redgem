@@ -6,13 +6,22 @@ A release carries five downloads, under these names (the README's
 | Download | What it holds | Built on |
 | --- | --- | --- |
 | `redgem-linux-x86_64.tar.gz` | the editor and its tools in `bin/`, with the players for Windows and Android games in `bin/runtimes/windows` and `bin/runtimes/android` | Ubuntu 22.04 (GCC 12, libstdc++ linked in): runs on glibc 2.35 and later |
-| `redgem-linux-x86_64.AppImage` | the tarball's files, with `AppRun` (`AppRun.sh` here: the editor, or the program named first), the menu entry and the icon from `branding/` | packed from the tarball's files with appimagetool and its runtime (pinned by `fetch_appimage_tools.sh`) |
+| `RedGem-x86_64.AppImage` | the tarball's files, with `AppRun` (`AppRun.sh` here: the editor, or the program named first), the menu entry and the icon from `branding/` | packed from the tarball's files with appimagetool and its runtime (pinned by `fetch_appimage_tools.sh`) |
 | `redgem-windows-x86_64.zip` | the editor, the player, the relay, the game server and the test tool | Ubuntu 24.04, with llvm-mingw |
 | `redgem-macos-arm64.zip` | `RedGem.app` for Apple Silicon | macOS 15 (arm64) |
 | `redgem-macos-x86_64.zip` | `RedGem.app` for Intel Macs | macOS 15 (Intel) |
 
 Each one also has the demos (platformer, driving, city), `LICENSE`, `THIRD_PARTY_LICENSES.md` and
 its `README.txt` (`README-<system>.txt` here).
+
+The AppImage is named as the [AppImage catalog](https://appimage.github.io) asks: the
+application's name, without "linux". It carries update information
+(`gh-releases-zsync|carlosdanielpohlod|redgem|latest|RedGem-*x86_64.AppImage.zsync`), which
+appimagetool embeds with `-u`. appimagetool also writes `RedGem-x86_64.AppImage.zsync`, and that
+file goes up beside the AppImage. So [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate)
+(or `appimageupdatetool RedGem-x86_64.AppImage`) updates an AppImage to the latest release,
+downloading only the parts that changed. `check_downloads.sh` checks that the AppImage says this
+update information, and that the `.zsync` was made of that very AppImage (by its SHA-1).
 
 Beside them, the players' symbols: each player as it was linked, before it was stripped for the
 downloads, which `redgem symbolize` reads a crash report of a game built with it with (it finds
@@ -93,12 +102,12 @@ cmake --build build-windows --target redgem redgem_relay redgem_server redgem_te
 tools/android/build_runtime.sh
 tools/release/package.sh                 # dist/release: the Linux and Windows downloads, and the symbols
 tools/release/check_downloads.sh dist/release redgem-linux-x86_64.tar.gz \
-  redgem-linux-x86_64.AppImage redgem-windows-x86_64.zip \
+  RedGem-x86_64.AppImage RedGem-x86_64.AppImage.zsync redgem-windows-x86_64.zip \
   redgem-symbols-linux.zip redgem-symbols-windows.zip redgem-symbols-android.zip
 tools/release/smoke_test.sh dist/release/redgem-linux-x86_64.tar.gz
-tools/release/smoke_test.sh dist/release/redgem-linux-x86_64.AppImage
+tools/release/smoke_test.sh dist/release/RedGem-x86_64.AppImage
 tools/release/smoke.sh dist/release/redgem-linux-x86_64.tar.gz     # opens windows: needs a display
-tools/release/smoke.sh dist/release/redgem-linux-x86_64.AppImage
+tools/release/smoke.sh dist/release/RedGem-x86_64.AppImage
 ```
 
 `smoke.sh` draws with the machine's graphics card. With no display, run it under

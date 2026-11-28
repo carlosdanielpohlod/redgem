@@ -15,6 +15,24 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+### Migrating
+
+- The AppImage is now `RedGem-x86_64.AppImage` (it was `redgem-linux-x86_64.AppImage`), as the
+  AppImage catalog asks. Update links and scripts that download it by name. The other downloads keep
+  their names. Games need no change.
+
+### Added
+
+- The AppImage updates itself with AppImageUpdate. It carries update information for this
+  repository's latest release, and each release has its `RedGem-x86_64.AppImage.zsync` beside it.
+  The release checks refuse an AppImage without that information, and a `.zsync` made of another
+  AppImage.
+
+### Changed
+
+- The README starts with a heading that names the engine, and its Quick start says what the Agent
+  panel needs (Node.js 18 or newer, with npm and npx).
+
 ### Fixed
 
 - The Agent panel now finds Node.js (and `npx`) for an editor started from a desktop launcher or an
@@ -185,6 +203,11 @@ network protocol is the same.
   in step with the fixed-step frames: exactly 48000/fps samples a frame, with the fraction carried
   over, so the sound never drifts. Positional sounds, music, effects, ducking, Doppler and occlusion
   are all in it. `--record-audio off` records the pictures alone.
+- **A camera follows where a body is drawn.** `transform.render_position` and
+  `render_rotation` (experimental) say where an object is drawn this frame, between its body's
+  last two steps; `Camera.follow` and `Camera.orbit` follow it, so at 240 fps a following camera
+  moves as evenly as its target. A system test plays at a frame rate of its own with
+  `t.frame_rate = 240`.
 - **Bodies are drawn between physics steps.** A game drawn more often than it ticks draws its
   dynamic bodies, characters and vehicles (and what rides on them, a camera parented to a
   character included) between their last two steps, as far as the frame is into the next one, so
