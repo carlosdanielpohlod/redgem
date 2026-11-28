@@ -8,6 +8,7 @@
 #include "core/config.hpp"
 #include "editor/document/scene_document.hpp"
 #include "editor/editor_app.hpp"
+#include "editor/prefab_instances.hpp"
 #include "editor/ui/project_folders.hpp"
 #include "project/editor_setup.hpp"
 #include "scene/props.hpp"
@@ -26,6 +27,7 @@ constexpr Vec3 kPlacement{0, 2, 0};
 constexpr Vec3 kSourceOffset{2, 0, 0};
 constexpr redgem::Color kRed{1, 0, 0, 1};
 constexpr redgem::Color kBlue{0, 0, 1, 1};
+constexpr double kHealth = 5.0;  // a property a placement gives itself
 
 void source_file(const std::filesystem::path& game, PrimitiveShape shape, redgem::Color color) {
   auto source = SceneDocument::create_empty(game / "prefabs/shape.glb");
@@ -157,5 +159,33 @@ TEST_CASE("prefabs render in the editor through selection play stop and same-cou
   auto saved = SceneDocument::open(game / config::kSceneFileName);
   REQUIRE(std::holds_alternative<SceneDocument>(saved));
   CHECK(std::get<SceneDocument>(saved).desc().meshes.empty());
+  std::filesystem::remove_all(game);
+}
+TEST_CASE("the Inspector's Prefab card shows a placement's overrides and reverts them") {
+  const auto game = game_files();
+  EditorOptions options = editor_options(GpuChoice::Auto);
+  options.clock = [] { return config::kDefaultFixedDeltaSeconds; };
+  auto created = EditorApp::create(game, options);
+  if (const auto* error = std::get_if<std::string>(&created)) FAIL(*error);
+  auto& app = *std::get<std::unique_ptr<EditorApp>>(created);
+  auto& session = app.session();
+  std::string error;
+  const int placed = session.place_prefab("prefabs/shape.glb", kPlacement, error);
+  REQUIRE_MESSAGE(placed != kNoObject, error);
+  prefabs::PartOverride lifted;
+  lifted.position = kSourceOffset + Vec3{0, 1, 0};
+  auto source = SceneDocument::open(game / "prefabs/shape.glb");
+  REQUIRE(std::holds_alternative<SceneDocument>(source));
+  const SceneDesc& parts = std::get<SceneDocument>(source).desc();
+  const std::string part = parts.nodes[parts.find_node("Inherited")].stable_id;  // (its path: one level down)
+  REQUIRE_MESSAGE(prefab_instances::set_override(session.document(), placed, part, lifted, error), error);
+  session.document().set_prop(placed, "health", kHealth);
+  REQUIRE(session.prefab_fields(placed, error).size() == 2);
+  session.refresh_preview();
+  session.select(placed);
+  picture(app, "prefab_card_overrides");
+  REQUIRE_MESSAGE(session.revert_prefab_field(placed, "", "", error), error);
+  CHECK(session.prefab_fields(placed, error).empty());
+  picture(app, "prefab_card_reverted");
   std::filesystem::remove_all(game);
 }

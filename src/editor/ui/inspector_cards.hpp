@@ -19,6 +19,9 @@ void draw_group(PanelContext& context);
 // The object's icon, name, tag and flags, and where it is.
 void draw_header(PanelContext& context, int index);
 void draw_transform(PanelContext& context, int index);
+// A prefab placement's file and overrides, with revert, apply and unpack. False when it was
+// unpacked: the object is gone, and the other cards wait for the next frame.
+bool draw_prefab(PanelContext& context, int index);
 // The mesh with its materials; a light's and a camera's settings.
 void draw_mesh(PanelContext& context, int index);
 // The clips that move the object, to pose it by one at a chosen time (Scene view only).

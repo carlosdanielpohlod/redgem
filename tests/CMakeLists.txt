@@ -53,12 +53,14 @@ unit/temp_dirs_test.cpp
   unit/prefab_export_test.cpp
   unit/prefab_overrides_test.cpp
   unit/prefab_instances_test.cpp
+  unit/prefab_card_test.cpp
   unit/script_reload_test.cpp
   unit/scene_stable_ids_test.cpp
   unit/scene_diff_test.cpp
   unit/asset_search_test.cpp
   unit/import_settings_test.cpp
   unit/lod_levels_test.cpp
+  unit/lod_bake_test.cpp
   unit/pose_preview_test.cpp
   unit/mcp_test.cpp
   unit/project_json_files_test.cpp

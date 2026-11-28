@@ -283,9 +283,10 @@ the same pull request.
   single `.glb` from Blender.
 - Import settings (experimental): a model's settings apply only when the editor imports it, and
   only Apply in the editor imports it again; a change made with `redgem assets --settings` or by
-  hand shows at the next import. Importing again replaces everything under the model's object,
-  objects you added there and scripts on its parts included; it is imported again in the open
-  scene only. Extracted pictures are copies: the imported model keeps its own. Texture
+  hand shows at the next import. `redgem assets --bake` writes a new file each time it runs: a
+  placement of the baked prefab follows it, a scene that imported it does not. Importing again
+  replaces everything under the model's object, objects you added there and scripts on its parts
+  included; it is imported again in the open scene only. Extracted pictures are copies: the imported model keeps its own. Texture
   compression is `"none"` only (the engine has no KTX2 encoder), and a texture's color space and
   normal map flag only bring warnings in the Inspector: the material slot still decides how a
   picture is read. A sound's settings are read once per name while a game runs; the editor's
@@ -403,8 +404,10 @@ promise of how it will be closed.
   `images/` afterwards does not change the scene (pick it again). The Inspector does not set a
   texture's sampler or UV set.
 - [Prefab file](docs/prefabs.md) instance overrides are listed, reverted, applied and unpacked
-  from the command line; the editor Inspector does not show them yet. Applying cannot be undone in
-  the prefab file (only in the scene). Overrides do not reach materials (shared by every
+  from the command line and the Inspector's Prefab card. The card lists fields as text, names a part by its path
+  of identities (not its name), and has no per-part "revert part" button (revert each field, or
+  all). Applying cannot be undone in the
+  prefab file (only in the scene). Overrides do not reach materials (shared by every
   instance; use `tint`). Scripted prefab imports are synchronous and support rigid hierarchies
   only, and a running scene does not see a changed prefab file until reloaded. Export needs
   complete skeletons and descendant-only animation; it does not replace the original selection
@@ -781,6 +784,11 @@ What is there today is the command line (`redgem scene`, `run`, `shot`, `check`,
 tools (`redgem mcp`), the editor's Agent panel, the `AGENTS.md` guide of new games and `llms.txt`;
 see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not there yet:
 
+- `redgem run --profile` (and MCP `game_run` `profile`) times a run with no window: nothing is
+  drawn, so it says nothing of the graphics card or of drawing. Time what a scene costs to draw in
+  a window, with `Debug.stats_visible = true`.
+- MCP's `game_check` `run_tests` waits for the game's tests to end, with no time limit: a test
+  that never ends holds the MCP server until it is stopped.
 - Headless input replay plays one finger, as the pointer a phone gives the game; multi-touch
   gestures and the on-screen touch controls of a phone are not replayed.
 - Reading history from an unrelated running game: MCP's `events` tool reads its own process or

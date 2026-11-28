@@ -44,6 +44,19 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   bodies under it (hit boxes posed on their bones too) where the shooter saw them, runs the
   block, and puts them back. It never goes past now, nor further back than `game.json`'s
   `"network": {"max_rewind_ms": 200}` (up to 1000; `Physics.max_rewind`).
+- **Baking a model from the command line.** `redgem assets <game> --bake models/oak.glb
+  [--out file.glb] [--replace] [field=value...]` applies the model's import settings and makes its levels of
+  detail outside the editor, the same levels an import makes, and writes them as a GLB of its own
+  (`prefabs/oak.glb` unless `--out` says; an existing file only with `--replace`). Fields on the
+  line change the settings for that bake only.
+- **Profile a run with no window.** `redgem run --profile` times each frame and samples the
+  scripts, then lists each phase's mean and largest time and the 10 script methods most often
+  running their own code. MCP's `game_run` takes `profile: true`, and `game_check` takes
+  `run_tests: true` to run the game's tests, as `redgem check --run-tests` does.
+- **The Inspector's Prefab card.** A prefab placement shows its file and every field it
+  overrides. Each field has a revert button, and the card has Revert all, Apply to prefab and
+  Unpack (the last two ask first). Each is one undo step. `prefab_file` and `prefab_overrides` no
+  longer show as raw properties.
 - **Rooms of up to 64 machines.** A game sets how many machines a room holds with
   `"network": {"max_players": 32}` in `game.json` (2 to 63, 16 by default). A hosted game, a
   relay room and a dedicated server's rooms all take it. A machine sends what it has to say once a

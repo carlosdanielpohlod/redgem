@@ -759,6 +759,7 @@ if(NOT ANDROID)
   editor/editor_session.cpp
     editor/editor_session_create.cpp
     editor/editor_session_models.cpp
+    editor/editor_session_overrides.cpp
     editor/new_object_kinds.cpp
     editor/editor_session_play.cpp
     editor/editor_session_joints.cpp
@@ -807,6 +808,7 @@ if(NOT ANDROID)
     editor/ui/inspector_panel.cpp
     editor/ui/inspector_widgets.cpp
     editor/ui/inspector_object.cpp
+    editor/ui/inspector_prefab.cpp
     editor/ui/inspector_group.cpp
     editor/ui/inspector_material.cpp
     editor/ui/inspector_pose.cpp
@@ -910,6 +912,7 @@ if(NOT ANDROID)
     project/asset_search.cpp
     project/search_command.cpp
     project/asset_settings_command.cpp
+    project/lod_bake_command.cpp
     project/scene_snapshot.cpp
     project/scene_fingerprint.cpp
     project/scene_lookup.cpp
@@ -929,6 +932,7 @@ if(NOT ANDROID)
     project/run_command.cpp
     project/run_input.cpp
     project/run_plan.cpp
+    project/run_profile.cpp
     project/run_session.cpp
     project/runtime_query.cpp
     project/mcp_game_tools.cpp

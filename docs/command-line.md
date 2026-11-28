@@ -191,6 +191,26 @@ Points are in screen pixels, or fractions of the screen with `"normalized": true
 the pointer, as on a phone. `--seed`, `--assert`, `--until` and `--print` make a run that checks
 itself; [Making games with an AI assistant](assistants.md#repeating-a-headless-session) has every field.
 
+`--profile` times each frame and samples the scripts, as `Debug.profiling = true` does in the
+game (see [Find the slow scripts](scripting/gameplay.md#find-the-slow-scripts)). After the run it
+says where the time went:
+
+```console
+$ redgem run games/my_game --frames 120 --profile
+profile of the last 120 frames: 812.4 steps a second with no window
+  frame 1.23 ms on average, 3.40 ms at most
+  update 0.80 ms on average, 2.10 ms at most
+  physics 0.31 ms on average, 0.90 ms at most
+scripts: 523 samples over the whole run; the methods most often running their own code:
+  Enemy#update 41.5% self, 52.0% total
+ran main for 120 frames (2.00 s): 0 errors, 0 warnings
+```
+
+The times are of the last 120 frames; the script samples are of the whole run, and leave out
+the run's own `--assert`, `--until` and `--print`. It lists the 10 methods with the most samples. A run has no
+window, so the times are the game's own work (scripts, physics, the scene) as fast as the machine
+plays it: nothing is drawn, and nothing waits for the screen.
+
 ## `redgem shot`: a picture of a moment
 
 ```console
@@ -301,7 +321,7 @@ case aside, a line each: its kind and its path inside the game. An asset's kind 
 one that holds it, a tag that is the word, and last the rest of the path; ties go by path.
 `--kind` and `--tag` keep one kind or one tag, and `--limit N` shows the best N (20 unless said,
 `0` for all). No words lists everything. `redgem assets <game> --settings <asset> [field=value...]`
-lists or sets a model's, texture's or sound's [import settings](import-settings.md#from-the-command-line). `redgem templates [words...]` does the same for the
+lists or sets a model's, texture's or sound's [import settings](import-settings.md#from-the-command-line). `redgem assets <game> --bake <model> [--out <file>] [--replace] [field=value...]` writes the model with its settings applied and its levels of detail made, as a GLB of its own ([baking](import-settings.md#baking-a-model)). `redgem templates [words...]` does the same for the
 templates `redgem new --template` takes, by their names and descriptions. Both are MCP tools too
 (`asset_search`, `template_search`, see [MCP tools](mcp.md)).
 
