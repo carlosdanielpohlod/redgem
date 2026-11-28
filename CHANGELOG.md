@@ -37,6 +37,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **The Inspector's Prefab card.** A prefab placement shows its file and every field it
+  overrides. Each field has a revert button, and the card has Revert all, Apply to prefab and
+  Unpack (the last two ask first). Each is one undo step. `prefab_file` and `prefab_overrides` no
+  longer show as raw properties.
 - **Rooms of up to 64 machines.** A game sets how many machines a room holds with
   `"network": {"max_players": 32}` in `game.json` (2 to 63, 16 by default). A hosted game, a
   relay room and a dedicated server's rooms all take it. A machine sends what it has to say once a
