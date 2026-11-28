@@ -1845,7 +1845,7 @@
           "static": true,
           "params": [],
           "returns": {"type": "Float"},
-          "about": "seconds Physics.rewind goes back at most: game.json's network max_rewind_ms (200 by default)"
+          "about": "seconds Physics.rewind goes back at most: game.json's network max_rewind_ms (350 by default)"
         },
         {
           "name": "raycast_all",

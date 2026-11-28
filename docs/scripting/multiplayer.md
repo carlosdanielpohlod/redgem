@@ -385,13 +385,14 @@ carries it, and the host's handlers get it as their third argument (`nil` from t
 Of the objects shown in a frame, the newest time counts: one whose poses stopped coming holds an
 old one. `Physics.rewind(time) { ... }` moves the objects and their
 bodies there, runs the block, and puts them back, whatever the block does. It never goes past
-now, nor further back than `game.json` lets it (200 ms unless said, 1000 at most):
+now, nor further back than `game.json` lets it (350 ms unless said, 1000 at most):
 
 ```json
-{ "network": {"max_rewind_ms": 250} }
+{ "network": {"max_rewind_ms": 500} }
 ```
 
-A shooter whose view is older than that is judged at the limit, so a player on a slow connection
+At 20 poses a second, a guest 100 ms from the host (there and back) shows the others about
+210 ms behind: the default leaves room for that and some more. A shooter whose view is older than that is judged at the limit, so a player on a slow connection
 cannot hit what moved away long ago. Only the host rewinds: elsewhere, and with `nil`, the block
 runs with things where they are. Keep what the block does to queries (rays and shapes): moving or
 destroying objects in it is undone or lost.
