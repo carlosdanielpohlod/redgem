@@ -49,7 +49,7 @@ ServerStatus two_rooms() {
   status.tick_seconds = kTick;
   status.threads = kThreads;
   status.max_threads = kMaxThreads;
-  net::InputDrops caught_up;
+  redgem::net::InputDrops caught_up;
   caught_up.caught_up = kCaughtUpInputs;
   status.rooms.push_back({kFirstRoomPlayers, {2, 2 * kShortFrame, kShortFrame}, caught_up});
   status.rooms.push_back({kSecondRoomPlayers, {2, kShortFrame + kLongFrame, kLongFrame}, {}});
