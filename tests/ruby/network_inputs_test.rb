@@ -1,6 +1,6 @@
 # Input commands (network_inputs.rb), on one machine with no game: its own commands go straight
 # to its own take_input, as the host's own player's do. Two machines are tested in
-# tests/integration/input_commands_test.cpp.
+# tests/integration/multiplayer_test.cpp.
 class NetworkInputsTest < RedGemTest::Case
   STEP = { move: [0.0, 1.0], jump: false }.freeze
   BURST = 10 # commands that arrive together
@@ -58,7 +58,7 @@ class NetworkInputsTest < RedGemTest::Case
 
   def test_a_command_too_long_to_travel_is_refused_where_it_is_made
     error = assert_raises(ArgumentError) { Network.input(TOO_LONG) }
-    assert_match(/at most #{Network::MAX_INPUT_BYTES}/, error.message)
+    assert error.message.include?("at most #{Network::MAX_INPUT_BYTES}")
   end
 
   def test_an_ack_only_counts_from_the_host_and_never_goes_back
@@ -68,7 +68,7 @@ class NetworkInputsTest < RedGemTest::Case
     Network.__send__(:receive_input_ack, 2, Network::HOST)
     Network.__send__(:receive_input_ack, 1, Network::HOST)
     assert_equal 2, Network.input_acked
-    assert_empty Network.pending_inputs
+    assert_equal [], Network.pending_inputs
   end
 
   def test_a_machine_that_leaves_takes_its_commands_along
