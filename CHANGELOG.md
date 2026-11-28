@@ -17,8 +17,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Migrating
 
-Games need no change. The network protocol is version 3: machines of 0.7.0 or older cannot join
-a game of this release, nor it theirs.
+- The network protocol is version 3: machines of 0.7.0 or older cannot join a game of this
+  release, nor it theirs. Games need no change.
+- The AppImage is now `RedGem-x86_64.AppImage` (it was `redgem-linux-x86_64.AppImage`), as the
+  AppImage catalog asks. Update links and scripts that download it by name. The other downloads keep
+  their names. Games need no change.
 
 ### Added
 
@@ -26,17 +29,6 @@ a game of this release, nor it theirs.
   `"network": {"max_players": 32}` in `game.json` (2 to 63, 16 by default). A hosted game, a
   relay room and a dedicated server's rooms all take it. A machine sends what it has to say once a
   frame, in one write, instead of one write per message. Experimental.
-
-### Changed
-
-- A dedicated server's `--max-players` is the game's `network.max_players` (16) unless given, and
-  may be up to 63 (it was 8, up to 15).
-- The AppImage is now `RedGem-x86_64.AppImage` (it was `redgem-linux-x86_64.AppImage`), as the
-  AppImage catalog asks. Update links and scripts that download it by name. The other downloads keep
-  their names. Games need no change.
-
-### Added
-
 - The AppImage updates itself with AppImageUpdate. It carries update information for this
   repository's latest release, and each release has its `RedGem-x86_64.AppImage.zsync` beside it.
   The release checks refuse an AppImage without that information, and a `.zsync` made of another
@@ -44,6 +36,8 @@ a game of this release, nor it theirs.
 
 ### Changed
 
+- A dedicated server's `--max-players` is the game's `network.max_players` (16) unless given, and
+  may be up to 63 (it was 8, up to 15).
 - The README starts with a heading that names the engine, and its Quick start says what the Agent
   panel needs (Node.js 18 or newer, with npm and npx).
 
