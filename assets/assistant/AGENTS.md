@@ -39,10 +39,8 @@ redgem api --search raycast                # methods about a word
 redgem . --play                            # play it in a window
 ```
 
-Every command takes `--help`. `--scene <name>` works on `scenes/<name>.glb`. Ids (`#12`) change
-when objects are added or removed: list again before using one. A scene changed with
-`redgem scene` is saved exactly as the editor saves it; do not edit `.glb` files any other way.
-
+Every command takes `--help`; `--scene <name>` works on `scenes/<name>.glb`. Ids (`#12`) change
+as objects come and go: list again first. Edit `.glb` files only with `redgem scene` or the editor.
 Run `redgem check .` after every change, and `redgem run .` after changing a behaviour.
 
 ## Through MCP
@@ -58,12 +56,12 @@ object at a time, as one undo step in an open editor:
 - `scene_prefab` changes one placement of a prefab: `override` a `part` (`lid`) with `assignments`,
   `revert`, `apply` its overrides to the prefab file or `unpack` it (both with `confirm: true`);
   `overrides` lists them.
-- `editor` `select` takes `objects`; `editor` `save` keeps the editor's changes.
+- `editor`: `select` takes `objects`, `save` keeps the editor's changes, `open_scene` and `save_as`
+  take a `scene` (save before opening another one).
 - `project` changes the rest of the game as files, each write checked as `redgem check` checks it:
   `set_settings` merges `changes` into `game.json`, `set_texts` sets a language's `texts`,
   `set_story` writes a dialogue, quest or item, `new_scene` makes a scene. Read first with
   `settings`, `texts`, `story` and `scenes`.
-- `editor` `open_scene` and `save_as` take a `scene`; save before opening another one.
 - `terrain` `set_layers` writes a terrain's layers and rules (terrains/<name>.json); give the
   object `prop.terrain_layers=<name>`, save, then `terrain` `paint` it.
 - `build` `start` makes the game for a `target` from the saved files; `build` `status` with
@@ -73,10 +71,9 @@ object at a time, as one undo step in an open editor:
 
 ## Tests
 
-Tests live in `tests/*_test.rb`: some play the game, with keys held and assertions; unit
-tests check Ruby classes alone (the manual's "Testing your game" shows both). Write one for each
-feature that must keep working. `redgem check . --run-tests` runs them all with no window and
-says each failure with its first error; `redgem-test --help` runs them one by one.
+Tests live in `tests/*_test.rb`: some play the game with keys held, unit tests check Ruby classes
+alone (see the manual's "Testing your game"). Write one for each feature that must keep working.
+`redgem check . --run-tests` runs them with no window; `redgem-test --help` runs them one by one.
 
 ## Conventions
 
