@@ -67,7 +67,8 @@ struct ByteRange {
   std::uint64_t size() const { return last - first + 1; }
 };
 // The model is fetched a part at a time, each small enough for one web request's answer.
-inline constexpr std::uint64_t kChunkBytes = 4ULL * 1024 * 1024;
+// (2 MiB: a part arrives within a request's longest timeout, 120 s, down to 18 KB/s.)
+inline constexpr std::uint64_t kChunkBytes = 2ULL * 1024 * 1024;
 // The next part to fetch once `have` bytes of `total` are in; nullopt once they all are.
 std::optional<ByteRange> next_range(std::uint64_t have, std::uint64_t total);
 // The Range header that asks for it ("bytes=0-4194303").

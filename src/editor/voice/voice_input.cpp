@@ -72,8 +72,8 @@ void VoiceInput::finish_download() {
   download_->poll();
   if (download_->state() == DownloadState::Failed) error_ = download_->error();
   if (!over(download_->state())) return;
-  present_ = download_->state() == DownloadState::Done;
   download_.reset();
+  present_ = model_state(setup_.models_folder, model()) == ModelState::Present;
 }
 
 void VoiceInput::accept_download() {
@@ -115,15 +115,22 @@ bool VoiceInput::change_settings(const VoiceSettings& settings, std::string& err
   settings_ = settings;
   if (!other_model) return true;
   forget_dictation();
+  download_.reset();
   present_ = model_state(setup_.models_folder, model()) == ModelState::Present;
   return true;
 }
 
-bool VoiceInput::remove_model(std::string& error) {
-  forget_dictation();
-  download_.reset();
-  present_ = false;
-  return voice::remove_model(setup_.models_folder, model(), error);
+bool VoiceInput::has_model(const SpeechModel& model) const {
+  return model_state(setup_.models_folder, model) == ModelState::Present;
+}
+
+bool VoiceInput::remove_model(const SpeechModel& removed, std::string& error) {
+  const bool in_use = removed.id == model().id;
+  if (in_use) forget_dictation();
+  if (in_use) download_.reset();
+  const bool gone = voice::remove_model(setup_.models_folder, removed, error);
+  present_ = has_model(model());
+  return gone;
 }
 
 // The dictation goes with its model (what it was turning into text is dropped).

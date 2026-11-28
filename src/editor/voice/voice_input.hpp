@@ -69,8 +69,11 @@ class VoiceInput {
   const VoiceSettings& settings() const { return settings_; }
   // Keeps new settings (in their file): a model chosen anew is used from the next recording on.
   bool change_settings(const VoiceSettings& settings, std::string& error);
-  // Deletes the model's file (it is offered for download again on the next use).
-  bool remove_model(std::string& error);
+  // Whether a model is downloaded.
+  bool has_model(const SpeechModel& model) const;
+  // Deletes a model's file (when it is the one in use, it is offered for download again on the
+  // next use).
+  bool remove_model(const SpeechModel& model, std::string& error);
 
  private:
   void make_dictation();

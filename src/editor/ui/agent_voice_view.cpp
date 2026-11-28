@@ -134,14 +134,17 @@ void AgentPanel::let_go_of_input() {
   if (ImGui::GetActiveID() == ImGui::GetID(kPromptId)) ImGui::ClearActiveID();
 }
 
+// (The box takes the keyboard back only when the panel still has it: the user may have gone on
+// to another window while the speech was turned into text.)
 void AgentPanel::take_dictated() {
   if (dictated_.empty()) return;
   let_go_of_input();
   const voice::Inserted inserted = voice::insert_at(input_, cursor_, dictated_);
   input_ = inserted.text;
   cursor_ = inserted.cursor;
-  place_cursor_ = inserted.cursor;
   dictated_.clear();
+  if (!ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) return;
+  place_cursor_ = inserted.cursor;
   focus_input_ = true;
 }
 
@@ -242,16 +245,17 @@ void AgentPanel::draw_voice_settings() {
   draw_model_status();
 }
 
-// Whether the model in use is downloaded, and a button that deletes it.
+// Whether the model picked above is downloaded, and a button that deletes it.
 void AgentPanel::draw_model_status() {
-  const char* name = model_label(voice_->model());
-  if (!voice_->model_present()) {
+  const voice::SpeechModel& model = voice::model_named(settings_.voice.model, voice_->models());
+  const char* name = model_label(model);
+  if (!voice_->has_model(model)) {
     ImGui::TextColored(palette::kMuted, "%s", tr("editor.voice.model_missing", {{"model", name}}).c_str());
     return;
   }
   ImGui::TextColored(palette::kMuted, "%s", tr("editor.voice.model_present", {{"model", name}}).c_str());
   ImGui::SameLine();
-  if (ImGui::SmallButton(tr("editor.voice.remove_model"))) voice_->remove_model(settings_.error);
+  if (ImGui::SmallButton(tr("editor.voice.remove_model"))) voice_->remove_model(model, settings_.error);
 }
 
 bool AgentPanel::keep_voice_settings() { return !voice_ || voice_->change_settings(settings_.voice, settings_.error); }

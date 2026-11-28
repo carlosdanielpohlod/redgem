@@ -87,6 +87,17 @@ std::string segments_text(whisper_context* context) {
   return text;
 }
 
+// ggml is built for the instructions every x86-64 processor since 2013 has (see
+// cmake/Dependencies.cmake): one without them would crash the editor, so it is asked first.
+bool processor_fits() {
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+  return __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma") && __builtin_cpu_supports("f16c") &&
+         __builtin_cpu_supports("bmi2");
+#else
+  return true;
+#endif
+}
+
 // A loaded model, freed with the engine.
 struct LoadedModel {
   std::filesystem::path file;
@@ -96,10 +107,17 @@ struct LoadedModel {
   }
 };
 
+// The model, read the first time; false when it cannot be.
+bool loaded(LoadedModel& model) {
+  if (model.context == nullptr) model.context = load_model(model.file);
+  return model.context != nullptr;
+}
+
 Transcript transcribe(LoadedModel& model, std::vector<float> audio, const std::string& language,
                       const std::atomic<bool>& stop) {
-  if (model.context == nullptr) model.context = load_model(model.file);
-  if (model.context == nullptr) return {"", tr("editor.voice.model_unreadable")};
+  if (!processor_fits()) return {"", tr("editor.voice.processor_too_old")};
+  if (!loaded(model)) return {"", tr("editor.voice.model_unreadable")};
+  if (stop) return {};
   if (audio.size() < kShortestAudio) audio.resize(kShortestAudio, 0.0f);
   const whisper_full_params params = speech_params(language, stop);
   if (whisper_full(model.context, params, audio.data(), static_cast<int>(audio.size())) != 0) {

@@ -78,6 +78,7 @@
   "editor.voice.not_now": "Not now",
   "editor.voice.offer": "Voice input turns your speech into text on this computer, offline: your voice is never recorded to disk or sent anywhere. It needs a speech model, downloaded once ({size}) from Hugging Face into your RedGem data folder. You can remove it later in the Agent panel's settings.",
   "editor.voice.offer_title": "Voice input",
+  "editor.voice.processor_too_old": "This processor lacks the instructions speech to text is built for (AVX2, FMA, F16C and BMI2, in processors since 2013).",
   "editor.voice.recording": "Recording {time} (Esc cancels)",
   "editor.voice.remove_model": "Remove",
   "editor.voice.settings_title": "Voice input",

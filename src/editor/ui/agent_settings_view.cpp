@@ -130,8 +130,8 @@ void AgentPanel::open_settings() {
 
 void AgentPanel::keep_settings() {
   store_fields(settings_);
-  if (!agent::write_agents(setup_.agents_file, settings_.agents, settings_.error)) return;
   if (!keep_voice_settings()) return;
+  if (!agent::write_agents(setup_.agents_file, settings_.agents, settings_.error)) return;
   const agent::AgentProfile before = agents_[picked_];
   agents_ = settings_.agents.empty() ? agent::preset_agents() : settings_.agents;
   picked_ = position_of(agents_, before);

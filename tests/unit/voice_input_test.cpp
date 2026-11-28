@@ -435,7 +435,7 @@ TEST_CASE("voice input asks before downloading its model, then dictates") {
   CHECK(fakes.engine->language == kAutoLanguage);
 
   std::string error;
-  CHECK(voice.remove_model(error));
+  CHECK(voice.remove_model(setup.models.front(), error));
   CHECK_FALSE(voice.model_present());
   CHECK_FALSE(fs::exists(model_file(setup.models_folder, setup.models.front())));
 }
@@ -453,15 +453,15 @@ TEST_CASE("voice settings are kept, and a language not offered is not read") {
 }
 
 TEST_CASE("the speech engine runs on a thread of its own; a dropped text is never given") {
-  std::atomic<bool> release{false};
+  auto release = std::make_shared<std::atomic<bool>>(false);
   auto transcriber = threaded_transcriber(
-      [&release](const std::vector<float>& audio, const std::string& language, const std::atomic<bool>& stop) {
-        while (!release && !stop) std::this_thread::sleep_for(kThreadPause);
+      [release](const std::vector<float>& audio, const std::string& language, const std::atomic<bool>& stop) {
+        while (!*release && !stop) std::this_thread::sleep_for(kThreadPause);
         return Transcript{language + ":" + std::to_string(audio.size()), ""};
       });
   transcriber->start(std::vector<float>(3, kSpeech), "en");
   CHECK_FALSE(transcriber->poll());
-  release = true;
+  *release = true;
   std::optional<Transcript> text;
   for (int i = 0; i < kMostPolls && !text; ++i) {
     text = transcriber->poll();
@@ -470,11 +470,28 @@ TEST_CASE("the speech engine runs on a thread of its own; a dropped text is neve
   REQUIRE(text);
   CHECK(text->text == "en:3");
 
-  release = false;
+  *release = false;
   transcriber->start(std::vector<float>(1, kSpeech), "pt");
   transcriber->cancel();
   std::this_thread::sleep_for(kThreadPause * 10);
   CHECK_FALSE(transcriber->poll());
+
+  // A job still running (it never looks at its stop flag) never makes start, cancel or the end wait.
+  auto stuck = threaded_transcriber([](const std::vector<float>&, const std::string&, const std::atomic<bool>&) {
+    std::this_thread::sleep_for(kThreadPause * 50);
+    return Transcript{"late", ""};
+  });
+  stuck->start(std::vector<float>(1, kSpeech), "en");
+  std::this_thread::sleep_for(kThreadPause * 5);
+  stuck->cancel();
+  stuck->start(std::vector<float>(2, kSpeech), "en");
+  std::optional<Transcript> second;
+  for (int i = 0; i < kMostPolls && !second; ++i) {
+    second = stuck->poll();
+    std::this_thread::sleep_for(kThreadPause);
+  }
+  REQUIRE(second);
+  CHECK(second->text == "late");
 }
 
 TEST_CASE("the microphone reads miniaudio's device as raylib's audio module does") {
