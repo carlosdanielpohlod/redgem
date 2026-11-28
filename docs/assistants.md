@@ -102,6 +102,7 @@ ran main for 30 frames (0.5 s): 1 errors, 0 warnings
 | Do its tests pass | `game_check` with `run_tests: true` |
 | Why is it slow | `game_run` with `profile: true`: each phase's time and the slowest script methods |
 | What it looks like | `game_shot` (512x288), from anywhere with `from` and `look_at`, or `editor` `capture` for the editor's view |
+| Does it play together | `game_net` with `players` and `latency_ms`; `host: "server"` for a dedicated server |
 | A video of it | `game_record` with `seconds`: `<game>-recordings/recording.mp4` |
 | Why the built game crashed | `crash_reports` `list`, then `symbolize` a report by `name` |
 | What went wrong since last time | `events` with the last `cursor` |

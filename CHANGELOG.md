@@ -17,6 +17,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **Agents test multiplayer.** MCP's new `game_net` tool plays the saved game as a host and up to
+  seven guests at once, over this computer's own network, with lag on each guest's link. A
+  dedicated server can host in place of a player. It says which machines are in the game, what
+  their links carried, the server's rooms and frame times, and when the lag takes a guest past
+  `network.max_rewind_ms`. `print` and `assert` read every machine.
 - **Input commands** (experimental). `Network.input(command)` numbers what the player asked for
   in each fixed step and sends it to the host. There, `Network.take_input(peer)` gives the
   commands in order and acks them; `Network.input_acked` and `Network.pending_inputs` tell the
