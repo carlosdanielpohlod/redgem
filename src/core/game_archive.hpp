@@ -11,6 +11,8 @@
 #include <string_view>
 #include <vector>
 
+#include "core/game_archive_layout.hpp"
+
 // A built game's files packed into one file (game.rgpak): its scripts, scenes, pictures, sounds,
 // fonts and texts, read-only. The format (all numbers little-endian):
 //
@@ -49,7 +51,7 @@ inline constexpr std::uint8_t kArchiveMagic[kArchiveMagicBytes] = {'R', 'G', 'P'
 inline constexpr std::uint32_t kArchiveVersion = 2;
 inline constexpr std::uint64_t kArchiveHeaderBytes = 40;
 // The key of an archive whose bytes are not masked (see the format above).
-inline constexpr std::uint64_t kPlainArchiveKey = 0;
+inline constexpr std::uint64_t kPlainArchiveKey = archive_layout::kNoMask;
 inline constexpr std::uint64_t kArchiveRecordBytes = 32;  // a table record without its name
 // The bounds every archive is held to.
 inline constexpr std::uint32_t kMaxArchiveEntries = 100000;

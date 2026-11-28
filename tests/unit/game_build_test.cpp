@@ -243,3 +243,11 @@ TEST_CASE("a build packs the game's files obfuscated, unless game.json says pack
   CHECK_FALSE(std::filesystem::exists(out / kArchiveFileName));
   CHECK(std::filesystem::is_regular_file(out / kBundledGameFolder / "secret_rock.txt"));
 }
+
+TEST_CASE("game.json's pack_files: false makes every build loose, Android's too") {
+  const Scratch scratch;
+  CHECK(layout_for(scratch.game, GameLayout::Packed) == GameLayout::Packed);
+  CHECK(layout_for(scratch.game, GameLayout::Loose) == GameLayout::Loose);
+  std::ofstream(scratch.game / "game.json") << R"({"pack_files": false})";
+  CHECK(layout_for(scratch.game, GameLayout::Packed) == GameLayout::Loose);
+}

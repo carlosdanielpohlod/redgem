@@ -116,12 +116,17 @@ std::optional<std::filesystem::path> build_for_computer(const std::filesystem::p
 
 }  // namespace
 
+GameLayout layout_for(const std::filesystem::path& game_dir, GameLayout asked) {
+  return read_game_settings(game_dir).pack_files ? asked : GameLayout::Loose;
+}
+
 std::optional<std::filesystem::path> build_game_for(const std::filesystem::path& game_dir,
                                                     const std::filesystem::path& out_dir, BuildTarget target,
                                                     std::string& error, AndroidFormat format, GameLayout layout) {
   const std::filesystem::path self = platform::executable_path();
   if (target == BuildTarget::Android) {
-    return build_android_game(game_dir, out_dir, runtime_location(target, self), error, format, layout);
+    return build_android_game(game_dir, out_dir, runtime_location(target, self), error, format,
+                              layout_for(game_dir, layout));
   }
   if (!fits_computer(format, error)) return std::nullopt;
   return build_for_computer(normalized_folder(game_dir), normalized_folder(out_dir), target, self, error, layout);
@@ -265,8 +270,7 @@ bool ship_game_files(const std::filesystem::path& game_dir, const std::filesyste
   std::error_code fs_error;
   std::filesystem::create_directories(place, fs_error);  // (a Mac app's Resources is made here)
   if (!no_leftovers(place, error)) return false;
-  const bool loose = layout == GameLayout::Loose || !read_game_settings(game_dir).pack_files;
-  return loose ? ship_loose(game_dir, place, error) : ship_packed(game_dir, place, error);
+  return layout == GameLayout::Loose ? ship_loose(game_dir, place, error) : ship_packed(game_dir, place, error);
 }
 
 namespace {
@@ -302,7 +306,7 @@ std::optional<std::filesystem::path> build_made(const std::filesystem::path& gam
   if (!can_build(game_dir, out_dir, error)) return std::nullopt;
   auto identity = build_identity(game_dir, error);
   if (!identity) return std::nullopt;
-  identity->layout = layout;
+  identity->layout = layout_for(game_dir, layout);
   if (target == BuildTarget::MacOS) return build_mac_app(game_dir, out_dir, player, *identity, error);
   if (!build_folder(game_dir, out_dir, player, target, *identity, error)) return std::nullopt;
   return out_dir / executable_file(game_dir, target);

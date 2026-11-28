@@ -13,6 +13,7 @@ inline constexpr std::size_t kU32Bytes = 4;
 inline constexpr std::size_t kU64Bytes = 8;
 inline constexpr unsigned kByteBits = 8;
 inline constexpr std::uint8_t kReserved = 0;  // what a record's reserved byte holds
+inline constexpr std::uint64_t kNoMask = 0;   // the key of an archive whose bytes are not masked
 
 // The header's fields, after its magic.
 inline constexpr std::size_t kVersionAt = 8;
@@ -58,9 +59,9 @@ inline std::uint64_t mixed(std::uint64_t seed) {
 
 // XORs `count` bytes that sit at `offset` in the archive with the stream of `key` (applying it
 // twice gives the bytes back). Each byte's mask depends only on the key and its place, so any part
-// of the archive can be read alone. Key 0 (a plain archive) leaves the bytes as they are.
+// of the archive can be read alone. kNoMask (a plain archive) leaves the bytes as they are.
 inline void mask(std::uint8_t* bytes, std::size_t count, std::uint64_t offset, std::uint64_t key) {
-  if (key == 0) return;
+  if (key == kNoMask) return;
   std::uint64_t word_at = offset / kU64Bytes;
   std::uint64_t word = mixed(key ^ word_at);
   for (std::size_t i = 0; i < count; ++i) {
