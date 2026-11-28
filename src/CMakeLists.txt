@@ -840,6 +840,14 @@ if(NOT ANDROID)
     editor/ui/dpi.cpp
     editor/ui/embedded_fonts.cpp
     editor/agent/program_search.cpp
+    editor/vcs/git_status.cpp
+    editor/vcs/repo_files.cpp
+    editor/vcs/git_runner.cpp
+    editor/vcs/repo_actions.cpp
+    editor/vcs/github.cpp
+    editor/vcs/publish.cpp
+    editor/vcs/vcs_job.cpp
+    editor/ui/changes_panel.cpp
     editor/agent/child_process_posix.cpp
     editor/agent/child_process_windows.cpp
     editor/agent/json_rpc.cpp
@@ -957,6 +965,7 @@ if(NOT ANDROID)
     project/run_session.cpp
     project/runtime_query.cpp
     project/mcp_game_tools.cpp
+    project/mcp_vcs_tools.cpp
     project/shot_command.cpp
     project/game_checks.cpp
   project/dialogue_checks.cpp

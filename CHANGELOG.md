@@ -22,6 +22,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   `.glb` models included, as it loads. `"compression": "driver"` has the graphics driver compress
   them (BC1 without alpha, BC3 with it) as they go to the card. Both are off unless given.
 
+- **Save a game to GitHub from the editor, without knowing Git.** The new Changes panel sets the
+  game's folder up as a repository (a `.gitignore` for build output and recovery files, Git LFS for
+  models, pictures and sounds, a first version), publishes it to a new GitHub repository (private by
+  default; the sign-in is a code confirmed on GitHub), lists what changed, saves versions and
+  pushes them, gets others' changes, restores a file as an earlier version had it, and settles a
+  conflict on a binary file with Keep mine or Keep theirs. It uses the system's `git` and
+  `git-lfs`, and says how to install them when they are missing. The MCP tools `vcs_status`,
+  `vcs_history` and `vcs_commit` do the same for coding assistants. See
+  [Saving your game to GitHub](docs/version-control.md).
 - **Obfuscated game archives.** A build's `game.rgpak` is mixed with the game's key, so an archive
   tool or a hex viewer sees noise instead of the game's models, pictures, sounds and scripts. This
   keeps casual extraction out, as store and asset licences ask of a shipped game. It is

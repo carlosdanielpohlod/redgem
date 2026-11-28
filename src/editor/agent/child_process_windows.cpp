@@ -264,6 +264,22 @@ std::size_t ChildProcess::read_errors(char* buffer, std::size_t size) {
   return read_some(handles_->errors, buffer, size);
 }
 
+void ChildProcess::close_input() {
+  const std::lock_guard<std::mutex> lock(handles_->stopping);
+  close_handle(handles_->input);
+}
+
+int ChildProcess::wait_for_exit() {
+  const std::lock_guard<std::mutex> lock(handles_->stopping);
+  if (handles_->stopped) return kNoExitCode;
+  handles_->stopped = true;
+  close_handle(handles_->input);
+  WaitForSingleObject(handles_->process, INFINITE);
+  DWORD code = 0;
+  if (GetExitCodeProcess(handles_->process, &code) == 0) return kNoExitCode;
+  return static_cast<int>(code);
+}
+
 void ChildProcess::stop() {
   const std::lock_guard<std::mutex> lock(handles_->stopping);
   if (handles_->stopped) return;

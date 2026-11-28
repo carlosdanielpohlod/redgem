@@ -51,3 +51,6 @@ games/*-data/
 .*.glb.recovery.lock
 .*.glb.recovery.previous-*
 .*.glb.recovery.applied-*
+
+# Agents' design notes, kept on their own machines
+docs/superpowers/
