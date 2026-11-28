@@ -980,6 +980,11 @@ Games played together: on a local network, through a relay or on a dedicated ser
 - `Network.reconnect_window = Numeric seconds`: holds a dropped player's place and id that long, up to 300 (0 turns it off) *Experimental.*
 - `Network.send_hz -> Integer`: poses a second a NetworkSync sends unless it says otherwise: game.json's network send_hz (20 by default) *Experimental.*
 - `Network.time -> Float`: seconds on this machine's network clock: on the host, the clock lag compensation goes by *Experimental.*
+- `Network.input(untyped command) -> Integer`: in fixed_update, numbers what the player asked for this step (any message value, MAX_INPUT_BYTES at most) and sends it to the host; its number *Experimental.*
+- `Network.take_input(Integer peer) -> [Integer, untyped] | nil`: on the host, the next command of that machine, [seq, command], applied from now on (and acked); nil when none waits. With more than 3 waiting, the oldest are skipped *Experimental.*
+- `Network.input_acked -> Integer`: the number of this machine's last command the host applied (0: none yet) *Experimental.*
+- `Network.pending_inputs -> Array[[Integer, untyped]]`: this machine's commands the host has not applied yet, oldest first: [[seq, command]...] *Experimental.*
+- `Network.input_stats -> Hash[Symbol, Integer]`: the commands the host dropped: {old:, overflow:, caught_up:, oversized:} (repeats, past half a second waiting, skipped to catch up, too long) *Experimental.*
 - `Network.view_time -> Float | nil`: the host time this machine shows the others' objects at; every message a guest sends carries it (on the host and offline: Network.time; on a guest, nil until it shows an object the host passed on) *Experimental.*
 - `Network.host? -> bool`: whether this machine hosts
 - `Network.server? -> bool`: whether this machine is a dedicated server

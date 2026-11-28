@@ -36,6 +36,12 @@ the same pull request.
 
 ## Rendering and animation
 
+- Ambient occlusion darkens the whole picture where it falls, reflections and highlights included, not
+  only the light from the sky. See-through surfaces other than water (glass, leaves blended in)
+  keep no depth, so it shades them as it shades what is behind them.
+- Water hides what is drawn after it below its surface: see-through objects (blended glass, leaves)
+  and particles under clear water are not seen through it, as the bottom is. Seen from under the
+  water, they show.
 - The `"textures"` section of `game.json` applies to the game (its window and `redgem shot`), not to
   the editor, which shows every texture at full size. It does not shrink `.ktx2` pictures, which go
   to the card as they are. Compression by the driver is BC1 and BC3 only: no BC5 for normal maps nor BC7,
@@ -374,12 +380,8 @@ the same pull request.
 The 1.0 blockers still open are what a competitive multiplayer first-person shooter needs, and a
 menu whose look each game sets:
 
-- A fixed step and server tick a game picks (64 or 128 Hz), and a send rate of its own.
-- Moving bodies and characters drawn between physics steps, so the camera is smooth above 60 fps.
-- Rooms of more than 16 machines.
-- Shots checked by the host against where the shooter saw the others (lag compensation).
-- Inputs sent as numbered commands, character movement decided by the host, and prediction with
-  correction on the player's own machine.
+- Character movement decided by the host from the players' input commands (the commands
+  themselves are in: `Network.input`), and prediction with correction on the player's own machine.
 - An unreliable, sequenced channel for inputs and positions beside the reliable one.
 - A theme for `GameMenu`: fonts, colors, buttons, layout, the title screen's background and logo,
   transitions, sounds and music, from `game.json` or Ruby.
@@ -861,6 +863,10 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
 - MCP's `import_settings` `apply` needs a connected editor, and it reaches only the open scene:
   other scenes keep their old import until they are opened and applied too. It finds only the
   objects the editor imported (they carry `model_file`).
+- MCP's `game_net` plays in real time, so 600 frames take ten seconds, and its lag is the same
+  on every guest and in frames (a 100 ms link at 60 Hz holds what it carries six frames). It
+  drops nothing and does not vary the lag. While it plays, the host's or the server's port
+  listens on every network of the computer, as a hosted game's does.
 - MCP's `environment` checks each setting's kind and range, but not that a `sky_image` is in the
   images folder: a missing picture shows the gradient sky. `game_shot`'s `from` and `look_at`
   camera has the default lens (45 degrees), and a script that makes a camera of its own while the

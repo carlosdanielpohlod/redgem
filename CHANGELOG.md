@@ -17,6 +17,17 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **Agents test multiplayer.** MCP's new `game_net` tool plays the saved game as a host and up to
+  seven guests at once, over this computer's own network, with lag on each guest's link. A
+  dedicated server can host in place of a player. It says which machines are in the game, what
+  their links carried, the server's rooms and frame times, and when the lag takes a guest past
+  `network.max_rewind_ms`. `print` and `assert` read every machine.
+- **Input commands** (experimental). `Network.input(command)` numbers what the player asked for
+  in each fixed step and sends it to the host. There, `Network.take_input(peer)` gives the
+  commands in order and acks them; `Network.input_acked` and `Network.pending_inputs` tell the
+  player's machine what is still to replay. The host keeps half a second of steps for a machine,
+  skips the oldest when more than 3 wait, refuses commands over 512 bytes, and counts what it
+  dropped (`Network.input_stats`, and `inputs_dropped` per room in a dedicated server's status).
 - **A cap on the size of a game's textures, and textures compressed by the driver** (experimental).
   `game.json`'s `"textures": {"max_size": 2048}` scales down every texture of a scene, those inside
   `.glb` models included, as it loads. `"compression": "driver"` has the graphics driver compress
@@ -76,6 +87,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- **No more dark streaks on deep water.** Ambient occlusion was worked out from the depth of the
+  bottom under the water, so the creases of a bottom you cannot see showed as soft dark bands on
+  the surface. Water now keeps its own depth: ambient occlusion, and whatever else reads the depth
+  after it, sees the surface.
 - **A graphics card that runs out of memory no longer fails silently.** It drops what it cannot hold,
   and frames come out black, as noise, or with missing textures. The game now logs an error the
   first time the card reports it, and `redgem shot` fails with a non-zero exit, as it also does when

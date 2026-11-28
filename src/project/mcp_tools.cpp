@@ -17,6 +17,7 @@
 #include "project/mcp_build_tool.hpp"
 #include "project/mcp_crash_tool.hpp"
 #include "project/mcp_environment_tool.hpp"
+#include "project/mcp_net_tool.hpp"
 #include "project/mcp_record_tool.hpp"
 #include "project/check_command.hpp"
 #include "project/run_plan.hpp"
@@ -246,6 +247,7 @@ constexpr Native kNativeTools[] = {
     {"terrain", terrain_tool},
     {"import_settings", import_settings_tool},
     {"environment", environment_tool},
+    {"game_net", game_net},
     {"vcs_status", vcs_status_tool},
     {"vcs_history", vcs_history_tool},
     {"vcs_commit", vcs_commit_tool},
