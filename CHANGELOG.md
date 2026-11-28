@@ -51,6 +51,9 @@ network protocol is the same.
 
 ### Added
 
+- **Agents change import settings.** MCP's new `import_settings` tool lists and sets an asset's
+  import settings, as `redgem assets --settings` does. With an editor connected, `apply` imports a
+  model again wherever the open scene holds it, one undo step an object.
 - **Agents paint terrains.** MCP's new `terrain` tool reads and writes a terrain's layers file
   (terrains/<name>.json: its ground layers and the rules that paint them), refusing one the game
   could not read, and paints an object's layers by those rules as `redgem scene paint` does.
