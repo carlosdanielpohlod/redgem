@@ -274,3 +274,10 @@ TEST_CASE("an interface reference or match that cannot be used is said, and keep
   CHECK(read_game_manifest(game_saying(R"({"ui": {"reference": [10, 1080]}})")).ui_warnings.size() == 1);
   CHECK(read_game_manifest(game_saying(R"({"ui": "big"})")).ui_warnings.size() == 1);
 }
+
+TEST_CASE("a game's builds pack its files unless game.json says pack_files: false") {
+  CHECK(read_game_settings(game_saying("")).pack_files);
+  CHECK(read_game_settings(game_saying(R"({"pack_files": true})")).pack_files);
+  CHECK(read_game_settings(game_saying(R"({"pack_files": "no"})")).pack_files);  // (only a boolean counts)
+  CHECK_FALSE(read_game_settings(game_saying(R"({"pack_files": false})")).pack_files);
+}

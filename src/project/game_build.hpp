@@ -35,6 +35,9 @@ std::string missing_runtime_message(BuildTarget target, const std::filesystem::p
 // makes a file smaller, see core/game_archive.hpp), or loose in a folder, game/, as they are in
 // the project (redgem build --loose: to look into a build while debugging it).
 enum class GameLayout { Packed, Loose };
+// The layout a build of the game takes: the one asked for, or Loose when game.json says
+// "pack_files": false (see GameSettings::pack_files).
+GameLayout layout_for(const std::filesystem::path& game_dir, GameLayout asked);
 
 // Makes a standalone game in `out_dir`: an executable named after the game (a copy of `player`,
 // with .exe for Windows) next to the game's files (game.rgpak, or the folder game/ when `layout`
