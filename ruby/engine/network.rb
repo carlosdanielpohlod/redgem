@@ -89,9 +89,9 @@ module Network
   }.freeze
   # What the engine does about what happens on the network, before the game hears of it.
   REACTIONS = {
-    connected: %i[enter_game], joined: %i[greet tell_variables], left: %i[remove_objects_of],
-    disconnected: %i[keep_only_my_objects], reconnected: %i[welcome_back tell_variables],
-    lost: %i[keep_only_my_objects]
+    connected: %i[forget_view_time enter_game], joined: %i[greet tell_variables], left: %i[remove_objects_of],
+    disconnected: %i[forget_view_time keep_only_my_objects], reconnected: %i[welcome_back tell_variables],
+    lost: %i[forget_view_time keep_only_my_objects]
   }.freeze
   # ... and after it (the game's handlers may still ask who was there).
   AFTERWARDS = {
@@ -180,13 +180,16 @@ module Network
     # The time on the host's clock (Network.time) this machine shows the others' objects at: a
     # moment behind the host, since their poses come through it and are shown a little behind the
     # newest (NetworkSync). Every message a guest sends carries it, for the host to judge a shot
-    # by what the shooter saw. On the host, and out of a game, the network's time now.
-    def view_time = host? || !online? ? time : @view_time || time
+    # by what the shooter saw. On the host, and out of a game, the network's time now; on a guest
+    # nil until it shows an object the host passed on.
+    def view_time = host? || !online? ? time : @view_time
 
-    # A watched object was shown at host time `at` this frame.
+    # A watched object was shown at host time `at` this frame. Of those this frame, the newest
+    # counts: one whose poses stopped coming holds an old time.
     def __shown_at(at)
-      @view_time = at
-      self.__view_time = at unless host?
+      @view_time = at if newer_view?(at)
+      @view_frame = Time.frame
+      self.__view_time = @view_time unless host?
     end
 
     def on_connect(&block) = listen(:connected, block)        # this machine is in the game
@@ -233,6 +236,15 @@ module Network
     private
 
     def listen(kind, block) = (@listeners[kind] ||= []) << block
+
+    # Whether `at` is this frame's first view time, or newer than the one before.
+    def newer_view?(at) = @view_frame != Time.frame || @view_time.nil? || at > @view_time
+
+    # A game was entered or left: the view time was of another host's clock.
+    def forget_view_time(_peer)
+      @view_time = nil
+      self.__view_time = nil
+    end
 
     # Someone came, went, or the game started or ended: the engine reacts, then the game's handlers
     # hear of it (a failed join's with its reason, when there is one).
@@ -309,7 +321,18 @@ module Network
     # A handler gets what was sent, who sent it and its view time, as many of them as it takes.
     def hand_to(block, data, from, time)
       given = [data, from, time]
-      block.lambda? && block.arity >= 0 ? block.call(*given.first(block.arity)) : block.call(*given)
+      block.call(*given.first(arguments_taken(block, given.size)))
+    end
+
+    # How many arguments a handler takes, at most `most`: a block takes them all, a lambda or a
+    # method its parameters (any number with a rest one).
+    def arguments_taken(block, most)
+      return most unless block.lambda?
+
+      kinds = block.parameters.map(&:first)
+      return most if kinds.include?(:rest)
+
+      [kinds.count { |kind| %i[req opt].include?(kind) }, most].min
     end
   end
 end

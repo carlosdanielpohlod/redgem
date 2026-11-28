@@ -28,6 +28,9 @@ class LagHistory {
   void shown_at(ObjectId id, double at) { shown_[id] = at; }
   // The end of a frame at host time `now`: keeps where every object kept was.
   void record(const Scene& scene, const PhysicsWorld& physics, double now);
+  // The end of a frame that keeps nothing (off the host): forgets what is gone, and this frame's
+  // shown times.
+  void tidy(const Scene& scene);
   // Forgets everything (a new scene, or the game is over).
   void clear();
 
@@ -35,16 +38,19 @@ class LagHistory {
   double clamped(double asked, double now) const;
   // Puts every object kept where it was when shown at `time` (see clamped). False while rewound.
   bool rewind(Scene& scene, PhysicsWorld& physics, double time);
-  // Puts them back where they are.
+  // Puts them back where they are, moving as they were.
   void restore(Scene& scene, PhysicsWorld& physics);
   bool rewound() const { return rewound_; }
 
  private:
+  // Where an object was in the world. (By handle: an id destroyed and given to a new object since
+  // is another object's.)
+  using Poses = std::vector<std::pair<ObjectHandle, Transform>>;
   // Where one object kept was at a frame's end, and the host time it was shown at.
   struct Sample {
-    ObjectId root = kNoObject;
+    ObjectHandle root;
     double shown_at = 0.0;
-    std::vector<std::pair<ObjectId, Transform>> poses;  // its own first, then each body under it
+    Poses poses;  // its own first, then each body under it
   };
   struct Moment {
     double now = 0.0;
@@ -56,18 +62,28 @@ class LagHistory {
     ObjectId id = kNoObject;
     Transform world;
   };
+  // How a body a rewind moved was moving, to go on so once restored (a teleport stops it).
+  struct Motion {
+    ObjectId id = kNoObject;
+    Vec3 velocity;
+    Vec3 angular_velocity;
+    bool sleeping = false;
+  };
 
-  Sample sample_of(const Scene& scene, const PhysicsWorld& physics, ObjectId root, double now) const;
+  Sample sample_of(const Scene& scene, const PhysicsWorld& physics, ObjectHandle root, double now) const;
   void forget_older_than(double now);
   // Where `root`'s poses were when it was shown at `time`: between the two frames around it.
-  std::vector<std::pair<ObjectId, Transform>> poses_at(ObjectId root, double time) const;
+  Poses poses_at(ObjectHandle root, double time) const;
   std::vector<Placement> planned(const Scene& scene, double time) const;
+  void keep_motions(const PhysicsWorld& physics);
+  void give_back_motions(const Scene& scene, PhysicsWorld& physics) const;
 
   std::vector<ObjectHandle> tracked_;
   std::unordered_map<ObjectId, double> shown_;        // this frame's
   std::deque<Moment> moments_;                        // oldest first
   std::vector<std::pair<ObjectId, Transform>> kept_;  // the locals of what a rewind moved
   std::vector<ObjectId> moved_bodies_;
+  std::vector<Motion> motions_;  // of the moved bodies that move on their own
   double longest_ = 0.0;
   bool rewound_ = false;
 };

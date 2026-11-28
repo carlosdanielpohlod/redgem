@@ -180,8 +180,8 @@ the same pull request.
 - Messages travel over TCP: a packet lost on the way holds up the ones after it. What others
   move is shown a moment behind them (interpolated). The host can judge a hit where its shooter
   saw the target (`Physics.rewind`, experimental), for what a `NetworkSync` keeps in step only,
-  and no further back than `network.max_rewind_ms`. A host playing in a room on a relay does not
-  stamp its poses, so a rewind there goes by when the host showed them.
+  and no further back than `network.max_rewind_ms`. In a room on a relay the host does not stamp
+  its poses: its handlers get no view time, and shots are judged where things are now.
 - Players behind one shared address (a campus, some mobile networks) count as one address: by
   default a relay or a dedicated server lets it connect 24 machines (a relay, open 8 rooms), and a
   game hosted directly lets 4 of them be joining at once. Whoever runs the relay, the server or

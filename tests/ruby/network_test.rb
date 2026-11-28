@@ -135,4 +135,21 @@ class NetworkTest < RedGemTest::Case
   def test_offline_the_view_time_is_the_networks_time_now
     assert_in_delta Network.time, Network.view_time
   end
+
+  def test_a_handler_with_an_optional_parameter_gets_no_more_than_it_takes
+    got = []
+    Network.on(:shot, &->(data, from = nil) { got << [data, from] })
+    Network.__event(:message, 2, "shot", :bang, 1.25)
+    assert_equal [[:bang, 2]], got
+  ensure
+    Network.__scene_reset
+  end
+
+  def test_of_the_objects_shown_in_a_frame_the_newest_sets_the_view_time
+    Network.__shown_at(5.0)
+    Network.__shown_at(3.0)
+    assert_in_delta 5.0, Network.instance_variable_get(:@view_time)
+  ensure
+    Network.__send__(:forget_view_time, nil)
+  end
 end

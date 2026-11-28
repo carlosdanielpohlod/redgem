@@ -134,12 +134,12 @@ inline constexpr const char* kResume = "u";
 inline constexpr const char* kWindow = "z";
 inline constexpr const char* kBye =
     "e";  // a guest to its host: I leave (no place to hold); the host to all: the game is over
-inline constexpr const char* kBack = "b";
+inline constexpr const char* kBack = "b";  // to the others: kFrom reconnected (it missed what was said meanwhile)
 // Lag compensation. On a pose the host passes on (and one it sends): its clock when it did, in
 // seconds (NetworkSession::clock). On a guest's game message: the host time the guest showed the
 // others at as it sent it (Network.view_time).
 inline constexpr const char* kHostTime = "ht";
-inline constexpr const char* kViewTime = "vt";  // to the others: kFrom reconnected (it missed what was said meanwhile)
+inline constexpr const char* kViewTime = "vt";
 
 // The lowest id no machine in `taken` has, for a newcomer; 0 when the game is full: `room_size`
 // machines, the host included. Ids are handed out again once free, so they never outgrow what a

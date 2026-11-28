@@ -137,3 +137,27 @@ TEST_CASE("a rewind to before what is kept goes to the oldest frame, and a clear
   CHECK(range.scene.world_transform(kTarget).position.x == doctest::Approx(19.0f).epsilon(kNear));
   range.history.restore(range.scene, *range.physics);
 }
+
+TEST_CASE("a body the physics moves goes on moving as it was after a rewind and a restore") {
+  constexpr float kSpeed = 5.0f;  // meters a second along x
+  SceneDesc desc;
+  NodeDesc crate;
+  crate.name = "Crate";
+  desc.nodes = {crate};
+  Scene scene = Scene::from_desc(desc);
+  auto physics = create_jolt_physics_world({0.0f, 0.0f, 0.0f}, {});  // (no gravity: it slides on as it goes)
+  BodyDesc body;
+  body.object = 0;
+  body.config = body_config_from_props({{"body", std::string("dynamic")}});
+  body.bounds.include({-0.5f, -0.5f, -0.5f});
+  body.bounds.include({0.5f, 0.5f, 0.5f});
+  REQUIRE_FALSE(physics->add_object(body));
+  physics->set_velocity(0, {kSpeed, 0, 0});
+  LagHistory history;
+  history.set_longest(kLongest);
+  history.track(scene, 0);
+  for (int frame = 0; frame < kFrames; ++frame) history.record(scene, *physics, kFrame * frame);
+  REQUIRE(history.rewind(scene, *physics, kFrame));
+  history.restore(scene, *physics);
+  CHECK(physics->velocity(0).x == doctest::Approx(kSpeed).epsilon(kNear));
+}

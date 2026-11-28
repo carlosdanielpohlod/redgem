@@ -380,8 +380,10 @@ end
 
 The host stamps every pose it passes on with its network clock (`Network.time`). A guest blends
 those stamps as it blends the poses, and `Network.view_time` is the time the guest shows the
-others at. Every message a guest sends carries it, and the host's handlers get it as their third
-argument (`nil` from the host itself). `Physics.rewind(time) { ... }` moves the objects and their
+others at (`nil` until it shows an object the host passed on). Every message a guest sends
+carries it, and the host's handlers get it as their third argument (`nil` from the host itself).
+Of the objects shown in a frame, the newest time counts: one whose poses stopped coming holds an
+old one. `Physics.rewind(time) { ... }` moves the objects and their
 bodies there, runs the block, and puts them back, whatever the block does. It never goes past
 now, nor further back than `game.json` lets it (200 ms unless said, 1000 at most):
 
@@ -559,8 +561,8 @@ There is no matchmaking or public list of games: players are on the same network
 code, or know the host's or the server's address. No relay or server is run for you: each game
 runs its own. Every message passes through the host (or the relay), over TCP: a packet lost on
 the way holds up the ones after it. Lag compensation (experimental) rewinds only what a
-`NetworkSync` keeps in step, and a host that plays through a relay does not stamp its poses, so
-its guests' view times are when the host showed them, not when it sent them. Connections are
+`NetworkSync` keeps in step, and not in a room on a relay: there the host's handlers get no view
+time, and a shot is judged where things are now. Connections are
 encrypted, but who answers is checked only when the game gives its fingerprint (see "Encrypted
 connections"). Players are not authenticated unless the game hosting asks for it
 ([Online services](online-services.md)), in a room on a relay too. A room on a relay holds no

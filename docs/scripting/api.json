@@ -6322,8 +6322,8 @@
           "stability": "experimental",
           "static": true,
           "params": [],
-          "returns": {"type": "Float"},
-          "about": "the host time this machine shows the others' objects at; every message a guest sends carries it (on the host and offline: Network.time)"
+          "returns": {"type": "Float | nil"},
+          "about": "the host time this machine shows the others' objects at; every message a guest sends carries it (on the host and offline: Network.time; on a guest, nil until it shows an object the host passed on)"
         },
         {
           "name": "host?",

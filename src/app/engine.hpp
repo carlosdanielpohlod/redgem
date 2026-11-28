@@ -241,7 +241,8 @@ class Engine {
   // Rewinds what the host keeps to where it was shown at `time`, clamped; the time it went to, or
   // nothing when this machine is not the host or is rewound already.
   std::optional<double> rewind_to(double time);
-  // Keeps, on the host, where this frame showed the objects the network keeps in step.
+  // Keeps, on the host, where this frame showed the objects the network keeps in step (elsewhere,
+  // only forgets what is gone).
   void record_lag();
   void connect_saves();
   void select_save_slot(const std::string& name);

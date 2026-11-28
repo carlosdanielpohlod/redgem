@@ -316,7 +316,7 @@ std::optional<double> Engine::rewind_to(double time) {
 }
 
 void Engine::record_lag() {
-  if (!network_.hosting()) return;
+  if (!network_.hosting()) return lag_.tidy(scene_);  // (a guest keeps nothing, and forgets what is gone)
   lag_.set_longest(context_.lag.longest);
   lag_.record(scene_, *physics_, network_.clock());
 }
