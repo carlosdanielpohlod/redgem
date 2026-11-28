@@ -621,9 +621,10 @@ promise of how it will be closed.
 - The splash picture shows once the window is open: reading the first level's file, before
   that, shows nothing. The Linux menu entry is for a package to install: the build does not add
   it to a menu.
-- A built game's archive (`game.rgpak`) is checked (every size bounded, every file's CRC32) but
-  neither encrypted nor signed: anyone can list and extract it, and anyone can make another valid
-  one. Its scripts are Ruby source, compressed, not compiled. A file's CRC32 is checked when the
+- A built game's archive (`game.rgpak`) is checked (every size bounded, every file's CRC32) and
+  obfuscated with a key of each build's own, which keeps casual extraction out. It is neither
+  encrypted nor signed: the key is in the archive, so someone who reads the format can still
+  extract it, and anyone can make another valid one. Its scripts are Ruby source, compressed, not compiled. A file's CRC32 is checked when the
   file is read, not when the game starts: a game whose archive has one damaged picture starts, and
   that picture fails to load. Names in it are matched case included, even on Windows and macOS,
   whose own folders ignore case. A file read out of it is held twice for a moment (the archive's

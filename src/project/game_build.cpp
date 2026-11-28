@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "app/bundled_game.hpp"
+#include "app/game_settings.hpp"
 #include "app/scene_files.hpp"
 #include "core/config.hpp"
 #include "core/files.hpp"
@@ -171,7 +172,7 @@ bool pack_game(const std::filesystem::path& game_dir, const std::filesystem::pat
   for (const std::filesystem::path& file : shipped_files(game_dir)) {
     inputs.push_back(archive_input_from_file(file.generic_u8string(), game_dir / file));
   }
-  if (write_game_archive(archive, inputs, ArchiveCompression::Deflate, error)) return true;
+  if (write_game_archive(archive, inputs, ArchiveCompression::Deflate, error, new_archive_key())) return true;
   error = "cannot pack the game: " + error;
   return false;
 }
@@ -264,7 +265,8 @@ bool ship_game_files(const std::filesystem::path& game_dir, const std::filesyste
   std::error_code fs_error;
   std::filesystem::create_directories(place, fs_error);  // (a Mac app's Resources is made here)
   if (!no_leftovers(place, error)) return false;
-  return layout == GameLayout::Loose ? ship_loose(game_dir, place, error) : ship_packed(game_dir, place, error);
+  const bool loose = layout == GameLayout::Loose || !read_game_settings(game_dir).pack_files;
+  return loose ? ship_loose(game_dir, place, error) : ship_packed(game_dir, place, error);
 }
 
 namespace {

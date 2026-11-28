@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -220,4 +221,25 @@ TEST_CASE("a player no script of the engine makes is said to come from building 
 TEST_CASE("a missing player for Android is looked for under any kind of processor") {
   CHECK(any_android_runtime_in("runtimes/android") ==
         std::filesystem::path("runtimes/android") / "<abi>" / android_library_file());
+}
+
+TEST_CASE("a build packs the game's files obfuscated, unless game.json says pack_files: false") {
+  const Scratch scratch;
+  const std::filesystem::path player = scratch.dir / "player";
+  std::ofstream(player) << "player";
+  std::ofstream(scratch.game / "secret_rock.txt") << "a licensed rock";
+  const std::filesystem::path out = scratch.dir / "out";
+  std::string error;
+  REQUIRE_MESSAGE(build_game(scratch.game, out, player, BuildTarget::Linux, error), error);
+  std::ifstream packed(out / kArchiveFileName, std::ios::binary);
+  const std::string bytes((std::istreambuf_iterator<char>(packed)), std::istreambuf_iterator<char>());
+  CHECK(bytes.find("secret_rock") == std::string::npos);
+  CHECK(bytes.find("a licensed rock") == std::string::npos);
+  const auto archive = GameArchive::open(out / kArchiveFileName, error);
+  REQUIRE_MESSAGE(archive.has_value(), error);
+  CHECK(archive->find("secret_rock.txt") != nullptr);
+  std::ofstream(scratch.game / "game.json") << R"({"pack_files": false})";
+  REQUIRE_MESSAGE(build_game(scratch.game, out, player, BuildTarget::Linux, error), error);
+  CHECK_FALSE(std::filesystem::exists(out / kArchiveFileName));
+  CHECK(std::filesystem::is_regular_file(out / kBundledGameFolder / "secret_rock.txt"));
 }
