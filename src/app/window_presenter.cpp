@@ -75,6 +75,7 @@ WindowPresenter::WindowPresenter(GameWindowOptions options)
 }
 
 WindowPresenter::~WindowPresenter() {
+  render_detail::set_scene_texture_limits({});  // (the next game in this process sets its own)
   recorder_.reset();  // (its last frames are read back before the picture they come from goes)
   release(recorded_);
   release(scaled_);

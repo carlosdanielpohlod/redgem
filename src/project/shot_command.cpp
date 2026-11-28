@@ -190,7 +190,7 @@ ToolResult outcome(const ShotRequest& request, const ShotPresenter& shot, const 
 }
 
 ToolResult shoot(const ShotRequest& request) {
-  render_detail::set_scene_texture_limits(read_game_settings(request.play.game_dir).textures);
+  const render_detail::SceneTextureLimitsInForce limits(read_game_settings(request.play.game_dir).textures);
   ScratchFolder scratch;
   MessageCollector messages(request.play.game_dir);
   const auto step_seconds = static_cast<float>(1.0 / steps_per_second(request.play.game_dir));

@@ -25,6 +25,15 @@ Image decode_picture(const std::vector<std::uint8_t>& encoded);
 // scene loads; any thread may decode pictures after.
 void set_scene_texture_limits(const TextureLimits& limits);
 
+// The limits above for as long as it lives, and none again after.
+class SceneTextureLimitsInForce {
+ public:
+  explicit SceneTextureLimitsInForce(const TextureLimits& limits) { set_scene_texture_limits(limits); }
+  ~SceneTextureLimitsInForce() { set_scene_texture_limits({}); }
+  SceneTextureLimitsInForce(const SceneTextureLimitsInForce&) = delete;
+  SceneTextureLimitsInForce& operator=(const SceneTextureLimitsInForce&) = delete;
+};
+
 // A scene's image as a texture surfaces are drawn with, smaller copies of itself included. Its
 // missing or undecodable data becomes an opaque checkerboard, with a warning.
 Texture2D load_scene_texture(const ImageData& image);

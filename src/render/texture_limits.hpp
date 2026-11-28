@@ -5,8 +5,9 @@
 //   "textures": {"max_size": 2048, "compression": "driver"}
 // max_size caps the longest side of every texture of a scene, those inside .glb models included:
 // a bigger one is scaled down, in proportion, as it is loaded (0, the default, keeps every size).
-// "compression": "driver" asks the graphics driver to compress them as they go to the card (BC3,
-// a quarter of the memory), where it can; "none", the default, keeps them as they are.
+// "compression": "driver" asks the graphics driver to compress them as they go to the card (BC1
+// without alpha, BC3 with it: an eighth to a quarter of the memory), where it can; "none", the
+// default, keeps them as they are.
 
 #include <string>
 #include <vector>

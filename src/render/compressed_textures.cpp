@@ -111,6 +111,8 @@ void upload_chain(const Image& chain, const DriverFormat& format) {
   const auto* level = static_cast<const std::uint8_t*>(chain.data);
   int width = chain.width;
   int height = chain.height;
+  GLint alignment = 0;
+  glGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
   glPixelStorei(GL_UNPACK_ALIGNMENT, 1);  // (RGB8 rows are not a multiple of 4 bytes)
   for (GLint index = 0; index < chain.mipmaps; ++index) {
     glTexImage2D(GL_TEXTURE_2D, index, static_cast<GLint>(format.internal_format), width, height, 0,
@@ -119,9 +121,23 @@ void upload_chain(const Image& chain, const DriverFormat& format) {
     width = std::max(1, width / kMipShrink);
     height = std::max(1, height / kMipShrink);
   }
+  glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
 }
 
-// The texture's name on the card, its chain compressed by the driver; 0 when it refused any of it.
+// Whether the driver kept the bound texture compressed: it may take a compressed format and store
+// the pixels as they are. (OpenGL ES 3.0 cannot ask; the driver never compresses there.)
+bool kept_compressed() {
+#if defined(GRAPHICS_API_OPENGL_ES3)
+  return false;
+#else
+  GLint compressed = GL_FALSE;
+  glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_COMPRESSED, &compressed);
+  return compressed == GL_TRUE;
+#endif
+}
+
+// The texture's name on the card, its chain compressed by the driver; 0 when it refused any of it or
+// did not compress it.
 unsigned int driver_compressed_texture(const Image& chain, const DriverFormat& format) {
   forget_errors();
   unsigned int id = 0;
@@ -129,8 +145,9 @@ unsigned int driver_compressed_texture(const Image& chain, const DriverFormat& f
   glBindTexture(GL_TEXTURE_2D, id);
   upload_chain(chain, format);
   use_levels(chain.mipmaps);
+  const bool compressed = kept_compressed();
   glBindTexture(GL_TEXTURE_2D, 0);
-  if (no_new_error()) return id;
+  if (no_new_error() && compressed) return id;
   glDeleteTextures(1, &id);
   return 0;
 }
