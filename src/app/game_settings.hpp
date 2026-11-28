@@ -57,6 +57,9 @@ struct GameSettings {
   // How many poses a second NetworkSync sends of an object that says nothing itself:
   //   "network": {"send_hz": 64}       (a "network" object also says the game plays online)
   int send_hz = config::kDefaultSendHz;
+  // How far back, in milliseconds, the host rewinds to judge a shot (Physics.rewind):
+  //   "network": {"max_rewind_ms": 150}
+  int max_rewind_ms = config::kDefaultMaxRewindMs;
   // How many players one game holds: everyone who joined, and the host when a player hosts (a
   // dedicated server hosts and plays nobody), from net::kMinRoomSize to kMostPlayers:
   //   "network": {"max_players": 32}
@@ -113,6 +116,9 @@ struct GameManifest {
   // What is wrong with the "network" section's "send_hz"; empty when it can be used or there is
   // none. (Objects send config::kDefaultSendHz poses a second instead; `redgem check` refuses it.)
   std::string send_hz_error;
+  // The same for its "max_rewind_ms". (The host rewinds config::kDefaultMaxRewindMs at most instead;
+  // `redgem check` refuses it.)
+  std::string max_rewind_error;
   // What is wrong with the "network" section's "max_players"; empty when it can be used or there
   // is none. (Games hold net::kDefaultRoomSize players instead; `redgem check` refuses it.)
   std::string max_players_error;
