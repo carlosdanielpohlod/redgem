@@ -6,7 +6,9 @@ description: "Multiplayer: hosting and joining, messages, synced objects, relays
 
 Games can be played together over a local network or the internet. One machine **hosts** the game
 and the others **join** it; every machine has an id (the host is 1, then 2, 3... as players arrive).
-Up to 16 machines play together.
+Up to 16 machines play together by default. A game sets its own number, from 2 to 63, in the
+`network` section of its `game.json`: `{"network": {"max_players": 32}}` (see
+[Room size](#room-size)).
 
 A game that plays online says so in its `game.json` with `"network": true`: its Android app
 then asks the phone for the network, which an app without it does not get (a build of a game
@@ -317,6 +319,21 @@ that is not a number sends at the game's rate.
 the frame rate is the frame rate. More poses cost bandwidth: about 700 bytes a second per moving
 player at 20 a second, about 2.2 KB at 64, to every other machine.
 
+### Room size
+
+A room holds 16 machines unless the game says otherwise. `"network": {"max_players": 32}` lets 32
+machines into a room the game hosts or opens on a relay. It may be from 2 to 63. `redgem check`
+refuses a number out of those limits, and a game played with one is warned and keeps 16. A
+dedicated server takes the same number of players for each of its rooms, unless `--max-players`
+says otherwise; the server is one machine more than its players. A newcomer to a full room is
+turned away. A relay and a dedicated server let one address connect 24 machines
+(`--per-address`): raise it when a whole room plays behind one address. An address is kept out
+for two minutes after 48 wrong room codes, whatever `--per-address` says.
+
+Traffic grows with the square of the room: each moving player's poses go to every other machine.
+At 20 poses a second a room of 32 moving players sends about 32 × 31 × 700 bytes, near 700 KB a
+second in all, which a dedicated server or a relay sends out.
+
 What the object's own animation does goes along with its place: play an attack on the owner's
 machine (`animation.play(:Attack, loop: false, fade: 0.1)`) and the others see the same clip,
 from the same moment of it, as far behind as they show the object, fading in as it does there.
@@ -345,6 +362,39 @@ A machine only creates for others what the game itself spawns: templates it has 
 `Network.allow_spawn("Hero", "Bullet")` (worth saying in a scene script's `setup`). And each
 machine can only spawn objects of its own: 64 at a time, 512 in the whole game. Past that
 `Network.spawn` makes nothing and returns `nil`.
+
+### Lag compensation
+
+*Experimental.* A guest shows the others a moment behind: the poses come through the host, and
+are shown about one and a half send intervals behind the newest. A shot the host judged against
+where the target is now would miss what the shooter aimed at. So the host keeps, for about a
+second, where every object with a `NetworkSync` was and every body under it (hit boxes too, posed
+on their bones), and can put them back where the shooter saw them:
+
+```ruby
+Network.on(:fire) do |aim, from, view_time|
+  hit = Physics.rewind(view_time) { Physics.raycast(aim[:from], aim[:direction], 100, layers: :hitbox) }
+  damage(hit, from) if hit
+end
+```
+
+The host stamps every pose it passes on with its network clock (`Network.time`). A guest blends
+those stamps as it blends the poses, and `Network.view_time` is the time the guest shows the
+others at (`nil` until it shows an object the host passed on). Every message a guest sends
+carries it, and the host's handlers get it as their third argument (`nil` from the host itself).
+Of the objects shown in a frame, the newest time counts: one whose poses stopped coming holds an
+old one. `Physics.rewind(time) { ... }` moves the objects and their
+bodies there, runs the block, and puts them back, whatever the block does. It never goes past
+now, nor further back than `game.json` lets it (200 ms unless said, 1000 at most):
+
+```json
+{ "network": {"max_rewind_ms": 250} }
+```
+
+A shooter whose view is older than that is judged at the limit, so a player on a slow connection
+cannot hit what moved away long ago. Only the host rewinds: elsewhere, and with `nil`, the block
+runs with things where they are. Keep what the block does to queries (rays and shapes): moving or
+destroying objects in it is undone or lost.
 
 ## Changing level together
 
@@ -510,9 +560,9 @@ and join `127.0.0.1` in the other.
 There is no matchmaking or public list of games: players are on the same network, share a room
 code, or know the host's or the server's address. No relay or server is run for you: each game
 runs its own. Every message passes through the host (or the relay), over TCP: a packet lost on
-the way holds up the ones after it. Nothing rewinds time to judge a shot where its shooter saw the
-target (lag compensation), so the shooter's machine should decide its own hits, as in "Deciding
-things once": fine for co-op and casual games, not for competitive shooters. Connections are
+the way holds up the ones after it. Lag compensation (experimental) rewinds only what a
+`NetworkSync` keeps in step, and not in a room on a relay: there the host's handlers get no view
+time, and a shot is judged where things are now. Connections are
 encrypted, but who answers is checked only when the game gives its fingerprint (see "Encrypted
 connections"). Players are not authenticated unless the game hosting asks for it
 ([Online services](online-services.md)), in a room on a relay too. A room on a relay holds no

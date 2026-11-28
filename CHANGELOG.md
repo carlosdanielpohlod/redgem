@@ -26,6 +26,61 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   panel offers it (190 MB, or 60 MB for the faster one), downloads it into your RedGem data
   folder with a progress bar, and checks its SHA-256. The settings can remove it. See
   [Voice input](docs/assistants.md#voice-input).
+- **How much graphics memory a game uses.** `redgem shot` ends with a line such as `graphics
+  memory: 2310 of 6141 MB used`, and the statistics overlay shows the same line under the graphics
+  card's passes. NVIDIA's drivers tell used and total, AMD's what is free, the others nothing.
+
+### Fixed
+
+- **A graphics card that runs out of memory no longer fails silently.** It drops what it cannot hold,
+  and frames come out black, as noise, or with missing textures. The game now logs an error the
+  first time the card reports it, and `redgem shot` fails with a non-zero exit, as it also does when
+  its picture comes back see-through over much of it. Before, the shot warned and exited 0.
+### Migrating
+
+- The network protocol is version 4: machines of 0.7.0 or older cannot join a game of this
+  release, nor it theirs. Games need no change.
+- The AppImage is now `RedGem-x86_64.AppImage` (it was `redgem-linux-x86_64.AppImage`), as the
+  AppImage catalog asks. Update links and scripts that download it by name. The other downloads keep
+  their names. Games need no change.
+
+### Added
+
+- **Lag compensation** (experimental). The host stamps the poses it passes on with its network
+  clock (`Network.time`); a guest's `Network.view_time` is the time it shows the others at, and
+  every message it sends carries it, so a host's `Network.on` handler gets it as a third argument.
+  `Physics.rewind(view_time) { Physics.raycast(...) }` puts every `NetworkSync` object and the
+  bodies under it (hit boxes posed on their bones too) where the shooter saw them, runs the
+  block, and puts them back. It never goes past now, nor further back than `game.json`'s
+  `"network": {"max_rewind_ms": 200}` (up to 1000; `Physics.max_rewind`).
+- **Baking a model from the command line.** `redgem assets <game> --bake models/oak.glb
+  [--out file.glb] [--replace] [field=value...]` applies the model's import settings and makes its levels of
+  detail outside the editor, the same levels an import makes, and writes them as a GLB of its own
+  (`prefabs/oak.glb` unless `--out` says; an existing file only with `--replace`). Fields on the
+  line change the settings for that bake only.
+- **Profile a run with no window.** `redgem run --profile` times each frame and samples the
+  scripts, then lists each phase's mean and largest time and the 10 script methods most often
+  running their own code. MCP's `game_run` takes `profile: true`, and `game_check` takes
+  `run_tests: true` to run the game's tests, as `redgem check --run-tests` does.
+- **The Inspector's Prefab card.** A prefab placement shows its file and every field it
+  overrides. Each field has a revert button, and the card has Revert all, Apply to prefab and
+  Unpack (the last two ask first). Each is one undo step. `prefab_file` and `prefab_overrides` no
+  longer show as raw properties.
+- **Rooms of up to 64 machines.** A game sets how many machines a room holds with
+  `"network": {"max_players": 32}` in `game.json` (2 to 63, 16 by default). A hosted game, a
+  relay room and a dedicated server's rooms all take it. A machine sends what it has to say once a
+  frame, in one write, instead of one write per message. Experimental.
+- The AppImage updates itself with AppImageUpdate. It carries update information for this
+  repository's latest release, and each release has its `RedGem-x86_64.AppImage.zsync` beside it.
+  The release checks refuse an AppImage without that information, and a `.zsync` made of another
+  AppImage.
+
+### Changed
+
+- A dedicated server's `--max-players` is the game's `network.max_players` (16) unless given, and
+  may be up to 63 (it was 8, up to 15).
+- The README starts with a heading that names the engine, and its Quick start says what the Agent
+  panel needs (Node.js 18 or newer, with npm and npx).
 
 ### Fixed
 
@@ -45,6 +100,17 @@ network protocol is the same.
 
 ### Added
 
+- **Pose preview in the editor.** The Inspector's new Pose preview card picks a clip that moves the
+  selected model and a time in it, and the Scene view shows the model posed that far into the clip
+  without running the game. The scene keeps its rest pose: saves and undo never see the preview,
+  and selecting another object or pressing Play brings the model back to rest. See
+  [Pose preview](docs/editor.md#pose-preview).
+- **Agents change import settings.** MCP's new `import_settings` tool lists and sets an asset's
+  import settings, as `redgem assets --settings` does. With an editor connected, `apply` imports a
+  model again wherever the open scene holds it, one undo step an object.
+- **Agents paint terrains.** MCP's new `terrain` tool reads and writes a terrain's layers file
+  (terrains/<name>.json: its ground layers and the rules that paint them), refusing one the game
+  could not read, and paints an object's layers by those rules as `redgem scene paint` does.
 - **Agents change prefab placements.** MCP's new `scene_prefab` tool lists a placement's
   overrides and overrides fields of its inherited parts, reverts them, applies them to the prefab
   file or unpacks the placement, as `redgem scene override` and the Inspector do. In a live editor
@@ -191,6 +257,11 @@ network protocol is the same.
   in step with the fixed-step frames: exactly 48000/fps samples a frame, with the fraction carried
   over, so the sound never drifts. Positional sounds, music, effects, ducking, Doppler and occlusion
   are all in it. `--record-audio off` records the pictures alone.
+- **A camera follows where a body is drawn.** `transform.render_position` and
+  `render_rotation` (experimental) say where an object is drawn this frame, between its body's
+  last two steps; `Camera.follow` and `Camera.orbit` follow it, so at 240 fps a following camera
+  moves as evenly as its target. A system test plays at a frame rate of its own with
+  `t.frame_rate = 240`.
 - **Bodies are drawn between physics steps.** A game drawn more often than it ticks draws its
   dynamic bodies, characters and vehicles (and what rides on them, a camera parented to a
   character included) between their last two steps, as far as the frame is into the next one, so

@@ -3,6 +3,7 @@
 #include "net/wire.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace redgem::net::wire {
 
@@ -18,9 +19,25 @@ nlohmann::json pose_message(const std::vector<std::uint8_t>& pose, int from) {
   return {{kKind, kPose}, {kFrom, from}, {kData, nlohmann::json::binary(pose)}};
 }
 
+bool holds_time(const nlohmann::json& message, const char* key) {
+  const auto found = message.find(key);
+  return found != message.end() && found->is_number() && std::isfinite(found->get<double>());
+}
+
+std::optional<double> time_in(const nlohmann::json& message, const char* key) {
+  if (!holds_time(message, key)) return std::nullopt;
+  return message[key].get<double>();
+}
+
+nlohmann::json stamped(nlohmann::json message, double host_time) {
+  message[kHostTime] = host_time;
+  return message;
+}
+
 nlohmann::json passed_on(const nlohmann::json& message, int from) {
   nlohmann::json passed = {{kKind, message[kKind]}, {kFrom, from}, {kData, message.value(kData, nlohmann::json())}};
   if (message.contains(kName)) passed[kName] = message[kName];
+  if (holds_time(message, kViewTime)) passed[kViewTime] = message[kViewTime];
   const int to = message.value(kTo, kEveryone);
   if (to != kEveryone) passed[kTo] = to;
   return passed;
@@ -54,11 +71,14 @@ bool own_id_believable(int given, bool through_relay, bool opening_room) {
   return given >= lowest && (!opening_room || given == kHostId);
 }
 
-int free_peer_id(const std::vector<int>& taken) {
-  for (int id = kFirstGuestId; id <= kMaxPeers; ++id) {
+int usable_room_size(int asked) { return std::clamp(asked, kMinRoomSize, kMaxPeers); }
+
+int free_peer_id(const std::vector<int>& taken, int room_size) {
+  const int largest = usable_room_size(room_size);
+  for (int id = kFirstGuestId; id <= largest; ++id) {
     if (std::find(taken.begin(), taken.end(), id) == taken.end()) return id;
   }
-  return 0;
+  return kNoPeerId;
 }
 
 }  // namespace redgem::net::wire

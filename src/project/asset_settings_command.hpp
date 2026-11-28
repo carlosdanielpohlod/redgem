@@ -8,11 +8,15 @@
 #include <string>
 #include <vector>
 
+#include "core/import_settings.hpp"
 #include "project/tool_line.hpp"
 
 namespace redgem::tools {
 
 inline constexpr const char* kSettingsOption = "--settings";
+
+// Sets each "field=value" word on `settings`; false and `error` at the first that cannot be set.
+bool assign_all(import_settings::Settings& settings, const std::vector<std::string>& assignments, std::string& error);
 
 // `asset` is a path inside the game ("models/tree.glb"); `assignments` are "field=value" words.
 ToolResult asset_settings(const std::filesystem::path& game_dir, const std::string& asset,

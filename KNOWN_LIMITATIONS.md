@@ -36,6 +36,11 @@ the same pull request.
 
 ## Rendering and animation
 
+- Graphics memory is told only by NVIDIA's drivers (used and total) and AMD's (what is free); Intel's,
+  Apple's and Android's drivers tell nothing. Running out of it is noticed only when the driver
+  reports GL_OUT_OF_MEMORY: some drivers move textures to the computer's memory instead, and get
+  slow without an error. Textures are kept uncompressed unless imported as KTX2, so a scene of many
+  4K textures can fill a 6 GB card.
 - Only dynamic bodies, characters and vehicles (and what hangs from them) are drawn between their
   last two steps. A kinematic body a script moves in `fixed_update` is drawn in steps, so a body
   riding a moving kinematic platform shifts against it by up to a step at high frame rates. An
@@ -46,6 +51,8 @@ the same pull request.
   (`Animation`) fire no events and move nothing, and a graph received from another machine fires
   no events there. In a blend only the clip with the most weight fires events; a clip a
   character fades from is silent. At most eight laps of a clip fire per frame.
+- The editor's pose preview lists the clips the scene holds, those of its prefabs included. It
+  poses one object at a time with one clip: no blends, animation graphs, head aim or root motion.
 - Authored markers are read from one string custom property of the action (`redgem_events`):
   Blender's timeline and pose markers are not exported by its glTF exporter.
 - Root motion takes the horizontal travel and the yaw of each clip's highest moving node; its
@@ -178,8 +185,10 @@ the same pull request.
   cores by default). With more rooms open than threads, rooms share them, and a level loading in
   one holds up the others on its thread for that moment.
 - Messages travel over TCP: a packet lost on the way holds up the ones after it. What others
-  move is shown a moment behind them (interpolated), and nothing rewinds time to judge a hit where
-  its shooter saw the target (no lag compensation): fast competitive games will feel the delay.
+  move is shown a moment behind them (interpolated). The host can judge a hit where its shooter
+  saw the target (`Physics.rewind`, experimental), for what a `NetworkSync` keeps in step only,
+  and no further back than `network.max_rewind_ms`. In a room on a relay the host does not stamp
+  its poses: its handlers get no view time, and shots are judged where things are now.
 - Players behind one shared address (a campus, some mobile networks) count as one address: by
   default a relay or a dedicated server lets it connect 24 machines (a relay, open 8 rooms), and a
   game hosted directly lets 4 of them be joining at once. Whoever runs the relay, the server or
@@ -274,9 +283,10 @@ the same pull request.
   single `.glb` from Blender.
 - Import settings (experimental): a model's settings apply only when the editor imports it, and
   only Apply in the editor imports it again; a change made with `redgem assets --settings` or by
-  hand shows at the next import. Importing again replaces everything under the model's object,
-  objects you added there and scripts on its parts included; it is imported again in the open
-  scene only. Extracted pictures are copies: the imported model keeps its own. Texture
+  hand shows at the next import. `redgem assets --bake` writes a new file each time it runs: a
+  placement of the baked prefab follows it, a scene that imported it does not. Importing again
+  replaces everything under the model's object, objects you added there and scripts on its parts
+  included; it is imported again in the open scene only. Extracted pictures are copies: the imported model keeps its own. Texture
   compression is `"none"` only (the engine has no KTX2 encoder), and a texture's color space and
   normal map flag only bring warnings in the Inspector: the material slot still decides how a
   picture is read. A sound's settings are read once per name while a game runs; the editor's
@@ -344,8 +354,8 @@ menu whose look each game sets:
 
 - A fixed step and server tick a game picks (64 or 128 Hz), and a send rate of its own.
 - Moving bodies and characters drawn between physics steps, so the camera is smooth above 60 fps.
-- Shots checked by the host against where the shooter saw the others (lag compensation).
 - Rooms of more than 16 machines.
+- Shots checked by the host against where the shooter saw the others (lag compensation).
 - Inputs sent as numbered commands, character movement decided by the host, and prediction with
   correction on the player's own machine.
 - An unreliable, sequenced channel for inputs and positions beside the reliable one.
@@ -400,8 +410,10 @@ promise of how it will be closed.
   `images/` afterwards does not change the scene (pick it again). The Inspector does not set a
   texture's sampler or UV set.
 - [Prefab file](docs/prefabs.md) instance overrides are listed, reverted, applied and unpacked
-  from the command line; the editor Inspector does not show them yet. Applying cannot be undone in
-  the prefab file (only in the scene). Overrides do not reach materials (shared by every
+  from the command line and the Inspector's Prefab card. The card lists fields as text, names a part by its path
+  of identities (not its name), and has no per-part "revert part" button (revert each field, or
+  all). Applying cannot be undone in the
+  prefab file (only in the scene). Overrides do not reach materials (shared by every
   instance; use `tint`). Scripted prefab imports are synchronous and support rigid hierarchies
   only, and a running scene does not see a changed prefab file until reloaded. Export needs
   complete skeletons and descendant-only animation; it does not replace the original selection
@@ -753,8 +765,9 @@ promise of how it will be closed.
   travel, and the players load the whole level. A game's own messages (`Network.emit`) are not
   held across a change: one sent as it starts reaches handlers of whichever level the receiver has
   by then.
-- A room holds at most 16 machines (a dedicated server's `--max-players` stops at 15), set by
-  the wire format, not by a game.
+- A room holds at most 64 machines (a game's `network.max_players` and a dedicated server's
+  `--max-players` stop at 63). Every pose still goes to every other machine: there is no
+  interest management, so traffic grows with the square of the room.
 - A dedicated server's status (`--status-port`) is one JSON document of the moment: no history,
   no Prometheus-style metrics, and no IPv6 address to bind it to.
 
@@ -777,6 +790,11 @@ What is there today is the command line (`redgem scene`, `run`, `shot`, `check`,
 tools (`redgem mcp`), the editor's Agent panel, the `AGENTS.md` guide of new games and `llms.txt`;
 see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not there yet:
 
+- `redgem run --profile` (and MCP `game_run` `profile`) times a run with no window: nothing is
+  drawn, so it says nothing of the graphics card or of drawing. Time what a scene costs to draw in
+  a window, with `Debug.stats_visible = true`.
+- MCP's `game_check` `run_tests` waits for the game's tests to end, with no time limit: a test
+  that never ends holds the MCP server until it is stopped.
 - Headless input replay plays one finger, as the pointer a phone gives the game; multi-touch
   gestures and the on-screen touch controls of a phone are not replayed.
 - Reading history from an unrelated running game: MCP's `events` tool reads its own process or
@@ -803,9 +821,15 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   answer the editor's dialogs: `status` says when the editor offers to recover an earlier
   session's edits (`recovery_pending`), and while that dialog is open changes are refused (try
   again once someone answered it in the editor).
+- MCP's `terrain` works on the saved files: `paint` uses the saved mesh, and an open editor
+  shows the new weights once it reads the scene's files again. The editor's layer brush has no MCP
+  action yet.
 - MCP's `build` runs in the MCP server's process, from the files on disk: an open editor's
   unsaved edits are not in it, and its progress is not shown in the editor. A build cannot be
   cancelled, and a server asked to quit waits for its build to end.
+- MCP's `import_settings` `apply` needs a connected editor, and it reaches only the open scene:
+  other scenes keep their old import until they are opened and applied too. It finds only the
+  objects the editor imported (they carry `model_file`).
 - MCP's `project` tool checks a write as `redgem check` does: `game.json`'s physics, input and
   menu sections, and what the locales, dialogues and quests name of each other. Other sections of
   `game.json` and items no quest names are written as given. It edits files only: an open editor

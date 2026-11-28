@@ -51,6 +51,7 @@ Every one answers in a few lines and ends; each says more with `--help`. See
 | Add or remove | `redgem scene add . Coin6 --from Coin1 position=4,1,0`, `redgem scene remove . Coin6` |
 | Is the game in order | `redgem check .` (and `--run-tests` to run its tests) |
 | Does it play | `redgem run . --seconds 5`: each script error once, with its file and line |
+| Why is it slow | `redgem run . --profile`: each phase's time and the slowest script methods |
 | What it looks like | `redgem shot . shot.png --at 2`: a small picture of that moment |
 | What a class can do | `redgem api`, `redgem api Transform`, `redgem api --search raycast` |
 | Which file it is | `redgem assets . orc --kind model` (models, textures, sounds, scripts, prefabs, best match first) |
@@ -90,10 +91,14 @@ ran main for 30 frames (0.5 s): 1 errors, 0 warnings
 | Copy, group or remove several | `scene_edit` `duplicate`, `group` or `remove` with `objects` |
 | Settings, input, texts, dialogues, quests | `project` (`settings`, `set_settings`, `texts`, `set_texts`, `story`, `set_story`) |
 | Another level | `project` `new_scene`, then `editor` `open_scene` |
+| Sand, grass and rock on a terrain | `terrain` `set_layers`, `scene_edit` `prop.terrain_layers=`, then `terrain` `paint` |
 | Change one copy of a prefab | `scene_prefab` `override` a `part`, then `revert`, `apply` or `unpack` |
+| Scale a model, make its levels of detail, shrink a texture | `import_settings` `set` the `fields` of an `asset`, then `apply` in the editor |
 | Ship it | `build` `start` (a `target`), then `build` `status` with `wait` |
 | Does it play | `game_run`; `print` and `assert` read the game, e.g. `Scene.find('Coin6').transform.position` |
 | Why does it fall through the floor | `game_query` `raycast` or `inspect` (velocity, grounded) |
+| Do its tests pass | `game_check` with `run_tests: true` |
+| Why is it slow | `game_run` with `profile: true`: each phase's time and the slowest script methods |
 | What it looks like | `game_shot` (512x288), or `editor` `capture` for the editor's view |
 | What went wrong since last time | `events` with the last `cursor` |
 

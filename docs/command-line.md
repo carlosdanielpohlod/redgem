@@ -191,11 +191,32 @@ Points are in screen pixels, or fractions of the screen with `"normalized": true
 the pointer, as on a phone. `--seed`, `--assert`, `--until` and `--print` make a run that checks
 itself; [Making games with an AI assistant](assistants.md#repeating-a-headless-session) has every field.
 
+`--profile` times each frame and samples the scripts, as `Debug.profiling = true` does in the
+game (see [Find the slow scripts](scripting/gameplay.md#find-the-slow-scripts)). After the run it
+says where the time went:
+
+```console
+$ redgem run games/my_game --frames 120 --profile
+profile of the last 120 frames: 812.4 steps a second with no window
+  frame 1.23 ms on average, 3.40 ms at most
+  update 0.80 ms on average, 2.10 ms at most
+  physics 0.31 ms on average, 0.90 ms at most
+scripts: 523 samples over the whole run; the methods most often running their own code:
+  Enemy#update 41.5% self, 52.0% total
+ran main for 120 frames (2.00 s): 0 errors, 0 warnings
+```
+
+The times are of the last 120 frames; the script samples are of the whole run, and leave out
+the run's own `--assert`, `--until` and `--print`. It lists the 10 methods with the most samples. A run has no
+window, so the times are the game's own work (scripts, physics, the scene) as fast as the machine
+plays it: nothing is drawn, and nothing waits for the screen.
+
 ## `redgem shot`: a picture of a moment
 
 ```console
 $ redgem shot games/my_game shot.png --at 2
 saved shot.png (512x288, scene main at 2 s)
+graphics memory: 2310 of 6141 MB used
 ```
 
 It plays the game to that moment (1 second unless `--at` says otherwise; `--frames N` counts fixed
@@ -204,6 +225,12 @@ every frame off screen, and saves the picture of the one asked for. Small unless
 `--size 1280x720` for more. `--camera Name` shows the game through the camera of that object
 instead of the scene's first camera; `--scene` starts on another scene. It needs a graphics card:
 it opens a hidden window to draw with. The same moment gives the same picture.
+
+The last line tells how much of the graphics card's memory the game used, when the driver says
+(NVIDIA's tell used and total, AMD's what is free). A shot fails, with a non-zero exit, when the card
+ran out of memory, or when the picture came back see-through over much of it (a picture the card did
+not draw whole). The picture is still saved, for a look at what went wrong. Too many or too large
+textures are the usual cause: use fewer or smaller ones, or a smaller `--size`.
 
 ## `redgem check`: look a game over
 
@@ -294,7 +321,7 @@ case aside, a line each: its kind and its path inside the game. An asset's kind 
 one that holds it, a tag that is the word, and last the rest of the path; ties go by path.
 `--kind` and `--tag` keep one kind or one tag, and `--limit N` shows the best N (20 unless said,
 `0` for all). No words lists everything. `redgem assets <game> --settings <asset> [field=value...]`
-lists or sets a model's, texture's or sound's [import settings](import-settings.md#from-the-command-line). `redgem templates [words...]` does the same for the
+lists or sets a model's, texture's or sound's [import settings](import-settings.md#from-the-command-line). `redgem assets <game> --bake <model> [--out <file>] [--replace] [field=value...]` writes the model with its settings applied and its levels of detail made, as a GLB of its own ([baking](import-settings.md#baking-a-model)). `redgem templates [words...]` does the same for the
 templates `redgem new --template` takes, by their names and descriptions. Both are MCP tools too
 (`asset_search`, `template_search`, see [MCP tools](mcp.md)).
 

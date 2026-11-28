@@ -38,6 +38,7 @@
 #include "app/game_settings.hpp"
 #include "app/game_identity.hpp"
 #include "app/presenter.hpp"
+#include "app/lag_history.hpp"
 #include "app/render_poses.hpp"
 #include "app/scene_activation.hpp"
 #include "storage/save_store.hpp"
@@ -235,6 +236,14 @@ class Engine {
   void connect_audio();
   // The scene, its bodies and its navigation, for the scripts.
   void connect_world();
+  // Physics.rewind's hooks (ScriptContext::LagCompensation).
+  void connect_lag_compensation();
+  // Rewinds what the host keeps to where it was shown at `time`, clamped; the time it went to, or
+  // nothing when this machine is not the host or is rewound already.
+  std::optional<double> rewind_to(double time);
+  // Keeps, on the host, where this frame showed the objects the network keeps in step (elsewhere,
+  // only forgets what is gone).
+  void record_lag();
   void connect_saves();
   void select_save_slot(const std::string& name);
   void fill_context(const GameSettings& settings);
@@ -308,6 +317,7 @@ class Engine {
   bool frozen() const { return is_loading_scene() || context_.level_held; }
   bool deterministic_scene_load() const;
   void advance_or_loading(float frame_seconds);
+  void advance_and_send(float frame_seconds);
   void request_scene(const std::string& name);
   void begin_scene_load(const std::string& name);
   void cancel_scene_load();
@@ -331,6 +341,11 @@ class Engine {
   // a whole step a frame, or whose step is still on the physics thread, draws the step's pose (1).
   float drawn_share() const;
   bool draws_last_step() const;
+  // Whether the fixed clock decides how many steps a frame takes: on real time, or in a fixed-step
+  // run told how long its frames are (ScriptContext::fixed_frame_seconds).
+  bool paced_by_clock() const;
+  // How much game time a frame of `frame_seconds` is.
+  float frame_length(float frame_seconds) const;
   void hand_to_presenter();
   // The fixed steps a frame owes: the last one only prepared when the steps overlap the drawing.
   void run_fixed_steps(int steps);
@@ -400,6 +415,7 @@ class Engine {
   net::LanDiscovery discovery_;
   net::HttpClient http_;  // (its requests still on their way are given up with the engine)
   FixedClock clock_;
+  LagHistory lag_;            // on the host: where the objects the network keeps in step were shown (Physics.rewind)
   RenderPoses render_poses_;  // where the bodies the physics moves are drawn, between two steps
   DebugDrawBuffer debug_draw_;
   FrameProfiler profiler_;

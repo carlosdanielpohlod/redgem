@@ -1,5 +1,7 @@
 <p align="center"><img src="branding/redgem-logo.svg" alt="RedGem 3D Engine" width="460"></p>
 
+# RedGem
+
 <p align="center">
   <a href="https://github.com/carlosdanielpohlod/redgem/actions/workflows/linux.yml"><img src="https://github.com/carlosdanielpohlod/redgem/actions/workflows/linux.yml/badge.svg?branch=main" alt="Linux"></a>
   <a href="https://github.com/carlosdanielpohlod/redgem/actions/workflows/windows.yml"><img src="https://github.com/carlosdanielpohlod/redgem/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows"></a>
@@ -117,7 +119,7 @@ The engine itself is **C++17**, built with CMake. Demo assets come from
 | System | Download | Then |
 |--------|----------|------|
 | Linux (x86_64) | [redgem-linux-x86_64.tar.gz](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-linux-x86_64.tar.gz) | unpack, run `bin/redgem` |
-| Linux (x86_64), AppImage | [redgem-linux-x86_64.AppImage](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-linux-x86_64.AppImage) | `chmod +x` it, run it |
+| Linux (x86_64), AppImage | [RedGem-x86_64.AppImage](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/RedGem-x86_64.AppImage) | `chmod +x` it, run it |
 | Windows (x86_64) | [redgem-windows-x86_64.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-windows-x86_64.zip) | unpack, run `redgem.exe` |
 | macOS (Apple Silicon) | [redgem-macos-arm64.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-macos-arm64.zip) | unpack, open `RedGem.app` (unsigned: see the README inside) |
 | macOS (Intel) | [redgem-macos-x86_64.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-macos-x86_64.zip) | unpack, open `RedGem.app` (unsigned: see the README inside) |
@@ -125,6 +127,9 @@ The engine itself is **C++17**, built with CMake. Demo assets come from
 In the project hub, choose **New game**, select **Platformer**, and create a project. Open it and
 press **Play**. Use WASD to move and Space to jump. See the [installation guide](docs/install.md)
 for system requirements and the [first-game tutorial](docs/first-game.md) to edit the level.
+
+The editor's **Agent** panel (optional) needs Node.js 18 or newer with npm and npx
+(`sudo apt install nodejs npm` on Ubuntu or Debian): see [The Agent panel](docs/assistants.md#the-agent-panel).
 
 With Docker, on Linux:
 

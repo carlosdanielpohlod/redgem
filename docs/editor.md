@@ -26,7 +26,8 @@ icons):
   the gizmo. Drop a model on the ground to place it there, or a script on an object to attach it.
 * **Inspector**: name, tag, visible, *Template* (hidden in the game, copied with `Scene.spawn`), then
   one card per component: Transform, Mesh with its materials (color, metallic, roughness, emission
-  and their pictures, see [Material pictures](#material-pictures)),
+  and their pictures, see [Material pictures](#material-pictures)), Pose preview (see
+  [Pose preview](#pose-preview)),
   Light (type, color, intensity, range and spot cones), Camera (field of view, clipping), one card per Ruby script,
   Physics (body, trigger, collider, layer, mass), Joint (kind, the object it is connected to, anchor,
   axis, limits, motor, a distance joint's lengths and spring, break force; see
@@ -104,6 +105,19 @@ shows how the engine takes it in (its scale, colliders, size, loop...). **Apply*
 to the file and imports a model again wherever the open scene holds it. See
 [Import settings](import-settings.md).
 
+## Pose preview
+
+Select a model that a clip of the scene moves (a skinned character, or its mesh alone). The
+Inspector's **Pose preview** card lists those clips. Pick one and drag **Time** to see the model
+as the clip poses it that many seconds in, without pressing Play: no script runs. The pose is held
+past the clip's end. Pick **Rest pose**, select another object, or press Play, and the model is
+back at rest.
+
+Only the Scene view shows the pose. The scene keeps the rest pose: saving, undo, parenting and
+the game all see the model as it was. The selected object itself is not posed, only what is
+under it and the bones of its skinned meshes, so moving it with the gizmo keeps the pose on
+screen.
+
 ## Several objects at once
 
 Everything selected moves, turns and scales together with the gizmo (around the middle of the
@@ -159,6 +173,16 @@ months does not keep growing:
 When a save leaves out more than the save before it, the Console logs a line with how many bytes. `redgem scene
 compact <game> [--scene name]` does the same from the command line: it rewrites a scene without its
 repeats and unused data and says how much it left out (see [the command line](command-line.md)).
+
+## Prefab placements
+
+Select a placement of a prefab file and the Inspector shows a **Prefab** card under Transform. It
+names the file and lists each field the placement overrides, as "part  field = value"; the
+placement's own properties are fields of its root. The arrow next to a field reverts it to the
+file's value. **Revert all** drops every override. **Apply to prefab** writes them into the file,
+so every placement of it gets them. **Unpack** turns the placement into plain objects. Apply and
+Unpack ask first. Each is one undo step; undoing Apply leaves the file written. See
+[Prefabs](prefabs.md#revert-apply-and-unpack).
 
 ## Scenes
 

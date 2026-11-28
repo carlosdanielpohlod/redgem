@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# tools/release/check_downloads.sh on downloads made up here: five complete ones (and the players'
-# symbols) pass, and a release with a download missing, or a download missing a program, fails and
-# names what is wrong.
+# tools/release/check_downloads.sh on downloads made up here: five complete ones (with the
+# AppImage's .zsync and the players' symbols) pass, and a release with a download missing, a
+# download missing a program, or an AppImage that cannot be updated, fails and names what is wrong.
 #   release_downloads_test.sh <tools/release folder>
 set -euo pipefail
 
@@ -39,13 +39,23 @@ make_archive() {
 }
 
 # A stand-in for an AppImage at $1: a program that, as a real one does, unpacks its files (those
-# of folder $2) into squashfs-root when run with --appimage-extract.
+# of folder $2) into squashfs-root when run with --appimage-extract, and says its update
+# information ($3, the release's by default) with --appimage-updateinformation.
 make_appimage() {
   cat > "$1" <<EOF
 #!/usr/bin/env bash
+[[ "\$1" == --appimage-updateinformation ]] && { echo "${3-${APPIMAGE_UPDATE_INFO}}"; exit 0; }
 [[ "\$1" == --appimage-extract ]] || exit 1
 mkdir -p squashfs-root && cp -R "$2/." squashfs-root/
 EOF
+}
+
+# The .zsync of the AppImage made (its header, as zsyncmake writes it), or of file $1 instead.
+make_update_file() {
+  local made_of="${1:-${work}/downloads/${APPIMAGE_DOWNLOAD}}" sha1
+  sha1="$(sha1sum "${made_of}" | cut -d' ' -f1)"
+  printf 'zsync: 0.6.2\nFilename: %s\nSHA-1: %s\n\nblocks' "${APPIMAGE_DOWNLOAD}" "${sha1}" \
+    > "${work}/downloads/${APPIMAGE_UPDATE_FILE}"
 }
 
 make_download() {
@@ -88,6 +98,7 @@ make_all() {
   make_download "${WINDOWS_DOWNLOAD}" windows "${windows[@]}" "${common[@]}"
   make_download "${MAC_ARM_DOWNLOAD}" mac-arm "${mac[@]}" "${common[@]}"
   make_download "${MAC_INTEL_DOWNLOAD}" mac-intel "${mac[@]}" "${common[@]}"
+  make_update_file
   make_symbols
   LINUX_FILES=("${linux[@]}" "${common[@]}")
 }
@@ -128,6 +139,18 @@ make_all
 make_download "${APPIMAGE_DOWNLOAD}" appimage "${APPIMAGE_ENTRY}" "${APPIMAGE_ICON}" "${LINUX_FILES[@]}"
 expect fails "${APPIMAGE_DOWNLOAD}: has no ${APPIMAGE_DESKTOP}"
 expect passes "complete" "${LINUX_DOWNLOAD}"
+
+# An AppImage that does not say where it is updated from is refused, and so is a .zsync made of
+# another AppImage, or none.
+make_all
+make_appimage "${work}/downloads/${APPIMAGE_DOWNLOAD}" "${work}/trees/appimage/${PACKAGE_NAME}" ""
+make_update_file
+expect fails "${APPIMAGE_DOWNLOAD}: its update information is"
+make_all
+make_update_file "${work}/downloads/${LINUX_DOWNLOAD}"
+expect fails "${APPIMAGE_UPDATE_FILE}: made of another ${APPIMAGE_DOWNLOAD}"
+rm "${work}/downloads/${APPIMAGE_UPDATE_FILE}"
+expect fails "${APPIMAGE_UPDATE_FILE}: missing"
 
 # Symbols without an Android ABI's player are refused, naming it.
 make_all

@@ -26,11 +26,13 @@ constexpr int kSucceeded = 0;  // what the shell says of a program that ended we
 bool starts_with(const std::string& text, const char* start) { return text.rfind(start, 0) == 0; }
 
 // The line a shell runs: the program, its arguments, and what it prints into `output` (what it
-// logs, the details, goes nowhere).
+// logs, the details, goes nowhere). It reads nothing: the input of this program may be an MCP
+// client's requests, which are not the tests' to take.
 std::string command_line(const std::vector<std::string>& words, const fs::path& output) {
   const bool windows = platform::this_desktop() == platform::Desktop::Windows;
   const std::string nowhere = windows ? "NUL" : "/dev/null";
-  const std::string command = shell_command(words) + " > " + shell_command({output.string()}) + " 2> " + nowhere;
+  const std::string command =
+      shell_command(words) + " > " + shell_command({output.string()}) + " 2> " + nowhere + " < " + nowhere;
   // (Windows' shell drops the first and last quotes of a line that starts with one.)
   return windows ? "\"" + command + "\"" : command;
 }

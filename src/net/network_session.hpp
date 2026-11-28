@@ -77,11 +77,16 @@ struct NetworkEvent {
   std::string name;  // a message's; a Failed join's reason, when the host gave one
   nlohmann::json data;
   int ticket = 0;  // an Approval's: what the decision names
+  // A message's time on the host's clock (NetworkSession::clock), when it has one: for a pose, when
+  // the host passed it on (or heard it); for a guest's message heard on the host, the time the guest
+  // showed the others at as it sent it (NetworkSession::set_view_time).
+  std::optional<double> time;
 
   // Something that happened, to or about `peer`.
   static NetworkEvent of(Kind kind, int peer = 0);
-  // What `from` said.
-  static NetworkEvent message(int from, const std::string& name, const nlohmann::json& data);
+  // What `from` said, at `time` (see above).
+  static NetworkEvent message(int from, const std::string& name, const nlohmann::json& data,
+                              std::optional<double> time = std::nullopt);
   // A newcomer who would be `peer` asks to come in, with what it carries for the game to decide on.
   static NetworkEvent approval(int peer, int ticket, const nlohmann::json& auth);
 };
@@ -171,11 +176,27 @@ class NetworkSession {
   // The code of the room this game is in, on a relay or a dedicated server; empty for a game
   // hosted directly.
   const std::string& room() const { return room_; }
+  // How many machines a game hosted here takes, the host included (a dedicated server counts as
+  // one): kMinRoomSize to kMaxPeers, kDefaultRoomSize until set. A newcomer past it is turned away.
+  // In a room opened on a relay the relay holds it to that, as said when the room opens. It lasts
+  // while hosting other games, until changed; a game already open keeps who is in it.
+  void set_room_size(int machines) { room_size_ = wire::usable_room_size(machines); }
+  int room_size() const { return room_size_; }
+  // Sends what this machine said since the last poll (and passed on, hosting). Messages are
+  // gathered and go out together, one write a machine: call it once the frame's scripts said what
+  // they had to say. (A poll sends what waits as well.)
+  void flush();
   // Leaves the game (ending it for everyone when hosting).
   void leave();
 
   // Moves messages in and out. `seconds` since the last call, for giving up on a join.
   std::vector<NetworkEvent> poll(float seconds);
+  // Seconds this machine's network has run: the seconds its polls were told, added up. The host's
+  // is the game's clock for what happened when (lag compensation): it stamps the poses it passes on.
+  double clock() const { return clock_; }
+  // The host time this machine shows the others' objects at (Network.view_time), sent with each
+  // message of its game it sends from now on (nothing: none). Only a guest's is sent.
+  void set_view_time(std::optional<double> view_time) { view_time_ = view_time; }
   // What a wait for this machine's network watches (see Socket::wait): the socket a game hosted
   // here listens on first, then every connection, in the order they were made. For a loop with
   // nothing to do until something arrives (machines on one computer, in a test), between polls.
@@ -230,16 +251,16 @@ class NetworkSession {
     int peer = 0;  // 0 on the host until the newcomer said hello and was let in
     ByteAllowance allowance{kServedBytesPerSecond, kServedBurstBytes};       // on the game's host
     ByteAllowance messages{kServedMessagesPerSecond, kServedBurstMessages};  // ... counted in messages
-    float idle_for = 0.0f;  // seconds since it last said something to the game, on a dedicated server
-    int asking_as = 0;      // the id a newcomer would have, while the game decides on it
-    int ticket = 0;         // ... and what the decision names
+    float idle_for = 0.0f;      // seconds since it last said something to the game, on a dedicated server
+    int asking_as = kNoPeerId;  // the id a newcomer would have, while the game decides on it
+    int ticket = 0;             // ... and what the decision names
     float asking_for = 0.0f;
     std::string token{};       // what gets its place back should it drop (empty: none is held for it)
     float window = 0.0f;       // ... and for how long, as its welcome said
     std::string let_go_for{};  // why the host let it go, when it did (see kick)
 
-    bool let_in() const { return peer != 0; }
-    bool asking() const { return asking_as != 0; }
+    bool let_in() const { return peer != kNoPeerId; }
+    bool asking() const { return asking_as != kNoPeerId; }
     // A newcomer that has not said hello yet.
     bool before_hello() const { return !let_in() && !asking(); }
     // Whether it is the newcomer a decision with this ticket is about, and still there to hear it.
@@ -249,6 +270,8 @@ class NetworkSession {
     // A newcomer that may still say hello.
     bool waiting() const { return !let_in() && !connection.closed(); }
   };
+  // A connection to another machine, whose messages are gathered (see flush).
+  void add_link(Connection connection, int peer);
 
   // A place the host holds for a machine whose connection dropped (allow_reconnect).
   struct Held {
@@ -367,7 +390,7 @@ class NetworkSession {
   // What another machine in the game sent, passed on by the host or not: a message, or a pose
   // (network_session_poses.cpp).
   void hear_from_game(const nlohmann::json& message, std::vector<NetworkEvent>& events);
-  void hear_pose(int from, const std::vector<std::uint8_t>& pose, std::vector<NetworkEvent>& events);
+  void hear_pose(int from, const nlohmann::json& message, std::vector<NetworkEvent>& events);
   // ... on the host, with movement validation: whether a message a machine sent is a pose to check.
   // (Also once turned off, while the others place an object where the host believed it.)
   bool checks_movement(const nlohmann::json& message) const {
@@ -506,6 +529,7 @@ class NetworkSession {
   bool approving_ = false;      // the game decides who comes in (require_approval)
   int last_ticket_ = 0;
   int waiting_per_address_ = kDefaultWaitingPerAddress;
+  int room_size_ = kDefaultRoomSize;
   std::string refusal_;  // why the host turned this machine away, while joining
   std::string room_;
   Socket listener_;
@@ -513,6 +537,8 @@ class NetworkSession {
   std::vector<Link> links_;
   std::vector<int> peers_;
   std::vector<RoomAsking> room_asking_;
+  double clock_ = 0.0;                        // see clock()
+  std::optional<double> view_time_;           // see set_view_time()
   std::vector<NetworkEvent> pending_events_;  // what happened between polls, for the next one
   float reconnect_window_ = 0.0f;             // seconds a dropped machine's place is held (allow_reconnect)
   std::vector<Held> held_;                    // ... on the host

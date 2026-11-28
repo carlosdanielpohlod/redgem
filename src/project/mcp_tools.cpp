@@ -15,7 +15,11 @@
 #include "core/config.hpp"
 #include "project/mcp_game_tools.hpp"
 #include "project/mcp_build_tool.hpp"
+#include "project/check_command.hpp"
+#include "project/run_plan.hpp"
+#include "project/mcp_import_settings_tool.hpp"
 #include "project/mcp_project_tools.hpp"
+#include "project/mcp_terrain_tool.hpp"
 #include "project/scene_command.hpp"
 #include "project/prefab_edits.hpp"
 #include "project/scene_edits.hpp"
@@ -89,10 +93,17 @@ Json edit_files(const Options& options, const Json& args) {
 Words run_words(const Options& options, const Json& args) {
   Words words{"run", options.game.string(), "--frames", std::to_string(args.value("frames", kDefaultRunFrames))};
   for (const char* key : {"scene", "seed", "assert", "until", "print", "every"}) option(words, args, key);
+  if (args.value("profile", false)) words.push_back(kProfileOption);
   if (args.contains("input")) {
     words.push_back("--input");
     words.push_back(inside(options, args, "input"));
   }
+  return words;
+}
+
+Words check_words(const Options& options, const Json& args) {
+  Words words{kCheckCommand, options.game.string()};
+  if (args.value("run_tests", false)) words.emplace_back(kRunTestsOption);
   return words;
 }
 
@@ -159,7 +170,7 @@ Words reading_command(const Options& options, const std::string& name, const Jso
 
 Words command(const Options& options, const std::string& name, const Json& args) {
   if (name == "game_run") return run_words(options, args);
-  if (name == "game_check") return {"check", options.game.string()};
+  if (name == "game_check") return check_words(options, args);
   return reading_command(options, name, args);
 }
 
@@ -227,6 +238,8 @@ constexpr Native kNativeTools[] = {
     {"scene_prefab", prefab_files},
     {"project", project_tool},
     {"build", build_tool},
+    {"terrain", terrain_tool},
+    {"import_settings", import_settings_tool},
 };
 
 Json native_result(const Options& options, const std::string& name, const Json& args) {
@@ -237,10 +250,11 @@ Json native_result(const Options& options, const std::string& name, const Json& 
   if (!result) throw std::logic_error("missing native command");
   return tool_result(result->out + result->err, result->exit_code != kExitSuccess);
 }
-// The tools a connected editor answers, about its unsaved document and its own process.
+// The tools a connected editor answers, about its unsaved document and its own process
+// (import_settings: its apply imports models again in the open scene).
 bool answered_live(const std::string& name) {
   return name == "editor" || name == "events" || name == "game_query" || name.rfind("scene_", 0) == 0 ||
-         is_ruby_eval_tool(name);
+         name == "import_settings" || is_ruby_eval_tool(name);
 }
 
 constexpr const char* kNoEditor =
