@@ -5,6 +5,7 @@ class NetworkInputsTest < RedGemTest::Case
   STEP = { move: [0.0, 1.0], jump: false }.freeze
   BURST = 10 # commands that arrive together
   TOO_LONG = "x" * (Network::MAX_INPUT_BYTES + 1)
+  JUST_TOO_LONG = "x" * (Network::MAX_INPUT_BYTES - 3) # fits alone (with its 3-byte head), not with its number
 
   def setup = Network.__send__(:forget_inputs, nil)
 
@@ -59,6 +60,19 @@ class NetworkInputsTest < RedGemTest::Case
   def test_a_command_too_long_to_travel_is_refused_where_it_is_made
     error = assert_raises(ArgumentError) { Network.input(TOO_LONG) }
     assert error.message.include?("at most #{Network::MAX_INPUT_BYTES}")
+  end
+
+  def test_a_command_is_measured_with_its_number_as_the_host_measures_it
+    assert Network.__input_bytes(JUST_TOO_LONG) <= Network::MAX_INPUT_BYTES
+    assert_raises(ArgumentError) { Network.input(JUST_TOO_LONG) }
+    assert_equal 1, Network.input(STEP)
+  end
+
+  def test_a_host_through_a_relay_refuses_a_long_command_and_counts_it
+    before = dropped(:oversized)
+    Network.__send__(:keep_received_input, 7, [1, TOO_LONG])
+    assert_equal before + 1, dropped(:oversized)
+    assert_nil Network.take_input(7)
   end
 
   def test_an_ack_only_counts_from_the_host_and_never_goes_back

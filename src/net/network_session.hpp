@@ -209,10 +209,10 @@ class NetworkSession {
   // Seconds this machine's network has run: the seconds its polls were told, added up. The host's
   // is the game's clock for what happened when (lag compensation): it stamps the poses it passes on.
   double clock() const { return clock_; }
-  // What the host dropped of the others' input commands (oversized here, the rest as its scripts
-  // say: note_dropped_inputs).
+  // What the host dropped of the others' input commands in this game (oversized ones here, and
+  // what its scripts say: note_dropped_inputs).
   const InputDrops& input_drops() const { return input_drops_; }
-  void note_dropped_inputs(long old, long overflow, long caught_up);
+  void note_dropped_inputs(const InputDrops& dropped);
   // The host time this machine shows the others' objects at (Network.view_time), sent with each
   // message of its game it sends from now on (nothing: none). Only a guest's is sent.
   void set_view_time(std::optional<double> view_time) { view_time_ = view_time; }

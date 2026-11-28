@@ -1229,4 +1229,7 @@ TEST_CASE("the host refuses an input command too long to be one, and counts it")
   ruby(*guest, "Network.__deliver(Network::INPUT, [2, 'short'], :host)");
   REQUIRE(lan.until([&] { return ruby(*host, "Network.input_stats[:oversized]") == "1"; }));
   REQUIRE(lan.until([&] { return ruby(*host, "(Network.take_input(2) || []).inspect") == "[2, \"short\"]"; }));
+  // The counts are this game's: they start again in the next.
+  ruby(*host, "Network.leave");
+  CHECK(ruby(*host, "Network.input_stats[:oversized]") == "0");
 }

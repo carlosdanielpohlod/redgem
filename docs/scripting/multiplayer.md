@@ -415,8 +415,9 @@ def fixed_update(dt)                       # on the host, for that player
 end
 ```
 
-A command is any value a message carries, 512 bytes at most as it travels: `Network.input`
-raises for a longer one, and the host drops one that gets through anyway. `take_input` acks
+A command is any value a message carries, 512 bytes at most as it travels (with its number):
+`Network.input` raises for a longer one, and the host drops one that gets through anyway. While
+the connection is being won back, commands are not sent: they stay pending. `take_input` acks
 what it gives. On the player's machine, `Network.input_acked` is the number of the last command
 the host applied, and `Network.pending_inputs` lists the ones after it, for the player's machine
 to replay over the host's pose. The host's own player goes through the same calls, with no

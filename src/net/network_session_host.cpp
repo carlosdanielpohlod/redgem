@@ -64,10 +64,11 @@ bool NetworkSession::oversized_input(const nlohmann::json& message) {
   return nlohmann::json::to_msgpack(message.value(kData, nlohmann::json())).size() > kMaxInputBytes;
 }
 
-void NetworkSession::note_dropped_inputs(long old, long overflow, long caught_up) {
-  input_drops_.old += old;
-  input_drops_.overflow += overflow;
-  input_drops_.caught_up += caught_up;
+void NetworkSession::note_dropped_inputs(const InputDrops& dropped) {
+  input_drops_.old += dropped.old;
+  input_drops_.overflow += dropped.overflow;
+  input_drops_.caught_up += dropped.caught_up;
+  input_drops_.oversized += dropped.oversized;
 }
 
 void NetworkSession::take_from_game(Link& link, const nlohmann::json& given, std::vector<NetworkEvent>& events) {

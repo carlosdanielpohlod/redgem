@@ -34,8 +34,9 @@ module Network
   class << self
     # Numbers a command and sends it to the host (or keeps it, on the host or alone); its number.
     def input(command)
-      check_input_size(command)
-      seq = @input_seq = (@input_seq || 0) + 1
+      seq = (@input_seq || 0) + 1
+      check_input_size([seq, command])
+      @input_seq = seq
       keep_pending(seq, command)
       send_input(seq, command)
       seq
@@ -61,12 +62,15 @@ module Network
 
     private
 
-    def check_input_size(command)
-      bytes = __input_bytes(command)
-      return if bytes <= MAX_INPUT_BYTES
+    # The command with its number, as the host measures it.
+    def check_input_size(data)
+      return unless oversized_input?(data)
 
-      raise ArgumentError, "an input command is #{bytes} bytes as it travels; at most #{MAX_INPUT_BYTES}"
+      raise ArgumentError, "an input command is #{__input_bytes(data)} bytes as it travels, with its number; " \
+                           "at most #{MAX_INPUT_BYTES}"
     end
+
+    def oversized_input?(data) = __input_bytes(data) > MAX_INPUT_BYTES
 
     # Steps of half a second at the game's tick: how many commands wait at most.
     def most_queued_inputs = (MAX_QUEUED_INPUT_SECONDS / Time.fixed_delta).ceil
@@ -76,15 +80,24 @@ module Network
       pending.shift(pending.size - most_queued_inputs) if pending.size > most_queued_inputs
     end
 
-    # To the host, or (on the host, or alone) kept for its own take_input.
+    # To the host, or (on the host, or alone) kept for its own take_input. While reconnecting it is
+    # not sent (it stays pending, to replay).
     def send_input(seq, command)
-      return keep_input(id, seq, command) if host? || !online?
+      return keep_input(id, seq, command) if host? || !__in_game?
 
       __deliver(INPUT, [seq, command], :host)
     end
 
     def receive_input(data, from)
-      keep_input(from, *data) if host? && from != HOST && Said.input?(data)
+      keep_received_input(from, data) if host? && from != HOST && Said.input?(data)
+    end
+
+    # (A host through a relay gets commands here unchecked: the engine refuses long ones on its own
+    # host only.)
+    def keep_received_input(peer, data)
+      return dropped_inputs(oversized: 1) if oversized_input?(data)
+
+      keep_input(peer, *data)
     end
 
     # Keeps a command of machine `peer` to be taken in its turn (a repeat or an old one is dropped).
@@ -110,7 +123,9 @@ module Network
       dropped_inputs(caught_up: queue.shift(extra).size) if extra.positive?
     end
 
-    def dropped_inputs(old: 0, overflow: 0, caught_up: 0) = __inputs_dropped(old, overflow, caught_up)
+    def dropped_inputs(old: 0, overflow: 0, caught_up: 0, oversized: 0)
+      __inputs_dropped(old, overflow, caught_up, oversized)
+    end
 
     def acknowledge(peer, seq)
       return applied(seq) if peer == id

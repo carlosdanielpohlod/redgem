@@ -26,11 +26,11 @@ mrb_value network_input_bytes(mrb_state* mrb, mrb_value) {
   return mrb_int_value(mrb, static_cast<mrb_int>(nlohmann::json::to_msgpack(json_from(mrb, data)).size()));
 }
 
-// Network.__inputs_dropped(old, overflow, caught_up): the host's scripts dropped these.
+// Network.__inputs_dropped(old, overflow, caught_up, oversized): the host's scripts dropped these.
 mrb_value network_inputs_dropped(mrb_state* mrb, mrb_value) {
-  mrb_int old = 0, overflow = 0, caught_up = 0;
-  mrb_get_args(mrb, "iii", &old, &overflow, &caught_up);
-  network(mrb).note_dropped_inputs(old, overflow, caught_up);
+  mrb_int old = 0, overflow = 0, caught_up = 0, oversized = 0;
+  mrb_get_args(mrb, "iiii", &old, &overflow, &caught_up, &oversized);
+  network(mrb).note_dropped_inputs({old, overflow, caught_up, oversized});
   return mrb_nil_value();
 }
 
@@ -52,7 +52,7 @@ void install_network_input_bindings(RClass* network_module, mrb_state* mrb) {
   mrb_define_const(mrb, network_module, "MAX_INPUT_BYTES",
                    mrb_int_value(mrb, static_cast<mrb_int>(net::kMaxInputBytes)));
   mrb_define_module_function(mrb, network_module, "__input_bytes", network_input_bytes, MRB_ARGS_REQ(1));
-  mrb_define_module_function(mrb, network_module, "__inputs_dropped", network_inputs_dropped, MRB_ARGS_REQ(3));
+  mrb_define_module_function(mrb, network_module, "__inputs_dropped", network_inputs_dropped, MRB_ARGS_REQ(4));
   mrb_define_module_function(mrb, network_module, "input_stats", network_input_stats, MRB_ARGS_NONE());
 }
 
