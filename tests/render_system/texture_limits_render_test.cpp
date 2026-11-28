@@ -20,9 +20,13 @@ constexpr int kTall = 256;
 constexpr int kCap = 128;
 constexpr ::Color kGreen{40, 160, 60, 255};
 
-// A scene's picture, as a PNG of one color, kWide by kTall.
-ImageData green_picture() {
-  Image image = GenImageColor(kWide, kTall, kGreen);
+// Rows of RGB8 pixels this wide are not a multiple of 4 bytes long.
+constexpr int kOddWide = 101;
+
+// A scene's picture, as a PNG of one color, `wide` by kTall, with an alpha channel or without.
+ImageData green_picture(int wide = kWide, bool alpha = true) {
+  Image image = GenImageColor(wide, kTall, kGreen);
+  if (!alpha) ImageFormat(&image, PIXELFORMAT_UNCOMPRESSED_R8G8B8);
   int bytes = 0;
   unsigned char* png = ExportImageToMemory(image, ".png", &bytes);
   UnloadImage(image);
@@ -61,5 +65,14 @@ TEST_CASE("a game that asks for it gets its scene textures compressed by the dri
   CHECK(texture.id != 0);
   CHECK(texture.mipmaps > 1);
   if (render_detail::gpu_texture_support().bc) CHECK(texture.format == PIXELFORMAT_COMPRESSED_DXT5_RGBA);
+  UnloadTexture(texture);
+}
+
+TEST_CASE("a picture with no alpha channel is compressed by the driver to BC1, whatever its width") {
+  RenderStage stage;
+  const Texture2D texture = loaded_under({kUncappedTextureSize, true}, green_picture(kOddWide, false));
+  CHECK(texture.id != 0);
+  CHECK(texture.width == kOddWide);
+  if (render_detail::gpu_texture_support().bc) CHECK(texture.format == PIXELFORMAT_COMPRESSED_DXT1_RGB);
   UnloadTexture(texture);
 }
