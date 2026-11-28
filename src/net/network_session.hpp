@@ -53,6 +53,21 @@ inline constexpr const char* kPoseMessageName = "$sync";
 // validation): a Message event of this name (Network::CORRECT), whose data is [key, position],
 // from the host. The object's machine puts it there.
 inline constexpr const char* kCorrectionMessageName = "$correct";
+// A machine's input command to the host (Network.input): a game message of this name, whose data
+// is [sequence number, the command]. The host refuses one longer than kMaxInputBytes, as it
+// travels (MessagePack): a command says what a player asked for in one step, a few keys and axes.
+inline constexpr const char* kInputMessageName = "$input";
+inline constexpr std::size_t kMaxInputBytes = 512;
+
+// The input commands the host dropped (Network.input_stats): repeats and ones older than one it
+// kept, ones past what waits for a machine, ones dropped to catch up when too many waited, and
+// ones too long. Counted on the host, for its scripts and a dedicated server's status.
+struct InputDrops {
+  long old = 0;
+  long overflow = 0;
+  long caught_up = 0;
+  long oversized = 0;
+};
 // The objects of one machine the host remembers the others place where it believes them (see
 // relay_pose); past that, a new one is placed where its machine says again from its next whole pose on.
 inline constexpr std::size_t kMaxDivergedObjects = kMaxCheckedObjects;
@@ -194,6 +209,10 @@ class NetworkSession {
   // Seconds this machine's network has run: the seconds its polls were told, added up. The host's
   // is the game's clock for what happened when (lag compensation): it stamps the poses it passes on.
   double clock() const { return clock_; }
+  // What the host dropped of the others' input commands (oversized here, the rest as its scripts
+  // say: note_dropped_inputs).
+  const InputDrops& input_drops() const { return input_drops_; }
+  void note_dropped_inputs(long old, long overflow, long caught_up);
   // The host time this machine shows the others' objects at (Network.view_time), sent with each
   // message of its game it sends from now on (nothing: none). Only a guest's is sent.
   void set_view_time(std::optional<double> view_time) { view_time_ = view_time; }
@@ -396,6 +415,8 @@ class NetworkSession {
   bool checks_movement(const nlohmann::json& message) const {
     return message[wire::kKind] == wire::kPose && (movement_.enabled() || !diverged_.empty() || !placed_.empty());
   }
+  // ... whether a message a machine sent is an input command longer than the host takes.
+  static bool oversized_input(const nlohmann::json& message);
   // A pose from the machine at `link`, checked, passed on to everyone as the host believes it.
   void relay_checked_pose(Link& link, const nlohmann::json& passed, std::vector<NetworkEvent>& events);
   // Checks a decoded pose against where the object was and may go, then passes it on as the host
@@ -538,6 +559,7 @@ class NetworkSession {
   std::vector<int> peers_;
   std::vector<RoomAsking> room_asking_;
   double clock_ = 0.0;                        // see clock()
+  InputDrops input_drops_;                    // see input_drops()
   std::optional<double> view_time_;           // see set_view_time()
   std::vector<NetworkEvent> pending_events_;  // what happened between polls, for the next one
   float reconnect_window_ = 0.0f;             // seconds a dropped machine's place is held (allow_reconnect)

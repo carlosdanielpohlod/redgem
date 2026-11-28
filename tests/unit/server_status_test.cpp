@@ -37,6 +37,8 @@ constexpr std::size_t kRooms = 2;
 constexpr const char* kGet = "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n";
 constexpr const char* kDocument = "{\"a\":1}";
 
+constexpr long kCaughtUpInputs = 4;  // commands the first room's game skipped to catch up
+
 // Two rooms: one with short frames, the other with one long frame among them.
 ServerStatus two_rooms() {
   ServerStatus status;
@@ -47,8 +49,10 @@ ServerStatus two_rooms() {
   status.tick_seconds = kTick;
   status.threads = kThreads;
   status.max_threads = kMaxThreads;
-  status.rooms.push_back({kFirstRoomPlayers, {2, 2 * kShortFrame, kShortFrame}});
-  status.rooms.push_back({kSecondRoomPlayers, {2, kShortFrame + kLongFrame, kLongFrame}});
+  net::InputDrops caught_up;
+  caught_up.caught_up = kCaughtUpInputs;
+  status.rooms.push_back({kFirstRoomPlayers, {2, 2 * kShortFrame, kShortFrame}, caught_up});
+  status.rooms.push_back({kSecondRoomPlayers, {2, kShortFrame + kLongFrame, kLongFrame}, {}});
   status.traffic = {static_cast<double>(kBytesInASecond), static_cast<double>(kBytesOutASecond)};
   return status;
 }
@@ -102,6 +106,8 @@ TEST_CASE("a server's status is one JSON document of counts and times, in millis
   REQUIRE(json["rooms"]["list"].size() == kRooms);
   CHECK(json["rooms"]["list"][0]["players"] == kFirstRoomPlayers);
   CHECK(json["rooms"]["list"][1]["frame_ms"]["worst"].get<double>() == doctest::Approx(kLongFrame * kMilliseconds));
+  CHECK(json["rooms"]["list"][0]["inputs_dropped"]["caught_up"] == kCaughtUpInputs);
+  CHECK(json["rooms"]["list"][1]["inputs_dropped"]["oversized"] == 0);
   CHECK(json["players"]["total"] == kFirstRoomPlayers + kSecondRoomPlayers);
   CHECK(json["players"]["limit_per_room"] == kMaxPlayers);
   // (Three short frames and a long one.)

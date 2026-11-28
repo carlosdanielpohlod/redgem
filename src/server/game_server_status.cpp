@@ -28,7 +28,9 @@ ServerStatus GameServer::status() const {
   status.threads = threads_.size();
   status.max_threads = settings_.threads;
   status.traffic = traffic_.per_second();
-  for (const Room& room : rooms_) status.rooms.push_back({room.slot->players(), room.slot->frame_times()});
+  for (const Room& room : rooms_) {
+    status.rooms.push_back({room.slot->players(), room.slot->frame_times(), room.slot->input_drops()});
+  }
   return status;
 }
 
