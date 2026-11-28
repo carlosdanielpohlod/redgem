@@ -17,6 +17,7 @@
 #include "physics/collision_layers.hpp"
 #include "physics/physics_config.hpp"
 #include "render/display_settings.hpp"
+#include "render/texture_limits.hpp"
 #include "render/ui_scale.hpp"
 #include "script/script_config.hpp"
 
@@ -42,6 +43,9 @@ struct GameSettings {
   //   "fullscreen": true, "vsync": false, "fps_cap": 144 (0: none), "render_scale": 0.75,
   //   "quality": "medium"
   DisplaySettings display;
+  // What the scenes' textures may take of the graphics card: the "textures" section (see
+  // render/texture_limits.hpp).
+  TextureLimits textures;
   // The screen the game's interface (UI) is laid out for, and which of its sides follows the
   // screen's: the "ui" section. Without one, the game's own window, its height matched:
   //   "ui": {"reference": [1920, 1080], "match": "height"}     ("width", "height" or "fit")
@@ -127,6 +131,8 @@ struct GameManifest {
   std::string prefab_budget_error;
   // What is wrong with the "physics" section; each problem is left out, the rest is used.
   std::vector<std::string> physics_warnings;
+  // What cannot be used of the "textures" section (each such field keeps its default).
+  std::vector<std::string> texture_warnings;
   // What is wrong with the "physics" section's "max_bodies"; empty when it can be used or the
   // section has none. (The world holds kDefaultMaxBodies instead; `redgem check` refuses it.)
   std::string max_bodies_error;

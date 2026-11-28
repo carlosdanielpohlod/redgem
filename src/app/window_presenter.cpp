@@ -16,6 +16,7 @@
 #include "core/exit_codes.hpp"
 #include "core/log.hpp"
 #include "render/card_memory.hpp"
+#include "render/texture_loading.hpp"
 
 namespace redgem {
 
@@ -68,6 +69,7 @@ WindowPresenter::WindowPresenter(GameWindowOptions options)
       renderer_(window_),
       painter_(renderer_) {
   renderer_.set_quality(quality_caps(shown_));
+  render_detail::set_scene_texture_limits(game_.textures);
   render_scale_ = held_render_scale(shown_.render_scale);
   if (options_.record) start_recording(*options_.record);
 }

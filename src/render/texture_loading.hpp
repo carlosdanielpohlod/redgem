@@ -11,6 +11,7 @@
 #include <optional>
 #include <string>
 
+#include "render/texture_limits.hpp"
 #include "scene/scene_desc.hpp"
 
 namespace redgem::render_detail {
@@ -18,6 +19,11 @@ namespace redgem::render_detail {
 // A bounded PNG, JPEG, static WebP or KTX2 (its full-size level) decoded on the CPU to RGBA8 or
 // what raylib reads it as. Caller releases the image.
 Image decode_picture(const std::vector<std::uint8_t>& encoded);
+
+// What the textures of the scenes loaded from now on may take of the card (see texture_limits.hpp):
+// their longest side capped, and compressed by the driver as they go up. Set before a game's first
+// scene loads; any thread may decode pictures after.
+void set_scene_texture_limits(const TextureLimits& limits);
 
 // A scene's image as a texture surfaces are drawn with, smaller copies of itself included. Its
 // missing or undecodable data becomes an opaque checkerboard, with a warning.

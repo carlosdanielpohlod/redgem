@@ -1,0 +1,54 @@
+#include "render/texture_limits.hpp"
+
+#include <nlohmann/json.hpp>
+
+namespace redgem {
+namespace {
+
+constexpr const char* kWhere = "game.json: textures.";
+
+// Whether a max_size can be used: no cap, or a whole number from the smallest cap to the largest.
+bool usable_cap(const nlohmann::json& value) {
+  if (!value.is_number_integer()) return false;
+  const auto cap = value.get<long long>();
+  return cap == kUncappedTextureSize || (cap >= kSmallestTextureCap && cap <= kLargestTextureCap);
+}
+
+void read_max_size(const nlohmann::json& textures, TextureLimitsReading& reading) {
+  if (!textures.contains(kTextureMaxSizeKey)) return;
+  const nlohmann::json& value = textures[kTextureMaxSizeKey];
+  if (usable_cap(value)) {
+    reading.limits.max_size = value.get<int>();
+    return;
+  }
+  reading.warnings.push_back(std::string(kWhere) + kTextureMaxSizeKey + " must be 0 or a whole number from " +
+                             std::to_string(kSmallestTextureCap) + " to " + std::to_string(kLargestTextureCap) +
+                             "; textures keep their sizes");
+}
+
+void read_compression(const nlohmann::json& textures, TextureLimitsReading& reading) {
+  if (!textures.contains(kTextureCompressionKey)) return;
+  const nlohmann::json& value = textures[kTextureCompressionKey];
+  const std::string name = value.is_string() ? value.get<std::string>() : std::string();
+  if (name == kNoCompression || name == kDriverCompression) {
+    reading.limits.driver_compression = name == kDriverCompression;
+    return;
+  }
+  reading.warnings.push_back(std::string(kWhere) + kTextureCompressionKey + " must be \"" + kNoCompression +
+                             "\" or \"" + kDriverCompression + "\"; textures are not compressed");
+}
+
+}  // namespace
+
+TextureLimitsReading texture_limits_from_json(const nlohmann::json& textures) {
+  TextureLimitsReading reading;
+  if (!textures.is_object()) {
+    reading.warnings.push_back(std::string("game.json: ") + kTexturesKey + " must be an object; it is left out");
+    return reading;
+  }
+  read_max_size(textures, reading);
+  read_compression(textures, reading);
+  return reading;
+}
+
+}  // namespace redgem

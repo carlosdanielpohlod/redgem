@@ -1,5 +1,8 @@
 #include "render/compressed_textures.hpp"
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -82,6 +85,42 @@ unsigned int uploaded_texture(const TranscodedPicture& picture, GLenum format) {
   return 0;
 }
 
+// Each mip level is half as wide and half as tall as the one before.
+constexpr int kMipShrink = 2;
+
+// The levels of an RGBA8 picture's mip chain (raylib's ImageMipmaps: one after the other in one
+// buffer), each handed to the driver to compress into `format`.
+void upload_chain(const Image& chain, GLenum format) {
+  const auto* level = static_cast<const std::uint8_t*>(chain.data);
+  int width = chain.width;
+  int height = chain.height;
+  for (GLint index = 0; index < chain.mipmaps; ++index) {
+    glTexImage2D(GL_TEXTURE_2D, index, static_cast<GLint>(format), width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, level);
+    level += static_cast<std::size_t>(GetPixelDataSize(width, height, chain.format));
+    width = std::max(1, width / kMipShrink);
+    height = std::max(1, height / kMipShrink);
+  }
+}
+
+// The texture's name on the card, its chain compressed by the driver; 0 when it refused any of it.
+unsigned int driver_compressed_texture(const Image& chain) {
+  forget_errors();
+  unsigned int id = 0;
+  glGenTextures(1, &id);
+  glBindTexture(GL_TEXTURE_2D, id);
+  upload_chain(chain, kRgbaS3tcDxt5);
+  use_levels(chain.mipmaps);
+  glBindTexture(GL_TEXTURE_2D, 0);
+  if (no_new_error()) return id;
+  glDeleteTextures(1, &id);
+  return 0;
+}
+
+// Whether the driver can compress an RGBA8 picture to BC3 for this card.
+bool driver_compresses(const Image& rgba) {
+  return !kOpenGlEs && gpu_texture_support().bc && rgba.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
+}
+
 bool uploadable(const TranscodedPicture& picture) {
   return is_block_compressed(picture.format) && !picture.levels.empty();
 }
@@ -101,6 +140,17 @@ Texture2D upload_compressed(const TranscodedPicture& picture) {
   const ImageSize size = picture.levels.front().size;
   return Texture2D{id, static_cast<int>(size.width), static_cast<int>(size.height),
                    static_cast<int>(picture.levels.size()), format.pixel_format};
+}
+
+Texture2D upload_driver_compressed(const Image& rgba) {
+  if (!driver_compresses(rgba)) return Texture2D{};
+  Image chain = ImageCopy(rgba);
+  ImageMipmaps(&chain);
+  const unsigned int id = driver_compressed_texture(chain);
+  const int levels = chain.mipmaps;
+  UnloadImage(chain);
+  if (id == 0) return Texture2D{};
+  return Texture2D{id, rgba.width, rgba.height, levels, PIXELFORMAT_COMPRESSED_DXT5_RGBA};
 }
 
 }  // namespace redgem::render_detail

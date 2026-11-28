@@ -14,6 +14,7 @@
 #include <variant>
 
 #include "app/frame_painter.hpp"
+#include "app/game_settings.hpp"
 #include "app/recording.hpp"
 #include "core/command_line.hpp"
 #include "core/config.hpp"
@@ -23,6 +24,7 @@
 #include "project/tool_play.hpp"
 #include "render/card_memory.hpp"
 #include "render/frame_pacer.hpp"
+#include "render/texture_loading.hpp"
 #include "render/picture_check.hpp"
 #include "render/renderer.hpp"
 #include "render/window.hpp"
@@ -188,6 +190,7 @@ ToolResult outcome(const ShotRequest& request, const ShotPresenter& shot, const 
 }
 
 ToolResult shoot(const ShotRequest& request) {
+  render_detail::set_scene_texture_limits(read_game_settings(request.play.game_dir).textures);
   ScratchFolder scratch;
   MessageCollector messages(request.play.game_dir);
   const auto step_seconds = static_cast<float>(1.0 / steps_per_second(request.play.game_dir));

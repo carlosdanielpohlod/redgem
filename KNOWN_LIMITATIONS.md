@@ -36,6 +36,10 @@ the same pull request.
 
 ## Rendering and animation
 
+- The `"textures"` section of `game.json` applies to the game (its window and `redgem shot`), not to
+  the editor, which shows every texture at full size. It does not shrink `.ktx2` pictures, which go
+  to the card as they are. Compression by the driver is BC3 only: no BC5 for normal maps nor BC7,
+  and none on OpenGL ES (Android, the web).
 - Graphics memory is told only by NVIDIA's drivers (used and total) and AMD's (what is free); Intel's,
   Apple's and Android's drivers tell nothing. Running out of it is noticed only when the driver
   reports GL_OUT_OF_MEMORY: some drivers move textures to the computer's memory instead, and get

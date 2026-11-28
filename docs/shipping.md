@@ -345,6 +345,14 @@ Options: `--record-fps`, `--record-size`, `--record-scale`, `--record-seconds` a
   laid out for (`"match"`: `"width"`, `"height"` or `"fit"`): `UI` sizes are in its units, and
   scale to the player's screen (see [At any screen size](scripting/gameplay.md#at-any-screen-size-the-reference-screen)).
   Without it, the reference is the game's own window, its height matched.
+- `"textures": {"max_size": 2048, "compression": "driver"}` (experimental) limits what the scenes'
+  textures take of the graphics card's memory. `max_size` caps the longest side of every texture of
+  a scene, those inside `.glb` models included: a bigger one is scaled down, in proportion, as it
+  loads (`0`, the default, keeps every size; otherwise 64 to 16384). A 4096 texture capped at 2048
+  takes a quarter of the memory. `"compression": "driver"` asks the graphics driver to compress
+  them (BC3) as they go to the card, on cards that take BC formats: a quarter of the memory again,
+  at the cost of a longer load and some loss of detail, normal maps most. `"none"`, the default,
+  keeps them as they are. `redgem shot` ends with the graphics memory the game used, to compare.
 
 - Everything in the game folder that ships is packed, including the scripts, as their `.rb`
   source (compressed, not compiled nor encrypted).
