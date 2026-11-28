@@ -36,6 +36,10 @@ the same pull request.
 
 ## Rendering and animation
 
+- Low fog (`fog_falloff`), its sunlight (`fog_sun_scatter`) and `haze` lie over surfaces only.
+  The sky behind them gets none, so a scene with thick low fog matches its `fog_color` to the
+  horizon. What water reflects is fogged as before, as thick at any height. The fog's light is
+  one color: it is not shadowed, so fog in the shade of a hill glows toward the sun as in the open.
 - Graphics memory is told only by NVIDIA's drivers (used and total) and AMD's (what is free); Intel's,
   Apple's and Android's drivers tell nothing. Running out of it is noticed only when the driver
   reports GL_OUT_OF_MEMORY: some drivers move textures to the computer's memory instead, and get

@@ -42,6 +42,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **Fog that lies low, fog lit by the sun, and haze far away** (experimental). The environment's
+  `fog_height` and `fog_falloff` make fog that is `fog_density` thick at a height and thins going
+  up: a valley holds mist that the hills rise out of. `fog_sun_scatter` lets the fog glow looking
+  toward the sun. `haze` is the thin air of long distances: far hills turn pale and blue. All are 0
+  unless given, so scenes look as before.
+
 - **Lag compensation** (experimental). The host stamps the poses it passes on with its network
   clock (`Network.time`); a guest's `Network.view_time` is the time it shows the others at, and
   every message it sends carries it, so a host's `Network.on` handler gets it as a third argument.
