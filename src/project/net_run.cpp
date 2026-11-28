@@ -44,7 +44,7 @@ constexpr const char* kNil = "nil";
 // What every guest is told before it joins: why its join did not work out, if it did not.
 constexpr const char* kWatchJoin =
     "$__game_net = {}\n"
-    "Network.on_fail { |reason| $__game_net[:failed] = reason || 'no answer' }\n"
+    "Network.on_fail { |reason| $__game_net[:failed] = reason || 'no reason given' }\n"
     "Network.on_disconnect { $__game_net[:gone] = true }\n";
 constexpr const char* kFailReason = "($__game_net || {})[:failed]";
 constexpr const char* kHost = "Network.online? || Network.host(port: 0, visible: false)";

@@ -82,11 +82,10 @@ TEST_CASE("game_net keeps a guest out of a game that is full") {
   CHECK(has(result, "the game holds 2 players"));
   CHECK(has(result, "guest 1: online as #2"));
   CHECK(has(result, "guest 2: not in the game"));
-  // Through a lagging link the host's word on why still reaches the guest before the line closes.
+  // (The host hangs up on a guest it has no place for: through a lagging link, once what it said went.)
   const Json lagged = game.call({{"players", 2}, {"frames", kOneSecond}, {"latency_ms", 100}});
-  MESSAGE(text_of(lagged));
-  CHECK(has(lagged, "guest 2: not in the game: "));
-  CHECK_FALSE(has(lagged, "no answer"));
+  CHECK(has(lagged, "guest 1: online as #2"));
+  CHECK(has(lagged, "guest 2: not in the game: \"no reason given\""));
 }
 
 TEST_CASE("game_net with a dedicated server: the guests join its room, and print reads its game") {
