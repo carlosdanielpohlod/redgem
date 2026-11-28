@@ -344,7 +344,6 @@ menu whose look each game sets:
 - A fixed step and server tick a game picks (64 or 128 Hz), and a send rate of its own.
 - Moving bodies and characters drawn between physics steps, so the camera is smooth above 60 fps.
 - Shots checked by the host against where the shooter saw the others (lag compensation).
-- Rooms of more than 16 machines.
 - Inputs sent as numbered commands, character movement decided by the host, and prediction with
   correction on the player's own machine.
 - An unreliable, sequenced channel for inputs and positions beside the reliable one.
@@ -752,8 +751,9 @@ promise of how it will be closed.
   travel, and the players load the whole level. A game's own messages (`Network.emit`) are not
   held across a change: one sent as it starts reaches handlers of whichever level the receiver has
   by then.
-- A room holds at most 16 machines (a dedicated server's `--max-players` stops at 15), set by
-  the wire format, not by a game.
+- A room holds at most 64 machines (a game's `network.max_players` and a dedicated server's
+  `--max-players` stop at 63). Every pose still goes to every other machine: there is no
+  interest management, so traffic grows with the square of the room.
 - A dedicated server's status (`--status-port`) is one JSON document of the moment: no history,
   no Prometheus-style metrics, and no IPv6 address to bind it to.
 
@@ -802,9 +802,15 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   answer the editor's dialogs: `status` says when the editor offers to recover an earlier
   session's edits (`recovery_pending`), and while that dialog is open changes are refused (try
   again once someone answered it in the editor).
+- MCP's `terrain` works on the saved files: `paint` uses the saved mesh, and an open editor
+  shows the new weights once it reads the scene's files again. The editor's layer brush has no MCP
+  action yet.
 - MCP's `build` runs in the MCP server's process, from the files on disk: an open editor's
   unsaved edits are not in it, and its progress is not shown in the editor. A build cannot be
   cancelled, and a server asked to quit waits for its build to end.
+- MCP's `import_settings` `apply` needs a connected editor, and it reaches only the open scene:
+  other scenes keep their old import until they are opened and applied too. It finds only the
+  objects the editor imported (they carry `model_file`).
 - MCP's `project` tool checks a write as `redgem check` does: `game.json`'s physics, input and
   menu sections, and what the locales, dialogues and quests name of each other. Other sections of
   `game.json` and items no quest names are written as given. It edits files only: an open editor
@@ -816,6 +822,9 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   Slash commands and session modes are not offered, and answers are not selectable as text (code
   blocks have a Copy button). Past conversations are reopened through the agent (`session/load`): an
   agent that cannot do that starts anew, and a conversation the agent no longer keeps is gone.
+  The login shell's PATH is read once per editor run, and only when a program is not on the
+  editor's PATH: restart the editor after installing Node.js elsewhere. A shell slower than 3 seconds
+  to start is not waited for. On Windows, only PATH is searched.
 - The opt-in Ruby eval (`game_eval`, [docs/mcp.md](docs/mcp.md#ruby-eval-in-the-playing-game))
   runs in the game an editor plays, only: not in a game played with `--play`, a built game or a
   dedicated server. It needs an editor started with `--ruby-eval` and its token, which the editor

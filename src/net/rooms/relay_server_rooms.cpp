@@ -33,6 +33,7 @@ void RelayServer::hear_newcomer(Member& member, const nlohmann::json& message) {
   }
   // (Whether the game of a room it opens decides who comes in: from the start, before anyone joins.)
   member.guarded = message.value(kGuards, false);
+  member.room_size = usable_room_size(message.value(kRoomSize, kDefaultRoomSize));
   enter_room(member, message[kRoom], message.value(kAuth, nlohmann::json()));
 }
 
@@ -70,12 +71,10 @@ void RelayServer::open_room(Member& member) {
 }
 
 void RelayServer::join_room(Member& member, const std::string& room, const nlohmann::json& auth) {
-  const int id = free_peer_id(seats_taken(room));
   Member* opener = opener_of(room);
-  if (!takes_newcomers(id, opener)) {
-    member.connection.close();
-    return;
-  }
+  if (opener == nullptr) return member.connection.close();
+  const int id = free_peer_id(seats_taken(room), opener->room_size);
+  if (id == kNoPeerId) return member.connection.close();
   place_in(member, room);
   if (opener->guarded) {
     ask(member, *opener, id, auth);
@@ -84,13 +83,11 @@ void RelayServer::join_room(Member& member, const std::string& room, const nlohm
   }
 }
 
-bool RelayServer::takes_newcomers(int free_id, const Member* opener) { return free_id != 0 && opener != nullptr; }
-
 void RelayServer::let_in(Member& member, int id) {
   std::vector<int> ids;
   for (const Member* other : members_of(member.room)) ids.push_back(other->peer);
   member.peer = id;
-  member.asking_as = 0;
+  member.asking_as = kNoPeerId;
   member.connection.send(welcome(id, ids, member.room));
   tell_room(member.room, id, {{kKind, kArrived}, {kFrom, id}});
 }
