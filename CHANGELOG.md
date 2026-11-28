@@ -17,6 +17,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **Input commands** (experimental). `Network.input(command)` numbers what the player asked for
+  in each fixed step and sends it to the host. There, `Network.take_input(peer)` gives the
+  commands in order and acks them; `Network.input_acked` and `Network.pending_inputs` tell the
+  player's machine what is still to replay. The host keeps half a second of steps for a machine,
+  skips the oldest when more than 3 wait, refuses commands over 512 bytes, and counts what it
+  dropped (`Network.input_stats`, and `inputs_dropped` per room in a dedicated server's status).
 - **A cap on the size of a game's textures, and textures compressed by the driver** (experimental).
   `game.json`'s `"textures": {"max_size": 2048}` scales down every texture of a scene, those inside
   `.glb` models included, as it loads. `"compression": "driver"` has the graphics driver compress

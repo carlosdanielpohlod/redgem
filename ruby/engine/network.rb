@@ -78,6 +78,9 @@ module Network
   VARIABLES = "$variables".freeze  # host to a newcomer, or everyone: every variable, [[name, value]...]
   # Quests (see network_quests.rb).
   QUEST_REPORT = "$quest".freeze   # client to host: its player did this: [kind, subject, other or nil, count]
+  # Input commands (see network_inputs.rb).
+  INPUT = "$input".freeze          # a machine to the host: [sequence number, command] (net::kInputMessageName)
+  INPUT_ACK = "$input_ack".freeze  # the host to a machine: the number of its last command applied
   # Who answers each of them (see the methods of those names).
   ENGINE_MESSAGES = {
     SYNC => :receive_sync, SPAWN => :receive_spawn, SPAWNED => :receive_spawned, DESPAWN => :receive_despawn,
@@ -85,17 +88,19 @@ module Network
     LEVEL_GO => :receive_level_go, CORRECT => :receive_correction, PLACE => :receive_place,
     INTERACT => :receive_interact, TALK => :receive_talk, STEP => :receive_step, TALK_AT => :receive_talk_at,
     TALK_LEFT => :receive_talk_left,
-    VARIABLE => :receive_variable, VARIABLES => :receive_variables, QUEST_REPORT => :receive_quest_report
+    VARIABLE => :receive_variable, VARIABLES => :receive_variables, QUEST_REPORT => :receive_quest_report,
+    INPUT => :receive_input, INPUT_ACK => :receive_input_ack
   }.freeze
   # What the engine does about what happens on the network, before the game hears of it.
   REACTIONS = {
-    connected: %i[forget_view_time enter_game], joined: %i[greet tell_variables], left: %i[remove_objects_of],
-    disconnected: %i[forget_view_time keep_only_my_objects], reconnected: %i[welcome_back tell_variables],
-    lost: %i[forget_view_time keep_only_my_objects]
+    connected: %i[forget_view_time forget_inputs enter_game], joined: %i[greet tell_variables],
+    left: %i[remove_objects_of], reconnected: %i[welcome_back tell_variables],
+    disconnected: %i[forget_view_time forget_inputs keep_only_my_objects],
+    lost: %i[forget_view_time forget_inputs keep_only_my_objects]
   }.freeze
   # ... and after it (the game's handlers may still ask who was there).
   AFTERWARDS = {
-    left: %i[forget_peer forget_talks_of], disconnected: %i[forget_game forget_all_talks],
+    left: %i[forget_peer forget_talks_of forget_inputs_of], disconnected: %i[forget_game forget_all_talks],
     lost: %i[forget_game forget_all_talks]
   }.freeze
   # The events whose handlers get why, instead of a peer.

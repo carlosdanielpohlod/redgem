@@ -2011,6 +2011,21 @@ module Network
   # seconds on this machine's network clock: on the host, the clock lag compensation goes by
   %a{redgem:experimental}
   def self.time: () -> Float
+  # in fixed_update, numbers what the player asked for this step (any message value, MAX_INPUT_BYTES at most) and sends it to the host; its number
+  %a{redgem:experimental}
+  def self.input: (untyped command) -> Integer
+  # on the host, the next command of that machine, [seq, command], applied from now on (and acked); nil when none waits. With more than 3 waiting, the oldest are skipped
+  %a{redgem:experimental}
+  def self.take_input: (Integer peer) -> ([Integer, untyped] | nil)
+  # the number of this machine's last command the host applied (0: none yet)
+  %a{redgem:experimental}
+  def self.input_acked: () -> Integer
+  # this machine's commands the host has not applied yet, oldest first: [[seq, command]...]
+  %a{redgem:experimental}
+  def self.pending_inputs: () -> Array[[Integer, untyped]]
+  # the commands the host dropped: {old:, overflow:, caught_up:, oversized:} (repeats, past half a second waiting, skipped to catch up, too long)
+  %a{redgem:experimental}
+  def self.input_stats: () -> Hash[Symbol, Integer]
   # the host time this machine shows the others' objects at; every message a guest sends carries it (on the host and offline: Network.time; on a guest, nil until it shows an object the host passed on)
   %a{redgem:experimental}
   def self.view_time: () -> (Float | nil)

@@ -74,8 +74,10 @@ Both answer one JSON document:
   "engine_version": "0.7.0",
   "uptime_seconds": 3600.5,
   "rooms": {"open": 2, "limit": 8, "list": [
-    {"players": 3, "frame_ms": {"average": 0.84, "worst": 2.1}},
-    {"players": 1, "frame_ms": {"average": 0.52, "worst": 1.3}}
+    {"players": 3, "frame_ms": {"average": 0.84, "worst": 2.1},
+     "inputs_dropped": {"old": 0, "overflow": 0, "caught_up": 4, "oversized": 0}},
+    {"players": 1, "frame_ms": {"average": 0.52, "worst": 1.3},
+     "inputs_dropped": {"old": 0, "overflow": 0, "caught_up": 0, "oversized": 0}}
   ]},
   "players": {"total": 4, "limit_per_room": 8},
   "frame_ms": {"average": 0.76, "worst": 2.1, "budget": 16.667},
@@ -90,6 +92,10 @@ Both answer one JSON document:
   falling behind: raise `--threads` (up to the machine's cores) or get a bigger machine. A room's
   frame time is the turn of the thread it runs on, every room of that thread one after the
   other, over its last 300 frames (five seconds at 60 Hz, about 2.3 at 128 Hz). Loading a new room's game is left out.
+- `inputs_dropped` counts the input commands (`Network.input`) a room's game dropped since it
+  opened: repeats and old ones, ones past the half second it keeps a player, ones it skipped to
+  catch up when too many waited, and ones longer than 512 bytes. A `caught_up` that keeps rising
+  means players' commands arrive in bursts (a slow or lossy network).
 - `bytes_per_second` is everything the server's game connections received and sent over the last
   ten seconds.
 
