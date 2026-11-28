@@ -99,6 +99,12 @@ right away: press the Play button, move with WASD, jump with Space.
 `./build/src/redgem --version` says which version you have (`RedGem 0.7.0`, say): give it when
 you report a problem. (`redgem --help` lists everything else the command line does.)
 
+## Agent panel (optional)
+
+The editor's **Agent** tab is a chat with Claude Code or Codex. It needs Node.js 18 or newer, with
+npm and `npx` (on Ubuntu or Debian: `sudo apt install nodejs npm`), and a login done once in a
+terminal. See [The Agent panel](assistants.md#the-agent-panel) for the steps.
+
 ## Blender (optional)
 
 You can make whole games without it. Install [Blender](https://www.blender.org) 4.x when you want

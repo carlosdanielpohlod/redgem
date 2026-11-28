@@ -11,6 +11,7 @@
 #include "core/config.hpp"
 #include "editor/agent/agent_profiles.hpp"
 #include "editor/agent/child_process.hpp"
+#include "editor/agent/program_search.hpp"
 #include "editor/agent/workspace_files.hpp"
 #include "test_support.hpp"
 #include "temp_dirs.hpp"
@@ -29,12 +30,20 @@ constexpr mode_t kOwnerReadWrite = 0600;
 #endif
 constexpr const char* kUserText = "IMPORTANT USER DATA";  // a file of the user's, outside the game
 constexpr const char* kAgentText = "AGENT TEXT\n";        // what the agent asked to write
+constexpr const char* kEditorPath = "/usr/bin";           // the PATH of the editor in these tests
 
 fs::path fresh_folder(const std::string& name) {
   const fs::path folder = redgem::test::temp_root() / name;
   fs::remove_all(folder);
   fs::create_directories(folder);
   return folder;
+}
+
+// A machine where only these programs are installed, in `folder`.
+ProgramFinder installed_in(const fs::path& folder, std::set<std::string> programs) {
+  return [folder, programs](const std::string& program) {
+    return programs.count(program) > 0 ? folder / program : fs::path();
+  };
 }
 
 // A machine where only these programs are installed.
@@ -134,16 +143,19 @@ TEST_CASE("the presets are Claude Code and Codex, through their npm adapters") {
 TEST_CASE("an agent starts by its command, else through npx, else says what to install") {
   const AgentProfile claude = preset_agents()[0];
   std::string error;
-  const auto direct = launch_call(claude, installed({kClaudeCommand, "npx"}), error);
+  const auto direct = launch_call(claude, installed({kClaudeCommand, "npx"}), kEditorPath, error);
   REQUIRE(direct);
   CHECK(direct->program == kClaudeCommand);
-  const auto through_npx = launch_call(claude, installed({"npx"}), error);
+  CHECK(direct->environment.empty());
+  const auto through_npx = launch_call(claude, installed({"npx"}), kEditorPath, error);
   REQUIRE(through_npx);
   CHECK(through_npx->program == "npx");
   CHECK(through_npx->arguments == std::vector<std::string>{"--yes", kClaudePackage});
-  CHECK_FALSE(launch_call(claude, installed({}), error));
-  CHECK(error.find(std::string("npm i -g ") + kClaudePackage) != std::string::npos);
-  CHECK_FALSE(launch_call(AgentProfile{"Mine", "my-agent", {}, {}, ""}, installed({"npx"}), error));
+  CHECK_FALSE(launch_call(claude, installed({}), kEditorPath, error));
+  CHECK(error.find("https://nodejs.org") != std::string::npos);
+  CHECK(error.find("sudo apt install nodejs npm") != std::string::npos);
+  CHECK(error.find("npm i -g") == std::string::npos);
+  CHECK_FALSE(launch_call(AgentProfile{"Mine", "my-agent", {}, {}, ""}, installed({"npx"}), kEditorPath, error));
   CHECK(error.find("my-agent") != std::string::npos);
 }
 
@@ -227,3 +239,57 @@ TEST_CASE("an agent whose command names a file that is not there is told so, not
   CHECK(error.find("/opt/nowhere/agent") != std::string::npos);
   CHECK(error.find("PATH") == std::string::npos);
 }
+
+TEST_CASE("a program found outside the editor's PATH runs by its whole path, its folder on the agent's PATH") {
+  const AgentProfile claude = preset_agents()[0];
+  const fs::path node_bin = fs::path("/home/u/.nvm/versions/node/v20.11.0/bin");
+  std::string error;
+  const auto call = launch_call(claude, installed_in(node_bin, {"npx"}), kEditorPath, error);
+  REQUIRE(call);
+  CHECK(call->program == (node_bin / "npx").string());
+  REQUIRE(call->environment.size() == 1);
+  CHECK(call->environment[0].name == "PATH");
+  CHECK(call->environment[0].value == search_path_with(node_bin, kEditorPath));
+  AgentProfile own_path = claude;
+  own_path.environment = {{"PATH", "/mine"}};
+  const auto kept = launch_call(own_path, installed_in(node_bin, {"npx"}), kEditorPath, error);
+  REQUIRE(kept);
+  REQUIRE(kept->environment.size() == 1);
+  CHECK(kept->environment[0].value == "/mine");
+}
+
+TEST_CASE("nvm's Node.js versions are tried newest first") {
+  CHECK(newest_first({"v9.0.0", "v18.19.1", "v20.9.0", "v20.11.0"}) ==
+        std::vector<std::string>{"v20.11.0", "v20.9.0", "v18.19.1", "v9.0.0"});
+}
+
+TEST_CASE("the login shell's PATH is what it printed after the marker") {
+  CHECK(text_after_marker("Welcome!\nMARK=/a:/b", "MARK=") == "/a:/b");
+  CHECK(text_after_marker("MARK=/a\nbye", "MARK=") == "/a");
+  CHECK(text_after_marker("no path here", "MARK=").empty());
+}
+
+TEST_CASE("a folder is on a search path only when the path lists it") {
+  const std::string path = search_path_with("/a", std::string("/b") + kSearchPathSeparator + "/c");
+  CHECK(path == std::string("/a") + kSearchPathSeparator + "/b" + kSearchPathSeparator + "/c");
+  CHECK(on_search_path("/b", path));
+  CHECK_FALSE(on_search_path("/d", path));
+}
+
+#ifndef _WIN32
+TEST_CASE("past PATH, the login shell's folders come first, then the Node.js managers' and the system's") {
+  const FolderLister subfolders = [](const fs::path& folder) {
+    return folder == fs::path("/home/u/.nvm/versions/node") ? std::vector<std::string>{"v18.0.0", "v20.1.0"}
+                                                            : std::vector<std::string>{};
+  };
+  CHECK(extra_search_path("/login/bin:/x", "/home/u", subfolders) ==
+        "/login/bin:/x:/home/u/.nvm/versions/node/v20.1.0/bin:/home/u/.nvm/versions/node/v18.0.0/bin:"
+        "/home/u/.asdf/shims:/home/u/.volta/bin:/home/u/.local/share/fnm/aliases/default/bin:"
+        "/home/u/.npm-global/bin:/opt/homebrew/bin:/usr/local/bin");
+  CHECK(extra_search_path("", "", subfolders) == "/opt/homebrew/bin:/usr/local/bin");
+  const std::set<fs::path> files = {fs::path("/home/u/.volta/bin/npx")};
+  const ProgramTest exists = [&](const fs::path& file) { return files.count(file) > 0; };
+  CHECK(find_program_in("npx", extra_search_path("", "/home/u", subfolders), ':', {""}, exists) ==
+        fs::path("/home/u/.volta/bin/npx"));
+}
+#endif
