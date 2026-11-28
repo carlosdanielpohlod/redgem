@@ -781,6 +781,11 @@ What is there today is the command line (`redgem scene`, `run`, `shot`, `check`,
 tools (`redgem mcp`), the editor's Agent panel, the `AGENTS.md` guide of new games and `llms.txt`;
 see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not there yet:
 
+- `redgem run --profile` (and MCP `game_run` `profile`) times a run with no window: nothing is
+  drawn, so it says nothing of the graphics card or of drawing. Time what a scene costs to draw in
+  a window, with `Debug.stats_visible = true`.
+- MCP's `game_check` `run_tests` waits for the game's tests to end, with no time limit: a test
+  that never ends holds the MCP server until it is stopped.
 - Headless input replay plays one finger, as the pointer a phone gives the game; multi-touch
   gestures and the on-screen touch controls of a phone are not replayed.
 - Reading history from an unrelated running game: MCP's `events` tool reads its own process or

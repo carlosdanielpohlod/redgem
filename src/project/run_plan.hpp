@@ -17,6 +17,8 @@ inline constexpr const char* kAssertOption = "--assert";
 inline constexpr const char* kUntilOption = "--until";
 inline constexpr const char* kPrintOption = "--print";
 inline constexpr const char* kEveryOption = "--every";
+// Times the frames and samples the scripts (see run_profile.hpp).
+inline constexpr const char* kProfileOption = "--profile";
 
 inline constexpr long long kDefaultPrintEvery = 60;
 
@@ -27,6 +29,7 @@ struct RunPlan {
   std::optional<std::string> until{};
   std::optional<std::string> print{};
   long long every = kDefaultPrintEvery;
+  bool profile = false;  // --profile (see run_profile.hpp)
 };
 
 // Fully validates a plan before a game is created or any script is run.

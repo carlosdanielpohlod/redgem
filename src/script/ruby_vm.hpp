@@ -60,6 +60,9 @@ class RubyVm {
   // The scripts' sampling profiler: on while frame statistics are collected (Debug.profiling).
   // Turning it on starts a fresh profile; turned off it keeps what it found.
   void set_sampling(bool on);
+  // Leaves the Ruby that runs out of the profile while held (what a tool evaluates between
+  // frames is not the game's), keeping what it found; let go, sampling goes on if it is on.
+  void hold_sampling(bool held);
   ScriptSampler& sampler() { return sampler_; }
   // The symbol of a name the engine uses again and again (see SymbolCache): a method it calls, an
   // instance variable its bindings read. On the interpreter's thread.

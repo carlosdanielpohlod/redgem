@@ -16,6 +16,7 @@
 namespace redgem::tools {
 
 inline constexpr const char* kCheckCommand = "check";
+inline constexpr const char* kRunTestsOption = "--run-tests";
 
 ToolResult run_check_command(const std::vector<std::string>& args);
 

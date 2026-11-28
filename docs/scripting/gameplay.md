@@ -1687,6 +1687,7 @@ While profiling, the engine reads the scripts' call stack about every millisecon
 running. `self` counts the samples that caught a method running its own code, `total` the ones
 that caught it anywhere on the stack; the panel lists the five methods with the most `self`.
 Turning profiling on again starts a fresh profile, and `Debug.reset_frame_stats` clears it.
+`redgem run <game> --profile` profiles a run with no window and lists what it found.
 
 
 ## Draw world diagnostics
