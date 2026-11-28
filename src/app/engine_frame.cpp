@@ -22,7 +22,7 @@ void Engine::frame(float frame_seconds) {
   poll_network();
   answer_requests();
   follow_presenter();
-  advance_or_loading(frame_seconds);
+  advance_and_send(frame_seconds);
   // Audio can query static bodies. Do this before the next physics step runs in parallel.
   audio().update(frame_seconds);
   begin_prepared_step();
@@ -31,6 +31,12 @@ void Engine::frame(float frame_seconds) {
   keep_bindings();
   switch_scene_if_asked();
   profiler_.finish_frame();
+}
+
+// The frame's game (or loading), then what its scripts said goes out together: a write a machine.
+void Engine::advance_and_send(float frame_seconds) {
+  advance_or_loading(frame_seconds);
+  network_.flush();
 }
 
 void Engine::prepare_frame() {
