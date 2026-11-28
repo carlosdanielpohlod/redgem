@@ -914,6 +914,7 @@ if(NOT ANDROID)
     project/mcp_project_tools.cpp
     project/mcp_build_tool.cpp
     project/mcp_import_settings_tool.cpp
+    project/mcp_terrain_tool.cpp
     project/scene_command.cpp
     project/scene_prefab_words.cpp
     project/script_messages.cpp

@@ -797,6 +797,9 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   answer the editor's dialogs: `status` says when the editor offers to recover an earlier
   session's edits (`recovery_pending`), and while that dialog is open changes are refused (try
   again once someone answered it in the editor).
+- MCP's `terrain` works on the saved files: `paint` uses the saved mesh, and an open editor
+  shows the new weights once it reads the scene's files again. The editor's layer brush has no MCP
+  action yet.
 - MCP's `build` runs in the MCP server's process, from the files on disk: an open editor's
   unsaved edits are not in it, and its progress is not shown in the editor. A build cannot be
   cancelled, and a server asked to quit waits for its build to end.
@@ -814,6 +817,9 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   Slash commands and session modes are not offered, and answers are not selectable as text (code
   blocks have a Copy button). Past conversations are reopened through the agent (`session/load`): an
   agent that cannot do that starts anew, and a conversation the agent no longer keeps is gone.
+  The login shell's PATH is read once per editor run, and only when a program is not on the
+  editor's PATH: restart the editor after installing Node.js elsewhere. A shell slower than 3 seconds
+  to start is not waited for. On Windows, only PATH is searched.
 - The opt-in Ruby eval (`game_eval`, [docs/mcp.md](docs/mcp.md#ruby-eval-in-the-playing-game))
   runs in the game an editor plays, only: not in a game played with `--play`, a built game or a
   dedicated server. It needs an editor started with `--ruby-eval` and its token, which the editor
