@@ -72,8 +72,8 @@ void Engine::finish_scene_load(LoadResult loaded) {
   scene_load_.reset();
   for (const auto& message : loaded.warnings) log::warning(message);
   if (!loaded.ok) return fail_scene_load(name, std::move(loaded.error));
-  activation_ =
-      std::make_unique<SceneActivation>(name, std::move(loaded.scene), new_physics_world(), reserve_generation());
+  activation_ = std::make_unique<SceneActivation>(name, std::move(loaded.scene), new_physics_world(),
+                                                  reserve_generation(), navigation_to_bake());
   if (deterministic_scene_load()) complete_activation();
 }
 
@@ -90,8 +90,8 @@ void Engine::advance_activation() {
 
 void Engine::complete_activation() {
   const std::unique_ptr<SceneActivation> incoming = std::move(activation_);
-  incoming->make_all_bodies();  // (none are left, but when it is done all at once)
-  cancel_scene_load();          // (nothing to drop: the presenter's readied assets are the scene's)
+  incoming->make_world();  // (nothing is left, but when it is done all at once)
+  cancel_scene_load();     // (nothing to drop: the presenter's readied assets are the scene's)
   switch_to(*incoming);
   log::info("scene '" + incoming->name() + "' loaded");
 }

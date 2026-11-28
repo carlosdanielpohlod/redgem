@@ -6,7 +6,6 @@
 
 #include "core/stopwatch.hpp"
 #include "navigation/nav_path.hpp"
-#include "navigation/nav_physics_probe.hpp"
 #include "navigation/nav_queries.hpp"
 
 namespace redgem {
@@ -37,19 +36,50 @@ std::vector<NavObstacle> clear_of(Vec3 goal, const std::vector<NavObstacle>& obs
 
 }  // namespace
 
-const NavBakeReport& Navigation::bake(const PhysicsWorld& physics) {
+NavBakeJob::NavBakeJob(const PhysicsWorld& physics, const NavSettings& settings)
+    : started_(steady_seconds()),
+      settings_(settings),
+      area_(physics.static_bounds()),
+      shape_(nav_grid_shape(area_, settings_)),
+      probe_(physics, settings_, shape_.cell_size, area_.max.y + kRayHeadroom, area_.min.y - kRayHeadroom),
+      bake_(shape_, settings_, probe_) {
+  seconds_ = steady_seconds() - started_;
+}
+
+bool NavBakeJob::advance(const FrameBudget& budget) {
   const double started = steady_seconds();
-  const Bounds area = physics.static_bounds();
-  const NavGridShape shape = nav_grid_shape(area, settings_);
-  const PhysicsNavProbe probe(physics, settings_, shape.cell_size, area.max.y + kRayHeadroom,
-                              area.min.y - kRayHeadroom);
-  NavGrid baked = bake_nav_grid(shape, settings_, probe);
-  report_.columns = shape.column_count();
-  report_.cells = baked.node_count();
-  grid_ = std::move(baked);
-  report_.cell_size = shape.cell_size;
-  report_.cells_enlarged = shape.cell_size > settings_.cell_size;
-  report_.milliseconds = (steady_seconds() - started) * kMillisecondsPerSecond;
+  ++frames_;
+  // One column each frame at least, however little time is left, so that the bake does end.
+  while (bake_.step() && !budget.spent()) {
+  }
+  seconds_ += steady_seconds() - started;
+  return bake_.done();
+}
+
+NavGrid NavBakeJob::finish(NavBakeReport& report) {
+  const double started = steady_seconds();
+  if (!bake_.done()) ++frames_;  // (the columns left are probed in this frame)
+  NavGrid grid = bake_.finish();
+  seconds_ += steady_seconds() - started;
+  report.columns = shape_.column_count();
+  report.cells = grid.node_count();
+  report.cell_size = shape_.cell_size;
+  report.cells_enlarged = shape_.cell_size > settings_.cell_size;
+  report.milliseconds = seconds_ * kMillisecondsPerSecond;
+  report.frames = std::max(frames_, 1);
+  return grid;
+}
+
+const NavBakeReport& Navigation::bake(const PhysicsWorld& physics) {
+  NavBakeJob job(physics, settings_);
+  NavBakeReport report;
+  NavGrid grid = job.finish(report);
+  return adopt(std::move(grid), report);
+}
+
+const NavBakeReport& Navigation::adopt(NavGrid grid, const NavBakeReport& report) {
+  grid_ = std::move(grid);
+  report_ = report;
   return report_;
 }
 

@@ -61,6 +61,14 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   memory: 2310 of 6141 MB used`, and the statistics overlay shows the same line under the graphics
   card's passes. NVIDIA's drivers tell used and total, AMD's what is free, the others nothing.
 
+### Changed
+
+- **A level's navigation grid bakes over its loading frames.** `Game.load_scene_async` used to
+  bake a game's navigation grid in the frame the new scene took over, a long hitch on a big level.
+  It now bakes it a share at a time, within the loading frames' budget, after the bodies and
+  before the uploads; the scene starts with its grid ready. The log says how many frames the bake
+  took. `Game.load_scene` and offline fixed-step runs still bake at once.
+
 ### Fixed
 
 - **A graphics card that runs out of memory no longer fails silently.** It drops what it cannot hold,
