@@ -6,9 +6,9 @@
 #include <string>
 
 #include "app/game_settings.hpp"
-#include "project/game_checks.hpp"
 #include "app/app_config.hpp"
 #include "physics/physics_config.hpp"
+#include "project/game_checks.hpp"
 #include "temp_dirs.hpp"
 
 using namespace redgem;

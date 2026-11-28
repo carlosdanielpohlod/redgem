@@ -156,7 +156,7 @@ class ArchiveWriter {
     Packed packed = packed_for(std::move(*bytes), compression);
     entry.method = packed.method;
     entry.stored_size = packed.data.size();
-    mask_entry(packed.data.data(), packed.data.size(), input.name, key_);
+    mask_entry(packed.data.data(), packed.data.size(), input.name, entry.crc, key_);
     write_bytes(out_, packed.data);
     at_ += entry.stored_size;
     entries_.push_back(std::move(entry));

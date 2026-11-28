@@ -6,7 +6,6 @@
 
 #include "app/bundled_game.hpp"
 #include "app/game_settings.hpp"
-#include "project/archive_key.hpp"
 #include "app/scene_files.hpp"
 #include "core/config.hpp"
 #include "core/files.hpp"
@@ -14,6 +13,7 @@
 #include "core/platform.hpp"
 #include "core/translations.hpp"
 #include "project/android/android_package.hpp"
+#include "project/archive_key.hpp"
 #include "project/build_record.hpp"
 #include "project/build_steps.hpp"
 #include "project/game_shipping.hpp"

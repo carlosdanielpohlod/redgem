@@ -87,11 +87,13 @@ inline std::uint64_t name_hash(const std::string& name) {
   return hash;
 }
 
-// Masks a file's stored bytes with a stream of the key and the file's name, counted from the
-// file's own first byte: a file that did not change keeps the same bytes in the next build, wherever
+// Masks a file's stored bytes with a stream of the key, the file's name and its CRC32, counted from
+// the file's own first byte (a file that changes gets another stream: two versions of it do not
+// cancel each other's mask): a file that did not change keeps the same bytes in the next build, wherever
 // it lands in the archive (so a store's delta patch sends only what changed).
-inline void mask_entry(std::uint8_t* bytes, std::size_t count, const std::string& name, std::uint64_t key) {
-  if (key != kNoMask) xor_stream(bytes, count, 0, mixed(key ^ name_hash(name)));
+inline void mask_entry(std::uint8_t* bytes, std::size_t count, const std::string& name, std::uint32_t crc,
+                       std::uint64_t key) {
+  if (key != kNoMask) xor_stream(bytes, count, 0, mixed(key ^ name_hash(name) ^ crc));
 }
 
 // Whether `count` bytes from `offset` lie inside `total` bytes (without the sum wrapping around).

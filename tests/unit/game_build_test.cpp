@@ -295,3 +295,16 @@ TEST_CASE("two builds of a game with one file changed leave its other files' byt
   CHECK(new_rock.offset != old_rock.offset);
   CHECK(after.substr(new_rock.offset, new_rock.stored_size) == before.substr(old_rock.offset, old_rock.stored_size));
 }
+
+#ifndef _WIN32  // (a folder that cannot be written, made by taking away the right to write in it)
+TEST_CASE("a game whose folder cannot keep a key still builds, with a key of its own") {
+  const Scratch scratch;
+  std::filesystem::permissions(scratch.game, std::filesystem::perms::owner_read | std::filesystem::perms::owner_exec);
+  std::string error;
+  const auto key = game_archive_key(scratch.game, error);
+  std::filesystem::permissions(scratch.game, std::filesystem::perms::owner_all);
+  REQUIRE_MESSAGE(key.has_value(), error);
+  CHECK(*key != kPlainArchiveKey);
+  CHECK_FALSE(std::filesystem::exists(scratch.game / kArchiveKeyFile));
+}
+#endif
