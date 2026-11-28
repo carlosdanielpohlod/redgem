@@ -551,6 +551,7 @@ redgem_add_library(redgem_runtime
   render/shadow_cascades.cpp
   render/temporal.cpp
   render/gl_extras.cpp
+  render/card_memory.cpp
   render/gpu_timers.cpp
   render/frame_pacer.cpp
   render/picture_check.cpp
@@ -755,6 +756,7 @@ if(NOT ANDROID)
   editor/editor_session.cpp
     editor/editor_session_create.cpp
     editor/editor_session_models.cpp
+    editor/editor_session_overrides.cpp
     editor/new_object_kinds.cpp
     editor/editor_session_play.cpp
     editor/editor_session_joints.cpp
@@ -803,6 +805,7 @@ if(NOT ANDROID)
     editor/ui/inspector_panel.cpp
     editor/ui/inspector_widgets.cpp
     editor/ui/inspector_object.cpp
+    editor/ui/inspector_prefab.cpp
     editor/ui/inspector_group.cpp
     editor/ui/inspector_material.cpp
     editor/ui/inspector_pose.cpp
