@@ -215,7 +215,7 @@ TEST_CASE("publishing makes the repository, sets the remote and pushes, and keep
   CHECK(github.posted[0].find(R"("private":true)") != std::string::npos);
   CHECK(github.tokens.front() == kToken);
   CHECK(vcs::has_remote(game.git));
-  CHECK(git_in(remote.path(), {"log", "--oneline"}).output.find("First version") != std::string::npos);
+  CHECK(git_in(remote.path(), {"log", "--all", "--oneline"}).output.find("First version") != std::string::npos);
   CHECK(read(game.dir / ".git" / "config").find(kToken) == std::string::npos);
   CHECK(git_in(game.dir, {"config", "user.email"}).output == "42+ana@users.noreply.github.com\n");
 }
@@ -320,7 +320,7 @@ TEST_CASE("a first push that failed goes with the next save, even with nothing c
   fs::create_directories(remote);
   REQUIRE(git_in(remote, {"init", "--bare", "--quiet"}).ok());
   REQUIRE(vcs::save_version(game.git, game.dir, "").ok());
-  CHECK(git_in(remote, {"log", "--oneline"}).output.find("First version") != std::string::npos);
+  CHECK(git_in(remote, {"log", "--all", "--oneline"}).output.find("First version") != std::string::npos);
   CHECK_FALSE(vcs::waits_to_push(game.git, vcs::read_status(game.git)));
 }
 

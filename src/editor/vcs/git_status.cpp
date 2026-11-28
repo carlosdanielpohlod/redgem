@@ -102,24 +102,31 @@ void read_rename(const std::vector<std::string>& records, std::size_t& at, RepoS
   if (at < records.size() && status.files.size() > listed) status.files.back().old_path = records[at];
 }
 
-// One record of the status; a rename's record also takes the next one (its old name).
+// The records that name a file and nothing else to read: an unmerged one, an untracked one.
+struct FileRecord {
+  char kind;
+  int fields;  // before its path
+  FileChange change;
+};
+constexpr FileRecord kFileRecords[] = {{'u', kUnmergedFields, FileChange::Conflicted},
+                                       {'?', kUntrackedFields, FileChange::Untracked}};
+
+// A changed, unmerged or untracked file's record.
+void read_file_record(const std::string& record, RepoStatus& status) {
+  if (record[0] == '1') return add_file(status, path_after(record, kOrdinaryFields), change_of_codes(record));
+  for (const FileRecord& kind : kFileRecords) {
+    if (record[0] == kind.kind) add_file(status, path_after(record, kind.fields), kind.change);
+  }
+}
+
+// One record of the status; a rename's record also takes the next one (its old name). Ignored
+// files ('!') and what a newer git adds are skipped.
 void read_record(const std::vector<std::string>& records, std::size_t& at, RepoStatus& status) {
   const std::string& record = records[at];
   if (record.empty()) return;
-  switch (record[0]) {
-    case '#':
-      return read_branch(record, status);
-    case '1':
-      return add_file(status, path_after(record, kOrdinaryFields), change_of_codes(record));
-    case '2':
-      return read_rename(records, at, status);
-    case 'u':
-      return add_file(status, path_after(record, kUnmergedFields), FileChange::Conflicted);
-    case '?':
-      return add_file(status, path_after(record, kUntrackedFields), FileChange::Untracked);
-    default:
-      return;  // ignored files ('!') and what a newer git adds
-  }
+  if (record[0] == '#') return read_branch(record, status);
+  if (record[0] == '2') return read_rename(records, at, status);
+  read_file_record(record, status);
 }
 
 bool fits_a_version(const std::vector<std::string>& fields) {
