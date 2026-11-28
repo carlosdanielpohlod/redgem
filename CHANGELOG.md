@@ -15,12 +15,31 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+### Migrating
+
+Games need no change. The network protocol is version 3: machines of 0.7.0 or older cannot join
+a game of this release, nor it theirs.
+
 ### Added
 
 - **Rooms of up to 64 machines.** A game sets how many machines a room holds with
   `"network": {"max_players": 32}` in `game.json` (2 to 63, 16 by default). A hosted game, a
   relay room and a dedicated server's rooms all take it. A machine sends what it has to say once a
   frame, in one write, instead of one write per message. Experimental.
+
+### Changed
+
+- A dedicated server's `--max-players` is the game's `network.max_players` (16) unless given, and
+  may be up to 63 (it was 8, up to 15).
+
+## [0.7.0] - 2026-11-22
+
+### Migrating
+
+Games made with 0.6.1 need no change: their scenes, saves and scripts keep working, and the
+network protocol is the same.
+
+### Added
 
 - **Agents change prefab placements.** MCP's new `scene_prefab` tool lists a placement's
   overrides and overrides fields of its inherited parts, reverts them, applies them to the prefab
@@ -42,6 +61,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   takes the surface's light and shade; without an image it is a soft round spot. It stays on the
   object it fell on as that moves. Marks are kept up to `Decals.limit` (256 unless set): past it the
   oldest goes. They are local looks: never sent over the network, and none on a dedicated server.
+  A mark is cut only from the triangles near it: the triangles of dense meshes are sorted as the
+  scene loads, so a mark on a 130 000-triangle terrain costs a few microseconds, fit for automatic
+  fire.
 - **Import settings for models, textures and sounds.** A sidecar next to an asset
   (`models/oak.glb.import.json`) sets a model's scale, up axis, colliders and picture
   extraction, a texture's color space, normal map flag, largest size and mipmaps, and a sound's
@@ -213,15 +235,28 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   built from the editor's primitives only, and each part is a small script of its own. Its own
   tests play the quest alone; the engine's tests play it with two players, hosted and on a
   dedicated server. The project hub shows it with an icon of its own.
-
-### Changed
-
-- A dedicated server's `--max-players` is the game's `network.max_players` (16) unless given, and
-  may be up to 63 (it was 8, up to 15). The network protocol is version 3: machines of an older
-  release cannot join. A game needs no change.
+- **Doppler effect**: `Audio.play_at(..., velocity:)`, `Audio.move(id, position, velocity)` and
+  `Audio.listener(position, forward, up, velocity)` give the sounds and the ears a velocity, and a
+  positional sound plays higher coming nearer and lower going away. `Audio.doppler = scale` makes
+  it stronger or turns it off (0 to 10, 1 by default).
+- **NPC gizmos in the Scene view**: for the selected objects, an Interactable's range and prompt, a
+  Perception's sight cone and hearing ring, a Schedule's plan, and the path and destination of a
+  NavAgent. While editing they come from the objects' properties; during Play and Pause, from the
+  parts the scripts gave them. **View > NPC gizmos** turns them off.
+- **File > Check Game** in the editor: what `redgem check` finds goes to the Console, each error
+  and warning a line, then the summary. An error at a script's line links to it.
+- **Story panel** in the editor: steps through a dialogue's lines and choices, and moves a quest from
+  stage to stage, without Play. It shows each choice's conditions and effects and whether they
+  hold, on scratch GameVariables that Play never sees.
 
 ### Fixed
 
+- **`redgem shot` of a heavy scene no longer comes out black.** A shot draws its frames off
+  screen, and nothing held them back: on a scene with tens of thousands of scattered copies the
+  commands of hundreds of frames piled up ahead of the graphics card, the driver dropped work, and
+  a picture taken about four seconds in was black (or garbage). Water in view at 1920x1080 did the
+  same with no scattered copies at all. The shot now waits for the card once more than two frames
+  are in flight, and warns when a picture still comes back see-through over much of it.
 - **The engine's tests can run side by side.** Each C++ test run writes in a temporary folder of its
   own, removed when it ends, so two runs on one machine no longer read each other's temporary files (one
   failed with "scene.glb file not found" while another worktree's run was going on).
@@ -273,21 +308,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   touching a building made as one mesh still hears its inner walls, and a wall of one quad, or a
   terrain over a cave, muffles from both sides. `Audio.play_at` no longer waits for an overlapped physics step: the sound's walls
   are looked for on the next frame.
-### Added
-
-- **Doppler effect**: `Audio.play_at(..., velocity:)`, `Audio.move(id, position, velocity)` and
-  `Audio.listener(position, forward, up, velocity)` give the sounds and the ears a velocity, and a
-  positional sound plays higher coming nearer and lower going away. `Audio.doppler = scale` makes
-  it stronger or turns it off (0 to 10, 1 by default).
-- **NPC gizmos in the Scene view**: for the selected objects, an Interactable's range and prompt, a
-  Perception's sight cone and hearing ring, a Schedule's plan, and the path and destination of a
-  NavAgent. While editing they come from the objects' properties; during Play and Pause, from the
-  parts the scripts gave them. **View > NPC gizmos** turns them off.
-- **File > Check Game** in the editor: what `redgem check` finds goes to the Console, each error
-  and warning a line, then the summary. An error at a script's line links to it.
-- **Story panel** in the editor: steps through a dialogue's lines and choices, and moves a quest from
-  stage to stage, without Play. It shows each choice's conditions and effects and whether they
-  hold, on scratch GameVariables that Play never sees.
 
 ## [0.6.1] - 2026-11-15
 
