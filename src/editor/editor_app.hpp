@@ -30,6 +30,7 @@
 #include "editor/scripts/script_workspace.hpp"
 #include "editor/story_preview.hpp"
 #include "editor/ui/agent_panel.hpp"
+#include "editor/ui/changes_panel.hpp"
 #include "editor/ui/panels.hpp"
 
 namespace redgem {
@@ -128,6 +129,8 @@ class EditorApp {
   EditorExit exit_action() const { return exit_action_; }
   // The conversation with a coding agent (the Agent panel).
   ui::AgentPanel& agent_panel() { return *agent_panel_; }
+  // Version control of the game's folder (the Changes panel).
+  ui::ChangesPanel& changes_panel() { return *changes_panel_; }
 
   // Commands, the same ones the menus and shortcuts use.
   void play();
@@ -200,6 +203,7 @@ class EditorApp {
   EditorApp() = default;
   void open_window(GpuChoice gpu, FrameClock clock);
   void make_agent_panel(const AgentHooks& hooks);
+  void make_changes_panel();
   // The selected objects as `describe` shows each.
   std::vector<std::string> selection_text(const std::function<std::string(const SceneDesc&, int)>& describe) const;
   // Start looking through the scene's own camera, like the game would.
@@ -402,6 +406,7 @@ class EditorApp {
   std::unique_ptr<EditorSession> session_;
   std::unique_ptr<ScriptWorkspace> scripts_;
   std::unique_ptr<StoryPreview> story_;
+  std::unique_ptr<ui::ChangesPanel> changes_panel_;
   std::unique_ptr<ui::AgentPanel> agent_panel_;  // (its agent stops before the session goes)
   PanelVisibility panels_;
   ui::PanelState panel_state_;
