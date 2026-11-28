@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "app/engine.hpp"
@@ -12,6 +13,7 @@
 #include "app/scene_loader.hpp"
 #include "core/config.hpp"
 #include "core/image_header.hpp"
+#include "navigation/navigation.hpp"
 #include "core/safe_path.hpp"
 #include "render/texture_loading.hpp"
 #include "scene/props.hpp"
@@ -25,6 +27,8 @@ constexpr double kWorkTick = 0.0005;  // each reading of the work clock: one pie
 constexpr int kFrameLimit = 100000;   // a load that never finishes fails instead of hanging
 constexpr float kCrateSpacing = 2.0f;
 constexpr const char* kLevel = "level2";  // (its scene script is the sandbox's)
+constexpr float kFloorSide = 10.0f;
+constexpr float kCellSize = 0.5f;
 
 // A clock that only moves when it is read: the time activation takes is how often it asks.
 struct WorkClock {
@@ -88,7 +92,66 @@ bool every_crate_has_a_body(Engine& engine) {
   }
   return crates.size() == static_cast<std::size_t>(kCrates);
 }
+// A 10 m floor: a level with a navigation grid of 400 columns.
+SceneDesc floored_level() {
+  SceneDesc desc;
+  NodeDesc floor;
+  floor.name = "Floor";
+  floor.local.position = {0.0f, -0.5f, 0.0f};
+  floor.local.scale = {kFloorSide, 1.0f, kFloorSide};
+  floor.props[props::kCollider] = std::string("box");
+  desc.nodes.push_back(floor);
+  return desc;
+}
+
+NavSettings half_meter_cells() {
+  NavSettings settings;
+  settings.cell_size = kCellSize;
+  settings.bake_on_load = true;
+  return settings;
+}
+
+// Frames with no time to spare until it is all ready.
+int frames_to_ready(SceneActivation& activation) {
+  NullPresenter presenter(SurfaceSize{});
+  int frames = 1;
+  while (!activation.advance(FrameBudget({}, 0.0), presenter, kActivationUploadBytesPerFrame)) ++frames;
+  return frames;
+}
+
+SceneActivation floored_activation(std::optional<NavSettings> navigation) {
+  return SceneActivation(kLevel, floored_level(), create_jolt_physics_world({}), 0, std::move(navigation));
+}
 }  // namespace
+
+TEST_CASE("a level that bakes navigation as it loads takes more frames, a column each, to the grid baked at once") {
+  SceneActivation plain = floored_activation(std::nullopt);
+  SceneActivation baking = floored_activation(half_meter_cells());
+  const int plain_frames = frames_to_ready(plain);
+  const int baking_frames = frames_to_ready(baking);
+  NavBakeReport report;
+  const std::optional<NavGrid> grid = baking.take_navigation(report);
+  REQUIRE(grid.has_value());
+  CHECK(baking_frames >= plain_frames + report.columns);
+  CHECK(report.frames == report.columns);
+  Navigation at_once;
+  at_once.configure(half_meter_cells());
+  const std::unique_ptr<PhysicsWorld> world = baking.take_physics();
+  CHECK(at_once.bake(*world).cells == grid->node_count());
+  CHECK(at_once.grid().node_count() == grid->node_count());
+  NavBakeReport none;
+  CHECK_FALSE(plain.take_navigation(none).has_value());
+}
+
+TEST_CASE("a level made ready at once bakes its navigation grid with it") {
+  SceneActivation activation = floored_activation(half_meter_cells());
+  activation.make_world();
+  NavBakeReport report;
+  const std::optional<NavGrid> grid = activation.take_navigation(report);
+  REQUIRE(grid.has_value());
+  CHECK(report.frames == 1);
+  CHECK(grid->node_count() == static_cast<std::size_t>(report.columns));
+}
 
 TEST_CASE("a big level is made ready over many frames, none taking more than its share") {
   SceneLoader loader([](const auto&, const auto&) { return generated_level(); });

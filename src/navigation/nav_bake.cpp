@@ -69,13 +69,28 @@ NavGridShape nav_grid_shape(const Bounds& area, const NavSettings& settings) {
 }
 
 NavGrid bake_nav_grid(const NavGridShape& shape, const NavSettings& settings, const NavProbe& probe) {
-  const SurfaceRules rules{std::cos(degrees_to_radians(settings.max_slope_degrees)), settings.max_step};
-  std::vector<std::vector<float>> heights(static_cast<std::size_t>(std::max(shape.column_count(), 0)));
-  for (std::size_t column = 0; column < heights.size(); ++column) {
-    const NavCell cell = shape.cell_of(static_cast<int>(column));
-    heights[column] = walkable_heights(probe, shape.center_x(cell.x), shape.center_z(cell.z), rules);
+  return NavBake(shape, settings, probe).finish();
+}
+
+NavBake::NavBake(const NavGridShape& shape, const NavSettings& settings, const NavProbe& probe)
+    : shape_(shape),
+      min_up_(std::cos(degrees_to_radians(settings.max_slope_degrees))),
+      max_step_(settings.max_step),
+      probe_(&probe),
+      heights_(static_cast<std::size_t>(std::max(shape.column_count(), 0))) {}
+
+bool NavBake::step() {
+  if (done()) return false;
+  const NavCell cell = shape_.cell_of(static_cast<int>(next_));
+  const SurfaceRules rules{min_up_, max_step_};
+  heights_[next_++] = walkable_heights(*probe_, shape_.center_x(cell.x), shape_.center_z(cell.z), rules);
+  return true;
+}
+
+NavGrid NavBake::finish() {
+  while (step()) {
   }
-  return NavGrid(shape, heights);
+  return NavGrid(shape_, heights_);
 }
 
 }  // namespace redgem

@@ -12,10 +12,12 @@
 #include <vector>
 
 #include "core/config.hpp"
+#include "core/frame_budget.hpp"
 #include "navigation/nav_bake.hpp"
 #include "navigation/nav_path.hpp"
 #include "navigation/nav_physics_probe.hpp"
 #include "navigation/nav_queries.hpp"
+#include "navigation/navigation.hpp"
 #include "physics/physics_config.hpp"
 #include "physics/physics_world.hpp"
 
@@ -52,6 +54,7 @@ class Level {
     REQUIRE_FALSE(world_->add_object(desc));
   }
   void add_floor() { add_box(kFloorCenter, kFloorHalf); }
+  const PhysicsWorld& world() const { return *world_; }
 
   NavGrid bake(const Bounds& area = floor_area(), const NavSettings& settings = settings_for_tests()) const {
     const NavGridShape shape = nav_grid_shape(area, settings);
@@ -102,6 +105,24 @@ struct Ramp {
     return center + rotate(turn, Vec3{along, kHalfThickness, 0});
   }
 };
+
+// Whether two grids have the same columns, and the same cells in each.
+bool same_grid(const NavGrid& a, const NavGrid& b) {
+  if (a.shape().column_count() != b.shape().column_count() || a.node_count() != b.node_count()) return false;
+  for (NavGrid::Node node = 0; node < a.node_count(); ++node) {
+    if (a.column_of(node) != b.column_of(node) || a.height(node) != b.height(node)) return false;
+  }
+  return true;
+}
+
+// A floor split by a wall with a gap, and a block on it: a level with columns of each kind.
+Level walled_level() {
+  Level level;
+  level.add_floor();
+  level.add_box({0, 1, -1}, {0.25f, 1, 4});
+  level.add_box({3, 0.5f, 3}, {0.5f, 0.5f, 0.5f});
+  return level;
+}
 
 bool any_cell_above(const NavGrid& grid, float height) {
   for (NavGrid::Node node = 0; node < grid.node_count(); ++node) {
@@ -229,6 +250,36 @@ TEST_CASE("a level too large for its cells is baked with larger ones, within the
   CHECK(shape.column_count() <= nav::kMaxBakeColumns);
   CHECK(nav_grid_shape(Level::floor_area(), Level::settings_for_tests()).cell_size == kCellSize);
   CHECK(nav_grid_shape(Bounds{}, Level::settings_for_tests()).column_count() == 0);
+}
+
+TEST_CASE("a bake done a column at a time makes the grid of one done at once") {
+  const Level level = walled_level();
+  const NavSettings settings = Level::settings_for_tests();
+  const NavGridShape shape = nav_grid_shape(Level::floor_area(), settings);
+  const PhysicsNavProbe probe(level.world(), settings, shape.cell_size, kRayTop, kRayBottom);
+  NavBake bake(shape, settings, probe);
+  int steps = 0;
+  while (bake.step()) ++steps;
+  CHECK(steps == shape.column_count());
+  CHECK(bake.done());
+  CHECK(same_grid(bake.finish(), bake_nav_grid(shape, settings, probe)));
+}
+
+TEST_CASE("a bake job spread over frames with no time to spare probes a column a frame, to the same grid") {
+  const Level level = walled_level();
+  Navigation at_once;
+  at_once.configure(Level::settings_for_tests());
+  const NavBakeReport& whole = at_once.bake(level.world());
+  NavBakeJob job(level.world(), Level::settings_for_tests());
+  int frames = 1;
+  while (!job.advance(FrameBudget({}, 0.0))) ++frames;
+  NavBakeReport report;
+  const NavGrid grid = job.finish(report);
+  CHECK(frames == whole.columns);
+  CHECK(report.frames == frames);
+  CHECK(report.cells == whole.cells);
+  CHECK(whole.frames == 1);
+  CHECK(same_grid(grid, at_once.grid()));
 }
 
 TEST_CASE("what baking a 64 m level and searching across it cost") {
