@@ -14,23 +14,26 @@ SceneActivation::SceneActivation(std::string name, SceneDesc desc, std::unique_p
       physics_(std::move(physics)),
       waiting_(scene_.alive_ids()),
       generation_(generation),
-      navigation_(std::move(navigation)) {}
+      navigation_(navigation) {}
 
 bool SceneActivation::advance(const FrameBudget& budget, Presenter& presenter, std::size_t upload_bytes) {
-  if (!bodies_made()) {
-    make_bodies(budget);
-    // (The frame the last bodies took all of uploads nothing: the next one does.)
-    if (!bodies_made()) return false;
-    if (budget.spent()) return false;
-  }
-  if (!navigation_baked()) {
-    if (!bake_navigation(budget)) return false;
-    if (budget.spent()) return false;
-  }
+  if (!bodies_ready(budget) || !navigation_ready(budget)) return false;
   if (!presenter.prepare_scene(desc_, generation_, upload_bytes, budget)) return false;
   // A presenter that draws the pictures has them on the graphics card by now.
   if (presenter.draws_pictures()) desc_.decoded_images = {};
   return true;
+}
+
+// (The frame the last bodies, or the last columns, took all of goes no further: the next one does.)
+bool SceneActivation::bodies_ready(const FrameBudget& budget) {
+  if (bodies_made()) return true;
+  make_bodies(budget);
+  return bodies_made() && !budget.spent();
+}
+
+bool SceneActivation::navigation_ready(const FrameBudget& budget) {
+  if (navigation_baked()) return true;
+  return bake_navigation(budget) && !budget.spent();
 }
 
 void SceneActivation::make_world() {
@@ -61,7 +64,7 @@ bool SceneActivation::bake_navigation(const FrameBudget& budget) {
 NavBakeJob& SceneActivation::navigation_job() {
   if (navigation_job_) return *navigation_job_;
   physics_->optimize_broad_phase();  // the bake's many rays and overlaps search it
-  navigation_job_ = std::make_unique<NavBakeJob>(*physics_, *navigation_);
+  navigation_job_ = std::make_unique<NavBakeJob>(*physics_, navigation_.value_or(NavSettings{}));  // (set: it bakes)
   return *navigation_job_;
 }
 

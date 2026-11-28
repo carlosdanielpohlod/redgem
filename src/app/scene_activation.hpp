@@ -54,6 +54,10 @@ class SceneActivation {
   void make_bodies(const FrameBudget& budget);
   void make_next_body();
   bool bodies_made() const { return next_body_ >= waiting_.size(); }
+  // Whether the bodies (then the grid) are all made, with time left in this frame for what follows;
+  // each makes some first while the frame's time lasts.
+  bool bodies_ready(const FrameBudget& budget);
+  bool navigation_ready(const FrameBudget& budget);
   // Probes the grid's columns while the frame's time lasts, one at least. True once it is baked.
   bool bake_navigation(const FrameBudget& budget);
   NavBakeJob& navigation_job();

@@ -38,8 +38,7 @@ struct NavGame {
   ~NavGame() { fs::remove_all(dir); }
 };
 
-std::unique_ptr<Engine> engine_for(const NavGame& game, const SceneDesc& scene, SceneLoader* loader = nullptr,
-                                   bool fixed = true) {
+EngineOptions options_for(const NavGame& game, const SceneDesc& scene, SceneLoader* loader, bool fixed) {
   EngineOptions options;
   options.game_dir = game.dir;
   options.fixed_step = fixed;
@@ -48,7 +47,12 @@ std::unique_ptr<Engine> engine_for(const NavGame& game, const SceneDesc& scene, 
   // Each reading of the loading frames' clock is a piece of work done: a few columns a frame.
   options.activation_time = [now = 0.0]() mutable { return now += kWorkTick; };
   options.save_file = game.dir / "save.json";
-  auto created = Engine::create(options);
+  return options;
+}
+
+std::unique_ptr<Engine> engine_for(const NavGame& game, const SceneDesc& scene, SceneLoader* loader = nullptr,
+                                   bool fixed = true) {
+  auto created = Engine::create(options_for(game, scene, loader, fixed));
   if (auto* error = std::get_if<std::string>(&created)) FAIL(*error);
   return std::move(std::get<std::unique_ptr<Engine>>(created));
 }

@@ -29,6 +29,7 @@ constexpr float kCrateSpacing = 2.0f;
 constexpr const char* kLevel = "level2";  // (its scene script is the sandbox's)
 constexpr float kFloorSide = 10.0f;
 constexpr float kCellSize = 0.5f;
+constexpr float kFloorHalfHeight = 0.5f;  // (its top at 0)
 
 // A clock that only moves when it is read: the time activation takes is how often it asks.
 struct WorkClock {
@@ -97,7 +98,7 @@ SceneDesc floored_level() {
   SceneDesc desc;
   NodeDesc floor;
   floor.name = "Floor";
-  floor.local.position = {0.0f, -0.5f, 0.0f};
+  floor.local.position = {0.0f, -kFloorHalfHeight, 0.0f};
   floor.local.scale = {kFloorSide, 1.0f, kFloorSide};
   floor.props[props::kCollider] = std::string("box");
   desc.nodes.push_back(floor);
@@ -120,7 +121,7 @@ int frames_to_ready(SceneActivation& activation) {
 }
 
 SceneActivation floored_activation(std::optional<NavSettings> navigation) {
-  return SceneActivation(kLevel, floored_level(), create_jolt_physics_world({}), 0, std::move(navigation));
+  return SceneActivation(kLevel, floored_level(), create_jolt_physics_world({}), 0, navigation);
 }
 }  // namespace
 
@@ -130,15 +131,16 @@ TEST_CASE("a level that bakes navigation as it loads takes more frames, a column
   const int plain_frames = frames_to_ready(plain);
   const int baking_frames = frames_to_ready(baking);
   NavBakeReport report;
-  const std::optional<NavGrid> grid = baking.take_navigation(report);
-  REQUIRE(grid.has_value());
+  const std::optional<NavGrid> taken = baking.take_navigation(report);
+  REQUIRE(taken.has_value());
+  const NavGrid grid = taken.value_or(NavGrid{});
   CHECK(baking_frames >= plain_frames + report.columns);
   CHECK(report.frames == report.columns);
   Navigation at_once;
   at_once.configure(half_meter_cells());
   const std::unique_ptr<PhysicsWorld> world = baking.take_physics();
-  CHECK(at_once.bake(*world).cells == grid->node_count());
-  CHECK(at_once.grid().node_count() == grid->node_count());
+  CHECK(at_once.bake(*world).cells == grid.node_count());
+  CHECK(at_once.grid().node_count() == grid.node_count());
   NavBakeReport none;
   CHECK_FALSE(plain.take_navigation(none).has_value());
 }
@@ -147,10 +149,11 @@ TEST_CASE("a level made ready at once bakes its navigation grid with it") {
   SceneActivation activation = floored_activation(half_meter_cells());
   activation.make_world();
   NavBakeReport report;
-  const std::optional<NavGrid> grid = activation.take_navigation(report);
-  REQUIRE(grid.has_value());
+  const std::optional<NavGrid> taken = activation.take_navigation(report);
+  REQUIRE(taken.has_value());
+  const NavGrid grid = taken.value_or(NavGrid{});
   CHECK(report.frames == 1);
-  CHECK(grid->node_count() == static_cast<std::size_t>(report.columns));
+  CHECK(grid.node_count() == static_cast<std::size_t>(report.columns));
 }
 
 TEST_CASE("a big level is made ready over many frames, none taking more than its share") {

@@ -119,8 +119,12 @@ bool same_grid(const NavGrid& a, const NavGrid& b) {
 Level walled_level() {
   Level level;
   level.add_floor();
-  level.add_box({0, 1, -1}, {0.25f, 1, 4});
-  level.add_box({3, 0.5f, 3}, {0.5f, 0.5f, 0.5f});
+  constexpr Vec3 kWallCenter{0, 1, -1};
+  constexpr Vec3 kWallHalf{0.25f, 1, 4};
+  constexpr Vec3 kBlockCenter{3, 0.5f, 3};
+  constexpr Vec3 kBlockHalf{0.5f, 0.5f, 0.5f};
+  level.add_box(kWallCenter, kWallHalf);
+  level.add_box(kBlockCenter, kBlockHalf);
   return level;
 }
 
