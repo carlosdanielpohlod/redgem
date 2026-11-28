@@ -83,6 +83,19 @@ TEST_CASE("a game that plays well says so in one line") {
   CHECK(ran.out == "ran main for 60 frames (1 s): 0 errors, 0 warnings\n");
 }
 
+TEST_CASE("a profiled run says where its frames' time went, and which script methods took it") {
+  const ToolResult ran = tool({"run", kPlatformer.string(), "--frames", "30", "--profile"});
+  CHECK(ran.exit_code == kExitSuccess);
+  CHECK(has(ran.out, "profile of the last 30 frames: "));
+  CHECK(has(ran.out, "\n  frame "));
+  CHECK(has(ran.out, "\n  update "));
+  CHECK(has(ran.out, "\nscripts: "));
+  CHECK(has(ran.out, "ran main for 30 frames"));  // (the summary still ends it)
+  CHECK_FALSE(has(tool({"run", kPlatformer.string(), "--frames", "1"}).out, "profile of"));
+  // (One frame has no time between two of them: no rate is made up.)
+  CHECK(has(tool({"run", kPlatformer.string(), "--frames", "1", "--profile"}).out, "too few to say"));
+}
+
 TEST_CASE("a run's frames are the game's steps: a second at 128 Hz is 128 of them") {
   const GameCopy game("run_fast_tick");
   game.write("game.json", R"({"title":"Fast tick","tick_hz":128})");

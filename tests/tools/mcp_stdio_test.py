@@ -111,6 +111,25 @@ class McpStdioTest(unittest.TestCase):
             self.assertFalse(result["isError"], result)
             self.assertTrue((Path(folder) / "game-recordings" / "recording.mp4").is_file())
 
+    def test_check_runs_the_games_own_tests_when_asked(self):
+        if not any(PROGRAM.parent.glob("redgem-test*")):
+            self.skipTest("redgem-test is not built beside redgem")
+        checked = Path(__file__).resolve().parent.parent / "fixtures" / "games" / "checked"
+        replies, _ = exchange(checked, [modern_call(1, "game_check", {"run_tests": True})])
+        result = replies[0]["result"]
+        text = result["content"][0]["text"]
+        self.assertTrue(result["isError"], text)
+        self.assertIn("FAIL tests/score_test.rb", text)
+        self.assertIn("tests: 1 passed, 1 failed", text)
+
+    def test_a_profiled_run_says_where_the_time_went(self):
+        replies, _ = exchange(GAME, [modern_call(1, "game_run", {"frames": 30, "profile": True})])
+        result = replies[0]["result"]
+        text = result["content"][0]["text"]
+        self.assertFalse(result["isError"], text)
+        self.assertIn("profile of the last 30 frames", text)
+        self.assertIn("scripts: ", text)
+
     def test_bad_arguments_are_tool_errors_the_model_can_read(self):
         replies, _ = exchange(GAME, [modern_call(1, "game_run", {"frames": 601})])
         self.assertTrue(replies[0]["result"]["isError"])

@@ -51,6 +51,7 @@ Every one answers in a few lines and ends; each says more with `--help`. See
 | Add or remove | `redgem scene add . Coin6 --from Coin1 position=4,1,0`, `redgem scene remove . Coin6` |
 | Is the game in order | `redgem check .` (and `--run-tests` to run its tests) |
 | Does it play | `redgem run . --seconds 5`: each script error once, with its file and line |
+| Why is it slow | `redgem run . --profile`: each phase's time and the slowest script methods |
 | What it looks like | `redgem shot . shot.png --at 2`: a small picture of that moment |
 | What a class can do | `redgem api`, `redgem api Transform`, `redgem api --search raycast` |
 | Which file it is | `redgem assets . orc --kind model` (models, textures, sounds, scripts, prefabs, best match first) |
@@ -96,6 +97,8 @@ ran main for 30 frames (0.5 s): 1 errors, 0 warnings
 | Ship it | `build` `start` (a `target`), then `build` `status` with `wait` |
 | Does it play | `game_run`; `print` and `assert` read the game, e.g. `Scene.find('Coin6').transform.position` |
 | Why does it fall through the floor | `game_query` `raycast` or `inspect` (velocity, grounded) |
+| Do its tests pass | `game_check` with `run_tests: true` |
+| Why is it slow | `game_run` with `profile: true`: each phase's time and the slowest script methods |
 | What it looks like | `game_shot` (512x288), or `editor` `capture` for the editor's view |
 | A video of it | `game_record` with `seconds`: `<game>-recordings/recording.mp4` |
 | Why the built game crashed | `crash_reports` `list`, then `symbolize` a report by `name` |

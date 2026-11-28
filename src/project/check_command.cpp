@@ -12,10 +12,9 @@
 namespace redgem::tools {
 namespace {
 
-constexpr const char* kTestsOption = "--run-tests";
 constexpr const char* kAllOption = "--all";
 // What the command takes after its name.
-ToolGrammar grammar() { return {{}, {kTestsOption, kAllOption, command_line::kHelpOption}}; }
+ToolGrammar grammar() { return {{}, {kRunTestsOption, kAllOption, command_line::kHelpOption}}; }
 // How many problems a check lists unless --all: a screenful.
 constexpr std::size_t kMostLines = 30;
 constexpr const char* kErrorWord = "error ";
@@ -57,7 +56,7 @@ std::string tests_line(const TestsRun& tests) {
 
 // The game's tests, run once its files are in order (a test of a broken game says nothing new).
 std::optional<TestsRun> tests_if_asked(const ToolLine& line, const CheckReport& report) {
-  if (!line.has(kTestsOption) || !report.errors.empty()) return std::nullopt;
+  if (!line.has(kRunTestsOption) || !report.errors.empty()) return std::nullopt;
   ScratchFolder scratch;
   return run_game_tests(line.words.front(), tester_beside_this_program(), scratch.path());
 }
