@@ -40,6 +40,9 @@ Legacy clients send `initialize`, then `notifications/initialized`, before using
 | `build` | Makes a standalone game from the saved files, on a thread of its own (see [Building the game](#building-the-game)): `action` `start` or `status`. |
 | `terrain` | A terrain's ground layers and the rules that paint them, as files (see [Terrain layers](#terrain-layers)): `action` `layers`, `set_layers` or `paint`. |
 | `import_settings` | How the engine takes in one `asset` (see [Import settings](#import-settings)): `action` `settings`, `set` or `apply`. |
+| `vcs_status` | The game's version control: its branch, what is not pushed or pulled yet, and the changed files (see [Version control](#version-control)). Reads only. |
+| `vcs_history` | The last versions (`limit`, default 20), of one `file` when given. Reads only. |
+| `vcs_commit` | Saves every change as a version with `message`, and pushes it when the game is published. |
 | `api` | Reads the API index, a `class`, or a `search`. |
 | `events` | Reads this server's log history with `since`, `limit` (default 20, maximum 32), `level`. |
 
@@ -251,6 +254,22 @@ it is imported. `apply` finds the objects the editor imported from that model (t
 is replaced by the new import. Each object is one undo step, unsaved until `save`. Without an
 editor, `apply` is refused: the settings are saved, and the editor uses them when it imports the
 model. `--read-only` keeps `settings`.
+
+## Version control
+
+`vcs_status`, `vcs_history` and `vcs_commit` work on the game's folder as the editor's
+[Changes panel](version-control.md) does. They read and save the files on disk: save the editor's
+edits first. Setting the folder up and publishing it to GitHub are the editor's, because they
+need a person to sign in; on a game without version control, the tools say so.
+
+```text
+branch main (1 to push, 0 to pull)
+changed scripts/player.rb
+new scenes/cave.glb
+```
+
+`vcs_commit` is refused, with nothing saved, when nothing changed, a conflict is open, or a file
+over 100 MB does not go through Git LFS. `--read-only` keeps `vcs_status` and `vcs_history`.
 
 ## Live editor
 

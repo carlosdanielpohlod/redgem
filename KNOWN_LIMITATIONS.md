@@ -263,6 +263,12 @@ the same pull request.
 
 ## Editor
 
+- The Changes panel (version control) never merges a model, scene, picture or sound that you and
+  someone else both changed: one of the two copies is kept whole (Keep mine or Keep theirs).
+  It publishes to GitHub only, and has no branches or experiments yet. Its sign-in uses GitHub's
+  device flow only once the engine has a registered OAuth app; until then it signs in with the
+  GitHub CLI's login (`gh auth login`). A push or a pull cannot be stopped from the panel while it
+  runs, only the wait for the sign-in can.
 - Undo keeps at most 200 steps and 256 MB, and lets go of the vertices, pictures and file data of
   what no step can bring back. What an imported model put on the graphics card, its skeletons and
   animations, and a few hundred bytes of description per object still stay until the editor is

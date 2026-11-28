@@ -288,6 +288,12 @@ values they have now (`add_component(Perception, sight: 20)` included), and are 
 game's picture like the [physics colliders](#physics-collider-view), without the texts. Once the
 game loads another scene they are not drawn, and at most 64 selected objects show theirs.
 
+## Changes panel
+
+The **Changes** tab, beside the Console, keeps versions of the game and puts them on GitHub: set
+up, publish, save a version, get changes, history and conflicts. See
+[Saving your game to GitHub](version-control.md).
+
 ## Story panel
 
 The **Story** tab, beside the Console, runs a dialogue or a quest of the game without Play. It reads
