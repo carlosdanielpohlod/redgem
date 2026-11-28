@@ -8,6 +8,12 @@
 #include <filesystem>
 #include <stdexcept>
 #include <string>
+#include <thread>
+
+#if !defined(_WIN32)
+#include <signal.h>
+#include <sys/types.h>
+#endif
 
 #include "app/crash_report.hpp"
 #include "app/game_data_location.hpp"
@@ -29,6 +35,7 @@ constexpr const char* kNewer = "crash-20261025-090000.log";
 constexpr std::chrono::milliseconds kHungLimit{300};
 // Far less than the 60 s the program would take: it was stopped, not waited for.
 constexpr std::chrono::seconds kMostStopTime{10};
+constexpr std::chrono::milliseconds kGoneCheckInterval{50};
 constexpr const char* kReportText = "Game: Arena\nBuild: 0123abcd arena\nCause: SIGSEGV\n";
 
 // A game in a folder of its own, its players' folder elsewhere, with two crash reports.
@@ -56,6 +63,18 @@ struct Game {
   Json call(const char* tool, const Json& args) const { return mcp::invoke({dir, false, {}}, tool, args); }
   Json crashes(const Json& args) const { return call("crash_reports", args); }
 };
+
+#if !defined(_WIN32)
+// Whether a process ended, given the system a moment to take it off its list.
+bool gone(pid_t process) {
+  const auto deadline = std::chrono::steady_clock::now() + kMostStopTime;
+  while (std::chrono::steady_clock::now() < deadline) {
+    if (kill(process, 0) != 0) return true;
+    std::this_thread::sleep_for(kGoneCheckInterval);
+  }
+  return false;
+}
+#endif
 
 std::string text_of(const Json& result) { return result["content"][0]["text"]; }
 bool has(const Json& result, const std::string& part) { return text_of(result).find(part) != std::string::npos; }
@@ -111,16 +130,27 @@ TEST_CASE("game_record refuses a bad name or size, and an existing video without
 TEST_CASE("a recording that never ends is stopped past its limit, says the game hung, and keeps what it wrote") {
   const Game game;
   const fs::path video = game.root / "arena-recordings" / "hung.mp4";
-  // (A program that writes part of its video, then never quits: as a game frozen in a frame.)
-  const std::string never_quits = "printf part > '" + video.string() + "'; exec sleep 60";
+  const fs::path partial = mcp::partial_file(video);
+  CHECK(partial.filename() == "hung.partial.mp4");
+  fs::create_directories(video.parent_path());
+  std::string error;
+  REQUIRE(write_text_file(video, "an earlier video", error));
+  // (A program that writes part of its video, starts one more that never ends either, as a
+  // recording starts its encoder, then never quits: as a game frozen in a frame.)
+  const fs::path started_one = game.root / "encoder.pid";
+  const std::string never_quits =
+      "printf part > '" + partial.string() + "'; sleep 60 & echo $! > '" + started_one.string() + "'; exec sleep 60";
   const auto started = std::chrono::steady_clock::now();
   const Json result = mcp::run_recording({"sh", "-c", never_quits}, video, kHungLimit);
   CHECK(std::chrono::steady_clock::now() - started < kMostStopTime);
   CHECK(result["isError"] == true);
   CHECK(has(result, "the game hung"));
   CHECK(has(result, "kept in"));
-  std::string error;
-  CHECK(read_text_file(video, error) == std::string("part"));
+  CHECK(read_text_file(partial, error) == std::string("part"));
+  CHECK(read_text_file(video, error) == std::string("an earlier video"));  // (kept: nothing replaced it)
+  const auto pid_text = read_text_file(started_one, error);
+  REQUIRE(pid_text);
+  CHECK(gone(static_cast<pid_t>(std::stol(*pid_text))));  // (what it started was stopped with it)
 }
 #endif
 

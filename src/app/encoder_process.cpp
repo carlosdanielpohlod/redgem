@@ -41,6 +41,8 @@ ProcessEnd run_within(const std::vector<std::string>& /*arguments*/, const std::
 #include <optional>
 #include <thread>
 
+#include <cerrno>
+
 #include <signal.h>
 
 #include <fcntl.h>
@@ -87,30 +89,51 @@ HANDLE killing_job() {
   return job;
 }
 
+constexpr const char* kKillTree = "taskkill /F /T /PID ";
+
+// Ends the shell and all it started: through its job, or (without one) by its process id.
+void kill_tree(HANDLE job, const PROCESS_INFORMATION& started) {
+  if (job != nullptr && TerminateJobObject(job, kKilledCode)) return;
+  const std::string command = kKillTree + std::to_string(started.dwProcessId) + kNowhere;
+  std::system(command.c_str());  // NOLINT(bugprone-command-processor)
+  TerminateProcess(started.hProcess, kKilledCode);
+}
+
 // How the shell, waited on for at most `limit`, ended.
 ProcessEnd waited(HANDLE job, const PROCESS_INFORMATION& started, std::chrono::milliseconds limit) {
   const bool in_time = WaitForSingleObject(started.hProcess, static_cast<DWORD>(limit.count())) == WAIT_OBJECT_0;
-  if (!in_time && !TerminateJobObject(job, kKilledCode)) TerminateProcess(started.hProcess, kKilledCode);
+  if (!in_time) kill_tree(job, started);
   WaitForSingleObject(started.hProcess, INFINITE);
   DWORD code = 0;
   GetExitCodeProcess(started.hProcess, &code);
   return {true, true, static_cast<int>(code), !in_time};
 }
 
+// The shell started on `line`, inside `job` when it takes it (else `job` is closed and null:
+// kill_tree then ends it by its process id). False when it could not start.
+bool start_in_job(std::string& line, HANDLE& job, PROCESS_INFORMATION& started) {
+  STARTUPINFOA startup{};
+  startup.cb = sizeof(startup);
+  if (!CreateProcessA(nullptr, line.data(), nullptr, nullptr, FALSE, CREATE_SUSPENDED, nullptr, nullptr, &startup,
+                      &started))
+    return false;
+  if (job != nullptr && !AssignProcessToJobObject(job, started.hProcess)) {
+    CloseHandle(job);
+    job = nullptr;
+  }
+  ResumeThread(started.hThread);
+  return true;
+}
+
 // Runs a shell line inside a job, ended with all it started once it ran for `limit`.
 ProcessEnd run_shell_within(const std::string& command, std::chrono::milliseconds limit) {
   std::string line = kShellLine + for_the_shell(command);
-  STARTUPINFOA startup{};
-  startup.cb = sizeof(startup);
   PROCESS_INFORMATION started{};
   HANDLE job = killing_job();
-  if (!CreateProcessA(nullptr, line.data(), nullptr, nullptr, FALSE, CREATE_SUSPENDED, nullptr, nullptr, &startup,
-                      &started))
-    return {};
-  if (job != nullptr) AssignProcessToJobObject(job, started.hProcess);
-  ResumeThread(started.hThread);
-  const ProcessEnd end = waited(job, started, limit);
-  for (HANDLE handle : {started.hThread, started.hProcess, job}) CloseHandle(handle);
+  const bool running = start_in_job(line, job, started);
+  const ProcessEnd end = running ? waited(job, started, limit) : ProcessEnd{};
+  for (HANDLE handle : {started.hThread, started.hProcess, job})
+    if (handle != nullptr) CloseHandle(handle);
   return end;
 }
 #else
@@ -154,26 +177,44 @@ ProcessEnd end_of(pid_t process) {
 // How often a run with a time limit is looked at: often enough that its end is seen at once.
 constexpr std::chrono::milliseconds kPollInterval{20};
 
-// Its end, when it ended; nothing while it runs.
+// Whether waitpid saw nothing yet: the process still runs, or a signal cut the wait short.
+bool still_running(pid_t seen) { return seen == 0 || (seen < 0 && errno == EINTR); }
+
+// Its end, when it ended; nothing while it runs (or while it cannot be told: it is then waited
+// for to the limit, and killed).
 std::optional<ProcessEnd> ended(pid_t process) {
   int status = 0;
   const pid_t seen = waitpid(process, &status, WNOHANG);
-  if (seen == 0) return std::nullopt;
-  if (seen != process) return ProcessEnd{true, false, 0, false};
+  if (still_running(seen) || seen != process) return std::nullopt;
   return end_from(status);
 }
 
-// Waits for it to end, for at most `limit`; then kills it.
+// Waits for it to end, for at most `limit`; then kills its process group: it, and what it
+// started (a recording's encoder).
 ProcessEnd end_within(pid_t process, std::chrono::milliseconds limit) {
   const auto deadline = std::chrono::steady_clock::now() + limit;
   while (std::chrono::steady_clock::now() < deadline) {
     if (const auto end = ended(process)) return *end;
     std::this_thread::sleep_for(kPollInterval);
   }
-  kill(process, SIGKILL);
+  kill(-process, SIGKILL);
   ProcessEnd end = end_of(process);
   end.timed_out = true;
   return end;
+}
+
+// Starts `arguments` as `actions` set them up, in a process group of its own (see end_within).
+pid_t spawn_in_group(const std::vector<std::string>& arguments, const posix_spawn_file_actions_t& actions) {
+  posix_spawnattr_t attributes;
+  posix_spawnattr_init(&attributes);
+  posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETPGROUP);
+  posix_spawnattr_setpgroup(&attributes, 0);  // (its own id names the group)
+  ArgumentList list(arguments);
+  pid_t process = 0;
+  const int failed =
+      posix_spawnp(&process, list.pointers.front(), &actions, &attributes, list.pointers.data(), environ);
+  posix_spawnattr_destroy(&attributes);
+  return failed == kSucceeded ? process : 0;
 }
 
 constexpr int kWriteAnew = O_WRONLY | O_CREAT | O_TRUNC;
@@ -290,7 +331,7 @@ ProcessEnd run_within(const std::vector<std::string>& arguments, const std::file
   posix_spawn_file_actions_t actions;
   read_nothing_write_to(actions, output);
   posix_spawn_file_actions_adddup2(&actions, STDOUT_FILENO, STDERR_FILENO);
-  const pid_t process = spawn(arguments, actions);
+  const pid_t process = spawn_in_group(arguments, actions);
   posix_spawn_file_actions_destroy(&actions);
   return process == 0 ? ProcessEnd{} : end_within(process, limit);
 }

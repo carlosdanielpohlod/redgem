@@ -73,6 +73,9 @@ std::optional<std::int64_t> frames_to_record(const RecordOptions& options);
 // Whether a recording that has `frames` frames is over.
 bool recording_complete(const RecordOptions& options, std::int64_t frames);
 
+// What --record-audio takes.
+inline constexpr const char* kSoundOn = "on";
+inline constexpr const char* kSoundOff = "off";
 // "on" or "off", for --record-audio; nothing for anything else.
 std::optional<bool> record_sound_from(const std::string& text);
 

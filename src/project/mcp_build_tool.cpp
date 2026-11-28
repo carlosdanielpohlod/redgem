@@ -56,8 +56,6 @@ AndroidFormat format_of(const Json& args, BuildTarget target) {
 
 GameLayout layout_of(const Json& args) { return args.value("loose", false) ? GameLayout::Loose : GameLayout::Packed; }
 
-fs::path game_folder(const Options& options) { return fs::weakly_canonical(fs::absolute(options.game)); }
-
 // Where it goes: next to the game, as the editor's Build puts it, or in the folder named there.
 fs::path out_folder(const Options& options, const Json& args, BuildTarget target) {
   const fs::path game = game_folder(options);

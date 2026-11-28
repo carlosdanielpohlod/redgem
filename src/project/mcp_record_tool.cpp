@@ -1,6 +1,8 @@
 #include "project/mcp_record_tool.hpp"
 
+#include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -21,10 +23,6 @@ namespace fs = std::filesystem;
 constexpr const char* kSaidFile = "recording-said.txt";
 // The end of what the recording said, when it failed: enough for its errors, not a log.
 constexpr std::size_t kMostSaidBytes = 4096;
-constexpr const char* kSoundOn = "on";
-constexpr const char* kSoundOff = "off";
-
-fs::path game_folder(const Options& options) { return fs::weakly_canonical(fs::absolute(options.game)); }
 
 // <game>-recordings/<name>.mp4, next to the game.
 fs::path video_file(const Options& options, const Json& args) {
@@ -76,50 +74,78 @@ bool recorded(const ProcessEnd& end, const fs::path& file) {
 
 std::string size_of(const fs::path& file) {
   std::error_code fs_error;
-  return std::to_string(fs::file_size(file, fs_error)) + " bytes";
+  const std::uintmax_t bytes = fs::file_size(file, fs_error);
+  return fs_error ? std::string("size unknown") : std::to_string(bytes) + " bytes";
 }
 
 // What a recording stopped past its limit says: the game hung, and what of the video is there.
-std::string hung_text(const fs::path& file, std::chrono::milliseconds limit) {
+std::string hung_text(const fs::path& partial, std::chrono::milliseconds limit) {
   const std::string seconds = std::to_string(std::chrono::duration_cast<std::chrono::seconds>(limit).count());
   std::string text = "the game hung: the recording did not end within " + seconds + " s, and was stopped";
   std::error_code fs_error;
-  if (fs::is_regular_file(file, fs_error))
-    text += "; what it wrote is kept in " + file.u8string() + " (" + size_of(file) + ")";
+  if (fs::is_regular_file(partial, fs_error))
+    text += "; what it wrote is kept in " + partial.u8string() + " (" + size_of(partial) + ")";
   return text + "\n";
 }
 
-Json outcome(const ProcessEnd& end, const fs::path& file, const fs::path& said, std::chrono::milliseconds limit) {
-  if (end.timed_out) return tool_result(hung_text(file, limit) + said_end(said), true);
-  if (recorded(end, file)) return tool_result("recorded " + file.u8string() + " (" + size_of(file) + ")");
+// The finished video in its place, replacing an earlier one.
+Json finished(const fs::path& partial, const fs::path& video) {
+  std::error_code fs_error;
+  fs::rename(partial, video, fs_error);
+  if (fs_error)
+    return tool_result(
+        "recorded " + partial.u8string() + ", but it could not replace " + video.u8string() + ": " + fs_error.message(),
+        true);
+  return tool_result("recorded " + video.u8string() + " (" + size_of(video) + ")");
+}
+
+Json outcome(const ProcessEnd& end, const fs::path& video, const fs::path& said, std::chrono::milliseconds limit) {
+  const fs::path partial = partial_file(video);
+  if (end.timed_out) return tool_result(hung_text(partial, limit) + said_end(said), true);
+  if (recorded(end, partial)) return finished(partial, video);
+  std::error_code fs_error;
+  fs::remove(partial, fs_error);  // (a failed recording leaves nothing; an earlier video stays)
   const std::string how = end.started ? "the recording failed" : "the recording could not start";
   return tool_result(how + " (it needs a display and ffmpeg on the PATH):\n" + said_end(said), true);
 }
 
-// How long a recording of `seconds` may take.
-std::chrono::milliseconds recording_limit(double seconds) {
-  return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::duration<double>(seconds)) +
-         kRecordingGrace;
+// How long its frames may take: kFrameAllowance a frame, more for bigger ones.
+double frames_seconds(const Json& args, double seconds) {
+  const auto size = frame_size_from(size_text(args)).value_or(FrameSize{});
+  const double pixels = static_cast<double>(size.width) * static_cast<double>(size.height);
+  const double frames = seconds * args.value("fps", kDefaultRecordFps);
+  return frames * std::chrono::duration<double>(kFrameAllowance).count() * std::max(1.0, pixels / kAllowancePixels);
+}
+
+// How long a recording may take: what its frames may take (its own length at least), and the grace.
+std::chrono::milliseconds recording_limit(const Json& args) {
+  const double seconds = args.value("seconds", kDefaultRecordingSeconds);
+  const std::chrono::duration<double> frames(std::max(seconds, frames_seconds(args, seconds)));
+  return std::chrono::duration_cast<std::chrono::milliseconds>(frames) + kRecordingGrace;
 }
 
 }  // namespace
 
-Json run_recording(const std::vector<std::string>& words, const fs::path& file, std::chrono::milliseconds limit) {
+fs::path partial_file(const fs::path& video) {
+  return video.parent_path() / (video.stem().string() + kPartialSuffix + video.extension().string());
+}
+
+Json run_recording(const std::vector<std::string>& words, const fs::path& video, std::chrono::milliseconds limit) {
   std::error_code fs_error;
-  fs::create_directories(file.parent_path(), fs_error);
+  fs::create_directories(video.parent_path(), fs_error);
+  fs::remove(partial_file(video), fs_error);  // (one an earlier hung recording left)
   const ScratchFolder scratch;
   const fs::path said = scratch.path() / kSaidFile;
-  return outcome(run_within(words, said, limit), file, said, limit);
+  return outcome(run_within(words, said, limit), video, said, limit);
 }
 
 Json game_record(const Options& options, const Json& args) {
   const fs::path file = video_file(options, args);
-  const std::vector<std::string> words = record_words(options, args, file);  // (checked before anything changes)
+  const std::vector<std::string> words = record_words(options, args, partial_file(file));  // (checked first)
   std::error_code fs_error;
   if (fs::exists(file, fs_error) && !args.value("confirm", false))
     throw std::invalid_argument(file.filename().string() + " is there already: confirm=true replaces it");
-  fs::remove(file, fs_error);  // (so that a recording that fails is not taken for the one before)
-  return run_recording(words, file, recording_limit(args.value("seconds", kDefaultRecordingSeconds)));
+  return run_recording(words, file, recording_limit(args));
 }
 
 }  // namespace redgem::tools::mcp
