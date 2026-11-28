@@ -28,6 +28,7 @@ struct Header {
   std::uint32_t count = 0;
   std::uint64_t table_offset = 0;
   std::uint64_t table_size = 0;
+  std::uint64_t key = kPlainArchiveKey;
 };
 
 class FileBytes final : public ArchiveBytes {
@@ -78,7 +79,8 @@ bool has_magic(const std::array<std::uint8_t, kArchiveHeaderBytes>& bytes) {
 
 Header header_of(const std::array<std::uint8_t, kArchiveHeaderBytes>& bytes) {
   return {static_cast<std::uint32_t>(little_endian(&bytes[kCountAt], kU32Bytes)),
-          little_endian(&bytes[kTableOffsetAt], kU64Bytes), little_endian(&bytes[kTableSizeAt], kU64Bytes)};
+          little_endian(&bytes[kTableOffsetAt], kU64Bytes), little_endian(&bytes[kTableSizeAt], kU64Bytes),
+          little_endian(&bytes[kKeyAt], kU64Bytes)};
 }
 
 // Whether the table is where the format puts it, within the bounds, and large enough for its records.
@@ -232,7 +234,8 @@ std::optional<GameArchive> GameArchive::from_source(std::shared_ptr<const Archiv
   if (!header) return std::nullopt;
   std::vector<std::uint8_t> table(static_cast<std::size_t>(header->table_size));
   if (!source->read_at(header->table_offset, table.size(), table.data())) return refuse("cannot read its table", error);
-  GameArchive archive(std::move(source));
+  mask(table.data(), table.size(), header->table_offset, header->key);
+  GameArchive archive(std::move(source), header->key);
   if (!archive.index(table, header->count, header->table_offset + header->table_size, error)) return std::nullopt;
   return archive;
 }
@@ -288,7 +291,10 @@ std::vector<std::string> GameArchive::files_in(const std::string& name) const {
 
 std::optional<std::vector<std::uint8_t>> GameArchive::stored_data(const ArchiveEntry& entry, std::string& error) const {
   std::vector<std::uint8_t> stored(static_cast<std::size_t>(entry.stored_size));
-  if (source_->read_at(entry.offset, stored.size(), stored.data())) return stored;
+  if (source_->read_at(entry.offset, stored.size(), stored.data())) {
+    mask(stored.data(), stored.size(), entry.offset, key_);
+    return stored;
+  }
   return refuse("cannot read " + quoted_name(entry.name) + " from the game archive", error);
 }
 

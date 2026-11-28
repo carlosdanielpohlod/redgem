@@ -36,6 +36,10 @@ the same pull request.
 
 ## Rendering and animation
 
+- Low fog (`fog_falloff`), its sunlight (`fog_sun_scatter`) and `haze` lie over surfaces only.
+  The sky behind them gets none, so a scene with thick low fog matches its `fog_color` to the
+  horizon. What water reflects is fogged as before, as thick at any height. The fog's light is
+  one color: it is not shadowed, so fog in the shade of a hill glows toward the sun as in the open.
 - Graphics memory is told only by NVIDIA's drivers (used and total) and AMD's (what is free); Intel's,
   Apple's and Android's drivers tell nothing. Running out of it is noticed only when the driver
   reports GL_OUT_OF_MEMORY: some drivers move textures to the computer's memory instead, and get
@@ -316,6 +320,12 @@ the same pull request.
   scene's own file (and their copies): a terrain from a scene loaded later, or spawned, has none
   for them. `layer:` compares the painted weight, not the sharpened blend that is drawn, and
   follows the layers even of a terrain whose mesh is shared (which draws none).
+
+- Voice input in the Agent panel turns speech into text after the recording ends, not while you
+  speak. It takes a minute of speech at most. It runs on the processor only (no graphics card),
+  and on x86-64 it needs a processor with AVX2 (2013 or newer). Its model's checksum is checked
+  once, as it is downloaded: a model file changed on disk afterwards is not noticed until the model
+  cannot be read. It uses the system's default microphone; there is no list to pick another.
 
 ## Tools
 
@@ -625,13 +635,17 @@ promise of how it will be closed.
 - The splash picture shows once the window is open: reading the first level's file, before
   that, shows nothing. The Linux menu entry is for a package to install: the build does not add
   it to a menu.
-- A built game's archive (`game.rgpak`) is checked (every size bounded, every file's CRC32) but
-  neither encrypted nor signed: anyone can list and extract it, and anyone can make another valid
-  one. Its scripts are Ruby source, compressed, not compiled. A file's CRC32 is checked when the
-  file is read, not when the game starts: a game whose archive has one damaged picture starts, and
-  that picture fails to load. Names in it are matched case included, even on Windows and macOS,
-  whose own folders ignore case. A file read out of it is held twice for a moment (the archive's
-  copy and the one handed to raylib or cgltf), and each read opens the archive file anew.
+- A built game's archive (`game.rgpak`) is checked (every size bounded, every file's CRC32) and
+  obfuscated with a key of each build's own, which keeps casual extraction out. It is neither
+  encrypted nor signed: the key is in the archive, so someone who reads the format can still
+  extract it, and anyone can make another valid one. Its scripts are Ruby source, compressed, not
+  compiled. A file's CRC32 is checked when the file is read, not when the game starts: a game
+  whose archive has one damaged picture starts, and that picture fails to load. Names in it are
+  matched case included, even on Windows and macOS, whose own folders ignore case. A file read out
+  of it is held twice for a moment (the archive's copy and the one handed to raylib or cgltf), and
+  each read opens the archive file anew. Each build masks the whole archive with a new key, so two
+  builds of the same game differ in every byte and a store's delta patch sends the whole archive
+  again.
 - Music in a built game's archive is read whole into memory (up to 256 MB a piece) before it plays:
   raylib streams music only from a file on the disk. On Android the archive is copied out of the
   APK into the app's storage on the first run (and after each update), so it takes its room twice

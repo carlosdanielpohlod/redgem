@@ -21,6 +21,11 @@ option(REDGEM_BUILD_TESTS "Build the test suites" ON)
 include(CMakeDependentOption)
 cmake_dependent_option(REDGEM_RUBY_EVAL "Build the opt-in Ruby evaluation of the editor's bridge" ON
                        "REDGEM_BUILD_TESTS" OFF)
+# Voice input in the editor's Agent panel: speech turned into text on the user's own machine with
+# whisper.cpp (src/editor/voice/). The editor alone has it: players and servers never link it. Off,
+# the panel has no speech to text (its microphone button says so); the build is lighter.
+cmake_dependent_option(REDGEM_VOICE "Build speech to text for the editor's voice input (whisper.cpp)" ON
+                       "NOT ANDROID" OFF)
 # The continuous integration turns this on: a warning in the engine's own code (src, tests) fails
 # the build. The libraries it is built from keep theirs as warnings.
 option(REDGEM_WARNINGS_AS_ERRORS "Treat compiler warnings in the engine's own code as errors" OFF)

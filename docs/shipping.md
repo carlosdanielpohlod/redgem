@@ -35,8 +35,16 @@ OGG) is stored as it is. The player reads project data directly from the archive
 hidden files and folders such as `.git` and `.env`, editor backups, symlinks, signing keys,
 and project instruction files. RedGem 0.5.0 and earlier use a loose `game/` folder by default.
 
+The archive is obfuscated: each build makes a key of its own, and every byte after the archive's
+header is mixed with a stream made from it. An archive tool or a hex viewer sees noise, not your
+models, pictures, sounds or scripts. This keeps casual extraction out, which store and asset
+licences ask of a shipped game (some asset licences require that players cannot simply pull the
+files out). It is obfuscation, not encryption: the key is in the archive, and someone who reads
+this format can still take the files out.
+
 `--loose` keeps the files as they are instead, in a `game/` folder beside the executable, to look
-into a build while you debug it:
+into a build while you debug it. `"pack_files": false` in `game.json` makes every build of the
+game loose; without it, builds are packed:
 
 ```bash
 ./build/src/redgem build my_game dist/my_game --loose

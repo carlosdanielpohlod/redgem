@@ -17,6 +17,20 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- Voice input in the editor's Agent panel. Click the microphone beside the message box, or hold
+  Ctrl+Space, and speak: the text goes into the box at the cursor, unsent, so you can edit it.
+  Esc drops a recording. Speech is turned into text on your own computer, offline, with
+  whisper.cpp (a pinned dependency, editor builds only); the audio stays in memory and is never
+  sent anywhere. The language is detected by itself (Portuguese, English and many more), or set in
+  the panel's settings. The speech model is not in the download: the first time you dictate, the
+  panel offers it (190 MB, or 60 MB for the faster one), downloads it into your RedGem data
+  folder with a progress bar, and checks its SHA-256. The settings can remove it. See
+  [Voice input](docs/assistants.md#voice-input).
+- **Obfuscated game archives.** A build's `game.rgpak` is mixed with a key made for that build, so
+  an archive tool or a hex viewer sees noise instead of the game's models, pictures, sounds and
+  scripts. This keeps casual extraction out, as store and asset licences ask of a shipped game.
+  It is obfuscation, not encryption: the key is in the archive. `"pack_files": false` in
+  `game.json` makes a game's builds loose, as `--loose` does for one build.
 - **How much graphics memory a game uses.** `redgem shot` ends with a line such as `graphics
   memory: 2310 of 6141 MB used`, and the statistics overlay shows the same line under the graphics
   card's passes. NVIDIA's drivers tell used and total, AMD's what is free, the others nothing.
@@ -36,6 +50,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   their names. Games need no change.
 
 ### Added
+
+- **Fog that lies low, fog lit by the sun, and haze far away** (experimental). The environment's
+  `fog_height` and `fog_falloff` make fog that is `fog_density` thick at a height and thins going
+  up: a valley holds mist that the hills rise out of. `fog_sun_scatter` lets the fog glow looking
+  toward the sun. `haze` is the thin air of long distances: far hills turn pale and blue. All are 0
+  unless given, so scenes look as before.
 
 - **Lag compensation** (experimental). The host stamps the poses it passes on with its network
   clock (`Network.time`); a guest's `Network.view_time` is the time it shows the others at, and
