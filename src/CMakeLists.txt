@@ -835,6 +835,8 @@ if(NOT ANDROID)
     editor/ui/dpi.cpp
     editor/ui/embedded_fonts.cpp
     editor/agent/program_search.cpp
+    editor/vcs/git_status.cpp
+    editor/vcs/repo_files.cpp
     editor/agent/child_process_posix.cpp
     editor/agent/child_process_windows.cpp
     editor/agent/json_rpc.cpp
