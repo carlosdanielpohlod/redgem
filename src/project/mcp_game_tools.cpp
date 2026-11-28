@@ -38,6 +38,29 @@ std::string shot_size(const Json& args) {
   return std::to_string(width) + "x" + std::to_string(height);
 }
 
+// The arguments of a camera pose, and the options of redgem shot they are.
+struct PoseWord {
+  const char* key;
+  const char* option;
+};
+constexpr PoseWord kPoseWords[] = {{"from", "--from"}, {"look_at", "--look-at"}};
+
+// [1, 2.5, -3] as "1,2.5,-3".
+std::string point_word(const Json& point) {
+  std::string word;
+  for (const auto& side : point) word += (word.empty() ? "" : ",") + side.dump();
+  return word;
+}
+
+// --from and --look-at, when the call gives them (redgem shot says what is wrong with them).
+void add_pose(std::vector<std::string>& words, const Json& args) {
+  for (const PoseWord& pose : kPoseWords) {
+    if (!args.contains(pose.key)) continue;
+    words.emplace_back(pose.option);
+    words.push_back(point_word(args[pose.key]));
+  }
+}
+
 // `redgem shot ...` as a program of its own: a graphics driver that crashes while it opens a
 // window or draws (raylib goes on even when it cannot make one) takes only that process down.
 std::vector<std::string> shot_words(const Options& options, const Json& args, const std::filesystem::path& file) {
@@ -54,6 +77,7 @@ std::vector<std::string> shot_words(const Options& options, const Json& args, co
     words.push_back(std::string("--") + key);
     words.push_back(args[key]);
   }
+  add_pose(words, args);
   return words;
 }
 

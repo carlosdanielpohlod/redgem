@@ -138,6 +138,7 @@ unit/temp_dirs_test.cpp
   unit/project_files_test.cpp
   unit/game_scenes_test.cpp
   unit/environment_test.cpp
+  unit/environment_settings_test.cpp
   unit/auto_exposure_test.cpp
   unit/scene_lights_test.cpp
   unit/local_shadows_test.cpp
@@ -333,6 +334,7 @@ unit/temp_dirs_test.cpp
   integration/project_tools_test.cpp
   integration/prefab_tools_test.cpp
   integration/import_settings_tool_test.cpp
+  integration/environment_tool_test.cpp
   integration/build_tool_test.cpp
   integration/crash_record_tools_test.cpp
   integration/terrain_tool_test.cpp

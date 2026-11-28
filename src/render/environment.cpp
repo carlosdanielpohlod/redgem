@@ -152,6 +152,20 @@ Environment environment_from_props(const PropertyMap& props) {
   return env;
 }
 
+PropertyMap environment_props(const Environment& env) {
+  PropertyMap props;
+  props[props::environment::kSkyTop] = hex_color(env.sky_top);
+  props[props::environment::kSkyHorizon] = hex_color(env.sky_horizon);
+  props[props::environment::kGroundColor] = hex_color(env.ground);
+  props[props::environment::kFogColor] = hex_color(env.fog_color);
+  for (const NumberProp& prop : kNumberProps) props[prop.key] = static_cast<double>(env.*prop.value);
+  props[props::environment::kFogHeight] = static_cast<double>(env.fog_height);
+  for (const NumberProp& prop : kStrengthProps) props[prop.key] = static_cast<double>(env.*prop.value);
+  write_sky_and_quality(env, props);
+  write_auto_exposure(env.auto_exposure, props);
+  return props;
+}
+
 void read_auto_exposure(const PropertyMap& props, AutoExposure& settings) {
   settings.enabled = get_bool(props, props::environment::kAutoExposure).value_or(settings.enabled);
   for (const ExposureProp& prop : kExposureProps) read_exposure_number(props, prop, settings);

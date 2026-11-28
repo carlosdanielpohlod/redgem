@@ -606,6 +606,7 @@ redgem_add_library(redgem_runtime
   render/capture_views.cpp
   render/shader_source.cpp
   render/environment.cpp
+  render/environment_settings.cpp
   render/auto_exposure.cpp
   render/material_emission.cpp
   render/scene_lights.cpp
@@ -945,6 +946,7 @@ if(NOT ANDROID)
     project/mcp_record_tool.cpp
     project/mcp_import_settings_tool.cpp
     project/mcp_terrain_tool.cpp
+    project/mcp_environment_tool.cpp
     project/scene_command.cpp
     project/scene_prefab_words.cpp
     project/script_messages.cpp

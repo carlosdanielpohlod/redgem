@@ -34,12 +34,13 @@ Legacy clients send `initialize`, then `notifications/initialized`, before using
 | `template_search` | Finds the templates new games start from by the words of `query` in their name or description. |
 | `game_run` | Plays headlessly with `frames` (default 60, maximum 600), `seed`, `input`, `assert`, `until`, `print`, `every`, `scene`. `input` replays keys, the mouse, gamepads and touch (see [Repeating a headless session](assistants.md#repeating-a-headless-session)). `profile: true` adds where the frames' time went and the script methods that took it, as `redgem run --profile` does. |
 | `game_check` | Checks scripts, scenes and assets. `run_tests: true` then runs the game's own tests (`tests/*_test.rb`) once the check finds no error, as `redgem check --run-tests` does, with a `FAIL` line per failing file. |
-| `game_shot` | Returns a PNG picture of the saved game at `at` seconds (default 1), `width` pixels wide (default 512, 16:9), optionally through another `camera`. |
+| `game_shot` | Returns a PNG picture of the saved game at `at` seconds (default 1), `width` pixels wide (default 512, 16:9), optionally through another `camera`, or from any point: `from` and `look_at` (`[x, y, z]` in meters, both) place a still camera of its own there. |
 | `game_query` | Asks the playing game: `inspect` an `object`, `raycast` `from` one point `to` another, or `overlap` a sphere `at` a point with a `radius`. |
 | `project` | Reads and changes the game beyond its scenes, as files (see [The project](#the-project)): `action` `settings`, `set_settings`, `texts`, `set_texts`, `story`, `set_story`, `scenes`, `new_scene` or `new_game`. |
 | `build` | Makes a standalone game from the saved files, on a thread of its own (see [Building the game](#building-the-game)): `action` `start` or `status`. |
 | `terrain` | A terrain's ground layers and the rules that paint them, as files (see [Terrain layers](#terrain-layers)): `action` `layers`, `set_layers` or `paint`. |
 | `import_settings` | How the engine takes in one `asset` (see [Import settings](#import-settings)): `action` `settings`, `set` or `apply`. |
+| `environment` | The scene's sky, fog, light and effects (see [Environment](#environment)): `action` `settings` or `set`. |
 | `crash_reports` | The reports a built game wrote when it crashed (see [Crash reports and videos](#crash-reports-and-videos)): `action` `list`, `read` or `symbolize`. Read-only. |
 | `game_record` | Plays the saved game into a video next to it, as `redgem <game> --record` does (see [Crash reports and videos](#crash-reports-and-videos)). |
 | `api` | Reads the API index, a `class`, or a `search`. |
@@ -72,7 +73,12 @@ that crashes takes only that process down, and the call reports it. It needs a d
 it returns a tool error that says so, and the server keeps answering. Some MCP clients start
 servers with only a few environment variables; pass `DISPLAY` in the server's configuration
 if pictures are wanted. Prefer `game_run` to find out whether something works and use pictures
-for how it looks.
+for how it looks. To see a level from anywhere, give `from` and `look_at`: the scene's
+own cameras are left out, and no script moves the still one.
+
+```json
+{"from": [0, 12, 20], "look_at": [0, 0, 0], "width": 1024}
+```
 
 Invalid arguments come back as tool errors (`isError: true`) naming the argument and what it
 accepts, such as `frames: must be at most 600, not 601`, so the model can correct the call.
@@ -254,6 +260,29 @@ is replaced by the new import. Each object is one undo step, unsaved until `save
 editor, `apply` is refused: the settings are saved, and the editor uses them when it imports the
 model. `--read-only` keeps `settings`.
 
+## Environment
+
+`environment` reads and sets the look of a scene beyond its objects: the settings of its
+environment object (the one with `environment = true`; see
+[Look of a scene](levels.md#look-of-a-scene-environment-lights-and-effects)).
+
+| Action | Result |
+|--------|--------|
+| `settings` | Every setting, a line each: its value, `(set)` by the scene or its `(default)`, and what it does. Then the scene's lights, at most 16. |
+| `set` | Sets `settings`. Each is checked first, for its kind and range, and the call is refused whole when one is wrong. `null` gives a setting back to its default. A scene with no environment object gets one, holding only these settings. |
+
+```json
+{"action": "set", "settings": {"fog_density": 0.03, "fog_height": 4, "fog_falloff": 0.25, "fog_sun_scatter": 0.5, "haze": 0.0005}}
+```
+
+The height fog is `fog_density` (per meter, at `fog_height`), `fog_height` (meters, any sign),
+`fog_falloff` (how fast it thins per meter up; 0 is as thick at every height) and
+`fog_sun_scatter` (sunlight the fog throws toward the eye). `haze` is the thin air of long
+distances. In a live editor, `set` is one undo step and selects the environment object, unsaved
+until `save`. On files the scene is saved at once. Lights are objects: change them with
+`scene_edit` (`light_color`, `light_intensity`), then look with `game_shot`. `--read-only`
+keeps `settings`.
+
 ## Crash reports and videos
 
 A built game that crashes writes a report in the `crashes` folder of its players' folder, beside
@@ -349,6 +378,8 @@ external file conflict pending. Play starts a copy of the unsaved scene; Stop di
 runtime and restores the edited document. Pause/resume/stop/step control that runtime, not the
 file. Read operations still describe the edited document, not runtime-mutated objects. An
 explicit `scene` must match the open scene; requests never switch or discard scenes.
+
+`environment` reads and sets the open scene's environment, its unsaved edits included.
 
 `events` reads the editor's log history. `game_query` asks the game the editor is playing (the
 runtime, not the edited document); it refuses `frames` there, so pause and `step` to advance.

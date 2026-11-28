@@ -1,0 +1,41 @@
+#pragma once
+
+// Every setting of an environment object (see environment.hpp), with what it holds, the values it
+// takes and what it does: what the scripts' Environment module and the tools check a value with.
+
+#include <string>
+#include <vector>
+
+#include "render/environment.hpp"
+#include "scene/property.hpp"
+
+namespace redgem {
+
+// What a setting holds.
+enum class SettingKind {
+  Color,   // "#rrggbb"
+  Number,  // a number from `low` to `high`
+  Whole,   // a whole number from `low` to `high`
+  Text,    // a text (`choice` the only one it takes, when it names one)
+  Flag,    // true or false
+};
+
+struct EnvironmentSetting {
+  const char* key;
+  SettingKind kind;
+  double low;
+  double high;
+  const char* about;            // what it does, in a few words
+  const char* choice = nullptr;  // the only text a Text setting takes, if any
+};
+
+// The settings, in the order environment.hpp lists them.
+const std::vector<EnvironmentSetting>& environment_settings();
+
+// The setting of that name, or nullptr.
+const EnvironmentSetting* environment_setting(const std::string& key);
+
+// What is wrong with a value for that setting (the kind, or the range); empty when it takes it.
+std::string environment_value_problem(const EnvironmentSetting& setting, const PropertyValue& value);
+
+}  // namespace redgem

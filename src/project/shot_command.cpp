@@ -9,9 +9,11 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "app/frame_painter.hpp"
 #include "app/recording.hpp"
@@ -33,10 +35,19 @@ namespace {
 constexpr const char* kAtOption = "--at";
 constexpr const char* kSizeOption = "--size";
 constexpr const char* kCameraOption = "--camera";
+constexpr const char* kFromOption = "--from";
+constexpr const char* kLookAtOption = "--look-at";
 // What the command takes after its name.
 ToolGrammar grammar() {
-  return {{kSceneOption, kAtOption, kFramesOption, kSizeOption, kCameraOption}, {command_line::kHelpOption}};
+  return {{kSceneOption, kAtOption, kFramesOption, kSizeOption, kCameraOption, kFromOption, kLookAtOption},
+          {command_line::kHelpOption}};
 }
+constexpr char kSideSeparator = ',';
+constexpr std::size_t kSides = 3;
+constexpr std::size_t kXSide = 0;
+constexpr std::size_t kYSide = 1;
+constexpr std::size_t kZSide = 2;
+constexpr int kLargestDecimals = 0;
 constexpr double kDefaultAt = 1.0;  // seconds: what starts moving at once has moved
 constexpr FrameSize kDefaultSize{512, 288};
 constexpr const char* kPictureExtension = ".png";
@@ -210,6 +221,47 @@ bool read_timing(const ToolLine& line, ShotRequest& request) {
   return true;
 }
 
+// A side of "x,y,z": a number no farther than the tools reach.
+std::optional<float> side_from(const std::string& text) {
+  const auto number = number_from(text);
+  if (!number || std::fabs(*number) > static_cast<double>(config::kLargestCoordinate)) return std::nullopt;
+  return static_cast<float>(*number);
+}
+
+// "x,y,z" as a point; nothing for anything else.
+std::optional<Vec3> point_from(const std::string& text) {
+  std::vector<float> sides;
+  std::istringstream stream(text);
+  for (std::string part; std::getline(stream, part, kSideSeparator);) {
+    const auto side = side_from(part);
+    if (!side) return std::nullopt;
+    sides.push_back(*side);
+  }
+  if (sides.size() != kSides) return std::nullopt;
+  return Vec3{sides[kXSide], sides[kYSide], sides[kZSide]};
+}
+
+bool poses_alone(const ToolLine& line) {
+  const bool both = line.value(kFromOption) && line.value(kLookAtOption);
+  return both && !line.value(kCameraOption);
+}
+
+// The pose --from and --look-at give, into `request` (none when neither is given). False when they
+// are not two points apart, or come with --camera.
+bool read_pose(const ToolLine& line, ShotRequest& request) {
+  if (!line.value(kFromOption) && !line.value(kLookAtOption)) return true;
+  if (!poses_alone(line)) return false;
+  const auto from = point_from(*line.value(kFromOption));
+  const auto look_at = point_from(*line.value(kLookAtOption));
+  if (!from || !look_at || length(*look_at - *from) <= kEpsilon) return false;
+  request.play.pose = CameraPose{*from, *look_at};
+  return true;
+}
+
+std::string pose_problem() {
+  return tr("project.shot.needs_pose", {{"largest", number_text(config::kLargestCoordinate, kLargestDecimals)}});
+}
+
 // The shot a line asks for; what is wrong with the line otherwise.
 std::variant<ShotRequest, std::string> request_of(const ToolLine& line) {
   ShotRequest request;
@@ -219,6 +271,7 @@ std::variant<ShotRequest, std::string> request_of(const ToolLine& line) {
   request.file = line.words[kPictureWord];
   if (request.file.extension() != kPictureExtension) return tr("project.shot.needs_png");
   if (!read_timing(line, request)) return tr("project.shot.needs_size_and_time");
+  if (!read_pose(line, request)) return pose_problem();
   return request;
 }
 

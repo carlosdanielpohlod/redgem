@@ -5,6 +5,7 @@
 
 #include "core/safe_path.hpp"
 #include "core/config.hpp"
+#include "project/mcp_environment_tool.hpp"
 #include "project/mcp_import_settings_tool.hpp"
 #include "project/mcp_tools.hpp"
 #include "project/scene_assignments.hpp"
@@ -278,6 +279,17 @@ ToolResult compared_with_revision(EditorSession& session, const Json& args, std:
                                 args.at("revision").get<std::string>(), limit);
 }
 
+// environment in the open scene: settings reads it as it is now (unsaved edits too); set is one
+// undo step, and selects the environment object.
+Json environment(EditorSession& session, const Json& args, bool busy) {
+  if (reads_environment(args.at("action"))) return tool_result(edit_environment(session.document(), args).text);
+  require_editable(session, busy);
+  const EnvironmentOutcome outcome = edit_environment(session.document(), args);
+  session.refresh_preview();
+  session.select(static_cast<ObjectId>(outcome.object));
+  return tool_result(outcome.text + "unsaved until editor save\n");
+}
+
 Json compare(EditorSession& session, const Json& args) {
   check_diff_baseline(args);
   const std::size_t limit = args.value("limit", kDefaultDiffLines);
@@ -325,6 +337,7 @@ Json handle(EditorSession& session, const std::string& name, const Json& args, b
   if (name == "scene_prefab") return prefab(session, args, busy);
   if (name == "editor") return control(session, args, busy, window);
   if (name == "import_settings") return reimport(session, args, busy);
+  if (name == "environment") return environment(session, args, busy);
   return read(session, name, args);
 }
 }  // namespace
