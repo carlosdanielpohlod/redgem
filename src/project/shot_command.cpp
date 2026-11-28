@@ -250,20 +250,19 @@ std::optional<Vec3> point_option(const ToolLine& line, const char* option) {
 
 bool asks_pose(const ToolLine& line) { return line.value(kFromOption) || line.value(kLookAtOption); }
 
-// Whether a pose is two points apart.
-bool points_apart(const std::optional<Vec3>& from, const std::optional<Vec3>& look_at) {
-  return from && look_at && length(*look_at - *from) > kEpsilon;
+// The pose of two points apart; nothing for a point missing, or two at one place.
+std::optional<CameraPose> pose_between(const std::optional<Vec3>& from, const std::optional<Vec3>& look_at) {
+  if (!from || !look_at) return std::nullopt;
+  if (length(*look_at - *from) <= kEpsilon) return std::nullopt;
+  return CameraPose{*from, *look_at};
 }
 
 // The pose --from and --look-at give, into `request` (none when neither is given). False when they
 // are not two points apart.
 bool read_pose(const ToolLine& line, ShotRequest& request) {
   if (!asks_pose(line)) return true;
-  const auto from = point_option(line, kFromOption);
-  const auto look_at = point_option(line, kLookAtOption);
-  if (!points_apart(from, look_at)) return false;
-  request.play.pose = CameraPose{*from, *look_at};
-  return true;
+  request.play.pose = pose_between(point_option(line, kFromOption), point_option(line, kLookAtOption));
+  return request.play.pose.has_value();
 }
 
 // Whether the line asks for a pose and a camera of the scene at once.
