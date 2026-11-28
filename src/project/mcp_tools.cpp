@@ -16,12 +16,14 @@
 #include "project/mcp_game_tools.hpp"
 #include "project/mcp_build_tool.hpp"
 #include "project/mcp_crash_tool.hpp"
+#include "project/mcp_environment_tool.hpp"
 #include "project/mcp_record_tool.hpp"
 #include "project/check_command.hpp"
 #include "project/run_plan.hpp"
 #include "project/mcp_import_settings_tool.hpp"
 #include "project/mcp_project_tools.hpp"
 #include "project/mcp_terrain_tool.hpp"
+#include "project/mcp_vcs_tools.hpp"
 #include "project/scene_command.hpp"
 #include "project/prefab_edits.hpp"
 #include "project/scene_edits.hpp"
@@ -32,6 +34,16 @@
 #include "project/ruby_eval.hpp"
 
 namespace redgem::tools::mcp {
+
+SceneDocument saved_scene(const Options& options, const Json& args) {
+  std::string error;
+  const auto file = named_scene_file(options.game, args.value("scene", std::string(config::kMainSceneName)), error);
+  if (!file) throw std::invalid_argument(error);
+  auto opened = SceneDocument::open(*file);
+  if (const auto* problem = std::get_if<std::string>(&opened)) throw std::invalid_argument(*problem);
+  return std::get<SceneDocument>(std::move(opened));
+}
+
 namespace {
 constexpr int kDefaultRunFrames = 60;
 constexpr std::size_t kDefaultEvents = 20;
@@ -56,17 +68,6 @@ Words scene_words(const Options& options, const Json& args, const char* action) 
   if (args.contains("object")) words.push_back(args["object"]);
   option(words, args, "scene");
   return words;
-}
-
-// scene_edit on the saved scene: opened, edited as the editor would, and saved (not saved when
-// the call is wrong, which throws what to change).
-SceneDocument saved_scene(const Options& options, const Json& args) {
-  std::string error;
-  const auto file = named_scene_file(options.game, args.value("scene", std::string(config::kMainSceneName)), error);
-  if (!file) throw std::invalid_argument(error);
-  auto opened = SceneDocument::open(*file);
-  if (const auto* problem = std::get_if<std::string>(&opened)) throw std::invalid_argument(*problem);
-  return std::get<SceneDocument>(std::move(opened));
 }
 
 // scene_prefab on the saved scene: saved when the action changes it.
@@ -244,6 +245,10 @@ constexpr Native kNativeTools[] = {
     {"game_record", game_record},
     {"terrain", terrain_tool},
     {"import_settings", import_settings_tool},
+    {"environment", environment_tool},
+    {"vcs_status", vcs_status_tool},
+    {"vcs_history", vcs_history_tool},
+    {"vcs_commit", vcs_commit_tool},
 };
 
 Json native_result(const Options& options, const std::string& name, const Json& args) {
@@ -258,7 +263,7 @@ Json native_result(const Options& options, const std::string& name, const Json& 
 // (import_settings: its apply imports models again in the open scene).
 bool answered_live(const std::string& name) {
   return name == "editor" || name == "events" || name == "game_query" || name.rfind("scene_", 0) == 0 ||
-         name == "import_settings" || is_ruby_eval_tool(name);
+         name == "import_settings" || name == "environment" || is_ruby_eval_tool(name);
 }
 
 constexpr const char* kNoEditor =

@@ -239,14 +239,14 @@ TEST_CASE("live MCP catalog exposes status only under read-only and narrows edit
   options.editor_connection = "connection.json";
   options.read_only = true;
   const auto read = mcp::catalog(options);
-  CHECK(read.size() == 13);
+  CHECK(read.size() == 16);
   for (const auto& tool : read) {
     if (tool["name"] == "editor")
       CHECK(tool["inputSchema"]["properties"]["action"]["enum"] == Json::array({"status", "capture"}));
     if (tool["name"] == "project")
       CHECK(tool["inputSchema"]["properties"]["action"]["enum"] ==
             Json::array({"settings", "texts", "story", "scenes"}));
-    if (tool["name"] == "import_settings")
+    if (tool["name"] == "import_settings" || tool["name"] == "environment")
       CHECK(tool["inputSchema"]["properties"]["action"]["enum"] == Json::array({"settings"}));
   }
   options.read_only = false;

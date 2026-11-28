@@ -95,7 +95,9 @@ The editor warns when you put a picture in a material slot its settings do not s
 map outside the normal slot, or a picture whose color space is not the one the slot reads.
 
 `max_size` applies when the picture is put on a material (the scene then carries the smaller
-copy, as a PNG) and when the game loads it by name.
+copy, as a PNG) and when the game loads it by name. To cap every texture of a game at once, those
+inside `.glb` models included, use `game.json`'s `"textures"` section (see
+[Shipping](shipping.md#notes)).
 
 ## Sounds
 

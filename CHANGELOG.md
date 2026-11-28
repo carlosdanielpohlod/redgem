@@ -17,6 +17,20 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **A cap on the size of a game's textures, and textures compressed by the driver** (experimental).
+  `game.json`'s `"textures": {"max_size": 2048}` scales down every texture of a scene, those inside
+  `.glb` models included, as it loads. `"compression": "driver"` has the graphics driver compress
+  them (BC1 without alpha, BC3 with it) as they go to the card. Both are off unless given.
+
+- **Save a game to GitHub from the editor, without knowing Git.** The new Changes panel sets the
+  game's folder up as a repository (a `.gitignore` for build output and recovery files, Git LFS for
+  models, pictures and sounds, a first version), publishes it to a new GitHub repository (private by
+  default; the sign-in is a code confirmed on GitHub), lists what changed, saves versions and
+  pushes them, gets others' changes, restores a file as an earlier version had it, and settles a
+  conflict on a binary file with Keep mine or Keep theirs. It uses the system's `git` and
+  `git-lfs`, and says how to install them when they are missing. The MCP tools `vcs_status`,
+  `vcs_history` and `vcs_commit` do the same for coding assistants. See
+  [Saving your game to GitHub](docs/version-control.md).
 - **Obfuscated game archives.** A build's `game.rgpak` is mixed with the game's key, so an archive
   tool or a hex viewer sees noise instead of the game's models, pictures, sounds and scripts. This
   keeps casual extraction out, as store and asset licences ask of a shipped game. It is
@@ -29,6 +43,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   the reports a built game wrote when it crashed, and symbolizes one, as `redgem symbolize`
   does. The new `game_record` tool plays the saved game into a video next to it, as
   `redgem <game> --record` does.
+- **Agents change a level's look.** MCP's new `environment` tool lists every sky, fog, light and
+  effect setting of a scene with its value or default, and sets them, each checked for its kind
+  and range, as one undo step in the editor. It covers the height fog (`fog_density`,
+  `fog_height`, `fog_falloff`, `fog_sun_scatter`) and `haze`. `game_shot` takes `from` and
+  `look_at` to see a level from any point, as `redgem shot --from x,y,z --look-at x,y,z` does.
 - Voice input in the editor's Agent panel. Click the microphone beside the message box, or hold
   Ctrl+Space, and speak: the text goes into the box at the cursor, unsent, so you can edit it.
   Esc drops a recording. Speech is turned into text on your own computer, offline, with
