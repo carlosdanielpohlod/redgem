@@ -62,7 +62,7 @@ std::vector<std::string> record_words(const Options& options, const Json& args, 
 // The last of what it said: where its errors are.
 std::string said_end(const fs::path& said) {
   std::string error;
-  const std::string text = read_text_file(said, error).value_or("");
+  std::string text = read_text_file(said, error).value_or("");
   if (text.size() <= kMostSaidBytes) return text;
   return "..." + text.substr(text.size() - kMostSaidBytes);
 }
