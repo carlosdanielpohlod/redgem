@@ -27,6 +27,7 @@ constexpr Vec3 kPlacement{0, 2, 0};
 constexpr Vec3 kSourceOffset{2, 0, 0};
 constexpr redgem::Color kRed{1, 0, 0, 1};
 constexpr redgem::Color kBlue{0, 0, 1, 1};
+constexpr double kHealth = 5.0;  // a property a placement gives itself
 
 void source_file(const std::filesystem::path& game, PrimitiveShape shape, redgem::Color color) {
   auto source = SceneDocument::create_empty(game / "prefabs/shape.glb");
@@ -178,7 +179,7 @@ TEST_CASE("the Inspector's Prefab card shows a placement's overrides and reverts
   const SceneDesc& parts = std::get<SceneDocument>(source).desc();
   const std::string part = parts.nodes[parts.find_node("Inherited")].stable_id;  // (its path: one level down)
   REQUIRE_MESSAGE(prefab_instances::set_override(session.document(), placed, part, lifted, error), error);
-  session.document().set_prop(placed, "health", 5.0);
+  session.document().set_prop(placed, "health", kHealth);
   REQUIRE(session.prefab_fields(placed, error).size() == 2);
   session.refresh_preview();
   session.select(placed);

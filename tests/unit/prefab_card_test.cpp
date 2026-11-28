@@ -23,6 +23,7 @@ constexpr const char* kCrate = "prefabs/crate.glb";
 constexpr const char* kLid = "lid";
 constexpr float kFileHeight = 1.0f;  // where the crate file has its lid
 constexpr float kMovedHeight = 3.0f;
+constexpr double kHealth = 5.0;  // a property the placement gives itself
 
 nlohmann::json node(const std::string& id, const nlohmann::json& extra) {
   nlohmann::json out = extra;
@@ -88,7 +89,7 @@ TEST_CASE("the Prefab card lists a placement's overrides and reverts one or all,
   std::string error;
   CHECK(session->prefab_fields(first, error).empty());
   move_lid(*session, first);
-  session->document().set_prop(first, "health", 5.0);
+  session->document().set_prop(first, "health", kHealth);
   REQUIRE(session->prefab_fields(first, error).size() == 2);
   CHECK(shown_lid_height(*session) == doctest::Approx(kMovedHeight));
   REQUIRE_MESSAGE(session->revert_prefab_field(first, kLid, "position", error), error);
