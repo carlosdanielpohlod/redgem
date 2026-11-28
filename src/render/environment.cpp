@@ -99,6 +99,15 @@ void read_exposure_number(const PropertyMap& props, const ExposureProp& prop, Au
     settings.*prop.value = std::clamp(*number, prop.low, prop.high);
 }
 
+// The sky's, the ground's and the fog's colors of the list in environment.hpp.
+void read_colors(const PropertyMap& props, Environment& env) {
+  read_color(props, props::environment::kSkyTop, env.sky_top);
+  read_color(props, props::environment::kSkyHorizon, env.sky_horizon);
+  read_color(props, props::environment::kGroundColor, env.ground);
+  env.fog_color = env.sky_horizon;  // fog fades into the horizon unless given its own color
+  read_color(props, props::environment::kFogColor, env.fog_color);
+}
+
 // The sky, the ground and the fog of a clear day.
 Environment day_sky() {
   Environment env;
@@ -130,11 +139,7 @@ Environment default_environment() {
 
 Environment environment_from_props(const PropertyMap& props) {
   Environment env = default_environment();
-  read_color(props, props::environment::kSkyTop, env.sky_top);
-  read_color(props, props::environment::kSkyHorizon, env.sky_horizon);
-  read_color(props, props::environment::kGroundColor, env.ground);
-  env.fog_color = env.sky_horizon;  // fog fades into the horizon unless given its own color
-  read_color(props, props::environment::kFogColor, env.fog_color);
+  read_colors(props, env);
   for (const NumberProp& prop : kNumberProps) read_number(props, prop.key, env.*prop.value);
   if (const auto height = finite_number(props, props::environment::kFogHeight)) env.fog_height = *height;
   for (const NumberProp& prop : kStrengthProps) read_strength(props, prop.key, env.*prop.value);
