@@ -88,6 +88,10 @@ struct GameSettings {
   // How big a scene's prefab files may be (see app/prefab_budget.hpp):
   //   "prefab_budget_mb": {"source": 1024, "decoded": 2048}
   PrefabBudget prefab_budget;
+  // Whether a build packs the game's files into game.rgpak, obfuscated (see core/game_archive.hpp),
+  // or ships them loose in game/ as --loose does. Packed unless game.json says:
+  //   "pack_files": false
+  bool pack_files = true;
 };
 
 // The most players a game may hold: a room of a dedicated server holds them and the server.

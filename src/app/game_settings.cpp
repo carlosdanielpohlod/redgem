@@ -39,6 +39,7 @@ constexpr const char* kSendHzKey = "send_hz";
 constexpr const char* kMaxRewindKey = "max_rewind_ms";
 constexpr const char* kMaxPlayersKey = "max_players";
 constexpr const char* kUiKey = "ui";
+constexpr const char* kPackFilesKey = "pack_files";
 constexpr const char* kUiReferenceKey = "reference";
 constexpr const char* kUiMatchKey = "match";
 constexpr const char* kMenuKey = "menu";
@@ -80,6 +81,11 @@ void read_window(const nlohmann::json& json, GameSettings& settings) {
   if (holds_text(json, kStudioKey)) settings.studio = printable(json[kStudioKey].get<std::string>());
   settings.window_width = window_size(json, kWindowWidthKey, settings.window_width);
   settings.window_height = window_size(json, kWindowHeightKey, settings.window_height);
+}
+
+// Whether a build packs the game's files: true unless game.json says "pack_files": false.
+bool packs_files(const nlohmann::json& json) {
+  return !json.contains(kPackFilesKey) || !json[kPackFilesKey].is_boolean() || json[kPackFilesKey].get<bool>();
 }
 
 // Whether game.json asks for the game to start in fullscreen.
@@ -349,6 +355,7 @@ GameManifest read_game_manifest(const std::filesystem::path& game_dir) {
   if (!json.is_object()) return manifest;
   manifest.file_parsed = true;
   read_window(json, manifest.settings);
+  manifest.settings.pack_files = packs_files(json);
   manifest.title_given = holds_text(json, kTitleKey);
   read_display(json, manifest.settings);
   read_checked_fields(json, manifest);

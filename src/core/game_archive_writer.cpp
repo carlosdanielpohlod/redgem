@@ -5,6 +5,7 @@
 
 #include <fstream>
 #include <iterator>
+#include <random>
 #include <set>
 #include <utility>
 
@@ -110,12 +111,13 @@ bool names_fit(const std::vector<ArchiveInput>& inputs, std::string& error) {
   return true;
 }
 
-std::vector<std::uint8_t> header_bytes(std::uint32_t count, std::uint64_t table_size) {
+std::vector<std::uint8_t> header_bytes(std::uint32_t count, std::uint64_t table_size, std::uint64_t key) {
   std::vector<std::uint8_t> header(std::begin(kArchiveMagic), std::end(kArchiveMagic));
   put_little_endian(header, kArchiveVersion, kU32Bytes);
   put_little_endian(header, count, kU32Bytes);
   put_little_endian(header, kArchiveHeaderBytes, kU64Bytes);
   put_little_endian(header, table_size, kU64Bytes);
+  put_little_endian(header, key, kU64Bytes);
   return header;
 }
 
@@ -137,8 +139,11 @@ void write_bytes(std::ofstream& out, const std::vector<std::uint8_t>& bytes) {
 // An archive being written: the space of its header and table kept, its files' data appended.
 class ArchiveWriter {
  public:
-  ArchiveWriter(const std::filesystem::path& file, std::uint64_t table_size)
-      : out_(file, std::ios::binary | std::ios::trunc), table_size_(table_size), at_(kArchiveHeaderBytes + table_size) {
+  ArchiveWriter(const std::filesystem::path& file, std::uint64_t table_size, std::uint64_t key)
+      : out_(file, std::ios::binary | std::ios::trunc),
+        table_size_(table_size),
+        key_(key),
+        at_(kArchiveHeaderBytes + table_size) {
     write_bytes(out_, std::vector<std::uint8_t>(static_cast<std::size_t>(at_)));
   }
 
@@ -148,9 +153,10 @@ class ArchiveWriter {
     if (bytes->size() > kMaxArchiveEntryBytes) return fail("'" + printable(input.name) + "' is too large", error);
     ArchiveEntry entry{
         input.name, at_, bytes->size(), 0, ArchiveMethod::Stored, archive_crc32(bytes->data(), bytes->size())};
-    const Packed packed = packed_for(std::move(*bytes), compression);
+    Packed packed = packed_for(std::move(*bytes), compression);
     entry.method = packed.method;
     entry.stored_size = packed.data.size();
+    mask(packed.data.data(), packed.data.size(), at_, key_);
     write_bytes(out_, packed.data);
     at_ += entry.stored_size;
     entries_.push_back(std::move(entry));
@@ -160,8 +166,9 @@ class ArchiveWriter {
   bool ready() const { return out_.is_open() && static_cast<bool>(out_); }
 
   bool finish() {
-    std::vector<std::uint8_t> head = header_bytes(static_cast<std::uint32_t>(entries_.size()), table_size_);
+    std::vector<std::uint8_t> head = header_bytes(static_cast<std::uint32_t>(entries_.size()), table_size_, key_);
     for (const ArchiveEntry& entry : entries_) put_record(head, entry);
+    mask(head.data() + kArchiveHeaderBytes, head.size() - kArchiveHeaderBytes, kArchiveHeaderBytes, key_);
     out_.seekp(0);
     write_bytes(out_, head);
     out_.close();
@@ -171,6 +178,7 @@ class ArchiveWriter {
  private:
   std::ofstream out_;
   std::uint64_t table_size_;
+  std::uint64_t key_;
   std::uint64_t at_;
   std::vector<ArchiveEntry> entries_;
 };
@@ -191,9 +199,16 @@ bool moved_over(const std::filesystem::path& partial, const std::filesystem::pat
   return fail("cannot put the game archive in place as " + file.string() + ": " + fs_error.message(), error);
 }
 
+// How the files are written: compressed or not, masked with which key.
+struct WriteSettings {
+  ArchiveCompression compression;
+  std::uint64_t key;
+};
+
 bool write_all(const std::filesystem::path& file, const std::vector<ArchiveInput>& inputs,
-               ArchiveCompression compression, std::string& error) {
-  ArchiveWriter writer(file, table_bytes(inputs));
+               const WriteSettings& settings, std::string& error) {
+  const ArchiveCompression compression = settings.compression;
+  ArchiveWriter writer(file, table_bytes(inputs), settings.key);
   if (!writer.ready()) return fail("cannot write the game archive " + file.string(), error);
   for (const ArchiveInput& input : inputs) {
     if (!writer.add(input, compression, error)) return false;
@@ -212,13 +227,20 @@ ArchiveInput archive_input_from_bytes(const std::string& name, std::vector<std::
 }
 
 bool write_game_archive(const std::filesystem::path& file, const std::vector<ArchiveInput>& inputs,
-                        ArchiveCompression compression, std::string& error) {
+                        ArchiveCompression compression, std::string& error, std::uint64_t key) {
   if (!names_fit(inputs, error)) return false;
   const std::filesystem::path partial = partial_of(file);
-  if (write_all(partial, inputs, compression, error) && moved_over(partial, file, error)) return true;
+  if (write_all(partial, inputs, {compression, key}, error) && moved_over(partial, file, error)) return true;
   std::error_code fs_error;
   std::filesystem::remove(partial, fs_error);  // (half an archive is no archive)
   return false;
+}
+
+std::uint64_t new_archive_key() {
+  std::random_device entropy;
+  std::uint64_t key = kPlainArchiveKey;
+  while (key == kPlainArchiveKey) key = (std::uint64_t{entropy()} << (kByteBits * kU32Bytes)) | entropy();
+  return key;
 }
 
 }  // namespace redgem
