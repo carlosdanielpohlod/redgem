@@ -15,6 +15,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+### Fixed
+
+- The Agent panel now finds Node.js (and `npx`) for an editor started from a desktop launcher or an
+  AppImage. On Linux and macOS, a program not on the editor's PATH is also looked for on the login
+  shell's PATH, and in the folders of nvm, asdf, Volta, fnm, npm and Homebrew. The agent then runs
+  with that folder on its PATH. When Node.js is missing, the panel says that it is needed, how to
+  install it on Ubuntu or Debian, and that a full command path can be set in the agent's settings.
+  The docs list the steps the panel needs.
+
 ## [0.7.0] - 2026-11-22
 
 ### Migrating

@@ -811,6 +811,9 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   Slash commands and session modes are not offered, and answers are not selectable as text (code
   blocks have a Copy button). Past conversations are reopened through the agent (`session/load`): an
   agent that cannot do that starts anew, and a conversation the agent no longer keeps is gone.
+  The login shell's PATH is read once per editor run, and only when a program is not on the
+  editor's PATH: restart the editor after installing Node.js elsewhere. A shell slower than 3 seconds
+  to start is not waited for. On Windows, only PATH is searched.
 - The opt-in Ruby eval (`game_eval`, [docs/mcp.md](docs/mcp.md#ruby-eval-in-the-playing-game))
   runs in the game an editor plays, only: not in a game played with `--play`, a built game or a
   dedicated server. It needs an editor started with `--ruby-eval` and its token, which the editor
