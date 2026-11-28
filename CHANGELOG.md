@@ -63,6 +63,11 @@ network protocol is the same.
 
 ### Added
 
+- **Pose preview in the editor.** The Inspector's new Pose preview card picks a clip that moves the
+  selected model and a time in it, and the Scene view shows the model posed that far into the clip
+  without running the game. The scene keeps its rest pose: saves and undo never see the preview,
+  and selecting another object or pressing Play brings the model back to rest. See
+  [Pose preview](docs/editor.md#pose-preview).
 - **Agents change import settings.** MCP's new `import_settings` tool lists and sets an asset's
   import settings, as `redgem assets --settings` does. With an editor connected, `apply` imports a
   model again wherever the open scene holds it, one undo step an object.
