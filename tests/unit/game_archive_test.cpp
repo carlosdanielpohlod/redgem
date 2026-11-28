@@ -39,6 +39,8 @@ constexpr std::uint64_t kFewBytes = 4;
 constexpr std::size_t kSeedSceneBytes = 8;                  // the stand-in scene of the fuzzer's seed
 constexpr std::uint64_t kBuildKey = 0x5EEDC0FFEE123457ull;  // a build's key, fixed for the tests
 constexpr std::size_t kKeyAt = 32;
+constexpr std::size_t kMethodInRecord = 2;
+constexpr std::uint64_t kHalves = 2;  // (a byte in the middle of a file)
 
 // Whether `text` shows anywhere in `bytes`, as an archive tool or a hex viewer would find it.
 bool shows(const Bytes& bytes, const std::string& text) {
@@ -445,7 +447,7 @@ TEST_CASE("a damaged obfuscated archive is refused: its table, a file's data, or
   std::string error;
   const Bytes bytes = archive_bytes(scratch, sample_inputs(), ArchiveCompression::Deflate, kBuildKey);
   Bytes table = bytes;
-  table[name_at({}) + 1] ^= kFlipped;  // (inside the first name)
+  table[kHeaderBytes + kMethodInRecord] ^= kFlipped;  // the first record's method: none is known
   CHECK_FALSE(GameArchive::from_bytes(table, error).has_value());
   Bytes key = bytes;
   key[kKeyAt] ^= kFlipped;  // every byte after the header unmasked wrong
@@ -454,7 +456,7 @@ TEST_CASE("a damaged obfuscated archive is refused: its table, a file's data, or
   REQUIRE_MESSAGE(archive.has_value(), error);
   const ArchiveEntry* script = archive->find("scripts/player.rb");
   Bytes data = bytes;
-  data[static_cast<std::size_t>(script->offset + script->stored_size / 2)] ^= kFlipped;
+  data[static_cast<std::size_t>(script->offset + script->stored_size / kHalves)] ^= kFlipped;
   const auto opened = GameArchive::from_bytes(data, error);
   REQUIRE_MESSAGE(opened.has_value(), error);
   CHECK_FALSE(opened->read(*opened->find("scripts/player.rb"), kMaxArchiveEntryBytes, error).has_value());
