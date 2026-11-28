@@ -15,8 +15,6 @@ namespace redgem::tools {
 inline constexpr int kDefaultNetGuests = 1;
 inline constexpr int kMostNetGuests = 7;
 inline constexpr long long kDefaultNetFrames = 180;  // three seconds at the default tick
-inline constexpr long long kMostNetFrames = 600;
-inline constexpr int kMostLatencyMs = 500;
 
 struct NetRunRequest {
   std::filesystem::path game_dir;

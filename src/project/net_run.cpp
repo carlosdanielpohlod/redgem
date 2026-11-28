@@ -5,6 +5,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <exception>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -121,12 +122,14 @@ std::string settings_text(const GameSettings& settings) {
          " ms at most (network.max_rewind_ms)\n";
 }
 
-std::string latency_text(int latency_ms, const GameSettings& settings) {
-  if (latency_ms == 0) return {};
-  const int round_trip = 2 * latency_ms;
-  std::string text = "each guest's link holds what it carries " + std::to_string(latency_ms) +
-                     " ms each way: what a guest does reaches the host " + std::to_string(round_trip) +
-                     " ms after the host's world it saw, and more";
+// What the guests' links hold back: whole frames of the game, said as the milliseconds they are.
+std::string latency_text(int frames, int tick_hz, const GameSettings& settings) {
+  if (frames == 0) return {};
+  const auto lag_ms = static_cast<int>(std::lround(frames * kMillisecondsPerSecond / tick_hz));
+  const int round_trip = 2 * lag_ms;
+  std::string text = "each guest's link holds what it carries " + std::to_string(frames) + " frames (" +
+                     std::to_string(lag_ms) + " ms) each way: what a guest does reaches the host " +
+                     std::to_string(round_trip) + " ms after the host's world it saw, and more";
   if (round_trip > settings.max_rewind_ms) text += ", past max_rewind_ms: its shots are judged at that limit";
   return text + "\n";
 }
@@ -141,7 +144,8 @@ class NetPlay {
       start();
       play();
       return report();
-    } catch (const std::runtime_error& problem) {
+    } catch (const std::exception& problem) {
+      stop_server();
       return {true, messages_.lines() + problem.what() + "\n"};
     }
   }
@@ -180,9 +184,11 @@ class NetPlay {
 
   // A link that holds what it carries latency_ms each way: that many of the game's frames.
   int delay_turns() const {
-    const double frames = request_.latency_ms / kMillisecondsPerSecond * steps_per_second(request_.game_dir);
+    const double frames = request_.latency_ms / kMillisecondsPerSecond * settings_.tick_hz;
     return static_cast<int>(std::lround(frames));
   }
+
+  double step_seconds() const { return 1.0 / settings_.tick_hz; }
 
   void join(std::uint16_t port, int guest) {
     machines_.push_back(machine(kGuestName + std::to_string(guest)));
@@ -203,7 +209,7 @@ class NetPlay {
 
   // One frame of every machine (the server's lobby turn first), each guest's link carrying first.
   void round() {
-    if (server_) server_->tick(static_cast<float>(1.0 / steps_per_second(request_.game_dir)));
+    if (server_) server_->tick(static_cast<float>(step_seconds()));
     for (auto& playing : machines_) {
       if (playing->line) playing->line->pump();
       if (!playing->engine->finished()) playing->engine->frame(playing->engine->fixed_delta());
@@ -212,7 +218,7 @@ class NetPlay {
 
   // The frames, each at its time: the network's timers keep to the real clock.
   void play() {
-    const double step = 1.0 / steps_per_second(request_.game_dir);
+    const double step = step_seconds();
     const auto started = Clock::now();
     for (long long frame = 1; frame <= request_.frames; ++frame) {
       round();
@@ -266,13 +272,19 @@ class NetPlay {
     return failing;
   }
 
-  NetRunResult report() const {
+  // (The server's rooms stop before what the scripts said is read: their threads add to it.)
+  NetRunResult report() {
     std::string text = "after " + std::to_string(request_.frames) + " frames:\n" + server_lines();
     for (const auto& playing : machines_) text += machine_lines(*playing);
-    text += settings_text(settings_) + latency_text(request_.latency_ms, settings_);
+    text += settings_text(settings_) + latency_text(delay_turns(), settings_.tick_hz, settings_);
     const std::string failing = assert_failures();
     if (!failing.empty()) text += "assert is not true on " + failing + "\n";
+    stop_server();
     return {!failing.empty(), text + messages_.lines()};
+  }
+
+  void stop_server() {
+    if (server_) server_->stop();
   }
 
   const NetRunRequest& request_;

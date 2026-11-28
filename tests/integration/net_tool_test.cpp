@@ -71,7 +71,7 @@ TEST_CASE("game_net's lag holds a guest's link, and says when it is past what th
   const Json result = game.call({{"frames", kOneSecond * 2}, {"latency_ms", 100}});
   REQUIRE_MESSAGE(!failed(result), text_of(result));
   CHECK(has(result, "guest 1: online as #2"));
-  CHECK(has(result, "100 ms each way"));
+  CHECK(has(result, "6 frames (100 ms) each way"));
   CHECK(has(result, "goes back 150 ms at most"));
   CHECK(has(result, "past max_rewind_ms"));
 }
@@ -82,6 +82,11 @@ TEST_CASE("game_net keeps a guest out of a game that is full") {
   CHECK(has(result, "the game holds 2 players"));
   CHECK(has(result, "guest 1: online as #2"));
   CHECK(has(result, "guest 2: not in the game"));
+  // Through a lagging link the host's word on why still reaches the guest before the line closes.
+  const Json lagged = game.call({{"players", 2}, {"frames", kOneSecond}, {"latency_ms", 100}});
+  MESSAGE(text_of(lagged));
+  CHECK(has(lagged, "guest 2: not in the game: "));
+  CHECK_FALSE(has(lagged, "no answer"));
 }
 
 TEST_CASE("game_net with a dedicated server: the guests join its room, and print reads its game") {
