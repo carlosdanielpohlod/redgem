@@ -32,7 +32,7 @@ PNG_SIGNATURE = b"\x89PNG"
 def exchange(game, messages, *flags, env=None):
     result = subprocess.run([str(PROGRAM), "mcp", str(game), *flags],
                             input="".join(json.dumps(message) + "\n" for message in messages),
-                            text=True, capture_output=True, timeout=60, env=env)
+                            text=True, capture_output=True, timeout=90, env=env)
     if result.returncode:
         raise AssertionError(result.stderr)
     return [json.loads(line) for line in result.stdout.splitlines()], result.stderr
@@ -129,6 +129,23 @@ class McpStdioTest(unittest.TestCase):
         self.assertFalse(result["isError"], text)
         self.assertIn("profile of the last 30 frames", text)
         self.assertIn("scripts: ", text)
+
+    def test_record_stops_a_game_that_never_quits_and_says_it_hung(self):
+        if not shutil.which("ffmpeg") or not os.environ.get("DISPLAY"):
+            self.skipTest("recording needs ffmpeg and a display")
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder) / "game"
+            shutil.copytree(GAME, game)
+            settings = json.loads((game / "game.json").read_text())
+            settings["script_budget_ms"] = 60000  # (a loop then holds each frame for a minute)
+            (game / "game.json").write_text(json.dumps(settings))
+            script = next(path for path in sorted((game / "scripts").glob("*.rb"))
+                          if "def update" in path.read_text())
+            script.write_text(script.read_text().replace("def update", "def update(*)\n    loop {}\n  end\n  def old_update", 1))
+            replies, _ = exchange(game, [modern_call(1, "game_record", {"seconds": 0.5, "size": "320x180"})])
+            result = replies[0]["result"]
+            self.assertTrue(result["isError"], result)
+            self.assertIn("the game hung", result["content"][0]["text"])
 
     def test_bad_arguments_are_tool_errors_the_model_can_read(self):
         replies, _ = exchange(GAME, [modern_call(1, "game_run", {"frames": 601})])

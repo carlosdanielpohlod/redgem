@@ -1,5 +1,6 @@
 #include "project/mcp_record_tool.hpp"
 
+#include <chrono>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -73,16 +74,43 @@ bool recorded(const ProcessEnd& end, const fs::path& file) {
   return end.exited && end.code == 0 && fs::is_regular_file(file, fs_error);
 }
 
-Json outcome(const ProcessEnd& end, const fs::path& file, const fs::path& said) {
+std::string size_of(const fs::path& file) {
   std::error_code fs_error;
-  if (recorded(end, file))
-    return tool_result("recorded " + file.u8string() + " (" + std::to_string(fs::file_size(file, fs_error)) +
-                       " bytes)");
+  return std::to_string(fs::file_size(file, fs_error)) + " bytes";
+}
+
+// What a recording stopped past its limit says: the game hung, and what of the video is there.
+std::string hung_text(const fs::path& file, std::chrono::milliseconds limit) {
+  const std::string seconds = std::to_string(std::chrono::duration_cast<std::chrono::seconds>(limit).count());
+  std::string text = "the game hung: the recording did not end within " + seconds + " s, and was stopped";
+  std::error_code fs_error;
+  if (fs::is_regular_file(file, fs_error))
+    text += "; what it wrote is kept in " + file.u8string() + " (" + size_of(file) + ")";
+  return text + "\n";
+}
+
+Json outcome(const ProcessEnd& end, const fs::path& file, const fs::path& said, std::chrono::milliseconds limit) {
+  if (end.timed_out) return tool_result(hung_text(file, limit) + said_end(said), true);
+  if (recorded(end, file)) return tool_result("recorded " + file.u8string() + " (" + size_of(file) + ")");
   const std::string how = end.started ? "the recording failed" : "the recording could not start";
   return tool_result(how + " (it needs a display and ffmpeg on the PATH):\n" + said_end(said), true);
 }
 
+// How long a recording of `seconds` may take.
+std::chrono::milliseconds recording_limit(double seconds) {
+  return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::duration<double>(seconds)) +
+         kRecordingGrace;
+}
+
 }  // namespace
+
+Json run_recording(const std::vector<std::string>& words, const fs::path& file, std::chrono::milliseconds limit) {
+  std::error_code fs_error;
+  fs::create_directories(file.parent_path(), fs_error);
+  const ScratchFolder scratch;
+  const fs::path said = scratch.path() / kSaidFile;
+  return outcome(run_within(words, said, limit), file, said, limit);
+}
 
 Json game_record(const Options& options, const Json& args) {
   const fs::path file = video_file(options, args);
@@ -91,10 +119,7 @@ Json game_record(const Options& options, const Json& args) {
   if (fs::exists(file, fs_error) && !args.value("confirm", false))
     throw std::invalid_argument(file.filename().string() + " is there already: confirm=true replaces it");
   fs::remove(file, fs_error);  // (so that a recording that fails is not taken for the one before)
-  fs::create_directories(file.parent_path(), fs_error);
-  const ScratchFolder scratch;
-  const fs::path said = scratch.path() / kSaidFile;
-  return outcome(run_to_end(words, said), file, said);
+  return run_recording(words, file, recording_limit(args.value("seconds", kDefaultRecordingSeconds)));
 }
 
 }  // namespace redgem::tools::mcp

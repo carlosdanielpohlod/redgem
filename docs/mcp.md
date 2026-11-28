@@ -283,7 +283,9 @@ on the `PATH`. Each frame moves the game on by exactly `1/fps` seconds.
 | `audio` | `true` puts the game's sound in the video. |
 | `name` | The video's name: it goes into `<game>-recordings/<name>.mp4`, next to the game (`recording` unless given). One already there is replaced only with `confirm: true`. |
 
-The call waits for the video to be made, then says its path and size.
+The call waits for the video to be made, then says its path and size. A recording that has not
+ended 20 seconds after its own length is taken for a hung game: it is stopped, the call says so,
+and what it wrote of the video is kept.
 
 ## Live editor
 

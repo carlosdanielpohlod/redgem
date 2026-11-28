@@ -4,6 +4,7 @@
 
 #include <doctest/doctest.h>
 
+#include <chrono>
 #include <filesystem>
 #include <stdexcept>
 #include <string>
@@ -11,6 +12,7 @@
 #include "app/crash_report.hpp"
 #include "app/game_data_location.hpp"
 #include "core/files.hpp"
+#include "project/mcp_record_tool.hpp"
 #include "project/mcp_tools.hpp"
 #include "scene/scene_ids.hpp"
 #include "temp_dirs.hpp"
@@ -24,6 +26,9 @@ namespace {
 
 constexpr const char* kOlder = "crash-20261024-130509.log";
 constexpr const char* kNewer = "crash-20261025-090000.log";
+constexpr std::chrono::milliseconds kHungLimit{300};
+// Far less than the 60 s the program would take: it was stopped, not waited for.
+constexpr std::chrono::seconds kMostStopTime{10};
 constexpr const char* kReportText = "Game: Arena\nBuild: 0123abcd arena\nCause: SIGSEGV\n";
 
 // A game in a folder of its own, its players' folder elsewhere, with two crash reports.
@@ -101,6 +106,23 @@ TEST_CASE("game_record refuses a bad name or size, and an existing video without
   }
   CHECK(read_text_file(video, error) == std::string("an earlier video"));
 }
+
+#if !defined(_WIN32)
+TEST_CASE("a recording that never ends is stopped past its limit, says the game hung, and keeps what it wrote") {
+  const Game game;
+  const fs::path video = game.root / "arena-recordings" / "hung.mp4";
+  // (A program that writes part of its video, then never quits: as a game frozen in a frame.)
+  const std::string never_quits = "printf part > '" + video.string() + "'; exec sleep 60";
+  const auto started = std::chrono::steady_clock::now();
+  const Json result = mcp::run_recording({"sh", "-c", never_quits}, video, kHungLimit);
+  CHECK(std::chrono::steady_clock::now() - started < kMostStopTime);
+  CHECK(result["isError"] == true);
+  CHECK(has(result, "the game hung"));
+  CHECK(has(result, "kept in"));
+  std::string error;
+  CHECK(read_text_file(video, error) == std::string("part"));
+}
+#endif
 
 TEST_CASE("read-only keeps crash_reports and leaves game_record out") {
   mcp::Options options;
