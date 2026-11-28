@@ -9,6 +9,7 @@
 #include "project/asset_search.hpp"
 #include "project/asset_settings_command.hpp"
 #include "project/closest_words.hpp"
+#include "project/lod_bake_command.hpp"
 
 namespace redgem::tools {
 namespace {
@@ -23,7 +24,8 @@ constexpr std::size_t kGameWord = 0;
 constexpr std::size_t kFirstSearchWord = 1;
 
 ToolGrammar assets_grammar() {
-  return {{kKindOption, kTagOption, kLimitOption, kSettingsOption}, {command_line::kHelpOption}};
+  return {{kKindOption, kTagOption, kLimitOption, kSettingsOption, kBakeOption, kOutOption},
+          {command_line::kHelpOption}};
 }
 ToolGrammar templates_grammar() { return {{kLimitOption}, {command_line::kHelpOption}}; }
 
@@ -96,6 +98,8 @@ ToolResult search_game(const ToolLine& line) {
   const std::filesystem::path game_dir = line.words[kGameWord];
   if (!is_game_folder(game_dir)) return failed(tr("project.tools.not_a_game", {{"game_dir", game_dir.string()}}));
   if (const auto asset = line.value(kSettingsOption)) return asset_settings(game_dir, *asset, words_after_game(line));
+  if (const auto model = line.value(kBakeOption))
+    return bake_model(game_dir, *model, line.value(kOutOption), words_after_game(line));
   std::string problem;
   const auto query = asset_query(line, problem);
   if (!query) return usage_failure(problem, assets_usage());

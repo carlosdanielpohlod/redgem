@@ -137,3 +137,18 @@ wrote models/oak.glb.import.json
 writes the sidecar. A value out of range, an unknown field or a broken sidecar is refused, and the
 sidecar is left as it was. The command line does not import the model again in a scene: apply the
 settings in the editor for that.
+
+### Baking a model
+
+```console
+$ redgem assets games/my_game --bake models/oak.glb lod_levels=3
+oak: 12000, 6000, 3000, 1500 triangles
+wrote prefabs/oak.glb
+```
+
+`--bake <model>` makes the model the way the editor imports it, without the editor: its settings
+applied and its levels of detail made, the same levels an import makes. The result is a GLB of its
+own, `prefabs/<name>.glb` unless `--out <file>` names another `.glb` inside the game. Place it as a
+[prefab](prefabs.md), or import it. `field=value` words change the settings for this bake only;
+the sidecar is not written. A file that is no model, an `--out` outside the game and a bad field
+are refused, and nothing is written. Scripted pipelines can bake every model the same way.
