@@ -22,11 +22,21 @@ bool takes(const char* key, const PropertyValue& value) {
 
 // A look far from the defaults: low fog, a sky picture, quality and auto exposure asked for.
 PropertyMap foggy_evening() {
-  return {{env::kFogDensity, 0.05},      {env::kFogHeight, -3.0},     {env::kFogFalloff, 0.2},
-          {env::kFogSunScatter, 0.6},    {env::kHaze, 0.001},         {env::kFogColor, std::string("#c8d0d8")},
-          {env::kSkyImage, std::string("dusk.hdr")}, {env::kSkyRotation, 90.0}, {env::kMsaa, 4.0},
-          {env::kShadowCascades, 3.0},   {env::kShadowSoftness, 2.0}, {env::kAntialias, std::string("temporal")},
-          {env::kAutoExposure, true},    {env::kExposureMinEv, -2.0}, {env::kVignette, 0.5}};
+  return {{env::kFogDensity, 0.05},
+          {env::kFogHeight, -3.0},
+          {env::kFogFalloff, 0.2},
+          {env::kFogSunScatter, 0.6},
+          {env::kHaze, 0.001},
+          {env::kFogColor, std::string("#c8d0d8")},
+          {env::kSkyImage, std::string("dusk.hdr")},
+          {env::kSkyRotation, 90.0},
+          {env::kMsaa, 4.0},
+          {env::kShadowCascades, 3.0},
+          {env::kShadowSoftness, 2.0},
+          {env::kAntialias, std::string("temporal")},
+          {env::kAutoExposure, true},
+          {env::kExposureMinEv, -2.0},
+          {env::kVignette, 0.5}};
 }
 
 // Whether two property maps say the same, numbers within float rounding (angles go through radians).
@@ -47,7 +57,8 @@ void check_same(const PropertyMap& a, const PropertyMap& b) {
 TEST_CASE("every environment setting is one the environment is written back as, and no other") {
   const PropertyMap written = environment_props(default_environment());
   CHECK(written.size() == environment_settings().size());
-  for (const EnvironmentSetting& setting : environment_settings()) CHECK_MESSAGE(written.count(setting.key) == 1, setting.key);
+  for (const EnvironmentSetting& setting : environment_settings())
+    CHECK_MESSAGE(written.count(setting.key) == 1, setting.key);
   CHECK(environment_setting("fog_dencity") == nullptr);
 }
 

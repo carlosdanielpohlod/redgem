@@ -139,8 +139,8 @@ EnvironmentOutcome set_settings(SceneDocument& document, const Json& args) {
   };
   if (!document.edit_nodes(edit, error)) throw std::invalid_argument(error);
   const std::string made = had_one ? "" : " (made: the scene had no environment object)";
-  return {index, "set " + std::to_string(changes.size()) + " setting(s) on " +
-                     object_line(document.desc(), index) + made + "\n"};
+  return {index, "set " + std::to_string(changes.size()) + " setting(s) on " + object_line(document.desc(), index) +
+                     made + "\n"};
 }
 
 }  // namespace

@@ -61,7 +61,7 @@ Json set(const Json& settings) { return {{"action", "set"}, {"settings", setting
 
 // Low fog over a valley.
 Json valley_fog() {
-  return {{env::kFogDensity, 0.03}, {env::kFogHeight, 4}, {env::kFogFalloff, 0.25},
+  return {{env::kFogDensity, 0.03},   {env::kFogHeight, 4}, {env::kFogFalloff, 0.25},
           {env::kFogSunScatter, 0.5}, {env::kHaze, 0.0005}, {env::kFogColor, "#c8d0d8"}};
 }
 
@@ -115,8 +115,7 @@ TEST_CASE("environment set refuses a wrong setting and changes nothing") {
                        std::invalid_argument);
   CHECK_THROWS_WITH_AS(game.call(set({{"fog_dencity", 0.02}})), doctest::Contains("did you mean fog_density"),
                        std::invalid_argument);
-  CHECK_THROWS_WITH_AS(game.call(set({{env::kMsaa, 3.5}})), doctest::Contains("whole number"),
-                       std::invalid_argument);
+  CHECK_THROWS_WITH_AS(game.call(set({{env::kMsaa, 3.5}})), doctest::Contains("whole number"), std::invalid_argument);
   CHECK_THROWS_WITH_AS(game.call(set({{env::kFogColor, {1, 0, 0}}})), doctest::Contains("not [1,0,0]"),
                        std::invalid_argument);
   CHECK_THROWS_AS(game.call(set(Json::object())), std::invalid_argument);

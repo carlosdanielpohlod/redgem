@@ -25,7 +25,7 @@ struct EnvironmentSetting {
   SettingKind kind;
   double low;
   double high;
-  const char* about;            // what it does, in a few words
+  const char* about;             // what it does, in a few words
   const char* choice = nullptr;  // the only text a Text setting takes, if any
 };
 
