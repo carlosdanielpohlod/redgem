@@ -22,7 +22,7 @@ namespace {
 
 constexpr int kFastTick = 128;
 constexpr int kFastSends = 64;
-constexpr int kLongerRewindMs = 350;  // more than the 200 the host rewinds by default
+constexpr int kLongerRewindMs = 500;  // more than the 350 the host rewinds by default
 constexpr float kDropHeight = 20.0f;  // meters: high enough not to land within a second
 // What a body falls in one second, g t^2 / 2, give or take (a share of it) what a step's length
 // and the body's damping change of it.
@@ -200,7 +200,7 @@ TEST_CASE("Network.send_hz is what game.json says") {
   CHECK(ruby(*engine, "Network.send_hz") == std::to_string(kFastSends));
 }
 
-TEST_CASE("the host rewinds game.json's network max_rewind_ms at most, else 200") {
+TEST_CASE("the host rewinds game.json's network max_rewind_ms at most, else 350") {
   CHECK(manifest_of("{}").settings.max_rewind_ms == config::kDefaultMaxRewindMs);
   const std::string longer = "{\"network\": {\"max_rewind_ms\": " + std::to_string(kLongerRewindMs) + "}}";
   CHECK(manifest_of(longer).settings.max_rewind_ms == kLongerRewindMs);
@@ -215,5 +215,5 @@ TEST_CASE("the host rewinds game.json's network max_rewind_ms at most, else 200"
   const TempGame game(longer);
   const SceneDesc scene = scene_with({});
   auto engine = engine_for(game, scene);
-  CHECK(ruby(*engine, "Physics.max_rewind") == "0.35");
+  CHECK(ruby(*engine, "Physics.max_rewind") == "0.5");
 }

@@ -107,6 +107,7 @@ AgentPanel::AgentPanel(AgentPanelSetup setup)
   // (The conversation the game was left with comes back, so that closing the editor never loses it;
   // but only once the panel is shown or used: an agent is not started for a panel nobody looks at.)
   reopen_pending_ = can_reopen_last();
+  if (!setup_.voice.settings_file.empty()) voice_ = std::make_unique<voice::VoiceInput>(setup_.voice);
 }
 
 // The panel can be seen: not a docked tab behind another (a docked window is begun before its tab
@@ -226,6 +227,7 @@ bool AgentPanel::running() const { return connection_ != nullptr && connection_-
 bool AgentPanel::live() const { return connection_ != nullptr && connection_->client().state() != AgentState::Failed; }
 
 void AgentPanel::poll() {
+  poll_voice();
   if (!connection_) return;
   connection_->poll();
   if (queued_.empty()) return;
@@ -249,6 +251,7 @@ void AgentPanel::take_back_returned() {
   if (ImGui::GetActiveID() == ImGui::GetID(kPromptId)) ImGui::ClearActiveID();
   input_ = input_.empty() ? returned_ : returned_ + kLineEnd + input_;
   returned_.clear();
+  cursor_ = std::string::npos;
 }
 
 void AgentPanel::draw() {
@@ -260,6 +263,7 @@ void AgentPanel::draw() {
     draw_transcript();
     draw_composer();
     draw_settings();
+    draw_voice_offer();
   }
   ImGui::End();
 }
@@ -443,6 +447,7 @@ void AgentPanel::draw_composer() {
 }
 
 void AgentPanel::draw_attachments() {
+  if (draw_voice_status()) return;
   if (attached_.empty()) {
     ImGui::TextColored(palette::kWarning, "%s", hint_.c_str());
     return;
@@ -457,10 +462,14 @@ void AgentPanel::draw_attachments() {
 
 void AgentPanel::draw_input() {
   take_back_returned();
+  handle_voice_keys();
+  take_dictated();
   if (std::exchange(focus_input_, false)) ImGui::SetKeyboardFocusHere();
   const float height = input_height();
-  const ImGuiInputTextFlags flags = ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CtrlEnterForNewLine;
-  const bool entered = ImGui::InputTextMultiline(kPromptId, &input_, ImVec2(-1.0f, height), flags);
+  const ImGuiInputTextFlags flags = ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CtrlEnterForNewLine |
+                                    ImGuiInputTextFlags_CallbackAlways;
+  const bool entered =
+      ImGui::InputTextMultiline(kPromptId, &input_, ImVec2(-1.0f, height), flags, &AgentPanel::follow_cursor, this);
   if (shows_hint()) draw_hint(tr("editor.agent.input_hint"));
   if (!entered) return;
   send_input();
@@ -468,7 +477,9 @@ void AgentPanel::draw_input() {
 }
 
 void AgentPanel::send_input() {
-  if (send(input_)) input_.clear();
+  if (!send(input_)) return;
+  input_.clear();
+  cursor_ = std::string::npos;
 }
 
 // The box is empty and not being typed in: it shows what it is for.
@@ -476,6 +487,7 @@ bool AgentPanel::shows_hint() const { return input_.empty() && !ImGui::IsItemAct
 
 void AgentPanel::draw_actions() {
   if (icon_button(ICON_FA_PAPERCLIP, tr("editor.agent.attach"))) attach_selection();
+  draw_voice_button();
   ImGui::SameLine(ImGui::GetContentRegionAvail().x - ImGui::GetFrameHeight() * editor_config::kIconButtonWidth);
   if (running()) {
     if (icon_button(ICON_FA_CIRCLE_STOP, tr("editor.agent.stop"))) stop();

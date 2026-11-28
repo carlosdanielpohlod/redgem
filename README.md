@@ -100,6 +100,7 @@ RedGem stands on open source. Thank you to the people behind these projects.
 | [rlImGui](https://github.com/raylib-extras/rlImGui) | Dear ImGui on raylib | zlib |
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) 0.25 | Lighter levels of detail of imported meshes | MIT |
 | [ImGuizmo](https://github.com/CedricGuillemet/ImGuizmo) | Move, rotate and scale gizmos | MIT |
+| [whisper.cpp](https://github.com/ggml-org/whisper.cpp) 1.9.6, with ggml | Speech to text for the editor's voice input, offline | MIT |
 | [nlohmann/json](https://github.com/nlohmann/json) 3.12.0 | Reading and writing glTF JSON and settings; multiplayer messages (MessagePack) | MIT |
 | [Mbed TLS](https://www.trustedfirmware.org/projects/mbed-tls/) 3.6.7 | HTTPS for the games' web requests | Apache 2.0 |
 | [zlib](https://zlib.net) 1.3.2 | Decompressing gzip and deflate answers to web requests | zlib |
