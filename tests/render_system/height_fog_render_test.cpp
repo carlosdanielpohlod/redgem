@@ -28,7 +28,10 @@ constexpr double kSunScatter = 1.0;
 constexpr double kThickHaze = 0.03;
 constexpr float kSunStrength = 3.0f;
 constexpr Vec3 kSunFacingTheCamera{0.0f, 180.0f, 0.0f};  // degrees: it shines from behind the wall
-constexpr int kNoticeably = 20;                          // brighter by more than this, of 765 for white
+// High enough above low fog that the fog's thickness there is too small for a float, looking down
+// at the wall inside it.
+constexpr Vec3 kHighAbove{0.0f, 250.0f, 30.0f};
+constexpr int kNoticeably = 20;  // brighter by more than this, of 765 for white
 
 int luma(::Color c) { return c.r + c.g + c.b; }
 
@@ -44,7 +47,7 @@ NodeDesc environment_of(PropertyMap air) {
 
 // A wall glowing white `glow` times over in front of the camera, a sun behind it shining toward the
 // eye, and air between.
-SceneDesc wall_through(float glow, PropertyMap air) {
+SceneDesc wall_through(float glow, PropertyMap air, Vec3 camera = kCameraAt) {
   SceneDesc desc;
   desc.materials = {test::glowing_material(kWhite, glow)};
   desc.meshes = {test::cube_mesh(0)};
@@ -57,7 +60,7 @@ SceneDesc wall_through(float glow, PropertyMap air) {
   sun.light = LightDesc{};
   sun.light->intensity = kSunStrength;
   sun.local.rotation = quat_from_euler_degrees(kSunFacingTheCamera);
-  desc.nodes = {test::camera_at(kCameraAt), wall, sun, environment_of(std::move(air))};
+  desc.nodes = {test::camera_at(camera), wall, sun, environment_of(std::move(air))};
   return desc;
 }
 
@@ -104,4 +107,12 @@ TEST_CASE("haze takes blue out of the light before red") {
   const PropertyMap haze = {{"fog_density", kNone}, {"fog_color", std::string("#000000")}, {"haze", kThickHaze}};
   const ::Color seen = middle_of(stage, wall_through(kLit, haze), "haze_over_a_white_wall");
   CHECK(seen.r > seen.b + kNoticeably);
+}
+
+TEST_CASE("looking down from high above into low fog shows the fog, not a broken picture") {
+  RenderStage stage;
+  const PropertyMap low_fog = {
+      {"fog_density", kThickFog}, {"fog_color", std::string("#ffffff")}, {"fog_falloff", kLowFog}};
+  const ::Color seen = middle_of(stage, wall_through(kDark, low_fog, kHighAbove), "low_fog_from_high_above");
+  CHECK(luma(seen) > kNoticeably);  // the white fog over the black wall (a broken pixel is black)
 }

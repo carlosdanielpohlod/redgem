@@ -174,6 +174,8 @@ TEST_CASE("low fog, its sunlight and the haze are read from the environment obje
   CHECK(env.fog_sun_scatter == doctest::Approx(kScatter));
   CHECK(env.haze == doctest::Approx(kHaze));
 
+  props["haze"] = 1e40;  // too large for a float: the default
+  CHECK(environment_from_props(props).haze == doctest::Approx(0.0f));
   props["fog_falloff"] = -1.0;  // fog cannot thicken without end going up: none
   props["haze"] = -1.0;
   CHECK(environment_from_props(props).fog_falloff == doctest::Approx(0.0f));

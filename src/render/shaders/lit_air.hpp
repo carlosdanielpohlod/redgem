@@ -14,23 +14,28 @@ uniform float fogFalloff;     // per meter up, the fog thins by e this many time
 uniform float fogSunScatter;  // how much sunlight the fog throws on toward the eye (0: none)
 uniform float hazeDensity;    // per meter at height 0: the thin air of long distances (0: none)
 
-const float HAZE_FALLOFF = 1.0 / 1200.0;            // the haze thins by e every 1200 m up
-const vec3 HAZE_SPECTRUM = vec3(0.55, 0.75, 1.0);   // blue is scattered most, red least
-const float SUN_FORWARD = 0.75;                     // how much fog throws light on rather than around
-const float LEVEL_RAY = 0.001;                      // a ray this little thinner or thicker counts as level
-const float AIR_EXPONENT_LIMIT = 40.0;              // far below thick fog: as good as opaque already
+const float HAZE_FALLOFF = 1.0 / 1200.0;           // the haze thins by e every 1200 m up
+const vec3 HAZE_SPECTRUM = vec3(0.55, 0.75, 1.0);  // blue is scattered most, red least
+const float SUN_FORWARD = 0.75;                    // how much fog throws light on rather than around
+const float LEVEL_RAY = 0.001;                     // a ray this little thinner or thicker counts as level
+const float AIR_EXPONENT_LIMIT = 40.0;             // far below thick fog: as good as opaque already
 
-// How much of a layer of fog the ray from the eye to a point goes through (its optical depth): a
-// layer `density` thick at `base`, thinning by e every 1/falloff meters up.
-float layerDepth(float density, float falloff, float base, vec3 point) {
+// The share of a layer's thickness at its lower end that a ray rising `rise` (falloff times the
+// meters it climbs, never below 0) meets on average: 1 for a level ray, less the steeper it climbs.
+float averageThickness(float rise) {
+  return rise < LEVEL_RAY ? 1.0 - 0.5 * rise : (1.0 - exp(-rise)) / rise;
+}
+
+// How much of a layer of fog the ray between two points goes through (its optical depth): a layer
+// `density` thick at `base`, thinning by e every 1/falloff meters up. Taken from the ray's lower end,
+// so that nothing overflows however high or low the ends are.
+float layerDepth(float density, float falloff, float base, vec3 from, vec3 to) {
   if (density <= 0.0) return 0.0;
-  vec3 ray = point - viewPos;
-  float distance = length(ray);
+  float distance = length(to - from);
   if (falloff <= 0.0) return density * distance;
-  float atEye = density * exp(min(-falloff * (viewPos.y - base), AIR_EXPONENT_LIMIT));
-  float thinning = min(falloff * ray.y, AIR_EXPONENT_LIMIT);
-  float along = abs(thinning) < LEVEL_RAY ? 1.0 - 0.5 * thinning : (1.0 - exp(-thinning)) / thinning;
-  return atEye * distance * along;
+  float low = min(from.y, to.y);
+  float atLow = density * exp(min(-falloff * (low - base), AIR_EXPONENT_LIMIT));
+  return atLow * distance * averageThickness(falloff * abs(to.y - from.y));
 }
 
 // The share of sunlight fog throws toward the eye looking along `ray` (Henyey-Greenstein): most of
@@ -41,18 +46,24 @@ float sunPhase(vec3 ray) {
   return (1.0 - g2) / (4.0 * PI * pow(1.0 + g2 - 2.0 * SUN_FORWARD * toward, 1.5));
 }
 
-// What the air between the eye and a point lets through of it, and the light it has of its own.
+// What the air between two points lets through of the far one's light, and the light it has of its
+// own, seen from the near one.
 struct Air {
   vec3 through;
   vec3 glow;
 };
 
-Air airTo(vec3 point) {
-  float fog = layerDepth(fogDensity, fogFalloff, fogHeight, point);
-  vec3 haze = HAZE_SPECTRUM * layerDepth(hazeDensity, HAZE_FALLOFF, 0.0, point);
-  vec3 sunlit = sunColor * fogSunScatter * sunPhase(point - viewPos);
-  return Air(exp(-(vec3(fog) + haze)), fogColor + sunlit);
+Air airBetween(vec3 from, vec3 to) {
+  float fog = layerDepth(fogDensity, fogFalloff, fogHeight, from, to);
+  vec3 haze = HAZE_SPECTRUM * layerDepth(hazeDensity, HAZE_FALLOFF, 0.0, from, to);
+  vec3 depth = vec3(fog) + haze;
+  // Only the fog is lit by the sun toward the eye: its share of the air, color by color.
+  vec3 fogShare = fog / max(depth, vec3(EPSILON));
+  vec3 sunlit = sunColor * fogSunScatter * sunPhase(to - from) * fogShare;
+  return Air(exp(-depth), fogColor + sunlit);
 }
+
+Air airTo(vec3 point) { return airBetween(viewPos, point); }
 
 // A surface's color as the eye sees it through the air.
 vec3 throughAir(vec3 color, vec3 point) {

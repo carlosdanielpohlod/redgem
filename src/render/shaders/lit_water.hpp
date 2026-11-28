@@ -71,11 +71,17 @@ const float WATER_REFLECTION_BIAS = 0.02;
 const float WATER_FOG_REJECT = 0.01;  // recovering radiance from an opaque fog sample amplifies quantization
 const float WATER_FOG_ACCEPT = 0.1;
 
-vec4 waterReflectedFog(vec3 sampleColor, vec3 point, float distance) {
-  float cameraAir = exp(-fogDensity * length(point));
-  vec3 radiance = fogColor + (sampleColor - fogColor) / max(cameraAir, WATER_FOG_REJECT);
-  vec3 reflected = mix(fogColor, max(radiance, vec3(0.0)), exp(-fogDensity * distance));
-  return vec4(reflected, smoothstep(WATER_FOG_REJECT, WATER_FOG_ACCEPT, cameraAir));
+// A reflected sample of the frame (`point` in view space), as the water reflects it: the air the
+// camera saw it through taken off, and the air between the water and it put on.
+vec4 waterReflectedFog(vec3 sampleColor, vec3 point) {
+  vec3 world = viewPos + transpose(mat3(matView)) * point;
+  Air seen = airTo(world);
+  vec3 cameraAir = max(seen.through, vec3(WATER_FOG_REJECT));
+  vec3 radiance = max(seen.glow + (sampleColor - seen.glow) / cameraAir, vec3(0.0));
+  Air reflected = airBetween(fragPosition, world);
+  vec3 color = radiance * reflected.through + reflected.glow * (1.0 - reflected.through);
+  float least = min(seen.through.r, min(seen.through.g, seen.through.b));
+  return vec4(color, smoothstep(WATER_FOG_REJECT, WATER_FOG_ACCEPT, least));
 }
 
 bool waterInsideScreen(vec2 uv) {
@@ -314,7 +320,7 @@ vec4 waterReflectionHit(vec3 origin, vec3 ray, float before, float distance) {
   if (waterReflectionGapOutside(gap)) return vec4(0.0);
   vec2 edge = min(uv, 1.0 - uv);
   float confidence = smoothstep(0.0, WATER_REFLECTION_EDGE, min(edge.x, edge.y));
-  vec4 reflected = waterReflectedFog(texture(waterBackground, uv).rgb, origin + ray * after, after);
+  vec4 reflected = waterReflectedFog(texture(waterBackground, uv).rgb, origin + ray * after);
   return vec4(reflected.rgb, confidence * reflected.a);
 }
 vec4 waterScreenReflection(vec3 n, vec3 v) {

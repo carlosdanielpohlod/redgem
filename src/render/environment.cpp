@@ -61,8 +61,12 @@ void read_color(const PropertyMap& props, const char* key, Vec3& out) {
   }
 }
 
+// A number of 0 or more; one too large for a float (or not a number) leaves the default.
 void read_number(const PropertyMap& props, const char* key, float& out) {
-  if (const auto value = get_number(props, key)) out = std::max(static_cast<float>(*value), 0.0f);
+  const auto value = get_number(props, key);
+  if (!value) return;
+  const auto number = static_cast<float>(*value);
+  if (std::isfinite(number)) out = std::max(number, 0.0f);
 }
 
 // A 0..1 strength: anything above full counts as full.
