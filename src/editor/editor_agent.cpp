@@ -1,6 +1,8 @@
-// Part of EditorApp: the Agent panel, given what the editor hands an agent.
+// Part of EditorApp: the panels that work beside the scene. The Agent panel, given what the editor
+// hands an agent, the Story panel's runs and the Changes panel.
 
 #include "editor/editor_app.hpp"
+#include "editor/story_preview.hpp"
 
 namespace redgem {
 
@@ -17,6 +19,21 @@ void EditorApp::make_agent_panel(const AgentHooks& hooks) {
   }
   setup.selection_text = [this, describe = hooks.describe_object] { return selection_text(describe); };
   agent_panel_ = std::make_unique<ui::AgentPanel>(std::move(setup));
+}
+
+void EditorApp::make_panels(const AgentHooks& hooks) {
+  story_ = std::make_unique<StoryPreview>(session_->game_dir());
+  make_agent_panel(hooks);
+  make_changes_panel();
+}
+
+void EditorApp::make_changes_panel() {
+  ui::ChangesPanelSetup setup;
+  setup.game = session_->game_dir();
+  setup.save_open_work = [this] {
+    if (session_->document().dirty()) save();
+  };
+  changes_panel_ = std::make_unique<ui::ChangesPanel>(std::move(setup));
 }
 
 std::vector<std::string> EditorApp::selection_text(

@@ -269,6 +269,17 @@ the same pull request.
 
 ## Editor
 
+- The Changes panel (version control) never merges a model, scene, picture or sound that you and
+  someone else both changed: one of the two copies is kept whole (Keep mine or Keep theirs).
+  It publishes to GitHub only, and has no branches or experiments yet. Its sign-in uses GitHub's
+  device flow only once the engine has a registered OAuth app; until then it signs in with the
+  GitHub CLI's login (`gh auth login`). A push or a pull cannot be stopped from the panel while it
+  runs, only the wait for the sign-in can (a stalled one gives up after a minute). On Linux without Git's
+  libsecret helper (and no helper of the user's own), the sign-in is kept in memory for 8 hours
+  only, and the user signs in again after that. A game
+  folder inside another Git repository gets a repository of its own. The panel and the
+  `vcs_commit` MCP tool do not wait for each other: git refuses one of the two when both run at
+  once.
 - Undo keeps at most 200 steps and 256 MB, and lets go of the vertices, pictures and file data of
   what no step can bring back. What an imported model put on the graphics card, its skeletons and
   animations, and a few hundred bytes of description per object still stay until the editor is
