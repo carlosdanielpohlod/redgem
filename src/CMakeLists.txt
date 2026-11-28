@@ -940,6 +940,8 @@ if(NOT ANDROID)
     project/project_json_files.cpp
     project/mcp_project_tools.cpp
     project/mcp_build_tool.cpp
+    project/mcp_crash_tool.cpp
+    project/mcp_record_tool.cpp
     project/mcp_import_settings_tool.cpp
     project/mcp_terrain_tool.cpp
     project/scene_command.cpp
