@@ -74,6 +74,9 @@ class LagHistory {
   void forget_older_than(double now);
   // Where `root`'s poses were when it was shown at `time`: between the two frames around it.
   Poses poses_at(ObjectHandle root, double time) const;
+  static const Sample* sample_in(const Moment& moment, ObjectHandle root);
+  // `later`'s poses, as far from `earlier`'s (when there are any) as `time` is between them.
+  static Poses poses_between(const Sample* earlier, const Sample& later, double time);
   std::vector<Placement> planned(const Scene& scene, double time) const;
   void keep_motions(const PhysicsWorld& physics);
   void give_back_motions(const Scene& scene, PhysicsWorld& physics) const;

@@ -99,19 +99,25 @@ void LagHistory::clear() {
 
 double LagHistory::clamped(double asked, double now) const { return std::clamp(asked, now - longest_, now); }
 
+const LagHistory::Sample* LagHistory::sample_in(const Moment& moment, ObjectHandle root) {
+  const auto it = std::find_if(moment.samples.begin(), moment.samples.end(),
+                               [root](const Sample& sample) { return sample.root == root; });
+  return it != moment.samples.end() ? &*it : nullptr;
+}
+
+LagHistory::Poses LagHistory::poses_between(const Sample* earlier, const Sample& later, double time) {
+  if (earlier == nullptr || later.shown_at <= earlier->shown_at) return later.poses;
+  const double share = (time - earlier->shown_at) / (later.shown_at - earlier->shown_at);
+  return blended(earlier->poses, later.poses, static_cast<float>(share));
+}
+
 LagHistory::Poses LagHistory::poses_at(ObjectHandle root, double time) const {
   const Sample* earlier = nullptr;
   for (const Moment& moment : moments_) {
-    const auto it = std::find_if(moment.samples.begin(), moment.samples.end(),
-                                 [root](const Sample& sample) { return sample.root == root; });
-    if (it == moment.samples.end()) continue;
-    if (it->shown_at < time) {
-      earlier = &*it;
-      continue;
-    }
-    if (earlier == nullptr || it->shown_at <= earlier->shown_at) return it->poses;
-    const double share = (time - earlier->shown_at) / (it->shown_at - earlier->shown_at);
-    return blended(earlier->poses, it->poses, static_cast<float>(share));
+    const Sample* sample = sample_in(moment, root);
+    if (sample == nullptr) continue;
+    if (sample->shown_at >= time) return poses_between(earlier, *sample, time);
+    earlier = sample;
   }
   return earlier != nullptr ? earlier->poses : Poses{};
 }

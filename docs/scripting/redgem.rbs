@@ -2011,9 +2011,9 @@ module Network
   # seconds on this machine's network clock: on the host, the clock lag compensation goes by
   %a{redgem:experimental}
   def self.time: () -> Float
-  # the host time this machine shows the others' objects at; every message a guest sends carries it (on the host and offline: Network.time)
+  # the host time this machine shows the others' objects at; every message a guest sends carries it (on the host and offline: Network.time; on a guest, nil until it shows an object the host passed on)
   %a{redgem:experimental}
-  def self.view_time: () -> Float
+  def self.view_time: () -> (Float | nil)
   # whether this machine hosts
   %a{redgem:stable}
   def self.host?: () -> bool
