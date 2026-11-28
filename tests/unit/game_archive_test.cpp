@@ -461,3 +461,45 @@ TEST_CASE("a damaged obfuscated archive is refused: its table, a file's data, or
   REQUIRE_MESSAGE(opened.has_value(), error);
   CHECK_FALSE(opened->read(*opened->find("scripts/player.rb"), kMaxArchiveEntryBytes, error).has_value());
 }
+
+// The bytes a file takes in an archive, as they are on the disk.
+Bytes stored_bytes(const Bytes& archive_bytes, const ArchiveEntry& entry) {
+  const auto from = archive_bytes.begin() + static_cast<std::ptrdiff_t>(entry.offset);
+  return Bytes(from, from + static_cast<std::ptrdiff_t>(entry.stored_size));
+}
+
+TEST_CASE("a file that did not change keeps its bytes in the next build, wherever it lands") {
+  const Scratch scratch;
+  std::string error;
+  const Bytes before = archive_bytes(scratch, sample_inputs(), ArchiveCompression::Deflate, kBuildKey);
+  std::vector<ArchiveInput> changed = sample_inputs();
+  Bytes bigger_scene = noise();
+  bigger_scene.insert(bigger_scene.end(), kFewBytes, kFlipped);  // (the files after it move)
+  changed[0] = archive_input_from_bytes("scene.glb", bigger_scene);
+  const Bytes after = archive_bytes(scratch, changed, ArchiveCompression::Deflate, kBuildKey);
+  const auto old_archive = GameArchive::from_bytes(before, error);
+  const auto new_archive = GameArchive::from_bytes(after, error);
+  REQUIRE_MESSAGE(new_archive.has_value(), error);
+  REQUIRE(old_archive.has_value());
+  for (const char* name : {"scripts/player.rb", "locales/en.json"}) {
+    CAPTURE(name);
+    const ArchiveEntry& old_entry = *old_archive->find(name);
+    const ArchiveEntry& new_entry = *new_archive->find(name);
+    CHECK(new_entry.offset == old_entry.offset + kFewBytes);
+    CHECK(stored_bytes(after, new_entry) == stored_bytes(before, old_entry));
+  }
+  CHECK(read_entry(*new_archive, "scene.glb") == bigger_scene);
+}
+
+TEST_CASE("two files with the same bytes are masked differently") {
+  const Scratch scratch;
+  std::string error;
+  const Bytes text = bytes_of(repeated_script());
+  const Bytes bytes =
+      archive_bytes(scratch, {archive_input_from_bytes("a.rb", text), archive_input_from_bytes("b.rb", text)},
+                    ArchiveCompression::None, kBuildKey);
+  const auto archive = GameArchive::from_bytes(bytes, error);
+  REQUIRE_MESSAGE(archive.has_value(), error);
+  CHECK(stored_bytes(bytes, *archive->find("a.rb")) != stored_bytes(bytes, *archive->find("b.rb")));
+  CHECK(read_entry(*archive, "b.rb") == text);
+}

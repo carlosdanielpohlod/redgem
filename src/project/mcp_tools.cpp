@@ -15,11 +15,14 @@
 #include "core/config.hpp"
 #include "project/mcp_game_tools.hpp"
 #include "project/mcp_build_tool.hpp"
+#include "project/mcp_crash_tool.hpp"
+#include "project/mcp_record_tool.hpp"
 #include "project/check_command.hpp"
 #include "project/run_plan.hpp"
 #include "project/mcp_import_settings_tool.hpp"
 #include "project/mcp_project_tools.hpp"
 #include "project/mcp_terrain_tool.hpp"
+#include "project/mcp_vcs_tools.hpp"
 #include "project/scene_command.hpp"
 #include "project/prefab_edits.hpp"
 #include "project/scene_edits.hpp"
@@ -238,8 +241,13 @@ constexpr Native kNativeTools[] = {
     {"scene_prefab", prefab_files},
     {"project", project_tool},
     {"build", build_tool},
+    {"crash_reports", crash_reports_tool},
+    {"game_record", game_record},
     {"terrain", terrain_tool},
     {"import_settings", import_settings_tool},
+    {"vcs_status", vcs_status_tool},
+    {"vcs_history", vcs_history_tool},
+    {"vcs_commit", vcs_commit_tool},
 };
 
 Json native_result(const Options& options, const std::string& name, const Json& args) {

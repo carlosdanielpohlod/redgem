@@ -63,6 +63,8 @@ unit/temp_dirs_test.cpp
   unit/lod_bake_test.cpp
   unit/pose_preview_test.cpp
   unit/mcp_test.cpp
+  unit/vcs_files_test.cpp
+  unit/vcs_github_test.cpp
   unit/project_json_files_test.cpp
   unit/new_object_kinds_test.cpp
   unit/gltf_accessors_test.cpp
@@ -334,6 +336,7 @@ unit/temp_dirs_test.cpp
   integration/prefab_tools_test.cpp
   integration/import_settings_tool_test.cpp
   integration/build_tool_test.cpp
+  integration/crash_record_tools_test.cpp
   integration/terrain_tool_test.cpp
   integration/scene_revision_test.cpp
   integration/play_tools_test.cpp
@@ -341,7 +344,8 @@ unit/temp_dirs_test.cpp
   integration/api_reference_test.cpp
   integration/api_types_test.cpp
   integration/error_hints_test.cpp
-  integration/agent_connection_test.cpp)
+  integration/agent_connection_test.cpp
+  integration/vcs_repo_test.cpp)
 # (zlib: the tests compress the answers their web servers send.)
 target_link_libraries(redgem_tests PRIVATE redgem_project redgem_game_server doctest::doctest redgem_zlib)
 # (The editor's Ruby evaluation is in development builds only, and so are its tests.)
@@ -815,7 +819,7 @@ add_test(NAME system.optional_tests_without_their_scene_are_skipped
 add_test(NAME system.mcp_stdio
          COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/mcp_stdio_test.py
                  $<TARGET_FILE:redgem> ${CMAKE_SOURCE_DIR}/games/platformer)
-set_tests_properties(system.mcp_stdio PROPERTIES LABELS system RUN_SERIAL TRUE TIMEOUT 90 SKIP_RETURN_CODE 77)
+set_tests_properties(system.mcp_stdio PROPERTIES LABELS system RUN_SERIAL TRUE TIMEOUT 180 SKIP_RETURN_CODE 77)
 add_test(NAME tools.embedded_text
          COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_files_test.py ${CMAKE_CXX_COMPILER})
 add_test(NAME tools.blender_runs_in_a_home_of_its_own

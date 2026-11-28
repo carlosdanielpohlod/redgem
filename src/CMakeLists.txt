@@ -841,6 +841,14 @@ if(NOT ANDROID)
     editor/ui/dpi.cpp
     editor/ui/embedded_fonts.cpp
     editor/agent/program_search.cpp
+    editor/vcs/git_status.cpp
+    editor/vcs/repo_files.cpp
+    editor/vcs/git_runner.cpp
+    editor/vcs/repo_actions.cpp
+    editor/vcs/github.cpp
+    editor/vcs/publish.cpp
+    editor/vcs/vcs_job.cpp
+    editor/ui/changes_panel.cpp
     editor/agent/child_process_posix.cpp
     editor/agent/child_process_windows.cpp
     editor/agent/json_rpc.cpp
@@ -883,6 +891,7 @@ if(NOT ANDROID)
     project/build_record.cpp
     project/build_steps.cpp
     project/game_build.cpp
+    project/archive_key.cpp
     project/game_build_targets.cpp
     project/game_build_files.cpp
     project/game_build_shipping.cpp
@@ -942,6 +951,8 @@ if(NOT ANDROID)
     project/project_json_files.cpp
     project/mcp_project_tools.cpp
     project/mcp_build_tool.cpp
+    project/mcp_crash_tool.cpp
+    project/mcp_record_tool.cpp
     project/mcp_import_settings_tool.cpp
     project/mcp_terrain_tool.cpp
     project/scene_command.cpp
@@ -955,6 +966,7 @@ if(NOT ANDROID)
     project/run_session.cpp
     project/runtime_query.cpp
     project/mcp_game_tools.cpp
+    project/mcp_vcs_tools.cpp
     project/shot_command.cpp
     project/game_checks.cpp
   project/dialogue_checks.cpp
