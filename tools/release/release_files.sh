@@ -11,8 +11,9 @@ PACKAGE_NAME="redgem"
 # The downloads a release carries. The README's links (releases/latest/download/<name>) depend on
 # these names: a release gets all five or none (check_downloads.sh).
 LINUX_DOWNLOAD="${PACKAGE_NAME}-linux-x86_64.tar.gz"
-# The same programs, players and demos as the Linux tarball, in one file that runs as it is.
-APPIMAGE_DOWNLOAD="${PACKAGE_NAME}-linux-x86_64.AppImage"
+# The same programs, players and demos as the Linux tarball, in one file that runs as it is. (Named
+# as the AppImage catalog asks: the application's name, no "linux".)
+APPIMAGE_DOWNLOAD="RedGem-x86_64.AppImage"
 WINDOWS_DOWNLOAD="${PACKAGE_NAME}-windows-x86_64.zip"
 MAC_ARM_DOWNLOAD="${PACKAGE_NAME}-macos-arm64.zip"
 MAC_INTEL_DOWNLOAD="${PACKAGE_NAME}-macos-x86_64.zip"
@@ -58,8 +59,15 @@ LINUX_PLAYER_SYMBOLS="linux/redgem-player"
 WINDOWS_PLAYER_SYMBOLS="windows/redgem-player.exe"
 ANDROID_ABIS=(arm64-v8a x86_64)
 ANDROID_PLAYER="libredgem.so"
-# Everything a release carries: the downloads and the symbols.
-RELEASE_ASSETS=("${DOWNLOADS[@]}" "${SYMBOL_DOWNLOADS[@]}")
+# What the AppImage says it is updated from (AppImageUpdate reads it): the .zsync of the latest
+# release of this repository. appimagetool embeds it and writes that .zsync, which goes up beside
+# the AppImage.
+GITHUB_OWNER="carlosdanielpohlod"
+GITHUB_REPOSITORY="redgem"
+APPIMAGE_UPDATE_INFO="gh-releases-zsync|${GITHUB_OWNER}|${GITHUB_REPOSITORY}|latest|RedGem-*x86_64.AppImage.zsync"
+APPIMAGE_UPDATE_FILE="${APPIMAGE_DOWNLOAD}.zsync"
+# Everything a release carries: the downloads, the AppImage's .zsync and the symbols.
+RELEASE_ASSETS=("${DOWNLOADS[@]}" "${APPIMAGE_UPDATE_FILE}" "${SYMBOL_DOWNLOADS[@]}")
 
 # The engine's version, as CMakeLists.txt says it.
 engine_version() {

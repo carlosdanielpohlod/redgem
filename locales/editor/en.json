@@ -1,5 +1,5 @@
 {
-  "editor.agent.adapter_missing": "'{command}' is not installed, and npx (Node.js) was not found to run it. Install Node.js, then run: npm i -g {package}",
+  "editor.agent.adapter_missing": "'{command}' is not installed, and npx was not found to run it. The Agent panel needs Node.js 18 or newer, with npm and npx: get it from https://nodejs.org (on Ubuntu or Debian: sudo apt install nodejs npm). If Node.js is installed where the editor does not look, give the command's full path in the agent's settings (the gear).",
   "editor.agent.add_agent": "Add an agent",
   "editor.agent.agent_gone": "The agent '{agent}' that conversation was had with is no longer in the list of agents.",
   "editor.agent.ago_days": "{count} days ago",

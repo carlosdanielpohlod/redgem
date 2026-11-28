@@ -7,7 +7,7 @@
 # display; this one does: a graphics card, or a software one (Mesa's llvmpipe under Xvfb on Linux,
 # Mesa's opengl32.dll beside the programs on Windows, which --gl puts there).
 #   tools/release/smoke.sh dist/release/redgem-linux-x86_64.tar.gz          # Linux, with a display
-#   tools/release/smoke.sh dist/release/redgem-linux-x86_64.AppImage
+#   tools/release/smoke.sh dist/release/RedGem-x86_64.AppImage
 #   xvfb-run -a tools/release/smoke.sh dist/release/redgem-linux-x86_64.tar.gz # with no display
 #   tools/release/smoke.sh --gl <folder of opengl32.dll> dist/release/redgem-windows-x86_64.zip
 # What the programs save goes to a folder of the run's own (XDG_DATA_HOME, XDG_CONFIG_HOME), which

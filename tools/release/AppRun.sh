@@ -1,9 +1,9 @@
 #!/bin/sh
 # What the AppImage runs (packed as AppRun, at the top of its files): the editor, with the
 # arguments it was given. Named first, one of the other programs runs instead:
-#   redgem-linux-x86_64.AppImage                          the project hub
-#   redgem-linux-x86_64.AppImage check my_game            any of the editor's commands
-#   redgem-linux-x86_64.AppImage redgem-server --help     the game server (or redgem-relay,
+#   RedGem-x86_64.AppImage                          the project hub
+#   RedGem-x86_64.AppImage check my_game            any of the editor's commands
+#   RedGem-x86_64.AppImage redgem-server --help     the game server (or redgem-relay,
 #                                                         redgem-player, redgem-test)
 # The programs sit in bin/ as in the tarball, so a build finds the players beside the editor.
 set -eu

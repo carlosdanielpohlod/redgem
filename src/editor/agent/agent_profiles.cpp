@@ -1,5 +1,6 @@
 #include "editor/agent/agent_profiles.hpp"
 
+#include <algorithm>
 #include <sstream>
 #include <system_error>
 
@@ -7,6 +8,7 @@
 #include "core/files.hpp"
 #include "core/platform.hpp"
 #include "core/translations.hpp"
+#include "editor/agent/program_search.hpp"
 
 namespace redgem::agent {
 namespace {
@@ -20,6 +22,7 @@ constexpr char kCarriageReturn = '\r';
 constexpr char kEquals = '=';
 constexpr const char* kClaudeName = "Claude Code";  // the presets, as the picker names them
 constexpr const char* kCodexName = "Codex";
+constexpr const char* kPathVariable = "PATH";
 
 using Json = nlohmann::json;
 
@@ -102,7 +105,28 @@ ProgramCall through_npx(const AgentProfile& agent) {
 std::string install_hint(const AgentProfile& agent) {
   if (names_a_file(agent.command)) return tr("editor.agent.file_missing", {{"command", agent.command}});
   if (agent.package.empty()) return tr("editor.agent.command_missing", {{"command", agent.command}});
-  return tr("editor.agent.adapter_missing", {{"command", agent.command}, {"package", agent.package}});
+  return tr("editor.agent.adapter_missing", {{"command", agent.command}});
+}
+
+bool sets_variable(const std::vector<EnvironmentVariable>& environment, const char* name) {
+  return std::any_of(environment.begin(), environment.end(),
+                     [name](const EnvironmentVariable& variable) { return variable.name == name; });
+}
+
+// A program found by its whole path in a folder the editor's PATH does not list.
+bool found_off_path(const std::filesystem::path& found, const std::string& editor_path) {
+  return found.has_parent_path() && !on_search_path(found.parent_path(), editor_path);
+}
+
+// The call to the program `found`, by its whole path and with its folder first on the agent's PATH
+// when the editor's PATH does not list that folder (a PATH the agent's settings give is kept).
+ProgramCall placed(ProgramCall call, const std::filesystem::path& found, const std::string& editor_path) {
+  if (!found_off_path(found, editor_path)) return call;
+  call.program = found.string();
+  if (!sets_variable(call.environment, kPathVariable)) {
+    call.environment.push_back({kPathVariable, search_path_with(found.parent_path(), editor_path)});
+  }
+  return call;
 }
 
 // An '=' with a name before it.
@@ -142,11 +166,17 @@ std::string login_hint(const AgentProfile& agent) {
   return "";
 }
 
-std::optional<ProgramCall> launch_call(const AgentProfile& agent, const ProgramFinder& find, std::string& error) {
-  if (!find(agent.command).empty()) return ProgramCall{agent.command, agent.arguments, agent.environment};
-  if (runs_through_npx(agent, find)) return through_npx(agent);
+std::optional<ProgramCall> launch_call(const AgentProfile& agent, const ProgramFinder& find,
+                                       const std::string& editor_path, std::string& error) {
+  const std::filesystem::path command = find(agent.command);
+  if (!command.empty()) return placed({agent.command, agent.arguments, agent.environment}, command, editor_path);
+  if (runs_through_npx(agent, find)) return placed(through_npx(agent), find(kPackageRunner), editor_path);
   error = install_hint(agent);
   return std::nullopt;
+}
+
+std::optional<ProgramCall> launch_call(const AgentProfile& agent, const ProgramFinder& find, std::string& error) {
+  return launch_call(agent, find, platform::environment(kPathVariable), error);
 }
 
 std::string lines_text(const std::vector<std::string>& lines) {
