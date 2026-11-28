@@ -15,12 +15,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
-## [0.7.0] - 2026-11-22
-
 ### Migrating
 
-Games made with 0.6.1 need no change: their scenes, saves and scripts keep working, and the
-network protocol is the same.
+- The network protocol is version 4: machines of 0.7.0 or older cannot join a game of this
+  release, nor it theirs. Games need no change.
+- The AppImage is now `RedGem-x86_64.AppImage` (it was `redgem-linux-x86_64.AppImage`), as the
+  AppImage catalog asks. Update links and scripts that download it by name. The other downloads keep
+  their names. Games need no change.
 
 ### Added
 
@@ -30,8 +31,47 @@ network protocol is the same.
   `Physics.rewind(view_time) { Physics.raycast(...) }` puts every `NetworkSync` object and the
   bodies under it (hit boxes posed on their bones too) where the shooter saw them, runs the
   block, and puts them back. It never goes past now, nor further back than `game.json`'s
-  `"network": {"max_rewind_ms": 200}` (up to 1000; `Physics.max_rewind`). The network protocol is
-  now version 3: a machine on an older release cannot join one on this release.
+  `"network": {"max_rewind_ms": 200}` (up to 1000; `Physics.max_rewind`).
+- **Rooms of up to 64 machines.** A game sets how many machines a room holds with
+  `"network": {"max_players": 32}` in `game.json` (2 to 63, 16 by default). A hosted game, a
+  relay room and a dedicated server's rooms all take it. A machine sends what it has to say once a
+  frame, in one write, instead of one write per message. Experimental.
+- The AppImage updates itself with AppImageUpdate. It carries update information for this
+  repository's latest release, and each release has its `RedGem-x86_64.AppImage.zsync` beside it.
+  The release checks refuse an AppImage without that information, and a `.zsync` made of another
+  AppImage.
+
+### Changed
+
+- A dedicated server's `--max-players` is the game's `network.max_players` (16) unless given, and
+  may be up to 63 (it was 8, up to 15).
+- The README starts with a heading that names the engine, and its Quick start says what the Agent
+  panel needs (Node.js 18 or newer, with npm and npx).
+
+### Fixed
+
+- The Agent panel now finds Node.js (and `npx`) for an editor started from a desktop launcher or an
+  AppImage. On Linux and macOS, a program not on the editor's PATH is also looked for on the login
+  shell's PATH, and in the folders of nvm, asdf, Volta, fnm, npm and Homebrew. The agent then runs
+  with that folder on its PATH. When Node.js is missing, the panel says that it is needed, how to
+  install it on Ubuntu or Debian, and that a full command path can be set in the agent's settings.
+  The docs list the steps the panel needs.
+
+## [0.7.0] - 2026-11-22
+
+### Migrating
+
+Games made with 0.6.1 need no change: their scenes, saves and scripts keep working, and the
+network protocol is the same.
+
+### Added
+
+- **Agents change import settings.** MCP's new `import_settings` tool lists and sets an asset's
+  import settings, as `redgem assets --settings` does. With an editor connected, `apply` imports a
+  model again wherever the open scene holds it, one undo step an object.
+- **Agents paint terrains.** MCP's new `terrain` tool reads and writes a terrain's layers file
+  (terrains/<name>.json: its ground layers and the rules that paint them), refusing one the game
+  could not read, and paints an object's layers by those rules as `redgem scene paint` does.
 - **Agents change prefab placements.** MCP's new `scene_prefab` tool lists a placement's
   overrides and overrides fields of its inherited parts, reverts them, applies them to the prefab
   file or unpacks the placement, as `redgem scene override` and the Inspector do. In a live editor
@@ -178,6 +218,11 @@ network protocol is the same.
   in step with the fixed-step frames: exactly 48000/fps samples a frame, with the fraction carried
   over, so the sound never drifts. Positional sounds, music, effects, ducking, Doppler and occlusion
   are all in it. `--record-audio off` records the pictures alone.
+- **A camera follows where a body is drawn.** `transform.render_position` and
+  `render_rotation` (experimental) say where an object is drawn this frame, between its body's
+  last two steps; `Camera.follow` and `Camera.orbit` follow it, so at 240 fps a following camera
+  moves as evenly as its target. A system test plays at a frame rate of its own with
+  `t.frame_rate = 240`.
 - **Bodies are drawn between physics steps.** A game drawn more often than it ticks draws its
   dynamic bodies, characters and vehicles (and what rides on them, a camera parented to a
   character included) between their last two steps, as far as the frame is into the next one, so

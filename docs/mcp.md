@@ -38,6 +38,8 @@ Legacy clients send `initialize`, then `notifications/initialized`, before using
 | `game_query` | Asks the playing game: `inspect` an `object`, `raycast` `from` one point `to` another, or `overlap` a sphere `at` a point with a `radius`. |
 | `project` | Reads and changes the game beyond its scenes, as files (see [The project](#the-project)): `action` `settings`, `set_settings`, `texts`, `set_texts`, `story`, `set_story`, `scenes`, `new_scene` or `new_game`. |
 | `build` | Makes a standalone game from the saved files, on a thread of its own (see [Building the game](#building-the-game)): `action` `start` or `status`. |
+| `terrain` | A terrain's ground layers and the rules that paint them, as files (see [Terrain layers](#terrain-layers)): `action` `layers`, `set_layers` or `paint`. |
+| `import_settings` | How the engine takes in one `asset` (see [Import settings](#import-settings)): `action` `settings`, `set` or `apply`. |
 | `api` | Reads the API index, a `class`, or a `search`. |
 | `events` | Reads this server's log history with `since`, `limit` (default 20, maximum 32), `level`. |
 
@@ -162,6 +164,26 @@ warnings it brings, such as texts a new language still lacks, come with the answ
 checked only through the quests that name it. The
 `changes`, `texts` and `content` objects are free-form; the checks, not the schema, judge them.
 
+## Terrain layers
+
+A terrain object blends up to eight ground layers when it has `prop.terrain_layers=<name>`: the
+layers file `terrains/<name>.json` (see [Terrain](levels.md#terrain)). `terrain` reads and writes
+those files and paints them:
+
+| Action | Result |
+|--------|--------|
+| `layers` | The game's layers files; with `name`, that file; with `object`, the file the object names. |
+| `set_layers` | Writes `content` as `terrains/<name>.json`. A file the game could not read is refused, and nothing is written. Replacing a file needs `confirm: true`. |
+| `paint` | Paints the `object`'s layers by the rules of its file, on its saved mesh, and writes the weights beside the file (`terrains/<name>.splat0.png`), as `redgem scene paint` does. |
+
+```json
+{"action": "set_layers", "name": "beach", "content": {"layers": [{"name": "sand", "albedo": "textures/sand/Color.jpg"}, {"name": "grass"}], "rules": [{"layer": "sand"}, {"layer": "grass", "height": {"min": 2, "soft": 1.5}}]}}
+{"action": "paint", "object": "Ground"}
+```
+
+Name the layers with `scene_edit` (`prop.terrain_layers=beach`) and save the scene before `paint`:
+it works on the saved files. `--read-only` keeps `layers`.
+
 ## Prefab placements
 
 `scene_prefab` works on one placement of a prefab file, named by `object`:
@@ -206,6 +228,29 @@ and `status` says how it goes.
 executable, the app, the APK or bundle) or why not, with the last lines the build logged; these
 also reach `events`. A build works from the files on disk: save the editor's edits first. It
 replaces only what an earlier build wrote in that folder. One build runs at a time.
+
+## Import settings
+
+`import_settings` reads and sets the [import settings](import-settings.md) of one model, texture
+or sound, named by `asset`, its path inside the game:
+
+| Action | Result |
+|--------|--------|
+| `settings` | Its fields, a line each with the value and the choices: `up_axis = y (y, z)`. A file without a sidecar shows the defaults. |
+| `set` | Writes `fields` into its sidecar (`<asset>.import.json`). Every field is set, or none is: an unknown field or a value out of range refuses the call. `null` puts a field back to its default. |
+| `apply` | Imports a model of `models/` again wherever the editor's open scene holds it. Only a connected editor does this. |
+
+```json
+{"action": "set", "asset": "models/oak.glb", "fields": {"scale": 0.01, "up_axis": "z", "lod_levels": 2}}
+{"action": "apply", "asset": "models/oak.glb"}
+```
+
+A texture or a sound takes its new settings the next time it is loaded, and a model the next time
+it is imported. `apply` finds the objects the editor imported from that model (their
+`model_file` property). Each one keeps its name, place, properties and scripts, and what it held
+is replaced by the new import. Each object is one undo step, unsaved until `save`. Without an
+editor, `apply` is refused: the settings are saved, and the editor uses them when it imports the
+model. `--read-only` keeps `settings`.
 
 ## Live editor
 

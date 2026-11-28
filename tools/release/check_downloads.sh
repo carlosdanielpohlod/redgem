@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Checks that the downloads of a release are all there and hold what they must: the programs, the
 # players for other systems (in the Linux ones), the demos and the licenses; and that the players'
-# symbols (redgem-symbols-<system>.zip) hold each player as it was linked. It reads the archives'
-# lists of files, so it checks the downloads of every system on any machine; the AppImage lists
-# its files by unpacking itself, which takes a Linux x86_64 machine.
-#   tools/release/check_downloads.sh dist/release                  # all five downloads and the symbols
+# symbols (redgem-symbols-<system>.zip) hold each player as it was linked. The AppImage must say
+# where it is updated from, and its .zsync (what AppImageUpdate fetches) must be made of it. It
+# reads the archives' lists of files, so it checks the downloads of every system on any machine; the
+# AppImage lists its files by unpacking itself, which takes a Linux x86_64 machine.
+#   tools/release/check_downloads.sh dist/release                  # all five downloads, the .zsync and the symbols
 #   tools/release/check_downloads.sh dist/release redgem-macos-arm64.zip   # only the ones named
 # Every problem is printed before it fails, so one missing download does not hide another.
 set -euo pipefail
@@ -19,15 +20,44 @@ problem() {
   problems=$((problems + 1))
 }
 
+# A runnable copy of AppImage $1, in a folder of its own.
+appimage_copy() {
+  local copy
+  copy="$(mktemp -d "${WORK_DIR}/appimage.XXXXXX")/download"
+  cp "$1" "${copy}"
+  chmod +x "${copy}"
+  echo "${copy}"
+}
+
 # What AppImage $1 holds, one file per line: a copy of it unpacks itself in a folder of its own
 # (--appimage-extract, which needs no FUSE).
 list_appimage() {
   local unpacked
-  unpacked="$(mktemp -d "${WORK_DIR}/appimage.XXXXXX")"
-  cp "$1" "${unpacked}/download"
-  chmod +x "${unpacked}/download"
+  unpacked="$(dirname "$(appimage_copy "$1")")"
   (cd "${unpacked}" && ./download --appimage-extract > /dev/null) || return 1
   (cd "${unpacked}/${APPIMAGE_UNPACKED}" && find . -mindepth 1 | sed 's|^\./||')
+}
+
+# The AppImage in folder $1 says it is updated from this repository's latest release.
+check_update_information() {
+  local said
+  said="$("$(appimage_copy "$1/${APPIMAGE_DOWNLOAD}")" --appimage-updateinformation 2> /dev/null)" || said=""
+  [[ "${said}" == "${APPIMAGE_UPDATE_INFO}" ]] ||
+    problem "${APPIMAGE_DOWNLOAD}: its update information is \"${said}\", not \"${APPIMAGE_UPDATE_INFO}\""
+}
+
+# Field $2 of the header of .zsync file $1 (the lines before the first empty one).
+zsync_field() { LC_ALL=C sed -n -e '/^$/q' -e "s/^$2: //p" "$1"; }
+
+# The .zsync in folder $1 is zsync's, for the AppImage beside it (by name and by its SHA-1).
+check_update_file() {
+  local file="$1/${APPIMAGE_UPDATE_FILE}" appimage="$1/${APPIMAGE_DOWNLOAD}" sha1
+  [[ "$(zsync_field "${file}" Filename)" == "${APPIMAGE_DOWNLOAD}" ]] ||
+    problem "${APPIMAGE_UPDATE_FILE}: not the .zsync of ${APPIMAGE_DOWNLOAD}"
+  [[ -s "${appimage}" ]] || return 0
+  sha1="$(sha1sum "${appimage}" | cut -d' ' -f1)"
+  [[ "$(zsync_field "${file}" SHA-1)" == "${sha1}" ]] ||
+    problem "${APPIMAGE_UPDATE_FILE}: made of another ${APPIMAGE_DOWNLOAD} (its SHA-1 differs)"
 }
 
 # What archive $1 lists, one file per line.
@@ -117,6 +147,10 @@ check_download() {
     problem "${name}: missing from ${dir}"
     return
   fi
+  if [[ "${name}" == "${APPIMAGE_UPDATE_FILE}" ]]; then
+    check_update_file "${dir}"
+    return
+  fi
   if ! listing="$(list_archive "${dir}/${name}")"; then
     problem "${name}: not a readable archive"
     return
@@ -124,6 +158,7 @@ check_download() {
   while IFS= read -r file; do
     grep -Fxq -- "${file}" <<<"${listing}" || problem "${name}: has no ${file}"
   done < <(required "${name}")
+  if [[ "${name}" == "${APPIMAGE_DOWNLOAD}" ]]; then check_update_information "${dir}"; fi
 }
 
 main() {

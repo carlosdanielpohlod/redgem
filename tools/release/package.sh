@@ -2,7 +2,8 @@
 # Makes the downloads of a release from what is already built: the editor with its tools, the
 # players for the systems games are built for, the demos and the licenses.
 #   tools/release/package.sh            # dist/release/redgem-linux-x86_64.tar.gz
-#                                       # dist/release/redgem-linux-x86_64.AppImage (the same files)
+#                                       # dist/release/RedGem-x86_64.AppImage (the same files)
+#                                       # dist/release/RedGem-x86_64.AppImage.zsync (its updates)
 #                                       # dist/release/redgem-windows-x86_64.zip
 #                                       # dist/release/redgem-symbols-{linux,windows,android}.zip
 # Build first: cmake --build build, tools/windows/build_runtime.sh, tools/android/build_runtime.sh
@@ -41,7 +42,9 @@ package_linux() {
 
 # The AppImage, from the tarball's folder (in $1, as package_linux left it) with what starts it,
 # its menu entry and its icon at the top. appimagetool and the runtime are the pinned ones
-# (fetch_appimage_tools.sh); appimagetool runs unpacked, so packing needs no FUSE.
+# (fetch_appimage_tools.sh); appimagetool runs unpacked, so packing needs no FUSE. It embeds the
+# update information and writes the .zsync AppImageUpdate fetches, in the folder it runs in: the
+# downloads' folder.
 package_appimage() {
   local app_dir="$2/${PACKAGE_NAME}.AppDir" tools appimagetool runtime
   tools="$("${REPO_ROOT}/tools/release/fetch_appimage_tools.sh")"
@@ -51,8 +54,9 @@ package_appimage() {
   install -m 755 "${REPO_ROOT}/tools/release/AppRun.sh" "${app_dir}/${APPIMAGE_ENTRY}"
   install -m 644 "${BRANDING}/redgem.desktop" "${app_dir}/${APPIMAGE_DESKTOP}"
   install -m 644 "${BRANDING}/redgem-mark.svg" "${app_dir}/${APPIMAGE_ICON}"
-  ARCH="${APPIMAGE_ARCH}" APPIMAGE_EXTRACT_AND_RUN=1 "${appimagetool}" --no-appstream \
-    --runtime-file "${runtime}" "${app_dir}" "${OUT_DIR}/${APPIMAGE_DOWNLOAD}"
+  (cd "${OUT_DIR}" && ARCH="${APPIMAGE_ARCH}" APPIMAGE_EXTRACT_AND_RUN=1 "${appimagetool}" --no-appstream \
+    -u "${APPIMAGE_UPDATE_INFO}" --runtime-file "${runtime}" "${app_dir}" "${APPIMAGE_DOWNLOAD}")
+  need "${OUT_DIR}/${APPIMAGE_UPDATE_FILE}"
 }
 
 package_windows() {

@@ -18,7 +18,7 @@ void NetworkSession::consider(Link& link, const nlohmann::json& auth, std::vecto
 }
 
 void NetworkSession::ask(Link& link, const nlohmann::json& auth, std::vector<NetworkEvent>& events) {
-  link.asking_as = free_peer_id(ids_taken());
+  link.asking_as = free_peer_id(ids_taken(), room_size_);
   if (!link.asking()) {
     link.connection.close();  // no place left
     return;
@@ -41,7 +41,7 @@ bool NetworkSession::decide(int ticket, bool accepted, const std::string& reason
 }
 
 void NetworkSession::refuse(Link& link, const std::string& reason) {
-  link.asking_as = 0;
+  link.asking_as = kNoPeerId;
   link.connection.refuse(reason);
 }
 

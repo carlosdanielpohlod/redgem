@@ -316,6 +316,7 @@ class Engine {
   bool frozen() const { return is_loading_scene() || context_.level_held; }
   bool deterministic_scene_load() const;
   void advance_or_loading(float frame_seconds);
+  void advance_and_send(float frame_seconds);
   void request_scene(const std::string& name);
   void begin_scene_load(const std::string& name);
   void cancel_scene_load();
@@ -339,6 +340,11 @@ class Engine {
   // a whole step a frame, or whose step is still on the physics thread, draws the step's pose (1).
   float drawn_share() const;
   bool draws_last_step() const;
+  // Whether the fixed clock decides how many steps a frame takes: on real time, or in a fixed-step
+  // run told how long its frames are (ScriptContext::fixed_frame_seconds).
+  bool paced_by_clock() const;
+  // How much game time a frame of `frame_seconds` is.
+  float frame_length(float frame_seconds) const;
   void hand_to_presenter();
   // The fixed steps a frame owes: the last one only prepared when the steps overlap the drawing.
   void run_fixed_steps(int steps);

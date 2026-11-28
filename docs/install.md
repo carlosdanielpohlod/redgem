@@ -13,7 +13,7 @@ Pick one of the ways below.
 | System | Download |
 |--------|----------|
 | Linux (x86_64) | [redgem-linux-x86_64.tar.gz](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-linux-x86_64.tar.gz) |
-| Linux (x86_64), AppImage | [redgem-linux-x86_64.AppImage](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-linux-x86_64.AppImage) |
+| Linux (x86_64), AppImage | [RedGem-x86_64.AppImage](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/RedGem-x86_64.AppImage) |
 | Windows (x86_64) | [redgem-windows-x86_64.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-windows-x86_64.zip) |
 | macOS (Apple Silicon) | [redgem-macos-arm64.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-macos-arm64.zip) |
 | macOS (Intel) | [redgem-macos-x86_64.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-macos-x86_64.zip) |
@@ -25,14 +25,17 @@ Unpack it anywhere and run `bin/redgem` (Linux), `redgem.exe` (Windows) or open 
   (Ubuntu 22.04, Debian 12, Fedora 36 and later). It builds games for Linux, Windows and Android,
   which run on the same systems (see [Building and sharing](shipping.md#for-linux)).
 - **The AppImage** is the same editor, tools, players and demos in one file that runs as it is:
-  `chmod +x redgem-linux-x86_64.AppImage`, then run it as you would `bin/redgem`
-  (`./redgem-linux-x86_64.AppImage` opens the project hub, `./redgem-linux-x86_64.AppImage my_game`
-  a game, `./redgem-linux-x86_64.AppImage check my_game` checks one).
-  Its other programs are named first: `./redgem-linux-x86_64.AppImage redgem-server --help`
+  `chmod +x RedGem-x86_64.AppImage`, then run it as you would `bin/redgem`
+  (`./RedGem-x86_64.AppImage` opens the project hub, `./RedGem-x86_64.AppImage my_game`
+  a game, `./RedGem-x86_64.AppImage check my_game` checks one).
+  Its other programs are named first: `./RedGem-x86_64.AppImage redgem-server --help`
   (or `redgem-relay`, `redgem-player`, `redgem-test`). It needs FUSE, which desktops have; where
   there is none (a container), add `--appimage-extract-and-run`. Its demos are inside it, read
-  only: `./redgem-linux-x86_64.AppImage --appimage-extract` unpacks everything into
+  only: `./RedGem-x86_64.AppImage --appimage-extract` unpacks everything into
   `squashfs-root/`, demos included (or take them from the tarball).
+  It updates itself with [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate):
+  open it there, or run `appimageupdatetool RedGem-x86_64.AppImage`. It then downloads only what
+  changed in the latest release.
 - **Windows** builds games for Windows. The engine's automated tests run on Windows, and the
   release checks open the packaged editor and player under Wine.
 - **macOS** needs macOS 11 or newer. It is built and tested on GitHub's Mac machines (macOS 14 on
@@ -98,6 +101,12 @@ right away: press the Play button, move with WASD, jump with Space.
 
 `./build/src/redgem --version` says which version you have (`RedGem 0.7.0`, say): give it when
 you report a problem. (`redgem --help` lists everything else the command line does.)
+
+## Agent panel (optional)
+
+The editor's **Agent** tab is a chat with Claude Code or Codex. It needs Node.js 18 or newer, with
+npm and `npx` (on Ubuntu or Debian: `sudo apt install nodejs npm`), and a login done once in a
+terminal. See [The Agent panel](assistants.md#the-agent-panel) for the steps.
 
 ## Blender (optional)
 

@@ -151,8 +151,10 @@ void Connection::send_packed(const std::vector<std::uint8_t>& message) {
     lost_ = true;  // (its network stalled, most likely: what reconnecting is for too)
     return;
   }
-  flush();
+  if (sends_at_once()) flush();
 }
+
+bool Connection::sends_at_once() const { return !gathering_ || outgoing_.size() >= kGatheredBytes; }
 
 void Connection::flush() {
   if (!can_write()) return;
@@ -196,6 +198,7 @@ void Connection::close_for(const std::string& why) {
 }
 
 void Connection::close() {
+  flush();  // (a last try at what was said and gathered: a refusal, a goodbye)
   hang_up();
   dropped_ = true;
   incoming_ = FrameBuffer();
