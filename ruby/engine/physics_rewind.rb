@@ -10,7 +10,7 @@
 #   end
 #
 # The time is clamped: never after now, nor further back than Physics.max_rewind seconds
-# (game.json's "network": {"max_rewind_ms": 200}), so a shooter far away cannot shoot at where the
+# (game.json's "network": {"max_rewind_ms": 350}), so a shooter far away cannot shoot at where the
 # others were long ago. nil, or not on the host, runs the block as things are.
 module Physics
   # Runs the block with the world as it was at `time` (on the host's clock: Network.time); returns
