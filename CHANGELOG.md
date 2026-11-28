@@ -31,6 +31,21 @@ a game of this release, nor it theirs.
 
 - A dedicated server's `--max-players` is the game's `network.max_players` (16) unless given, and
   may be up to 63 (it was 8, up to 15).
+- The AppImage is now `RedGem-x86_64.AppImage` (it was `redgem-linux-x86_64.AppImage`), as the
+  AppImage catalog asks. Update links and scripts that download it by name. The other downloads keep
+  their names. Games need no change.
+
+### Added
+
+- The AppImage updates itself with AppImageUpdate. It carries update information for this
+  repository's latest release, and each release has its `RedGem-x86_64.AppImage.zsync` beside it.
+  The release checks refuse an AppImage without that information, and a `.zsync` made of another
+  AppImage.
+
+### Changed
+
+- The README starts with a heading that names the engine, and its Quick start says what the Agent
+  panel needs (Node.js 18 or newer, with npm and npx).
 
 ### Fixed
 
@@ -50,6 +65,9 @@ network protocol is the same.
 
 ### Added
 
+- **Agents change import settings.** MCP's new `import_settings` tool lists and sets an asset's
+  import settings, as `redgem assets --settings` does. With an editor connected, `apply` imports a
+  model again wherever the open scene holds it, one undo step an object.
 - **Agents paint terrains.** MCP's new `terrain` tool reads and writes a terrain's layers file
   (terrains/<name>.json: its ground layers and the rules that paint them), refusing one the game
   could not read, and paints an object's layers by those rules as `redgem scene paint` does.
