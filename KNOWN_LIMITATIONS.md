@@ -857,6 +857,10 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
 - MCP's `import_settings` `apply` needs a connected editor, and it reaches only the open scene:
   other scenes keep their old import until they are opened and applied too. It finds only the
   objects the editor imported (they carry `model_file`).
+- MCP's `game_net` plays in real time, so 600 frames take ten seconds, and its lag is the same
+  on every guest and in frames (a 100 ms link at 60 Hz holds what it carries six frames). It
+  drops nothing and does not vary the lag. While it plays, the host's or the server's port
+  listens on every network of the computer, as a hosted game's does.
 - MCP's `environment` checks each setting's kind and range, but not that a `sky_image` is in the
   images folder: a missing picture shows the gradient sky. `game_shot`'s `from` and `look_at`
   camera has the default lens (45 degrees), and a script that makes a camera of its own while the

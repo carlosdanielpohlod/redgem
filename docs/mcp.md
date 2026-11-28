@@ -45,6 +45,7 @@ Legacy clients send `initialize`, then `notifications/initialized`, before using
 | `vcs_history` | The last versions (`limit`, default 20), of one `file` when given. Reads only. |
 | `vcs_commit` | Saves every change as a version with `message`, and pushes it when the game is published. |
 | `crash_reports` | The reports a built game wrote when it crashed (see [Crash reports and videos](#crash-reports-and-videos)): `action` `list`, `read` or `symbolize`. Read-only. |
+| `game_net` | Plays the saved game as a host and guests at once, over this computer's own network, with lag on the guests' links (see [Multiplayer](#multiplayer)). |
 | `game_record` | Plays the saved game into a video next to it, as `redgem <game> --record` does (see [Crash reports and videos](#crash-reports-and-videos)). |
 | `api` | Reads the API index, a `class`, or a `search`. |
 | `events` | Reads this server's log history with `since`, `limit` (default 20, maximum 32), `level`. |
@@ -301,6 +302,32 @@ new scenes/cave.glb
 
 `vcs_commit` is refused, with nothing saved, when nothing changed, a conflict is open, or a file
 over 100 MB does not go through Git LFS. `--read-only` keeps `vcs_status` and `vcs_history`.
+
+## Multiplayer
+
+`game_net` plays the saved game as several machines at once, in the MCP server's process, over
+this computer's own network (see [Multiplayer](scripting/multiplayer.md)). One machine hosts and
+plays (`host: "player"`, the default), or a [dedicated server](dedicated-server.md) hosts
+(`host: "server"`) and the guests join its rooms. `players` guests join (default 1, at most 7).
+Each joins through a link of its own that holds what it carries `latency_ms` each way (default 0,
+at most 500), as a network far away would. The run plays `frames` frames (default 180, at most
+600) in real time, because the network's timers keep to the real clock: 180 frames take three
+seconds at the default tick.
+
+```json
+{"players": 2, "latency_ms": 80, "frames": 300, "print": "Network.peers", "assert": "Network.online?"}
+```
+
+The answer has a line for each machine: in the game with its id, its peers and its room, or why
+not (a game that is full turns a guest away); and the bytes its link carried each way. A server's
+line is its [status](dedicated-server.md#status): rooms, players and frame times. `print` is
+read on every machine at the end, the server's game too, and `assert` must be true on every one,
+or the call fails and names those where it is not. The answer then says what the game's
+`game.json` makes of a match: `network.max_players` and `network.max_rewind_ms`. When the lag
+takes a guest past what [`Physics.rewind`](scripting/multiplayer.md) goes back, it says so: that
+guest's shots are judged at the limit. A server plays the game's first scene, so `scene` is
+refused with `host: "server"`. Each machine saves into a folder of its own that goes with the
+run, never into the players' save.
 
 ## Crash reports and videos
 

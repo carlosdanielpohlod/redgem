@@ -1,0 +1,291 @@
+#include "project/net_run.hpp"
+
+#include <mruby.h>
+#include <mruby/string.h>
+
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <stdexcept>
+#include <string_view>
+#include <thread>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "app/engine.hpp"
+#include "app/game_settings.hpp"
+#include "core/message_lines.hpp"
+#include "core/short_text.hpp"
+#include "net/middleman.hpp"
+#include "net/socket/socket.hpp"
+#include "project/script_messages.hpp"
+#include "project/tool_play.hpp"
+#include "server/game_server.hpp"
+#include "server/server_status.hpp"
+
+namespace redgem::tools {
+namespace {
+
+using Clock = std::chrono::steady_clock;
+
+constexpr const char* kExpressionFile = "game_net.rb";
+constexpr double kMillisecondsPerSecond = 1000.0;
+constexpr std::size_t kMostValueBytes = 512;  // of one machine's print
+constexpr const char* kCut = "...";
+constexpr const char* kHostName = "host";
+constexpr const char* kServerName = "server";
+constexpr const char* kGuestName = "guest ";
+constexpr const char* kTrue = "true";
+constexpr const char* kNil = "nil";
+// What every guest is told before it joins: why its join did not work out, if it did not.
+constexpr const char* kWatchJoin =
+    "$__game_net = {}\n"
+    "Network.on_fail { |reason| $__game_net[:failed] = reason || 'no answer' }\n"
+    "Network.on_disconnect { $__game_net[:gone] = true }\n";
+constexpr const char* kFailReason = "($__game_net || {})[:failed]";
+constexpr const char* kHost = "Network.online? || Network.host(port: 0, visible: false)";
+
+// One machine: its game, the folder it saves in, and (a guest's) the link it joins through.
+struct Machine {
+  std::string name;
+  ScratchFolder scratch;
+  std::unique_ptr<Engine> engine;
+  std::unique_ptr<net::Middleman> line;
+};
+
+std::string cut(std::string_view text) {
+  if (text.size() <= kMostValueBytes) return std::string(text);
+  return std::string(utf8_prefix(text, kMostValueBytes)) + kCut;
+}
+
+std::string text_of(mrb_value value) {
+  return {RSTRING_PTR(value), static_cast<std::size_t>(RSTRING_LEN(value))};
+}
+
+// What `code` gives on `engine`, inspected; what it raised, when it did.
+std::string shown(Engine& engine, const std::string& code) {
+  const RubyResult result = engine.scripts().eval("begin\n" + code + "\nend.inspect", kExpressionFile);
+  if (!result.ok) return "raised " + compact_message(result.error, {});
+  if (!mrb_string_p(result.value)) return "(no text)";
+  return cut(text_of(result.value));
+}
+
+// Whether `code` is true on `engine` (false when it raised).
+bool holds(Engine& engine, const std::string& code) {
+  const RubyResult result = engine.scripts().eval(code, kExpressionFile);
+  return result.ok && mrb_test(result.value);
+}
+
+// "#2, peers [1, 3]".
+std::string ids_text(const net::NetworkSession& session) {
+  std::string text = "#" + std::to_string(session.id()) + ", peers [";
+  for (std::size_t at = 0; at < session.peers().size(); ++at)
+    text += (at == 0 ? "" : ", ") + std::to_string(session.peers()[at]);
+  text += "]";
+  if (!session.room().empty()) text += ", room " + session.room();
+  return text;
+}
+
+std::string offline_text(Engine& engine) {
+  const std::string reason = shown(engine, kFailReason);
+  return reason == kNil ? "not in the game" : "not in the game: " + reason;
+}
+
+std::string state_text(Engine& engine) {
+  const net::NetworkSession& session = engine.network();
+  switch (session.state()) {
+    case net::NetworkSession::State::Online:
+      return "online as " + ids_text(session);
+    case net::NetworkSession::State::Connecting:
+      return "still joining";
+    case net::NetworkSession::State::Reconnecting:
+      return "reconnecting as " + ids_text(session);
+    case net::NetworkSession::State::Offline:
+      break;
+  }
+  return offline_text(engine);
+}
+
+std::string bytes_text(const Machine& machine) {
+  if (!machine.line) return {};
+  return "; its link carried " + std::to_string(machine.line->bytes_to_target()) + " bytes there and " +
+         std::to_string(machine.line->bytes_from_target()) + " back";
+}
+
+// What the game's settings make of a match: its room size, and how far back a shot is judged.
+std::string settings_text(const GameSettings& settings) {
+  return "the game holds " + std::to_string(settings.max_players) +
+         " players a game (network.max_players); Physics.rewind goes back " +
+         std::to_string(settings.max_rewind_ms) + " ms at most (network.max_rewind_ms)\n";
+}
+
+std::string latency_text(int latency_ms, const GameSettings& settings) {
+  if (latency_ms == 0) return {};
+  const int round_trip = 2 * latency_ms;
+  std::string text = "each guest's link holds what it carries " + std::to_string(latency_ms) +
+                     " ms each way: what a guest does reaches the host " + std::to_string(round_trip) +
+                     " ms after the host's world it saw, and more";
+  if (round_trip > settings.max_rewind_ms) text += ", past max_rewind_ms: its shots are judged at that limit";
+  return text + "\n";
+}
+
+class NetPlay {
+ public:
+  explicit NetPlay(const NetRunRequest& request)
+      : request_(request), messages_(request.game_dir), settings_(read_game_settings(request.game_dir)) {}
+
+  NetRunResult run() {
+    try {
+      start();
+      play();
+      return report();
+    } catch (const std::runtime_error& problem) {
+      return {true, messages_.lines() + problem.what() + "\n"};
+    }
+  }
+
+ private:
+  std::unique_ptr<Machine> machine(std::string name) {
+    auto made = std::make_unique<Machine>();
+    made->name = std::move(name);
+    auto created = engine_for({request_.game_dir, request_.scene, {}, 0}, nullptr, made->scratch);
+    if (auto* problem = std::get_if<std::string>(&created)) throw std::runtime_error(*problem);
+    made->engine = std::move(std::get<std::unique_ptr<Engine>>(created));
+    return made;
+  }
+
+  // The port the guests join: the hosting player's, or the dedicated server's.
+  std::uint16_t open_host() {
+    if (request_.dedicated) return open_server();
+    machines_.push_back(machine(kHostName));
+    Engine& host = *machines_.back()->engine;
+    const std::string hosted = shown(host, kHost);
+    if (hosted != kTrue) throw std::runtime_error("the host could not host the game: " + hosted);
+    return host.network().port();
+  }
+
+  std::uint16_t open_server() {
+    server::ServerSettings settings;
+    settings.game_dir = request_.game_dir;
+    settings.port = 0;
+    settings.limits = {server::kGamesPlayers, kMostNetGuests};
+    settings.threads = 1;
+    server_ = std::make_unique<server::GameServer>(std::move(settings));
+    std::string error;
+    if (!server_->start(error)) throw std::runtime_error("the server could not start: " + error);
+    return server_->port();
+  }
+
+  // A link that holds what it carries latency_ms each way: that many of the game's frames.
+  int delay_turns() const {
+    const double frames = request_.latency_ms / kMillisecondsPerSecond * steps_per_second(request_.game_dir);
+    return static_cast<int>(std::lround(frames));
+  }
+
+  void join(std::uint16_t port, int guest) {
+    machines_.push_back(machine(kGuestName + std::to_string(guest)));
+    Machine& joining = *machines_.back();
+    joining.line = std::make_unique<net::Middleman>(port);
+    if (!joining.line->valid()) throw std::runtime_error("no port on this computer for a guest's link");
+    joining.line->delay(delay_turns());
+    const std::string asked = "Network.join('" + std::string(net::kThisMachine) +
+                              "', port: " + std::to_string(joining.line->port()) + ")";
+    const std::string joined = shown(*joining.engine, kWatchJoin + asked);
+    if (joined != kTrue) throw std::runtime_error(joining.name + " could not join: " + joined);
+  }
+
+  void start() {
+    const std::uint16_t port = open_host();
+    for (int guest = 1; guest <= request_.guests; ++guest) join(port, guest);
+  }
+
+  // One frame of every machine (the server's lobby turn first), each guest's link carrying first.
+  void round() {
+    if (server_) server_->tick(static_cast<float>(1.0 / steps_per_second(request_.game_dir)));
+    for (auto& playing : machines_) {
+      if (playing->line) playing->line->pump();
+      if (!playing->engine->finished()) playing->engine->frame(playing->engine->fixed_delta());
+    }
+  }
+
+  // The frames, each at its time: the network's timers keep to the real clock.
+  void play() {
+    const double step = 1.0 / steps_per_second(request_.game_dir);
+    const auto started = Clock::now();
+    for (long long frame = 1; frame <= request_.frames; ++frame) {
+      round();
+      std::this_thread::sleep_until(started + std::chrono::duration<double>(static_cast<double>(frame) * step));
+    }
+  }
+
+  // The room a guest got on the server, to read the server's game in.
+  std::string served_room() const {
+    for (const auto& playing : machines_)
+      if (!playing->engine->network().room().empty()) return playing->engine->network().room();
+    return {};
+  }
+
+  // `visit` on the server's game of the first guest's room; false when there is none.
+  bool in_server_game(const std::function<void(Engine&)>& visit) const {
+    const std::string room = served_room();
+    return !room.empty() && server_->visit(room, visit);
+  }
+
+  std::string server_lines() const {
+    if (!server_) return {};
+    std::string text = std::string(kServerName) + ": " + server::status_line(server_->status()) + "\n";
+    std::string read;
+    if (request_.print && in_server_game([&](Engine& game) { read = shown(game, *request_.print); }))
+      text += "  print: " + read + "\n";
+    return text;
+  }
+
+  // Whether the assert holds on the server's game (when there is one to read).
+  bool server_holds() const {
+    bool held = true;
+    if (server_ && request_.assertion) in_server_game([&](Engine& game) { held = holds(game, *request_.assertion); });
+    return held;
+  }
+
+  std::string machine_lines(Machine& playing) const {
+    std::string text = playing.name + ": " + state_text(*playing.engine) + bytes_text(playing) + "\n";
+    if (request_.print) text += "  print: " + shown(*playing.engine, *request_.print) + "\n";
+    return text;
+  }
+
+  // The machines on which the assert is not true, by name.
+  std::string assert_failures() const {
+    if (!request_.assertion) return {};
+    std::string failing = server_holds() ? "" : kServerName;
+    for (const auto& playing : machines_) {
+      if (holds(*playing->engine, *request_.assertion)) continue;
+      failing += (failing.empty() ? "" : ", ") + playing->name;
+    }
+    return failing;
+  }
+
+  NetRunResult report() const {
+    std::string text = "after " + std::to_string(request_.frames) + " frames:\n" + server_lines();
+    for (const auto& playing : machines_) text += machine_lines(*playing);
+    text += settings_text(settings_) + latency_text(request_.latency_ms, settings_);
+    const std::string failing = assert_failures();
+    if (!failing.empty()) text += "assert is not true on " + failing + "\n";
+    return {!failing.empty(), text + messages_.lines()};
+  }
+
+  const NetRunRequest& request_;
+  MessageCollector messages_;
+  GameSettings settings_;
+  // (The server is let go of after the machines that joined it: they hear it closing.)
+  std::unique_ptr<server::GameServer> server_;
+  std::vector<std::unique_ptr<Machine>> machines_;
+};
+
+}  // namespace
+
+NetRunResult run_network_game(const NetRunRequest& request) { return NetPlay(request).run(); }
+
+}  // namespace redgem::tools

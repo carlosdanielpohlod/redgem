@@ -17,6 +17,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **Agents test multiplayer.** MCP's new `game_net` tool plays the saved game as a host and up to
+  seven guests at once, over this computer's own network, with lag on each guest's link. A
+  dedicated server can host in place of a player. It says which machines are in the game, what
+  their links carried, the server's rooms and frame times, and when the lag takes a guest past
+  `network.max_rewind_ms`. `print` and `assert` read every machine.
 - **A cap on the size of a game's textures, and textures compressed by the driver** (experimental).
   `game.json`'s `"textures": {"max_size": 2048}` scales down every texture of a scene, those inside
   `.glb` models included, as it loads. `"compression": "driver"` has the graphics driver compress
