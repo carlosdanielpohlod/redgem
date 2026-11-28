@@ -11,6 +11,7 @@
 #include "project/scene_text.hpp"
 #include "project/tool_play.hpp"
 #include "project/run_plan.hpp"
+#include "project/run_profile.hpp"
 #include "project/run_session.hpp"
 
 namespace redgem::tools {
@@ -21,7 +22,7 @@ namespace {
 ToolGrammar grammar() {
   return {{kSceneOption, kSecondsOption, kFramesOption, kSeedOption, kInputOption, kAssertOption, kUntilOption,
            kPrintOption, kEveryOption},
-          {command_line::kHelpOption}};
+          {kProfileOption, command_line::kHelpOption}};
 }
 constexpr double kDefaultSeconds = 5.0;
 constexpr int kSecondsDecimals = 2;
@@ -46,10 +47,13 @@ ToolResult run_game(const PlayRequest& request, const RunPlan& plan, long long f
   MessageCollector messages(request.game_dir);
   auto created = engine_for(request, nullptr, scratch);
   if (auto* problem = std::get_if<std::string>(&created)) return failed(messages.lines() + *problem);
-  const RunOutcome played = play_run(*std::get<std::unique_ptr<Engine>>(created), plan, frames);
+  Engine& engine = *std::get<std::unique_ptr<Engine>>(created);
+  if (plan.profile) start_run_profile(engine);
+  const RunOutcome played = play_run(engine, plan, frames);
   ToolResult result;
   result.err = played.problem;
-  result.out = messages.lines() + played.output + summary(request, played, messages) + "\n";
+  result.out = messages.lines() + played.output + (plan.profile ? run_profile_text(engine) : "") +
+               summary(request, played, messages) + "\n";
   result.exit_code = went_wrong(played, messages) ? kExitFailure : kExitSuccess;
   return result;
 }

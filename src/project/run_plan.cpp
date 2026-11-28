@@ -113,6 +113,7 @@ std::string read_expressions(const ToolLine& line, RunPlan& plan) {
 
 std::variant<RunPlan, std::string> read_run_plan(const ToolLine& line, long long frames) {
   RunPlan plan;
+  plan.profile = line.has(kProfileOption);
   for (const auto& problem : {read_numbers(line, plan), read_expressions(line, plan), read_input(line, frames, plan)}) {
     if (!problem.empty()) return problem;
   }

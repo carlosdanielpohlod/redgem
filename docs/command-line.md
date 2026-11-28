@@ -191,6 +191,25 @@ Points are in screen pixels, or fractions of the screen with `"normalized": true
 the pointer, as on a phone. `--seed`, `--assert`, `--until` and `--print` make a run that checks
 itself; [Making games with an AI assistant](assistants.md#repeating-a-headless-session) has every field.
 
+`--profile` times each frame and samples the scripts, as `Debug.profiling = true` does in the
+game (see [Find the slow scripts](scripting/gameplay.md#find-the-slow-scripts)). After the run it
+says where the time went:
+
+```console
+$ redgem run games/my_game --frames 120 --profile
+profile of the last 120 frames: 812.4 steps a second with no window
+  frame 1.23 ms on average, 3.40 ms at most
+  update 0.80 ms on average, 2.10 ms at most
+  physics 0.31 ms on average, 0.90 ms at most
+scripts: 523 samples; the methods most often running their own code:
+  Enemy#update 41.5% self, 52.0% total
+ran main for 120 frames (2 s): 0 errors, 0 warnings
+```
+
+It keeps the last 120 frames and lists the 10 methods with the most samples. A run has no
+window, so the times are the game's own work (scripts, physics, the scene) as fast as the machine
+plays it: nothing is drawn, and nothing waits for the screen.
+
 ## `redgem shot`: a picture of a moment
 
 ```console
