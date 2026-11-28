@@ -61,15 +61,14 @@ std::string cut(std::string_view text) {
   return std::string(utf8_prefix(text, kMostValueBytes)) + kCut;
 }
 
-std::string text_of(mrb_value value) {
-  return {RSTRING_PTR(value), static_cast<std::size_t>(RSTRING_LEN(value))};
-}
+std::string text_of(mrb_value value) { return {RSTRING_PTR(value), static_cast<std::size_t>(RSTRING_LEN(value))}; }
 
 // What `code` gives on `engine`, inspected; what it raised, when it did.
 std::string shown(Engine& engine, const std::string& code) {
   const RubyResult result = engine.scripts().eval("begin\n" + code + "\nend.inspect", kExpressionFile);
   if (!result.ok) return "raised " + compact_message(result.error, {});
-  if (!mrb_string_p(result.value)) return "(no text)";
+  const bool is_text = mrb_string_p(result.value);
+  if (!is_text) return "(no text)";
   return cut(text_of(result.value));
 }
 
@@ -118,8 +117,8 @@ std::string bytes_text(const Machine& machine) {
 // What the game's settings make of a match: its room size, and how far back a shot is judged.
 std::string settings_text(const GameSettings& settings) {
   return "the game holds " + std::to_string(settings.max_players) +
-         " players a game (network.max_players); Physics.rewind goes back " +
-         std::to_string(settings.max_rewind_ms) + " ms at most (network.max_rewind_ms)\n";
+         " players a game (network.max_players); Physics.rewind goes back " + std::to_string(settings.max_rewind_ms) +
+         " ms at most (network.max_rewind_ms)\n";
 }
 
 std::string latency_text(int latency_ms, const GameSettings& settings) {
@@ -191,8 +190,8 @@ class NetPlay {
     joining.line = std::make_unique<net::Middleman>(port);
     if (!joining.line->valid()) throw std::runtime_error("no port on this computer for a guest's link");
     joining.line->delay(delay_turns());
-    const std::string asked = "Network.join('" + std::string(net::kThisMachine) +
-                              "', port: " + std::to_string(joining.line->port()) + ")";
+    const std::string asked =
+        "Network.join('" + std::string(net::kThisMachine) + "', port: " + std::to_string(joining.line->port()) + ")";
     const std::string joined = shown(*joining.engine, kWatchJoin + asked);
     if (joined != kTrue) throw std::runtime_error(joining.name + " could not join: " + joined);
   }

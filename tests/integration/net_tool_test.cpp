@@ -86,7 +86,8 @@ TEST_CASE("game_net keeps a guest out of a game that is full") {
 
 TEST_CASE("game_net with a dedicated server: the guests join its room, and print reads its game") {
   const Game game;
-  const Json result = game.call({{"host", "server"}, {"players", 2}, {"frames", kOneSecond}, {"print", "Network.server?"}});
+  const Json result =
+      game.call({{"host", "server"}, {"players", 2}, {"frames", kOneSecond}, {"print", "Network.server?"}});
   REQUIRE_MESSAGE(!failed(result), text_of(result));
   CHECK(has(result, "server: status: 1/7 rooms, 2 players"));
   CHECK(has(result, "  print: true"));

@@ -24,7 +24,7 @@ struct NetRunRequest {
   int guests = kDefaultNetGuests;
   bool dedicated = false;  // a dedicated server hosts, not a player
   long long frames = kDefaultNetFrames;
-  int latency_ms = 0;                 // one way, on each guest's link
+  int latency_ms = 0;                    // one way, on each guest's link
   std::optional<std::string> print;      // read on every machine at the end
   std::optional<std::string> assertion;  // true on every machine at the end, or the run failed
 };
