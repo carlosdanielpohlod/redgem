@@ -123,13 +123,14 @@ std::size_t position_of(const std::vector<agent::AgentProfile>& agents, const ag
 }  // namespace
 
 void AgentPanel::open_settings() {
-  settings_ = {agents_, picked_, "", "", ""};
+  settings_ = {agents_, picked_, "", "", "", voice_ ? voice_->settings() : voice::VoiceSettings{}};
   load_fields(settings_);
   settings_open_ = true;
 }
 
 void AgentPanel::keep_settings() {
   store_fields(settings_);
+  if (!keep_voice_settings()) return;
   if (!agent::write_agents(setup_.agents_file, settings_.agents, settings_.error)) return;
   const agent::AgentProfile before = agents_[picked_];
   agents_ = settings_.agents.empty() ? agent::preset_agents() : settings_.agents;
@@ -154,6 +155,7 @@ void AgentPanel::draw_settings() {
   ImGui::SameLine();
   draw_form(settings_);
   draw_list_buttons(settings_);
+  draw_voice_settings();
   draw_settings_buttons();
   if (!settings_open_) ImGui::CloseCurrentPopup();
   ImGui::EndPopup();
