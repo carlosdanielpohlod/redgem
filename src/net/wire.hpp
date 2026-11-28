@@ -140,6 +140,9 @@ inline constexpr const char* kBack = "b";  // to the others: kFrom reconnected (
 // others at as it sent it (Network.view_time).
 inline constexpr const char* kHostTime = "ht";
 inline constexpr const char* kViewTime = "vt";
+// On a pose the host sends of an object it moves for a player (NetworkSync authority: :host): the
+// number of that player's last input command it applied (Network.take_input).
+inline constexpr const char* kAckedInput = "q";
 
 // The lowest id no machine in `taken` has, for a newcomer; 0 when the game is full: `room_size`
 // machines, the host included. Ids are handed out again once free, so they never outgrow what a
@@ -160,6 +163,8 @@ nlohmann::json passed_on(const nlohmann::json& message, int from);
 bool holds_time(const nlohmann::json& message, const char* key);
 // That time, when it holds one.
 std::optional<double> time_in(const nlohmann::json& message, const char* key);
+// The acked input number a pose carries (kAckedInput), when it carries one: a whole number from 1.
+std::optional<long> acked_input_in(const nlohmann::json& message);
 // `message` (a pose) stamped with the host's clock as it passes it on.
 nlohmann::json stamped(nlohmann::json message, double host_time);
 // Whether what arrived is a message of ours, every field of the kind it should be (a list of

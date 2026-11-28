@@ -430,6 +430,34 @@ travel on the reliable connection, so they can arrive in bursts after a hiccup. 
 `oversized`. A dedicated server shows the same counts per room in its status. Numbers start
 again in every game.
 
+### Characters the host moves
+
+*Experimental.* With `authority: :host`, the host moves a player's object from that player's
+input commands. Every machine follows the host's poses, the owner's too. A cheat cannot move it
+anywhere the game's own code would not, so movement validation has nothing to check for it.
+
+```ruby
+hero.add_component(NetworkSync, owner: peer, key: "hero-#{peer}", authority: :host)
+
+def fixed_update(dt)
+  sync = get_component(NetworkSync)
+  Network.input(read_keys) if sync.mine?        # the owner sends what its player asks for
+  return unless sync.moves?                     # the host (or a machine alone) moves it
+
+  seq, command = Network.take_input(sync.owner)
+  apply(command || @last_command, dt)
+end
+```
+
+`moves?` says whether this machine moves the object: the host, for one it drives, and the owner
+otherwise. Out of a game it is always true, so one code path runs alone and in a game. Each pose
+the host sends of the object carries the number of the owner's last command it applied, and
+`sync.acked_input` gives it: on the owner's machine, as of the newest pose that arrived; on the
+host, as of now.
+
+Until prediction comes in (see KNOWN_LIMITATIONS.md), the owner sees its own character as the
+others do: a moment behind, the time a command takes to reach the host and its pose to come back.
+
 ## Changing level together
 
 In a game played together the level is the host's to change: on the host (a player hosting, or

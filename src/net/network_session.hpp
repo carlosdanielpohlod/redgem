@@ -230,9 +230,10 @@ class NetworkSession {
   // Sends everyone else where an object of this machine is (NetworkSync), in as few bytes as it
   // takes (see pose_codec.hpp), with what its animation does when `animated` (only when that is
   // news: see PoseSender). False when offline, for a key longer than kMaxPoseKeyBytes, or for a
-  // pose that is not numbers (infinity, NaN).
+  // pose that is not numbers (infinity, NaN). `acked`: the number of the owner's last input command
+  // applied, on a pose of an object the host moves for a player (kAckedInput).
   bool send_pose(const std::string& key, Vec3 position, Quat rotation,
-                 const std::optional<Animated>& animated = std::nullopt);
+                 const std::optional<Animated>& animated = std::nullopt, std::optional<long> acked = std::nullopt);
 
   // Whether the next pose of `key` would carry an animation of that revision (see PoseSender).
   bool tells_animation(const std::string& key, std::uint32_t revision) const {

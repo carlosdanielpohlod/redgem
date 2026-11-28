@@ -65,7 +65,11 @@ module Network
     def shared_by_me?(owner) = online? && owner == id
 
     def receive_sync(data, from, at = nil)
-      @synced[data[0]]&.__receive(data[1], data[2], from, data[3], at) if Said.placement?(data)
+      return unless Said.placement?(data)
+
+      sync = @synced[data[0]]
+      sync&.__take_acked(data[4], from)
+      sync&.__receive(data[1], data[2], from, data[3], at)
     end
 
     # A spawned object was destroyed here: when it was this machine's, the others lose it too.
@@ -90,7 +94,9 @@ end
 # others; false leaves each machine's to its own scripts), send_hz (poses a second its owner sends,
 # Network::MIN_SEND_HZ to Network::MAX_SEND_HZ; game.json's "network": {"send_hz": N} by default,
 # else 20: Network.send_hz). Every machine needs the same send_hz for an object: the others expect
-# its poses that often.
+# its poses that often. authority (:owner by default; :host: the host moves it, from its owner's
+# input commands, and every machine, the owner's too, follows the host's poses; see
+# Network.take_input and acked_input).
 #
 #   player.add_component(NetworkSync, owner: Network.id, key: "hero-#{Network.id}")
 #   return unless get_component(NetworkSync).mine?   # only the owner reads the keyboard
@@ -99,6 +105,7 @@ class NetworkSync < Behaviour
   SNAP_DISTANCE = 6.0     # meters: further than this from where it was, it jumps there
   FULL_TURN = 360.0
   HALF_TURN = 180.0
+  AUTHORITIES = %w[owner host].freeze  # who moves it: its owner, or the host for its owner
 
   attr_writer :owner
 
@@ -119,12 +126,34 @@ class NetworkSync < Behaviour
     wanted.is_a?(Numeric) ? wanted.to_f.clamp(Network::MIN_SEND_HZ, Network::MAX_SEND_HZ) : Network.send_hz.to_f
   end
 
+  # Who moves the object: :owner (by default), or :host, from its owner's input commands.
+  def authority = @authority ||= __usable_authority(prop(:authority, :owner))
+  def host_driven? = authority == :host
+
+  # An authority setting as it is when it can be used: one that is neither is told of, and the
+  # owner moves it.
+  def __usable_authority(wanted)
+    return wanted.to_sym if AUTHORITIES.include?(wanted.to_s)
+
+    Debug.warn("#{name}: NetworkSync authority #{wanted.inspect} is not :owner or :host")
+    :owner
+  end
+
   def __send_hz_usable?(wanted) = wanted.is_a?(Numeric) && wanted.between?(Network::MIN_SEND_HZ, Network::MAX_SEND_HZ)
   # Seconds between two of them.
   def send_interval = 1.0 / send_hz
   # Out of a game, everything is this machine's to move (not while it reconnects: the others'
   # objects stay theirs).
   def mine? = !Network.__in_game? || owner == Network.id
+  # Whether this machine moves it: its owner's, or the host's for one it drives (out of a game,
+  # this machine's). The others follow its poses.
+  def moves? = host_driven? ? !Network.__in_game? || Network.host? : mine?
+  # The machine whose poses of it are believed.
+  def mover = host_driven? ? Network::HOST : owner
+
+  # On an object the host drives: the number of the owner's last input command the host applied,
+  # as of the newest pose here (on the host: as of now). 0 before any.
+  def acked_input = host_driven? && moves? ? Network.__applied_input(owner) : @acked_input || 0
 
   def start
     Network.__track(self)
@@ -145,8 +174,8 @@ class NetworkSync < Behaviour
 
   # Nothing heard of the object yet: what came from an owner before says nothing of the next.
   def watch_afresh
-    @send_hz = nil  # (its settings may have changed since)
-    @position = @rotation = nil
+    @send_hz = @authority = nil  # (its settings may have changed since)
+    @position = @rotation = @acked_input = nil
     @snapshots = Snapshots.new(send_interval, prop(:delay)&.to_f) if prop(:interpolate, true)
   end
 
@@ -161,21 +190,27 @@ class NetworkSync < Behaviour
   def __sends? = Network.online? && !Network.changing_level?
 
   def update(dt)
-    return watch(dt) unless mine?
+    return watch(dt) unless moves?
     return unless __sends?
 
     @since_sent += dt
     return if @since_sent < send_interval
 
     @since_sent %= send_interval  # (what is over goes to the next: a frame's length never slows the rate)
-    Network.__pose(key, transform.position, transform.rotation, (game_object if animated?))
+    send_pose
   end
 
-  # Where the owner says the object is, and what its animation does when that came along. Only the
-  # owner is believed.
+  # The acked input number a pose of it came with: kept, on one the host drives, when it came from
+  # the host.
+  def __take_acked(acked, from)
+    @acked_input = acked if host_ack?(acked, from)
+  end
+
+  # Where its mover says the object is, and what its animation does when that came along. Only the
+  # mover is believed.
   # `at`: when the host passed the pose on (Network.time), when it says.
   def __receive(position, rotation, from, animation = nil, at = nil)
-    return unless from == owner
+    return unless from == mover
 
     @position = Vector3[*position]
     @rotation = Vector3[*rotation]
@@ -186,19 +221,25 @@ class NetworkSync < Behaviour
   end
 
   # The host did not believe a move of the object (Network.validate_movement): it is put back
-  # where the host believes it is. Only the owner's own object moves.
+  # where the host believes it is. Only the machine that moves it moves it back.
   def __corrected(position)
-    transform.position = Vector3[*position] if mine?
+    transform.position = Vector3[*position] if moves?
   end
 
   # The host put the object there (Network.teleport): it is there at once. Its owner goes on from
   # there; the others watch it from there, with nothing of where it was before.
   def __placed(position)
     transform.position = position
-    watch_afresh unless mine?
+    watch_afresh unless moves?
   end
 
   private
+
+  def host_ack?(acked, from) = acked && host_driven? && from == mover
+
+  def send_pose = Network.__pose(key, transform.position, transform.rotation, (game_object if animated?), pose_ack)
+  # (Only on what the host drives: the others' poses carry none.)
+  def pose_ack = (acked_input if host_driven?)
 
   def watch(dt)
     return follow(dt) unless @snapshots

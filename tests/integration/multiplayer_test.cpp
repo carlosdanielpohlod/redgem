@@ -1219,6 +1219,39 @@ TEST_CASE("a guest's input commands reach the host in order, and the host's acks
   CHECK(ruby(*host, "Network.input_stats[:caught_up]") == "0");
 }
 
+TEST_CASE("the host moves a player's object from its input commands, and its poses say what it applied") {
+  constexpr int kCommands = 3;
+  Lan lan;
+  Engine* host = nullptr;
+  Engine* guest = nullptr;
+  std::tie(host, guest) = lan.host_and_guest();
+  for (Engine* machine : {host, guest}) {
+    ruby(
+        *machine,
+        "$platform = Scene.find('Platform'); $sync = $platform.add_component(NetworkSync, owner: 2, authority: :host)");
+  }
+  lan.rounds(kSettleRounds);
+  CHECK(ruby(*host, "$sync.moves?") == "true");
+  CHECK(ruby(*guest, "[$sync.mine?, $sync.moves?].inspect") == "[true, false]");
+  for (int i = 0; i < kCommands; ++i) ruby(*guest, "Network.input({ move: 1.0 })");
+  REQUIRE(lan.until([&] {
+    ruby(*host,
+         "seq, command = Network.take_input(2); p = $platform.transform.position; "
+         "$platform.transform.position = Vector3.new(p.x + command[:move], p.y, p.z) if command");
+    return ruby(*host, "$sync.acked_input") == std::to_string(kCommands);
+  }));
+  CHECK(x_of(*host, "$platform") == doctest::Approx(kCommands).epsilon(kNear));
+  // The owner follows the host's poses, and hears with them which of its commands they come from.
+  REQUIRE(lan.until([&] { return ruby(*guest, "$sync.acked_input") == std::to_string(kCommands); }));
+  lan.rounds(kSettleRounds);
+  CHECK(x_of(*guest, "$platform") == doctest::Approx(kCommands).epsilon(kNear));
+  // What the owner does to its own copy goes nowhere: the host's pose puts it back.
+  ruby(*guest, "$platform.transform.position = Vector3.new(" + std::to_string(kFarAlong) + ", 0, 0)");
+  lan.rounds(kSettleRounds);
+  CHECK(x_of(*host, "$platform") == doctest::Approx(kCommands).epsilon(kNear));
+  CHECK(x_of(*guest, "$platform") == doctest::Approx(kCommands).epsilon(kNear));
+}
+
 TEST_CASE("the host refuses an input command too long to be one, and counts it") {
   Lan lan;
   Engine* host = nullptr;

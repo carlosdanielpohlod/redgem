@@ -29,6 +29,12 @@ std::optional<double> time_in(const nlohmann::json& message, const char* key) {
   return message[key].get<double>();
 }
 
+std::optional<long> acked_input_in(const nlohmann::json& message) {
+  const auto found = message.find(kAckedInput);
+  if (found == message.end() || !found->is_number_integer() || *found < 1) return std::nullopt;
+  return found->get<long>();
+}
+
 nlohmann::json stamped(nlohmann::json message, double host_time) {
   message[kHostTime] = host_time;
   return message;
@@ -38,6 +44,7 @@ nlohmann::json passed_on(const nlohmann::json& message, int from) {
   nlohmann::json passed = {{kKind, message[kKind]}, {kFrom, from}, {kData, message.value(kData, nlohmann::json())}};
   if (message.contains(kName)) passed[kName] = message[kName];
   if (holds_time(message, kViewTime)) passed[kViewTime] = message[kViewTime];
+  if (const auto acked = acked_input_in(message)) passed[kAckedInput] = *acked;
   const int to = message.value(kTo, kEveryone);
   if (to != kEveryone) passed[kTo] = to;
   return passed;

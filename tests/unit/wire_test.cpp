@@ -18,6 +18,7 @@ constexpr int kPoints = 12;
 constexpr std::size_t kTooLongName = kMaxNameBytes + 1;
 constexpr std::int64_t kFarTooLargeId = 5'000'000'000;  // more than 32 bits hold
 constexpr double kNotWhole = 2.5;
+constexpr long kAcked = 42;  // an input command's number
 
 // Arrays in arrays, `depth` of them.
 json nested(int depth) {
@@ -147,6 +148,20 @@ TEST_CASE("a pose carries bytes, and no more than a pose may be") {
   CHECK_FALSE(wire::well_formed(wire::pose_message(std::vector<std::uint8_t>(kMaxPoseBytes + 1, 0), kGuest)));
   CHECK_FALSE(wire::well_formed({{wire::kKind, wire::kPose}, {wire::kData, "not bytes"}}));
   CHECK_FALSE(wire::well_formed({{wire::kKind, wire::kPose}, {wire::kData, json::array({1, 2})}}));
+}
+
+TEST_CASE("a pose may carry the number of the input command it comes from, and it is passed on") {
+  json pose = wire::pose_message({1, 2, 3}, kHostId);
+  CHECK_FALSE(wire::acked_input_in(pose).has_value());
+  pose[wire::kAckedInput] = kAcked;
+  CHECK(wire::well_formed(pose));
+  CHECK(wire::acked_input_in(pose) == kAcked);
+  CHECK(wire::passed_on(pose, kHostId)[wire::kAckedInput] == kAcked);
+  for (const json& wrong : {json(0), json(-1), json(kNotWhole), json("42")}) {
+    pose[wire::kAckedInput] = wrong;
+    CHECK_FALSE(wire::well_formed(pose));
+    CHECK_FALSE(wire::passed_on(pose, kHostId).contains(wire::kAckedInput));
+  }
 }
 
 TEST_CASE("a game's data is never bytes, nor a number that is not one") {

@@ -50,9 +50,14 @@ module Network
 
       catch_up(queue)
       command = queue.shift
+      (@applied_inputs ||= {})[peer] = command[0]
       acknowledge(peer, command[0])
       command
     end
+
+    # On the host: the number of machine `peer`'s last command taken (0: none yet), for the poses
+    # of what it drives for that player (NetworkSync authority: :host).
+    def __applied_input(peer) = (@applied_inputs || {})[peer] || 0
 
     # The number of this machine's last command the host applied (0: none yet).
     def input_acked = @input_acked || 0
@@ -151,11 +156,13 @@ module Network
       @pending_inputs = []
       @inputs = {}
       @last_input = {}
+      @applied_inputs = {}
     end
 
     def forget_inputs_of(peer)
       (@inputs || {}).delete(peer)
       (@last_input || {}).delete(peer)
+      (@applied_inputs || {}).delete(peer)
     end
   end
 end

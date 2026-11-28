@@ -6,6 +6,7 @@ module Network
     MAX_PEERS = 64            # machines in one game, the host included (net::kMaxPeers)
     RECORD_SIZE = 5           # parts of a spawn record: key, template, owner, position, rotation
     SYNC_SIZE = 3             # parts of what says where an object is: key, position, rotation
+    POSE_EXTRAS = 2           # what may follow them: its animation, and the acked input number
     ANIMATION_SIZE = 4        # parts of what says what its animation does: fade, weight, own clip, mixed clip
     CLIP_SIZE = 5             # parts of a clip: name, time, speed, loops, plays
     MAX_CLIP_NAME_SIZE = 64   # bytes in a clip's name, as a pose carries it
@@ -46,14 +47,17 @@ module Network
       # (Infinity and what is not a number compare as false, so they are out too.)
       def reachable?(number) = number.is_a?(Numeric) && number.abs <= MAX_DISTANCE
 
-      # Where an object is, as its owner sends it: [key, position, rotation], and what its animation
-      # does after them when that came along.
-      def placement?(data)
-        key, position, rotation, animation = data
-        sync_size?(data) && key.is_a?(String) && vector?(position) && vector?(rotation) && no_or_animation?(animation)
+      # Where an object is, as its mover sends it: [key, position, rotation], what its animation does
+      # after them when that came along (or nil), and the acked input number on one the host moves
+      # for a player.
+      def placement?(data) = sync_size?(data) && pose_parts?(*data)
+
+      def pose_parts?(key, position, rotation, animation = nil, acked = nil)
+        key.is_a?(String) && vector?(position) && vector?(rotation) && pose_extras?(animation, acked)
       end
 
-      def sync_size?(data) = list?(data, SYNC_SIZE) || list?(data, SYNC_SIZE + 1)
+      def pose_extras?(animation, acked) = no_or_animation?(animation) && (acked.nil? || sequence?(acked))
+      def sync_size?(data) = data.is_a?(Array) && data.size.between?(SYNC_SIZE, SYNC_SIZE + POSE_EXTRAS)
       def no_or_animation?(part) = part.nil? || animation?(part)
 
       # [fade, weight, own clip, mixed clip]: seconds of fade (none below 0), a weight from 0 to 1,

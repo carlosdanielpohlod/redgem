@@ -6831,6 +6831,41 @@
           "params": [],
           "returns": {"type": "Float"},
           "about": "seconds between two of its poses (1 / send_hz)"
+        },
+        {
+          "name": "authority",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "Symbol"},
+          "about": "who moves it: :owner (the default), or :host, from its owner's input commands (its authority setting)"
+        },
+        {
+          "name": "host_driven?",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "bool"},
+          "about": "whether the host moves it for its owner (authority: :host)"
+        },
+        {
+          "name": "moves?",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "bool"},
+          "about": "whether this machine moves it: its owner, or the host for one it drives (out of a game, always); the others follow its poses"
+        },
+        {
+          "name": "mover",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "Integer"},
+          "about": "the machine whose poses of it are believed: the host for one it drives, else its owner"
+        },
+        {
+          "name": "acked_input",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "Integer"},
+          "about": "on one the host drives: the number of its owner's last input command the host applied, as of the newest pose here (on the host, as of now); 0 before any"
         }
       ],
       "internal": [
