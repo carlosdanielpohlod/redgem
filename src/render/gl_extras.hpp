@@ -67,7 +67,8 @@ void release_card_fence(CardFence fence);
 // Lets go of the errors earlier calls left, so that the next check is of a call's own. (An
 // out-of-memory error among them is still remembered: see card_ran_out_of_memory.)
 void forget_errors();
-// Whether the calls since forget_errors left no error.
+// Whether the calls since forget_errors left no error. (An error found here is the caller's to
+// cope with: out of memory or not, it is not remembered.)
 bool no_new_error();
 // Whether the card has reported running out of memory since the program started.
 bool card_ran_out_of_memory();

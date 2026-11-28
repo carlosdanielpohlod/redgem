@@ -38,11 +38,49 @@ bool& out_of_memory_seen() {
   return seen;
 }
 
-// The next error the card left, remembering an out-of-memory one.
+// The next error the card left, remembering an out-of-memory one: one that nobody checks for is
+// let go of here (an error a caller checks for, and copes with, is not remembered).
 GLenum next_error() {
   const GLenum error = glGetError();
   if (error == GL_OUT_OF_MEMORY) out_of_memory_seen() = true;
   return error;
+}
+
+// Which query the driver answers of the card's memory: found out the first time, as the others
+// leave an error every time they are asked.
+enum class MemoryQuery { Unknown, Nvidia, Amd, None };
+
+MemoryQuery& memory_query() {
+  static MemoryQuery query = MemoryQuery::Unknown;
+  return query;
+}
+
+CardMemoryKilobytes nvidia_memory() {
+  GLint total = 0;
+  GLint available = 0;
+  glGetIntegerv(kNvxTotalKilobytes, &total);
+  glGetIntegerv(kNvxAvailableKilobytes, &available);
+  return {total, available};
+}
+
+CardMemoryKilobytes amd_memory() {
+  std::array<GLint, kAtiMeminfoValues> free{};
+  glGetIntegerv(kAtiTextureFreeKilobytes, free.data());
+  return {0, free[0]};
+}
+
+// Asks the driver the first time: the query it answers is kept, and its answer.
+CardMemoryKilobytes first_memory_query() {
+  forget_errors();
+  const CardMemoryKilobytes nvidia = nvidia_memory();
+  if (glGetError() == GL_NO_ERROR && nvidia.total > 0) {
+    memory_query() = MemoryQuery::Nvidia;
+    return nvidia;
+  }
+  forget_errors();
+  const CardMemoryKilobytes amd = amd_memory();
+  memory_query() = glGetError() == GL_NO_ERROR ? MemoryQuery::Amd : MemoryQuery::None;
+  return memory_query() == MemoryQuery::Amd ? amd : CardMemoryKilobytes{};
 }
 
 unsigned int render_buffer(int width, int height, int samples, GLenum format) {
@@ -77,7 +115,7 @@ void forget_errors() {
   }
 }
 
-bool no_new_error() { return next_error() == GL_NO_ERROR; }
+bool no_new_error() { return glGetError() == GL_NO_ERROR; }
 
 bool card_ran_out_of_memory() {
   forget_errors();
@@ -85,18 +123,17 @@ bool card_ran_out_of_memory() {
 }
 
 CardMemoryKilobytes card_memory_kilobytes() {
-  forget_errors();
-  GLint total = 0;
-  GLint available = 0;
-  glGetIntegerv(kNvxTotalKilobytes, &total);
-  glGetIntegerv(kNvxAvailableKilobytes, &available);
-  if (no_new_error() && total > 0) return {total, available};
-  forget_errors();
-  std::array<GLint, kAtiMeminfoValues> ati{};
-  glGetIntegerv(kAtiTextureFreeKilobytes, ati.data());
-  if (no_new_error()) return {0, ati[0]};
-  forget_errors();
-  return {};
+  switch (memory_query()) {
+    case MemoryQuery::Nvidia:
+      return nvidia_memory();
+    case MemoryQuery::Amd:
+      return amd_memory();
+    case MemoryQuery::None:
+      return {};
+    case MemoryQuery::Unknown:
+      break;
+  }
+  return first_memory_query();
 }
 
 int largest_target_side() {

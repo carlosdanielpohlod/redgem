@@ -30,7 +30,8 @@ std::string card_memory_said(const CardMemory& memory);
 // error). The errors waiting are read, and so forgotten.
 bool card_out_of_memory();
 
-// Logs an error, once, the first time the card has run out of memory. Called once a frame.
+// Logs an error, once, the first time the card has run out of memory (looked at every so many
+// frames). Called once a frame.
 void watch_card_memory();
 
 }  // namespace redgem

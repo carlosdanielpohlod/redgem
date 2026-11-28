@@ -2,9 +2,8 @@
 
 #include "app/engine.hpp"
 
-#include <string>
-
 #include <algorithm>
+#include <string>
 
 #include "app/scene_bodies.hpp"
 #include "app/debug_labels.hpp"
