@@ -185,8 +185,10 @@ the same pull request.
   cores by default). With more rooms open than threads, rooms share them, and a level loading in
   one holds up the others on its thread for that moment.
 - Messages travel over TCP: a packet lost on the way holds up the ones after it. What others
-  move is shown a moment behind them (interpolated), and nothing rewinds time to judge a hit where
-  its shooter saw the target (no lag compensation): fast competitive games will feel the delay.
+  move is shown a moment behind them (interpolated). The host can judge a hit where its shooter
+  saw the target (`Physics.rewind`, experimental), for what a `NetworkSync` keeps in step only,
+  and no further back than `network.max_rewind_ms`. In a room on a relay the host does not stamp
+  its poses: its handlers get no view time, and shots are judged where things are now.
 - Players behind one shared address (a campus, some mobile networks) count as one address: by
   default a relay or a dedicated server lets it connect 24 machines (a relay, open 8 rooms), and a
   game hosted directly lets 4 of them be joining at once. Whoever runs the relay, the server or
@@ -281,9 +283,10 @@ the same pull request.
   single `.glb` from Blender.
 - Import settings (experimental): a model's settings apply only when the editor imports it, and
   only Apply in the editor imports it again; a change made with `redgem assets --settings` or by
-  hand shows at the next import. Importing again replaces everything under the model's object,
-  objects you added there and scripts on its parts included; it is imported again in the open
-  scene only. Extracted pictures are copies: the imported model keeps its own. Texture
+  hand shows at the next import. `redgem assets --bake` writes a new file each time it runs: a
+  placement of the baked prefab follows it, a scene that imported it does not. Importing again
+  replaces everything under the model's object, objects you added there and scripts on its parts
+  included; it is imported again in the open scene only. Extracted pictures are copies: the imported model keeps its own. Texture
   compression is `"none"` only (the engine has no KTX2 encoder), and a texture's color space and
   normal map flag only bring warnings in the Inspector: the material slot still decides how a
   picture is read. A sound's settings are read once per name while a game runs; the editor's
@@ -345,6 +348,7 @@ menu whose look each game sets:
 
 - A fixed step and server tick a game picks (64 or 128 Hz), and a send rate of its own.
 - Moving bodies and characters drawn between physics steps, so the camera is smooth above 60 fps.
+- Rooms of more than 16 machines.
 - Shots checked by the host against where the shooter saw the others (lag compensation).
 - Inputs sent as numbered commands, character movement decided by the host, and prediction with
   correction on the player's own machine.

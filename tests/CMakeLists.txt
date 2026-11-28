@@ -60,6 +60,7 @@ unit/temp_dirs_test.cpp
   unit/asset_search_test.cpp
   unit/import_settings_test.cpp
   unit/lod_levels_test.cpp
+  unit/lod_bake_test.cpp
   unit/pose_preview_test.cpp
   unit/mcp_test.cpp
   unit/project_json_files_test.cpp
@@ -290,6 +291,8 @@ unit/temp_dirs_test.cpp
   integration/ui_scale_test.cpp
   integration/camera_helpers_test.cpp
   integration/hitboxes_test.cpp
+  integration/lag_history_test.cpp
+  integration/lag_compensation_test.cpp
   integration/decals_test.cpp
   integration/camera_switch_test.cpp
   integration/scene_parenting_test.cpp

@@ -22,7 +22,8 @@ void install_physics_family_bindings(mrb_state* mrb) {
   install_physics_bindings(mrb);
   install_rigidbody_bindings(mrb);  // after the physics': it adds to Rigidbody and CharacterController
   install_physics_query_bindings(mrb);
-  install_joint_bindings(mrb);  // after the queries': it adds to Physics
+  install_rewind_bindings(mrb);  // after the queries': it adds to Physics
+  install_joint_bindings(mrb);   // after the queries': it adds to Physics
 }
 
 // What a game is made of: its objects and the world they are in.

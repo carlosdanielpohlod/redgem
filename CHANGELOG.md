@@ -33,7 +33,7 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   its picture comes back see-through over much of it. Before, the shot warned and exited 0.
 ### Migrating
 
-- The network protocol is version 3: machines of 0.7.0 or older cannot join a game of this
+- The network protocol is version 4: machines of 0.7.0 or older cannot join a game of this
   release, nor it theirs. Games need no change.
 - The AppImage is now `RedGem-x86_64.AppImage` (it was `redgem-linux-x86_64.AppImage`), as the
   AppImage catalog asks. Update links and scripts that download it by name. The other downloads keep
@@ -41,6 +41,18 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **Lag compensation** (experimental). The host stamps the poses it passes on with its network
+  clock (`Network.time`); a guest's `Network.view_time` is the time it shows the others at, and
+  every message it sends carries it, so a host's `Network.on` handler gets it as a third argument.
+  `Physics.rewind(view_time) { Physics.raycast(...) }` puts every `NetworkSync` object and the
+  bodies under it (hit boxes posed on their bones too) where the shooter saw them, runs the
+  block, and puts them back. It never goes past now, nor further back than `game.json`'s
+  `"network": {"max_rewind_ms": 200}` (up to 1000; `Physics.max_rewind`).
+- **Baking a model from the command line.** `redgem assets <game> --bake models/oak.glb
+  [--out file.glb] [--replace] [field=value...]` applies the model's import settings and makes its levels of
+  detail outside the editor, the same levels an import makes, and writes them as a GLB of its own
+  (`prefabs/oak.glb` unless `--out` says; an existing file only with `--replace`). Fields on the
+  line change the settings for that bake only.
 - **Profile a run with no window.** `redgem run --profile` times each frame and samples the
   scripts, then lists each phase's mean and largest time and the 10 script methods most often
   running their own code. MCP's `game_run` takes `profile: true`, and `game_check` takes
