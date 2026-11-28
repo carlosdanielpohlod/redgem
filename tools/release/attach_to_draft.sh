@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Attaches the five downloads in a folder, and the players' symbols beside them
-# (redgem-symbols-<system>.zip), to the draft release of a tag, making the draft when there is
+# Attaches the five downloads in a folder, the AppImage's .zsync and the players' symbols beside
+# them (redgem-symbols-<system>.zip), to the draft release of a tag, making the draft when there is
 # none yet. What the CI's release workflow runs on a pushed tag
 # (.github/workflows/release.yml), with gh signed in (GH_TOKEN, GH_REPO) to the repository.
 #   tools/release/attach_to_draft.sh <tag> <commit> <folder>

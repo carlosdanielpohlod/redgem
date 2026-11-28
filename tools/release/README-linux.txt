@@ -6,7 +6,7 @@ Run the editor:
   bin/redgem games/platformer   open a demo; press Play, move with WASD, jump with Space
 
 The AppImage holds these same files: run it where this says bin/redgem, and name the other
-programs first (./redgem-linux-x86_64.AppImage redgem-server --help). Its demos are inside it:
+programs first (./RedGem-x86_64.AppImage redgem-server --help). Its demos are inside it:
 --appimage-extract unpacks it all into squashfs-root/.
 
 Needs a 64-bit Linux desktop with OpenGL 3.3, a processor with AVX2 and glibc 2.35 or newer
