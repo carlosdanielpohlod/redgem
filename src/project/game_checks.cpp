@@ -193,11 +193,11 @@ std::vector<std::string> script_files(const fs::path& scripts_dir) {
 
 void check_game_file(const fs::path& game_dir, CheckReport& report) {
   const GameManifest manifest = read_game_manifest(game_dir);
-  if (!manifest.max_bodies_error.empty()) report.errors.push_back(manifest.max_bodies_error);
-  if (!manifest.tick_hz_error.empty()) report.errors.push_back(manifest.tick_hz_error);
+  for (const std::string* error : {&manifest.max_bodies_error, &manifest.tick_hz_error, &manifest.prefab_budget_error,
+                                   &manifest.pack_files_error}) {
+    if (!error->empty()) report.errors.push_back(*error);
+  }
   for (const std::string& problem : network_problems(manifest)) report.errors.push_back(problem);
-  if (!manifest.prefab_budget_error.empty()) report.errors.push_back(manifest.prefab_budget_error);
-  if (!manifest.pack_files_error.empty()) report.errors.push_back(manifest.pack_files_error);
   for (const std::string& warning : manifest.physics_warnings) report.warnings.push_back(warning);
 }
 
