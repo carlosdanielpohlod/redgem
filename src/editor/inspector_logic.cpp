@@ -15,10 +15,10 @@ constexpr int kAxisY = 1;
 
 // Properties edited by dedicated widgets instead of the generic list.
 const std::set<std::string>& reserved_props() {
-  static const std::set<std::string> keys = {props::kScript, props::kBody,    props::kCollider,    props::kTrigger,
-                                             props::kMass,   props::kTag,     props::kWheel,       props::kVisible,
-                                             props::kPrefab, props::kTerrain, props::kTerrainSize, props::kTerrainCells,
-                                             props::kLayer};
+  static const std::set<std::string> keys = {
+      props::kScript,      props::kBody,         props::kCollider, props::kTrigger,    props::kMass,
+      props::kTag,         props::kWheel,        props::kVisible,  props::kPrefab,     props::kTerrain,
+      props::kTerrainSize, props::kTerrainCells, props::kLayer,    props::kPrefabFile, props::kPrefabOverrides};
   static const std::set<std::string> with_joints = [] {
     std::set<std::string> all = keys;
     for (const std::string& key : joint_property_keys()) all.insert(key);
@@ -94,6 +94,10 @@ bool is_custom(const std::string& key) { return reserved_props().count(key) == 0
 
 bool can_add_property(const PropertyMap& props, const std::string& key) {
   return !key.empty() && is_custom(key) && props.count(key) == 0;
+}
+
+std::string override_row(const std::string& part, const std::string& field, const std::string& value) {
+  return part + "  " + field + " = " + value;
 }
 
 bool wheel_card_shown(const std::optional<std::string>& parent_body, bool is_wheel) {

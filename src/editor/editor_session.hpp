@@ -15,6 +15,7 @@
 #include "editor/inspector_logic.hpp"
 #include "editor/new_object_kinds.hpp"
 #include "editor/selection.hpp"
+#include "editor/prefab_instances.hpp"
 #include "editor/prefab_preview.hpp"
 #include "editor/scene_recovery.hpp"
 #include "scene/shapes/terrain.hpp"
@@ -153,6 +154,18 @@ class EditorSession {
   bool can_export_prefab() const { return editing() && selected_roots().size() == 1; }
   // Saves the selected hierarchy as a reusable file, leaving this scene unchanged.
   bool export_prefab(const std::string& name, std::string& error);
+  // A prefab placement's overrides (editor_session_overrides.cpp; see prefab_instances.hpp), each
+  // change one undo step, refused while the game runs or on an object that is no placement.
+  bool is_placement(ObjectId id) const;
+  // What the placement overrides, a field per row; empty (with why in `error`) when its overrides
+  // cannot be read.
+  std::vector<prefab_instances::Field> prefab_fields(ObjectId placement, std::string& error) const;
+  // Drops one field of a part, every override of a part (`name` empty), or all of them (both empty).
+  bool revert_prefab_field(ObjectId placement, const std::string& path, const std::string& name, std::string& error);
+  // Writes the overrides into the prefab file (saved at once: every placement of it gets them).
+  bool apply_prefab(ObjectId placement, std::string& error);
+  // Replaces the placement with plain objects, which become the selection; kNoObject on failure.
+  ObjectId unpack_prefab(ObjectId placement, std::string& error);
   // Moves `child` under `parent` (kNoObject = top level), keeping where it is in the world.
   void reparent(ObjectId child, ObjectId parent);
   // The same for the selection's top level (see selected_roots), one undo step. What would go
@@ -211,6 +224,8 @@ class EditorSession {
   void keep_my_edits() { external_change_pending_ = false; }
 
  private:
+  // Whether a placement's overrides can be changed now; why not in `error`.
+  bool can_change_placement(ObjectId placement, std::string& error) const;
   // A child moved to another parent no longer hangs from a prefab part (unrecorded).
   void unhang(int index);
   EditorSession(std::filesystem::path game_dir, SceneDocument document);

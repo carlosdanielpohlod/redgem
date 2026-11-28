@@ -393,8 +393,10 @@ promise of how it will be closed.
   `images/` afterwards does not change the scene (pick it again). The Inspector does not set a
   texture's sampler or UV set.
 - [Prefab file](docs/prefabs.md) instance overrides are listed, reverted, applied and unpacked
-  from the command line; the editor Inspector does not show them yet. Applying cannot be undone in
-  the prefab file (only in the scene). Overrides do not reach materials (shared by every
+  from the command line and the Inspector's Prefab card. The card lists fields as text, names a part by its path
+  of identities (not its name), and has no per-part "revert part" button (revert each field, or
+  all). Applying cannot be undone in the
+  prefab file (only in the scene). Overrides do not reach materials (shared by every
   instance; use `tint`). Scripted prefab imports are synchronous and support rigid hierarchies
   only, and a running scene does not see a changed prefab file until reloaded. Export needs
   complete skeletons and descendant-only animation; it does not replace the original selection

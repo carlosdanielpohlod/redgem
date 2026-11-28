@@ -76,6 +76,7 @@ void draw_runtime_view(EditorSession& session, int index) {
 void draw_components(PanelContext& context, int index) {
   draw_header(context, index);
   draw_transform(context, index);
+  if (!draw_prefab(context, index)) return;
   draw_mesh(context, index);
   draw_light(context, index);
   draw_camera(context, index);

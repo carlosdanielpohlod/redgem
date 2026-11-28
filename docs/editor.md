@@ -160,6 +160,16 @@ When a save leaves out more than the save before it, the Console logs a line wit
 compact <game> [--scene name]` does the same from the command line: it rewrites a scene without its
 repeats and unused data and says how much it left out (see [the command line](command-line.md)).
 
+## Prefab placements
+
+Select a placement of a prefab file and the Inspector shows a **Prefab** card under Transform. It
+names the file and lists each field the placement overrides, as "part  field = value"; the
+placement's own properties are fields of its root. The arrow next to a field reverts it to the
+file's value. **Revert all** drops every override. **Apply to prefab** writes them into the file,
+so every placement of it gets them. **Unpack** turns the placement into plain objects. Apply and
+Unpack ask first. Each is one undo step; undoing Apply leaves the file written. See
+[Prefabs](prefabs.md#revert-apply-and-unpack).
+
 ## Scenes
 
 A game can have several scenes: levels, missions, menus. Each is a `.glb` file, known by the name
