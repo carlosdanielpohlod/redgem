@@ -46,6 +46,7 @@ struct Game {
     REQUIRE(write_text_file(dir / kTexture, "not read by the tool", error));
     REQUIRE(write_text_file(dir / "notes.txt", "no asset kind", error));
     auto scene = SceneDocument::create_empty(dir / "scene.glb");
+    scene.add_empty("Ground");  // (a saved scene holds at least one object)
     REQUIRE_MESSAGE(scene.save(error), error);
   }
   ~Game() {
