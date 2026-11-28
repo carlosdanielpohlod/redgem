@@ -47,11 +47,16 @@ std::string settings_lines(const SceneDocument& document, int index) {
   return text;
 }
 
-// The scene's lights, a line each (at most kMostLights), which scene_edit's light words change.
-std::string lights_lines(const SceneDocument& document) {
+std::vector<int> light_objects(const SceneDocument& document) {
   std::vector<int> lights;
   for (int index = 0; index < document.node_count(); ++index)
     if (document.node(index).light) lights.push_back(index);
+  return lights;
+}
+
+// The scene's lights, a line each (at most kMostLights), which scene_edit's light words change.
+std::string lights_lines(const SceneDocument& document) {
+  const std::vector<int> lights = light_objects(document);
   if (lights.empty()) return "lights: none (the scene is lit by a default sun)\n";
   std::string text = "lights (scene_edit changes them with light_color, light_intensity...):\n";
   for (std::size_t at = 0; at < lights.size() && at < kMostLights; ++at)

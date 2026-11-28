@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <sstream>
 
@@ -21,7 +22,7 @@ constexpr double kFastest = kFastestExposureSpeed;
 
 using Kind = SettingKind;
 
-const std::vector<EnvironmentSetting> kSettings = {
+constexpr EnvironmentSetting kSettings[] = {
     {env::kSkyTop, Kind::Color, 0, 0, "the sky straight up"},
     {env::kSkyHorizon, Kind::Color, 0, 0, "the sky around the horizon; the fog's color unless fog_color says"},
     {env::kGroundColor, Kind::Color, 0, 0, "below the horizon; lights surfaces from below"},
@@ -119,12 +120,12 @@ std::string flag_problem(const EnvironmentSetting& setting, const PropertyValue&
 
 }  // namespace
 
-const std::vector<EnvironmentSetting>& environment_settings() { return kSettings; }
+EnvironmentSettings environment_settings() { return {std::begin(kSettings), std::end(kSettings)}; }
 
 const EnvironmentSetting* environment_setting(const std::string& key) {
-  const auto found = std::find_if(kSettings.begin(), kSettings.end(),
-                                  [&key](const EnvironmentSetting& setting) { return key == setting.key; });
-  return found == kSettings.end() ? nullptr : &*found;
+  const auto* found = std::find_if(std::begin(kSettings), std::end(kSettings),
+                                   [&key](const EnvironmentSetting& setting) { return key == setting.key; });
+  return found == std::end(kSettings) ? nullptr : found;
 }
 
 std::string environment_value_problem(const EnvironmentSetting& setting, const PropertyValue& value) {

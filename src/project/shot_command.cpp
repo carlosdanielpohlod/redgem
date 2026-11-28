@@ -241,19 +241,28 @@ std::optional<Vec3> point_from(const std::string& text) {
   return Vec3{sides[kXSide], sides[kYSide], sides[kZSide]};
 }
 
-bool poses_alone(const ToolLine& line) {
-  const bool both = line.value(kFromOption) && line.value(kLookAtOption);
-  return both && !line.value(kCameraOption);
+// The point an option gives; nothing when it is not given, or is no point.
+std::optional<Vec3> point_option(const ToolLine& line, const char* option) {
+  const auto text = line.value(option);
+  if (!text) return std::nullopt;
+  return point_from(*text);
+}
+
+bool asks_pose(const ToolLine& line) { return line.value(kFromOption) || line.value(kLookAtOption); }
+
+// Whether a pose is two points apart.
+bool points_apart(const std::optional<Vec3>& from, const std::optional<Vec3>& look_at) {
+  return from && look_at && length(*look_at - *from) > kEpsilon;
 }
 
 // The pose --from and --look-at give, into `request` (none when neither is given). False when they
 // are not two points apart, or come with --camera.
 bool read_pose(const ToolLine& line, ShotRequest& request) {
-  if (!line.value(kFromOption) && !line.value(kLookAtOption)) return true;
-  if (!poses_alone(line)) return false;
-  const auto from = point_from(*line.value(kFromOption));
-  const auto look_at = point_from(*line.value(kLookAtOption));
-  if (!from || !look_at || length(*look_at - *from) <= kEpsilon) return false;
+  if (!asks_pose(line)) return true;
+  if (line.value(kCameraOption)) return false;
+  const auto from = point_option(line, kFromOption);
+  const auto look_at = point_option(line, kLookAtOption);
+  if (!points_apart(from, look_at)) return false;
   request.play.pose = CameraPose{*from, *look_at};
   return true;
 }

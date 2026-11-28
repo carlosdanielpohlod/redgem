@@ -61,6 +61,15 @@ void add_pose(std::vector<std::string>& words, const Json& args) {
   }
 }
 
+// --scene and --camera, when the call names them.
+void add_named(std::vector<std::string>& words, const Json& args) {
+  for (const char* key : {"scene", "camera"}) {
+    if (!args.contains(key)) continue;
+    words.push_back(std::string("--") + key);
+    words.push_back(args[key]);
+  }
+}
+
 // `redgem shot ...` as a program of its own: a graphics driver that crashes while it opens a
 // window or draws (raylib goes on even when it cannot make one) takes only that process down.
 std::vector<std::string> shot_words(const Options& options, const Json& args, const std::filesystem::path& file) {
@@ -72,11 +81,7 @@ std::vector<std::string> shot_words(const Options& options, const Json& args, co
                                  shot_size(args),
                                  "--at",
                                  number_text(args.value("at", kDefaultShotSeconds), kSecondsDecimals)};
-  for (const char* key : {"scene", "camera"}) {
-    if (!args.contains(key)) continue;
-    words.push_back(std::string("--") + key);
-    words.push_back(args[key]);
-  }
+  add_named(words, args);
   add_pose(words, args);
   return words;
 }

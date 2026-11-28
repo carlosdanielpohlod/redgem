@@ -3,8 +3,8 @@
 // Every setting of an environment object (see environment.hpp), with what it holds, the values it
 // takes and what it does: what the scripts' Environment module and the tools check a value with.
 
+#include <cstddef>
 #include <string>
-#include <vector>
 
 #include "render/environment.hpp"
 #include "scene/property.hpp"
@@ -29,8 +29,15 @@ struct EnvironmentSetting {
   const char* choice = nullptr;  // the only text a Text setting takes, if any
 };
 
-// The settings, in the order environment.hpp lists them.
-const std::vector<EnvironmentSetting>& environment_settings();
+// The settings, in the order environment.hpp lists them, to go through.
+struct EnvironmentSettings {
+  const EnvironmentSetting* first;
+  const EnvironmentSetting* last;  // (past the end)
+  const EnvironmentSetting* begin() const { return first; }
+  const EnvironmentSetting* end() const { return last; }
+  std::size_t size() const { return static_cast<std::size_t>(last - first); }
+};
+EnvironmentSettings environment_settings();
 
 // The setting of that name, or nullptr.
 const EnvironmentSetting* environment_setting(const std::string& key);
