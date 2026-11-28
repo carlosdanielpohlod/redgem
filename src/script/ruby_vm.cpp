@@ -174,6 +174,8 @@ void RubyVm::set_sampling(bool on) {
   budget_.set_sampler(on ? &sampler_ : nullptr);
 }
 
+void RubyVm::hold_sampling(bool held) { budget_.set_sampler(held || !sampler_.enabled() ? nullptr : &sampler_); }
+
 // What went wrong, as Ruby tells it: the exception inspected, then where it came from.
 std::string RubyVm::describe_exception(mrb_value exception) {
   mrb_bool failed = false;

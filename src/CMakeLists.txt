@@ -928,6 +928,7 @@ if(NOT ANDROID)
     project/run_command.cpp
     project/run_input.cpp
     project/run_plan.cpp
+    project/run_profile.cpp
     project/run_session.cpp
     project/runtime_query.cpp
     project/mcp_game_tools.cpp

@@ -15,6 +15,8 @@
 #include "core/config.hpp"
 #include "project/mcp_game_tools.hpp"
 #include "project/mcp_build_tool.hpp"
+#include "project/check_command.hpp"
+#include "project/run_plan.hpp"
 #include "project/mcp_import_settings_tool.hpp"
 #include "project/mcp_project_tools.hpp"
 #include "project/mcp_terrain_tool.hpp"
@@ -91,10 +93,17 @@ Json edit_files(const Options& options, const Json& args) {
 Words run_words(const Options& options, const Json& args) {
   Words words{"run", options.game.string(), "--frames", std::to_string(args.value("frames", kDefaultRunFrames))};
   for (const char* key : {"scene", "seed", "assert", "until", "print", "every"}) option(words, args, key);
+  if (args.value("profile", false)) words.push_back(kProfileOption);
   if (args.contains("input")) {
     words.push_back("--input");
     words.push_back(inside(options, args, "input"));
   }
+  return words;
+}
+
+Words check_words(const Options& options, const Json& args) {
+  Words words{kCheckCommand, options.game.string()};
+  if (args.value("run_tests", false)) words.emplace_back(kRunTestsOption);
   return words;
 }
 
@@ -161,7 +170,7 @@ Words reading_command(const Options& options, const std::string& name, const Jso
 
 Words command(const Options& options, const std::string& name, const Json& args) {
   if (name == "game_run") return run_words(options, args);
-  if (name == "game_check") return {"check", options.game.string()};
+  if (name == "game_check") return check_words(options, args);
   return reading_command(options, name, args);
 }
 
