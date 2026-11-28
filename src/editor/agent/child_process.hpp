@@ -59,7 +59,8 @@ using ProgramTest = std::function<bool(const std::filesystem::path& file)>;
 // `extensions` (Windows' .exe, .cmd ...; "" first elsewhere). Empty when nowhere.
 std::filesystem::path find_program_in(const std::string& program, const std::string& search_path, char separator,
                                       const std::vector<std::string>& extensions, const ProgramTest& runnable);
-// The same on this machine, with its PATH (and PATHEXT on Windows).
+// The same on this machine, with its PATH (and PATHEXT on Windows). On Linux and the Mac, a name
+// not on PATH is also looked for where a terminal's PATH would find it (see program_search.hpp).
 std::filesystem::path find_program(const std::string& program);
 
 }  // namespace redgem::agent

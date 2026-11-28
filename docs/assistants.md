@@ -90,6 +90,7 @@ ran main for 30 frames (0.5 s): 1 errors, 0 warnings
 | Copy, group or remove several | `scene_edit` `duplicate`, `group` or `remove` with `objects` |
 | Settings, input, texts, dialogues, quests | `project` (`settings`, `set_settings`, `texts`, `set_texts`, `story`, `set_story`) |
 | Another level | `project` `new_scene`, then `editor` `open_scene` |
+| Sand, grass and rock on a terrain | `terrain` `set_layers`, `scene_edit` `prop.terrain_layers=`, then `terrain` `paint` |
 | Change one copy of a prefab | `scene_prefab` `override` a `part`, then `revert`, `apply` or `unpack` |
 | Ship it | `build` `start` (a `target`), then `build` `status` with `wait` |
 | Does it play | `game_run`; `print` and `assert` read the game, e.g. `Scene.find('Coin6').transform.position` |
@@ -225,22 +226,34 @@ the game's folder, and it gets the editor's MCP tools ([MCP tools](mcp.md#live-e
 list, select, move, add and remove objects in the open scene, play and stop the game, read the
 editor's events and errors, and look at the viewport.
 
+To use it:
+
+1. Install [Node.js](https://nodejs.org) 18 or newer, with npm. On Ubuntu or Debian, run
+   `sudo apt install nodejs npm`: the `nodejs` package alone has no `npx`.
+2. Check it in a terminal: `npx --version` prints a version.
+3. Log in once in a terminal: run `claude` and type `/login` (Claude Code), or run `codex login`
+   (Codex, or set an `OPENAI_API_KEY`). The editor never asks for a password.
+4. Open the **Agent** tab and start a session.
+
 The editor speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) to agents. Each
-agent is its own program, an open-source adapter that the editor starts:
+agent is its own program, an open-source adapter that the editor starts. You do not install it: the
+editor runs it with `npx --yes <package>`, which downloads it the first time.
 
-| Agent | Adapter | Install |
-|-------|---------|---------|
-| Claude Code | `claude-agent-acp` | `npm i -g @agentclientprotocol/claude-agent-acp` |
-| Codex | `codex-acp` | `npm i -g @agentclientprotocol/codex-acp` |
+| Agent | Adapter | npm package |
+|-------|---------|-------------|
+| Claude Code | `claude-agent-acp` | `@agentclientprotocol/claude-agent-acp` |
+| Codex | `codex-acp` | `@agentclientprotocol/codex-acp` |
 
-Both need [Node.js](https://nodejs.org). If the adapter is not installed but `npx` is, the editor
-runs it with `npx --yes <package>`, which downloads it the first time. If neither is there, the
-panel says what to install.
+Installing an adapter yourself is optional (`npm i -g <package>`). The editor then starts it
+directly, without npx.
 
-The adapters log in the way their own command line tools do, and the editor never asks for a
-password. Log in once in a terminal (`claude`, then `/login`; or `codex login`, or an
-`OPENAI_API_KEY`), then start a new session in the panel. If an agent asks for a login, the panel
-shows its message and how to log in.
+An editor started from a desktop launcher or an AppImage does not get your terminal's PATH. So when
+a program is not on its PATH, the editor on Linux and macOS also asks your login shell for its PATH,
+and looks in the folders where nvm, asdf, Volta, fnm, npm and Homebrew install Node.js. If it still
+does not find the adapter or `npx`, the panel says what to install. You can also give the command's
+full path in the agent's settings (the gear).
+
+If an agent asks for a login, the panel shows its message and how to log in.
 
 ### Using it
 

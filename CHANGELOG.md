@@ -31,6 +31,14 @@ a game of this release, nor it theirs.
 
 - A dedicated server's `--max-players` is the game's `network.max_players` (16) unless given, and
   may be up to 63 (it was 8, up to 15).
+### Fixed
+
+- The Agent panel now finds Node.js (and `npx`) for an editor started from a desktop launcher or an
+  AppImage. On Linux and macOS, a program not on the editor's PATH is also looked for on the login
+  shell's PATH, and in the folders of nvm, asdf, Volta, fnm, npm and Homebrew. The agent then runs
+  with that folder on its PATH. When Node.js is missing, the panel says that it is needed, how to
+  install it on Ubuntu or Debian, and that a full command path can be set in the agent's settings.
+  The docs list the steps the panel needs.
 
 ## [0.7.0] - 2026-11-22
 
@@ -41,6 +49,9 @@ network protocol is the same.
 
 ### Added
 
+- **Agents paint terrains.** MCP's new `terrain` tool reads and writes a terrain's layers file
+  (terrains/<name>.json: its ground layers and the rules that paint them), refusing one the game
+  could not read, and paints an object's layers by those rules as `redgem scene paint` does.
 - **Agents change prefab placements.** MCP's new `scene_prefab` tool lists a placement's
   overrides and overrides fields of its inherited parts, reverts them, applies them to the prefab
   file or unpacks the placement, as `redgem scene override` and the Inspector do. In a live editor
@@ -187,6 +198,11 @@ network protocol is the same.
   in step with the fixed-step frames: exactly 48000/fps samples a frame, with the fraction carried
   over, so the sound never drifts. Positional sounds, music, effects, ducking, Doppler and occlusion
   are all in it. `--record-audio off` records the pictures alone.
+- **A camera follows where a body is drawn.** `transform.render_position` and
+  `render_rotation` (experimental) say where an object is drawn this frame, between its body's
+  last two steps; `Camera.follow` and `Camera.orbit` follow it, so at 240 fps a following camera
+  moves as evenly as its target. A system test plays at a frame rate of its own with
+  `t.frame_rate = 240`.
 - **Bodies are drawn between physics steps.** A game drawn more often than it ticks draws its
   dynamic bodies, characters and vehicles (and what rides on them, a camera parented to a
   character included) between their last two steps, as far as the frame is into the next one, so
