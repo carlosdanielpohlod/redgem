@@ -12,6 +12,7 @@
 
 #include "app/engine.hpp"
 #include "app/presenter.hpp"
+#include "core/math.hpp"
 #include "core/config.hpp"
 #include "project/tool_line.hpp"
 
@@ -22,12 +23,22 @@ inline constexpr const char* kSceneOption = "--scene";
 inline constexpr const char* kSecondsOption = "--seconds";
 inline constexpr const char* kFramesOption = "--frames";
 
+// Where a camera of a tool's own looks from, and the point it looks at.
+struct CameraPose {
+  Vec3 from;
+  Vec3 look_at;
+};
+
+// What the camera a pose places is called.
+inline constexpr const char* kPoseCameraName = "Tool Camera";
+
 // What to play.
 struct PlayRequest {
   std::filesystem::path game_dir;
   std::string scene;                      // "main" is scene.glb
   std::optional<std::string> camera;      // the object whose camera shows the game (else the first camera)
   std::optional<std::uint32_t> seed = 0;  // tools repeat the same stream unless given another seed
+  std::optional<CameraPose> pose{};       // a still camera of its own placed there, in place of camera
 };
 
 // A folder of one run's own, empty as it starts and gone with it.
@@ -52,6 +63,10 @@ std::variant<std::unique_ptr<Engine>, std::string> engine_for(const PlayRequest&
 // Leaves the camera of the object `name` the only one of the scene, so it is the one that shows
 // it. Why not, when no object of that name has a camera (the cameras there are, listed).
 std::optional<std::string> keep_camera(SceneDesc& scene, const std::string& name);
+
+// Leaves a still camera at `pose` the only one of the scene (no script moves it), so it shows the
+// scene from there.
+void place_camera(SceneDesc& scene, const CameraPose& pose);
 
 // The most a tool plays a game for, in fixed steps: an hour of a game at the fastest tick (so an
 // hour of any game, which `--seconds` turns into its own steps).

@@ -5,11 +5,10 @@
 #include <mruby.h>
 #include <mruby/string.h>
 
-#include <algorithm>
 #include <cmath>
-#include <iterator>
 #include <string>
 
+#include "render/environment_settings.hpp"
 #include "scene/property.hpp"
 #include "scene/props.hpp"
 #include "script/bindings/binding_helpers.hpp"
@@ -21,60 +20,14 @@ namespace {
 using namespace binding;
 namespace env = props::environment;
 
-// What a setting holds.
-enum class Kind { Color, Number, Text, Flag };
+using Kind = SettingKind;
+using Setting = EnvironmentSetting;
 
-struct Setting {
-  const char* key;
-  Kind kind;
-};
-
-// Every setting of an environment object (see render/environment.hpp).
-constexpr Setting kSettings[] = {
-    {env::kSkyTop, Kind::Color},
-    {env::kSkyHorizon, Kind::Color},
-    {env::kGroundColor, Kind::Color},
-    {env::kFogColor, Kind::Color},
-    {env::kFogDensity, Kind::Number},
-    {env::kFogHeight, Kind::Number},
-    {env::kFogFalloff, Kind::Number},
-    {env::kFogSunScatter, Kind::Number},
-    {env::kHaze, Kind::Number},
-    {env::kAmbient, Kind::Number},
-    {env::kExposure, Kind::Number},
-    {env::kBloom, Kind::Number},
-    {env::kVignette, Kind::Number},
-    {env::kSunGlow, Kind::Number},
-    {env::kWind, Kind::Number},
-    {env::kShadows, Kind::Number},
-    {env::kAmbientOcclusion, Kind::Number},
-    {env::kContrast, Kind::Number},
-    {env::kSaturation, Kind::Number},
-    {env::kGrain, Kind::Number},
-    {env::kAberration, Kind::Number},
-    {env::kSkyImage, Kind::Text},
-    {env::kSkyRotation, Kind::Number},
-    {env::kSkyIntensity, Kind::Number},
-    {env::kMsaa, Kind::Number},
-    {env::kShadowCascades, Kind::Number},
-    {env::kShadowDistance, Kind::Number},
-    {env::kShadowSoftness, Kind::Number},
-    {env::kLocalShadows, Kind::Number},
-    {env::kAntialias, Kind::Text},
-    {env::kGlowLimit, Kind::Number},
-    {env::kAutoExposure, Kind::Flag},
-    {env::kExposureMinEv, Kind::Number},
-    {env::kExposureMaxEv, Kind::Number},
-    {env::kExposureSpeedUp, Kind::Number},
-    {env::kExposureSpeedDown, Kind::Number},
-    {env::kExposureCompensation, Kind::Number},
-    {env::kFoliageTranslucency, Kind::Number},
-};
-
+// A setting of render/environment_settings.hpp; the scripts' values are held to its kind, and the
+// renderer holds the numbers to their ranges.
 const Setting& setting_named(mrb_state* mrb, const std::string& key) {
-  const auto* found = std::find_if(std::begin(kSettings), std::end(kSettings),
-                                   [&](const Setting& setting) { return key == setting.key; });
-  if (found == std::end(kSettings)) mrb_raisef(mrb, E_ARGUMENT_ERROR, "Environment has no setting %s", key.c_str());
+  const Setting* found = environment_setting(key);
+  if (found == nullptr) mrb_raisef(mrb, E_ARGUMENT_ERROR, "Environment has no setting %s", key.c_str());
   return *found;
 }
 
@@ -133,6 +86,7 @@ PropertyValue value_of(mrb_state* mrb, const Setting& setting, mrb_value value) 
     case Kind::Flag:
       return flag_of(mrb, value, setting.key);
     case Kind::Number:
+    case Kind::Whole:
       break;
   }
   return number_of(mrb, value, setting.key);

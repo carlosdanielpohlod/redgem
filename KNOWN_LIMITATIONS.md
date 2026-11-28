@@ -455,7 +455,7 @@ promise of how it will be closed.
   synchronous, limited to 64 MiB and embedded GLB buffers, and needs the original scene to remain
   loadable when reopening. Linked images keep their existing paths; scripts and external assets
   are not backed up. See [scene recovery](docs/editor.md#scene-recovery).
-- No animation preview. Only fly camera movement keys can be rebound; dark theme only.
+- Only fly camera movement keys can be rebound; dark theme only.
 - The scene preview renders at logical viewport resolution. The editor has a manual interface
   scale, while the project hub uses automatic monitor scaling.
 
@@ -593,13 +593,14 @@ promise of how it will be closed.
   first happens. A game that keeps spawning (bullets, debris) has to destroy what it no longer
   needs.
 - `Game.load_scene` is synchronous. `Game.load_scene_async` reads, parses and decodes pictures in
-  a bounded shared worker and makes the scene ready over frames within a per-frame budget, but
-  creating the scene's objects, its water and its navigation bake still take one frame each, and
-  the editor's Play view uploads the new scene's textures and meshes in the frame it first shows
-  it. Old and new scenes, their physics worlds included, coexist in memory until the swap, and
-  the new one's decoded pictures are all held at once until they are on the graphics card.
-  Offline fixed-step runs intentionally wait for the reader and activate all at once, for
-  reproducible activation frames.
+  a bounded shared worker and makes the scene ready over frames within a per-frame budget (its
+  bodies, then its navigation grid when game.json bakes one on load, then its uploads), but
+  creating the scene's objects, its water and the broad-phase pass before its navigation bake
+  still take one frame each, and the editor's Play view uploads the new scene's textures and
+  meshes in the frame it first shows it. Old and new scenes, their physics worlds and navigation
+  grids included, coexist in memory until the swap, and the new one's decoded pictures are all
+  held at once until they are on the graphics card. Offline fixed-step runs intentionally wait for
+  the reader and activate all at once, for reproducible activation frames.
 - `Debug` supports an opt-in foreground phase profiler, FPS/frame-time overlay, immediate
   world-space lines/wire boxes and labels, GPU pass timings and a sampling profiler of the scripts.
   GPU timings need desktop OpenGL 3.3 timer queries and the game's own window: OpenGL ES
@@ -863,6 +864,10 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
 - MCP's `import_settings` `apply` needs a connected editor, and it reaches only the open scene:
   other scenes keep their old import until they are opened and applied too. It finds only the
   objects the editor imported (they carry `model_file`).
+- MCP's `environment` checks each setting's kind and range, but not that a `sky_image` is in the
+  images folder: a missing picture shows the gradient sky. `game_shot`'s `from` and `look_at`
+  camera has the default lens (45 degrees), and a script that makes a camera of its own while the
+  game plays can still take the picture over.
 - MCP's `project` tool checks a write as `redgem check` does: `game.json`'s physics, input and
   menu sections, and what the locales, dialogues and quests name of each other. Other sections of
   `game.json` and items no quest names are written as given. It edits files only: an open editor
