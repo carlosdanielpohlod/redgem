@@ -17,6 +17,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **Agents read crash reports and record videos.** MCP's new `crash_reports` tool lists and reads
+  the reports a built game wrote when it crashed, and symbolizes one, as `redgem symbolize`
+  does. The new `game_record` tool plays the saved game into a video next to it, as
+  `redgem <game> --record` does.
 - **How much graphics memory a game uses.** `redgem shot` ends with a line such as `graphics
   memory: 2310 of 6141 MB used`, and the statistics overlay shows the same line under the graphics
   card's passes. NVIDIA's drivers tell used and total, AMD's what is free, the others nothing.

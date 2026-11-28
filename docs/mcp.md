@@ -40,6 +40,8 @@ Legacy clients send `initialize`, then `notifications/initialized`, before using
 | `build` | Makes a standalone game from the saved files, on a thread of its own (see [Building the game](#building-the-game)): `action` `start` or `status`. |
 | `terrain` | A terrain's ground layers and the rules that paint them, as files (see [Terrain layers](#terrain-layers)): `action` `layers`, `set_layers` or `paint`. |
 | `import_settings` | How the engine takes in one `asset` (see [Import settings](#import-settings)): `action` `settings`, `set` or `apply`. |
+| `crash_reports` | The reports a built game wrote when it crashed (see [Crash reports and videos](#crash-reports-and-videos)): `action` `list`, `read` or `symbolize`. Read-only. |
+| `game_record` | Plays the saved game into a video next to it, as `redgem <game> --record` does (see [Crash reports and videos](#crash-reports-and-videos)). |
 | `api` | Reads the API index, a `class`, or a `search`. |
 | `events` | Reads this server's log history with `since`, `limit` (default 20, maximum 32), `level`. |
 
@@ -251,6 +253,37 @@ it is imported. `apply` finds the objects the editor imported from that model (t
 is replaced by the new import. Each object is one undo step, unsaved until `save`. Without an
 editor, `apply` is refused: the settings are saved, and the editor uses them when it imports the
 model. `--read-only` keeps `settings`.
+
+## Crash reports and videos
+
+A built game that crashes writes a report in the `crashes` folder of its players' folder, beside
+its save (see [Crash reports and symbols](shipping.md#crash-reports-and-symbols)).
+`crash_reports` reads them:
+
+| Action | Result |
+|--------|--------|
+| `list` | The reports, newest first, a line each with its name and size. `limit` defaults to 10. |
+| `read` | One report by `name`, as `list` gives it: the game, the engine version, the system, the build id, the cause and the backtrace. |
+| `symbolize` | The report with the function and the file and line of each frame of the game's program, as `redgem symbolize` does. The symbols are looked for in `symbols`, a folder next to the game: by default its build folder, `<game>-build`. For a release, unzip its `redgem-symbols-<system>.zip` into a folder there. It needs `llvm-addr2line` or `addr2line` on the `PATH`. |
+
+```json
+{"action": "list"}
+{"action": "symbolize", "name": "crash-20261024-130509.log"}
+```
+
+`game_record` plays the saved game into a video, in a window of its own, as
+[`redgem <game> --record`](shipping.md#recording-a-video) does. It needs a display, and `ffmpeg`
+on the `PATH`. Each frame moves the game on by exactly `1/fps` seconds.
+
+| Argument | Meaning |
+|----------|---------|
+| `seconds` | How long the video is: 5 unless given, at most 30. |
+| `size` | The size the game is drawn at: `1280x720` unless given, at most `3840x2160`. |
+| `fps` | Frames a second: 30 unless given, at most 60. |
+| `audio` | `true` puts the game's sound in the video. |
+| `name` | The video's name: it goes into `<game>-recordings/<name>.mp4`, next to the game (`recording` unless given). One already there is replaced only with `confirm: true`. |
+
+The call waits for the video to be made, then says its path and size.
 
 ## Live editor
 

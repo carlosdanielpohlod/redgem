@@ -15,6 +15,8 @@
 #include "core/config.hpp"
 #include "project/mcp_game_tools.hpp"
 #include "project/mcp_build_tool.hpp"
+#include "project/mcp_crash_tool.hpp"
+#include "project/mcp_record_tool.hpp"
 #include "project/mcp_import_settings_tool.hpp"
 #include "project/mcp_project_tools.hpp"
 #include "project/mcp_terrain_tool.hpp"
@@ -229,6 +231,8 @@ constexpr Native kNativeTools[] = {
     {"scene_prefab", prefab_files},
     {"project", project_tool},
     {"build", build_tool},
+    {"crash_reports", crash_reports_tool},
+    {"game_record", game_record},
     {"terrain", terrain_tool},
     {"import_settings", import_settings_tool},
 };

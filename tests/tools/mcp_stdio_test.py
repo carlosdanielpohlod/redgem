@@ -100,6 +100,17 @@ class McpStdioTest(unittest.TestCase):
         self.assertTrue(base64.b64decode(content[0]["data"]).startswith(PNG_SIGNATURE))
         self.assertIn("128x72", content[1]["text"])
 
+    def test_record_makes_a_video_next_to_the_game(self):
+        if not shutil.which("ffmpeg") or not os.environ.get("DISPLAY"):
+            self.skipTest("recording needs ffmpeg and a display")
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder) / "game"
+            shutil.copytree(GAME, game)
+            replies, _ = exchange(game, [modern_call(1, "game_record", {"seconds": 1, "size": "320x180"})])
+            result = replies[0]["result"]
+            self.assertFalse(result["isError"], result)
+            self.assertTrue((Path(folder) / "game-recordings" / "recording.mp4").is_file())
+
     def test_bad_arguments_are_tool_errors_the_model_can_read(self):
         replies, _ = exchange(GAME, [modern_call(1, "game_run", {"frames": 601})])
         self.assertTrue(replies[0]["result"]["isError"])

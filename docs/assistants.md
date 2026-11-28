@@ -97,6 +97,8 @@ ran main for 30 frames (0.5 s): 1 errors, 0 warnings
 | Does it play | `game_run`; `print` and `assert` read the game, e.g. `Scene.find('Coin6').transform.position` |
 | Why does it fall through the floor | `game_query` `raycast` or `inspect` (velocity, grounded) |
 | What it looks like | `game_shot` (512x288), or `editor` `capture` for the editor's view |
+| A video of it | `game_record` with `seconds`: `<game>-recordings/recording.mp4` |
+| Why the built game crashed | `crash_reports` `list`, then `symbolize` a report by `name` |
 | What went wrong since last time | `events` with the last `cursor` |
 
 A tool error says what to change (`frames: must be at most 600, not 601`), and a script that calls
