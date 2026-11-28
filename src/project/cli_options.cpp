@@ -26,12 +26,6 @@ constexpr const char* kTargetOption = "--target";
 constexpr const char* kBundleOption = "--bundle";
 constexpr const char* kLooseOption = "--loose";
 constexpr const char* kGpuOption = "--gpu";
-constexpr const char* kRecordOption = "--record";
-constexpr const char* kRecordFpsOption = "--record-fps";
-constexpr const char* kRecordSizeOption = "--record-size";
-constexpr const char* kRecordScaleOption = "--record-scale";
-constexpr const char* kRecordSecondsOption = "--record-seconds";
-constexpr const char* kRecordAudioOption = "--record-audio";
 
 // What the option just read was given (see command_line::option_value).
 std::optional<std::string> value(Reading& reading) { return command_line::option_value(reading.args, reading.next); }

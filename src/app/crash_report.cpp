@@ -214,6 +214,8 @@ std::string format_crash_report(const CrashFacts& facts) {
   return report_head(facts) + report_moment(facts.time, facts.cause, facts.backtrace);
 }
 
+bool is_crash_report_name(const std::string& name) { return is_report_name(name); }
+
 std::filesystem::path crash_folder_for(const CrashSetup& setup) {
   const bool given = !setup.data_folder.empty();
   return game_data_files(given ? setup.data_folder : players_data_folder(setup.game_dir)).crashes;

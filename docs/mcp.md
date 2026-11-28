@@ -43,6 +43,8 @@ Legacy clients send `initialize`, then `notifications/initialized`, before using
 | `vcs_status` | The game's version control: its branch, what is not pushed or pulled yet, and the changed files (see [Version control](#version-control)). Reads only. |
 | `vcs_history` | The last versions (`limit`, default 20), of one `file` when given. Reads only. |
 | `vcs_commit` | Saves every change as a version with `message`, and pushes it when the game is published. |
+| `crash_reports` | The reports a built game wrote when it crashed (see [Crash reports and videos](#crash-reports-and-videos)): `action` `list`, `read` or `symbolize`. Read-only. |
+| `game_record` | Plays the saved game into a video next to it, as `redgem <game> --record` does (see [Crash reports and videos](#crash-reports-and-videos)). |
 | `api` | Reads the API index, a `class`, or a `search`. |
 | `events` | Reads this server's log history with `since`, `limit` (default 20, maximum 32), `level`. |
 
@@ -270,6 +272,39 @@ new scenes/cave.glb
 
 `vcs_commit` is refused, with nothing saved, when nothing changed, a conflict is open, or a file
 over 100 MB does not go through Git LFS. `--read-only` keeps `vcs_status` and `vcs_history`.
+
+## Crash reports and videos
+
+A built game that crashes writes a report in the `crashes` folder of its players' folder, beside
+its save (see [Crash reports and symbols](shipping.md#crash-reports-and-symbols)).
+`crash_reports` reads them:
+
+| Action | Result |
+|--------|--------|
+| `list` | The reports, newest first, a line each with its name and size. `limit` defaults to 10. |
+| `read` | One report by `name`, as `list` gives it: the game, the engine version, the system, the build id, the cause and the backtrace. |
+| `symbolize` | The report with the function and the file and line of each frame of the game's program, as `redgem symbolize` does. The symbols are looked for in `symbols`, a folder next to the game: by default its build folder, `<game>-build`. For a release, unzip its `redgem-symbols-<system>.zip` into a folder there. It needs `llvm-addr2line` or `addr2line` on the `PATH`. |
+
+```json
+{"action": "list"}
+{"action": "symbolize", "name": "crash-20261024-130509.log"}
+```
+
+`game_record` plays the saved game into a video, in a window of its own, as
+[`redgem <game> --record`](shipping.md#recording-a-video) does. It needs a display, and `ffmpeg`
+on the `PATH`. Each frame moves the game on by exactly `1/fps` seconds.
+
+| Argument | Meaning |
+|----------|---------|
+| `seconds` | How long the video is: 5 unless given, at most 30. |
+| `size` | The size the game is drawn at: `1280x720` unless given, at most `3840x2160`. |
+| `fps` | Frames a second: 30 unless given, at most 60. |
+| `audio` | `true` puts the game's sound in the video. |
+| `name` | The video's name: it goes into `<game>-recordings/<name>.mp4`, next to the game (`recording` unless given). One already there is replaced only with `confirm: true`. |
+
+The call waits for the video to be made, then says its path and size. A recording that has not
+ended 20 seconds after its own length is taken for a hung game: it is stopped, the call says so,
+and what it wrote of the video is kept.
 
 ## Live editor
 

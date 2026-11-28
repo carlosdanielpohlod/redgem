@@ -153,17 +153,19 @@ TEST_CASE("setting up keeps a .gitignore the user wrote") {
   CHECK(ignore.find("*-build/") != std::string::npos);
 }
 
-TEST_CASE("the recovery copies and build output stay out of the versions, lockfiles stay in") {
+TEST_CASE("the recovery copies and build output stay out of the versions, lockfiles and the archive key stay in") {
   if (!git_installed()) return;
   without_user_settings();
   Game game("vcs-ignored");
   write(game.dir / "scenes" / ".scene.glb.recovery", "copy");
   write(game.dir / "scenes" / ".scene.glb.recovery.lock", "lock");
   write(game.dir / "Gemfile.lock", "GEM\n");
+  write(game.dir / ".archive_key", "key");  // packed builds reuse it: every machine needs the same one
   REQUIRE(vcs::set_up(game.git, game.dir).ok());
   const std::string files = git_in(game.dir, {"ls-files"}).output;
   CHECK(files.find("recovery") == std::string::npos);
   CHECK(files.find("Gemfile.lock") != std::string::npos);
+  CHECK(files.find(".archive_key") != std::string::npos);
 }
 
 TEST_CASE("saving a version needs a message and a change, and restoring a file brings it back") {

@@ -31,6 +31,8 @@ constexpr const char* kSchemas = R"JSON([
 {"name":"vcs_status","description":"The game's version control (Git), as the editor's Changes panel shows it: the branch, how many versions are not pushed or pulled yet, and each changed file (changed, added, deleted, renamed, new, conflict). Reads only. A game without version control is set up in the editor (Changes panel).","inputSchema":{"type":"object","additionalProperties":false,"properties":{}}},
 {"name":"vcs_history","description":"The game's last saved versions, newest first: short id, author and message, one line each; with file (a path inside the game, as scenes/scene.glb) only the versions that changed it. limit defaults to 20. Reads only.","inputSchema":{"type":"object","additionalProperties":false,"properties":{"limit":{"type":"integer","minimum":1,"maximum":100},"file":{"type":"string","minLength":1,"maxLength":256}}}},
 {"name":"vcs_commit","description":"Save every change on disk as a new version with message (save the editor's edits first), then push it to GitHub when the game is published, as the Changes panel's Save version does. Refused with nothing saved when nothing changed, a conflict is open, or a file over 100 MB does not go through Git LFS.","inputSchema":{"type":"object","additionalProperties":false,"required":["message"],"properties":{"message":{"type":"string","minLength":1,"maxLength":4096}}}},
+{"name":"crash_reports","description":"The reports a built game wrote when it crashed, in the crashes folder of its players' folder (beside its save). action list: the reports, newest first, a line each with name and size (limit default 10). read: one report by name (at most 64 KiB): the game, the engine version, the system, the build id, the cause and the backtrace. symbolize: that report with the function and file:line of each frame of the game's program, as redgem symbolize does, from the symbols in symbols, a folder next to the game (default: its build folder, <game>-build, which keeps the program a build made before it was stripped; for a release, unzip its redgem-symbols-<system>.zip there). It needs llvm-addr2line or addr2line on the PATH.","inputSchema":{"type":"object","additionalProperties":false,"required":["action"],"properties":{"action":{"type":"string","enum":["list","read","symbolize"]},"name":{"type":"string","minLength":1,"maxLength":256},"limit":{"type":"integer","minimum":1,"maximum":50},"symbols":{"type":"string","minLength":1,"maxLength":256}}}},
+{"name":"game_record","description":"Play the saved game into a video, as redgem <game> --record does: in a window of its own (it needs a display, and ffmpeg on the PATH), each frame a fixed step of 1/fps s, for seconds (default 5, at most 30), drawn at size (default 1280x720, at most 3840x2160), fps default 30, with the game's sound when audio=true. The video goes next to the game, into <game>-recordings/<name>.mp4 (name default recording); one already there is replaced only with confirm=true. It waits for the video to be made, and says its path and size.","inputSchema":{"type":"object","additionalProperties":false,"properties":{"seconds":{"type":"number","minimum":0.5,"maximum":30},"fps":{"type":"integer","minimum":1,"maximum":60},"size":{"type":"string","minLength":3,"maxLength":16},"audio":{"type":"boolean"},"name":{"type":"string","minLength":1,"maxLength":64},"confirm":{"type":"boolean"}}}},
 {"name":"api","description":"Read the scripting API: the class index, one class, or a search. Example: {\"class\":\"Transform\"}.","inputSchema":{"type":"object","additionalProperties":false,"properties":{"class":{"type":"string","maxLength":256},"search":{"type":"string","maxLength":256}}}},
 {"name":"events","description":"Read log messages (script errors, Debug.log) since a cursor, one line each. Pass the returned cursor as since next time to get only new ones.","inputSchema":{"type":"object","additionalProperties":false,"properties":{"since":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":32},"level":{"type":"string","enum":["debug","info","warning","error"]}}}}
 ])JSON";
@@ -47,8 +49,8 @@ constexpr const char* kEditorSchema =
 
 bool read_only_tool(const std::string& name) {
   return name == "scene_list" || name == "scene_get" || name == "scene_diff" || name == "api" || name == "events" ||
-         name == "editor" || name == "asset_search" || name == "template_search" || name == "vcs_status" ||
-         name == "vcs_history";
+         name == "editor" || name == "asset_search" || name == "template_search" || name == "crash_reports" ||
+         name == "vcs_status" || name == "vcs_history";
 }
 
 // The tools --read-only keeps with fewer actions: they only read then.
@@ -197,7 +199,7 @@ void live_schema(Json& tool, const Options& options) {
 // Whether a call of the tool may change or destroy what the game holds.
 bool destructive(const Options& options, const std::string& name) {
   if (narrowed_when_read_only(name)) return !options.read_only;
-  return name == "scene_edit" || is_ruby_eval_tool(name);
+  return name == "scene_edit" || name == "game_record" || is_ruby_eval_tool(name);
 }
 
 // scene_edit says how to color an object, in either mode.

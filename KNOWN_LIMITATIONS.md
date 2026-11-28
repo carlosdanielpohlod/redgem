@@ -646,16 +646,16 @@ promise of how it will be closed.
   that, shows nothing. The Linux menu entry is for a package to install: the build does not add
   it to a menu.
 - A built game's archive (`game.rgpak`) is checked (every size bounded, every file's CRC32) and
-  obfuscated with a key of each build's own, which keeps casual extraction out. It is neither
+  obfuscated with the game's key (`.archive_key`), which keeps casual extraction out. It is neither
   encrypted nor signed: the key is in the archive, so someone who reads the format can still
   extract it, and anyone can make another valid one. Its scripts are Ruby source, compressed, not
   compiled. A file's CRC32 is checked when the file is read, not when the game starts: a game
   whose archive has one damaged picture starts, and that picture fails to load. Names in it are
   matched case included, even on Windows and macOS, whose own folders ignore case. A file read out
   of it is held twice for a moment (the archive's copy and the one handed to raylib or cgltf), and
-  each read opens the archive file anew. Each build masks the whole archive with a new key, so two
-  builds of the same game differ in every byte and a store's delta patch sends the whole archive
-  again.
+  each read opens the archive file anew. A file that did not change keeps its bytes from one build
+  to the next, but the table changes whenever a file does. A game that loses its `.archive_key`
+  gets a new one, and its next build differs in every byte.
 - Music in a built game's archive is read whole into memory (up to 256 MB a piece) before it plays:
   raylib streams music only from a file on the disk. On Android the archive is copied out of the
   APK into the app's storage on the first run (and after each update), so it takes its room twice
@@ -842,6 +842,10 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
 - MCP's `terrain` works on the saved files: `paint` uses the saved mesh, and an open editor
   shows the new weights once it reads the scene's files again. The editor's layer brush has no MCP
   action yet.
+- MCP's `game_record` records the saved files, never an open editor's unsaved edits, and only the
+  scene the game starts on. `crash_reports`
+  reads the reports of this machine's players' folder only: a player's report must be copied there,
+  or read by hand.
 - MCP's `build` runs in the MCP server's process, from the files on disk: an open editor's
   unsaved edits are not in it, and its progress is not shown in the editor. A build cannot be
   cancelled, and a server asked to quit waits for its build to end.

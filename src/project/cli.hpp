@@ -13,6 +13,14 @@ namespace redgem {
 
 enum class RunMode { Editor, Game, NewGame, BuildGame, Help, Version };
 
+// How the command line asks for a video (see RecordOptions).
+inline constexpr const char* kRecordOption = "--record";
+inline constexpr const char* kRecordFpsOption = "--record-fps";
+inline constexpr const char* kRecordSizeOption = "--record-size";
+inline constexpr const char* kRecordScaleOption = "--record-scale";
+inline constexpr const char* kRecordSecondsOption = "--record-seconds";
+inline constexpr const char* kRecordAudioOption = "--record-audio";
+
 struct CliOptions {
   RunMode mode = RunMode::Editor;
   std::filesystem::path game_dir;

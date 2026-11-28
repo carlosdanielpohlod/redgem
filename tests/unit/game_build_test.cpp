@@ -13,6 +13,7 @@
 #include "core/translations.hpp"
 #include "project/notices.hpp"
 #include "project/android/android_package.hpp"
+#include "project/archive_key.hpp"
 #include "project/game_build.hpp"
 #include "project/game_shipping.hpp"
 #include "project/game_templates.hpp"
@@ -36,6 +37,12 @@ struct Scratch {
   }
   ~Scratch() { std::filesystem::remove_all(dir); }
 };
+
+// Everything a file holds.
+std::string whole_file(const std::filesystem::path& file) {
+  std::ifstream in(file, std::ios::binary);
+  return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
 
 }  // namespace
 
@@ -251,3 +258,53 @@ TEST_CASE("game.json's pack_files: false makes every build loose, Android's too"
   std::ofstream(scratch.game / "game.json") << R"({"pack_files": false})";
   CHECK(layout_for(scratch.game, GameLayout::Packed) == GameLayout::Loose);
 }
+
+TEST_CASE("a game keeps one archive key, in a hidden file its builds never ship") {
+  const Scratch scratch;
+  std::string error;
+  const auto first = game_archive_key(scratch.game, error);
+  REQUIRE_MESSAGE(first.has_value(), error);
+  CHECK(*first != kPlainArchiveKey);
+  CHECK(std::filesystem::is_regular_file(scratch.game / kArchiveKeyFile));
+  CHECK(game_archive_key(scratch.game, error) == first);
+  CHECK(shipped_files(scratch.game) == std::vector<std::filesystem::path>{config::kSceneFileName});
+  std::ofstream(scratch.game / kArchiveKeyFile) << "not a key\n";
+  CHECK_FALSE(game_archive_key(scratch.game, error).has_value());
+  CHECK(error.find(kArchiveKeyFile) != std::string::npos);
+}
+
+TEST_CASE("two builds of a game with one file changed leave its other files' bytes as they were") {
+  const Scratch scratch;
+  const std::filesystem::path player = scratch.dir / "player";
+  std::ofstream(player) << "player";
+  std::ofstream(scratch.game / "a_first.txt") << "short";
+  std::ofstream(scratch.game / "rock.txt") << "a licensed rock that does not change";
+  const std::filesystem::path out = scratch.dir / "out";
+  std::string error;
+  REQUIRE_MESSAGE(build_game(scratch.game, out, player, BuildTarget::Linux, error), error);
+  const std::string before = whole_file(out / kArchiveFileName);
+  std::ofstream(scratch.game / "a_first.txt") << "much longer than it was before";
+  REQUIRE_MESSAGE(build_game(scratch.game, out, player, BuildTarget::Linux, error), error);
+  const std::string after = whole_file(out / kArchiveFileName);
+  const auto old_archive = GameArchive::from_bytes(std::vector<std::uint8_t>(before.begin(), before.end()), error);
+  const auto new_archive = GameArchive::from_bytes(std::vector<std::uint8_t>(after.begin(), after.end()), error);
+  REQUIRE_MESSAGE(new_archive.has_value(), error);
+  REQUIRE(old_archive.has_value());
+  const ArchiveEntry& old_rock = *old_archive->find("rock.txt");
+  const ArchiveEntry& new_rock = *new_archive->find("rock.txt");
+  CHECK(new_rock.offset != old_rock.offset);
+  CHECK(after.substr(new_rock.offset, new_rock.stored_size) == before.substr(old_rock.offset, old_rock.stored_size));
+}
+
+#ifndef _WIN32  // (a folder that cannot be written, made by taking away the right to write in it)
+TEST_CASE("a game whose folder cannot keep a key still builds, with a key of its own") {
+  const Scratch scratch;
+  std::filesystem::permissions(scratch.game, std::filesystem::perms::owner_read | std::filesystem::perms::owner_exec);
+  std::string error;
+  const auto key = game_archive_key(scratch.game, error);
+  std::filesystem::permissions(scratch.game, std::filesystem::perms::owner_all);
+  REQUIRE_MESSAGE(key.has_value(), error);
+  CHECK(*key != kPlainArchiveKey);
+  CHECK_FALSE(std::filesystem::exists(scratch.game / kArchiveKeyFile));
+}
+#endif

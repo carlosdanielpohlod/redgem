@@ -22,7 +22,8 @@ Press **Set up version control** once. The editor:
 - makes the game's folder a Git repository, on the branch `main`;
 - writes a `.gitignore` that leaves out what is not the game: build folders (`<game>-build`), the
   editor's recovery copies (`.scene.glb.recovery` and their `.recovery.lock`), files half saved,
-  caches and recordings. Lockfiles such as `Gemfile.lock` are kept;
+  caches and recordings. Lockfiles such as `Gemfile.lock` are kept, and so is `.archive_key`,
+  so that every computer builds the game with the same key;
 - writes a `.gitattributes` that sends models (`.glb`, `.gltf`, `.bin`), pictures (`.png`,
   `.jpg`, `.webp`, `.ktx2`, `.hdr`, `.exr`, `.tga`), sounds (`.wav`, `.ogg`, `.mp3`, `.flac`),
   fonts and videos through Git LFS;
