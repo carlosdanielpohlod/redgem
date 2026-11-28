@@ -48,6 +48,11 @@ FrameTimes RoomSlot::frame_times() const {
   return frames_.times();
 }
 
+net::InputDrops RoomSlot::input_drops() const {
+  const Hold hold(lock_);
+  return input_drops_;
+}
+
 void RoomSlot::note_frame(double seconds) {
   const Hold hold(lock_);
   frames_.note(seconds);
@@ -109,6 +114,7 @@ void RoomSlot::census_locked(const net::NetworkSession& network) {
   players_ = network.peers().size();
   deciding_ = network.deciding();
   addresses_ = network.addresses();
+  input_drops_ = network.input_drops();
 }
 
 void RoomSlot::close_locked() {

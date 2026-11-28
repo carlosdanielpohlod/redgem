@@ -48,7 +48,8 @@ struct NavBakeReport {
   std::size_t cells = 0;   // walkable cells: the nodes of the graph
   float cell_size = 0.0f;  // larger than asked when the level was too big for the grid
   bool cells_enlarged = false;
-  double milliseconds = 0.0;
+  double milliseconds = 0.0;  // the time it worked, over every frame it took
+  int frames = 1;             // the frames it was spread over (a level's loading frames)
 };
 
 // The grid over `area` (its x and z: the y of a level is the probe's business), with the cell size
@@ -56,5 +57,25 @@ struct NavBakeReport {
 NavGridShape nav_grid_shape(const Bounds& area, const NavSettings& settings);
 
 NavGrid bake_nav_grid(const NavGridShape& shape, const NavSettings& settings, const NavProbe& probe);
+
+// A bake done a column at a time, so that it can be spread over frames: the same grid as
+// bake_nav_grid once every column is probed. `probe` must outlive it.
+class NavBake {
+ public:
+  NavBake(const NavGridShape& shape, const NavSettings& settings, const NavProbe& probe);
+  // Probes the next column; false once there is none left.
+  bool step();
+  bool done() const { return next_ >= heights_.size(); }
+  // The grid (every column probed first, however long that takes).
+  NavGrid finish();
+
+ private:
+  NavGridShape shape_;
+  float min_up_ = 0.0f;
+  float max_step_ = 0.0f;
+  const NavProbe* probe_;
+  std::vector<std::vector<float>> heights_;
+  std::size_t next_ = 0;
+};
 
 }  // namespace redgem

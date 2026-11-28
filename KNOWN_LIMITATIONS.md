@@ -36,6 +36,12 @@ the same pull request.
 
 ## Rendering and animation
 
+- Ambient occlusion darkens the whole picture where it falls, reflections and highlights included, not
+  only the light from the sky. See-through surfaces other than water (glass, leaves blended in)
+  keep no depth, so it shades them as it shades what is behind them.
+- Water hides what is drawn after it below its surface: see-through objects (blended glass, leaves)
+  and particles under clear water are not seen through it, as the bottom is. Seen from under the
+  water, they show.
 - The `"textures"` section of `game.json` applies to the game (its window and `redgem shot`), not to
   the editor, which shows every texture at full size. It does not shrink `.ktx2` pictures, which go
   to the card as they are. Compression by the driver is BC1 and BC3 only: no BC5 for normal maps nor BC7,
@@ -371,12 +377,8 @@ the same pull request.
 The 1.0 blockers still open are what a competitive multiplayer first-person shooter needs, and a
 menu whose look each game sets:
 
-- A fixed step and server tick a game picks (64 or 128 Hz), and a send rate of its own.
-- Moving bodies and characters drawn between physics steps, so the camera is smooth above 60 fps.
-- Rooms of more than 16 machines.
-- Shots checked by the host against where the shooter saw the others (lag compensation).
-- Inputs sent as numbered commands, character movement decided by the host, and prediction with
-  correction on the player's own machine.
+- Character movement decided by the host from the players' input commands (the commands
+  themselves are in: `Network.input`), and prediction with correction on the player's own machine.
 - An unreliable, sequenced channel for inputs and positions beside the reliable one.
 - A theme for `GameMenu`: fonts, colors, buttons, layout, the title screen's background and logo,
   transitions, sounds and music, from `game.json` or Ruby.
@@ -449,7 +451,7 @@ promise of how it will be closed.
   synchronous, limited to 64 MiB and embedded GLB buffers, and needs the original scene to remain
   loadable when reopening. Linked images keep their existing paths; scripts and external assets
   are not backed up. See [scene recovery](docs/editor.md#scene-recovery).
-- No animation preview. Only fly camera movement keys can be rebound; dark theme only.
+- Only fly camera movement keys can be rebound; dark theme only.
 - The scene preview renders at logical viewport resolution. The editor has a manual interface
   scale, while the project hub uses automatic monitor scaling.
 
@@ -587,13 +589,14 @@ promise of how it will be closed.
   first happens. A game that keeps spawning (bullets, debris) has to destroy what it no longer
   needs.
 - `Game.load_scene` is synchronous. `Game.load_scene_async` reads, parses and decodes pictures in
-  a bounded shared worker and makes the scene ready over frames within a per-frame budget, but
-  creating the scene's objects, its water and its navigation bake still take one frame each, and
-  the editor's Play view uploads the new scene's textures and meshes in the frame it first shows
-  it. Old and new scenes, their physics worlds included, coexist in memory until the swap, and
-  the new one's decoded pictures are all held at once until they are on the graphics card.
-  Offline fixed-step runs intentionally wait for the reader and activate all at once, for
-  reproducible activation frames.
+  a bounded shared worker and makes the scene ready over frames within a per-frame budget (its
+  bodies, then its navigation grid when game.json bakes one on load, then its uploads), but
+  creating the scene's objects, its water and the broad-phase pass before its navigation bake
+  still take one frame each, and the editor's Play view uploads the new scene's textures and
+  meshes in the frame it first shows it. Old and new scenes, their physics worlds and navigation
+  grids included, coexist in memory until the swap, and the new one's decoded pictures are all
+  held at once until they are on the graphics card. Offline fixed-step runs intentionally wait for
+  the reader and activate all at once, for reproducible activation frames.
 - `Debug` supports an opt-in foreground phase profiler, FPS/frame-time overlay, immediate
   world-space lines/wire boxes and labels, GPU pass timings and a sampling profiler of the scripts.
   GPU timings need desktop OpenGL 3.3 timer queries and the game's own window: OpenGL ES

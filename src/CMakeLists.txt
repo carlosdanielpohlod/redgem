@@ -81,6 +81,7 @@ set(REDGEM_PRELUDE_SOURCES
   ${CMAKE_SOURCE_DIR}/ruby/engine/game_menu_journal.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/game_menu_journal_screen.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/network_quests.rb
+  ${CMAKE_SOURCE_DIR}/ruby/engine/network_inputs.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/dialogue_box.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/perception.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/brain.rb
@@ -538,6 +539,7 @@ redgem_add_library(redgem_runtime
   script/bindings/network_security_bindings.cpp
   script/bindings/network_pose_bindings.cpp
   script/bindings/network_movement_bindings.cpp
+  script/bindings/network_input_bindings.cpp
   script/bindings/network_approval_bindings.cpp
   script/bindings/http_bindings.cpp
   render/mesh_builder.cpp

@@ -2178,7 +2178,7 @@
         }
       ],
       "guide": "gameplay.md#chase-the-player-navigation",
-      "notes": "The grid is baked from the scene's static bodies as it loads when game.json has a `navigation` section (`cell_size` 0.25, `agent_radius` 0.4, `agent_height` 1.8, `max_step` 0.4, `max_slope` 45 degrees, `bake_on_load` true), and otherwise when a script first asks. Moving bodies, characters and triggers are not in the grid: a path goes around those of `avoid:`, and `steer` (or a NavAgent) around the rest, looking 3 seconds ahead. A level changed after the bake is not seen until `Navigation.bake`. A path goes through cells side by side no more than `max_step` apart, never cutting a corner, and is pulled straight. A search looks at no more than 16384 cells: a way longer than that gives nil, as one to a place nobody can reach does. A grid has at most 262144 columns: a larger level is baked with larger cells, with a warning."
+      "notes": "The grid is baked from the scene's static bodies as it loads when game.json has a `navigation` section (`cell_size` 0.25, `agent_radius` 0.4, `agent_height` 1.8, `max_step` 0.4, `max_slope` 45 degrees, `bake_on_load` true), and otherwise when a script first asks. A scene loaded with `Game.load_scene_async` bakes it over its loading frames, within their budget, and starts with it ready. Moving bodies, characters and triggers are not in the grid: a path goes around those of `avoid:`, and `steer` (or a NavAgent) around the rest, looking 3 seconds ahead. A level changed after the bake is not seen until `Navigation.bake`. A path goes through cells side by side no more than `max_step` apart, never cutting a corner, and is pulled straight. A search looks at no more than 16384 cells: a way longer than that gives nil, as one to a place nobody can reach does. A grid has at most 262144 columns: a larger level is baked with larger cells, with a warning."
     },
     {
       "name": "NavAgent",
@@ -6316,6 +6316,51 @@
           "params": [],
           "returns": {"type": "Float"},
           "about": "seconds on this machine's network clock: on the host, the clock lag compensation goes by"
+        },
+        {
+          "name": "input",
+          "stability": "experimental",
+          "static": true,
+          "params": [
+            {"name": "command", "type": "untyped"}
+          ],
+          "returns": {"type": "Integer"},
+          "about": "in fixed_update, numbers what the player asked for this step (any message value, MAX_INPUT_BYTES at most) and sends it to the host; its number",
+          "example": "Network.input({ move: [Input.axis(:horizontal), Input.axis(:vertical)] })"
+        },
+        {
+          "name": "take_input",
+          "stability": "experimental",
+          "static": true,
+          "params": [
+            {"name": "peer", "type": "Integer"}
+          ],
+          "returns": {"type": "[Integer, untyped] | nil"},
+          "about": "on the host, the next command of that machine, [seq, command], applied from now on (and acked); nil when none waits. With more than 3 waiting, the oldest are skipped"
+        },
+        {
+          "name": "input_acked",
+          "stability": "experimental",
+          "static": true,
+          "params": [],
+          "returns": {"type": "Integer"},
+          "about": "the number of this machine's last command the host applied (0: none yet)"
+        },
+        {
+          "name": "pending_inputs",
+          "stability": "experimental",
+          "static": true,
+          "params": [],
+          "returns": {"type": "Array[[Integer, untyped]]"},
+          "about": "this machine's commands the host has not applied yet, oldest first: [[seq, command]...]"
+        },
+        {
+          "name": "input_stats",
+          "stability": "experimental",
+          "static": true,
+          "params": [],
+          "returns": {"type": "Hash[Symbol, Integer]"},
+          "about": "the commands the host dropped: {old:, overflow:, caught_up:, oversized:} (repeats, past half a second waiting, skipped to catch up, too long)"
         },
         {
           "name": "view_time",

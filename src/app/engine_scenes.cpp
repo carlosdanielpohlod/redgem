@@ -19,6 +19,14 @@
 
 namespace redgem {
 
+namespace {
+// How many loading frames a bake was spread over, when more than one.
+std::string frames_spread(int frames) {
+  if (frames <= 1) return "";
+  return " over " + std::to_string(frames) + " frames";
+}
+}  // namespace
+
 Vec3 Engine::gravity() { return {0.0f, config::kGravityY, 0.0f}; }
 
 std::unique_ptr<PhysicsWorld> Engine::new_physics_world() const {
@@ -41,21 +49,38 @@ void Engine::make_bodies() {
   adopt_physics(new_physics_world());
   bodies::create_all({scene_, scene_desc_}, *physics_);
   settle_world();
+  if (navigation_.settings().bake_on_load) bake_navigation();
 }
 
 void Engine::settle_world() {
   joints::create_all({scene_, scene_desc_}, *physics_, context_.scene_joints);
   find_water();
   navigation_.forget();  // the grid was the old scene's
-  if (navigation_.settings().bake_on_load) bake_navigation();
   context_.physics = physics_.get();
+}
+
+std::optional<NavSettings> Engine::navigation_to_bake() const {
+  if (!navigation_.settings().bake_on_load) return std::nullopt;
+  return navigation_.settings();
 }
 
 void Engine::bake_navigation() {
   physics_->optimize_broad_phase();  // the bake's many rays and overlaps search it
-  const NavBakeReport& report = navigation_.bake(*physics_);
+  report_bake(navigation_.bake(*physics_));
+}
+
+// The grid the scene's activation baked over its loading frames, or one baked now.
+void Engine::adopt_navigation(SceneActivation& incoming) {
+  NavBakeReport report;
+  std::optional<NavGrid> grid = incoming.take_navigation(report);
+  if (grid) return report_bake(navigation_.adopt(std::move(*grid), report));
+  if (navigation_.settings().bake_on_load) bake_navigation();
+}
+
+void Engine::report_bake(const NavBakeReport& report) {
   log::info("navigation: baked " + std::to_string(report.cells) + " walkable cells of " +
-            std::to_string(report.columns) + " columns in " + std::to_string(report.milliseconds) + " ms");
+            std::to_string(report.columns) + " columns in " + std::to_string(report.milliseconds) + " ms" +
+            frames_spread(report.frames));
   if (!report.cells_enlarged) return;
   log::warning("navigation: the level is too large for its cell size; cells of " + std::to_string(report.cell_size) +
                " m are used instead");
@@ -75,8 +100,8 @@ void Engine::switch_scene_if_asked() {
 }
 
 void Engine::switch_to(const std::string& name, SceneDesc desc) {
-  SceneActivation incoming(name, std::move(desc), new_physics_world(), reserve_generation());
-  incoming.make_all_bodies();
+  SceneActivation incoming(name, std::move(desc), new_physics_world(), reserve_generation(), navigation_to_bake());
+  incoming.make_world();
   switch_to(incoming);
 }
 
@@ -114,6 +139,7 @@ void Engine::install_world(SceneActivation& incoming) {
   adopt_physics(incoming.take_physics());
   water_.reset(scene_desc_);
   settle_world();
+  adopt_navigation(incoming);
 }
 
 void Engine::place_spawned(ObjectId id, const std::optional<Transform>& world) {
