@@ -2315,3 +2315,56 @@ TEST_CASE("refraction recovery looks past a post in front of the bottom instead 
   CHECK(pixel.g == kRefractionProbeWhite.g);  // the floor's root behind the post, not the undistorted fallback
   CHECK(pixel.b == kRefractionProbeWhite.b);
 }
+
+namespace {
+constexpr float kDeepFloor = -3.0f;
+constexpr float kOpaqueAbsorption = 8.0f;  // per meter: nothing of a 3 m column comes back up
+constexpr float kRockSpacing = 1.2f;
+constexpr int kRockCount = 3;
+constexpr int kShadeTolerance = 2;
+constexpr std::size_t kMostShadedPixels = 20;
+
+// A deep pond the bottom of which cannot be seen, its ambient occlusion on.
+SceneDesc opaque_pond() {
+  SceneDesc desc = pond();
+  desc.materials[0].water.wave_height = 0.0f;
+  desc.materials[0].water.absorption = {kOpaqueAbsorption, kOpaqueAbsorption, kOpaqueAbsorption};
+  desc.nodes[1].local.position.y = kDeepFloor;
+  desc.nodes[kEnvironmentNode].props["ambient_occlusion"] = 1.0;
+  return desc;
+}
+
+// Rocks on the floor, side by side: creases the ambient occlusion would darken if it saw them.
+void add_sunken_rocks(SceneDesc& desc) {
+  desc.meshes.push_back(redgem::test::cube_mesh(1));
+  const int rock = static_cast<int>(desc.meshes.size()) - 1;
+  for (int i = 0; i < kRockCount; ++i) {
+    NodeDesc node;
+    node.name = "Sunken rock";
+    node.mesh = rock;
+    node.local.position = {kRockSpacing * static_cast<float>(i - 1), kDeepFloor + kMiddle, 0.0f};
+    desc.nodes.push_back(node);
+  }
+}
+
+std::size_t differently_shaded(const Picture& a, const Picture& b) {
+  std::size_t count = 0;
+  for (std::size_t i = 0; i < a.pixels.size(); ++i) {
+    const auto x = a.pixels[i];
+    const auto y = b.pixels[i];
+    if (std::abs(x.r - y.r) > kShadeTolerance || std::abs(x.g - y.g) > kShadeTolerance ||
+        std::abs(x.b - y.b) > kShadeTolerance)
+      ++count;
+  }
+  return count;
+}
+}  // namespace
+
+TEST_CASE("ambient occlusion shades the water surface, not the hidden bottom below it") {
+  RenderStage stage;
+  SceneDesc desc = opaque_pond();
+  const auto bare = draw(stage, desc, "water_occlusion_bare_floor");
+  add_sunken_rocks(desc);
+  const auto rocky = draw(stage, desc, "water_occlusion_sunken_rocks");
+  CHECK(differently_shaded(bare, rocky) <= kMostShadedPixels);
+}

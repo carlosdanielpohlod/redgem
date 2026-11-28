@@ -79,10 +79,19 @@ void Renderer::Impl::draw_see_through_copies(const render_math::SeeThroughDraw& 
   for (const GpuPrimitive& part : meshes[static_cast<std::size_t>(draw.mesh)]) {
     if (!render_math::drawn_see_through(factors_of(part.material))) continue;
     if (factors_of(part.material).water.enabled)
-      draw_water_copies(part, run, pass);
+      draw_water_surface(part, run, pass);
     else
       draw_primitive(part, run, pass);
   }
+}
+
+// Water comes out opaque (it draws what it lets through itself), so it keeps its depth: what reads
+// the depth after it (ambient occlusion above all) then finds the surface, not the bottom below.
+void Renderer::Impl::draw_water_surface(const GpuPrimitive& primitive, const InstanceRun& run, ObjectPass& pass) {
+  const bool keeps_depth = pass.alpha == render_math::AlphaPass::SeeThrough;
+  if (keeps_depth) rlEnableDepthMask();
+  draw_water_copies(primitive, run, pass);
+  if (keeps_depth) rlDisableDepthMask();
 }
 
 }  // namespace redgem

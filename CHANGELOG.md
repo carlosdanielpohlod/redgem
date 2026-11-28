@@ -58,6 +58,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- **No more dark streaks on deep water.** Ambient occlusion was worked out from the depth of the
+  bottom under the water, so the creases of a bottom you cannot see showed as soft dark bands on
+  the surface. Water now keeps its own depth: ambient occlusion, and whatever else reads the depth
+  after it, sees the surface.
 - **A graphics card that runs out of memory no longer fails silently.** It drops what it cannot hold,
   and frames come out black, as noise, or with missing textures. The game now logs an error the
   first time the card reports it, and `redgem shot` fails with a non-zero exit, as it also does when
