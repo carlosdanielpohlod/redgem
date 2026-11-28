@@ -7,7 +7,7 @@
 //   profile of the last 120 frames: 812.4 steps a second with no window
 //     frame 1.23 ms on average, 3.40 ms at most
 //     update 0.80 ms on average, 2.10 ms at most
-//   scripts: 523 samples; the methods most often running their own code:
+//   scripts: 523 samples over the whole run; the methods most often running their own code:
 //     Enemy#update 41.5% self, 52.0% total
 //
 // A run has no window: what it times is the game's own work (scripts, physics, the scene), as

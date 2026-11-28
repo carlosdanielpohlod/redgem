@@ -42,11 +42,19 @@ std::string timing_lines(const ProfileSummary& summary) {
   return text;
 }
 
+// Whether the frames say how fast the game stepped: a rate needs two frames, the time between them.
+bool has_rate(const ProfileSummary& summary) { return summary.frames_per_second > 0.0; }
+
+std::string frames_heading(const ProfileSummary& summary) {
+  const std::string frames = std::to_string(summary.samples);
+  if (!has_rate(summary)) return tr("project.run.profile_frames_no_rate", {{"frames", frames}});
+  return tr("project.run.profile_frames",
+            {{"frames", frames}, {"rate", number_text(summary.frames_per_second, kRateDecimals)}});
+}
+
 std::string frames_text(const ProfileSummary& summary) {
-  const std::string heading = tr(
-      "project.run.profile_frames",
-      {{"frames", std::to_string(summary.samples)}, {"rate", number_text(summary.frames_per_second, kRateDecimals)}});
-  return heading + "\n" + timing_lines(summary);
+  if (summary.samples == 0) return std::string(tr("project.run.profile_no_frames")) + "\n";
+  return frames_heading(summary) + "\n" + timing_lines(summary);
 }
 
 std::string scripts_text(const ScriptProfile& profile) {

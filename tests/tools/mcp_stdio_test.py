@@ -101,6 +101,8 @@ class McpStdioTest(unittest.TestCase):
         self.assertIn("128x72", content[1]["text"])
 
     def test_check_runs_the_games_own_tests_when_asked(self):
+        if not any(PROGRAM.parent.glob("redgem-test*")):
+            self.skipTest("redgem-test is not built beside redgem")
         checked = Path(__file__).resolve().parent.parent / "fixtures" / "games" / "checked"
         replies, _ = exchange(checked, [modern_call(1, "game_check", {"run_tests": True})])
         result = replies[0]["result"]
