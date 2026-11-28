@@ -25,6 +25,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   bytes from one build to the next, so store delta patches stay small. `"pack_files": false` in
   `game.json` makes a game's builds loose, as `--loose` does for one build; any other value than
   true or false is an error of `redgem check`.
+- **Agents read crash reports and record videos.** MCP's new `crash_reports` tool lists and reads
+  the reports a built game wrote when it crashed, and symbolizes one, as `redgem symbolize`
+  does. The new `game_record` tool plays the saved game into a video next to it, as
+  `redgem <game> --record` does.
 - Voice input in the editor's Agent panel. Click the microphone beside the message box, or hold
   Ctrl+Space, and speak: the text goes into the box at the cursor, unsent, so you can edit it.
   Esc drops a recording. Speech is turned into text on your own computer, offline, with

@@ -832,6 +832,10 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
 - MCP's `terrain` works on the saved files: `paint` uses the saved mesh, and an open editor
   shows the new weights once it reads the scene's files again. The editor's layer brush has no MCP
   action yet.
+- MCP's `game_record` records the saved files, never an open editor's unsaved edits, and only the
+  scene the game starts on. `crash_reports`
+  reads the reports of this machine's players' folder only: a player's report must be copied there,
+  or read by hand.
 - MCP's `build` runs in the MCP server's process, from the files on disk: an open editor's
   unsaved edits are not in it, and its progress is not shown in the editor. A build cannot be
   cancelled, and a server asked to quit waits for its build to end.

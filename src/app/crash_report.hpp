@@ -47,6 +47,8 @@ std::string format_crash_report(const CrashFacts& facts);
 
 // The name of the report of a crash at a moment ("crash-20261024-130509.log").
 std::string crash_file_name(long long seconds_since_epoch);
+// Whether a file's name is one crash_file_name gives (any moment).
+bool is_crash_report_name(const std::string& name);
 
 // The newest report in a crashes folder that nobody was told of yet, which it notes as told (in
 // kToldFile, beside the reports): how a game's next run knows the one before it crashed, on

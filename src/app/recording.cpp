@@ -19,8 +19,6 @@ constexpr const char* kPreset = "medium";
 constexpr const char* kPlayablePixels = "yuv420p";
 constexpr const char* kFlip = "vflip";  // a framebuffer's rows come bottom first
 constexpr const char* kScaleFilter = ",scale={w}:{h}:flags=lanczos";
-constexpr const char* kSoundOn = "on";
-constexpr const char* kSoundOff = "off";
 constexpr const char* kRawSound = "f32le";  // float samples, interleaved, as the mix is rendered
 constexpr const char* kSoundCodec = "aac";
 constexpr const char* kSoundBitrate = "192k";
