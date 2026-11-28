@@ -108,6 +108,12 @@ The editor's **Agent** tab is a chat with Claude Code or Codex. It needs Node.js
 npm and `npx` (on Ubuntu or Debian: `sudo apt install nodejs npm`), and a login done once in a
 terminal. See [The Agent panel](assistants.md#the-agent-panel) for the steps.
 
+## Version control (optional)
+
+The editor's **Changes** panel saves versions of a game and puts them on GitHub. It needs Git and
+Git LFS (on Ubuntu or Debian: `sudo apt install git git-lfs`; on the Mac: `brew install git
+git-lfs`; Git for Windows comes with LFS). See [Saving your game to GitHub](version-control.md).
+
 ## Blender (optional)
 
 You can make whole games without it. Install [Blender](https://www.blender.org) 4.x when you want

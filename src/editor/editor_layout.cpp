@@ -51,6 +51,12 @@ void dock_right_tabs(ImGuiID right) {
   show_first(right, kInspectorWindow);
 }
 
+void dock_bottom_tabs(ImGuiID bottom) {
+  for (const char* window : {kProjectWindow, kConsoleWindow, kStoryWindow, kChangesWindow}) {
+    ImGui::DockBuilderDockWindow(window, bottom);
+  }
+}
+
 // A window that exists and sits in a dock group.
 bool in_dock_group(const ImGuiWindow* window) { return window != nullptr && window->DockNode != nullptr; }
 
@@ -80,9 +86,7 @@ void EditorApp::build_default_layout(unsigned int dock) {
   const ImGuiID bottom = ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, kBottomHeight, nullptr, &center);
   ImGui::DockBuilderDockWindow(kHierarchyWindow, left);
   dock_right_tabs(right);
-  ImGui::DockBuilderDockWindow(kProjectWindow, bottom);
-  ImGui::DockBuilderDockWindow(kConsoleWindow, bottom);
-  ImGui::DockBuilderDockWindow(kStoryWindow, bottom);
+  dock_bottom_tabs(bottom);
   ImGui::DockBuilderDockWindow(kViewportWindow, center);
   ImGui::DockBuilderFinish(dock);
   center_dock_ = center;
@@ -135,6 +139,7 @@ void EditorApp::draw_side_panels(ui::PanelContext& context) {
   ui::draw_project(context);
   ui::draw_console(*console_, panel_state_.console, context.scripts);
   ui::draw_story(*story_, panel_state_.story, session_->game_dir());
+  changes_panel_->draw();
 }
 
 void EditorApp::draw_hierarchy_panel(ui::PanelContext& context) {

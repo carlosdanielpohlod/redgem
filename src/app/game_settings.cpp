@@ -245,6 +245,13 @@ void write_physics_threads(nlohmann::json& json, int threads) {
   if (json[kPhysicsKey].is_object()) physics_threads_to_json(threads, json[kPhysicsKey]);
 }
 
+void read_textures(const nlohmann::json& json, GameManifest& manifest) {
+  if (!json.contains(kTexturesKey)) return;
+  TextureLimitsReading reading = texture_limits_from_json(json[kTexturesKey]);
+  manifest.settings.textures = reading.limits;
+  manifest.texture_warnings = std::move(reading.warnings);
+}
+
 void read_servers(const nlohmann::json& json, GameManifest& manifest) {
   if (!json.contains(net::kServersKey)) return;
   manifest.settings.servers = net::read_server_pins(json[net::kServersKey], manifest.servers_warnings);
@@ -324,6 +331,7 @@ void read_menu(const nlohmann::json& json, GameSettings& settings) {
 void read_sections(const nlohmann::json& json, GameManifest& manifest) {
   read_menu(json, manifest.settings);
   read_physics(json, manifest);
+  read_textures(json, manifest);
   read_servers(json, manifest);
   read_navigation(json, manifest);
   read_movement(json, manifest);

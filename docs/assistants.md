@@ -96,6 +96,7 @@ ran main for 30 frames (0.5 s): 1 errors, 0 warnings
 | Sky, fog, light and effects of a level | `environment` `settings`, then `set` (`fog_density`, `fog_height`, `haze`...) |
 | Scale a model, make its levels of detail, shrink a texture | `import_settings` `set` the `fields` of an `asset`, then `apply` in the editor |
 | Ship it | `build` `start` (a `target`), then `build` `status` with `wait` |
+| Save a version to GitHub | `editor` `save`, then `vcs_commit` with a `message`; `vcs_status`, `vcs_history` read |
 | Does it play | `game_run`; `print` and `assert` read the game, e.g. `Scene.find('Coin6').transform.position` |
 | Why does it fall through the floor | `game_query` `raycast` or `inspect` (velocity, grounded) |
 | Do its tests pass | `game_check` with `run_tests: true` |

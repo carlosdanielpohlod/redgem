@@ -56,6 +56,7 @@ void warn_of_unusable(const GameManifest& manifest) {
   warn_of_all(manifest.navigation_warnings);
   warn_of_all(manifest.movement_warnings);
   warn_of_all(manifest.ui_warnings);
+  warn_of_all(manifest.texture_warnings);
 }
 
 // What the game's scripts are told of what game.json says.

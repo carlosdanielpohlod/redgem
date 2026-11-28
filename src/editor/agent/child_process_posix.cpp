@@ -247,6 +247,23 @@ std::size_t ChildProcess::read_errors(char* buffer, std::size_t size) {
   return read_some(handles_->errors, handles_->wake[kReadEnd], buffer, size);
 }
 
+void ChildProcess::close_input() {
+  const std::lock_guard<std::mutex> lock(handles_->stopping);
+  close_end(handles_->input);
+}
+
+int ChildProcess::wait_for_exit() {
+  const std::lock_guard<std::mutex> lock(handles_->stopping);
+  if (handles_->stopped) return kNoExitCode;
+  handles_->stopped = true;  // (reaped: its number may be another's now, never to be signalled)
+  close_end(handles_->input);
+  int status = 0;
+  while (waitpid(handles_->process, &status, 0) < 0) {
+    if (errno != EINTR) return kNoExitCode;
+  }
+  return WIFEXITED(status) ? WEXITSTATUS(status) : kNoExitCode;
+}
+
 void ChildProcess::stop() {
   const std::lock_guard<std::mutex> lock(handles_->stopping);
   if (handles_->stopped) return;

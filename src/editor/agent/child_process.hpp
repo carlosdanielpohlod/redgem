@@ -41,8 +41,15 @@ class ChildProcess {
   // `buffer`, 0 once it closed the stream (it ended).
   std::size_t read_output(char* buffer, std::size_t size);
   std::size_t read_errors(char* buffer, std::size_t size);
+  // Closes its standard input: a program that reads to the end of it goes on.
+  void close_input();
+  // Waits for it to end by itself: its exit code (kNoExitCode when it was stopped, or a signal
+  // ended it). Read what it writes first (on other threads): a full pipe would keep it waiting.
+  int wait_for_exit();
   // Ends it and everything it started; the reads then come back with 0. Safe to call twice.
   void stop();
+
+  static constexpr int kNoExitCode = -1;
 
   struct Handles;  // the system's own (child_process_posix.cpp, child_process_windows.cpp)
 
