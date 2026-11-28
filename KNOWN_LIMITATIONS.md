@@ -307,6 +307,12 @@ the same pull request.
   for them. `layer:` compares the painted weight, not the sharpened blend that is drawn, and
   follows the layers even of a terrain whose mesh is shared (which draws none).
 
+- Voice input in the Agent panel turns speech into text after the recording ends, not while you
+  speak. It takes a minute of speech at most. It runs on the processor only (no graphics card),
+  and on x86-64 it needs a processor with AVX2 (2013 or newer). Its model's checksum is checked
+  once, as it is downloaded: a model file changed on disk afterwards is not noticed until the model
+  cannot be read. It uses the system's default microphone; there is no list to pick another.
+
 ## Tools
 
 - Recording a video (`redgem <game> --record out.mp4`) needs `ffmpeg` on the PATH, is only on the

@@ -232,6 +232,8 @@ unit/temp_dirs_test.cpp
   unit/agent_protocol_test.cpp
   unit/agent_client_test.cpp
   unit/agent_files_test.cpp
+  unit/voice_input_test.cpp
+  unit/voice_model_test.cpp
   unit/markdown_blocks_test.cpp
   unit/session_history_test.cpp
   unit/capsule_shape_test.cpp

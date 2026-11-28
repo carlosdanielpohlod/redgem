@@ -273,6 +273,53 @@ editor's local bridge ([MCP tools](mcp.md#live-editor)) and hands the agent
 `redgem mcp <game> --editor <connection>` as its MCP server. Its edits to the scene are undo steps
 like yours, and they stay unsaved until you or the agent save.
 
+### Voice input
+
+You can dictate a message instead of typing it. The text goes into the message box at the cursor,
+and it is not sent: you can edit it first, then press **Enter**.
+
+- Click the microphone beside the message box to start recording, and click it again to stop.
+- Or hold **Ctrl+Space** while the panel has the keyboard, talk, and let go. A quick tap of
+  Ctrl+Space starts recording, and the next press stops it.
+- While it records, the row over the box shows a red dot and the time. **Esc** drops the
+  recording. A recording stops by itself after a minute.
+
+Speech is turned into text on your own computer, offline, with
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp) on the processor. The audio stays in memory:
+it is never written to disk and never sent anywhere. It runs on a thread of its own, so the editor
+does not freeze. A few seconds of speech take about a second on a recent laptop.
+
+The speech model is not part of the download, because it is large. The first time you dictate,
+the panel says what it needs and how large it is, and downloads it only if you agree. It comes
+from a fixed revision of the whisper.cpp models on Hugging Face, in parts, with a progress bar,
+and its SHA-256 is checked before it is used. A download that stops (you cancel it, the network
+drops, the editor closes) goes on from where it was the next time. Models are kept in
+`voice-models` in your RedGem settings folder (`~/.config/redgem/` on Linux).
+
+| Model | Size | Use it for |
+|-------|------|------------|
+| Small (default) | 190 MB | Portuguese, Spanish and most other languages; English with technical words |
+| Base | 60 MB | A slow computer, or a short download; it makes more mistakes |
+
+Both are whisper's multilingual models, quantized to 5 bits (`q5_1`): about the quality of the
+full model at under half its size. The small model understands Portuguese much better than the
+base one, and it still turns a sentence into text in about a second on four cores.
+
+The gear button's **Voice input** section has the settings, kept in `voice.json` in your RedGem
+settings folder:
+
+- **Language**: *Detect automatically* (the default) lets the model tell which language you speak.
+  Pick a language when you always speak the same one: short phrases are then never mistaken for
+  another language.
+- **Speech model**: small or base. A model you have not downloaded is offered on your next
+  dictation.
+- **Remove** deletes the model's file.
+
+Voice input is in the editor only: games built with RedGem and the dedicated server have none of
+it. An editor built with `-DREDGEM_VOICE=OFF` leaves whisper.cpp out (a lighter build); its
+microphone button then says that speech to text was not built in. On a Mac, the system asks once
+whether RedGem may use the microphone.
+
 ### Past conversations
 
 A conversation is not lost when the editor closes. The editor remembers each game's last 20

@@ -15,6 +15,18 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+### Added
+
+- Voice input in the editor's Agent panel. Click the microphone beside the message box, or hold
+  Ctrl+Space, and speak: the text goes into the box at the cursor, unsent, so you can edit it.
+  Esc drops a recording. Speech is turned into text on your own computer, offline, with
+  whisper.cpp (a pinned dependency, editor builds only); the audio stays in memory and is never
+  sent anywhere. The language is detected by itself (Portuguese, English and many more), or set in
+  the panel's settings. The speech model is not in the download: the first time you dictate, the
+  panel offers it (190 MB, or 60 MB for the faster one), downloads it into your RedGem data
+  folder with a progress bar, and checks its SHA-256. The settings can remove it. See
+  [Voice input](docs/assistants.md#voice-input).
+
 ### Fixed
 
 - The Agent panel now finds Node.js (and `npx`) for an editor started from a desktop launcher or an

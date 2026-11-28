@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "editor/agent/acp_messages.hpp"
+#include "editor/voice/voice_input.hpp"
 #include "render/gpu_select.hpp"
 #include "scene/scene_desc.hpp"
 
@@ -54,6 +55,8 @@ struct AgentHooks {
   // back as the editor opens the game.
   std::filesystem::path sessions_file;
   bool reopen_last_session = false;
+  // Voice input in the Agent panel (empty settings file: none).
+  voice::VoiceSetup voice;
 };
 
 // What `redgem check` finds in a game, as the Console shows it: a line a problem, and the summary.

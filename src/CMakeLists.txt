@@ -814,6 +814,7 @@ if(NOT ANDROID)
     editor/ui/console_panel.cpp
     editor/ui/story_panel.cpp
     editor/ui/agent_panel.cpp
+    editor/ui/agent_voice_view.cpp
     editor/ui/agent_settings_view.cpp
     editor/ui/agent_transcript_view.cpp
     editor/ui/agent_markdown_view.cpp
@@ -841,9 +842,25 @@ if(NOT ANDROID)
     editor/agent/markdown_blocks.cpp
     editor/agent/text_diff.cpp
     editor/agent/session_history.cpp
+    editor/voice/speech_models.cpp
+    editor/voice/model_download.cpp
+    editor/voice/http_chunk_fetcher.cpp
+    editor/voice/dictation.cpp
+    editor/voice/text_insert.cpp
+    editor/voice/voice_settings.cpp
+    editor/voice/microphone.cpp
+    editor/voice/threaded_transcriber.cpp
+    editor/voice/whisper_engine.cpp
+    editor/voice/voice_input.cpp
     editor/editor_texts.cpp)
   redgem_embed_texts(redgem_editor editor)
   target_link_libraries(redgem_editor PUBLIC redgem_runtime imgui_stack PRIVATE meshoptimizer)
+  # The microphone is opened through miniaudio, which is inside raylib (editor/voice/microphone.cpp).
+  target_include_directories(redgem_editor SYSTEM PRIVATE ${raylib_SOURCE_DIR}/src/external)
+  if(REDGEM_VOICE)
+    target_link_libraries(redgem_editor PRIVATE whisper)
+    target_compile_definitions(redgem_editor PRIVATE REDGEM_VOICE)
+  endif()
 
   redgem_add_library(redgem_project
     ${REDGEM_TEMPLATES_HEADER}
