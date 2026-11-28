@@ -292,7 +292,7 @@ std::vector<std::string> GameArchive::files_in(const std::string& name) const {
 std::optional<std::vector<std::uint8_t>> GameArchive::stored_data(const ArchiveEntry& entry, std::string& error) const {
   std::vector<std::uint8_t> stored(static_cast<std::size_t>(entry.stored_size));
   if (source_->read_at(entry.offset, stored.size(), stored.data())) {
-    mask(stored.data(), stored.size(), entry.offset, key_);
+    mask_entry(stored.data(), stored.size(), entry.name, entry.crc, key_);
     return stored;
   }
   return refuse("cannot read " + quoted_name(entry.name) + " from the game archive", error);

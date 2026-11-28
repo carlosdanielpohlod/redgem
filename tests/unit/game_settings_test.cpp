@@ -8,6 +8,7 @@
 #include "app/game_settings.hpp"
 #include "app/app_config.hpp"
 #include "physics/physics_config.hpp"
+#include "project/game_checks.hpp"
 #include "temp_dirs.hpp"
 
 using namespace redgem;
@@ -278,6 +279,19 @@ TEST_CASE("an interface reference or match that cannot be used is said, and keep
 TEST_CASE("a game's builds pack its files unless game.json says pack_files: false") {
   CHECK(read_game_settings(game_saying("")).pack_files);
   CHECK(read_game_settings(game_saying(R"({"pack_files": true})")).pack_files);
-  CHECK(read_game_settings(game_saying(R"({"pack_files": "no"})")).pack_files);  // (only a boolean counts)
+  const GameManifest mistyped = read_game_manifest(game_saying(R"({"pack_files": "no"})"));
+  CHECK(mistyped.settings.pack_files);  // (only a boolean counts)
+  CHECK(mistyped.pack_files_error.find("pack_files") != std::string::npos);
+  CHECK(read_game_manifest(game_saying(R"({"pack_files": false})")).pack_files_error.empty());
   CHECK_FALSE(read_game_settings(game_saying(R"({"pack_files": false})")).pack_files);
+}
+
+TEST_CASE("redgem check calls a pack_files that is no boolean an error") {
+  tools::CheckReport report;
+  tools::check_game_file(game_saying(R"({"pack_files": 0})"), report);
+  REQUIRE(report.errors.size() == 1);
+  CHECK(report.errors[0].find("pack_files must be true or false") != std::string::npos);
+  tools::CheckReport fine;
+  tools::check_game_file(game_saying(R"({"pack_files": false})"), fine);
+  CHECK(fine.errors.empty());
 }

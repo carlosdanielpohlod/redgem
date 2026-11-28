@@ -881,6 +881,7 @@ if(NOT ANDROID)
     project/build_record.cpp
     project/build_steps.cpp
     project/game_build.cpp
+    project/archive_key.cpp
     project/game_build_targets.cpp
     project/game_build_files.cpp
     project/game_build_shipping.cpp
