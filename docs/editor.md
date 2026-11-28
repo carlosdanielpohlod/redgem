@@ -113,8 +113,10 @@ as the clip poses it that many seconds in, without pressing Play: no script runs
 past the clip's end. Pick **Rest pose**, select another object, or press Play, and the model is
 back at rest.
 
-Only the Scene view shows the pose. The scene keeps the rest pose: saving, undo and the game all
-see the model as it was. Moving the posed model with the gizmo keeps the pose on screen.
+Only the Scene view shows the pose. The scene keeps the rest pose: saving, undo, parenting and
+the game all see the model as it was. The selected object itself is not posed, only what is
+under it and the bones of its skinned meshes, so moving it with the gizmo keeps the pose on
+screen.
 
 ## Several objects at once
 

@@ -36,6 +36,7 @@ std::set<int> posed_nodes(const SceneDesc& desc, int object) {
     nodes.insert(node);
     add_skin_joints(desc, node, nodes);
   }
+  nodes.erase(object);  // (it stays where it is placed, so moving it shows where it goes)
   return nodes;
 }
 

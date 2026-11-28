@@ -55,7 +55,9 @@ void choose_clip(EditorSession& session, int index, const std::vector<int>& clip
 }
 
 void scrub(EditorSession& session, int index, const pose_preview::Pose& pose) {
-  const AnimationDesc& clip = session.preview_desc().animations[static_cast<std::size_t>(pose.clip)];
+  const std::vector<AnimationDesc>& clips = session.preview_desc().animations;
+  if (!is_index_of(pose.clip, clips.size())) return;
+  const AnimationDesc& clip = clips[static_cast<std::size_t>(pose.clip)];
   float seconds = pose.seconds;
   property_label(tr("editor.inspector.pose.time"));
   if (ImGui::SliderFloat(kSecondsId, &seconds, 0.0f, clip.duration, kSecondsFormat)) {
@@ -67,6 +69,7 @@ void scrub(EditorSession& session, int index, const pose_preview::Pose& pose) {
 
 void draw_pose(PanelContext& context, int index) {
   EditorSession& session = context.session;
+  if (!session.editing()) return;  // (the running game moves it)
   const std::vector<int> clips = session.clips_moving(index);
   if (clips.empty()) return;
   if (!component_header(ICON_FA_PERSON_WALKING, tr("editor.inspector.pose.title"))) return;

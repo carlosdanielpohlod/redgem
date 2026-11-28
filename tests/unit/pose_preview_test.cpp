@@ -39,11 +39,11 @@ bool same_place(const Transform& a, const Transform& b) {
 
 }  // namespace
 
-TEST_CASE("a pose moves an object, what is under it, and the bones its meshes are skinned to") {
+TEST_CASE("a pose moves what is under an object and the bones its meshes are skinned to, not the object") {
   const SceneDesc desc = skinned();
   const int arm = desc.find_node("Arm");
   const std::set<int> nodes = posed_nodes(desc, arm);
-  CHECK(nodes.count(arm) == 1);
+  CHECK(nodes.count(arm) == 0);                      // (the object itself stays where it is placed)
   CHECK(nodes.count(desc.find_node("Lower")) == 1);  // (beside the mesh, not under it)
   CHECK(nodes.count(desc.find_node("Upper")) == 1);
   CHECK(nodes.count(desc.find_node("Camera")) == 0);

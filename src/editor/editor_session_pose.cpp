@@ -1,18 +1,10 @@
 // Part of EditorSession: pose preview, an object shown posed by a clip in the Scene view while
-// the game is stopped (see editor/pose_preview.hpp).
+// the game is stopped (see editor/pose_preview.hpp). The pose is laid on a copy of the preview
+// scene: every edit reads the preview, which stays at rest, so no pose reaches the document.
 
 #include "editor/editor_session.hpp"
 
 namespace redgem {
-namespace {
-
-// Whether showing `next` first needs the rest pose back: the pose shown moves another object or
-// plays another clip, whose nodes `next` may not move.
-bool replaces_pose(const std::optional<pose_preview::Pose>& shown, const pose_preview::Pose& next) {
-  return shown && (shown->object != next.object || shown->clip != next.clip);
-}
-
-}  // namespace
 
 std::vector<int> EditorSession::clips_moving(ObjectId id) const {
   return pose_preview::clips_moving(preview_desc(), id);
@@ -21,28 +13,39 @@ std::vector<int> EditorSession::clips_moving(ObjectId id) const {
 bool EditorSession::preview_pose(ObjectId id, int clip, float seconds) {
   const pose_preview::Pose pose{id, clip, seconds};
   if (!can_pose(pose)) return false;
-  const bool from_rest = replaces_pose(pose_, pose);
   pose_ = pose;
-  if (from_rest) {
-    refresh_preview();  // (which shows the pose)
-  } else {
-    show_pose();
-  }
+  pose_marks_ = marks_of(pose);
+  show_pose();
   return true;
 }
 
 bool EditorSession::can_pose(const pose_preview::Pose& pose) const {
-  return editing() && pose_preview::fits(preview_desc(), pose);
+  return editing() && pose.object == selection() && pose_preview::fits(preview_desc(), pose);
+}
+
+EditorSession::PoseMarks EditorSession::marks_of(const pose_preview::Pose& pose) const {
+  return {preview_desc().nodes[static_cast<std::size_t>(pose.object)].stable_id,
+          preview_desc().animations[static_cast<std::size_t>(pose.clip)].name};
+}
+
+bool EditorSession::pose_still_there(const pose_preview::Pose& pose) const {
+  if (!pose_preview::fits(preview_desc(), pose)) return false;
+  return marks_of(pose) == pose_marks_;
 }
 
 void EditorSession::end_pose_preview() {
-  if (!pose_) return;
   pose_.reset();
-  refresh_preview();
+  posed_ = Scene{};  // (its memory goes)
 }
 
 void EditorSession::show_pose() {
-  if (pose_ && editing()) pose_preview::show(preview_desc(), *pose_, preview_);
+  if (!editing()) return;
+  if (!pose_.has_value()) return;
+  const pose_preview::Pose pose = *pose_;
+  // An edit renumbered the objects or the clips: the pose's object or clip is gone, or is another.
+  if (!pose_still_there(pose)) return end_pose_preview();
+  posed_ = preview_;
+  pose_preview::show(preview_desc(), pose, posed_);
 }
 
 void EditorSession::keep_pose_with_selection() {

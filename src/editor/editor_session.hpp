@@ -80,7 +80,8 @@ class EditorSession {
   // pose. It ends when another object is selected, at Play, or with end_pose_preview.
   // The clips that move `id` (see pose_preview::clips_moving).
   std::vector<int> clips_moving(ObjectId id) const;
-  // Shows `id` posed by `clip` at `seconds`; false while playing, or for a clip that does not move it.
+  // Shows `id`, the object selected, posed by `clip` at `seconds`; false while playing, for an
+  // object that is not the one selected, or for a clip that does not move it.
   bool preview_pose(ObjectId id, int clip, float seconds);
   // Back to the rest pose.
   void end_pose_preview();
@@ -223,8 +224,20 @@ class EditorSession {
   void keep_my_edits() { external_change_pending_ = false; }
 
  private:
-  // Whether `pose` can be shown: the game is stopped, and its clip moves its object.
+  // Whether `pose` can be shown: the game is stopped, its object is the one selected, and its
+  // clip moves it.
   bool can_pose(const pose_preview::Pose& pose) const;
+  // What finds the pose's object and clip again after an edit renumbers them: their id and name.
+  struct PoseMarks {
+    std::string object_id;
+    std::string clip_name;
+    bool operator==(const PoseMarks& other) const {
+      return object_id == other.object_id && clip_name == other.clip_name;
+    }
+  };
+  PoseMarks marks_of(const pose_preview::Pose& pose) const;
+  // Whether the pose's indices still name its object and its clip.
+  bool pose_still_there(const pose_preview::Pose& pose) const;
   // Lays the previewed pose, if any, on the preview scene (after it is made again).
   void show_pose();
   // Ends the pose preview once its object is no longer the one selected.
@@ -303,6 +316,8 @@ class EditorSession {
   Scene preview_;
   PrefabPreview prefab_preview_;
   std::optional<pose_preview::Pose> pose_;
+  PoseMarks pose_marks_;
+  Scene posed_;  // the preview with the pose laid on it: what the Scene view shows while posing
   Selection selection_;
   PlayState play_state_ = PlayState::Editing;
   std::unique_ptr<Engine> runtime_;

@@ -745,6 +745,8 @@ TEST_CASE("a skinned model is posed by a clip in the editor's view only, and bac
   const std::vector<int> clips = session->clips_moving(model);
   REQUIRE(clips.size() == 1);
   CHECK(session->clips_moving(session->scene().find("Lower")) == clips);
+  session->select(kNoObject);
+  CHECK_FALSE(session->preview_pose(model, clips[0], 1.0f));  // (not selected)
   session->select(model);
   REQUIRE(session->preview_pose(model, clips[0], 1.0f));
   const auto moved = [&](ObjectId id) {
@@ -755,6 +757,8 @@ TEST_CASE("a skinned model is posed by a clip in the editor's view only, and bac
   CHECK(session->document().node(upper).local.rotation.w == doctest::Approx(rest.rotation.w));
   session->refresh_preview();  // (an edit makes the view again: the pose stays)
   CHECK(moved(upper));
+  // Edits place objects by the rest pose: a child hung on the posed bone is placed as at rest.
+  CHECK(session->placement_world(upper).rotation.w == doctest::Approx(rest.rotation.w));
   REQUIRE(session->save(error));
   auto saved = SceneDocument::open(dir / "scene.glb");
   REQUIRE(std::holds_alternative<SceneDocument>(saved));

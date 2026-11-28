@@ -21,8 +21,9 @@ struct Pose {
   float seconds = 0.0f;
 };
 
-// The nodes a pose of `object` may move: it and everything under it, and the joints of the
-// skeletons its meshes are skinned to (a rig's bones are often beside its mesh, not under it).
+// The nodes a pose of `object` may move: everything under it, and the joints of the skeletons
+// its meshes are skinned to (a rig's bones are often beside its mesh, not under it). Not the
+// object itself: it stays where it is placed, so the gizmo and the Inspector move it as ever.
 std::set<int> posed_nodes(const SceneDesc& desc, int object);
 // The clips that move any of those nodes, in the scene's order.
 std::vector<int> clips_moving(const SceneDesc& desc, int object);

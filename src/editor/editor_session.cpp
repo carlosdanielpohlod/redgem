@@ -48,7 +48,10 @@ bool EditorSession::set_collision_layer(const std::vector<ObjectId>& objects, co
   return true;
 }
 
-const Scene& EditorSession::scene() const { return runtime_ ? runtime_->scene() : preview_; }
+const Scene& EditorSession::scene() const {
+  if (runtime_) return runtime_->scene();
+  return pose_ ? posed_ : preview_;
+}
 
 void EditorSession::refresh_preview() {
   follow_terrain_layers();
