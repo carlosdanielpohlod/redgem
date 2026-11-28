@@ -6,6 +6,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "net/network_session.hpp"
 #include "server/frame_window.hpp"
 #include "server/traffic_rate.hpp"
 
@@ -18,6 +19,7 @@ namespace redgem::server {
 struct RoomStatus {
   std::size_t players = 0;
   FrameTimes frames;
+  net::InputDrops inputs;  // the input commands its game dropped (Network.input_stats)
 };
 
 struct ServerStatus {

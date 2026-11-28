@@ -398,6 +398,38 @@ some more. Only the host rewinds: elsewhere, and with `nil`, the block runs with
 are. Keep what the block does to queries (rays and shapes): moving or
 destroying objects in it is undone or lost.
 
+### Input commands
+
+*Experimental.* The first step toward the host deciding where every player is: each machine
+sends what its player asked for in each fixed step, numbered, and the host applies the commands
+in order.
+
+```ruby
+def fixed_update(dt)                       # on the player's machine
+  Network.input({ move: [Input.axis(:horizontal), Input.axis(:vertical)], jump: Input.pressed?(:jump) })
+end
+
+def fixed_update(dt)                       # on the host, for that player
+  seq, command = Network.take_input(owner)
+  apply(command || @last_command, dt)      # (none came this step: go on as before)
+end
+```
+
+A command is any value a message carries, 512 bytes at most as it travels (with its number):
+`Network.input` raises for a longer one, and the host drops one that gets through anyway. While
+the connection is being won back, commands are not sent: they stay pending. `take_input` acks
+what it gives. On the player's machine, `Network.input_acked` is the number of the last command
+the host applied, and `Network.pending_inputs` lists the ones after it, for the player's machine
+to replay over the host's pose. The host's own player goes through the same calls, with no
+network in between.
+
+The host keeps half a second of steps for each machine (30 at 60 Hz, 64 at 128 Hz). Commands
+travel on the reliable connection, so they can arrive in bursts after a hiccup. When more than
+3 wait, `take_input` skips the oldest down to 3, so a player is never far behind.
+`Network.input_stats` counts what the host dropped: `old` (repeats), `overflow`, `caught_up` and
+`oversized`. A dedicated server shows the same counts per room in its status. Numbers start
+again in every game.
+
 ## Changing level together
 
 In a game played together the level is the host's to change: on the host (a player hosting, or

@@ -371,12 +371,8 @@ the same pull request.
 The 1.0 blockers still open are what a competitive multiplayer first-person shooter needs, and a
 menu whose look each game sets:
 
-- A fixed step and server tick a game picks (64 or 128 Hz), and a send rate of its own.
-- Moving bodies and characters drawn between physics steps, so the camera is smooth above 60 fps.
-- Rooms of more than 16 machines.
-- Shots checked by the host against where the shooter saw the others (lag compensation).
-- Inputs sent as numbered commands, character movement decided by the host, and prediction with
-  correction on the player's own machine.
+- Character movement decided by the host from the players' input commands (the commands
+  themselves are in: `Network.input`), and prediction with correction on the player's own machine.
 - An unreliable, sequenced channel for inputs and positions beside the reliable one.
 - A theme for `GameMenu`: fonts, colors, buttons, layout, the title screen's background and logo,
   transitions, sounds and music, from `game.json` or Ruby.

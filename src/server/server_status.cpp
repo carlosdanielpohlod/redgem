@@ -27,6 +27,11 @@ constexpr const char* kIn = "in";
 constexpr const char* kOut = "out";
 constexpr const char* kThreads = "threads";
 constexpr const char* kRunning = "running";
+constexpr const char* kInputsDropped = "inputs_dropped";
+constexpr const char* kOld = "old";
+constexpr const char* kOverflow = "overflow";
+constexpr const char* kCaughtUp = "caught_up";
+constexpr const char* kOversized = "oversized";
 
 constexpr double kMillisecondsPerSecond = 1000.0;
 // Numbers are given to a thousandth (of a millisecond, a second, a byte a second): finer says nothing.
@@ -40,10 +45,16 @@ nlohmann::json frame_json(const FrameTimes& frames) {
   return {{kAverage, milliseconds(frames.average_seconds())}, {kWorst, milliseconds(frames.worst_seconds)}};
 }
 
+nlohmann::json inputs_json(const net::InputDrops& drops) {
+  return {{kOld, drops.old}, {kOverflow, drops.overflow}, {kCaughtUp, drops.caught_up}, {kOversized, drops.oversized}};
+}
+
 nlohmann::json rooms_json(const ServerStatus& status) {
   nlohmann::json list = nlohmann::json::array();
-  for (const RoomStatus& room : status.rooms)
-    list.push_back({{kPlayers, room.players}, {kFrameMs, frame_json(room.frames)}});
+  for (const RoomStatus& room : status.rooms) {
+    list.push_back(
+        {{kPlayers, room.players}, {kFrameMs, frame_json(room.frames)}, {kInputsDropped, inputs_json(room.inputs)}});
+  }
   return {{kOpen, status.rooms.size()}, {kLimit, status.max_rooms}, {kList, std::move(list)}};
 }
 
