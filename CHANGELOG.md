@@ -43,8 +43,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   `Physics.rewind(view_time) { Physics.raycast(...) }` puts every `NetworkSync` object and the
   bodies under it (hit boxes posed on their bones too) where the shooter saw them, runs the
   block, and puts them back. It never goes past now, nor further back than `game.json`'s
-  `"network": {"max_rewind_ms": 350}` (up to 1000; `Physics.max_rewind`). The default leaves room for a 100 ms
-  round trip, which puts a guest's view about 210 ms behind the host.
+  `"network": {"max_rewind_ms": 350}` (up to 1000; `Physics.max_rewind`). The default leaves
+  room for a 100 ms round trip, which puts a guest's view about 210 ms behind the host.
 - **Baking a model from the command line.** `redgem assets <game> --bake models/oak.glb
   [--out file.glb] [--replace] [field=value...]` applies the model's import settings and makes its levels of
   detail outside the editor, the same levels an import makes, and writes them as a GLB of its own

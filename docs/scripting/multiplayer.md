@@ -391,10 +391,11 @@ now, nor further back than `game.json` lets it (350 ms unless said, 1000 at most
 { "network": {"max_rewind_ms": 500} }
 ```
 
-At 20 poses a second, a guest 100 ms from the host (there and back) shows the others about
-210 ms behind: the default leaves room for that and some more. A shooter whose view is older than that is judged at the limit, so a player on a slow connection
-cannot hit what moved away long ago. Only the host rewinds: elsewhere, and with `nil`, the block
-runs with things where they are. Keep what the block does to queries (rays and shapes): moving or
+A shooter whose view is older than `max_rewind_ms` is judged at the limit, so a player on a slow
+connection cannot hit what moved away long ago. At 20 poses a second, a guest 100 ms from the
+host (there and back) shows the others about 210 ms behind: the default leaves room for that and
+some more. Only the host rewinds: elsewhere, and with `nil`, the block runs with things where they
+are. Keep what the block does to queries (rays and shapes): moving or
 destroying objects in it is undone or lost.
 
 ## Changing level together
