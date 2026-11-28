@@ -10,9 +10,13 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <thread>
+#include <utility>
+#include <vector>
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -20,6 +24,7 @@
 #include "core/config.hpp"
 #include "editor/editor_app.hpp"
 #include "editor/editor_config.hpp"
+#include "editor/voice/voice_input.hpp"
 #include "project/agent_tools.hpp"
 #include "project/editor_setup.hpp"
 #include "window_mouse.hpp"
@@ -250,6 +255,7 @@ TEST_CASE("the Agent panel talks to an agent, which writes a file in the game af
   EditorOptions options = editor_options(GpuChoice::Auto);
   options.clock = [] { return config::kDefaultFixedDeltaSeconds; };
   options.agent = agent_hooks(bridge);
+  options.agent.voice = {};  // (never the user's own microphone or models)
   options.agent.agents_file = fake_agents_file();
   options.agent.sessions_file = fresh_sessions_file();  // (never the user's own)
   auto created = EditorApp::create(game, std::move(options));
@@ -296,5 +302,90 @@ TEST_CASE("the Agent panel says what to install when the agent's command is miss
   run(app, kPictureFrames);
   CHECK(app.agent_panel().connection() == nullptr);
   CHECK(app.agent_panel().start_error().find("redgem-no-such-agent") != std::string::npos);
+  std::filesystem::remove_all(game);
+}
+
+namespace {
+
+constexpr float kHeard = 0.25f;  // a sample of the fake microphone's speech
+constexpr int kSpokenSeconds = 2;
+constexpr const char* kSpoken = " ask not what your country can do for you";
+constexpr const char* kTyped = "Please";
+
+class FakeMicrophone final : public voice::Recorder {
+ public:
+  bool start(std::string& /*error*/) override { return true; }
+  std::vector<float> stop() override { return std::vector<float>(voice::kSampleRate * kSpokenSeconds, kHeard); }
+  std::size_t recorded() const override { return 0; }
+};
+
+// Turns any speech into kSpoken, at once.
+class FakeTranscriber final : public voice::Transcriber {
+ public:
+  void start(std::vector<float> /*audio*/, const std::string& /*language*/) override { ready_ = true; }
+  std::optional<voice::Transcript> poll() override {
+    if (!std::exchange(ready_, false)) return std::nullopt;
+    return voice::Transcript{kSpoken, ""};
+  }
+  void cancel() override { ready_ = false; }
+
+ private:
+  bool ready_ = false;
+};
+
+// Voice input with the fakes, and a "model" of a few bytes already in its folder.
+voice::VoiceSetup fake_voice(const std::filesystem::path& folder) {
+  const std::string bytes = "not a real model";
+  voice::VoiceSetup setup;
+  setup.settings_file = folder / "voice.json";
+  setup.models_folder = folder / "models";
+  setup.models = {{"fake", "fake.bin", "https://example.invalid/fake.bin", bytes.size(), voice::bytes_sha256(bytes)}};
+  std::filesystem::create_directories(setup.models_folder);
+  std::ofstream(setup.models_folder / "fake.bin", std::ios::binary) << bytes;
+  setup.recorder = [] { return std::make_unique<FakeMicrophone>(); };
+  setup.transcriber = [](const std::filesystem::path&) { return std::make_unique<FakeTranscriber>(); };
+  return setup;
+}
+
+void press_shortcut(EditorApp& app, bool down) {
+  ImGuiIO& io = ImGui::GetIO();
+  io.AddKeyEvent(ImGuiMod_Ctrl, down);
+  io.AddKeyEvent(ImGuiKey_LeftCtrl, down);
+  io.AddKeyEvent(ImGuiKey_Space, down);
+  run(app, kClickFrames);
+}
+
+}  // namespace
+
+TEST_CASE("Ctrl+Space dictates into the message box at its cursor, and nothing is sent") {
+  const std::filesystem::path game = copy_game();
+  const auto voice_folder = redgem::test::unique_temp_dir("editor_voice");
+  EditorOptions options = editor_options(GpuChoice::Auto);
+  options.agent.agents_file = fake_agents_file();
+  options.agent.voice = fake_voice(voice_folder);
+  auto created = EditorApp::create(game, std::move(options));
+  if (auto* error = std::get_if<std::string>(&created)) FAIL(*error);
+  EditorApp& app = *std::get<std::unique_ptr<EditorApp>>(created);
+  run(app, kWarmupFrames);
+  ui::AgentPanel& panel = app.agent_panel();
+  REQUIRE(panel.voice() != nullptr);
+  ImGui::SetWindowFocus(editor_config::kAgentWindow);
+  run(app, kPictureFrames);
+  click_into_prompt(app);
+  ImGui::GetIO().AddInputCharactersUTF8(kTyped);
+  run(app, kClickFrames);
+  REQUIRE(panel.input() == kTyped);
+
+  press_shortcut(app, true);  // (a tap: it records until the next press)
+  press_shortcut(app, false);
+  CHECK(panel.voice()->step() == voice::VoiceStep::Recording);
+  take_picture(app, "agent_voice_recording");
+  press_shortcut(app, true);
+  press_shortcut(app, false);
+  run(app, kPictureFrames);
+  CHECK(panel.input() == std::string(kTyped) + kSpoken);
+  CHECK(panel.connection() == nullptr);  // (the text waits in the box, unsent)
+  CHECK(ImGui::GetActiveID() == prompt_box());
+  take_picture(app, "agent_voice_dictated");
   std::filesystem::remove_all(game);
 }

@@ -6,6 +6,7 @@ set(REDGEM_PRELUDE_SOURCES
   ${CMAKE_SOURCE_DIR}/ruby/engine/game_object.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/components.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/physics.rb
+  ${CMAKE_SOURCE_DIR}/ruby/engine/physics_rewind.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/joint.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/navigation.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/scene.rb
@@ -495,6 +496,7 @@ redgem_add_library(redgem_runtime
   script/bindings/physics_bindings.cpp
   script/bindings/physics_args.cpp
   script/bindings/physics_query_bindings.cpp
+  script/bindings/rewind_bindings.cpp
   script/bindings/rigidbody_bindings.cpp
   script/bindings/joint_args.cpp
   script/bindings/joint_bindings.cpp
@@ -653,6 +655,7 @@ redgem_add_library(redgem_runtime
   app/scene_activation.cpp
   app/scene_bodies.cpp
   app/render_poses.cpp
+  app/lag_history.cpp
   app/scene_joints.cpp
   app/scene_water.cpp
   app/scene_files.cpp
@@ -820,6 +823,7 @@ if(NOT ANDROID)
     editor/ui/console_panel.cpp
     editor/ui/story_panel.cpp
     editor/ui/agent_panel.cpp
+    editor/ui/agent_voice_view.cpp
     editor/ui/agent_settings_view.cpp
     editor/ui/agent_transcript_view.cpp
     editor/ui/agent_markdown_view.cpp
@@ -855,9 +859,25 @@ if(NOT ANDROID)
     editor/agent/markdown_blocks.cpp
     editor/agent/text_diff.cpp
     editor/agent/session_history.cpp
+    editor/voice/speech_models.cpp
+    editor/voice/model_download.cpp
+    editor/voice/http_chunk_fetcher.cpp
+    editor/voice/dictation.cpp
+    editor/voice/text_insert.cpp
+    editor/voice/voice_settings.cpp
+    editor/voice/microphone.cpp
+    editor/voice/threaded_transcriber.cpp
+    editor/voice/whisper_engine.cpp
+    editor/voice/voice_input.cpp
     editor/editor_texts.cpp)
   redgem_embed_texts(redgem_editor editor)
   target_link_libraries(redgem_editor PUBLIC redgem_runtime imgui_stack PRIVATE meshoptimizer)
+  # The microphone is opened through miniaudio, which is inside raylib (editor/voice/microphone.cpp).
+  target_include_directories(redgem_editor SYSTEM PRIVATE ${raylib_SOURCE_DIR}/src/external)
+  if(REDGEM_VOICE)
+    target_link_libraries(redgem_editor PRIVATE whisper)
+    target_compile_definitions(redgem_editor PRIVATE REDGEM_VOICE)
+  endif()
 
   redgem_add_library(redgem_project
     ${REDGEM_TEMPLATES_HEADER}

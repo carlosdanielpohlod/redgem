@@ -57,6 +57,9 @@ struct GameSettings {
   // How many poses a second NetworkSync sends of an object that says nothing itself:
   //   "network": {"send_hz": 64}       (a "network" object also says the game plays online)
   int send_hz = config::kDefaultSendHz;
+  // How far back, in milliseconds, the host rewinds to judge a shot (Physics.rewind):
+  //   "network": {"max_rewind_ms": 150}
+  int max_rewind_ms = config::kDefaultMaxRewindMs;
   // How many players one game holds: everyone who joined, and the host when a player hosts (a
   // dedicated server hosts and plays nobody), from net::kMinRoomSize to kMostPlayers:
   //   "network": {"max_players": 32}
@@ -85,6 +88,10 @@ struct GameSettings {
   // How big a scene's prefab files may be (see app/prefab_budget.hpp):
   //   "prefab_budget_mb": {"source": 1024, "decoded": 2048}
   PrefabBudget prefab_budget;
+  // Whether a build packs the game's files into game.rgpak, obfuscated (see core/game_archive.hpp),
+  // or ships them loose in game/ as --loose does. Packed unless game.json says:
+  //   "pack_files": false
+  bool pack_files = true;
 };
 
 // The most players a game may hold: a room of a dedicated server holds them and the server.
@@ -113,6 +120,9 @@ struct GameManifest {
   // What is wrong with the "network" section's "send_hz"; empty when it can be used or there is
   // none. (Objects send config::kDefaultSendHz poses a second instead; `redgem check` refuses it.)
   std::string send_hz_error;
+  // The same for its "max_rewind_ms". (The host rewinds config::kDefaultMaxRewindMs at most instead;
+  // `redgem check` refuses it.)
+  std::string max_rewind_error;
   // What is wrong with the "network" section's "max_players"; empty when it can be used or there
   // is none. (Games hold net::kDefaultRoomSize players instead; `redgem check` refuses it.)
   std::string max_players_error;

@@ -89,9 +89,9 @@ module Network
   }.freeze
   # What the engine does about what happens on the network, before the game hears of it.
   REACTIONS = {
-    connected: %i[enter_game], joined: %i[greet tell_variables], left: %i[remove_objects_of],
-    disconnected: %i[keep_only_my_objects], reconnected: %i[welcome_back tell_variables],
-    lost: %i[keep_only_my_objects]
+    connected: %i[forget_view_time enter_game], joined: %i[greet tell_variables], left: %i[remove_objects_of],
+    disconnected: %i[forget_view_time keep_only_my_objects], reconnected: %i[welcome_back tell_variables],
+    lost: %i[forget_view_time keep_only_my_objects]
   }.freeze
   # ... and after it (the game's handlers may still ask who was there).
   AFTERWARDS = {
@@ -172,8 +172,25 @@ module Network
       __deliver(name, data, to)
     end
 
-    # Runs the block with a message's data and the id of who sent it.
+    # Runs the block with a message's data, the id of who sent it and, on the host, the time the
+    # sender showed the others at when it sent it (its view time; nil from the host itself or
+    # offline): a shot judged there is traced in Physics.rewind(view_time) { ... }.
     def on(name, &block) = (@handlers[name.to_s] ||= []) << block
+
+    # The time on the host's clock (Network.time) this machine shows the others' objects at: a
+    # moment behind the host, since their poses come through it and are shown a little behind the
+    # newest (NetworkSync). Every message a guest sends carries it, for the host to judge a shot
+    # by what the shooter saw. On the host, and out of a game, the network's time now; on a guest
+    # nil until it shows an object the host passed on.
+    def view_time = host? || !online? ? time : @view_time
+
+    # A watched object was shown at host time `at` this frame. Of those this frame, the newest
+    # counts: one whose poses stopped coming holds an old time.
+    def __shown_at(at)
+      @view_time = at if newer_view?(at)
+      @view_frame = Time.frame
+      self.__view_time = @view_time unless host?
+    end
 
     def on_connect(&block) = listen(:connected, block)        # this machine is in the game
     def on_fail(&block) = listen(:failed, block)              # |reason| the join did not work out (reason may be nil)
@@ -184,10 +201,11 @@ module Network
     def on_reconnected(&block) = listen(:reconnected, block)   # |peer| it is back in its place, with its id
     def on_lost(&block) = listen(:lost, block)                 # |reason| this machine could not get back in
 
-    # Called by the engine for everything that happens on the network.
-    def __event(kind, peer, name, data, ticket = 0)
-      return receive(name, data, peer) if kind == :message
-      return consider(peer, data, ticket) if kind == :approval
+    # Called by the engine for everything that happens on the network. `detail`: a message's time
+    # on the host's clock (see receive), or an approval's ticket.
+    def __event(kind, peer, name, data, detail = nil)
+      return receive(name, data, peer, detail) if kind == :message
+      return consider(peer, data, detail.to_i) if kind == :approval
 
       happened(kind, peer, name)
     end
@@ -218,6 +236,15 @@ module Network
     private
 
     def listen(kind, block) = (@listeners[kind] ||= []) << block
+
+    # Whether `at` is this frame's first view time, or newer than the one before.
+    def newer_view?(at) = @view_frame != Time.frame || @view_time.nil? || at > @view_time
+
+    # A game was entered or left: the view time was of another host's clock.
+    def forget_view_time(_peer)
+      @view_time = nil
+      self.__view_time = nil
+    end
 
     # Someone came, went, or the game started or ended: the engine reacts, then the game's handlers
     # hear of it (a failed join's with its reason, when there is one).
@@ -275,12 +302,37 @@ module Network
 
     # A message came: one of the engine's own, or one for the game's handlers.
     # (What is said about objects between two levels is of a level this machine does not have.)
-    def receive(name, data, from)
-      engine_message = ENGINE_MESSAGES[name]
+    # `time`: for a pose, when the host passed it on; for a guest's message heard on the host, the
+    # time the guest showed the others at as it sent it (its view time, for Physics.rewind).
+    def receive(name, data, from, time = nil)
       return if Level.holds?(name)
-      return __send__(engine_message, data, from) if engine_message
+      return receive_engine_message(name, data, from, time) if ENGINE_MESSAGES.key?(name)
 
-      (@handlers[name] || []).dup.each { |block| block.call(data, from) }
+      (@handlers[name] || []).dup.each { |block| hand_to(block, data, from, time) }
+    end
+
+    # One of the engine's own messages: a pose takes its time too.
+    def receive_engine_message(name, data, from, time)
+      return receive_sync(data, from, time) if name == SYNC
+
+      __send__(ENGINE_MESSAGES[name], data, from)
+    end
+
+    # A handler gets what was sent, who sent it and its view time, as many of them as it takes.
+    def hand_to(block, data, from, time)
+      given = [data, from, time]
+      block.call(*given.first(arguments_taken(block, given.size)))
+    end
+
+    # How many arguments a handler takes, at most `most`: a block takes them all, a lambda or a
+    # method its parameters (any number with a rest one).
+    def arguments_taken(block, most)
+      return most unless block.lambda?
+
+      kinds = block.parameters.map(&:first)
+      return most if kinds.include?(:rest)
+
+      [kinds.count { |kind| %i[req opt].include?(kind) }, most].min
     end
   end
 end

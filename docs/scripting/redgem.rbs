@@ -618,6 +618,12 @@ module Physics
   # the first thing a ray hits: {object:, point:, normal:, distance:}, or nil (skip: an object it sees through)
   %a{redgem:stable}
   def self.raycast: (Vector3 origin, Vector3 direction, ?Numeric max_distance, ?GameObject | nil skip, ?layers: Array[Symbol] | Symbol | nil, ?ignore: Array[GameObject] | GameObject | nil) -> (Hash[Symbol, untyped] | nil)
+  # on the host, runs the block with every NetworkSync object and the bodies under it (hit boxes too) where they were when shown at that host time (a shot's view_time), then puts them back; the block's value. Never later than now nor longer ago than Physics.max_rewind; elsewhere, or with nil, as things are
+  %a{redgem:experimental}
+  def self.rewind: (Numeric | nil time) { () -> untyped } -> untyped
+  # seconds Physics.rewind goes back at most: game.json's network max_rewind_ms (350 by default)
+  %a{redgem:experimental}
+  def self.max_rewind: () -> Float
   # everything a ray hits, nearest first
   %a{redgem:experimental}
   def self.raycast_all: (Vector3 origin, Vector3 direction, ?Numeric max_distance, ?layers: Array[Symbol] | Symbol | nil, ?ignore: Array[GameObject] | GameObject | nil) -> Array[Hash[Symbol, untyped]]
@@ -2002,6 +2008,12 @@ module Network
   # poses a second a NetworkSync sends unless it says otherwise: game.json's network send_hz (20 by default)
   %a{redgem:experimental}
   def self.send_hz: () -> Integer
+  # seconds on this machine's network clock: on the host, the clock lag compensation goes by
+  %a{redgem:experimental}
+  def self.time: () -> Float
+  # the host time this machine shows the others' objects at; every message a guest sends carries it (on the host and offline: Network.time; on a guest, nil until it shows an object the host passed on)
+  %a{redgem:experimental}
+  def self.view_time: () -> (Float | nil)
   # whether this machine hosts
   %a{redgem:stable}
   def self.host?: () -> bool
@@ -2062,9 +2074,9 @@ module Network
   # sends a message (:all, :host or a peer id)
   %a{redgem:stable}
   def self.emit: (String | Symbol name, ?untyped data, ?to: Symbol | Integer) -> void
-  # receives a message: |data, from|
+  # receives a message: |data, from, view_time| (view_time, experimental: on the host, the time the sender showed the others at, for Physics.rewind; else nil)
   %a{redgem:stable}
-  def self.on: (String | Symbol name) { (untyped, Integer) -> void } -> void
+  def self.on: (String | Symbol name) { (untyped, Integer, Float | nil) -> void } -> void
   # this machine is in the game
   %a{redgem:stable}
   def self.on_connect: () { () -> void } -> void

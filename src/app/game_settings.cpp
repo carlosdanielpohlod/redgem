@@ -36,8 +36,10 @@ constexpr const char* kTickHzKey = "tick_hz";
 constexpr const char* kPhysicsKey = "physics";
 constexpr const char* kNetworkKey = "network";
 constexpr const char* kSendHzKey = "send_hz";
+constexpr const char* kMaxRewindKey = "max_rewind_ms";
 constexpr const char* kMaxPlayersKey = "max_players";
 constexpr const char* kUiKey = "ui";
+constexpr const char* kPackFilesKey = "pack_files";
 constexpr const char* kUiReferenceKey = "reference";
 constexpr const char* kUiMatchKey = "match";
 constexpr const char* kMenuKey = "menu";
@@ -79,6 +81,11 @@ void read_window(const nlohmann::json& json, GameSettings& settings) {
   if (holds_text(json, kStudioKey)) settings.studio = printable(json[kStudioKey].get<std::string>());
   settings.window_width = window_size(json, kWindowWidthKey, settings.window_width);
   settings.window_height = window_size(json, kWindowHeightKey, settings.window_height);
+}
+
+// Whether a build packs the game's files: true unless game.json says "pack_files": false.
+bool packs_files(const nlohmann::json& json) {
+  return !json.contains(kPackFilesKey) || !json[kPackFilesKey].is_boolean() || json[kPackFilesKey].get<bool>();
 }
 
 // Whether game.json asks for the game to start in fullscreen.
@@ -166,6 +173,27 @@ std::string read_send_hz(const nlohmann::json& json, GameSettings& settings) {
   return std::string(kGameSettingsFile) + ": network." + kSendHzKey + " must be a whole number from " +
          std::to_string(config::kMinSendHz) + " to " + std::to_string(config::kMaxSendHz) + "; objects send " +
          std::to_string(config::kDefaultSendHz) + " poses a second";
+}
+
+bool within_rewind_range(std::int64_t asked) { return asked >= 0 && asked <= config::kMostMaxRewindMs; }
+
+bool holds_usable_rewind(const nlohmann::json& section) {
+  return holds_whole_number(section, kMaxRewindKey) && within_rewind_range(section[kMaxRewindKey].get<std::int64_t>());
+}
+
+// How far back the host rewinds, when the "network" section gives a number that can be used; what
+// is wrong with it otherwise.
+std::string read_max_rewind(const nlohmann::json& json, GameSettings& settings) {
+  if (!has_network_section(json)) return {};
+  const nlohmann::json& section = json[kNetworkKey];
+  if (!section.contains(kMaxRewindKey)) return {};
+  if (holds_usable_rewind(section)) {
+    settings.max_rewind_ms = section[kMaxRewindKey].get<int>();
+    return {};
+  }
+  return std::string(kGameSettingsFile) + ": network." + kMaxRewindKey + " must be a whole number from 0 to " +
+         std::to_string(config::kMostMaxRewindMs) + "; the host rewinds " +
+         std::to_string(config::kDefaultMaxRewindMs) + " ms at most";
 }
 
 bool within_player_range(std::int64_t asked) { return asked >= net::kMinRoomSize && asked <= kMostPlayers; }
@@ -315,6 +343,7 @@ void read_checked_fields(const nlohmann::json& json, GameManifest& manifest) {
   manifest.tick_hz_error = read_tick_hz(json, manifest.settings);
   manifest.send_hz_error = read_send_hz(json, manifest.settings);
   manifest.max_players_error = read_max_players(json, manifest.settings);
+  manifest.max_rewind_error = read_max_rewind(json, manifest.settings);
   manifest.prefab_budget_error = read_prefab_budget(json, manifest.settings.prefab_budget);
 }
 
@@ -326,6 +355,7 @@ GameManifest read_game_manifest(const std::filesystem::path& game_dir) {
   if (!json.is_object()) return manifest;
   manifest.file_parsed = true;
   read_window(json, manifest.settings);
+  manifest.settings.pack_files = packs_files(json);
   manifest.title_given = holds_text(json, kTitleKey);
   read_display(json, manifest.settings);
   read_checked_fields(json, manifest);
@@ -335,7 +365,7 @@ GameManifest read_game_manifest(const std::filesystem::path& game_dir) {
 
 std::vector<std::string> network_problems(const GameManifest& manifest) {
   std::vector<std::string> problems;
-  for (const std::string* error : {&manifest.send_hz_error, &manifest.max_players_error}) {
+  for (const std::string* error : {&manifest.send_hz_error, &manifest.max_players_error, &manifest.max_rewind_error}) {
     if (!error->empty()) problems.push_back(*error);
   }
   return problems;

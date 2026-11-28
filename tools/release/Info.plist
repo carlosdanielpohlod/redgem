@@ -24,5 +24,7 @@
   <string>@MINIMUM_SYSTEM@</string>
   <key>NSHighResolutionCapable</key>
   <true/>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Voice input in the Agent panel turns your speech into text on this Mac. The audio is never stored or sent anywhere.</string>
 </dict>
 </plist>

@@ -325,6 +325,8 @@ The game's clock (added to Ruby's Time).
 Questions to the physics world: rays, moving shapes and shapes in place. See [gameplay.md](gameplay.md).
 
 - `Physics.raycast(Vector3 origin, Vector3 direction, Numeric max_distance = 1000.0, GameObject | nil skip = nil, layers: Array[Symbol] | Symbol | nil = nil, ignore: Array[GameObject] | GameObject | nil = nil) -> Hash[Symbol, untyped] | nil`: the first thing a ray hits: {object:, point:, normal:, distance:}, or nil (skip: an object it sees through)
+- `Physics.rewind(Numeric | nil time) { () -> untyped } -> untyped`: on the host, runs the block with every NetworkSync object and the bodies under it (hit boxes too) where they were when shown at that host time (a shot's view_time), then puts them back; the block's value. Never later than now nor longer ago than Physics.max_rewind; elsewhere, or with nil, as things are *Experimental.*
+- `Physics.max_rewind -> Float`: seconds Physics.rewind goes back at most: game.json's network max_rewind_ms (350 by default) *Experimental.*
 - `Physics.raycast_all(Vector3 origin, Vector3 direction, Numeric max_distance = 1000.0, layers: Array[Symbol] | Symbol | nil = nil, ignore: Array[GameObject] | GameObject | nil = nil) -> Array[Hash[Symbol, untyped]]`: everything a ray hits, nearest first *Experimental.*
 - `Physics.sphere_cast(Vector3 from, Vector3 to, Numeric radius, layers: Array[Symbol] | Symbol | nil = nil, ignore: Array[GameObject] | GameObject | nil = nil) -> Hash[Symbol, untyped] | nil`: the first thing a ball moving from `from` to `to` touches, or nil *Experimental.*
 - `Physics.box_cast(Vector3 from, Vector3 to, Vector3 size, rotation: Vector3 | nil = nil, layers: Array[Symbol] | Symbol | nil = nil, ignore: Array[GameObject] | GameObject | nil = nil) -> Hash[Symbol, untyped] | nil`: the same for a box (its whole size; rotation in degrees) *Experimental.*
@@ -407,7 +409,7 @@ The scene's look while the game runs: sky, fog, light and effects, as its enviro
 - `Environment.set(**untyped settings) -> nil`: changes several settings at once, as []= does each: all of them, or none when one is refused *Experimental.*
 - `Environment.present? -> bool`: whether the scene has an environment object (environment = true) for scripts to change *Experimental.*
 
-The settings are the environment object's properties (see Levels): `sky_image`, `sky_intensity`, `ambient`, `fog_color`, `fog_density`, `exposure`, `bloom`, `auto_exposure` and the rest. A new `sky_image` loads that picture, which takes a moment; a number or a color costs nothing. An unknown setting, or a value of the wrong kind, raises an ArgumentError (a String where a number goes: a TypeError). A scene without an environment object reads nil and refuses changes with a RuntimeError. Each machine keeps its own look: over the network, change it on every machine. A scene loaded anew starts from its own file.
+The settings are the environment object's properties (see Levels): `sky_image`, `sky_intensity`, `ambient`, `fog_color`, `fog_density`, `fog_height`, `fog_falloff`, `fog_sun_scatter`, `haze`, `exposure`, `bloom`, `auto_exposure` and the rest. A new `sky_image` loads that picture, which takes a moment; a number or a color costs nothing. An unknown setting, or a value of the wrong kind, raises an ArgumentError (a String where a number goes: a TypeError). A scene without an environment object reads nil and refuses changes with a RuntimeError. Each machine keeps its own look: over the network, change it on every machine. A scene loaded anew starts from its own file.
 
 ## Material
 
@@ -896,7 +898,7 @@ Hit boxes on an animated character's bones, and the body part a shot hit. *Exper
 - `Hitboxes.build(GameObject character, Hash[String | Symbol, Hash[Symbol, untyped]] map, layer: String | Symbol | nil = nil) -> Array[GameObject]`: makes a kinematic box, capsule or sphere under each named bone (region:, size:, offset:, shape:), kept where its bone is every frame; returns them *Experimental.*
 - `Hitboxes.region(Hash[Symbol, untyped] | nil hit) -> Symbol | nil`: the region of the hit box a raycast hit met, or nil for no hit or anything else *Experimental.*
 
-A hit box is a child object of its bone (props region, hitbox and layer), so destroying the character takes its boxes along. Boxes are posed where the game runs, a dedicated server included: the host judges hits against the pose it shows, which for another player's character follows that player's synced animation, a moment behind (no lag compensation).
+A hit box is a child object of its bone (props region, hitbox and layer), so destroying the character takes its boxes along. Boxes are posed where the game runs, a dedicated server included: the host judges hits against the pose it shows, which for another player's character follows that player's synced animation, a moment behind. Physics.rewind puts the boxes back where a shooter saw them (lag compensation).
 
 ## Scatter
 
@@ -977,6 +979,8 @@ Games played together: on a local network, through a relay or on a dedicated ser
 - `Network.reconnect_window -> Float`: seconds the game hosted here holds a dropped player's place (0: none) *Experimental.*
 - `Network.reconnect_window = Numeric seconds`: holds a dropped player's place and id that long, up to 300 (0 turns it off) *Experimental.*
 - `Network.send_hz -> Integer`: poses a second a NetworkSync sends unless it says otherwise: game.json's network send_hz (20 by default) *Experimental.*
+- `Network.time -> Float`: seconds on this machine's network clock: on the host, the clock lag compensation goes by *Experimental.*
+- `Network.view_time -> Float | nil`: the host time this machine shows the others' objects at; every message a guest sends carries it (on the host and offline: Network.time; on a guest, nil until it shows an object the host passed on) *Experimental.*
 - `Network.host? -> bool`: whether this machine hosts
 - `Network.server? -> bool`: whether this machine is a dedicated server
 - `Network.id -> Integer`: this machine's peer id
@@ -997,7 +1001,7 @@ Games played together: on a local network, through a relay or on a dedicated ser
 - `Network.discovery_port -> Integer`: the port games are looked for on
 - `Network.discovery_port = Integer port`: changes it
 - `Network.emit(String | Symbol name, untyped data = nil, to: Symbol | Integer = :all) -> void`: sends a message (:all, :host or a peer id)
-- `Network.on(String | Symbol name) { (untyped, Integer) -> void } -> void`: receives a message: |data, from|
+- `Network.on(String | Symbol name) { (untyped, Integer, Float | nil) -> void } -> void`: receives a message: |data, from, view_time| (view_time, experimental: on the host, the time the sender showed the others at, for Physics.rewind; else nil)
 - `Network.on_connect { () -> void } -> void`: this machine is in the game
 - `Network.on_disconnect { () -> void } -> void`: the game is gone
 - `Network.on_join { (Integer) -> void } -> void`: someone arrived: |peer|
