@@ -202,6 +202,8 @@ class EditorApp {
  private:
   EditorApp() = default;
   void open_window(GpuChoice gpu, FrameClock clock);
+  // The Story, Agent and Changes panels' own parts.
+  void make_panels(const AgentHooks& hooks);
   void make_agent_panel(const AgentHooks& hooks);
   void make_changes_panel();
   // The selected objects as `describe` shows each.

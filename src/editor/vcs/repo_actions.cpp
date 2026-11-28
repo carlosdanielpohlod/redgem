@@ -22,6 +22,7 @@ constexpr const char* kWindowsUserVariable = "USERNAME";
 constexpr const char* kFallbackName = "Game maker";
 constexpr const char* kLocalEmailHost = "@localhost";
 constexpr const char* kSpaces = " \t\r\n";
+constexpr const char* kRejected = "[rejected]";
 
 std::string trimmed(const std::string& text) {
   const std::size_t start = text.find_first_not_of(kSpaces);
@@ -92,6 +93,11 @@ ActionResult save_everything(GitRunner& git, const std::string& message) {
 
 bool merging(GitRunner& git) { return git.run({"rev-parse", "--verify", "--quiet", "MERGE_HEAD"}).ok(); }
 
+// Nothing changed, and versions wait to be pushed (one GitHub refused, or a merge of Get changes).
+bool only_unpushed(GitRunner& git, const RepoStatus& status) {
+  return status.clean() && status.ahead > 0 && !merging(git);
+}
+
 // Why nothing can be saved now; empty when it can.
 std::string save_problem(GitRunner& git, const fs::path& folder, const RepoStatus& status) {
   if (status.has_conflicts()) return tr("editor.vcs.unresolved");
@@ -100,12 +106,15 @@ std::string save_problem(GitRunner& git, const fs::path& folder, const RepoStatu
   return large.empty() ? "" : tr("editor.vcs.too_large", {{"file", large.front()}});
 }
 
+// The remote has versions this one lacks: git says the push was "rejected".
+bool refused_as_behind(const GitResult& result) { return result.errors.find(kRejected) != std::string::npos; }
+
 bool lfs_works(GitRunner& git) { return git.run({"lfs", "version"}).ok(); }
 
 ActionResult first_version(GitRunner& git) {
   const GitResult hooked = git.run({"lfs", "install", "--local"});
   if (!hooked.ok()) return failure_of(hooked);
-  const ActionResult identity = ensure_identity(git);
+  ActionResult identity = ensure_identity(git);
   if (!identity.ok() || has_versions(git)) return identity;
   return save_everything(git, tr("editor.vcs.first_version"));
 }
@@ -132,7 +141,7 @@ bool is_repository(const fs::path& folder) {
 
 ActionResult set_up(GitRunner& git, const fs::path& folder) {
   if (!lfs_works(git)) return {tr("editor.vcs.lfs_missing")};
-  const ActionResult started = start_repository(git, folder);
+  ActionResult started = start_repository(git, folder);
   if (!started.ok()) return started;
   const ActionResult files = write_repo_files(folder);
   return files.ok() ? first_version(git) : files;
@@ -160,12 +169,14 @@ std::vector<std::string> too_large_files(GitRunner& git, const fs::path& folder,
 }
 
 ActionResult save_version(GitRunner& git, const fs::path& folder, const std::string& message) {
+  const RepoStatus status = read_status(git);
+  if (only_unpushed(git, status)) return push(git);  // (a version saved before GitHub took it)
   if (trimmed(message).empty()) return {tr("editor.vcs.no_message")};
-  const std::string problem = save_problem(git, folder, read_status(git));
+  const std::string problem = save_problem(git, folder, status);
   if (!problem.empty()) return {problem};
-  const ActionResult identity = ensure_identity(git);
+  ActionResult identity = ensure_identity(git);
   if (!identity.ok()) return identity;
-  const ActionResult saved = save_everything(git, trimmed(message));
+  ActionResult saved = save_everything(git, trimmed(message));
   if (!saved.ok() || !has_remote(git)) return saved;
   return push(git);
 }
@@ -187,6 +198,10 @@ ActionResult keep_side(GitRunner& git, const std::string& file, Side side) {
   return result_of(git.run({"add", "--", file}));
 }
 
-ActionResult push(GitRunner& git) { return result_of(git.run({"push", "--quiet", "-u", kRemoteName, "HEAD"})); }
+ActionResult push(GitRunner& git) {
+  const GitResult pushed = git.run({"push", "--quiet", "-u", kRemoteName, "HEAD"});
+  if (pushed.ok()) return {};
+  return refused_as_behind(pushed) ? ActionResult{tr("editor.vcs.push_behind")} : failure_of(pushed);
+}
 
 }  // namespace redgem::vcs

@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "core/translations.hpp"
 #include "editor/vcs/git_runner.hpp"
 #include "editor/vcs/github.hpp"
 #include "editor/vcs/publish.hpp"
@@ -89,6 +90,7 @@ struct Game {
 redgem::test::TempDir bare_remote() {
   redgem::test::TempDir remote = redgem::test::unique_temp_dir("remote");
   REQUIRE(git_in(remote.path(), {"init", "--bare", "--quiet"}).ok());
+  REQUIRE(git_in(remote.path(), {"symbolic-ref", "HEAD", "refs/heads/main"}).ok());  // as GitHub's is
   return remote;
 }
 
@@ -244,7 +246,7 @@ TEST_CASE("a binary both sides changed is a conflict that keeps mine or theirs w
   REQUIRE(vcs::save_version(theirs, theirs_dir, "Their scene").ok());
 
   write(mine.dir / "scenes" / "scene.glb", std::string("glTF\0mine", 9));
-  REQUIRE(vcs::save_version(mine.git, mine.dir, "My scene").ok() == false);  // their version came first
+  CHECK_FALSE(vcs::save_version(mine.git, mine.dir, "My scene").ok());  // saved, not pushed: theirs came first
   CHECK_FALSE(vcs::get_changes(mine.git).ok());
   const vcs::RepoStatus status = vcs::read_status(mine.git);
   REQUIRE(status.has_conflicts());
@@ -253,6 +255,29 @@ TEST_CASE("a binary both sides changed is a conflict that keeps mine or theirs w
   REQUIRE(vcs::keep_side(mine.git, "scenes/scene.glb", vcs::Side::Theirs).ok());
   CHECK(read(mine.dir / "scenes" / "scene.glb") == std::string("glTF\0theirs", 11));
   REQUIRE(vcs::save_version(mine.git, mine.dir, "Take their scene").ok());
+  CHECK(vcs::read_status(mine.git).ahead == 0);
+}
+
+TEST_CASE("a version GitHub refused for being behind goes once the changes are in") {
+  if (!git_installed()) return;
+  without_user_settings();
+  Game mine("vcs-behind-mine");
+  redgem::test::TempDir remote = bare_remote();
+  REQUIRE(vcs::set_up(mine.git, mine.dir).ok());
+  REQUIRE(git_in(mine.dir, {"remote", "add", "origin", remote.path().generic_string()}).ok());
+  REQUIRE(vcs::push(mine.git).ok());
+  redgem::test::TempDir theirs_dir = redgem::test::unique_temp_dir("vcs-behind-theirs");
+  REQUIRE(git_in(theirs_dir.path(), {"clone", "--quiet", remote.path().generic_string(), "."}).ok());
+  LfsFreeGit theirs(theirs_dir.path());
+  write(theirs_dir / "scripts" / "enemy.rb", "class Enemy; end\n");
+  REQUIRE(vcs::save_version(theirs, theirs_dir, "Add an enemy").ok());
+
+  write(mine.dir / "scripts" / "player.rb", "class Player; def run; end; end\n");
+  const vcs::ActionResult refused = vcs::save_version(mine.git, mine.dir, "Let the player run");
+  CHECK(refused.error == redgem::tr("editor.vcs.push_behind"));
+  REQUIRE(vcs::get_changes(mine.git).ok());
+  CHECK(fs::exists(mine.dir / "scripts" / "enemy.rb"));
+  REQUIRE(vcs::save_version(mine.git, mine.dir, "Send it").ok());
   CHECK(vcs::read_status(mine.git).ahead == 0);
 }
 

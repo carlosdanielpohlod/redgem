@@ -29,8 +29,8 @@ constexpr const char* kHash = "0123456789abcdef0123456789abcdef01234567";
 }  // namespace
 
 TEST_CASE("the status names the branch, its upstream and how far apart they are") {
-  const vcs::RepoStatus status = vcs::parse_status(records(
-      {"# branch.oid abc", "# branch.head main", "# branch.upstream origin/main", "# branch.ab +2 -3"}));
+  const vcs::RepoStatus status = vcs::parse_status(
+      records({"# branch.oid abc", "# branch.head main", "# branch.upstream origin/main", "# branch.ab +2 -3"}));
   CHECK(status.branch == "main");
   CHECK(status.upstream == "origin/main");
   CHECK(status.ahead == 2);
@@ -62,9 +62,8 @@ TEST_CASE("the status lists changed, added, deleted and untracked files, spaces 
 }
 
 TEST_CASE("a renamed file keeps its old name, which git gives as the next record") {
-  const vcs::RepoStatus status =
-      vcs::parse_status(records({"2 R. N... 100644 100644 100644 aaa aaa R100 scripts/hero.rb", "scripts/player.rb",
-                                 "? extra.rb"}));
+  const vcs::RepoStatus status = vcs::parse_status(
+      records({"2 R. N... 100644 100644 100644 aaa aaa R100 scripts/hero.rb", "scripts/player.rb", "? extra.rb"}));
   REQUIRE(status.files.size() == 2);
   CHECK(status.files[0].change == vcs::FileChange::Renamed);
   CHECK(status.files[0].path == "scripts/hero.rb");
@@ -131,4 +130,13 @@ TEST_CASE("an existing file keeps its lines and gets only those it lacks, once")
   const std::string once = vcs::with_missing_lines(mine, {"a", "b"});
   CHECK(once == "node_modules/\r\na\n\n# Added by the RedGem editor\nb\n");
   CHECK(vcs::with_missing_lines(once, {"a", "b"}) == once);
+}
+
+TEST_CASE("each change has its word and letter") {
+  CHECK(std::string(vcs::change_word(vcs::FileChange::Modified)) == "changed");
+  CHECK(std::string(vcs::change_word(vcs::FileChange::Untracked)) == "new");
+  CHECK(std::string(vcs::change_word(vcs::FileChange::Conflicted)) == "conflict");
+  CHECK(std::string(vcs::change_letter(vcs::FileChange::Added)) == "A");
+  CHECK(std::string(vcs::change_letter(vcs::FileChange::Deleted)) == "D");
+  CHECK(std::string(vcs::change_letter(vcs::FileChange::Renamed)) == "R");
 }

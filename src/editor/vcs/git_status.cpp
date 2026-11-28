@@ -18,6 +18,14 @@ constexpr int kRenamedFields = 9;
 constexpr int kUnmergedFields = 10;
 constexpr int kUntrackedFields = 1;
 constexpr std::size_t kLogFields = 4;
+// Where each part of a history record is (kLogFormat's order).
+constexpr std::size_t kIdField = 0;
+constexpr std::size_t kAuthorField = 1;
+constexpr std::size_t kTimeField = 2;
+constexpr std::size_t kMessageField = 3;
+// Where a status record's XY codes are: "1 XY ...".
+constexpr std::size_t kStagedCode = 2;
+constexpr std::size_t kWorkingCode = 3;
 constexpr int kDecimal = 10;
 constexpr const char* kBranchHead = "# branch.head ";
 constexpr const char* kBranchUpstream = "# branch.upstream ";
@@ -64,8 +72,8 @@ FileChange change_of(char code) {
 
 // A record's XY: the work tree's change (Y) when there is one, else the staged one (X).
 FileChange change_of_codes(const std::string& record) {
-  const char staged = record.size() > 2 ? record[2] : kNoChange;
-  const char working = record.size() > 3 ? record[3] : kNoChange;
+  const char staged = record.size() > kStagedCode ? record[kStagedCode] : kNoChange;
+  const char working = record.size() > kWorkingCode ? record[kWorkingCode] : kNoChange;
   return change_of(working != kNoChange ? working : staged);
 }
 
@@ -86,6 +94,14 @@ void add_file(RepoStatus& status, std::string path, FileChange change) {
   if (!path.empty()) status.files.push_back({std::move(path), "", change});
 }
 
+// A rename's record, and the next one: the name it had.
+void read_rename(const std::vector<std::string>& records, std::size_t& at, RepoStatus& status) {
+  const std::size_t listed = status.files.size();
+  add_file(status, path_after(records[at], kRenamedFields), FileChange::Renamed);
+  ++at;
+  if (at < records.size() && status.files.size() > listed) status.files.back().old_path = records[at];
+}
+
 // One record of the status; a rename's record also takes the next one (its old name).
 void read_record(const std::vector<std::string>& records, std::size_t& at, RepoStatus& status) {
   const std::string& record = records[at];
@@ -96,9 +112,7 @@ void read_record(const std::vector<std::string>& records, std::size_t& at, RepoS
     case '1':
       return add_file(status, path_after(record, kOrdinaryFields), change_of_codes(record));
     case '2':
-      add_file(status, path_after(record, kRenamedFields), FileChange::Renamed);
-      if (++at < records.size() && !status.files.empty()) status.files.back().old_path = records[at];
-      return;
+      return read_rename(records, at, status);
     case 'u':
       return add_file(status, path_after(record, kUnmergedFields), FileChange::Conflicted);
     case '?':
@@ -108,7 +122,18 @@ void read_record(const std::vector<std::string>& records, std::size_t& at, RepoS
   }
 }
 
+bool fits_a_version(const std::vector<std::string>& fields) {
+  return fields.size() >= kLogFields && !fields[kIdField].empty();
+}
+
+// By FileChange, in its order.
+constexpr const char* kChangeWords[] = {"added", "changed", "deleted", "renamed", "new", "conflict"};
+constexpr const char* kChangeLetters[] = {"A", "M", "D", "R", "+", "!"};
+
 }  // namespace
+
+const char* change_word(FileChange change) { return kChangeWords[static_cast<std::size_t>(change)]; }
+const char* change_letter(FileChange change) { return kChangeLetters[static_cast<std::size_t>(change)]; }
 
 bool RepoStatus::has_conflicts() const {
   return std::any_of(files.begin(), files.end(),
@@ -125,10 +150,10 @@ RepoStatus parse_status(const std::string& output) {
 std::vector<Version> parse_history(const std::string& output) {
   std::vector<Version> versions;
   for (const std::string& record : split(output, kRecordEnd)) {
-    std::vector<std::string> fields = split(record, kFieldSeparator);
-    if (fields.size() < kLogFields || fields[0].empty()) continue;
-    Version version{fields[0], fields[1], std::strtoll(fields[2].c_str(), nullptr, kDecimal), fields[3]};
-    versions.push_back(std::move(version));
+    const std::vector<std::string> fields = split(record, kFieldSeparator);
+    if (!fits_a_version(fields)) continue;
+    versions.push_back({fields[kIdField], fields[kAuthorField],
+                        std::strtoll(fields[kTimeField].c_str(), nullptr, kDecimal), fields[kMessageField]});
   }
   return versions;
 }

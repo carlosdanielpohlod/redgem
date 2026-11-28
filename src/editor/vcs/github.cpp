@@ -138,7 +138,8 @@ TokenAnswer parse_token_answer(const WebAnswer& answer) {
 }
 
 std::optional<DeviceCode> request_device_code(WebClient& web, const std::string& client_id) {
-  return parse_device_code(web.post(kDeviceCodeUrl, form_body({{"client_id", client_id}, {"scope", kGitHubScope}}), ""));
+  return parse_device_code(
+      web.post(kDeviceCodeUrl, form_body({{"client_id", client_id}, {"scope", kGitHubScope}}), ""));
 }
 
 TokenAnswer wait_for_token(WebClient& web, const std::string& client_id, const DeviceCode& code,

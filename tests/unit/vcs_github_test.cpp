@@ -42,7 +42,9 @@ const vcs::WebAnswer kPending{200, R"({"error":"authorization_pending"})"};
 const vcs::WebAnswer kSlowDown{200, R"({"error":"slow_down"})"};
 const vcs::WebAnswer kGranted{200, R"({"access_token":"gho_abc","token_type":"bearer"})"};
 
-vcs::DeviceCode code_lasting(int seconds) { return {"dev", "WDJB-MJHT", "https://github.com/login/device", 5, seconds}; }
+vcs::DeviceCode code_lasting(int seconds) {
+  return {"dev", "WDJB-MJHT", "https://github.com/login/device", 5, seconds};
+}
 
 struct Sleeps {
   std::vector<int> seconds;
@@ -110,7 +112,8 @@ TEST_CASE("the device code is asked for with the app's id and the repo scope") {
 }
 
 TEST_CASE("a new repository on GitHub, or why it could not be made") {
-  ScriptedWeb made({{201, R"({"clone_url":"https://github.com/ana/game.git","html_url":"https://github.com/ana/game"})"}});
+  ScriptedWeb made(
+      {{201, R"({"clone_url":"https://github.com/ana/game.git","html_url":"https://github.com/ana/game"})"}});
   const vcs::NewRepository repository = vcs::create_repository(made, "t", "game", true);
   CHECK(repository.error.empty());
   CHECK(repository.clone_url == "https://github.com/ana/game.git");

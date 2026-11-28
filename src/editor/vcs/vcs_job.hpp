@@ -76,6 +76,8 @@ class VcsJob {
 
  private:
   class Progress;
+  // Starts the action's thread; throws std::system_error when the system gives none.
+  void launch(Action action, std::string history_file);
   void work(const Action& action, const std::string& history_file);
   bool ended() const;
 

@@ -51,14 +51,18 @@ bool VcsJob::start(Action action, std::string history_file) {
   code_.reset();
   cancelled_ = false;
   try {
-    worker_ = std::thread([this, action = std::move(action), file = std::move(history_file)] {
-      run_engine_thread([&] { work(action, file); });
-    });
+    launch(std::move(action), std::move(history_file));
   } catch (const std::system_error&) {
-    return false;
+    return false;  // no thread to run on: nothing started
   }
   busy_ = true;
   return true;
+}
+
+void VcsJob::launch(Action action, std::string history_file) {
+  worker_ = std::thread([this, action = std::move(action), file = std::move(history_file)] {
+    run_engine_thread([&] { work(action, file); });
+  });
 }
 
 std::string VcsJob::step() const {

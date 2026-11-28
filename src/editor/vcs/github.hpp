@@ -24,6 +24,8 @@ inline constexpr const char* kGitHubHost = "github.com";
 inline constexpr const char* kDeviceCodeUrl = "https://github.com/login/device/code";
 inline constexpr const char* kAccessTokenUrl = "https://github.com/login/oauth/access_token";
 inline constexpr const char* kApiUrl = "https://api.github.com";
+// Where the user types the code. (The editor opens this address, never one an answer names.)
+inline constexpr const char* kDeviceLoginUrl = "https://github.com/login/device";
 // How long to wait between polls unless GitHub says, and how much longer after a "slow down".
 inline constexpr int kDefaultPollSeconds = 5;
 inline constexpr int kSlowDownSeconds = 5;

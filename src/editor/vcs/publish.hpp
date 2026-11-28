@@ -27,8 +27,8 @@ struct PublishHooks {
   std::function<void(const char* step)> say;
 };
 
-ActionResult publish(GitRunner& git, WebClient& web, const std::filesystem::path& folder,
-                     const PublishRequest& request, const PublishHooks& hooks);
+ActionResult publish(GitRunner& git, WebClient& web, const std::filesystem::path& folder, const PublishRequest& request,
+                     const PublishHooks& hooks);
 
 // The editor's sign-in: GitHub's device flow when an OAuth app is set up (kGitHubOAuthClientId),
 // showing its code with `show`; else the gh CLI's login. Empty when neither gives a token.

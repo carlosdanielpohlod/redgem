@@ -64,6 +64,7 @@ class ChangesPanel {
   void draw_publish();
   void draw_remote_bar();
   void draw_changed_files();
+  void draw_conflict(const std::string& file);
   void draw_save();
   void draw_history();
 

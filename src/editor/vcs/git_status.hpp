@@ -12,6 +12,10 @@ namespace redgem::vcs {
 // How a file differs from the last saved version.
 enum class FileChange { Added, Modified, Deleted, Renamed, Untracked, Conflicted };
 
+// A short word for a change ("changed", "new", "conflict"), and the letter the panel shows it by.
+const char* change_word(FileChange change);
+const char* change_letter(FileChange change);
+
 struct ChangedFile {
   std::string path;      // relative to the game's folder, with forward slashes
   std::string old_path;  // a renamed file's name before (empty otherwise)

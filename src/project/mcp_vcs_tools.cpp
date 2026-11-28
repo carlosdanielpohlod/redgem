@@ -14,24 +14,6 @@ constexpr const char* kNotRepository =
     "the game has no version control yet: set it up in the editor's Changes panel (Set up version control)";
 constexpr const char* kNoGit = "git is not installed (see docs/install.md, Version control)";
 
-const char* change_word(vcs::FileChange change) {
-  switch (change) {
-    case vcs::FileChange::Added:
-      return "added";
-    case vcs::FileChange::Deleted:
-      return "deleted";
-    case vcs::FileChange::Renamed:
-      return "renamed";
-    case vcs::FileChange::Untracked:
-      return "new";
-    case vcs::FileChange::Conflicted:
-      return "conflict";
-    case vcs::FileChange::Modified:
-      return "changed";
-  }
-  return "changed";
-}
-
 // Why the tools cannot work on the game's folder; empty when they can.
 std::string unusable(const Options& options) {
   if (vcs::find_git_tools().git.empty()) return kNoGit;
@@ -45,7 +27,7 @@ std::string branch_line(const vcs::RepoStatus& status, bool remote) {
 }
 
 std::string file_line(const vcs::ChangedFile& file) {
-  std::string line = std::string(change_word(file.change)) + " " + file.path;
+  std::string line = std::string(vcs::change_word(file.change)) + " " + file.path;
   if (!file.old_path.empty()) line += " (was " + file.old_path + ")";
   return line + "\n";
 }

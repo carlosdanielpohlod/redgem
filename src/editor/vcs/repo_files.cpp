@@ -28,8 +28,8 @@ constexpr const char* kIgnored[] = {
     "screenshots/",        // system tests' pictures
 };
 
-constexpr const char* kLfsExtensions[] = {"glb", "gltf", "bin", "png",  "jpg", "jpeg", "webp", "ktx2", "hdr", "exr",
-                                          "tga", "wav",  "ogg", "mp3",  "flac", "ttf", "otf",  "mp4",  "webm"};
+constexpr const char* kLfsExtensions[] = {"glb", "gltf", "bin", "png", "jpg",  "jpeg", "webp", "ktx2", "hdr", "exr",
+                                          "tga", "wav",  "ogg", "mp3", "flac", "ttf",  "otf",  "mp4",  "webm"};
 
 std::string lowercase(std::string text) {
   std::transform(text.begin(), text.end(), text.begin(),

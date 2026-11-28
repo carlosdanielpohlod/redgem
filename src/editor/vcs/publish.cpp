@@ -52,7 +52,7 @@ ActionResult connect(GitRunner& git, WebClient& web, const PublishRequest& reque
   hooks.say("editor.vcs.step_create");
   const NewRepository made = create_repository(web, token, request.name, request.is_private);
   if (!made.error.empty()) return {made.error};
-  const ActionResult kept = keep_credentials(git, *user, token);
+  ActionResult kept = keep_credentials(git, *user, token);
   if (!kept.ok()) return kept;
   name_the_account(git, *user);
   return add_remote(git, made.clone_url);
@@ -62,10 +62,10 @@ ActionResult connect(GitRunner& git, WebClient& web, const PublishRequest& reque
 
 const char* default_credential_helper() { return kSystemHelper; }
 
-ActionResult publish(GitRunner& git, WebClient& web, const std::filesystem::path& folder,
-                     const PublishRequest& request, const PublishHooks& hooks) {
+ActionResult publish(GitRunner& git, WebClient& web, const std::filesystem::path& folder, const PublishRequest& request,
+                     const PublishHooks& hooks) {
   hooks.say("editor.vcs.step_set_up");
-  const ActionResult ready = set_up(git, folder);
+  ActionResult ready = set_up(git, folder);
   if (!ready.ok()) return ready;
   if (!has_remote(git)) {
     hooks.say("editor.vcs.step_sign_in");

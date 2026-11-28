@@ -42,11 +42,11 @@ std::vector<Version> read_history(GitRunner& git, int count, const std::string& 
 bool has_remote(GitRunner& git);
 
 // The changed files of `status` larger than GitHub takes that do not go through LFS.
-std::vector<std::string> too_large_files(GitRunner& git, const std::filesystem::path& folder,
-                                         const RepoStatus& status);
+std::vector<std::string> too_large_files(GitRunner& git, const std::filesystem::path& folder, const RepoStatus& status);
 
 // Saves every change as a version with `message`, then pushes it when there is a remote. Refused,
-// with nothing saved, when the message is empty or a file is too large (too_large_files).
+// with nothing saved, when the message is empty, nothing changed, a conflict is open or a file is
+// too large (too_large_files). With nothing changed and versions not pushed yet, it pushes them.
 ActionResult save_version(GitRunner& git, const std::filesystem::path& folder, const std::string& message);
 // Pulls the remote's versions in. A binary both sides changed is left as a conflict, unmerged.
 ActionResult get_changes(GitRunner& git);
