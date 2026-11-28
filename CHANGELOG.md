@@ -31,6 +31,7 @@ a game of this release, nor it theirs.
 
 - A dedicated server's `--max-players` is the game's `network.max_players` (16) unless given, and
   may be up to 63 (it was 8, up to 15).
+
 ### Fixed
 
 - The Agent panel now finds Node.js (and `npx`) for an editor started from a desktop launcher or an
