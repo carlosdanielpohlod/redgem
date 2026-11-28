@@ -6,6 +6,10 @@
 
 #include "project/mcp_protocol.hpp"
 
+namespace redgem {
+class SceneDocument;
+}
+
 namespace redgem::tools::mcp {
 // Lines a scene list shows when the request names no limit, in file and live mode alike.
 inline constexpr std::size_t kDefaultListLimit = 50;
@@ -26,6 +30,9 @@ inline bool discovers_editor(const Options& options) { return options.editor_con
 inline std::filesystem::path game_folder(const Options& options) {
   return std::filesystem::weakly_canonical(std::filesystem::absolute(options.game));
 }
+// The scene args names (args["scene"], main unless it says), opened from its file as the editor
+// would. Throws std::invalid_argument when there is no such scene, or it cannot be read.
+SceneDocument saved_scene(const Options& options, const Json& args);
 Json catalog(const Options& options);
 Json invoke(const Options& options, const std::string& name, const Json& args);
 void validate_arguments(const Json& schema, const Json& args);

@@ -93,6 +93,7 @@ ran main for 30 frames (0.5 s): 1 errors, 0 warnings
 | Another level | `project` `new_scene`, then `editor` `open_scene` |
 | Sand, grass and rock on a terrain | `terrain` `set_layers`, `scene_edit` `prop.terrain_layers=`, then `terrain` `paint` |
 | Change one copy of a prefab | `scene_prefab` `override` a `part`, then `revert`, `apply` or `unpack` |
+| Sky, fog, light and effects of a level | `environment` `settings`, then `set` (`fog_density`, `fog_height`, `haze`...) |
 | Scale a model, make its levels of detail, shrink a texture | `import_settings` `set` the `fields` of an `asset`, then `apply` in the editor |
 | Ship it | `build` `start` (a `target`), then `build` `status` with `wait` |
 | Save a version to GitHub | `editor` `save`, then `vcs_commit` with a `message`; `vcs_status`, `vcs_history` read |
@@ -100,7 +101,7 @@ ran main for 30 frames (0.5 s): 1 errors, 0 warnings
 | Why does it fall through the floor | `game_query` `raycast` or `inspect` (velocity, grounded) |
 | Do its tests pass | `game_check` with `run_tests: true` |
 | Why is it slow | `game_run` with `profile: true`: each phase's time and the slowest script methods |
-| What it looks like | `game_shot` (512x288), or `editor` `capture` for the editor's view |
+| What it looks like | `game_shot` (512x288), from anywhere with `from` and `look_at`, or `editor` `capture` for the editor's view |
 | A video of it | `game_record` with `seconds`: `<game>-recordings/recording.mp4` |
 | Why the built game crashed | `crash_reports` `list`, then `symbolize` a report by `name` |
 | What went wrong since last time | `events` with the last `cursor` |

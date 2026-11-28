@@ -76,6 +76,14 @@ Environment default_environment();
 //   foliage_translucency (0 to 1)
 Environment environment_from_props(const PropertyMap& props);
 
+// Every setting of the list above as the properties that read back as `env`, colors as "#rrggbb"
+// (the nearest such), angles in degrees. Those of environment_from_props({}) are what a scene that
+// says nothing of a setting gets.
+PropertyMap environment_props(const Environment& env);
+
+// The sky picture and quality settings of `env` as those properties.
+void write_sky_and_quality(const Environment& env, PropertyMap& props);
+
 // The auto exposure properties of the list above.
 void read_auto_exposure(const PropertyMap& props, AutoExposure& settings);
 
