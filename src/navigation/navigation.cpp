@@ -37,11 +37,14 @@ std::vector<NavObstacle> clear_of(Vec3 goal, const std::vector<NavObstacle>& obs
 }  // namespace
 
 NavBakeJob::NavBakeJob(const PhysicsWorld& physics, const NavSettings& settings)
-    : settings_(settings),
+    : started_(steady_seconds()),
+      settings_(settings),
       area_(physics.static_bounds()),
       shape_(nav_grid_shape(area_, settings_)),
       probe_(physics, settings_, shape_.cell_size, area_.max.y + kRayHeadroom, area_.min.y - kRayHeadroom),
-      bake_(shape_, settings_, probe_) {}
+      bake_(shape_, settings_, probe_) {
+  seconds_ = steady_seconds() - started_;
+}
 
 bool NavBakeJob::advance(const FrameBudget& budget) {
   const double started = steady_seconds();
@@ -55,6 +58,7 @@ bool NavBakeJob::advance(const FrameBudget& budget) {
 
 NavGrid NavBakeJob::finish(NavBakeReport& report) {
   const double started = steady_seconds();
+  if (!bake_.done()) ++frames_;  // (the columns left are probed in this frame)
   NavGrid grid = bake_.finish();
   seconds_ += steady_seconds() - started;
   report.columns = shape_.column_count();

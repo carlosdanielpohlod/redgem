@@ -282,6 +282,17 @@ TEST_CASE("a bake job spread over frames with no time to spare probes a column a
   CHECK(same_grid(grid, at_once.grid()));
 }
 
+TEST_CASE("a bake job finished after some frames counts the frame it finished in too") {
+  const Level level = walled_level();
+  NavBakeJob job(level.world(), Level::settings_for_tests());
+  REQUIRE_FALSE(job.advance(FrameBudget({}, 0.0)));
+  REQUIRE_FALSE(job.advance(FrameBudget({}, 0.0)));
+  NavBakeReport report;
+  CHECK_FALSE(job.finish(report).empty());
+  CHECK(report.frames == 3);
+  CHECK(report.milliseconds > 0.0);
+}
+
 TEST_CASE("what baking a 64 m level and searching across it cost") {
   constexpr float kHalfSide = 32.0f;
   constexpr int kWalls = 7;

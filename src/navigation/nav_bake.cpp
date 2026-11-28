@@ -90,7 +90,9 @@ bool NavBake::step() {
 NavGrid NavBake::finish() {
   while (step()) {
   }
-  return NavGrid(shape_, heights_);
+  NavGrid grid(shape_, heights_);
+  heights_ = {};  // (the grid holds them now)
+  return grid;
 }
 
 }  // namespace redgem

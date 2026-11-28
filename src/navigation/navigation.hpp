@@ -41,6 +41,7 @@ class NavBakeJob {
   NavGrid finish(NavBakeReport& report);
 
  private:
+  double started_ = 0.0;  // (first: when its making began, which counts as bake time too)
   NavSettings settings_;
   Bounds area_;
   NavGridShape shape_;
