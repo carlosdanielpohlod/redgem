@@ -1,6 +1,7 @@
 // See-through surfaces (see material_alpha.hpp): after the opaque ones, the parts of blended
 // materials that are not nearly opaque, object by object, the farthest first, mixed with what is
-// behind them and writing no depth. Scattered copies are sorted with them cell by cell.
+// behind them and writing no depth (but water, which comes out opaque). Scattered copies are sorted
+// with them cell by cell.
 
 #include "render/renderer_impl.hpp"
 
@@ -15,6 +16,11 @@ using render_math::AlphaPass;
 float distance_squared(Vec3 a, Vec3 b) {
   const Vec3 apart = a - b;
   return dot(apart, apart);
+}
+
+// Whether water drawn in `pass` keeps its depth (see draw_water_surface).
+bool keeps_water_depth(AlphaPass pass, const UnderwaterView& view) {
+  return pass == AlphaPass::SeeThrough && underwater_amount(view) <= 0.0f;
 }
 
 }  // namespace
@@ -87,8 +93,9 @@ void Renderer::Impl::draw_see_through_copies(const render_math::SeeThroughDraw& 
 
 // Water comes out opaque (it draws what it lets through itself), so it keeps its depth: what reads
 // the depth after it (ambient occlusion above all) then finds the surface, not the bottom below.
+// Not seen from under the water, where the water's fog reads the depth as how far one sees.
 void Renderer::Impl::draw_water_surface(const GpuPrimitive& primitive, const InstanceRun& run, ObjectPass& pass) {
-  const bool keeps_depth = pass.alpha == render_math::AlphaPass::SeeThrough;
+  const bool keeps_depth = keeps_water_depth(pass.alpha, underwater);
   if (keeps_depth) rlEnableDepthMask();
   draw_water_copies(primitive, run, pass);
   if (keeps_depth) rlDisableDepthMask();

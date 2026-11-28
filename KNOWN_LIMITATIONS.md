@@ -39,6 +39,9 @@ the same pull request.
 - Ambient occlusion darkens the whole picture where it falls, reflections and highlights included, not
   only the light from the sky. See-through surfaces other than water (glass, leaves blended in)
   keep no depth, so it shades them as it shades what is behind them.
+- Water hides what is drawn after it below its surface: see-through objects (blended glass, leaves)
+  and particles under clear water are not seen through it, as the bottom is. Seen from under the
+  water, they show.
 - The `"textures"` section of `game.json` applies to the game (its window and `redgem shot`), not to
   the editor, which shows every texture at full size. It does not shrink `.ktx2` pictures, which go
   to the card as they are. Compression by the driver is BC1 and BC3 only: no BC5 for normal maps nor BC7,

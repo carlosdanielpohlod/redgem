@@ -2321,6 +2321,7 @@ constexpr float kDeepFloor = -3.0f;
 constexpr float kOpaqueAbsorption = 8.0f;  // per meter: nothing of a 3 m column comes back up
 constexpr float kRockSpacing = 1.2f;
 constexpr int kRockCount = 3;
+constexpr float kRockHalfHeight = 0.5f;  // of redgem::test::cube_mesh, a unit cube
 constexpr int kShadeTolerance = 2;
 constexpr std::size_t kMostShadedPixels = 20;
 
@@ -2342,7 +2343,7 @@ void add_sunken_rocks(SceneDesc& desc) {
     NodeDesc node;
     node.name = "Sunken rock";
     node.mesh = rock;
-    node.local.position = {kRockSpacing * static_cast<float>(i - 1), kDeepFloor + kMiddle, 0.0f};
+    node.local.position = {kRockSpacing * static_cast<float>(i - 1), kDeepFloor + kRockHalfHeight, 0.0f};
     desc.nodes.push_back(node);
   }
 }
@@ -2367,4 +2368,41 @@ TEST_CASE("ambient occlusion shades the water surface, not the hidden bottom bel
   add_sunken_rocks(desc);
   const auto rocky = draw(stage, desc, "water_occlusion_sunken_rocks");
   CHECK(differently_shaded(bare, rocky) <= kMostShadedPixels);
+  // (Without the water the rocks and their creases show: the check above has something to miss.)
+  SceneDesc drained = desc;
+  drained.nodes[0].mesh = kNoIndex;
+  const auto dry = draw(stage, drained, "water_occlusion_drained_rocks");
+  SceneDesc drained_bare = opaque_pond();
+  drained_bare.nodes[0].mesh = kNoIndex;
+  const auto dry_bare = draw(stage, drained_bare, "water_occlusion_drained_floor");
+  REQUIRE(differently_shaded(dry_bare, dry) > kMostShadedPixels);
+}
+
+namespace {
+constexpr Vec3 kUnderSurface{0.0f, -2.0f, 1.5f};
+constexpr float kUnderDepth = 2.0f;
+constexpr float kClearWater = 0.1f;  // per meter: the few meters up to the surface fog a little, the sky all of it
+constexpr int kUnderwaterFogTolerance = 2;
+}  // namespace
+
+TEST_CASE("seen from under the water, its fog reaches past the surface to what is above") {
+  RenderStage stage;
+  SceneDesc desc = pond();
+  desc.materials[0].double_sided = true;
+  desc.materials[0].water.wave_height = 0.0f;
+  desc.nodes[1].mesh = kNoIndex;  // (nothing between the camera and the surface)
+  desc.nodes[2] = redgem::test::camera_at(kUnderSurface);
+  UnderwaterView view;
+  view.water = true;
+  view.depth = kUnderDepth;
+  view.absorption = {kClearWater, kClearWater, kClearWater};
+  stage.set_underwater(view);
+  const auto surface = draw(stage, desc, "water_from_below");
+  desc.nodes[0].mesh = kNoIndex;
+  const auto open = draw(stage, desc, "water_from_below_without_surface");
+  const auto a = surface.at(kMiddle, kMiddle);
+  const auto b = open.at(kMiddle, kMiddle);
+  CHECK(std::abs(a.r - b.r) <= kUnderwaterFogTolerance);
+  CHECK(std::abs(a.g - b.g) <= kUnderwaterFogTolerance);
+  CHECK(std::abs(a.b - b.b) <= kUnderwaterFogTolerance);
 }
