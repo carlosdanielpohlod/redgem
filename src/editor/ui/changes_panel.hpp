@@ -59,6 +59,7 @@ class ChangesPanel {
  private:
   bool run(vcs::VcsJob::Action action);
   void draw_body();
+  void draw_messages();
   void draw_progress();
   void draw_set_up();
   void draw_publish();
@@ -72,6 +73,7 @@ class ChangesPanel {
   vcs::VcsJob job_;
   vcs::RepoView view_;
   std::string error_;
+  std::string note_;          // what the last action wants the user to know (how long a sign-in lasts)
   std::string missing_tool_;  // set from the tools found by the first refresh
   bool looked_ = false;       // the first refresh was asked for
   std::shared_ptr<vcs::GitTools> tools_ = std::make_shared<vcs::GitTools>();

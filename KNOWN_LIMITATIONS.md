@@ -274,8 +274,9 @@ the same pull request.
   It publishes to GitHub only, and has no branches or experiments yet. Its sign-in uses GitHub's
   device flow only once the engine has a registered OAuth app; until then it signs in with the
   GitHub CLI's login (`gh auth login`). A push or a pull cannot be stopped from the panel while it
-  runs, only the wait for the sign-in can (a stalled one gives up after a minute). On Linux, when
-  no credential helper is set up, the sign-in is kept in `~/.git-credentials` as plain text. A game
+  runs, only the wait for the sign-in can (a stalled one gives up after a minute). On Linux without Git's
+  libsecret helper (and no helper of the user's own), the sign-in is kept in memory for 8 hours
+  only, and the user signs in again after that. A game
   folder inside another Git repository gets a repository of its own. The panel and the
   `vcs_commit` MCP tool do not wait for each other: git refuses one of the two when both run at
   once.

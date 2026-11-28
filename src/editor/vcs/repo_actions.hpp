@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "editor/vcs/git_runner.hpp"
@@ -22,7 +23,13 @@ inline constexpr const char* kRemoteName = "origin";
 
 // How an action went: `error` says why it did not, in words for the user.
 struct ActionResult {
+  ActionResult() = default;
+  // A failure, for `return {why}`.
+  ActionResult(std::string why) : error(std::move(why)) {}  // NOLINT(google-explicit-constructor)
+  ActionResult(std::string why, std::string what_to_know) : error(std::move(why)), note(std::move(what_to_know)) {}
+
   std::string error;
+  std::string note;  // what the user should know of an action that went (empty for most)
   bool ok() const { return error.empty(); }
 };
 

@@ -2,13 +2,17 @@
 // is the test's own: nothing reaches the network.
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <deque>
+#include <filesystem>
 #include <string>
 #include <vector>
 
 #include "editor/vcs/github.hpp"
 #include "editor/vcs/repo_actions.hpp"
 #include "editor/vcs/git_runner.hpp"
+#include "editor/vcs/publish.hpp"
+#include "temp_dirs.hpp"
 
 namespace vcs = redgem::vcs;
 
@@ -170,3 +174,73 @@ TEST_CASE("setting up refuses without git-lfs, before git is asked anything else
   CHECK_FALSE(result.ok());
   CHECK(git.calls == std::vector<std::string>{"lfs"});
 }
+
+namespace {
+
+// A git that answers as a repository with nothing set up would, and notes every command whole.
+class RecordingGit : public vcs::GitRunner {
+ public:
+  vcs::GitResult run(const std::vector<std::string>& arguments, const std::string&) override {
+    std::string call;
+    for (const std::string& word : arguments) call += (call.empty() ? "" : " ") + word;
+    calls.push_back(call);
+    if (call == "--exec-path") return {0, "/fake/git-core\n", ""};
+    if (call.rfind("config --get-urlmatch credential.helper", 0) == 0) return {1, "", ""};
+    if (call == "remote") return {0, "", ""};
+    return {0, "", ""};
+  }
+  bool called(const std::string& call) const { return std::find(calls.begin(), calls.end(), call) != calls.end(); }
+  std::vector<std::string> calls;
+};
+
+vcs::FindProgram finds(const std::string& found) {
+  return [found](const std::string& program) {
+    return program == "git-credential-libsecret" ? std::filesystem::path(found) : std::filesystem::path();
+  };
+}
+
+vcs::FileExists has_file(const std::string& wanted) {
+  return [wanted](const std::filesystem::path& file) { return file.generic_string() == wanted; };
+}
+
+}  // namespace
+
+TEST_CASE("on Linux the sign-in goes to the keyring with libsecret, else to memory for hours, never to a file") {
+  const vcs::CredentialHelper keyring = vcs::linux_credential_helper(true);
+  CHECK(keyring.name == "libsecret");
+  CHECK(keyring.lasting);
+  const vcs::CredentialHelper memory = vcs::linux_credential_helper(false);
+  CHECK(memory.name == "cache --timeout=" + std::to_string(vcs::kCachedSignInHours * vcs::kSecondsPerHour));
+  CHECK_FALSE(memory.lasting);
+  for (const bool libsecret : {true, false})
+    CHECK(vcs::credential_helper(libsecret).name.find("store") == std::string::npos);
+}
+
+TEST_CASE("libsecret is found where programs are, or in git's own folder of programs") {
+  RecordingGit git;
+  CHECK(vcs::libsecret_installed(git, finds("/usr/bin/git-credential-libsecret"), has_file("")));
+  CHECK(vcs::libsecret_installed(git, finds(""), has_file("/fake/git-core/git-credential-libsecret")));
+  CHECK_FALSE(vcs::libsecret_installed(git, finds(""), has_file("/elsewhere/git-credential-libsecret")));
+}
+
+#if !defined(_WIN32) && !defined(__APPLE__)
+TEST_CASE("publishing without a helper or libsecret keeps the sign-in in memory, and says for how long") {
+  const redgem::test::TempDir game = redgem::test::unique_temp_dir("vcs-helper-choice");
+  RecordingGit git;
+  ScriptedWeb web({{200, R"({"login":"ana","id":42})"}, {201, R"({"clone_url":"https://github.com/ana/game.git"})"}});
+  const vcs::PublishHooks hooks{[] { return std::string("token"); }, [](const char*) {}, finds(""), has_file("")};
+  const vcs::ActionResult published = vcs::publish(git, web, game.path(), {"game", true}, hooks);
+  REQUIRE_MESSAGE(published.ok(), published.error);
+  CHECK(git.called("config credential.helper cache --timeout=28800"));
+  CHECK_FALSE(git.called("config credential.helper store"));
+  CHECK(git.called("credential approve"));
+  CHECK_FALSE(published.note.empty());
+
+  RecordingGit with_keyring;
+  ScriptedWeb again({{200, R"({"login":"ana","id":42})"}, {201, R"({"clone_url":"https://github.com/ana/game.git"})"}});
+  const vcs::PublishHooks keyring{[] { return std::string("token"); }, [](const char*) {}, finds("/usr/bin/x"),
+                                  has_file("")};
+  REQUIRE(vcs::publish(with_keyring, again, game.path(), {"game", true}, keyring).ok());
+  CHECK(with_keyring.called("config credential.helper libsecret"));
+}
+#endif

@@ -46,9 +46,24 @@ the code; type it and confirm. The editor never asks for your password or for a 
 use the GitHub CLI and are logged in (`gh auth login`), the editor signs in with that instead.
 
 The editor then makes the repository on your account, connects the game to it and sends every
-version, LFS files and all. It keeps the sign-in with Git's own credential helper: the
-Credential Manager on Windows, the keychain on the Mac, and `~/.git-credentials` on Linux when
-you set up none yourself. Nothing of the sign-in is written in the game's folder or in a log.
+version, LFS files and all. It keeps the sign-in with Git's own credential helper, the one you
+set up if you did: otherwise the Credential Manager on Windows and the keychain on the Mac. On
+Linux it uses your desktop's keyring through Git's libsecret helper (`git-credential-libsecret`)
+when it finds one, and otherwise Git's memory cache: the sign-in then lasts 8 hours, and the
+panel says so. Nothing of the sign-in is written in the game's folder, in a log or in a plain
+text file.
+
+For a sign-in that lasts on Linux, install the libsecret helper. Some distributions package it
+(as `git-credential-libsecret`). Elsewhere, build the copy that comes with Git:
+
+```bash
+sudo apt install libsecret-1-dev
+sudo make -C /usr/share/doc/git/contrib/credential/libsecret
+sudo cp /usr/share/doc/git/contrib/credential/libsecret/git-credential-libsecret /usr/local/bin/
+```
+
+Then press **Sign in to GitHub** in the panel. The same button signs in again once the 8 hours
+are over: a version saved after that says so instead of being sent.
 
 ## Save a version
 

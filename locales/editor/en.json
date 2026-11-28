@@ -569,5 +569,8 @@
   "editor.vcs.restore": "Restore this file to this version",
   "editor.vcs.sign_in_needs_gh": "Not signed in to GitHub. For now the editor signs in through the GitHub CLI: install it (https://cli.github.com) and run gh auth login once in a terminal, then press Publish again.",
   "editor.vcs.send": "Send saved versions to GitHub",
+  "editor.vcs.sign_in_cached": "Signed in for {hours} hours: on this computer the sign-in is kept in memory only, so Sign in to GitHub asks again after that. For a sign-in that lasts, install Git's libsecret helper (git-credential-libsecret, see the manual's Saving your game to GitHub), then press Sign in to GitHub.",
+  "editor.vcs.sign_in_again": "GitHub no longer takes your sign-in (it may have timed out). Press Sign in to GitHub, then save the version again.",
+  "editor.vcs.sign_in_button": "Sign in to GitHub",
   "editor.vcs.push_behind": "The version is saved on this computer, but GitHub has newer versions. Press Get changes, then Save version again to send yours."
 }

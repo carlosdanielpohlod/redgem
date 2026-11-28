@@ -23,6 +23,8 @@ constexpr const char* kFallbackName = "Game maker";
 constexpr const char* kLocalEmailHost = "@localhost";
 constexpr const char* kSpaces = " \t\r\n";
 constexpr const char* kRejected = "[rejected]";
+constexpr const char* kNoUsername = "could not read Username";
+constexpr const char* kAuthFailed = "Authentication failed";
 constexpr const char* kMineStage = " 2\t";  // in `git ls-files --unmerged`: "<mode> <hash> <stage>\t<file>"
 constexpr const char* kTheirsStage = " 3\t";
 
@@ -122,6 +124,12 @@ std::string save_problem(GitRunner& git, const fs::path& folder, const RepoStatu
 
 // The remote has versions this one lacks: git says the push was "rejected".
 bool refused_as_behind(const GitResult& result) { return result.errors.find(kRejected) != std::string::npos; }
+
+// GitHub took no sign-in: git had none to give it (it may not ask, with no terminal), or a wrong one.
+bool refused_sign_in(const GitResult& result) {
+  const auto says = [&result](const char* words) { return result.errors.find(words) != std::string::npos; };
+  return says(kNoUsername) || says(kAuthFailed);
+}
 
 bool lfs_works(GitRunner& git) { return git.run({"lfs", "version"}).ok(); }
 
@@ -225,7 +233,8 @@ ActionResult keep_side(GitRunner& git, const std::string& file, Side side) {
 ActionResult push(GitRunner& git) {
   const GitResult pushed = git.run({"push", "--quiet", "-u", kRemoteName, "HEAD"});
   if (pushed.ok()) return {};
-  return refused_as_behind(pushed) ? ActionResult{tr("editor.vcs.push_behind")} : failure_of(pushed);
+  if (refused_as_behind(pushed)) return {tr("editor.vcs.push_behind")};
+  return refused_sign_in(pushed) ? ActionResult{tr("editor.vcs.sign_in_again")} : failure_of(pushed);
 }
 
 }  // namespace redgem::vcs

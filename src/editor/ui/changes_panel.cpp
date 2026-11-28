@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cstdint>
 #include <ctime>
+#include <system_error>
 #include <thread>
 #include <utility>
 
@@ -14,6 +15,7 @@
 #include "editor/editor_config.hpp"
 #include "editor/ui/labels.hpp"
 #include "editor/ui/style.hpp"
+#include "editor/agent/child_process.hpp"
 #include "editor/vcs/publish.hpp"
 
 namespace redgem::ui {
@@ -54,6 +56,11 @@ std::string sign_in_with(vcs::WebClient& web, vcs::JobProgress& progress) {
   return vcs::sign_in(web, [&progress](const vcs::DeviceCode& code) { progress.show_code(code); }, wait);
 }
 
+bool file_exists(const std::filesystem::path& file) {
+  std::error_code error;
+  return std::filesystem::exists(file, error);
+}
+
 bool is_conflict(const vcs::ChangedFile& file) { return file.change == vcs::FileChange::Conflicted; }
 
 }  // namespace
@@ -74,6 +81,7 @@ void ChangesPanel::poll() {
   if (!outcome) return;
   view_ = std::move(outcome->view);
   error_ = outcome->result.error;
+  note_ = outcome->result.note;
   missing_tool_ = vcs::missing_tool_message(*tools_);
 }
 
@@ -99,7 +107,8 @@ bool ChangesPanel::publish(const std::string& name, bool is_private) {
       [folder = setup_.game, make_web = setup_.make_web, request](vcs::GitRunner& git, vcs::JobProgress& progress) {
         const std::unique_ptr<vcs::WebClient> web = make_web();
         const vcs::PublishHooks hooks{[&] { return sign_in_with(*web, progress); },
-                                      [&progress](const char* step) { progress.say(step); }};
+                                      [&progress](const char* step) { progress.say(step); }, agent::find_program,
+                                      file_exists};
         return vcs::publish(git, *web, folder, request, hooks);
       });
 }
@@ -137,7 +146,7 @@ void ChangesPanel::draw() {
   ImGui::Begin(window_title(kChangesTitle, kChangesWindow));
   if (!looked_) refresh();
   draw_progress();
-  if (!error_.empty()) ImGui::TextColored(error_color(), "%s", error_.c_str());
+  draw_messages();
   if (!missing_tool_.empty()) {
     ImGui::TextWrapped("%s", tr(missing_tool_.c_str()));
     if (ImGui::Button(icon_label(ICON_FA_ARROWS_ROTATE, "editor.vcs.refresh"))) refresh();
@@ -147,6 +156,11 @@ void ChangesPanel::draw() {
     ImGui::EndDisabled();
   }
   ImGui::End();
+}
+
+void ChangesPanel::draw_messages() {
+  if (!error_.empty()) ImGui::TextColored(error_color(), "%s", error_.c_str());
+  if (!note_.empty()) ImGui::TextWrapped("%s", note_.c_str());
 }
 
 void ChangesPanel::draw_body() {
@@ -198,6 +212,8 @@ void ChangesPanel::draw_remote_bar() {
   if (ImGui::Button(icon_label(ICON_FA_CLOUD_ARROW_DOWN, "editor.vcs.get_changes"))) get_changes();
   ImGui::SameLine();
   if (ImGui::Button(icon_label(ICON_FA_ARROWS_ROTATE, "editor.vcs.refresh"))) refresh();
+  ImGui::SameLine();
+  if (ImGui::Button(icon_label(ICON_FA_GLOBE, "editor.vcs.sign_in_button"))) publish(repository_name_, is_private_);
   ImGui::Separator();
 }
 

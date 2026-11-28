@@ -119,8 +119,12 @@ class FakeGitHub : public vcs::WebClient {
   fs::path remote_;
 };
 
+// No credential helper program is anywhere (the tests set their own helper that keeps nothing).
+fs::path no_program(const std::string&) { return {}; }
+bool no_file(const fs::path&) { return false; }
+
 vcs::PublishHooks hooks_with_token() {
-  return {[] { return std::string(kToken); }, [](const char*) {}};
+  return {[] { return std::string(kToken); }, [](const char*) {}, no_program, no_file};
 }
 
 }  // namespace
@@ -227,7 +231,7 @@ TEST_CASE("publishing refuses with no sign-in, and makes nothing on GitHub") {
   without_user_settings();
   Game game("vcs-no-sign-in");
   FakeGitHub github("unused");
-  const vcs::PublishHooks hooks{[] { return std::string(); }, [](const char*) {}};
+  const vcs::PublishHooks hooks{[] { return std::string(); }, [](const char*) {}, no_program, no_file};
   CHECK_FALSE(vcs::publish(game.git, github, game.dir, {"my-game", true}, hooks).ok());
   CHECK(github.posted.empty());
 }
