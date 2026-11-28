@@ -51,6 +51,10 @@ class BallGame {
     std::string error;
     REQUIRE_MESSAGE(ball.save(error), error);
   }
+  void copy_model_to(const std::string& file) const {
+    fs::create_directories((dir_ / file).parent_path());
+    fs::copy_file(dir_ / kModel, dir_ / file);
+  }
   bool has(const std::string& file) const { return fs::exists(dir_ / file); }
 
  private:
@@ -95,12 +99,37 @@ TEST_CASE("redgem assets --bake without levels asked for writes the model as it 
   CHECK_FALSE(has_node(game.baked("prefabs/ball.glb"), level(1)));
 }
 
+TEST_CASE("redgem assets --bake keeps the model's folder, and writes over a file only with --replace") {
+  BallGame game("replace");
+  REQUIRE(tools::run_assets_command({game.dir(), "--bake", kModel}).exit_code == kExitSuccess);
+  CHECK(tools::run_assets_command({game.dir(), "--bake", kModel, "lod_levels=1"}).exit_code != kExitSuccess);
+  CHECK_FALSE(has_node(game.baked("prefabs/ball.glb"), level(1)));
+  const auto replaced = tools::run_assets_command({game.dir(), "--bake", kModel, "--replace", "lod_levels=1"});
+  REQUIRE_MESSAGE(replaced.exit_code == kExitSuccess, replaced.err);
+  CHECK(has_node(game.baked("prefabs/ball.glb"), level(1)));
+  game.copy_model_to("models/rocks/ball.glb");
+  REQUIRE(tools::run_assets_command({game.dir(), "--bake", "models/rocks/ball.glb"}).exit_code == kExitSuccess);
+  CHECK(game.has("prefabs/rocks/ball.glb"));
+}
+
+TEST_CASE("redgem assets --bake never writes over its model or the scene, and goes alone") {
+  BallGame game("guarded");
+  for (const char* out : {kModel, "scene.glb"}) {
+    CAPTURE(out);
+    CHECK(tools::run_assets_command({game.dir(), "--bake", kModel, "--out", out, "--replace"}).exit_code !=
+          kExitSuccess);
+  }
+  CHECK(tools::run_assets_command({game.dir(), "--bake", kModel, "--settings", kModel}).exit_code != kExitSuccess);
+  CHECK(tools::run_assets_command({game.dir(), "--out", "prefabs/x.glb", "ball"}).exit_code != kExitSuccess);
+  CHECK_FALSE(game.has("prefabs/x.glb"));
+}
+
 TEST_CASE("redgem assets --bake refuses what is no model, a file outside the game and a bad field") {
   BallGame game("refused");
   CHECK(tools::run_assets_command({game.dir(), "--bake", "models/none.glb"}).exit_code != kExitSuccess);
   CHECK(tools::run_assets_command({game.dir(), "--bake", "sounds/hit.wav"}).exit_code != kExitSuccess);
   CHECK(tools::run_assets_command({game.dir(), "--bake", kModel, "--out", "../ball.glb"}).exit_code != kExitSuccess);
-  CHECK(tools::run_assets_command({game.dir(), "--bake", kModel, "--out", "prefabs/ball.txt"}).exit_code !=
+  CHECK(tools::run_assets_command({game.dir(), "--bake", kModel, "--out", "prefabs/ball.TXT"}).exit_code !=
         kExitSuccess);
   CHECK(tools::run_assets_command({game.dir(), "--bake", kModel, "lod_levels=9"}).exit_code != kExitSuccess);
   CHECK_FALSE(game.has("prefabs/ball.glb"));

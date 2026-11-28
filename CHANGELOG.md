@@ -26,10 +26,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 ### Added
 
 - **Baking a model from the command line.** `redgem assets <game> --bake models/oak.glb
-  [--out file.glb] [field=value...]` applies the model's import settings and makes its levels of
+  [--out file.glb] [--replace] [field=value...]` applies the model's import settings and makes its levels of
   detail outside the editor, the same levels an import makes, and writes them as a GLB of its own
-  (`prefabs/oak.glb` unless `--out` says). Fields on the line change the settings for that bake
-  only.
+  (`prefabs/oak.glb` unless `--out` says; an existing file only with `--replace`). Fields on the
+  line change the settings for that bake only.
 - **Rooms of up to 64 machines.** A game sets how many machines a room holds with
   `"network": {"max_players": 32}` in `game.json` (2 to 63, 16 by default). A hosted game, a
   relay room and a dedicated server's rooms all take it. A machine sends what it has to say once a

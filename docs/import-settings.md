@@ -148,7 +148,12 @@ wrote prefabs/oak.glb
 
 `--bake <model>` makes the model the way the editor imports it, without the editor: its settings
 applied and its levels of detail made, the same levels an import makes. The result is a GLB of its
-own, `prefabs/<name>.glb` unless `--out <file>` names another `.glb` inside the game. Place it as a
-[prefab](prefabs.md), or import it. `field=value` words change the settings for this bake only;
-the sidecar is not written. A file that is no model, an `--out` outside the game and a bad field
-are refused, and nothing is written. Scripted pipelines can bake every model the same way.
+own, under `prefabs/` at the model's path below `models/` (`models/rocks/big.glb` becomes
+`prefabs/rocks/big.glb`), unless `--out <file>` names another `.glb` inside the game. With
+`materials=extract` its pictures are extracted too. Place it as a [prefab](prefabs.md), or import
+it. `field=value` words change the settings for this bake only; the sidecar is not written.
+
+An existing file is written over only with `--replace`, and never the model itself or the game's
+scene. A file that is no model, an `--out` outside the game, a bad field and `--bake` mixed with
+`--settings` or the search options are refused, and nothing is written. Scripted pipelines can bake
+every model the same way, with `--replace` to bake again.

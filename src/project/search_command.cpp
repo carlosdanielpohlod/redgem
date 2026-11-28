@@ -25,7 +25,7 @@ constexpr std::size_t kFirstSearchWord = 1;
 
 ToolGrammar assets_grammar() {
   return {{kKindOption, kTagOption, kLimitOption, kSettingsOption, kBakeOption, kOutOption},
-          {command_line::kHelpOption}};
+          {command_line::kHelpOption, kReplaceOption}};
 }
 ToolGrammar templates_grammar() { return {{kLimitOption}, {command_line::kHelpOption}}; }
 
@@ -94,12 +94,22 @@ std::vector<std::string> words_after_game(const ToolLine& line) {
   return {line.words.begin() + static_cast<std::ptrdiff_t>(kFirstSearchWord), line.words.end()};
 }
 
+// Whether --bake comes with what belongs to another form, or its own options come without it.
+bool mixes_bake(const ToolLine& line) {
+  if (!line.value(kBakeOption)) return line.value(kOutOption).has_value() || line.has(kReplaceOption);
+  for (const char* other : {kSettingsOption, kKindOption, kTagOption, kLimitOption}) {
+    if (line.value(other)) return true;
+  }
+  return false;
+}
+
 ToolResult search_game(const ToolLine& line) {
   const std::filesystem::path game_dir = line.words[kGameWord];
   if (!is_game_folder(game_dir)) return failed(tr("project.tools.not_a_game", {{"game_dir", game_dir.string()}}));
+  if (mixes_bake(line)) return usage_failure(tr("project.assets.bake.mixed"), assets_usage());
   if (const auto asset = line.value(kSettingsOption)) return asset_settings(game_dir, *asset, words_after_game(line));
   if (const auto model = line.value(kBakeOption))
-    return bake_model(game_dir, *model, line.value(kOutOption), words_after_game(line));
+    return bake_model(game_dir, {*model, line.value(kOutOption), line.has(kReplaceOption), words_after_game(line)});
   std::string problem;
   const auto query = asset_query(line, problem);
   if (!query) return usage_failure(problem, assets_usage());
