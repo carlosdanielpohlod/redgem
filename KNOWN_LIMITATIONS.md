@@ -29,7 +29,11 @@ the same pull request.
   distribution, nor on a Steam Deck.
 - Android games have been run on an emulator only, not on phones. The touch controls have one
   fixed layout (a stick and three buttons). The continuous integration builds the Android player
-  but runs nothing on Android.
+  and the test player but runs nothing on Android. `tools/android/run_system_test.sh` runs a
+  system test on an emulator, on a developer's machine only. It runs one test per emulator start
+  (a few minutes each), on an x86_64 emulator only, and brings no screenshots back from the
+  device. It has not yet been seen to pass end to end: in the runs so far, the app started and
+  wrote nothing after turning to landscape.
 - Once, right after an emulator cold boot, an Android game stopped in its audio thread. The one
   such stop caught since, with its stack, came from closing the audio device while it played (now
   fixed); whether the first was the same is not known.

@@ -5,6 +5,7 @@
 build/
 build-windows/
 build-android/
+build-android-test/
 .deps/
 .cache/
 

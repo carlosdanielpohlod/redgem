@@ -32,6 +32,7 @@ add_library(redgem_testing STATIC
   test_stage.cpp
   system_test.cpp
   game_test_suite.cpp
+  device_test.cpp
   test_cli.cpp
   test_cli_options.cpp
   testing_texts.cpp)
@@ -42,7 +43,11 @@ target_link_libraries(redgem_testing PUBLIC redgem_runtime)
 target_compile_options(redgem_testing PRIVATE -Wall -Wextra -Wpedantic -Wno-unused-parameter)
 redgem_harden(redgem_testing)
 
-# redgem-test: runs a game's system tests and files of Ruby unit tests. Built beside redgem.
+# redgem-test: runs a game's system tests and files of Ruby unit tests. Built beside redgem. (On
+# Android the library alone is built, for the test runtime: see src/CMakeLists.txt.)
+if(ANDROID)
+  return()
+endif()
 add_executable(redgem_test_tool main.cpp)
 set_target_properties(redgem_test_tool PROPERTIES
   OUTPUT_NAME redgem-test

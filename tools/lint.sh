@@ -57,9 +57,10 @@ lint_format() {
 
 lint_cpp() {
   [[ -f "${BUILD_DIR}/compile_commands.json" ]] || { echo "build the engine first (cmake -S . -B build)"; return 1; }
-  # (android_main.cpp and android_soft_keyboard.cpp are only built for Android: their headers are
-  # not on this machine's compiler.)
-  tracked 'src/*.cpp' | grep -v -e 'android_main.cpp' -e 'android_soft_keyboard.cpp' | xargs -P "${JOBS}" -n 4 "${VENV}/bin/clang-tidy" -p "${BUILD_DIR}" --quiet --warnings-as-errors='*' &&
+  # (android_main.cpp, android_soft_keyboard.cpp and the two ways to play, android_play.cpp and
+  # android_test_play.cpp, are only built for Android: they are not in this machine's build.)
+  tracked 'src/*.cpp' | grep -v -e 'android_main.cpp' -e 'android_soft_keyboard.cpp' -e 'android_play.cpp' \
+    -e 'android_test_play.cpp' | xargs -P "${JOBS}" -n 4 "${VENV}/bin/clang-tidy" -p "${BUILD_DIR}" --quiet --warnings-as-errors='*' &&
     cppcheck --quiet --error-exitcode=1 --std=c++17 --language=c++ --enable=warning,performance,portability \
       --inline-suppr --suppress=missingIncludeSystem -I src -j "${JOBS}" src
 }

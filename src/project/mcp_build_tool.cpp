@@ -74,7 +74,7 @@ BuildChoice choice_for(BuildTarget target, AndroidFormat format, GameLayout layo
   choice.build = [target, format, layout](const fs::path& game_dir, const fs::path& out_dir,
                                           const BuildProgress& progress, std::string& error) {
     const build_steps::Listen listen(progress);
-    return build_game_for(game_dir, out_dir, target, error, format, layout);
+    return build_game_for(game_dir, out_dir, target, error, {format, {}}, layout);
   };
   return choice;
 }

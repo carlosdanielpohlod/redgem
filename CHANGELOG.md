@@ -17,6 +17,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **System tests on an Android emulator** (experimental). `tools/android/run_system_test.sh
+  <game> <test.rb>` packs the game with a test player, runs the test inside the app on an
+  emulator, and exits with the test's code. One emulator runs at a time, capped at 4 GB, and it
+  is always stopped at the end. `tools/android/build_runtime.sh --test` builds the test player,
+  and `redgem build --android-runtimes <folder>` packs the players found in a folder. Builds for
+  players never carry the test code.
 - **Agents test multiplayer.** MCP's new `game_net` tool plays the saved game as a host and up to
   seven guests at once, over this computer's own network, with lag on each guest's link. A
   dedicated server can host in place of a player. It says which machines are in the game, what

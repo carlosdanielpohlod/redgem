@@ -1019,8 +1019,20 @@ if(ANDROID)
   # packed in the same APK (see app/android/android_main.cpp), and shows the system's keyboard for
   # its text fields (app/android/android_soft_keyboard.cpp). Its name is the one the packer writes into
   # the app (app/android/android_bundle.hpp).
-  add_library(redgem SHARED app/android/android_main.cpp app/android/android_soft_keyboard.cpp)
+  # With REDGEM_ANDROID_TEST_RUNTIME it is the test runtime instead: the same player, which plays a
+  # system test when one is asked for (app/android/android_test_play.cpp). It is for
+  # tools/android/run_system_test.sh, never for a game that ships.
+  option(REDGEM_ANDROID_TEST_RUNTIME "Build the Android player that plays system tests on a device" OFF)
+  set(REDGEM_ANDROID_PLAY app/android/android_play.cpp)
+  if(REDGEM_ANDROID_TEST_RUNTIME)
+    set(REDGEM_ANDROID_PLAY app/android/android_test_play.cpp)
+  endif()
+  add_library(redgem SHARED app/android/android_main.cpp app/android/android_soft_keyboard.cpp
+                            ${REDGEM_ANDROID_PLAY})
   target_link_libraries(redgem PRIVATE redgem_runtime android log GLESv3)
+  if(REDGEM_ANDROID_TEST_RUNTIME)
+    target_link_libraries(redgem PRIVATE redgem_testing)
+  endif()
   target_include_directories(redgem SYSTEM PRIVATE ${ANDROID_NDK}/sources/android/native_app_glue)
   target_link_options(redgem PRIVATE -u ANativeActivity_onCreate)
   redgem_finish_program(redgem)
@@ -1080,8 +1092,9 @@ else()
 endif()
 
 # What games are tested with: a library and a program of their own (redgem-test), which nothing
-# above links to. It is a tool for a developer's desk, so phones get none.
-if(NOT ANDROID)
+# above links to. It is a tool for a developer's desk, so phones get none, but for the test
+# runtime, which plays tests on one.
+if(NOT ANDROID OR REDGEM_ANDROID_TEST_RUNTIME)
   add_subdirectory(testing)
 endif()
 
