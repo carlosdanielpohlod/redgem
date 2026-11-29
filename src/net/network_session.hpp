@@ -62,11 +62,12 @@ inline constexpr std::size_t kMaxInputBytes = 512;
 // The input commands the host dropped (Network.input_stats): repeats and ones older than one it
 // kept, ones past what waits for a machine, ones dropped to catch up when too many waited, and
 // ones too long. Counted on the host, for its scripts and a dedicated server's status.
+// (64 bits on every platform: what a script's whole numbers are.)
 struct InputDrops {
-  long old = 0;
-  long overflow = 0;
-  long caught_up = 0;
-  long oversized = 0;
+  std::int64_t old = 0;
+  std::int64_t overflow = 0;
+  std::int64_t caught_up = 0;
+  std::int64_t oversized = 0;
 };
 // The objects of one machine the host remembers the others place where it believes them (see
 // relay_pose); past that, a new one is placed where its machine says again from its next whole pose on.
