@@ -322,6 +322,25 @@ end
 `resize` always makes an upright capsule, whatever collider the character had. Move the camera
 (the eye) down yourself: the object's origin does not move.
 
+### Go over a character's moves again
+
+*Experimental.* A game that predicts its player's character (see the multiplayer guide) keeps
+the character's state and later puts it back, then goes over the moves made since, a fixed step
+at a time:
+
+```ruby
+saved = character.state            # {position:, velocity:, grounded:}
+character.state = saved            # back there; what it stands on is found again
+character.simulate(Time.fixed_delta, move: direction * SPEED, jump: (JUMP_SPEED if jumped))
+```
+
+`simulate` steps that one character alone, as a physics step does: gravity, sliding along walls
+and climbing steps, with the move and jump it is given (not root motion). What the character was
+told for the next physics step (`move`, `jump`, root motion) stays for that step. Everything
+else stays where it is. Nothing the character meets on the way is pushed, and no contact is told,
+since those moves were already made once. Its object is where the character is at once, after
+`state=` and `simulate` alike.
+
 ## Push things around
 
 A **dynamic** body falls, rolls and gets pushed. From a script:
@@ -1507,9 +1526,13 @@ kept, and `Decals.clear` removes them all; a scene loaded anew starts without an
 
 Marks are looks only, and local: they are not sent to the other machines of a multiplayer game
 (each machine places its own where it sees a shot land), and a machine that draws nothing, a
-dedicated server, keeps none. Skinned characters, meshes with shape keys, prefabs, the view model,
-water, and see-through or cut-out materials (glass, leaves, a fence) take none. A two-sided
-surface (a flag, a sign) takes marks on both its sides.
+dedicated server, keeps none. Skinned characters, meshes with shape keys, templates (`prefab = true`
+objects, never drawn), the view model, water, and see-through or cut-out materials (glass, leaves, a
+fence) take none. A two-sided surface (a flag, a sign) takes marks on both its sides. Pieces placed
+from prefab files, and copies made by `Scene.spawn` or `Scene.spawn_prefab`, take marks like any
+object, and carry them as they move. A shot marks what its raycast hits, and a raycast hits only what
+collides: a rock without a collider is shot through, and the mark lands behind it. Give the pieces
+shots should mark a collider (`collider: mesh`, or a box).
 
 ## Light that flickers and fades
 

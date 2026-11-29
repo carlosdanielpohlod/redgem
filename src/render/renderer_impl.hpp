@@ -471,6 +471,7 @@ struct Renderer::Impl {
   void draw_water_copy(const GpuPrimitive& primitive, const render_detail::InstanceRun& run, std::size_t record,
                        ObjectPass& pass);
   void draw_water_copies(const GpuPrimitive& primitive, const render_detail::InstanceRun& run, ObjectPass& pass);
+  void draw_water_surface(const GpuPrimitive& primitive, const render_detail::InstanceRun& run, ObjectPass& pass);
   float mesh_wave_height(int mesh) const;
   void ensure_glow_target();
   // The atlas of point and spot lights' shadows; false when the card cannot make it (it is not

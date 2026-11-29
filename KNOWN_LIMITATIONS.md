@@ -36,6 +36,12 @@ the same pull request.
 
 ## Rendering and animation
 
+- Ambient occlusion darkens the whole picture where it falls, reflections and highlights included, not
+  only the light from the sky. See-through surfaces other than water (glass, leaves blended in)
+  keep no depth, so it shades them as it shades what is behind them.
+- Water hides what is drawn after it below its surface: see-through objects (blended glass, leaves)
+  and particles under clear water are not seen through it, as the bottom is. Seen from under the
+  water, they show.
 - The `"textures"` section of `game.json` applies to the game (its window and `redgem shot`), not to
   the editor, which shows every texture at full size. It does not shrink `.ktx2` pictures, which go
   to the card as they are. Compression by the driver is BC1 and BC3 only: no BC5 for normal maps nor BC7,
@@ -84,6 +90,9 @@ the same pull request.
   lights of the scene do not light it, and its own fill light is fixed (white, from the eye).
   `Camera.from_view_model` works from the steady camera: while it shakes, what starts there is
   off the muzzle by as much as the shake moves the picture.
+- Scattered copies (`Scatter.place`) are drawn only: they are not objects, so no decal lands on
+  them and no raycast hits them. A rock or log that shots should mark is placed or spawned as an
+  object, with a collider.
 - Decals (`Decals.place`) only darken what they lie on (their color multiplies it): a mark lighter
   than its surface (white paint on a dark wall) cannot be made, and they do not shine or reflect.
   They are cut from the surfaces' triangles near them when placed, on the machine's main thread, and
@@ -855,6 +864,17 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
 - MCP's `import_settings` `apply` needs a connected editor, and it reaches only the open scene:
   other scenes keep their old import until they are opened and applied too. It finds only the
   objects the editor imported (they carry `model_file`).
+- MCP's `game_net` plays in real time, so 600 frames take ten seconds, and its lag is the same
+  on every guest and in frames (a 100 ms link at 60 Hz holds what it carries six frames). It
+  drops nothing and does not vary the lag. While it plays, the host's or the server's port
+  listens on every network of the computer, as a hosted game's does. Its dedicated server opens
+  one room, so `players` past the game's `network.max_players` are turned away, not given a room
+  of their own.
+- Why a game turned a guest away is in the language of the machine that turned it away (the
+  host, the relay or the dedicated server), not in the guest's.
+- MCP's `material` does not set a normal map's strength, the occlusion's strength, the dithered
+  see-through of hair cards, or water: they keep what the scene's file says. A picture it puts in a
+  slot is any picture file inside the game, not only of `images/`, and goes into the scene's file.
 - MCP's `environment` checks each setting's kind and range, but not that a `sky_image` is in the
   images folder: a missing picture shows the gradient sky. `game_shot`'s `from` and `look_at`
   camera has the default lens (45 degrees), and a script that makes a camera of its own while the

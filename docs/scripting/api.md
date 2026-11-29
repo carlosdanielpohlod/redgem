@@ -441,6 +441,9 @@ The body of an object with body = "character": walks, jumps, climbs steps. See [
 - `grounded? -> bool`: whether it stands on something
 - `resize(height: Numeric, radius: Numeric) -> bool`: makes it an upright capsule this tall (end to end) and wide, feet kept in place (to crouch); false and no change when that would grow into something (standing up under a ceiling) or it already has that size. Call it in fixed_update *Experimental.*
 - `velocity -> Vector3`: its velocity
+- `state -> Hash[Symbol, untyped]`: what it is doing, to put back later: {position:, velocity:, grounded:} *Experimental.*
+- `state = Hash[Symbol, untyped] state`: puts it back as a state says (its position: and velocity:); what it stands on is found again from there, and its object is there at once *Experimental.*
+- `simulate(Numeric seconds, move: Vector3 = Vector3.new(0, 0, 0), jump: Numeric | nil = nil) -> bool`: steps it alone by seconds (more than 0), moving at move (horizontal) and jumping at jump speed when given, with gravity and sliding as a physics step, everything else where it is, nothing it meets pushed and no contact told: to go over a move again (prediction). What it was told for the next physics step stays for it. Once a fixed step, Time.fixed_delta *Experimental.*
 - `layer -> Symbol`: its collision layer, a Symbol *Experimental.*
 - `layer = Symbol name`: moves it to another collision layer *Experimental.*
 
@@ -889,7 +892,7 @@ Marks laid on the scene's surfaces: bullet holes, scorches, cracks. *Experimenta
 - `Decals.limit = Integer count`: keeps at most this many marks, 1 to 4096: past it, placing one drops the oldest *Experimental.*
 - `Decals.clear -> void`: removes every mark *Experimental.*
 
-Marks darken what they lie on (their color multiplies it), so they take its light and shade. They stay on the object they fell on as it moves, and go with it when it is destroyed or hidden. Skinned meshes, meshes with shape keys, prefabs, the view model, water, and see-through or cut-out materials take none; a two-sided surface takes them on both sides. Marks are local: never sent to other machines, and a machine that draws nothing keeps none. A scene loaded anew starts without them.
+Marks darken what they lie on (their color multiplies it), so they take its light and shade. They stay on the object they fell on as it moves, and go with it when it is destroyed or hidden. Skinned meshes, meshes with shape keys, templates (prefab = true objects, never drawn), the view model, water, and see-through or cut-out materials take none; a two-sided surface takes them on both sides. Pieces placed from prefab files and copies made by Scene.spawn or Scene.spawn_prefab take them like any object. A shot marks what its raycast hits, and a raycast hits only what collides: give a piece a collider (a box or a mesh) for shots to mark it. Marks are local: never sent to other machines, and a machine that draws nothing keeps none. A scene loaded anew starts without them.
 
 ## Hitboxes
 

@@ -3,6 +3,7 @@
 
 #include "physics/jolt/jolt_physics_world.hpp"
 
+#include <optional>
 #include <Jolt/Physics/Body/BodyFilter.h>
 
 #include <algorithm>
@@ -117,14 +118,17 @@ bool stands_on_what_it_carries(const Record& record) {
 // The speed a character carries into a step, before gravity and its own move: the ground's
 // (plus a jump) while it stands on it, else its own fall. What it carries is no ground: taking the
 // speed of a box rising to its hand, it would rise with the box and lift it on, and fly.
-JPH::Vec3 carried_velocity(const Record& record) {
+JPH::Vec3 carried_velocity(const Record& record, std::optional<float> jump) {
   const JPH::CharacterVirtual& character = *record.character;
   if (!rests_on_ground(character)) return JPH::Vec3(0.0f, character.GetLinearVelocity().GetY(), 0.0f);
   const JPH::Vec3 ground_velocity =
       stands_on_what_it_carries(record) ? JPH::Vec3::sZero() : character.GetGroundVelocity();
-  if (!record.pending_jump) return ground_velocity;
-  return ground_velocity + JPH::Vec3(0.0f, *record.pending_jump, 0.0f);
+  if (!jump) return ground_velocity;
+  return ground_velocity + JPH::Vec3(0.0f, *jump, 0.0f);
 }
+
+// Whether a character can be stepped alone by `dt`: one that is there, by some time.
+bool can_simulate(const Record* record, float dt) { return is_character(record) && dt > 0.0f; }
 
 }  // namespace
 
@@ -157,14 +161,19 @@ void World::update_characters(float dt) {
 }
 
 void World::update_character(Record& record, float dt) {
+  const CharacterStep step{record.desired_move, record.pending_jump, record.pending_displacement};
+  record.pending_jump.reset();
+  record.pending_displacement = Vec3{};
+  step_character(record, dt, step);
+}
+
+void World::step_character(Record& record, float dt, const CharacterStep& step) {
   JPH::CharacterVirtual& character = *record.character;
   character.UpdateGroundVelocity();
-  JPH::Vec3 velocity = carried_velocity(record);
-  record.pending_jump.reset();
+  JPH::Vec3 velocity = carried_velocity(record, step.jump);
   velocity += to_jolt(gravity_) * dt;
-  velocity += to_jolt(record.desired_move);
-  if (dt > 0.0f) velocity += to_jolt(record.pending_displacement) / dt;
-  record.pending_displacement = Vec3{};
+  velocity += to_jolt(Vec3{step.move.x, 0.0f, step.move.z});
+  if (dt > 0.0f) velocity += to_jolt(Vec3{step.displacement.x, 0.0f, step.displacement.z}) / dt;
   character.SetLinearVelocity(velocity);
   move_character(record, dt);
 }
@@ -229,6 +238,40 @@ void World::character_jump(ObjectId object, float speed) {
   Record* record = find(object);
   if (!is_character(record)) return;
   record->pending_jump = speed;
+}
+
+std::optional<CharacterState> World::character_state(ObjectId object) const {
+  const Record* record = find(object);
+  if (!is_character(record)) return std::nullopt;
+  const JPH::CharacterVirtual& character = *record->character;
+  return CharacterState{from_jolt(JPH::Vec3(character.GetPosition())), from_jolt(character.GetLinearVelocity()),
+                        on_ground(character)};
+}
+
+bool World::set_character_state(ObjectId object, Vec3 position, Vec3 velocity) {
+  Record* record = find(object);
+  if (!is_character(record)) return false;
+  Character& character = *record->character;
+  character.SetPosition(JPH::RVec3(to_jolt(position)));
+  character.SetLinearVelocity(to_jolt(velocity));
+  const CharacterFilters filters(object_vs_broad_phase_, object_pairs_, object_layer_of(*record), *record);
+  replaying_ = true;  // (what it touches there was told of when it was there)
+  character.RefreshContacts(filters.broad, filters.layers, filters.bodies, filters.shapes, temp_allocator_);
+  replaying_ = false;
+  return true;
+}
+
+bool World::simulate_character(ObjectId object, float dt, const CharacterStep& step) {
+  Record* record = find(object);
+  if (!can_simulate(record, dt)) return false;
+  JPH::CharacterVirtual& character = *record->character;
+  const float strength = character.GetMaxStrength();
+  character.SetMaxStrength(0.0f);  // (what it pushed then was pushed then)
+  replaying_ = true;
+  step_character(*record, dt, step);
+  replaying_ = false;
+  character.SetMaxStrength(strength);
+  return true;
 }
 
 bool World::character_grounded(ObjectId object) const {

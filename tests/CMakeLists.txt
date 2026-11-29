@@ -246,6 +246,7 @@ unit/temp_dirs_test.cpp
   unit/session_history_test.cpp
   unit/capsule_shape_test.cpp
   integration/physics_world_test.cpp
+  integration/character_replay_test.cpp
   integration/character_resize_test.cpp
   integration/threaded_physics_test.cpp
   integration/physics_debug_test.cpp
@@ -338,6 +339,9 @@ unit/temp_dirs_test.cpp
   integration/prefab_tools_test.cpp
   integration/import_settings_tool_test.cpp
   integration/environment_tool_test.cpp
+  integration/material_tool_test.cpp
+  integration/net_tool_test.cpp
+  integration/middleman_test.cpp
   integration/build_tool_test.cpp
   integration/crash_record_tools_test.cpp
   integration/terrain_tool_test.cpp

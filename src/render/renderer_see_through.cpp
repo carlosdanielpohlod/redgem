@@ -1,6 +1,7 @@
 // See-through surfaces (see material_alpha.hpp): after the opaque ones, the parts of blended
 // materials that are not nearly opaque, object by object, the farthest first, mixed with what is
-// behind them and writing no depth. Scattered copies are sorted with them cell by cell.
+// behind them and writing no depth (but water, which comes out opaque). Scattered copies are sorted
+// with them cell by cell.
 
 #include "render/renderer_impl.hpp"
 
@@ -15,6 +16,11 @@ using render_math::AlphaPass;
 float distance_squared(Vec3 a, Vec3 b) {
   const Vec3 apart = a - b;
   return dot(apart, apart);
+}
+
+// Whether water drawn in `pass` keeps its depth (see draw_water_surface).
+bool keeps_water_depth(AlphaPass pass, const UnderwaterView& view) {
+  return pass == AlphaPass::SeeThrough && underwater_amount(view) <= 0.0f;
 }
 
 }  // namespace
@@ -79,10 +85,20 @@ void Renderer::Impl::draw_see_through_copies(const render_math::SeeThroughDraw& 
   for (const GpuPrimitive& part : meshes[static_cast<std::size_t>(draw.mesh)]) {
     if (!render_math::drawn_see_through(factors_of(part.material))) continue;
     if (factors_of(part.material).water.enabled)
-      draw_water_copies(part, run, pass);
+      draw_water_surface(part, run, pass);
     else
       draw_primitive(part, run, pass);
   }
+}
+
+// Water comes out opaque (it draws what it lets through itself), so it keeps its depth: what reads
+// the depth after it (ambient occlusion above all) then finds the surface, not the bottom below.
+// Not seen from under the water, where the water's fog reads the depth as how far one sees.
+void Renderer::Impl::draw_water_surface(const GpuPrimitive& primitive, const InstanceRun& run, ObjectPass& pass) {
+  const bool keeps_depth = keeps_water_depth(pass.alpha, underwater);
+  if (keeps_depth) rlEnableDepthMask();
+  draw_water_copies(primitive, run, pass);
+  if (keeps_depth) rlDisableDepthMask();
 }
 
 }  // namespace redgem
