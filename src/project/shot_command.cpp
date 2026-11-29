@@ -54,6 +54,10 @@ constexpr double kDefaultAt = 1.0;  // seconds: what starts moving at once has m
 constexpr FrameSize kDefaultSize{512, 288};
 constexpr const char* kPictureExtension = ".png";
 constexpr int kSecondsDecimals = 2;
+constexpr int kMillisecondsDecimals = 2;
+// The card's time is the mean over the frames of the run's second half: the first ones load and
+// build up what later frames reuse.
+constexpr long long kTimedShare = 2;
 // The words of the line: the game, then the picture's file.
 constexpr std::size_t kGameWord = 0;
 constexpr std::size_t kPictureWord = 1;
@@ -88,7 +92,9 @@ class ShotPresenter final : public Presenter {
         picture_(LoadRenderTexture(size.width, size.height)),
         frame_(frame),
         file_(std::move(file)),
-        step_seconds_(step_seconds) {}
+        step_seconds_(step_seconds) {
+    renderer_.set_gpu_timing(true);
+  }
   ~ShotPresenter() override { UnloadRenderTexture(picture_); }
   ShotPresenter(const ShotPresenter&) = delete;
   ShotPresenter& operator=(const ShotPresenter&) = delete;
@@ -106,6 +112,7 @@ class ShotPresenter final : public Presenter {
     painter_.paint(view, &picture_);
     rlDrawRenderBatchActive();
     pacer_.frame_drawn();
+    if (steps_ * kTimedShare >= frame_) gpu_time_.add(renderer_.gpu_timings());
     if (steps_ == frame_) take();
   }
 
@@ -118,6 +125,8 @@ class ShotPresenter final : public Presenter {
   bool out_of_memory() const { return out_of_memory_; }
   std::size_t unfinished_pixels() const { return unfinished_pixels_; }
   const CardMemory& memory() const { return memory_; }
+  // How long the card took over a frame, on average over the last frames before the picture.
+  GpuTimings gpu_time() const { return gpu_time_.mean(); }
 
  private:
   void take() {
@@ -145,6 +154,7 @@ class ShotPresenter final : public Presenter {
   bool out_of_memory_ = false;
   std::size_t unfinished_pixels_ = 0;
   CardMemory memory_;
+  GpuTimeAverage gpu_time_;
 };
 
 struct ShotRequest {
@@ -158,7 +168,22 @@ ToolResult usage_failure(const std::string& problem) {
   return failed(problem + "\n\n" + tr("project.shot.usage"), kExitUsage);
 }
 
-std::string said(const ShotRequest& request, const MessageCollector& messages, const CardMemory& memory) {
+// "graphics card: 9.80 ms a frame (prepare 2.10, scene 6.40, post 1.30)", or nothing when the card
+// cannot time.
+std::string gpu_time_said(const GpuTimings& time) {
+  if (!time.measured) return {};
+  const auto ms = [&](GpuPass pass) { return number_text(time.pass_ms[static_cast<std::size_t>(pass)], kMillisecondsDecimals); };
+  double total = 0.0;
+  for (const double pass : time.pass_ms) total += pass;
+  return tr("project.shot.gpu_time", {{"total", number_text(total, kMillisecondsDecimals)},
+                                      {"prepare", ms(GpuPass::Prepare)},
+                                      {"scene", ms(GpuPass::Scene)},
+                                      {"post", ms(GpuPass::Post)}}) +
+         "\n";
+}
+
+std::string said(const ShotRequest& request, const MessageCollector& messages, const ShotPresenter& shot) {
+  const CardMemory& memory = shot.memory();
   const double seconds = static_cast<double>(request.frame) / steps_per_second(request.play.game_dir);
   return messages.lines() +
          tr("project.shot.saved", {{"file", request.file.string()},
@@ -166,7 +191,7 @@ std::string said(const ShotRequest& request, const MessageCollector& messages, c
                                    {"height", std::to_string(request.size.height)},
                                    {"scene", request.play.scene},
                                    {"seconds", number_text(seconds, kSecondsDecimals)}}) +
-         "\n" + card_memory_said(memory) + "\n";
+         "\n" + card_memory_said(memory) + "\n" + gpu_time_said(shot.gpu_time());
 }
 
 // What is wrong with a picture that was taken and saved: the card ran out of memory, or did not
@@ -197,7 +222,7 @@ ToolResult outcome(const ShotRequest& request, const ShotPresenter& shot, const 
   if (!shot.taken()) return failed(messages.lines() + tr("project.shot.ended_early"));
   if (!shot.saved()) return failed(tr("project.shot.cannot_write", {{"file", request.file.string()}}));
   if (const auto problem = picture_problem(request, shot)) return failed(messages.lines() + *problem);
-  return ToolResult{kExitSuccess, said(request, messages, shot.memory()), {}};
+  return ToolResult{kExitSuccess, said(request, messages, shot), {}};
 }
 
 ToolResult shoot(const ShotRequest& request) {
