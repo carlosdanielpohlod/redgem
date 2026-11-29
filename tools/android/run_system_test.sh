@@ -21,6 +21,10 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 LOCK="${REDGEM_HEAVY_LOCK:-/tmp/redgem-heavy.lock}"
 MEMORY="${REDGEM_EMULATOR_MEMORY:-4G}"
+# How the emulator draws: with the computer's graphics card (host), or on the processor
+# (swangle_indirect, swiftshader_indirect) where there is none. Games crashed SwiftShader's drawing
+# so far (KNOWN_LIMITATIONS.md, Shipping).
+GPU="${REDGEM_EMULATOR_GPU:-host}"
 BOOT_SECONDS="${REDGEM_BOOT_SECONDS:-300}"  # an emulator that has not booted by then fails the run
 TEST_SECONDS="${REDGEM_TEST_SECONDS:-600}"  # nor does a test that has not ended by then
 STOP_SECONDS=30                             # how long the emulator is given to stop by itself
@@ -181,7 +185,7 @@ start_emulator() {
   stand_in="$(tcmalloc_stand_in)"
   local command=(systemd-run --user --scope --quiet "--unit=${unit}" -p "MemoryMax=${MEMORY}" -p MemorySwapMax=0
     env "LD_PRELOAD=${stand_in}" "${emulator_tool}" -avd "${avd}" -port "${PORT}" -no-window -no-audio -no-boot-anim
-    -gpu swiftshader_indirect -no-snapshot-save)
+    -gpu "${GPU}" -no-snapshot-save)
   if ${dry_run}; then
     echo "+ ${command[*]} &"
     return

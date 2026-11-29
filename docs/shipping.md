@@ -242,7 +242,8 @@ emulator `redgem_test` without a window, installs the app, gives it the test, an
 result. Its exit code is the test's: 0 when it passed. It stops the emulator when it ends, even
 when the test failed or took too long. `--avd <name>` picks another emulator, `--logs <folder>`
 keeps the emulator's output and the device's log, and `--dry-run` says each step without doing
-it.
+it. The emulator draws with the computer's graphics card; on a machine without one,
+`REDGEM_EMULATOR_GPU=swangle_indirect` makes it draw on the processor.
 
 The emulator takes a lot of memory. The script runs one at a time on a machine (it waits for
 `/tmp/redgem-heavy.lock`), caps it at 4 GB, and stops it by its own process ids. The test player
