@@ -160,7 +160,8 @@ TEST_CASE("a mirrored object takes decals on the side that faces out") {
   CHECK(decals.place(scene, desc, on_the_floor(Vec3::zero())));
 }
 
-TEST_CASE("hidden objects, prefabs, the view model and skinned or shape-keyed meshes take no decals") {
+TEST_CASE(
+    "hidden objects, templates (prefab = true), the view model and skinned or shape-keyed meshes take no decals") {
   SceneDesc desc = floor_desc();
   const Scene plain = Scene::from_desc(desc);
   const GameObject& floor = plain.at(0);

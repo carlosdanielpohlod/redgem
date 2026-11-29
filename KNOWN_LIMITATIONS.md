@@ -90,6 +90,9 @@ the same pull request.
   lights of the scene do not light it, and its own fill light is fixed (white, from the eye).
   `Camera.from_view_model` works from the steady camera: while it shakes, what starts there is
   off the muzzle by as much as the shake moves the picture.
+- Scattered copies (`Scatter.place`) are drawn only: they are not objects, so no decal lands on
+  them and no raycast hits them. A rock or log that shots should mark is placed or spawned as an
+  object, with a collider.
 - Decals (`Decals.place`) only darken what they lie on (their color multiplies it): a mark lighter
   than its surface (white paint on a dark wall) cannot be made, and they do not shine or reflect.
   They are cut from the surfaces' triangles near them when placed, on the machine's main thread, and
