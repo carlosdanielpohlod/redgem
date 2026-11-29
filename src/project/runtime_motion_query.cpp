@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "navigation/nav_queries.hpp"
 #include "navigation/navigation.hpp"
 #include "physics/body_config.hpp"
 #include "project/runtime_query.hpp"
@@ -112,7 +113,7 @@ std::string playing_text(Engine& engine, const SceneDesc& scene, const std::stri
 }
 
 std::string animation(Engine& engine, const SceneDesc& scene, const mcp::Json& args) {
-  const std::string clips = clips_text(engine.animations());
+  std::string clips = clips_text(engine.animations());
   if (!args.contains("object")) return clips;
   return clips + playing_text(engine, scene, args["object"].get<std::string>());
 }
