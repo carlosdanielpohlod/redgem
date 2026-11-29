@@ -307,6 +307,11 @@ redgem_add_library(redgem_net
   net/stun/stun_probe.cpp
   net/stun/stun_responder.cpp
   net/stun/route_choice.cpp
+  net/datagram/replay_window.cpp
+  net/datagram/datagram_packet.cpp
+  net/datagram/datagram_offer.cpp
+  net/datagram/datagram_frames.cpp
+  net/datagram/datagram_channel.cpp
   net/http/http_url.cpp
   net/http/http_message.cpp
   net/http/http_chunks.cpp
