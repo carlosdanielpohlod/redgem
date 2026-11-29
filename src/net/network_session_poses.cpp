@@ -35,14 +35,21 @@ nlohmann::json animation_of(const AnimationPart& part) {
   return result;
 }
 
-// A pose as the game's scripts hear it (kPoseMessageName).
-nlohmann::json placement(const PoseUpdate& update, const Pose& pose) {
+// A pose as the game's scripts hear it (kPoseMessageName): [key, position, rotation], then its
+// animation (or nil, before an acked input number) and the acked input number when there is one.
+nlohmann::json placement(const PoseUpdate& update, const Pose& pose, std::optional<std::int64_t> acked = std::nullopt) {
   nlohmann::json heard =
       nlohmann::json::array({update.key, numbers_of(pose.position), numbers_of(quat_to_euler_degrees(pose.rotation))});
-  if (!update.animation) return heard;
-  const AnimationPart& part = *update.animation;
-  heard.push_back(animation_of(part));
+  if (update.animation) heard.push_back(animation_of(*update.animation));
+  if (!acked) return heard;
+  if (!update.animation) heard.push_back(nullptr);
+  heard.push_back(*acked);
   return heard;
+}
+
+nlohmann::json with_acked_input(nlohmann::json message, std::optional<std::int64_t> acked) {
+  if (acked) message[kAckedInput] = *acked;
+  return message;
 }
 
 // The pose an object is believed to be at, whole: what the others start from again once the host
@@ -59,9 +66,10 @@ PoseUpdate whole_pose(const PoseUpdate& update, const Pose& shown) {
 }  // namespace
 
 bool NetworkSession::send_pose(const std::string& key, Vec3 position, Quat rotation,
-                               const std::optional<Animated>& animated) {
+                               const std::optional<Animated>& animated, std::optional<std::int64_t> acked) {
   if (!can_send_pose(key, position, rotation)) return false;
-  const nlohmann::json message = pose_message(encoded(poses_.sent.update(key, position, rotation, animated)), id_);
+  const nlohmann::json message =
+      with_acked_input(pose_message(encoded(poses_.sent.update(key, position, rotation, animated)), id_), acked);
   return deliver(relaying() ? stamped(message, clock_) : message, kEveryone);
 }
 
@@ -78,7 +86,8 @@ void NetworkSession::hear_pose(int from, const nlohmann::json& message, std::vec
   if (!update) return;  // not a pose: nothing of it is used
   if (const auto whole = poses_.heard.take(from, *update)) {
     const auto at = time_in(message, kHostTime);
-    events.push_back(NetworkEvent::message(from, kPoseMessageName, placement(*update, *whole), at));
+    events.push_back(
+        NetworkEvent::message(from, kPoseMessageName, placement(*update, *whole, acked_input_in(message)), at));
   }
 }
 

@@ -34,6 +34,9 @@ class FrameBuffer {
   std::size_t buffered() const { return bytes_.size() - taken_; }
   // The memory it holds for bytes, used or not.
   std::size_t capacity() const { return bytes_.capacity(); }
+  // How many bytes not taken yet it has moved (to the front, or into less memory) so far: what
+  // its work costs besides reading each byte once.
+  std::size_t moved() const { return moved_; }
 
  private:
   // Whether the length of the next message can be read: it arrived, and what arrives is still trusted.
@@ -51,6 +54,7 @@ class FrameBuffer {
   // Where the next message starts. Messages taken are skipped, not erased one by one: erasing
   // moves everything after them, which a peer sending many tiny messages would make costly.
   std::size_t taken_ = 0;
+  std::size_t moved_ = 0;
   bool broken_ = false;
 };
 

@@ -2149,9 +2149,9 @@ module Network
   # sets it
   %a{redgem:experimental}
   def self.level_timeout=: (Numeric seconds) -> Float
-  # spawns a copy on every machine
+  # spawns a copy on every machine (authority: :host: the host moves it from its owner's input commands, and has its physics)
   %a{redgem:stable}
-  def self.spawn: (String template, ?owner: Integer, ?position: Vector3 | nil, ?rotation: Vector3 | nil) -> (GameObject | nil)
+  def self.spawn: (String template, ?owner: Integer, ?position: Vector3 | nil, ?rotation: Vector3 | nil, ?authority: Symbol) -> (GameObject | nil)
   # lets guests spawn those templates
   %a{redgem:stable}
   def self.allow_spawn: (*String templates) -> void
@@ -2192,6 +2192,21 @@ class NetworkSync < Behaviour
   # seconds between two of its poses (1 / send_hz)
   %a{redgem:experimental}
   def send_interval: () -> Float
+  # who moves it: :owner (the default), or :host, from its owner's input commands (its authority setting)
+  %a{redgem:experimental}
+  def authority: () -> Symbol
+  # whether the host moves it for its owner (authority: :host)
+  %a{redgem:experimental}
+  def host_driven?: () -> bool
+  # whether this machine moves it: its owner, or the host for one it drives (out of a game, always); the others follow its poses
+  %a{redgem:experimental}
+  def moves?: () -> bool
+  # the machine whose poses of it are believed: the host for one it drives, else its owner
+  %a{redgem:experimental}
+  def mover: () -> Integer
+  # on one the host drives: the number of its owner's last input command the host applied, as of the newest pose here (on the host, as of now); 0 before any
+  %a{redgem:experimental}
+  def acked_input: () -> Integer
 end
 
 # A behaviour: something the player can use or talk to; its behaviours hear on_interact(actor), on_focus(actor) and on_blur(actor).

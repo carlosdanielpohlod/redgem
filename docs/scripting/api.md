@@ -1026,7 +1026,7 @@ Games played together: on a local network, through a relay or on a dedicated ser
 - `Network.changing_level? -> bool`: the machines are between two levels: loading, or waiting for each other *Experimental.*
 - `Network.level_timeout -> Float`: seconds the host, once it has a new level, waits for the others to have it (30); later ones are let go *Experimental.*
 - `Network.level_timeout = Numeric seconds`: sets it *Experimental.*
-- `Network.spawn(String template, owner: Integer = Network.id, position: Vector3 | nil = nil, rotation: Vector3 | nil = nil) -> GameObject | nil`: spawns a copy on every machine
+- `Network.spawn(String template, owner: Integer = Network.id, position: Vector3 | nil = nil, rotation: Vector3 | nil = nil, authority: Symbol = :owner) -> GameObject | nil`: spawns a copy on every machine (authority: :host: the host moves it from its owner's input commands, and has its physics)
 - `Network.allow_spawn(*String templates) -> void`: lets guests spawn those templates
 
 ## Network::Decision
@@ -1047,6 +1047,11 @@ A behaviour: the same object in the same place on every machine. See [multiplaye
 - `assign(owner: Integer, key: String = self.key) -> void`: sets its owner and key
 - `send_hz -> Float`: poses a second its owner sends: its send_hz setting, else Network.send_hz *Experimental.*
 - `send_interval -> Float`: seconds between two of its poses (1 / send_hz) *Experimental.*
+- `authority -> Symbol`: who moves it: :owner (the default), or :host, from its owner's input commands (its authority setting) *Experimental.*
+- `host_driven? -> bool`: whether the host moves it for its owner (authority: :host) *Experimental.*
+- `moves? -> bool`: whether this machine moves it: its owner, or the host for one it drives (out of a game, always); the others follow its poses *Experimental.*
+- `mover -> Integer`: the machine whose poses of it are believed: the host for one it drives, else its owner *Experimental.*
+- `acked_input -> Integer`: on one the host drives: the number of its owner's last input command the host applied, as of the newest pose here (on the host, as of now); 0 before any *Experimental.*
 
 ## Interactable
 
