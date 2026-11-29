@@ -47,7 +47,7 @@ bool flag(const std::string& key, const json& value) {
   throw std::invalid_argument(key + " takes true or false, not " + value.dump());
 }
 
-// "#rrggbb" read as color pickers show it: linear.
+// "#rrggbb" in sRGB, as color pickers show it, read as the linear color it is.
 std::optional<Vec3> hex_of(const json& value) {
   return value.is_string() ? parse_hex_color(value.get<std::string>()) : std::nullopt;
 }

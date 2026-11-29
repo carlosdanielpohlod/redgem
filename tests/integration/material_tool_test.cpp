@@ -133,6 +133,8 @@ TEST_CASE("material set puts a picture of the game in a slot, and takes it off w
   CHECK(has(game.list({{"object", "Wall"}}), "textures: base_color = bark.png"));
   REQUIRE(ok(game.call(set({{"material", "Wall"}}, Json::object(), {{"base_color", nullptr}}))));
   CHECK(has(game.list({{"object", "Wall"}}), "textures: none"));
+  const Json unlit = game.call(set({{"material", "Wall"}}, Json::object(), {{"emission", "images/bark.png"}}));
+  CHECK(has(Game::text_of(unlit), "the emission picture shows only with a glow"));
 }
 
 TEST_CASE("material set refuses a wrong call and changes nothing") {
@@ -154,8 +156,17 @@ TEST_CASE("material set refuses a wrong call and changes nothing") {
                        doctest::Contains("no texture slot bump"), std::invalid_argument);
   CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"emission_strength", 2}})),
                        doctest::Contains("needs a color to glow in"), std::invalid_argument);
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"alpha_cutoff", 0.2}})),
+                       doctest::Contains("alpha_cutoff is for alpha_mode mask"), std::invalid_argument);
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"name", "Crate"}})),
+                       doctest::Contains("another material is called Crate"), std::invalid_argument);
+  CHECK_THROWS_AS(game.call(set({{"material", "Wall"}}, Json::object(),
+                                {{"base_color", "images/bark.png"}, {"normal", "images/missing.png"}})),
+                  std::invalid_argument);
   CHECK_THROWS_AS(game.call(set({{"material", "Wall"}}, Json::object())), std::invalid_argument);
   CHECK(game.list() == before);
+  CHECK(ok(game.call(set({{"material", "Wall"}}, {{"alpha_mode", "mask"}, {"alpha_cutoff", 0.2}}))));
+  CHECK(has(game.list({{"object", "Wall"}}), "alpha_cutoff = 0.2"));
 }
 
 TEST_CASE("material under --read-only keeps list and refuses set") {

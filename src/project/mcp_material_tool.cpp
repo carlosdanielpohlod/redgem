@@ -42,10 +42,22 @@ constexpr std::array<SlotName, material_textures::kSlots.size()> kSlotNames = {{
 
 std::string material_id(int index) { return kNumberMark + std::to_string(index); }
 
+// The objects drawn with the material, in any part of their mesh.
+int users_of(const SceneDocument& document, int material) {
+  int users = 0;
+  for (int node = 0; node < document.node_count(); ++node) {
+    const int mesh = document.node(node).mesh;
+    if (mesh == kNoIndex) continue;
+    const std::vector<int> shown = editor_logic::materials_of(document.desc().meshes[mesh]);
+    users += std::find(shown.begin(), shown.end(), material) != shown.end() ? 1 : 0;
+  }
+  return users;
+}
+
 // "#3 bark (shown by 2 objects)".
 std::string material_title(const SceneDocument& document, int index) {
   const std::string& name = document.material(index).name;
-  const int users = document.material_users(index);
+  const int users = users_of(document, index);
   return material_id(index) + " " + (name.empty() ? "(no name)" : name) + " (shown by " + std::to_string(users) +
          (users == 1 ? " object)" : " objects)");
 }
@@ -132,6 +144,7 @@ std::vector<int> object_materials(const SceneDocument& document, const std::stri
 int only_material(const SceneDocument& document, const std::string& object) {
   const std::vector<int> materials = object_materials(document, object);
   if (materials.size() == 1) return materials.front();
+  if (materials.empty()) throw std::invalid_argument(object + " is drawn with no material");
   throw std::invalid_argument(object + " is drawn with several materials (" + ids_text(materials) +
                               "); name one with material");
 }
@@ -178,25 +191,69 @@ std::filesystem::path picture_file(const std::filesystem::path& game_dir, const 
   return *file;
 }
 
-// Puts the picture `value` names in a slot of `edited` (null: none); a note when it does not suit it.
-std::string set_texture(SceneDocument& document, const std::filesystem::path& game_dir, MaterialDesc& edited,
-                        const std::string& key, const Json& value) {
-  const Slot slot = slot_named(key);
-  if (value.is_null()) {
-    material_textures::image_in(edited, slot) = kNoIndex;
-    return {};
+// One slot of the call, checked: the picture for it (none: taken off).
+struct TextureChange {
+  std::string key;
+  Slot slot;
+  std::optional<std::filesystem::path> picture;
+};
+
+// Every slot and picture file is checked before any picture goes into the scene.
+std::vector<TextureChange> checked_textures(const std::filesystem::path& game_dir, const Json& textures) {
+  std::vector<TextureChange> changes;
+  for (const auto& [key, value] : textures.items()) {
+    const Slot slot = slot_named(key);
+    changes.push_back({key, slot, value.is_null() ? std::nullopt : std::optional(picture_file(game_dir, key, value))});
   }
-  const std::filesystem::path picture = picture_file(game_dir, key, value);
-  std::string error;
-  const int image = document.add_image(picture, error);
-  if (image == kNoIndex) throw std::invalid_argument("cannot use " + value.get<std::string>() + ": " + error);
-  material_textures::image_in(edited, slot) = image;
-  return misfit_note(picture, key, slot);
+  return changes;
 }
 
-// The slots are checked before any picture goes into the scene.
-void check_textures(const Json& textures) {
-  for (const auto& [key, value] : textures.items()) slot_named(key);
+bool glows(const MaterialDesc& material) {
+  return std::max({material.emissive.x, material.emissive.y, material.emissive.z}) > 0.0f;
+}
+
+// A glow picture is multiplied by the glow: with none, it shows nothing.
+bool shows_unlit_glow(const MaterialDesc& edited, const TextureChange& change) {
+  return change.slot == Slot::Emissive && change.picture && !glows(edited);
+}
+
+std::string unlit_glow_note(const MaterialDesc& edited, const TextureChange& change) {
+  return shows_unlit_glow(edited, change)
+             ? "note: the emission picture shows only with a glow: give emission \"#ffffff\" too\n"
+             : "";
+}
+
+// Puts the change's picture in its slot of `edited`; a note when it does not suit it.
+std::string set_texture(SceneDocument& document, MaterialDesc& edited, const TextureChange& change) {
+  int& image = material_textures::image_in(edited, change.slot);
+  if (!change.picture) {
+    image = kNoIndex;
+    return {};
+  }
+  std::string error;
+  image = document.add_image(*change.picture, error);
+  if (image == kNoIndex) throw std::invalid_argument("cannot use " + change.picture->string() + ": " + error);
+  return misfit_note(*change.picture, change.key, change.slot) + unlit_glow_note(edited, change);
+}
+
+// A cutoff given to a material that is not masked, which saving would not keep.
+bool unkept_cutoff(const MaterialDesc& edited, const Json& fields) {
+  return fields.contains("alpha_cutoff") && edited.alpha_mode != AlphaMode::Mask;
+}
+
+// A new name another material has already.
+bool taken_name(const SceneDocument& document, int index, const MaterialDesc& edited, const Json& fields) {
+  const std::vector<int> called = materials_called(document, edited.name);
+  const bool by_another = std::any_of(called.begin(), called.end(), [index](int other) { return other != index; });
+  return fields.contains("name") && by_another;
+}
+
+// What the fields leave that the material cannot be saved with.
+void check_result(const SceneDocument& document, int index, const MaterialDesc& edited, const Json& fields) {
+  if (unkept_cutoff(edited, fields))
+    throw std::invalid_argument("alpha_cutoff is for alpha_mode mask: give alpha_mode \"mask\" too");
+  if (taken_name(document, index, edited, fields))
+    throw std::invalid_argument("another material is called " + edited.name + ": give it a name of its own");
 }
 
 MaterialOutcome set_fields(SceneDocument& document, const std::filesystem::path& game_dir, const Json& args) {
@@ -208,9 +265,10 @@ MaterialOutcome set_fields(SceneDocument& document, const std::filesystem::path&
         "set needs fields, as {\"roughness\": 0.4}, or textures, as {\"normal\": \"images/n.png\"}");
   MaterialDesc edited = document.material(index);
   for (const auto& [key, value] : fields.items()) set_material_field(edited, key, value);
-  check_textures(textures);
+  check_result(document, index, edited, fields);
   std::string notes;
-  for (const auto& [key, value] : textures.items()) notes += set_texture(document, game_dir, edited, key, value);
+  for (const TextureChange& change : checked_textures(game_dir, textures))
+    notes += set_texture(document, edited, change);
   document.set_material(index, edited);
   const std::size_t count = fields.size() + textures.size();
   return {index, "set " + std::to_string(count) + " on " + material_text(document, index) + notes};
