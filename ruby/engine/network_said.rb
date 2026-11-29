@@ -4,7 +4,7 @@ module Network
   # not be running this game's code. What does not fit is ignored.
   module Said
     MAX_PEERS = 64            # machines in one game, the host included (net::kMaxPeers)
-    RECORD_SIZE = 5           # parts of a spawn record: key, template, owner, position, rotation
+    RECORD_SIZE = 6           # parts of a spawn record: key, template, owner, position, rotation, authority
     SYNC_SIZE = 3             # parts of what says where an object is: key, position, rotation
     POSE_EXTRAS = 2           # what may follow them: its animation, and the acked input number
     ANIMATION_SIZE = 4        # parts of what says what its animation does: fade, weight, own clip, mixed clip
@@ -24,7 +24,7 @@ module Network
 
     class << self
       # A spawn record with every part of its kind.
-      def record?(record) = list?(record, RECORD_SIZE) && right_parts?(*record)
+      def record?(record) = list?(record, RECORD_SIZE) && right_parts?(record)
 
       # What asks the host for a use (see Interaction): two names objects go by.
       def interaction?(data) = list?(data, INTERACTION_SIZE) && data.all? { |key| object_key?(key) }
@@ -35,9 +35,16 @@ module Network
       # An array of exactly so many things.
       def list?(value, size) = value.is_a?(Array) && value.size == size
 
-      def right_parts?(key, template, owner, position, rotation)
-        [key, template].all?(String) && peer_id?(owner) && [position, rotation].compact.all? { |part| vector?(part) }
+      def right_parts?(record)
+        key, template, owner, position, rotation, authority = record
+        [key, template].all?(String) && peer_id?(owner) && places?(position, rotation) && authority?(authority)
       end
+
+      # Where a spawned object starts, when its record says.
+      def places?(position, rotation) = [position, rotation].compact.all? { |part| vector?(part) }
+
+      # Who moves an object (see NetworkSync#authority), as a spawn record says it.
+      def authority?(authority) = NetworkSync::AUTHORITIES.include?(authority)
 
       def peer_id?(owner) = owner.is_a?(Integer) && owner.between?(HOST, MAX_PEERS)
 

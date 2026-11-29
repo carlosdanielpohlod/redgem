@@ -169,13 +169,14 @@ class NetworkSync < Behaviour
     Network.__track(self, key.to_s)
     @owner = owner
     @key = key.to_s
+    @acked_input = nil  # (another owner's commands, or under another key: counted afresh)
     watch_afresh
   end
 
   # Nothing heard of the object yet: what came from an owner before says nothing of the next.
   def watch_afresh
     @send_hz = @authority = nil  # (its settings may have changed since)
-    @position = @rotation = @acked_input = nil
+    @position = @rotation = nil  # (the acked input number stays: it never goes back)
     @snapshots = Snapshots.new(send_interval, prop(:delay)&.to_f) if prop(:interpolate, true)
   end
 

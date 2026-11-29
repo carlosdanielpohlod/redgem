@@ -411,7 +411,8 @@ end
 
 def fixed_update(dt)                       # on the host, for that player
   seq, command = Network.take_input(owner)
-  apply(command || @last_command, dt)      # (none came this step: go on as before)
+  @last_command = command if command       # (none came this step: go on as before)
+  apply(@last_command, dt) if @last_command
 end
 ```
 
@@ -438,6 +439,7 @@ anywhere the game's own code would not, so movement validation has nothing to ch
 
 ```ruby
 hero.add_component(NetworkSync, owner: peer, key: "hero-#{peer}", authority: :host)
+Network.spawn("Hero", owner: peer, authority: :host)   # (spawned: the host has its physics)
 
 def fixed_update(dt)
   sync = get_component(NetworkSync)
@@ -445,7 +447,8 @@ def fixed_update(dt)
   return unless sync.moves?                     # the host (or a machine alone) moves it
 
   seq, command = Network.take_input(sync.owner)
-  apply(command || @last_command, dt)
+  @last_command = command if command            # (none came this step: go on as before)
+  apply(@last_command, dt) if @last_command
 end
 ```
 

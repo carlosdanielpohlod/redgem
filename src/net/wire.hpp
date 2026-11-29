@@ -164,7 +164,7 @@ bool holds_time(const nlohmann::json& message, const char* key);
 // That time, when it holds one.
 std::optional<double> time_in(const nlohmann::json& message, const char* key);
 // The acked input number a pose carries (kAckedInput), when it carries one: a whole number from 1.
-std::optional<long> acked_input_in(const nlohmann::json& message);
+std::optional<std::int64_t> acked_input_in(const nlohmann::json& message);
 // `message` (a pose) stamped with the host's clock as it passes it on.
 nlohmann::json stamped(nlohmann::json message, double host_time);
 // Whether what arrived is a message of ours, every field of the kind it should be (a list of

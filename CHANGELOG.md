@@ -27,6 +27,7 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   the host moves a player's object from that player's input commands, and every machine follows
   the host's poses. Each pose carries the number of the owner's last command the host applied
   (`NetworkSync#acked_input`). `NetworkSync#moves?` says whether this machine is the one moving it.
+  `Network.spawn(..., authority: :host)` spawns such an object, with its physics on the host.
 - **A cap on the size of a game's textures, and textures compressed by the driver** (experimental).
   `game.json`'s `"textures": {"max_size": 2048}` scales down every texture of a scene, those inside
   `.glb` models included, as it loads. `"compression": "driver"` has the graphics driver compress

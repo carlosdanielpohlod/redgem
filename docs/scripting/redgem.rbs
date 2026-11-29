@@ -2140,9 +2140,9 @@ module Network
   # sets it
   %a{redgem:experimental}
   def self.level_timeout=: (Numeric seconds) -> Float
-  # spawns a copy on every machine
+  # spawns a copy on every machine (authority: :host: the host moves it from its owner's input commands, and has its physics)
   %a{redgem:stable}
-  def self.spawn: (String template, ?owner: Integer, ?position: Vector3 | nil, ?rotation: Vector3 | nil) -> (GameObject | nil)
+  def self.spawn: (String template, ?owner: Integer, ?position: Vector3 | nil, ?rotation: Vector3 | nil, ?authority: Symbol) -> (GameObject | nil)
   # lets guests spawn those templates
   %a{redgem:stable}
   def self.allow_spawn: (*String templates) -> void

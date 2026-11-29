@@ -6725,10 +6725,11 @@
             {"name": "template", "type": "String"},
             {"name": "owner", "type": "Integer", "keyword": true, "optional": true, "default": "Network.id"},
             {"name": "position", "type": "Vector3 | nil", "keyword": true, "optional": true, "default": "nil"},
-            {"name": "rotation", "type": "Vector3 | nil", "keyword": true, "optional": true, "default": "nil"}
+            {"name": "rotation", "type": "Vector3 | nil", "keyword": true, "optional": true, "default": "nil"},
+            {"name": "authority", "type": "Symbol", "keyword": true, "optional": true, "default": ":owner"}
           ],
           "returns": {"type": "GameObject | nil"},
-          "about": "spawns a copy on every machine"
+          "about": "spawns a copy on every machine (authority: :host: the host moves it from its owner's input commands, and has its physics)"
         },
         {
           "name": "allow_spawn",

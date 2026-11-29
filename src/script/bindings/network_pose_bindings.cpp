@@ -4,6 +4,7 @@
 
 #include <mruby.h>
 
+#include <cstdint>
 #include <optional>
 #include <string>
 
@@ -17,10 +18,10 @@ namespace redgem {
 namespace {
 
 // The acked input number a pose carries: a whole number from 1, or none.
-std::optional<long> acked_of(mrb_value acked) {
+std::optional<std::int64_t> acked_of(mrb_value acked) {
   const bool numbered = mrb_integer_p(acked) && mrb_integer(acked) >= 1;
   if (!numbered) return std::nullopt;
-  return static_cast<long>(mrb_integer(acked));
+  return static_cast<std::int64_t>(mrb_integer(acked));
 }
 
 // Network.__pose(key, position, rotation, animated = nil, acked = nil): true when it went (online,

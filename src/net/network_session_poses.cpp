@@ -37,7 +37,7 @@ nlohmann::json animation_of(const AnimationPart& part) {
 
 // A pose as the game's scripts hear it (kPoseMessageName): [key, position, rotation], then its
 // animation (or nil, before an acked input number) and the acked input number when there is one.
-nlohmann::json placement(const PoseUpdate& update, const Pose& pose, std::optional<long> acked = std::nullopt) {
+nlohmann::json placement(const PoseUpdate& update, const Pose& pose, std::optional<std::int64_t> acked = std::nullopt) {
   nlohmann::json heard =
       nlohmann::json::array({update.key, numbers_of(pose.position), numbers_of(quat_to_euler_degrees(pose.rotation))});
   if (update.animation) heard.push_back(animation_of(*update.animation));
@@ -47,7 +47,7 @@ nlohmann::json placement(const PoseUpdate& update, const Pose& pose, std::option
   return heard;
 }
 
-nlohmann::json with_acked_input(nlohmann::json message, std::optional<long> acked) {
+nlohmann::json with_acked_input(nlohmann::json message, std::optional<std::int64_t> acked) {
   if (acked) message[kAckedInput] = *acked;
   return message;
 }
@@ -66,7 +66,7 @@ PoseUpdate whole_pose(const PoseUpdate& update, const Pose& shown) {
 }  // namespace
 
 bool NetworkSession::send_pose(const std::string& key, Vec3 position, Quat rotation,
-                               const std::optional<Animated>& animated, std::optional<long> acked) {
+                               const std::optional<Animated>& animated, std::optional<std::int64_t> acked) {
   if (!can_send_pose(key, position, rotation)) return false;
   const nlohmann::json message =
       with_acked_input(pose_message(encoded(poses_.sent.update(key, position, rotation, animated)), id_), acked);

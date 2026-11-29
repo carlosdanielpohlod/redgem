@@ -8,7 +8,8 @@
 #
 #   def fixed_update(dt)                     # on the host, for each player
 #     seq, command = Network.take_input(owner)
-#     apply(command || @last_command, dt)    # (none came this step: go on as before)
+#     @last_command = command if command     # (none came this step: go on as before)
+#     apply(@last_command, dt) if @last_command
 #   end
 #
 #   Network.input_acked     # on the player's machine: the last of its commands the host applied

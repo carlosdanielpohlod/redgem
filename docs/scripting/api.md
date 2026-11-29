@@ -1023,7 +1023,7 @@ Games played together: on a local network, through a relay or on a dedicated ser
 - `Network.changing_level? -> bool`: the machines are between two levels: loading, or waiting for each other *Experimental.*
 - `Network.level_timeout -> Float`: seconds the host, once it has a new level, waits for the others to have it (30); later ones are let go *Experimental.*
 - `Network.level_timeout = Numeric seconds`: sets it *Experimental.*
-- `Network.spawn(String template, owner: Integer = Network.id, position: Vector3 | nil = nil, rotation: Vector3 | nil = nil) -> GameObject | nil`: spawns a copy on every machine
+- `Network.spawn(String template, owner: Integer = Network.id, position: Vector3 | nil = nil, rotation: Vector3 | nil = nil, authority: Symbol = :owner) -> GameObject | nil`: spawns a copy on every machine (authority: :host: the host moves it from its owner's input commands, and has its physics)
 - `Network.allow_spawn(*String templates) -> void`: lets guests spawn those templates
 
 ## Network::Decision

@@ -18,7 +18,8 @@ constexpr int kPoints = 12;
 constexpr std::size_t kTooLongName = kMaxNameBytes + 1;
 constexpr std::int64_t kFarTooLargeId = 5'000'000'000;  // more than 32 bits hold
 constexpr double kNotWhole = 2.5;
-constexpr long kAcked = 42;  // an input command's number
+constexpr std::int64_t kAcked = 42;                             // an input command's number
+constexpr std::uint64_t kPastSigned = 18446744073709551615ULL;  // more than a signed 64 bits hold
 
 // Arrays in arrays, `depth` of them.
 json nested(int depth) {
@@ -157,7 +158,7 @@ TEST_CASE("a pose may carry the number of the input command it comes from, and i
   CHECK(wire::well_formed(pose));
   CHECK(wire::acked_input_in(pose) == kAcked);
   CHECK(wire::passed_on(pose, kHostId)[wire::kAckedInput] == kAcked);
-  for (const json& wrong : {json(0), json(-1), json(kNotWhole), json("42")}) {
+  for (const json& wrong : {json(0), json(-1), json(kNotWhole), json("42"), json(kPastSigned)}) {
     pose[wire::kAckedInput] = wrong;
     CHECK_FALSE(wire::well_formed(pose));
     CHECK_FALSE(wire::passed_on(pose, kHostId).contains(wire::kAckedInput));
