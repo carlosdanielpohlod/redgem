@@ -1,7 +1,6 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
-#include <chrono>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -246,19 +245,20 @@ TEST_CASE("a world holds as many bodies as the game asks for, and no more") {
   fill_past_the_limit(*world_of(kManyBodies), kManyBodies);
 }
 
-TEST_CASE("a world of many thousand objects is taken apart in a moment, not in time for every pair of them") {
+TEST_CASE("a world of many thousand objects is taken apart without looking at every pair of them") {
   // (A script that spawns until its budget stops it leaves tens of thousands: forgetting each one
   // used to look at every other, and closing the game took minutes.)
-  constexpr std::uint32_t kManyObjects = 100000;  // (taking them apart pair by pair: about a minute)
+  constexpr std::uint32_t kManyObjects = 20000;
   constexpr ObjectId kFirstObject = 100;
-  constexpr auto kInAMoment = std::chrono::seconds(5);
+  constexpr std::uint64_t kTriggers = 1;  // what forgetting an object looks at: the triggers alone
   auto world = world_with_ground();
   const redgem::test::LogCapture quiet;  // (past the bodies it holds, the world says so)
   REQUIRE_FALSE(world->add_object(body(kZone, {{"trigger", true}}, kAboveGround, kZoneHalfExtents)));
   for (std::uint32_t i = 0; i < kManyObjects; ++i) {
     REQUIRE_FALSE(world->add_object(body(kFirstObject + i, {{"collider", std::string("box")}}, {}, kCrateHalfExtents)));
   }
-  const auto start = std::chrono::steady_clock::now();
+  const std::uint64_t before = physics_forget_looks();
   world.reset();
-  CHECK(std::chrono::steady_clock::now() - start < kInAMoment);
+  // At most the one trigger for each object (and the ground), never every other object.
+  CHECK(physics_forget_looks() - before <= (kManyObjects + 1) * kTriggers);
 }

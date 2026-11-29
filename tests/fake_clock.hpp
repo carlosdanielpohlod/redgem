@@ -64,4 +64,28 @@ class FakeClock final : public Clock {
   int sleeps_ = 0;
 };
 
+// A clock that stands still until a test moves it on (advance), however long what keeps to it
+// sleeps: each of its sleeps takes real time (what polls on it does not spin) and moves it not at
+// all. For a limit a test lets pass only once what it waits for is ready.
+class StillClock final : public Clock {
+ public:
+  double now() const override {
+    const std::lock_guard<std::mutex> hold(lock_);
+    return now_;
+  }
+
+  void sleep(double seconds) override {
+    if (seconds > 0.0) std::this_thread::sleep_for(std::chrono::duration<double>(seconds));
+  }
+
+  void advance(double seconds) {
+    const std::lock_guard<std::mutex> hold(lock_);
+    now_ += seconds;
+  }
+
+ private:
+  mutable std::mutex lock_;  // guards now_
+  double now_ = kFakeClockStart;
+};
+
 }  // namespace redgem::test

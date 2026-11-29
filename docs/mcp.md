@@ -35,7 +35,7 @@ Legacy clients send `initialize`, then `notifications/initialized`, before using
 | `game_run` | Plays headlessly with `frames` (default 60, maximum 600), `seed`, `input`, `assert`, `until`, `print`, `every`, `scene`. `input` replays keys, the mouse, gamepads and touch (see [Repeating a headless session](assistants.md#repeating-a-headless-session)). `profile: true` adds where the frames' time went and the script methods that took it, as `redgem run --profile` does. |
 | `game_check` | Checks scripts, scenes and assets. `run_tests: true` then runs the game's own tests (`tests/*_test.rb`) once the check finds no error, as `redgem check --run-tests` does, with a `FAIL` line per failing file. |
 | `game_shot` | Returns a PNG picture of the saved game at `at` seconds (default 1), `width` pixels wide (default 512, 16:9), optionally through another `camera`, or from any point: `from` and `look_at` (`[x, y, z]` in meters, both) place a still camera of its own there. |
-| `game_query` | Asks the playing game: `inspect` an `object`, `raycast` `from` one point `to` another, or `overlap` a sphere `at` a point with a `radius`. |
+| `game_query` | Asks the playing game: `inspect` an `object`, `raycast` `from` one point `to` another, `overlap` a sphere `at` a point with a `radius`, the walkable `path` `from` one point `to` another, its `navigation` grid, an `object`'s `animation`, or its `physics` world. |
 | `project` | Reads and changes the game beyond its scenes, as files (see [The project](#the-project)): `action` `settings`, `set_settings`, `texts`, `set_texts`, `story`, `set_story`, `scenes`, `new_scene` or `new_game`. |
 | `build` | Makes a standalone game from the saved files, on a thread of its own (see [Building the game](#building-the-game)): `action` `start` or `status`. |
 | `terrain` | A terrain's ground layers and the rules that paint them, as files (see [Terrain layers](#terrain-layers)): `action` `layers`, `set_layers` or `paint`. |
@@ -71,6 +71,21 @@ after 60 frames: #5 Player pos=0,0.8,0 body=character vel=0,-0.33,0 grounded
 after 60 frames: 2 hits, nearest first:
 #5 Player at 0,1.62,0 normal=0,1,0 dist=3.38
 #0 Ground at 0,0,0 normal=0,1,0 dist=5
+```
+
+Four more actions ask how things move. `path` is the way `from` one point `to` another on the
+navigation grid, as `Navigation.path` finds it: its points (at most 32 listed) and its length, or,
+when there is none, the walkable point nearest each end. `navigation` is the grid: its columns,
+cell size, walkable cells and bake time, and the settings it was baked with. Both bake the grid
+first when no bake happened yet, as a script's first question does, and say so. `animation` lists
+the scene's clips with their lengths (at most 32), and with `object`, what that character plays:
+its clip, the time in it, its graph's state and whether root motion is on. `physics` counts the
+bodies by type and those asleep, and the joints of the scene's objects: how many broke, and how
+many scripts removed.
+
+```json
+{"action": "path", "from": "0,1,0", "to": "6,1,-4"}
+{"action": "animation", "object": "Hero"}
 ```
 
 `game_shot` draws in a separate `redgem shot` process with a hidden window. A graphics driver

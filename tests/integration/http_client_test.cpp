@@ -1,8 +1,11 @@
 #include <doctest/doctest.h>
 
 #include <chrono>
+#include <condition_variable>
 #include <functional>
+#include <future>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <sstream>
 #include <thread>
@@ -398,39 +401,85 @@ TEST_CASE("a compressed answer that would outgrow the limit, or is corrupt, is r
   CHECK(broken.body.empty());
 }
 
+namespace {
+
+// Past what a client that goes waits for its requests' threads, on its clock.
+constexpr double kPastShutdownWait = 2.0 * std::chrono::duration<double>(net::kHttpShutdownWait).count();
+
+// Ends `client`, whose clock is `clock`: a still one, on which the client waits for every request's
+// thread as it goes. Were one never to end, the clock passes the shutdown wait after
+// test::kTestServerPatience, and the client leaves it behind and says so: a failure, never a hang.
+void end_client(std::unique_ptr<net::HttpClient>& client, test::StillClock& clock) {
+  std::mutex lock;
+  std::condition_variable ended;
+  bool gone = false;  // (under lock)
+  std::thread guard([&] {
+    std::unique_lock<std::mutex> hold(lock);
+    const auto patience = std::chrono::duration<float>(test::kTestServerPatience);
+    if (!ended.wait_for(hold, patience, [&] { return gone; })) clock.advance(kPastShutdownWait);
+  });
+  client.reset();
+  {
+    const std::lock_guard<std::mutex> hold(lock);
+    gone = true;
+  }
+  ended.notify_all();
+  guard.join();
+}
+
+}  // namespace
+
 TEST_CASE("a game that ends while a request waits on a slow server ends at once, and its thread is joined") {
   // (Its timeout is far off: only giving the request up ends it.)
   HttpTestServer server(HttpTestServer::Kind::Plain, "");
   server.keep_quiet();
-  const auto clock = std::make_shared<test::FakeClock>();  // (which never moves: no timeout comes)
+  // (A still clock: no timeout comes, and the client waits for the request's thread as it goes.)
+  const auto clock = std::make_shared<test::StillClock>();
   auto client = std::make_unique<net::HttpClient>(nullptr, clock);
   net::HttpRequest slow = request("GET", server.url("/slow"));
   slow.timeout_seconds = net::kLongestHttpTimeoutSeconds;
   start(*client, slow);
   REQUIRE(server.wait_for_requests(1));
   test::LogCapture log;
-  client.reset();
-  // Its thread was joined: had it not ended by kHttpShutdownWait, the log would say it was left behind.
+  end_client(client, *clock);
+  // Its thread was joined: had giving the request up not ended it, the log would say it was left
+  // behind.
   CHECK_FALSE(log.contains("left behind"));
   CHECK(server.wait_for_hang_up());
 }
 
-TEST_CASE("requests answered just as their game ends, collected or not, end with it safely") {
-  // (Each game ends a little later than the one before: some answers came, some are on their way.)
-  constexpr int kGames = 20;
-  constexpr std::chrono::microseconds kLaterEachGame{250};
-  // Far less than kHttpShutdownWait: a game whose requests are answered or on the network ends at once.
-  constexpr std::chrono::milliseconds kAtOnce{500};
+namespace {
+
+// Where a game is when it ends: before its request reached the server, once the server read it
+// (the answer is on its way), once its answer came but was not collected, once it was collected.
+enum class EndsWhen { AtOnce, Read, Answered, Collected };
+constexpr int kEndings = 4;
+constexpr float kAnswerPatience = 10.0f;  // a bound, never a measure
+
+bool answer_came(EndsWhen when) { return when == EndsWhen::Answered || when == EndsWhen::Collected; }
+
+// (A server of its own: a request given up at once may still reach the one it was sent to.)
+void end_game_when(EndsWhen when) {
   HttpTestServer server(HttpTestServer::Kind::Plain, http_answer("200 OK", "{}"));
+  const auto clock = std::make_shared<test::StillClock>();  // (see end_client)
+  test::LogCapture log;
+  auto client = std::make_unique<net::HttpClient>(nullptr, clock);
+  start(*client, request("GET", server.url("/")));
+  if (when != EndsWhen::AtOnce) REQUIRE(server.wait_for_requests(1));
+  if (answer_came(when)) REQUIRE(client->wait(kAnswerPatience));
+  if (when == EndsWhen::Collected) CHECK(client->poll().size() == 1);
+  end_client(client, *clock);
+  // Every thread joined: one still busy when its game ended would have been left behind.
+  CHECK_FALSE(log.contains("left behind"));
+}
+
+}  // namespace
+
+TEST_CASE("requests answered just as their game ends, collected or not, end with it safely") {
+  constexpr int kGames = 20;
   for (int game = 0; game < kGames; ++game) {
-    const auto ending = std::chrono::steady_clock::now();
-    {
-      net::HttpClient client;
-      start(client, request("GET", server.url("/")));
-      std::this_thread::sleep_for(kLaterEachGame * game);
-      if (game % 2 == 0) client.poll();  // an answer collected and its thread joined, or not yet
-    }
-    CHECK(std::chrono::steady_clock::now() - ending < kAtOnce + kLaterEachGame * game);
+    CAPTURE(game);
+    end_game_when(static_cast<EndsWhen>(game % kEndings));
   }
 }
 
@@ -453,18 +502,21 @@ net::Socket connected_to(const net::Socket& listener) {
 
 TEST_CASE("giving a request up hangs up the connection it waits on, so the wait ends at once") {
   constexpr float kLongWaitSeconds = 10.0f;  // (far past the hang-up)
-  constexpr std::chrono::milliseconds kWhileItWaits{100};
   std::string error;
   const net::Socket listener = net::Socket::listen_local(0, error);
   REQUIRE_MESSAGE(listener.valid(), error);
   net::Socket socket = connected_to(listener);
   net::HttpCancel cancel;
   bool woken = false;
+  std::promise<void> holding;
   std::thread waiting([&] {
     const net::HeldConnection held(cancel, socket);
+    holding.set_value();
     woken = net::Socket::wait({{&socket, false}}, kLongWaitSeconds);
   });
-  std::this_thread::sleep_for(kWhileItWaits);  // (most likely while it waits; before, it is the case below)
+  // Given up once it is held: while it waits, or just before (the connection is hung up either
+  // way, so the wait ends at once). Nothing here is timed.
+  holding.get_future().wait();
   cancel.cancel();
   waiting.join();
   CHECK(woken);  // the hang-up ended the wait, not its ten seconds
