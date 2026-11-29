@@ -74,6 +74,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- **Which prefab pieces take decals, said plainly.** The docs said prefabs take no decals. Only
+  templates (`prefab = true` objects, never drawn) take none: pieces placed from prefab files and
+  copies made by `Scene.spawn` or `Scene.spawn_prefab` take bullet holes like any object, and carry
+  them as they move. Tests now hold this. A shot marks what its raycast hits, so a piece needs a
+  collider to be marked; scattered copies take none.
 - **A level's navigation grid bakes over its loading frames.** `Game.load_scene_async` used to
   bake a game's navigation grid in the frame the new scene took over, a long hitch on a big level.
   It now bakes it a share at a time, within the loading frames' budget, after the bodies and
