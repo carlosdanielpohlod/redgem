@@ -11,6 +11,7 @@
 #include "app/crash_report.hpp"
 #include "app/game_data_location.hpp"
 #include "app/game_texts.hpp"
+#include "core/core_texts.hpp"
 #include "app/user_settings.hpp"
 #include "app/window_presenter.hpp"
 #include "core/config.hpp"
@@ -57,6 +58,7 @@ int play_game_beside(const std::filesystem::path& program) {
 
 int main(int, char**) {
   try {
+    redgem::add_core_texts();  // (why a game turned this machine away)
     redgem::add_game_texts();
     return play_game_beside(redgem::platform::executable_path());
   } catch (const std::bad_alloc&) {

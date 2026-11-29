@@ -302,6 +302,7 @@ redgem_add_library(redgem_net
   net/rooms/relay_server_approval.cpp
   net/rooms/relay_program.cpp
   net/rooms/relay_texts.cpp
+  net/turn_away.cpp
   net/stun/stun_message.cpp
   net/stun/stun_probe.cpp
   net/stun/stun_responder.cpp
@@ -958,6 +959,10 @@ if(NOT ANDROID)
     project/mcp_import_settings_tool.cpp
     project/mcp_terrain_tool.cpp
     project/mcp_environment_tool.cpp
+    project/mcp_net_tool.cpp
+  project/mcp_material_tool.cpp
+  project/material_fields.cpp
+    project/net_run.cpp
     project/scene_command.cpp
     project/scene_prefab_words.cpp
     project/script_messages.cpp
@@ -968,6 +973,7 @@ if(NOT ANDROID)
     project/run_profile.cpp
     project/run_session.cpp
     project/runtime_query.cpp
+  project/runtime_motion_query.cpp
     project/mcp_game_tools.cpp
     project/mcp_vcs_tools.cpp
     project/shot_command.cpp
@@ -993,7 +999,7 @@ if(NOT ANDROID)
   target_include_directories(redgem_project PRIVATE ${REDGEM_PROJECT_GENERATED_DIR})
   # What `redgem --version` says: the version in project() at the top of the build.
   target_compile_definitions(redgem_project PRIVATE REDGEM_VERSION="${redgem_VERSION}")
-  target_link_libraries(redgem_project PUBLIC redgem_editor)
+  target_link_libraries(redgem_project PUBLIC redgem_editor redgem_game_server)
   # (Public: what includes project/ruby_eval.hpp sees the same choice as what was built.)
   if(REDGEM_RUBY_EVAL)
     target_sources(redgem_project PRIVATE project/ruby_eval.cpp)

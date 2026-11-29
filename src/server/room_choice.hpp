@@ -12,6 +12,9 @@ struct RoomSeats {
   int players = 0;
 };
 
+// A server of one room: that room is the game, as a game a player hosts is.
+inline constexpr int kOneRoom = 1;
+
 // How big a server is: the players one room holds, and the rooms it may have at once.
 struct RoomLimits {
   int max_players = 0;

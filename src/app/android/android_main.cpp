@@ -27,6 +27,7 @@
 #include "app/window_presenter.hpp"
 #include "app/bundled_game.hpp"
 #include "app/game_texts.hpp"
+#include "core/core_texts.hpp"
 #include "core/game_archive.hpp"
 #include "core/exit_codes.hpp"
 #include "core/log.hpp"
@@ -202,6 +203,7 @@ int play_unpacked_game(android_app* app, const std::filesystem::path& game) {
 // game's folder of the app's storage (crashes/, beside its save) and in the system's log, and the
 // next run says in the log that the one before crashed (see app/crash_report.hpp).
 int play_reporting_crashes(android_app* app, const std::filesystem::path& game) {
+  add_core_texts();  // (why a game turned this machine away)
   add_game_texts();
   translations::use_language(phone_language(app));
   crash::install_crash_handling({game, players_data_folder(game), false});

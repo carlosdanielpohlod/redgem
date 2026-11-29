@@ -1507,9 +1507,13 @@ kept, and `Decals.clear` removes them all; a scene loaded anew starts without an
 
 Marks are looks only, and local: they are not sent to the other machines of a multiplayer game
 (each machine places its own where it sees a shot land), and a machine that draws nothing, a
-dedicated server, keeps none. Skinned characters, meshes with shape keys, prefabs, the view model,
-water, and see-through or cut-out materials (glass, leaves, a fence) take none. A two-sided
-surface (a flag, a sign) takes marks on both its sides.
+dedicated server, keeps none. Skinned characters, meshes with shape keys, templates (`prefab = true`
+objects, never drawn), the view model, water, and see-through or cut-out materials (glass, leaves, a
+fence) take none. A two-sided surface (a flag, a sign) takes marks on both its sides. Pieces placed
+from prefab files, and copies made by `Scene.spawn` or `Scene.spawn_prefab`, take marks like any
+object, and carry them as they move. A shot marks what its raycast hits, and a raycast hits only what
+collides: a rock without a collider is shot through, and the mark lands behind it. Give the pieces
+shots should mark a collider (`collider: mesh`, or a box).
 
 ## Light that flickers and fades
 

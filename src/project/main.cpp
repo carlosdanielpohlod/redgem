@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "app/game_texts.hpp"
+#include "core/core_texts.hpp"
 #include "app/user_settings.hpp"
 #include "app/window_presenter.hpp"
 #include "core/exit_codes.hpp"
@@ -137,6 +138,7 @@ int reporting_errors(Run run) {
 // The texts redgem shows, its own and those of the games it plays, in its user's language.
 void set_up_texts() {
   using namespace redgem;
+  add_core_texts();  // (why a game turned this machine away)
   add_game_texts();
   add_editor_texts();
   add_project_texts();
