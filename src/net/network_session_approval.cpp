@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "net/network_session.hpp"
+#include "net/turn_away.hpp"
 
 namespace redgem::net {
 
@@ -19,10 +20,7 @@ void NetworkSession::consider(Link& link, const nlohmann::json& auth, std::vecto
 
 void NetworkSession::ask(Link& link, const nlohmann::json& auth, std::vector<NetworkEvent>& events) {
   link.asking_as = free_peer_id(ids_taken(), room_size_);
-  if (!link.asking()) {
-    link.connection.close();  // no place left
-    return;
-  }
+  if (!link.asking()) return refuse(link, game_full_reason(room_size_));
   link.ticket = ++last_ticket_;
   link.connection.send(considering());
   events.push_back(

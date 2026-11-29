@@ -302,6 +302,7 @@ redgem_add_library(redgem_net
   net/rooms/relay_server_approval.cpp
   net/rooms/relay_program.cpp
   net/rooms/relay_texts.cpp
+  net/turn_away.cpp
   net/stun/stun_message.cpp
   net/stun/stun_probe.cpp
   net/stun/stun_responder.cpp
