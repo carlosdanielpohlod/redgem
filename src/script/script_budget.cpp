@@ -24,6 +24,7 @@ constexpr std::size_t kUsualDepth = 16;  // calls in calls, room made for them a
 constexpr double kMillisecondsPerSecond = 1000.0;
 
 std::atomic<std::uint64_t> watchdog_wakes{0};
+std::atomic<std::uint64_t> watchdog_rests{0};  // times it slept with no time set to wake
 
 // The one thread that looks at every limited interpreter of the program. It sleeps until the
 // earliest deadline of the calls running, and with none running, until one begins: a deadline
@@ -117,6 +118,7 @@ class Watchdog {
     if (earliest_look() < next) return;
     const auto woken_early = [this, next] { return planned_.load(std::memory_order_seq_cst) < next; };
     if (next == ScriptBudget::kNever) {
+      watchdog_rests.fetch_add(1, std::memory_order_seq_cst);
       wake_.wait(hold, woken_early);
     } else {
       wake_.wait_for(hold, milliseconds(next - coarse_milliseconds()), woken_early);
@@ -288,5 +290,7 @@ void budget_hook(mrb_state* mrb, const mrb_irep*, const mrb_code* pc, mrb_value*
 }
 
 std::uint64_t script_watchdog_wakes() { return watchdog_wakes.load(std::memory_order_relaxed); }
+
+std::uint64_t script_watchdog_rests() { return watchdog_rests.load(std::memory_order_seq_cst); }
 
 }  // namespace redgem

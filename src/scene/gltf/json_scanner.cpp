@@ -13,8 +13,6 @@ constexpr std::string_view kFalseLiteral = "false";
 constexpr std::string_view kNullLiteral = "null";
 // What a JSON number is written with. (No letters but e: "inf", "nan" and hexadecimal are not numbers here.)
 constexpr std::string_view kNumberCharacters = "+-0123456789.eE";
-// The longest number read, in characters: more digits than a double can tell apart, with room to spare.
-constexpr std::size_t kMaxNumberLength = 64;
 
 }  // namespace
 
@@ -71,14 +69,14 @@ bool JsonScanner::read_bool() {
 std::string_view JsonScanner::number_text() const {
   const std::size_t end = text_.find_first_not_of(kNumberCharacters, pos_);
   const std::string_view written = text_.substr(pos_, end == std::string_view::npos ? end : end - pos_);
-  const bool readable = !written.empty() && written.size() <= kMaxNumberLength;
+  const bool readable = !written.empty() && written.size() <= kMaxJsonNumberLength;
   if (!readable) fail("invalid number");
   return written;
 }
 
 double JsonScanner::read_number() {
   const std::string_view written = number_text();
-  std::array<char, kMaxNumberLength + 1> digits{};  // zeros: the copy ends where the number does
+  std::array<char, kMaxJsonNumberLength + 1> digits{};  // zeros: the copy ends where the number does
   written.copy(digits.data(), written.size());
   char* end = nullptr;
   const double value = std::strtod(digits.data(), &end);

@@ -7,6 +7,8 @@
 #include <Jolt/Physics/Collision/CollideShape.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 
+#include <atomic>
+#include <cstdint>
 #include <iterator>
 #include <utility>
 
@@ -14,6 +16,8 @@
 
 namespace redgem::jolt {
 namespace {
+
+std::atomic<std::uint64_t> forget_looks{0};
 
 ObjectId object_of(const JPH::Body& body) { return static_cast<ObjectId>(body.GetUserData()); }
 
@@ -112,6 +116,7 @@ void World::forget(ObjectId object) {
   // (The triggers alone, not every object: destroying each of many thousands, or the whole world
   // at once, would otherwise take time for every other one.)
   triggers_.erase(object);
+  forget_looks.fetch_add(triggers_.size(), std::memory_order_relaxed);
   for (const ObjectId trigger : triggers_) find(trigger)->overlaps.erase(object);
   for (auto it = character_owners_.begin(); it != character_owners_.end();) {
     it = it->second == object ? character_owners_.erase(it) : std::next(it);
@@ -140,3 +145,9 @@ void World::OnContactPersisted(const JPH::CharacterVirtual* character, const JPH
 }
 
 }  // namespace redgem::jolt
+
+namespace redgem {
+
+std::uint64_t physics_forget_looks() { return jolt::forget_looks.load(std::memory_order_relaxed); }
+
+}  // namespace redgem
