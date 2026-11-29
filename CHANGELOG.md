@@ -15,6 +15,14 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+### Added
+
+- **What a frame costs, pass by pass.** `redgem shot` adds a line with the graphics card's time per
+  frame and per pass (shadows, reflection, surfaces, motion, see-through, particles, temporal
+  smoothing, ambient occlusion, post), the program's time sending them, and the mesh draws: the
+  mean of up to 60 frames before the picture. The statistics overlay shows the same for the last
+  frame, in place of its three coarse passes.
+
 ## [0.8.0] - 2026-11-29
 
 ### Migrating
@@ -30,12 +38,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   0). Scripts that run it see a failure there.
 
 ### Added
-
-- **What a frame costs, pass by pass.** `redgem shot` adds a line with the graphics card's time per
-  frame and per pass (shadows, reflection, surfaces, motion, see-through, particles, temporal
-  smoothing, ambient occlusion, post), the program's time sending them, and the mesh draws: the
-  mean of up to 60 frames before the picture. The statistics overlay shows the same for the last
-  frame, in place of its three coarse passes.
 
 - **A full game says why.** A guest turned away from a game with no place left now hears why,
   through `Network.on_fail`: "the game is full: no place is left of the 16 it has", in the
