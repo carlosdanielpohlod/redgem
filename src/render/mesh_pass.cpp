@@ -4,6 +4,7 @@
 
 #include <algorithm>
 
+#include "render/gpu_timers.hpp"
 #include "render/render_math.hpp"
 #include "render/shader_programs.hpp"
 #include "scene/scene_config.hpp"
@@ -40,6 +41,15 @@ void make_room(SlotBuffer& buffer, std::size_t slots) {
   release_slots(buffer);
   buffer.capacity = std::max(slots, buffer.capacity * kGrowth);
   buffer.id = rlLoadVertexBuffer(nullptr, static_cast<int>(buffer.capacity * sizeof(float)), true);
+}
+
+void draw_copies(const Mesh& mesh, int copies) {
+  count_draw_call();
+  if (mesh.indices != nullptr) {
+    rlDrawVertexArrayElementsInstanced(0, mesh.triangleCount * config::kVerticesPerTriangle, nullptr, copies);
+  } else {
+    rlDrawVertexArrayInstanced(0, mesh.vertexCount, copies);
+  }
 }
 
 }  // namespace
@@ -90,11 +100,7 @@ void draw_instances(const MeshPass& pass, const Mesh& mesh, const InstanceRun& r
   rlSetVertexAttribute(location, 1, RL_FLOAT, false, 0, static_cast<int>(run.first * sizeof(float)));
   rlSetVertexAttributeDivisor(location, kOnePerCopy);
   rlEnableVertexAttribute(location);
-  if (mesh.indices != nullptr) {
-    rlDrawVertexArrayElementsInstanced(0, mesh.triangleCount * config::kVerticesPerTriangle, nullptr, copies);
-  } else {
-    rlDrawVertexArrayInstanced(0, mesh.vertexCount, copies);
-  }
+  draw_copies(mesh, copies);
   // Whatever else draws the mesh's vertex array (raylib's own calls) finds no copies in it.
   rlDisableVertexAttribute(location);
 }

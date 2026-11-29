@@ -556,6 +556,7 @@ redgem_add_library(redgem_runtime
   render/temporal.cpp
   render/gl_extras.cpp
   render/card_memory.cpp
+  render/frame_costs.cpp
   render/gpu_timers.cpp
   render/frame_pacer.cpp
   render/picture_check.cpp

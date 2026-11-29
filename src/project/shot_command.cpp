@@ -25,6 +25,7 @@
 #include "project/script_messages.hpp"
 #include "project/tool_play.hpp"
 #include "render/card_memory.hpp"
+#include "render/frame_costs.hpp"
 #include "render/frame_pacer.hpp"
 #include "render/texture_loading.hpp"
 #include "render/picture_check.hpp"
@@ -58,6 +59,10 @@ constexpr int kSecondsDecimals = 2;
 constexpr std::size_t kGameWord = 0;
 constexpr std::size_t kPictureWord = 1;
 constexpr std::size_t kWords = 2;
+// What a frame cost is told as the mean of the frames just before the picture, this many.
+constexpr long long kCostedFrames = 60;
+constexpr int kCostDecimals = 1;
+constexpr const char* kPassSeparator = ", ";
 
 // The window a shot is drawn with: hidden, nobody needs to see it.
 WindowSettings hidden_window(FrameSize size) {
@@ -88,7 +93,9 @@ class ShotPresenter final : public Presenter {
         picture_(LoadRenderTexture(size.width, size.height)),
         frame_(frame),
         file_(std::move(file)),
-        step_seconds_(step_seconds) {}
+        step_seconds_(step_seconds) {
+    renderer_.set_gpu_timing(true);
+  }
   ~ShotPresenter() override { UnloadRenderTexture(picture_); }
   ShotPresenter(const ShotPresenter&) = delete;
   ShotPresenter& operator=(const ShotPresenter&) = delete;
@@ -102,6 +109,7 @@ class ShotPresenter final : public Presenter {
   // Every frame is drawn, so that what builds up over frames (smoothed edges, trails) is there.
   // No swap holds the frames back: the pacer keeps them from piling up ahead of the card.
   void present(const FrameView& view) override {
+    if (steps_ == first_costed_frame()) costs_before_ = renderer_.gpu_timings().totals;
     renderer_.set_clock(static_cast<double>(steps_) * step_seconds_);
     painter_.paint(view, &picture_);
     rlDrawRenderBatchActive();
@@ -118,14 +126,18 @@ class ShotPresenter final : public Presenter {
   bool out_of_memory() const { return out_of_memory_; }
   std::size_t unfinished_pixels() const { return unfinished_pixels_; }
   const CardMemory& memory() const { return memory_; }
+  // The mean frame of the ones before the picture (the card's answers lag a few frames behind).
+  const FrameCost& cost() const { return cost_; }
 
  private:
+  long long first_costed_frame() const { return frame_ > kCostedFrames ? frame_ - kCostedFrames : 0; }
   void take() {
     Image image = LoadImageFromTexture(picture_.texture);
     ImageFlipVertical(&image);  // (a framebuffer's rows start at the bottom)
     unfinished_pixels_ = too_many_see_through(image);
     out_of_memory_ = card_out_of_memory();
     memory_ = query_card_memory();
+    cost_ = mean_frame(costs_before_, renderer_.gpu_timings().totals);
     saved_ = ExportImage(image, file_.string().c_str());
     UnloadImage(image);
     taken_ = true;
@@ -145,6 +157,8 @@ class ShotPresenter final : public Presenter {
   bool out_of_memory_ = false;
   std::size_t unfinished_pixels_ = 0;
   CardMemory memory_;
+  FrameCostTotals costs_before_;
+  FrameCost cost_;
 };
 
 struct ShotRequest {
@@ -158,7 +172,26 @@ ToolResult usage_failure(const std::string& problem) {
   return failed(problem + "\n\n" + tr("project.shot.usage"), kExitUsage);
 }
 
-std::string said(const ShotRequest& request, const MessageCollector& messages, const CardMemory& memory) {
+// "shadows 22.6, surfaces 54.1, ...": the passes that took any time.
+std::string passes_said(const PassMilliseconds& passes) {
+  std::string text;
+  for (std::size_t pass = 0; pass < kGpuPassCount; ++pass) {
+    if (passes[pass] <= 0.0) continue;
+    if (!text.empty()) text += kPassSeparator;
+    text += std::string(gpu_pass_name(static_cast<GpuPass>(pass))) + " " + number_text(passes[pass], kCostDecimals);
+  }
+  return text;
+}
+
+std::string cost_said(const FrameCost& cost) {
+  if (!cost.measured) return tr("project.shot.frame_cost_unknown");
+  return tr("project.shot.frame_cost", {{"gpu", number_text(sum_of(cost.gpu_ms), kCostDecimals)},
+                                        {"passes", passes_said(cost.gpu_ms)},
+                                        {"cpu", number_text(sum_of(cost.cpu_ms), kCostDecimals)},
+                                        {"draws", number_text(cost.draw_calls, 0)}});
+}
+
+std::string said(const ShotRequest& request, const MessageCollector& messages, const ShotPresenter& shot) {
   const double seconds = static_cast<double>(request.frame) / steps_per_second(request.play.game_dir);
   return messages.lines() +
          tr("project.shot.saved", {{"file", request.file.string()},
@@ -166,7 +199,7 @@ std::string said(const ShotRequest& request, const MessageCollector& messages, c
                                    {"height", std::to_string(request.size.height)},
                                    {"scene", request.play.scene},
                                    {"seconds", number_text(seconds, kSecondsDecimals)}}) +
-         "\n" + card_memory_said(memory) + "\n";
+         "\n" + card_memory_said(shot.memory()) + "\n" + cost_said(shot.cost()) + "\n";
 }
 
 // What is wrong with a picture that was taken and saved: the card ran out of memory, or did not
@@ -197,7 +230,7 @@ ToolResult outcome(const ShotRequest& request, const ShotPresenter& shot, const 
   if (!shot.taken()) return failed(messages.lines() + tr("project.shot.ended_early"));
   if (!shot.saved()) return failed(tr("project.shot.cannot_write", {{"file", request.file.string()}}));
   if (const auto problem = picture_problem(request, shot)) return failed(messages.lines() + *problem);
-  return ToolResult{kExitSuccess, said(request, messages, shot.memory()), {}};
+  return ToolResult{kExitSuccess, said(request, messages, shot), {}};
 }
 
 ToolResult shoot(const ShotRequest& request) {

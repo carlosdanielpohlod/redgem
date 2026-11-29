@@ -17,6 +17,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **What a frame costs, pass by pass.** `redgem shot` adds a line with the graphics card's time per
+  frame and per pass (shadows, reflection, surfaces, motion, see-through, particles, temporal
+  smoothing, ambient occlusion, post), the program's time sending them, and the mesh draws: the
+  mean of up to 60 frames before the picture. The statistics overlay shows the same for the last
+  frame, in place of its three coarse passes.
+
 - **Agents test multiplayer.** MCP's new `game_net` tool plays the saved game as a host and up to
   seven guests at once, over this computer's own network, with lag on each guest's link. A
   dedicated server can host in place of a player. It says which machines are in the game, what

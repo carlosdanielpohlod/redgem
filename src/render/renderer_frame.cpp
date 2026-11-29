@@ -83,7 +83,9 @@ void Renderer::Impl::prepare_frame(const Scene& scene, const Camera3D& camera, c
   prepare_scene_data(scene, env, to_vec3(camera.position));
   view_aspect = aspect;
   view_model_fov = view_model_fov_of(scene);
+  gpu_timers.begin(GpuPass::Shadows);
   draw_shadow_map(camera, env, particles);
+  gpu_timers.begin(GpuPass::Reflection);
   capture_reflection_face(camera);
   send(shader, shader.locs[SHADER_LOC_VECTOR_VIEW], camera.position);
 }
@@ -105,17 +107,16 @@ void Renderer::Impl::use_environment(const Environment& env, const Camera3D& cam
   begin_temporal(env, camera);
 }
 
-// (A renderer that draws more than one view a frame times the last one drawn.)
+// (A renderer that draws more than one view a frame times each as a frame of its own.)
 void Renderer::Impl::draw_timed_passes(const Scene& scene, const Camera3D& camera, const Environment& env, float aspect,
                                        const ParticleSystem* particles, const RenderTexture2D* output) {
   gpu_timers.start_frame();
   gpu_timers.begin(GpuPass::Prepare);
   prepare_frame(scene, camera, env, aspect, particles);
-  gpu_timers.begin(GpuPass::Scene);
+  gpu_timers.begin(GpuPass::Surfaces);
   draw_lit_scene(camera, particles);
-  gpu_timers.begin(GpuPass::Post);
   post_process(env, output);
-  gpu_timers.end();
+  gpu_timers.finish_frame();
 }
 
 void Renderer::Impl::draw_lit_scene(const Camera3D& camera, const ParticleSystem* particles) {
@@ -140,10 +141,13 @@ void Renderer::Impl::draw_surfaces(Vec3 viewer, bool sampled) {
   const std::size_t first = draw_objects(false, viewer);
   covering = false;
   draw_decals();
+  gpu_timers.begin(GpuPass::Motion);
   if (temporal.on) draw_motion(first, viewer);
+  gpu_timers.begin(GpuPass::SeeThrough);
   if (lit_features.water) capture_water_background();
   draw_see_through(first, viewer);
   if (motion_needed() && !see_through.empty()) mark_see_through_cover(viewer);
+  gpu_timers.begin(GpuPass::Particles);  // (and what is drawn after them: see GpuPass)
 }
 
 void Renderer::Impl::draw_scene_particles(const ParticleSystem* particles, const Camera3D& camera) {
