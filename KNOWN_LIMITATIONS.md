@@ -871,6 +871,10 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   of their own.
 - Why a game turned a guest away is in the language of the machine that turned it away (the
   host, the relay or the dedicated server), not in the guest's.
+- MCP's `game_query` `path` finds the way the grid has: bodies that move are not in it, as for
+  `Navigation.path`. `animation` tells one character's clip at a time, not the layers mixed over
+  it, and `physics` counts the joints of the scene's objects and their spawned copies, not the ones
+  scripts made with `Joint`.
 - MCP's `material` does not set a normal map's strength, the occlusion's strength, the dithered
   see-through of hair cards, or water: they keep what the scene's file says. A picture it puts in a
   slot is any picture file inside the game, not only of `images/`, and goes into the scene's file.
