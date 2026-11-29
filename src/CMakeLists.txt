@@ -963,6 +963,8 @@ if(NOT ANDROID)
     project/mcp_terrain_tool.cpp
     project/mcp_environment_tool.cpp
     project/mcp_net_tool.cpp
+  project/mcp_material_tool.cpp
+  project/material_fields.cpp
     project/net_run.cpp
     project/scene_command.cpp
     project/scene_prefab_words.cpp
@@ -974,6 +976,7 @@ if(NOT ANDROID)
     project/run_profile.cpp
     project/run_session.cpp
     project/runtime_query.cpp
+  project/runtime_motion_query.cpp
     project/mcp_game_tools.cpp
     project/mcp_vcs_tools.cpp
     project/shot_command.cpp

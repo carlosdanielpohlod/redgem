@@ -150,17 +150,56 @@ TEST_CASE("a program that is not there fails at once, saying so") {
 }
 
 #ifndef _WIN32
+namespace {
+
+// A program whose child leaves its process group and holds its streams open until the file `go`
+// is there (half a minute at most), then says in the file `done` whether it was let go ("released")
+// or not ("held"). It says it is on its way in the file `ready`.
+constexpr const char* kStray = R"(import os, sys, time
+ready, go, done = sys.argv[1:4]
+if os.fork() == 0:
+    os.setpgid(0, 0)
+    open(ready, "w").close()
+    for _ in range(3000):
+        if os.path.exists(go):
+            break
+        time.sleep(0.01)
+    with open(done + ".part", "w") as out:
+        out.write("released" if os.path.exists(go) else "held")
+    os.rename(done + ".part", done)
+    os._exit(0)
+time.sleep(30)
+)";
+constexpr int kMostLooks = 3000;  // at a file another program makes: a bound, never a measure
+constexpr std::chrono::milliseconds kLookPause{10};
+
+// Whether `file` comes to be there (made by another program).
+bool appears(const fs::path& file) {
+  for (int look = 0; look < kMostLooks; ++look) {
+    if (fs::exists(file)) return true;
+    std::this_thread::sleep_for(kLookPause);
+  }
+  return false;
+}
+
+}  // namespace
+
 TEST_CASE("ending a session does not wait for what the agent started and let go of") {
   if (find_program("python3").empty()) return;  // (what makes the stray process here)
-  // A program whose child leaves its process group and holds its streams open for half a minute.
-  const std::string stray = "import os, time\nif os.fork() == 0:\n    os.setpgid(0, 0)\ntime.sleep(30)\n";
   const fs::path folder = game_folder();
-  const auto started = std::chrono::steady_clock::now();
+  const fs::path ready = folder / "stray-ready";
+  const fs::path go = folder / "stray-go";
+  const fs::path done = folder / "stray-done";
   {
-    AgentConnection connection({"python3", {"-c", stray}, {}}, setup_in(folder));
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));  // (time for the child to go its way)
+    AgentConnection connection({"python3", {"-c", kStray, ready.string(), go.string(), done.string()}, {}},
+                               setup_in(folder));
+    REQUIRE(appears(ready));  // (the child went its way)
   }
-  CHECK(std::chrono::steady_clock::now() - started < std::chrono::seconds(10));
+  // The session ended while the stray child still held its streams: had it waited for the child,
+  // the child would have ended held, before it was let go here.
+  std::ofstream(go).close();
+  REQUIRE(appears(done));
+  CHECK(file_text(done) == "released");
   fs::remove_all(folder);
 }
 #endif

@@ -45,7 +45,7 @@ constexpr int kNeverLoaded = 9;  // a number no node of the file had
 constexpr int kMovedTo = 5;      // where node 1 of the file is now
 constexpr int kActiveScene = 1;
 constexpr const char* kOtherExtension = "KHR_other";
-constexpr const char* kDoubleSided = "doubleSided";
+constexpr const char* kKeptNote = "note";  // a field of a material the editor knows nothing of
 constexpr const char* kSpeedProp = "speed";
 constexpr const char* kLabelProp = "label";
 constexpr const char* kLockedProp = "locked";
@@ -150,12 +150,32 @@ TEST_CASE("a material is saved over its original, which keeps what the editor do
   material.base_color = kOrange;
   material.metallic = kMetallic;
   material.roughness = kRoughness;
-  const json saved = material_json(material, {{kName, "Old"}, {kDoubleSided, true}});
+  const json saved = material_json(material, {{kName, "Old"}, {kKeptNote, true}});
   CHECK(saved[kName] == "Paint");
-  CHECK(saved[kDoubleSided] == true);
+  CHECK(saved[kKeptNote] == true);
   CHECK(saved[kPbr][kBaseColorFactor] == json({kOrange.r, kOrange.g, kOrange.b, kOrange.a}));
   CHECK(saved[kPbr][kMetallicFactor] == kMetallic);
   CHECK(saved[kPbr][kRoughnessFactor] == kRoughness);
+}
+
+TEST_CASE("a material's blending and sides are saved from it, glTF's defaults left out") {
+  constexpr float kCutoff = 0.3f;
+  MaterialDesc masked;
+  masked.alpha_mode = AlphaMode::Mask;
+  masked.alpha_cutoff = kCutoff;
+  masked.double_sided = true;
+  const json saved = material_json(masked, json::object());
+  CHECK(saved[kAlphaMode] == kMaskMode);
+  CHECK(saved[kAlphaCutoff] == doctest::Approx(kCutoff));
+  CHECK(saved[kDoubleSided] == true);
+  MaterialDesc blended;
+  blended.alpha_mode = AlphaMode::Blend;
+  const json glass = material_json(blended, saved);  // (what the original said is written over)
+  CHECK(glass[kAlphaMode] == kBlendMode);
+  CHECK_FALSE(glass.contains(kAlphaCutoff));
+  CHECK_FALSE(glass.contains(kDoubleSided));
+  const json plain = material_json(MaterialDesc{}, glass);
+  CHECK_FALSE(plain.contains(kAlphaMode));
 }
 
 TEST_CASE("a glow brighter than a glTF factor allows is saved as a factor and a strength") {
@@ -181,11 +201,11 @@ TEST_CASE("edited materials are written over the file's and new ones are added a
   edited.name = "Edited";
   MaterialDesc created;
   created.name = "Created";
-  const json existing = json::array({{{kName, "Loaded"}, {kDoubleSided, true}}});
+  const json existing = json::array({{{kName, "Loaded"}, {kKeptNote, true}}});
   const json materials = materials_json(existing, {edited, created});
   REQUIRE(materials.size() == 2);
   CHECK(materials[0][kName] == "Edited");
-  CHECK(materials[0][kDoubleSided] == true);
+  CHECK(materials[0][kKeptNote] == true);
   CHECK(materials[1][kName] == "Created");
   CHECK(materials_json(json::array(), {}).empty());
 }

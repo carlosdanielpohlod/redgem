@@ -75,6 +75,18 @@ TEST_CASE("a number is read up to where it ends, and only when it is one") {
   }
 }
 
+TEST_CASE("a number is read from its own characters, up to kMaxJsonNumberLength of them") {
+  // (What follows a number is never copied to read it: a copy of the rest of the text for each
+  // number made a long text of numbers take minutes.)
+  const std::string longest = "1" + std::string(kMaxJsonNumberLength - 1, '0');
+  const std::string text = longest + ", " + std::string(kMaxJsonNumberLength, '7');  // (outlives the scanner)
+  JsonScanner scanner(text);
+  CHECK(scanner.read_number() == doctest::Approx(1e63));
+  CHECK(scanner.peek() == ',');
+  const std::string too_long = longest + "0";
+  CHECK(trouble(too_long.c_str(), [](JsonScanner& json) { json.read_number(); }).find("invalid number") == 0);
+}
+
 TEST_CASE("true, false and null are read as words") {
   CHECK(JsonScanner("true").read_bool());
   CHECK_FALSE(JsonScanner("false").read_bool());

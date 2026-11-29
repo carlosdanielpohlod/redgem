@@ -35,12 +35,13 @@ Legacy clients send `initialize`, then `notifications/initialized`, before using
 | `game_run` | Plays headlessly with `frames` (default 60, maximum 600), `seed`, `input`, `assert`, `until`, `print`, `every`, `scene`. `input` replays keys, the mouse, gamepads and touch (see [Repeating a headless session](assistants.md#repeating-a-headless-session)). `profile: true` adds where the frames' time went and the script methods that took it, as `redgem run --profile` does. |
 | `game_check` | Checks scripts, scenes and assets. `run_tests: true` then runs the game's own tests (`tests/*_test.rb`) once the check finds no error, as `redgem check --run-tests` does, with a `FAIL` line per failing file. |
 | `game_shot` | Returns a PNG picture of the saved game at `at` seconds (default 1), `width` pixels wide (default 512, 16:9), optionally through another `camera`, or from any point: `from` and `look_at` (`[x, y, z]` in meters, both) place a still camera of its own there. |
-| `game_query` | Asks the playing game: `inspect` an `object`, `raycast` `from` one point `to` another, or `overlap` a sphere `at` a point with a `radius`. |
+| `game_query` | Asks the playing game: `inspect` an `object`, `raycast` `from` one point `to` another, `overlap` a sphere `at` a point with a `radius`, the walkable `path` `from` one point `to` another, its `navigation` grid, an `object`'s `animation`, or its `physics` world. |
 | `project` | Reads and changes the game beyond its scenes, as files (see [The project](#the-project)): `action` `settings`, `set_settings`, `texts`, `set_texts`, `story`, `set_story`, `scenes`, `new_scene` or `new_game`. |
 | `build` | Makes a standalone game from the saved files, on a thread of its own (see [Building the game](#building-the-game)): `action` `start` or `status`. |
 | `terrain` | A terrain's ground layers and the rules that paint them, as files (see [Terrain layers](#terrain-layers)): `action` `layers`, `set_layers` or `paint`. |
 | `import_settings` | How the engine takes in one `asset` (see [Import settings](#import-settings)): `action` `settings`, `set` or `apply`. |
 | `environment` | The scene's sky, fog, light and effects (see [Environment](#environment)): `action` `settings` or `set`. |
+| `material` | The materials the scene's objects are drawn with (see [Materials](#materials)): `action` `list` or `set`. |
 | `vcs_status` | The game's version control: its branch, what is not pushed or pulled yet, and the changed files (see [Version control](#version-control)). Reads only. |
 | `vcs_history` | The last versions (`limit`, default 20), of one `file` when given. Reads only. |
 | `vcs_commit` | Saves every change as a version with `message`, and pushes it when the game is published. |
@@ -70,6 +71,21 @@ after 60 frames: #5 Player pos=0,0.8,0 body=character vel=0,-0.33,0 grounded
 after 60 frames: 2 hits, nearest first:
 #5 Player at 0,1.62,0 normal=0,1,0 dist=3.38
 #0 Ground at 0,0,0 normal=0,1,0 dist=5
+```
+
+Four more actions ask how things move. `path` is the way `from` one point `to` another on the
+navigation grid, as `Navigation.path` finds it: its points (at most 32 listed) and its length, or,
+when there is none, the walkable point nearest each end. `navigation` is the grid: its columns,
+cell size, walkable cells and bake time, and the settings it was baked with. Both bake the grid
+first when no bake happened yet, as a script's first question does, and say so. `animation` lists
+the scene's clips with their lengths (at most 32), and with `object`, what that character plays:
+its clip, the time in it, its graph's state and whether root motion is on. `physics` counts the
+bodies by type and those asleep, and the joints of the scene's objects: how many broke, and how
+many scripts removed.
+
+```json
+{"action": "path", "from": "0,1,0", "to": "6,1,-4"}
+{"action": "animation", "object": "Hero"}
 ```
 
 `game_shot` draws in a separate `redgem shot` process with a hidden window. A graphics driver
@@ -286,6 +302,40 @@ distances. In a live editor, `set` is one undo step and selects the environment 
 until `save`. On files the scene is saved at once. Lights are objects: change them with
 `scene_edit` (`light_color`, `light_intensity`), then look with `game_shot`. `--read-only`
 keeps `settings`.
+
+## Materials
+
+`material` reads and changes the materials of a scene, as the Inspector's mesh card does. A
+material is shared: every object drawn with it changes with it.
+
+| Action | Result |
+|--------|--------|
+| `list` | The scene's materials, or those `object` is drawn with, `limit` of them (default 32, at most 256). Each has its number (`#3`), its name, how many objects show it, its fields and the pictures of its texture slots. |
+| `set` | Sets `fields` and `textures` on one material: the one `material` names (its name, or `#3` when several share a name), or the only one `object` is drawn with. Each value is checked first, and the call is refused whole when one is wrong. |
+
+```json
+{"action": "set", "object": "Crate", "fields": {"roughness": 0.35, "base_color": "#8a5a32"}, "textures": {"normal": "images/crate_normal.png"}}
+```
+
+| Field | Values |
+|-------|--------|
+| `name` | The material's name. Scripts find it by it (`Material.set_emission`). |
+| `base_color` | `"#rrggbb"` as color pickers show it, or `[r, g, b]` or `[r, g, b, a]` in linear 0 to 1. A texture in the slot is tinted by it. |
+| `opacity` | The base color's alpha, 0 to 1. It shows with `alpha_mode` `blend` or `mask`. |
+| `metallic`, `roughness` | 0 to 1. |
+| `emission` | `"#rrggbb"`: the color it glows in. `emission_strength` is how bright, from 0 (none) to 1000, as `Material.set_emission` takes it; above 1 it glows through bloom. `list` shows the color with its brightest channel full, and the strength apart. |
+| `alpha_mode` | `opaque`, `mask` (texels less opaque than `alpha_cutoff` are left out) or `blend` (see-through). |
+| `alpha_cutoff` | 0 to 1, for `mask`. |
+| `double_sided` | `true` draws both faces. |
+| `clearcoat`, `clearcoat_roughness` | The polished coat above it, 0 to 1 (see [Coated materials](levels.md#coated-materials)). |
+
+`textures` puts a picture inside the game (`"images/bark.png"`) in a slot: `base_color`,
+`metallic_roughness`, `normal`, `occlusion` or `emission`. `null` takes the picture off. The
+picture goes into the scene's file, as the Inspector puts it there. When its
+[import settings](import-settings.md) say it is a normal map, or read it in another color space
+than the slot, the answer says so, and it goes in all the same. In a live editor `set` is one undo
+step, unsaved until `save`. On files the scene is saved at once. See the result with `game_shot`.
+`--read-only` keeps `list`.
 
 ## Version control
 

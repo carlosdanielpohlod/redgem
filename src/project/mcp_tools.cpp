@@ -17,6 +17,7 @@
 #include "project/mcp_build_tool.hpp"
 #include "project/mcp_crash_tool.hpp"
 #include "project/mcp_environment_tool.hpp"
+#include "project/mcp_material_tool.hpp"
 #include "project/mcp_net_tool.hpp"
 #include "project/mcp_record_tool.hpp"
 #include "project/check_command.hpp"
@@ -247,6 +248,7 @@ constexpr Native kNativeTools[] = {
     {"terrain", terrain_tool},
     {"import_settings", import_settings_tool},
     {"environment", environment_tool},
+    {"material", material_tool},
     {"game_net", game_net},
     {"vcs_status", vcs_status_tool},
     {"vcs_history", vcs_history_tool},
@@ -265,7 +267,7 @@ Json native_result(const Options& options, const std::string& name, const Json& 
 // (import_settings: its apply imports models again in the open scene).
 bool answered_live(const std::string& name) {
   return name == "editor" || name == "events" || name == "game_query" || name.rfind("scene_", 0) == 0 ||
-         name == "import_settings" || name == "environment" || is_ruby_eval_tool(name);
+         name == "import_settings" || name == "environment" || name == "material" || is_ruby_eval_tool(name);
 }
 
 constexpr const char* kNoEditor =

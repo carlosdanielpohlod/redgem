@@ -8,6 +8,7 @@
 
 #include "core/config.hpp"
 #include "physics/body_config.hpp"
+#include "project/runtime_motion_query.hpp"
 #include "project/scene_lookup.hpp"
 #include "project/scene_text.hpp"
 
@@ -20,23 +21,6 @@ constexpr float kShownTolerance = 0.005f;
 constexpr float kShortestRay = 1e-4f;
 constexpr char kComponentSeparator = ',';
 using config::kLargestCoordinate;  // farthest a query point may be from the origin
-
-// "#7 Coin1" for an object of the loaded scene; "Coin1 (spawned)" for one made while playing.
-std::string object_label(Engine& engine, const SceneDesc& scene, ObjectId id) {
-  const std::string& name = engine.scene().at(id).name;
-  if (static_cast<std::size_t>(id) >= scene.nodes.size()) return name + " (spawned)";
-  return object_id(scene, static_cast<int>(id)) + " " + name;
-}
-
-// An object the request names: by the scene's #id, path or name, else by a spawned object's name.
-ObjectId requested_object(Engine& engine, const SceneDesc& scene, const std::string& reference) {
-  const FoundObject found = find_object(scene, reference);
-  if (found.index != kNoIndex) return static_cast<ObjectId>(found.index);
-  if (found.ambiguous) throw std::invalid_argument(found.error);  // the request must name one of them
-  const ObjectId spawned = engine.scene().find(reference);
-  if (spawned == kNoObject) throw std::invalid_argument(found.error);
-  return spawned;
-}
 
 bool shown_vector(Vec3 value) { return !approx_equal(value, Vec3::zero(), kShownTolerance); }
 
@@ -153,6 +137,23 @@ bool read_component(std::istringstream& in, float& value) {
 
 }  // namespace
 
+// "#7 Coin1" for an object of the loaded scene; "Coin1 (spawned)" for one made while playing.
+std::string object_label(Engine& engine, const SceneDesc& scene, ObjectId id) {
+  const std::string& name = engine.scene().at(id).name;
+  if (static_cast<std::size_t>(id) >= scene.nodes.size()) return name + " (spawned)";
+  return object_id(scene, static_cast<int>(id)) + " " + name;
+}
+
+// An object the request names: by the scene's #id, path or name, else by a spawned object's name.
+ObjectId requested_object(Engine& engine, const SceneDesc& scene, const std::string& reference) {
+  const FoundObject found = find_object(scene, reference);
+  if (found.index != kNoIndex) return static_cast<ObjectId>(found.index);
+  if (found.ambiguous) throw std::invalid_argument(found.error);  // the request must name one of them
+  const ObjectId spawned = engine.scene().find(reference);
+  if (spawned == kNoObject) throw std::invalid_argument(found.error);
+  return spawned;
+}
+
 Vec3 point_argument(const mcp::Json& args, const char* key) {
   if (!args.contains(key)) throw std::invalid_argument(std::string("missing argument: ") + key + " (x,y,z in meters)");
   std::istringstream in(args[key].get<std::string>());
@@ -169,7 +170,7 @@ std::string answer_query(Engine& engine, const SceneDesc& scene, const mcp::Json
   if (action == kInspectAction) return inspect(engine, scene, args);
   if (action == kRaycastAction) return raycast(engine, scene, args);
   if (action == kOverlapAction) return overlap(engine, scene, args);
-  throw std::invalid_argument("action must be inspect, raycast or overlap");
+  return answer_motion_query(engine, scene, args);
 }
 
 }  // namespace redgem::tools

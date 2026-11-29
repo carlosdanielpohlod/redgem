@@ -413,19 +413,6 @@ menu whose look each game sets:
   With SwiftShader graphics it crashed in SwiftShader's compiled drawing code, and has not been
   tried with the stand-in. The continuous integration only builds the player.
 
-### Engineering
-
-- A few test cases still need the real clock, so a very slow computer can fail them. Some check
-  that work ends in time: a flood of messages, many numbers to parse, a large physics world taken
-  apart, twenty games whose web requests end at once, an agent's stray child process, and the
-  bridge giving up on a silent editor. Some need real time to pass: a flood paced for the system's
-  own TCP timers, a relay's wait woken by a call from another thread, a web request cancelled while
-  it waits, the scripts' watchdog sleeping while no script runs, and a dedicated server's rooms,
-  which play on threads of their own on the real clock. The rest only print times (the encrypted
-  joins, navigation baking, async scene frames) or check a lower bound that cannot fail early (a
-  save key's bounded wait). Every other test counts rounds or frames, waits for the other thread or
-  socket, or runs on a test's clock (`tests/fake_clock.hpp`, `tests/socket_rounds.hpp`).
-
 ## After 1.0
 
 Gaps that do not block a professional multi-level multiplayer game. Each line is a gap, not a
@@ -874,6 +861,13 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   of their own.
 - Why a game turned a guest away is in the language of the machine that turned it away (the
   host, the relay or the dedicated server), not in the guest's.
+- MCP's `game_query` `path` finds the way the grid has: bodies that move are not in it, as for
+  `Navigation.path`. `animation` tells one character's clip at a time, not the layers mixed over
+  it, and `physics` counts the joints of the scene's objects and their spawned copies, not the ones
+  scripts made with `Joint`.
+- MCP's `material` does not set a normal map's strength, the occlusion's strength, the dithered
+  see-through of hair cards, or water: they keep what the scene's file says. A picture it puts in a
+  slot is any picture file inside the game, not only of `images/`, and goes into the scene's file.
 - MCP's `environment` checks each setting's kind and range, but not that a `sky_image` is in the
   images folder: a missing picture shows the gradient sky. `game_shot`'s `from` and `look_at`
   camera has the default lens (45 degrees), and a script that makes a camera of its own while the
