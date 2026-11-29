@@ -122,8 +122,9 @@ struct CharacterState {
   bool grounded = false;
 };
 
-// How a character moves in one step: its horizontal velocity, and the speed of a jump when it
-// jumps then (only from the ground), and how much further it goes on top of that (root motion).
+// How a character moves in one step: its velocity of its own (horizontal, from a script), the
+// speed of a jump when it jumps then (only from the ground), and how much further it goes on top
+// of that (root motion).
 struct CharacterStep {
   Vec3 move;
   std::optional<float> jump;
@@ -285,5 +286,9 @@ class PhysicsWorld {
 std::unique_ptr<PhysicsWorld> create_jolt_physics_world(Vec3 gravity, const CollisionLayers& layers = {},
                                                         std::uint32_t max_bodies = kDefaultMaxBodies,
                                                         int threads = config::kDefaultPhysicsThreads);
+
+// How many records of other objects forgetting objects (destroyed, or their world taken apart)
+// has looked at so far, in every world of the program: for the tests of what that costs.
+std::uint64_t physics_forget_looks();
 
 }  // namespace redgem

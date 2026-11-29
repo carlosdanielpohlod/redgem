@@ -27,6 +27,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   `{position:, velocity:, grounded:}`, and `state=` puts the character back there.
   `simulate(seconds)` steps that one character alone, with nothing it meets pushed and no contact
   told. This is what prediction replays a player's moves with.
+- **Agents ask how things move.** MCP's `game_query` takes four more actions on the playing game:
+  `path` (the walkable way between two points, with its length, or the nearest walkable points
+  when there is none), `navigation` (the grid's size, cells and bake time, and its settings),
+  `animation` (the scene's clips, and what a character plays now) and `physics` (the bodies by
+  type, those asleep, and the scene's joints).
 - **Agents change materials.** MCP's new `material` tool lists the scene's materials, with how many
   objects show each one, their fields and their pictures. It sets a material's color, opacity,
   metallic, roughness, emission and its strength, blending, sides, coat and texture slots, all

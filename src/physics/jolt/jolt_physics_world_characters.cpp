@@ -172,8 +172,8 @@ void World::step_character(Record& record, float dt, const CharacterStep& step) 
   character.UpdateGroundVelocity();
   JPH::Vec3 velocity = carried_velocity(record, step.jump);
   velocity += to_jolt(gravity_) * dt;
-  velocity += to_jolt(Vec3{step.move.x, 0.0f, step.move.z});
-  if (dt > 0.0f) velocity += to_jolt(Vec3{step.displacement.x, 0.0f, step.displacement.z}) / dt;
+  velocity += to_jolt(step.move);
+  if (dt > 0.0f) velocity += to_jolt(step.displacement) / dt;
   character.SetLinearVelocity(velocity);
   move_character(record, dt);
 }

@@ -130,13 +130,14 @@ fs::path partial_file(const fs::path& video) {
   return video.parent_path() / (video.stem().string() + kPartialSuffix + video.extension().string());
 }
 
-Json run_recording(const std::vector<std::string>& words, const fs::path& video, std::chrono::milliseconds limit) {
+Json run_recording(const std::vector<std::string>& words, const fs::path& video, std::chrono::milliseconds limit,
+                   Clock& clock) {
   std::error_code fs_error;
   fs::create_directories(video.parent_path(), fs_error);
   fs::remove(partial_file(video), fs_error);  // (one an earlier hung recording left)
   const ScratchFolder scratch;
   const fs::path said = scratch.path() / kSaidFile;
-  return outcome(run_within(words, said, limit), video, said, limit);
+  return outcome(run_within(words, said, limit, clock), video, said, limit);
 }
 
 Json game_record(const Options& options, const Json& args) {
