@@ -338,6 +338,7 @@ unit/temp_dirs_test.cpp
   integration/prefab_tools_test.cpp
   integration/import_settings_tool_test.cpp
   integration/environment_tool_test.cpp
+  integration/material_tool_test.cpp
   integration/net_tool_test.cpp
   integration/middleman_test.cpp
   integration/build_tool_test.cpp

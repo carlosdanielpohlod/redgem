@@ -17,6 +17,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **Agents change materials.** MCP's new `material` tool lists the scene's materials, with how many
+  objects show each one, their fields and their pictures. It sets a material's color, opacity,
+  metallic, roughness, emission and its strength, blending, sides, coat and texture slots, all
+  checked first and as one undo step in a live editor. A material's blending (`alpha_mode`,
+  `alpha_cutoff`) and sides (`double_sided`) are now saved from what the editor holds.
+
 - **A full game says why.** A guest turned away from a game with no place left now hears why,
   through `Network.on_fail`: "the game is full: no place is left of the 16 it has", in the
   language of the machine that turned it away. A host, a relay and a dedicated server all say it

@@ -1,0 +1,179 @@
+// MCP's material tool: a scene's materials listed with their fields and pictures, and one of them
+// changed as one checked step on the saved scene or in the editor's open one.
+
+#include <doctest/doctest.h>
+
+#include <filesystem>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <variant>
+
+#include "editor/document/scene_document.hpp"
+#include "editor/editor_session.hpp"
+#include "project/editor_live_tools.hpp"
+#include "project/mcp_tools.hpp"
+#include "scene/scene_ids.hpp"
+#include "scene/shapes/primitives.hpp"
+#include "temp_dirs.hpp"
+#include "test_support.hpp"
+
+using namespace redgem;
+using namespace redgem::tools;
+using mcp::Json;
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr const char* kTool = "material";
+constexpr Color kOak{0.4f, 0.25f, 0.1f, 1.0f};
+constexpr Color kStone{0.5f, 0.5f, 0.5f, 1.0f};
+
+// A game whose scene has two crates sharing a material, and a wall of its own; and a picture.
+struct Game {
+  fs::path dir = test::temp_root() / ("redgem-material-tool-" + make_scene_id());
+  Game() {
+    fs::create_directories(dir / "images");
+    fs::copy_file(test::fixture("images/sniff.png"), dir / "images" / "bark.png");
+    std::string error;
+    auto scene = SceneDocument::create_empty(dir / "scene.glb");
+    scene.duplicate(scene.add_primitive(PrimitiveShape::Cube, "Crate", kOak));
+    scene.add_primitive(PrimitiveShape::Cube, "Wall", kStone);
+    REQUIRE_MESSAGE(scene.save(error), error);
+  }
+  ~Game() {
+    std::error_code ignored;
+    fs::remove_all(dir, ignored);
+  }
+  Game(const Game&) = delete;
+  Game& operator=(const Game&) = delete;
+
+  Json call(const Json& args, bool read_only = false) const { return mcp::invoke({dir, read_only, {}}, kTool, args); }
+  std::string list(const Json& more = Json::object()) const {
+    Json args = more;
+    args["action"] = "list";
+    return text_of(call(args));
+  }
+  SceneDocument saved() const {
+    auto opened = SceneDocument::open(dir / "scene.glb");
+    REQUIRE(std::holds_alternative<SceneDocument>(opened));
+    return std::move(std::get<SceneDocument>(opened));
+  }
+  static std::string text_of(const Json& result) { return result["content"][0]["text"]; }
+};
+
+bool has(const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; }
+bool ok(const Json& result) { return !result["isError"].get<bool>(); }
+
+Json set(const Json& target, const Json& fields, const Json& textures = Json::object()) {
+  Json args = target;
+  args["action"] = "set";
+  if (!fields.empty()) args["fields"] = fields;
+  if (!textures.empty()) args["textures"] = textures;
+  return args;
+}
+
+int material_called(const SceneDocument& scene, const std::string& name) {
+  for (int index = 0; index < scene.material_count(); ++index)
+    if (scene.material(index).name == name) return index;
+  return kNoIndex;
+}
+
+std::unique_ptr<EditorSession> open(const Game& game) {
+  auto opened = EditorSession::open(game.dir);
+  REQUIRE(std::holds_alternative<std::unique_ptr<EditorSession>>(opened));
+  return std::move(std::get<std::unique_ptr<EditorSession>>(opened));
+}
+
+}  // namespace
+
+TEST_CASE("material list shows each material, how many objects show it, its fields and pictures") {
+  const Game game;
+  const std::string all = game.list();
+  CHECK(has(all, "2 materials"));
+  CHECK(has(all, "Crate (shown by 2 objects): name = Crate, base_color = #"));
+  CHECK(has(all, "Wall (shown by 1 object)"));
+  CHECK(has(all, "roughness = "));
+  CHECK(has(all, "alpha_mode = opaque"));
+  CHECK(has(all, "textures: none"));
+  const std::string of_wall = game.list({{"object", "Wall"}});
+  CHECK(has(of_wall, "1 material\n"));
+  CHECK_FALSE(has(of_wall, "Crate"));
+  CHECK(has(game.list({{"limit", 1}}), "and 1 more (limit shows more)"));
+}
+
+TEST_CASE("material set changes a shared material for every object, and saves it") {
+  const Game game;
+  const Json done = game.call(set({{"object", "Crate"}}, {{"roughness", 0.3},
+                                                          {"metallic", 1},
+                                                          {"base_color", "#ff0000"},
+                                                          {"emission", "#ffffff"},
+                                                          {"emission_strength", 4},
+                                                          {"alpha_mode", "blend"},
+                                                          {"opacity", 0.5},
+                                                          {"double_sided", true}}));
+  REQUIRE_MESSAGE(ok(done), done.dump());
+  CHECK(has(Game::text_of(done), "set 8 on #"));
+  const SceneDocument saved = game.saved();
+  const MaterialDesc& crate = saved.material(material_called(saved, "Crate"));
+  CHECK(crate.roughness == doctest::Approx(0.3));
+  CHECK(crate.metallic == doctest::Approx(1.0));
+  CHECK(crate.base_color.r == doctest::Approx(1.0));
+  CHECK(crate.base_color.a == doctest::Approx(0.5));
+  CHECK(crate.emissive.x == doctest::Approx(4.0));
+  CHECK(crate.alpha_mode == AlphaMode::Blend);
+  CHECK(crate.double_sided);
+  CHECK(has(game.list(), "emission_strength = 4"));
+  CHECK(saved.material(material_called(saved, "Wall")).roughness != doctest::Approx(0.3));
+}
+
+TEST_CASE("material set puts a picture of the game in a slot, and takes it off with null") {
+  const Game game;
+  REQUIRE(ok(game.call(set({{"material", "Wall"}}, Json::object(), {{"base_color", "images/bark.png"}}))));
+  CHECK(has(game.list({{"object", "Wall"}}), "textures: base_color = bark.png"));
+  REQUIRE(ok(game.call(set({{"material", "Wall"}}, Json::object(), {{"base_color", nullptr}}))));
+  CHECK(has(game.list({{"object", "Wall"}}), "textures: none"));
+}
+
+TEST_CASE("material set refuses a wrong call and changes nothing") {
+  const Game game;
+  const std::string before = game.list();
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"roughness", 0.5}, {"roughnes", 1}})),
+                       doctest::Contains("did you mean roughness?"), std::invalid_argument);
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"metallic", 2}})),
+                       doctest::Contains("metallic takes a number from 0 to 1"), std::invalid_argument);
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wal"}}, {{"metallic", 1}})),
+                       doctest::Contains("did you mean Wall?"), std::invalid_argument);
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "#9"}}, {{"metallic", 1}})), doctest::Contains("no material #9"),
+                       std::invalid_argument);
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Crate"}, {"object", "Wall"}}, {{"metallic", 1}})),
+                       doctest::Contains("Wall is not drawn with material"), std::invalid_argument);
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, Json::object(), {{"normal", "../outside.png"}})),
+                       doctest::Contains("a picture file inside the game"), std::invalid_argument);
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, Json::object(), {{"bump", "images/bark.png"}})),
+                       doctest::Contains("no texture slot bump"), std::invalid_argument);
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"emission_strength", 2}})),
+                       doctest::Contains("needs a color to glow in"), std::invalid_argument);
+  CHECK_THROWS_AS(game.call(set({{"material", "Wall"}}, Json::object())), std::invalid_argument);
+  CHECK(game.list() == before);
+}
+
+TEST_CASE("material under --read-only keeps list and refuses set") {
+  const Game game;
+  CHECK(ok(game.call({{"action", "list"}}, true)));
+  CHECK_THROWS_AS(game.call(set({{"material", "Wall"}}, {{"metallic", 1}}), true), std::invalid_argument);
+}
+
+TEST_CASE("material set in the editor is one undo step, unsaved until save") {
+  const Game game;
+  auto session = open(game);
+  const Json done = invoke_editor(*session, kTool, set({{"material", "Wall"}}, {{"roughness", 0.1}}));
+  REQUIRE_MESSAGE(ok(done), done.dump());
+  CHECK(has(Game::text_of(done), "unsaved until editor save"));
+  const int wall = material_called(session->document(), "Wall");
+  CHECK(session->document().material(wall).roughness == doctest::Approx(0.1));
+  CHECK(has(Game::text_of(invoke_editor(*session, kTool, {{"action", "list"}})), "roughness = 0.1"));
+  CHECK_FALSE(has(game.list(), "roughness = 0.1"));  // (the file is as it was)
+  session->undo();
+  CHECK(session->document().material(wall).roughness != doctest::Approx(0.1));
+}

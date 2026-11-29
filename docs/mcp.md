@@ -41,6 +41,7 @@ Legacy clients send `initialize`, then `notifications/initialized`, before using
 | `terrain` | A terrain's ground layers and the rules that paint them, as files (see [Terrain layers](#terrain-layers)): `action` `layers`, `set_layers` or `paint`. |
 | `import_settings` | How the engine takes in one `asset` (see [Import settings](#import-settings)): `action` `settings`, `set` or `apply`. |
 | `environment` | The scene's sky, fog, light and effects (see [Environment](#environment)): `action` `settings` or `set`. |
+| `material` | The materials the scene's objects are drawn with (see [Materials](#materials)): `action` `list` or `set`. |
 | `vcs_status` | The game's version control: its branch, what is not pushed or pulled yet, and the changed files (see [Version control](#version-control)). Reads only. |
 | `vcs_history` | The last versions (`limit`, default 20), of one `file` when given. Reads only. |
 | `vcs_commit` | Saves every change as a version with `message`, and pushes it when the game is published. |
@@ -286,6 +287,40 @@ distances. In a live editor, `set` is one undo step and selects the environment 
 until `save`. On files the scene is saved at once. Lights are objects: change them with
 `scene_edit` (`light_color`, `light_intensity`), then look with `game_shot`. `--read-only`
 keeps `settings`.
+
+## Materials
+
+`material` reads and changes the materials of a scene, as the Inspector's mesh card does. A
+material is shared: every object drawn with it changes with it.
+
+| Action | Result |
+|--------|--------|
+| `list` | The scene's materials, or those `object` is drawn with, `limit` of them (default 32, at most 256). Each has its number (`#3`), its name, how many objects show it, its fields and the pictures of its texture slots. |
+| `set` | Sets `fields` and `textures` on one material: the one `material` names (its name, or `#3` when several share a name), or the only one `object` is drawn with. Each value is checked first, and the call is refused whole when one is wrong. |
+
+```json
+{"action": "set", "object": "Crate", "fields": {"roughness": 0.35, "base_color": "#8a5a32"}, "textures": {"normal": "images/crate_normal.png"}}
+```
+
+| Field | Values |
+|-------|--------|
+| `name` | The material's name. Scripts find it by it (`Material.set_emission`). |
+| `base_color` | `"#rrggbb"` as color pickers show it, or `[r, g, b]` or `[r, g, b, a]` in linear 0 to 1. A texture in the slot is tinted by it. |
+| `opacity` | The base color's alpha, 0 to 1. It shows with `alpha_mode` `blend` or `mask`. |
+| `metallic`, `roughness` | 0 to 1. |
+| `emission` | `"#rrggbb"`: the color it glows in. `emission_strength` is how bright, from 0 (none) to 1000, as `Material.set_emission` takes it; above 1 it glows through bloom. `list` shows the color with its brightest channel full, and the strength apart. |
+| `alpha_mode` | `opaque`, `mask` (texels less opaque than `alpha_cutoff` are left out) or `blend` (see-through). |
+| `alpha_cutoff` | 0 to 1, for `mask`. |
+| `double_sided` | `true` draws both faces. |
+| `clearcoat`, `clearcoat_roughness` | The polished coat above it, 0 to 1 (see [Coated materials](levels.md#coated-materials)). |
+
+`textures` puts a picture inside the game (`"images/bark.png"`) in a slot: `base_color`,
+`metallic_roughness`, `normal`, `occlusion` or `emission`. `null` takes the picture off. The
+picture goes into the scene's file, as the Inspector puts it there. When its
+[import settings](import-settings.md) say it is a normal map, or read it in another color space
+than the slot, the answer says so, and it goes in all the same. In a live editor `set` is one undo
+step, unsaved until `save`. On files the scene is saved at once. See the result with `game_shot`.
+`--read-only` keeps `list`.
 
 ## Version control
 
