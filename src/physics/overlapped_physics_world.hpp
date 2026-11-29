@@ -55,7 +55,7 @@ class OverlappedPhysicsWorld final : public PhysicsWorld {
   bool resize_character(ObjectId object, float height, float radius) override;
   std::optional<CharacterState> character_state(ObjectId object) const override;
   bool set_character_state(ObjectId object, Vec3 position, Vec3 velocity) override;
-  bool simulate_character(ObjectId object, float dt) override;
+  bool simulate_character(ObjectId object, float dt, const CharacterStep& step) override;
   void set_vehicle_input(ObjectId object, const VehicleInput& input) override;
   float vehicle_forward_speed(ObjectId object) const override;
   std::vector<WheelPose> wheel_poses(ObjectId object) const override;

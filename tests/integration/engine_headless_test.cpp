@@ -193,6 +193,7 @@ TEST_CASE("a script keeps a character's state, puts it back, and steps the chara
   CHECK(position_of(*engine, "Hero").y == doctest::Approx(std::stof(ruby(*engine, "$saved[:position].y + 3"))));
   CHECK(ruby(*engine, "$hero.character.state[:grounded]") == "false");
   CHECK(ruby(*engine, "$hero.character.simulate(Time.fixed_delta)") == "true");
+  CHECK_FALSE(engine->scripts().eval("$hero.character.simulate(0)", "zero.rb").ok);
   CHECK(ruby(*engine, "$hero.character.state[:velocity].y < 0") == "true");
   ruby(*engine, "$hero.character.state = $saved");
   CHECK(ruby(*engine, "$hero.character.state[:grounded]") == "true");

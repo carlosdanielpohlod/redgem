@@ -331,14 +331,15 @@ at a time:
 ```ruby
 saved = character.state            # {position:, velocity:, grounded:}
 character.state = saved            # back there; what it stands on is found again
-character.move(direction * SPEED)
-character.simulate(Time.fixed_delta)
+character.simulate(Time.fixed_delta, move: direction * SPEED, jump: (JUMP_SPEED if jumped))
 ```
 
-`simulate` steps that one character alone, as a physics step does: its move, a jump asked for,
-gravity, sliding along walls and climbing steps. Everything else stays where it is. Nothing the
-character meets on the way is pushed, and no contact is told, since those moves were already
-made once. Its object is where the character is at once, after `state=` and `simulate` alike.
+`simulate` steps that one character alone, as a physics step does: gravity, sliding along walls
+and climbing steps, with the move and jump it is given (not root motion). What the character was
+told for the next physics step (`move`, `jump`, root motion) stays for that step. Everything
+else stays where it is. Nothing the character meets on the way is pushed, and no contact is told,
+since those moves were already made once. Its object is where the character is at once, after
+`state=` and `simulate` alike.
 
 ## Push things around
 

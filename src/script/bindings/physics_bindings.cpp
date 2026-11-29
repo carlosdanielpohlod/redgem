@@ -75,12 +75,24 @@ mrb_value character_set_state(mrb_state* mrb, mrb_value self) {
   return mrb_bool_value(placed);
 }
 
-// CharacterController#simulate(seconds): true when it stepped.
+// How a replayed step moves: `move` (horizontal), and a jump at `speed` when it `jumps`.
+CharacterStep replayed_step(mrb_state* mrb, mrb_value move, mrb_bool jumps, mrb_float speed) {
+  CharacterStep step;
+  step.move = to_vec3(mrb, move);
+  if (jumps) step.jump = static_cast<float>(finite(mrb, speed));
+  return step;
+}
+
+// CharacterController#__simulate(seconds, move, jumps, speed): true when it stepped.
 mrb_value character_simulate(mrb_state* mrb, mrb_value self) {
-  const mrb_float seconds = float_arg(mrb);
-  at_least(mrb, seconds, 0.0, "seconds");
+  mrb_float seconds = 0.0, speed = 0.0;
+  mrb_value move;
+  mrb_bool jumps = false;
+  mrb_get_args(mrb, "fobf", &seconds, &move, &jumps, &speed);
+  more_than(mrb, seconds, 0.0, "seconds");
   const ObjectId id = alive_id(mrb, self);
-  const bool stepped = physics(mrb).simulate_character(id, static_cast<float>(seconds));
+  const bool stepped =
+      physics(mrb).simulate_character(id, static_cast<float>(seconds), replayed_step(mrb, move, jumps, speed));
   if (stepped) follow_character(mrb, id);
   return mrb_bool_value(stepped);
 }
@@ -139,7 +151,7 @@ void install_body_bindings(mrb_state* mrb) {
   mrb_define_method(mrb, character, "velocity", body_velocity, MRB_ARGS_NONE());
   mrb_define_method(mrb, character, "state", character_state, MRB_ARGS_NONE());
   mrb_define_method(mrb, character, "__set_state", character_set_state, MRB_ARGS_REQ(2));
-  mrb_define_method(mrb, character, "simulate", character_simulate, MRB_ARGS_REQ(1));
+  mrb_define_method(mrb, character, "__simulate", character_simulate, MRB_ARGS_REQ(4));
 
   RClass* rigidbody = mrb_define_class(mrb, "Rigidbody", mrb->object_class);
   mrb_define_method(mrb, rigidbody, "velocity", body_velocity, MRB_ARGS_NONE());

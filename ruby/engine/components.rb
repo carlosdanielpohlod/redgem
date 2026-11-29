@@ -22,7 +22,7 @@ end
 # it alone, once a fixed step, with nothing else moving and nothing it meets pushed or told of:
 #   saved = character.state                           # {position:, velocity:, grounded:}
 #   character.state = saved
-#   character.move(direction * speed); character.simulate(Time.fixed_delta)
+#   character.simulate(Time.fixed_delta, move: direction * speed, jump: (JUMP if jumped))
 class CharacterController
   def self.__new(id, serial)
     controller = allocate
@@ -38,7 +38,14 @@ class CharacterController
   # Puts the character back as a state says (see state): its position and velocity; what it stands
   # on is found again from there.
   def state=(state)
-    __set_state(state[:position], state[:velocity])
+    __set_state(state.fetch(:position), state.fetch(:velocity))
+  end
+
+  # Steps the character alone by `seconds` (more than 0), moving at `move` (horizontal) and jumping
+  # at `jump` speed when given, with nothing else moving, nothing it meets pushed and no contact
+  # told: to go over a move again. What it was told for the next physics step stays for it.
+  def simulate(seconds, move: Vector3.new(0, 0, 0), jump: nil)
+    __simulate(seconds, move, !jump.nil?, jump.to_f)
   end
 end
 

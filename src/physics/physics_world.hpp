@@ -122,6 +122,14 @@ struct CharacterState {
   bool grounded = false;
 };
 
+// How a character moves in one step: its horizontal velocity, and the speed of a jump when it
+// jumps then (only from the ground), and how much further it goes on top of that (root motion).
+struct CharacterStep {
+  Vec3 move;
+  std::optional<float> jump;
+  Vec3 displacement;
+};
+
 // Physics backend as seen by the engine. Static, kinematic and trigger poses follow the scene;
 // dynamic bodies, vehicles and characters drive the scene.
 class PhysicsWorld {
@@ -183,11 +191,12 @@ class PhysicsWorld {
   // Puts a character there, at that speed, and finds again what it stands on from there. False for
   // an object that is not a character.
   virtual bool set_character_state(ObjectId object, Vec3 position, Vec3 velocity) = 0;
-  // Steps one character alone by `dt`, as a world step does (its move, a jump asked for, gravity,
-  // sliding along what it meets), with everything else left where it is. Nothing it touches is
-  // pushed, and no contact is told of: it goes over moves already made. False for an object that
-  // is not a character.
-  virtual bool simulate_character(ObjectId object, float dt) = 0;
+  // Steps one character alone by `dt`, as a world step does (gravity, sliding along what it meets),
+  // moving as `step` says instead of as it was told for the world's next step (which is kept for
+  // that step: its move, a jump asked for, root motion). Everything else is left where it is;
+  // nothing it touches is pushed, and no contact is told of: it goes over moves already made.
+  // False for an object that is not a character, or a `dt` that is not more than 0.
+  virtual bool simulate_character(ObjectId object, float dt, const CharacterStep& step) = 0;
 
   // Vehicles. Wheels are driven by the simulation and reported for rendering.
   virtual void set_vehicle_input(ObjectId object, const VehicleInput& input) = 0;
