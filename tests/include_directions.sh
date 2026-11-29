@@ -10,7 +10,7 @@ SRC="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/src}"
 # What each layer may include. The order is the engine's: what a game is made of, what draws and
 # scripts it, the program that plays it (app) and the one that runs it on a server for others to
 # join (server), then the tools (editor, project) and what games are tested with (testing), which
-# nothing else may know.
+# nothing else may know. project runs a dedicated server beside a game's machines (MCP's game_net).
 declare -A ALLOWED=(
   [core]=""
   [scene]="core"
@@ -25,7 +25,7 @@ declare -A ALLOWED=(
   [app]="core scene net input audio physics navigation storage render script"
   [server]="core scene net input audio physics navigation storage render script app"
   [editor]="core scene net input audio physics navigation storage render script app"
-  [project]="core scene net input audio physics navigation storage render script app editor"
+  [project]="core scene net input audio physics navigation storage render script app server editor"
   [testing]="core scene net input audio physics navigation storage render script app editor project"
 )
 
