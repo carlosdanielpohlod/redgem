@@ -871,6 +871,9 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   of their own.
 - Why a game turned a guest away is in the language of the machine that turned it away (the
   host, the relay or the dedicated server), not in the guest's.
+- MCP's `material` does not set a normal map's strength, the occlusion's strength, the dithered
+  see-through of hair cards, or water: they keep what the scene's file says. A picture it puts in a
+  slot is any picture file inside the game, not only of `images/`, and goes into the scene's file.
 - MCP's `environment` checks each setting's kind and range, but not that a `sky_image` is in the
   images folder: a missing picture shows the gradient sky. `game_shot`'s `from` and `look_at`
   camera has the default lens (45 degrees), and a script that makes a camera of its own while the

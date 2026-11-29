@@ -960,6 +960,8 @@ if(NOT ANDROID)
     project/mcp_terrain_tool.cpp
     project/mcp_environment_tool.cpp
     project/mcp_net_tool.cpp
+  project/mcp_material_tool.cpp
+  project/material_fields.cpp
     project/net_run.cpp
     project/scene_command.cpp
     project/scene_prefab_words.cpp

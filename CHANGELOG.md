@@ -15,6 +15,14 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+### Added
+
+- **Agents change materials.** MCP's new `material` tool lists the scene's materials, with how many
+  objects show each one, their fields and their pictures. It sets a material's color, opacity,
+  metallic, roughness, emission and its strength, blending, sides, coat and texture slots, all
+  checked first and as one undo step in a live editor. A material's blending (`alpha_mode`,
+  `alpha_cutoff`) and sides (`double_sided`) are now saved from what the editor holds.
+
 ## [0.8.0] - 2026-11-29
 
 ### Migrating

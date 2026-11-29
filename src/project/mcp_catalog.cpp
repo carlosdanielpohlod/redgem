@@ -1,9 +1,11 @@
 #include "project/mcp_tools.hpp"
 
 #include <algorithm>
+#include <array>
 #include <stdexcept>
 
 #include "project/mcp_environment_tool.hpp"
+#include "project/mcp_material_tool.hpp"
 #include "project/mcp_import_settings_tool.hpp"
 #include "project/mcp_project_tools.hpp"
 #include "project/mcp_terrain_tool.hpp"
@@ -30,6 +32,7 @@ constexpr const char* kSchemas = R"JSON([
 {"name":"terrain","description":"A terrain's ground layers (sand, grass, rock...: up to 8 materials blended by weights) and the rules that paint them, as files. An object uses the layers of terrains/<name>.json when it has prop.terrain_layers=<name> (scene_edit set). action layers: the game's layers files; with name, that file; with object, the file the object names. set_layers writes content as terrains/<name>.json, refused when the game could not read it; replacing a file needs confirm=true. A file is {\"splat_size\": 1024, \"layers\": [{\"name\": \"sand\", \"albedo\": \"textures/sand/Color.jpg\", \"normal\": \"...\", \"roughness\": \"...\", \"height\": \"...\", \"tiling\": 4, \"tint\": \"#ffffff\", \"sharpness\": 0.5, \"variation\": 0.2, \"stochastic\": true, \"triplanar\": false}], \"rules\": [{\"layer\": \"sand\"}, {\"layer\": \"grass\", \"height\": {\"min\": 2, \"soft\": 1.5}}, {\"layer\": \"rock\", \"slope\": {\"min\": 35, \"soft\": 10}}, {\"layer\": \"dirt\", \"noise\": {\"min\": 0.6, \"soft\": 0.1}, \"noise_size\": 12, \"seed\": 3, \"strength\": 0.8}]}: the first layer covers what no weight says, the rules run in order, heights in meters of the mesh, slopes in degrees. paint paints the object's layers by those rules on its saved mesh and writes the weights beside the file (terrains/<name>.splat0.png).","inputSchema":{"type":"object","additionalProperties":false,"required":["action"],"properties":{"action":{"type":"string","enum":["layers","set_layers","paint"]},"name":{"type":"string","minLength":1,"maxLength":64},"object":{"type":"string","minLength":1,"maxLength":256},"scene":{"type":"string","maxLength":256},"content":{"type":"object"},"confirm":{"type":"boolean"}}}},
 {"name":"import_settings","description":"How the engine takes in one asset (docs: import-settings.md): a model (.glb, .gltf: scale, up_axis, colliders, materials, lod_levels, lod_ratio, lod_screen_size, lod_fade), a texture (color_space, normal_map, max_size, mipmaps) or a sound (stream, loop, volume, mono_3d). asset is its path inside the game, as models/oak.glb. action settings: its fields, values and choices (the defaults when it has no sidecar). set: fields {\"scale\": 0.01, \"up_axis\": \"z\"} written into its sidecar (<asset>.import.json), all of them or none; null puts a field back to its default. Textures and sounds take them when next loaded; a model when next imported. apply (a model of models/, editor only): imports it again wherever the editor's open scene holds it, each object keeping its name, place, properties and scripts, each one undo step, unsaved until editor save.","inputSchema":{"type":"object","additionalProperties":false,"required":["action","asset"],"properties":{"action":{"type":"string","enum":["settings","set","apply"]},"asset":{"type":"string","minLength":1,"maxLength":256},"fields":{"type":"object"}}}},
 {"name":"environment","description":"The scene's look beyond its objects (docs: levels.md): sky, fog, ambient light, shadows, exposure and effects, the settings of its environment object. action settings: every setting with its value, (set) by the scene or its (default), and what it does; then the scene's lights. set: settings {\"fog_density\": 0.02, \"fog_height\": 4, \"fog_color\": \"#c8d0d8\"}, each checked first (kind and range), then all set as one undo step (null gives one back to its default); a scene with no environment object gets one holding only these. Low fog: fog_density (per meter at fog_height), fog_height (meters), fog_falloff (thins per meter up), fog_sun_scatter, haze. In a live editor set is unsaved until editor save; on files it is saved at once. Lights are objects: change them with scene_edit; see the result with game_shot.","inputSchema":{"type":"object","additionalProperties":false,"required":["action"],"properties":{"action":{"type":"string","enum":["settings","set"]},"scene":{"type":"string","maxLength":256},"settings":{"type":"object"}}}},
+{"name":"material","description":"The materials the scene's objects are drawn with (docs: mcp.md, Materials), as the Inspector's mesh card shows them. action list: the scene's materials, or those of object, at most limit (default 32): number, name, how many objects show it, its fields and its pictures. set: fields and textures on one material, named by material (its name or #number) or as the only one object is drawn with; a material is shared, so every object showing it changes. fields: name, base_color (\"#rrggbb\" or [r,g,b] or [r,g,b,a] linear 0..1), opacity, metallic, roughness, emission (\"#rrggbb\"), emission_strength (0..1000), alpha_mode (opaque|mask|blend), alpha_cutoff, double_sided, clearcoat, clearcoat_roughness. textures: a slot (base_color, metallic_roughness, normal, occlusion, emission) and a picture inside the game, as \"images/bark.png\", or null to take it off. Each is checked first, then all are set as one undo step: unsaved until editor save in a live editor, saved at once on files. See the result with game_shot.","inputSchema":{"type":"object","additionalProperties":false,"required":["action"],"properties":{"action":{"type":"string","enum":["list","set"]},"scene":{"type":"string","maxLength":256},"material":{"type":"string","minLength":1,"maxLength":256},"object":{"type":"string","minLength":1,"maxLength":256},"limit":{"type":"integer","minimum":1,"maximum":256},"fields":{"type":"object","maxProperties":16},"textures":{"type":"object","maxProperties":5}}}},
 {"name":"vcs_status","description":"The game's version control (Git), as the editor's Changes panel shows it: the branch, how many versions are not pushed or pulled yet, and each changed file (changed, added, deleted, renamed, new, conflict). Reads only. A game without version control is set up in the editor (Changes panel).","inputSchema":{"type":"object","additionalProperties":false,"properties":{}}},
 {"name":"vcs_history","description":"The game's last saved versions, newest first: short id, author and message, one line each; with file (a path inside the game, as scenes/scene.glb) only the versions that changed it. limit defaults to 20. Reads only.","inputSchema":{"type":"object","additionalProperties":false,"properties":{"limit":{"type":"integer","minimum":1,"maximum":100},"file":{"type":"string","minLength":1,"maxLength":256}}}},
 {"name":"vcs_commit","description":"Save every change on disk as a new version with message (save the editor's edits first), then push it to GitHub when the game is published, as the Changes panel's Save version does. Refused with nothing saved when nothing changed, a conflict is open, or a file over 100 MB does not go through Git LFS.","inputSchema":{"type":"object","additionalProperties":false,"required":["message"],"properties":{"message":{"type":"string","minLength":1,"maxLength":4096}}}},
@@ -59,7 +62,7 @@ bool read_only_tool(const std::string& name) {
 // The tools --read-only keeps with fewer actions: they only read then.
 bool narrowed_when_read_only(const std::string& name) {
   return name == "editor" || name == "project" || name == "scene_prefab" || name == "terrain" ||
-         name == "import_settings" || name == "environment";
+         name == "import_settings" || name == "environment" || name == "material";
 }
 
 bool kept_read_only(const std::string& name) { return read_only_tool(name) || narrowed_when_read_only(name); }
@@ -181,13 +184,24 @@ Json reading_actions(const std::string& name, bool (*reads)(const std::string&))
   return actions;
 }
 
+// Each tool --read-only narrows, and how it tells its reading actions (project's: reads_project).
+struct ReadingTool {
+  const char* name;
+  bool (*reads)(const std::string&);
+};
+constexpr std::array<ReadingTool, 5> kReadingTools = {{
+    {"scene_prefab", reads_prefab},
+    {"terrain", reads_terrain},
+    {"import_settings", reads_import_settings},
+    {"environment", reads_environment},
+    {"material", reads_materials},
+}};
+
 Json read_only_actions(const std::string& name) {
   if (name == "editor") return {"status", "capture"};
-  if (name == "scene_prefab") return reading_actions(name, reads_prefab);
-  if (name == "terrain") return reading_actions(name, reads_terrain);
-  if (name == "import_settings") return reading_actions(name, reads_import_settings);
-  if (name == "environment") return reading_actions(name, reads_environment);
-  return reading_actions(name, reads_project);
+  const auto found = std::find_if(kReadingTools.begin(), kReadingTools.end(),
+                                  [&name](const ReadingTool& tool) { return tool.name == name; });
+  return reading_actions(name, found != kReadingTools.end() ? found->reads : reads_project);
 }
 
 // Whether this run keeps only the tool's reading actions.
