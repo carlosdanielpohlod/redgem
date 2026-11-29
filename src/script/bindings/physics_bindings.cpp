@@ -78,7 +78,8 @@ mrb_value character_set_state(mrb_state* mrb, mrb_value self) {
 // How a replayed step moves: `move` (horizontal), and a jump at `speed` when it `jumps`.
 CharacterStep replayed_step(mrb_state* mrb, mrb_value move, mrb_bool jumps, mrb_float speed) {
   CharacterStep step;
-  step.move = to_vec3(mrb, move);
+  const Vec3 given = to_vec3(mrb, move);
+  step.move = {given.x, 0.0f, given.z};  // (horizontal, as CharacterController#move)
   if (jumps) step.jump = static_cast<float>(finite(mrb, speed));
   return step;
 }

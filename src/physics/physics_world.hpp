@@ -122,8 +122,9 @@ struct CharacterState {
   bool grounded = false;
 };
 
-// How a character moves in one step: its horizontal velocity, and the speed of a jump when it
-// jumps then (only from the ground), and how much further it goes on top of that (root motion).
+// How a character moves in one step: its velocity of its own (horizontal, from a script), the
+// speed of a jump when it jumps then (only from the ground), and how much further it goes on top
+// of that (root motion).
 struct CharacterStep {
   Vec3 move;
   std::optional<float> jump;
