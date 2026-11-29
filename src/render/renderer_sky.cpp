@@ -11,6 +11,7 @@
 #include "render/sky_light.hpp"
 #include "render/sky_picture.hpp"
 #include "render/sky_specular.hpp"
+#include "render/shaders/atmosphere.hpp"
 #include "render/shaders/uniforms.hpp"
 
 namespace redgem {
@@ -85,8 +86,12 @@ void Renderer::Impl::upload_sky_picture(const FloatImage& picture) {
   sky.reflections = rlLoadTextureCubemap(light.reflections.data(), render_math::kSkyCubeSize, kLightFormat,
                                          render_math::kSkyCubeLevels);
   sky.irradiance = light.irradiance;
-  if (sky.reflectance == 0) sky.reflectance = reflectance_texture();
+  ensure_reflectance_table();
   sky_material.maps[MATERIAL_MAP_ALBEDO].texture = sky.picture;
+}
+
+void Renderer::Impl::ensure_reflectance_table() {
+  if (sky.reflectance == 0) sky.reflectance = reflectance_texture();
 }
 
 void Renderer::Impl::release_sky_picture() {
@@ -102,11 +107,18 @@ void Renderer::Impl::send_sky_light(const Environment& env) {
   const float pictured = loaded(sky.picture) ? render_math::kOn : render_math::kOff;
   const Vector2 turn = turn_into_picture(env.sky_rotation);
   send(sky_shader, shaders::kSkyLight, pictured);
+  send(sky_shader, shaders::kSkyAir, air.sky ? render_math::kOn : render_math::kOff);
   for (const Shader* program : {&shader, &sky_shader}) {
     send(*program, shaders::kSkyTurn, turn);
     send(*program, shaders::kSkyIntensity, env.sky_intensity);
   }
-  if (!loaded(sky.picture)) return;
+  if (loaded(sky.picture))
+    send_picture_light();
+  else if (sky_light_ready())
+    send_air_light();
+}
+
+void Renderer::Impl::send_picture_light() {
   const render_math::HarmonicFloats harmonics = render_math::harmonic_floats(sky.irradiance);
   SetShaderValueV(shader, lit_uniforms.sky_irradiance, harmonics.data(), SHADER_UNIFORM_VEC3, kSkyHarmonics);
   bind_cube_for_the_frame(shader, lit_uniforms.sky_reflections, kSkyReflectionSlot, sky.reflections);

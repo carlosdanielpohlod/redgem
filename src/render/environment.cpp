@@ -23,8 +23,10 @@ constexpr float kDayWind = 0.4f;
 constexpr float kDayShadows = 1.0f;
 constexpr float kDayAmbientOcclusion = 0.8f;
 constexpr float kDayFoliageTranslucency = 0.5f;
-constexpr float kNeutralGrade = 1.0f;  // contrast and saturation that change nothing
-constexpr float kFullShadows = 1.0f;   // the most a 0..1 strength (shadows, occlusion, vignette) can be
+constexpr float kDayClouds = 0.35f;
+constexpr float kDayCloudHeight = 1500.0f;  // meters: fair-weather cumulus
+constexpr float kNeutralGrade = 1.0f;       // contrast and saturation that change nothing
+constexpr float kFullShadows = 1.0f;        // the most a 0..1 strength (shadows, occlusion, vignette) can be
 
 // The properties that are numbers, and the part of the environment each one sets.
 struct NumberProp {
@@ -46,6 +48,9 @@ constexpr NumberProp kNumberProps[] = {
     {props::environment::kGrain, &Environment::grain},
     {props::environment::kAberration, &Environment::aberration},
     {props::environment::kGlowLimit, &Environment::glow_limit},
+    {props::environment::kAtmosphereHaze, &Environment::atmosphere_haze},
+    {props::environment::kAerialPerspective, &Environment::aerial_perspective},
+    {props::environment::kCloudHeight, &Environment::cloud_height},
 };
 // The ones that are a 0..1 strength.
 constexpr NumberProp kStrengthProps[] = {
@@ -53,6 +58,7 @@ constexpr NumberProp kStrengthProps[] = {
     {props::environment::kShadows, &Environment::shadows},
     {props::environment::kAmbientOcclusion, &Environment::ambient_occlusion},
     {props::environment::kFoliageTranslucency, &Environment::foliage_translucency},
+    {props::environment::kClouds, &Environment::clouds},
 };
 
 void read_color(const PropertyMap& props, const char* key, Vec3& out) {
@@ -123,6 +129,13 @@ Environment day_sky() {
   return env;
 }
 
+// The air's sky, with a few clouds.
+void add_day_air(Environment& env) {
+  env.atmosphere = true;
+  env.clouds = kDayClouds;
+  env.cloud_height = kDayCloudHeight;
+}
+
 }  // namespace
 
 Environment default_environment() {
@@ -138,6 +151,7 @@ Environment default_environment() {
   env.foliage_translucency = kDayFoliageTranslucency;
   env.contrast = kNeutralGrade;
   env.saturation = kNeutralGrade;
+  add_day_air(env);
   return env;
 }
 
@@ -149,6 +163,7 @@ Environment environment_from_props(const PropertyMap& props) {
   for (const NumberProp& prop : kStrengthProps) read_strength(props, prop.key, env.*prop.value);
   read_sky_and_quality(props, env);
   read_auto_exposure(props, env.auto_exposure);
+  env.atmosphere = get_bool(props, props::environment::kAtmosphere).value_or(env.atmosphere);
   return env;
 }
 
@@ -163,6 +178,7 @@ PropertyMap environment_props(const Environment& env) {
   for (const NumberProp& prop : kStrengthProps) props[prop.key] = static_cast<double>(env.*prop.value);
   write_sky_and_quality(env, props);
   write_auto_exposure(env.auto_exposure, props);
+  props[props::environment::kAtmosphere] = env.atmosphere;
   return props;
 }
 

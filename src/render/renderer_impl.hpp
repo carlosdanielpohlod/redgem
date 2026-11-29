@@ -11,6 +11,7 @@
 //   renderer_frame_texels.cpp what the vertex shader reads of a frame: its matrices, its bones
 //   renderer_environment.cpp  lights, atmosphere and the sky
 //   renderer_sky.cpp          the sky as a picture, and its light
+//   renderer_atmosphere.cpp   the air: its sky, its haze and the light of its sky
 //   renderer_objects.cpp      the scene's objects
 //   renderer_see_through.cpp  their see-through parts, after the opaque ones
 //   renderer_scatter.cpp      copies scattered in great numbers
@@ -31,11 +32,13 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <future>
 #include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
+#include "render/atmosphere.hpp"
 #include "render/game_fonts.hpp"
 #include "render/capture_views.hpp"
 #include "render/environment.hpp"
@@ -53,11 +56,13 @@
 #include "render/render_math.hpp"
 #include "render/renderer.hpp"
 #include "render/scatter_chunks.hpp"
+#include "render/scene_lights.hpp"
 #include "render/screen_levels.hpp"
 #include "render/shader_programs.hpp"
 #include "render/shaders/lit_fragment.hpp"
 #include "render/shadow_cascades.hpp"
 #include "render/sky_harmonics.hpp"
+#include "render/sky_light.hpp"
 #include "render/temporal.hpp"
 #include "render/terrain_look.hpp"
 #include "render/terrain_textures.hpp"
@@ -87,6 +92,13 @@ inline constexpr int kTerrainTextureSlot = 17;
 inline constexpr int kTerrainSurfaceSlot = kTerrainTextureSlot + 1;
 inline constexpr int kTerrainSplatSlot = kTerrainTextureSlot + 2;
 inline constexpr int kNoTerrainYet = -2;  // a pass that told the lit shader of no terrain (kNoIndex is none)
+// The air's tables and the clouds' noise (see shaders/atmosphere.hpp), read by the sky and the lit
+// shader all frame long.
+inline constexpr int kAerialSlot = 20;
+inline constexpr int kCloudNoiseSlot = 21;
+inline constexpr int kSkyViewSlot = 22;
+inline constexpr int kTransmittanceSlot = 23;
+inline constexpr int kMultipleSlot = 24;
 
 // raylib numbers what is on the graphics card; zero is what was never loaded (or is released).
 inline bool loaded(const Texture2D& texture) { return texture.id != 0; }
@@ -196,6 +208,33 @@ struct SkyTextures {
   render_math::SkyHarmonics irradiance{};
 };
 
+// The air on the graphics card (see shaders/atmosphere.hpp), and the sky's light worked out from it.
+struct AirState {
+  bool on = false;   // this frame's environment has the air
+  bool sky = false;  // ... and the air draws the sky (it names no sky picture)
+  render_math::Atmosphere model;
+  Vec3 ground{};             // the ground's color the first two tables were made for
+  bool tables_made = false;  // transmittance and multiple, for `model` and `ground`
+  RenderTexture2D transmittance{};
+  RenderTexture2D multiple{};
+  RenderTexture2D sky_view{};
+  RenderTexture2D aerial{};
+  RenderTexture2D picture{};  // the air's sky as a picture, read back to work its light out
+  Texture2D cloud_noise{};
+  Vec3 sun_color{};  // the scene's sun before the air
+  Vec3 to_sun{};
+  float eye_height = 0.0f;  // km above the ground
+  // The sky's light: its cube of reflections and its harmonics once worked out, what for, the next
+  // one being worked out on another thread, and the sky's colors for what takes a gradient.
+  unsigned int reflections = 0;
+  render_math::SkyHarmonics irradiance{};
+  bool light_made = false;
+  render_math::SkyLightKey made;
+  std::future<render_math::SkyLight> next;
+  render_math::SkyLightKey next_key;
+  render_math::SkyGradient gradient;
+};
+
 inline constexpr std::size_t kHistories = 2;  // the mixed frames: this one's, and the last one's
 // Auto exposure's adapted brightness: this frame's and the last one's, a texel each.
 inline constexpr std::size_t kExposures = 2;
@@ -227,6 +266,9 @@ struct PreviousTexels {
   unsigned int from = 0;  // a framebuffer of the frame's texels
   unsigned int to = 0;    // one of `texture`
 };
+
+// Points the air's samplers of a shader (those it has) at the slots their tables are bound to.
+void assign_air_slots(const Shader& program);
 
 // One texel of a texture `pixels` wide, in texture coordinates.
 inline float texel_of(int pixels) { return 1.0f / static_cast<float>(pixels); }
@@ -264,6 +306,13 @@ struct Renderer::Impl {
   int lit_instance_slot = render_detail::kNoLocation;  // the vertex attribute each copy's record number goes to
   int depth_instance_slot = render_detail::kNoLocation;
   Shader sky_shader{};
+  // The air's tables, and its sky as a picture (renderer_atmosphere.cpp).
+  Shader transmittance_shader{};
+  Shader multiple_shader{};
+  Shader sky_view_shader{};
+  Shader aerial_shader{};
+  Shader sky_picture_shader{};
+  render_detail::AirState air;
   Shader particle_shader{};
   render_detail::ParticleUniforms particle_uniforms;
   Shader glow_limit_shader{};
@@ -505,6 +554,7 @@ struct Renderer::Impl {
   // Uploads the scene's terrains when they changed, or only their weights when those did.
   void sync_terrains(const SceneDesc& desc);
   void follow_terrain_weights(const SceneDesc& desc);
+  void assign_lit_slots(const shaders::LitFeatures& features);
   void assign_terrain_slots(const shaders::LitFeatures& features);
   void upload_terrains(const SceneDesc& desc);
   void sync_terrain(render_detail::GpuTerrain& terrain, const TerrainLayers& layers, const SceneDesc& desc);
@@ -539,11 +589,11 @@ struct Renderer::Impl {
 
   Camera3D camera_for(const Scene& scene) const;
   // What every pass of a frame needs before the picture is drawn: where things are, the lights,
-  // the sun's shadow map and one more face of the reflections. `aspect`: width over height.
+  // the air, the sun's shadow map and one more face of the reflections. `aspect`: width over height.
   void prepare_frame(const Scene& scene, const Camera3D& camera, const Environment& env, float aspect,
                      const ParticleSystem* particles);
   // The frame's per-object data (texels and decals) and its lights, seen from `eye`.
-  void prepare_scene_data(const Scene& scene, const Environment& env, Vec3 eye);
+  void prepare_scene_data(const Scene& scene, const Environment& env, Vec3 eye, SceneLights lights);
   // The frame's passes, each timed by gpu_timers: prepare_frame, draw_lit_scene, post_process.
   void draw_timed_passes(const Scene& scene, const Camera3D& camera, const Environment& env, float aspect,
                          const ParticleSystem* particles, const RenderTexture2D* output);
@@ -600,7 +650,7 @@ struct Renderer::Impl {
   // --- Lights, atmosphere and the sky (renderer_environment.cpp) --------------------------------
 
   // Sends the sun, the point lights nearest to the viewer and the environment to the shaders.
-  void apply_lights(const Scene& scene, const Environment& env, Vec3 viewer);
+  void apply_lights(SceneLights lights, const Environment& env, Vec3 viewer);
   void pick_frame_lights(std::vector<PointLight> points, const Environment& env, Vec3 viewer);
   void send_lights(Vector3 sun_direction, Vector3 sun_color, float ambient,
                    const render_math::PointLightUniforms& points);
@@ -608,15 +658,57 @@ struct Renderer::Impl {
   void send_sky_dome(const Environment& env, Vector3 sun_direction, Vector3 sun_color);
   // A dome around the camera, behind everything (no depth written).
   void draw_sky(const Camera3D& camera);
+  // The sky's colors for what takes a gradient: the environment's, or the air's sky's once its
+  // light is worked out.
+  render_math::SkyGradient sky_gradient(const Environment& env) const;
+
+  // --- The air (renderer_atmosphere.cpp) --------------------------------------------------------
+
+  void compile_air_shaders();
+  // The air's part of a frame, before anything is drawn with it: its tables, the light of its sky,
+  // and the sun as it comes through it (into `lights`).
+  void prepare_air(const Environment& env, const Camera3D& camera, SceneLights& lights);
+  void draw_air(const Environment& env);
+  void load_air_targets();
+  // The transmittance and multiple scattering tables, made again when the air changed.
+  void make_air_tables(const Environment& env);
+  bool air_tables_current(const render_math::Atmosphere& model, Vec3 ground) const;
+  void draw_multiple_table();
+  // The sky around the eye and the aerial table: every frame (the sun and the eye move).
+  void draw_air_views();
+  // Draws one table through its pass, every texel replaced.
+  void draw_air_table(const Shader& pass, const RenderTexture2D& table);
+  void bind_air_tables();
+  // The air's numbers, for a shader that reads them.
+  void send_air_model(const Shader& program) const;
+  // What reads the air's sky and haze takes besides: the sun above it, the aerial reach and the
+  // clouds.
+  void send_air_reading(const Shader& program, const Environment& env) const;
+  // The light of the air's sky, worked out again when the sun or the air changed enough: the first
+  // time at once, after that on another thread while the frames go on.
+  void refresh_air_light(const Environment& env);
+  render_math::SkyLightKey air_light_key(const Environment& env) const;
+  FloatImage draw_air_picture(const Environment& env);
+  void collect_air_light();
+  void upload_air_light(const render_math::SkyLight& light);
+  // Whether the lit shader takes its light from the sky all around from a worked-out picture: a
+  // sky picture, or the air's sky.
+  bool sky_light_ready() const;
+  void send_air_light();
+  void release_air();
+  void unload_air_shaders();
 
   // --- The sky as a picture (renderer_sky.cpp) --------------------------------------------------
 
   // Loads the picture the environment names the first time it names it (and lets the last one go).
   void use_sky_picture(const Environment& env);
   void upload_sky_picture(const FloatImage& picture);
+  // The split sum's table both a sky picture's light and the air's take: made once.
+  void ensure_reflectance_table();
   void release_sky_picture();
   // Tells the lit and sky shaders whether the sky is a picture, how it is turned and its light.
   void send_sky_light(const Environment& env);
+  void send_picture_light();
   void release_sky_light();
 
   // --- Objects (renderer_objects.cpp) -----------------------------------------------------------

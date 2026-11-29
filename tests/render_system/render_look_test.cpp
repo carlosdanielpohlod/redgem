@@ -190,8 +190,10 @@ TEST_CASE("scattered copies near the end of their distances fade out a share of 
 
 TEST_CASE("cascaded shadows of a sun as wide as asked have softer edges than a sharp sun's") {
   RenderStage stage;
-  const Picture sharp = shadow_of(stage, {{"shadow_cascades", kCascades}}, "shadow_sharp");
-  const Picture soft = shadow_of(stage, {{"shadow_cascades", kCascades}, {"shadow_softness", kSoftSun}}, "shadow_soft");
+  // (The air's ground under the horizon would count as edges: the sky's colors keep to the shadow.)
+  const Picture sharp = shadow_of(stage, {{"shadow_cascades", kCascades}, {"atmosphere", false}}, "shadow_sharp");
+  const Picture soft = shadow_of(
+      stage, {{"shadow_cascades", kCascades}, {"shadow_softness", kSoftSun}, {"atmosphere", false}}, "shadow_soft");
   REQUIRE(sharp.find(in_shadow).count > kSomeShadow);
   REQUIRE(soft.find(in_shadow).count > kSomeShadow);
   CHECK(static_cast<float>(soft.find(on_an_edge).count) >

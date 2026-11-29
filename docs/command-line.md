@@ -58,7 +58,7 @@ editor would save it.
 
 ```console
 $ redgem scene list games/platformer
-scene main: 27 objects (#id name, then what differs from the defaults)
+scene main: 28 objects (#id name, then what differs from the defaults)
 #0 Ground pos=0,-0.5,-4 scale=14,1,14 collider=box
 #4 MovingPlatform pos=0,1.5,-25 scale=3,0.5,3 scripts=Mover axis=x body=kinematic distance=2.5 speed=1.2
 #5 Player pos=0,1.1,0 scripts=Player body=character jump_speed=9 speed=6 tag=player

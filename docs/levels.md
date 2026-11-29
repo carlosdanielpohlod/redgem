@@ -29,7 +29,11 @@ Environment in the editor, or a Blender empty) sets the mood through its propert
 
 | Property | Meaning |
 |----------|---------|
-| `sky_top`, `sky_horizon`, `ground_color` | colors of the sky gradient, as `#rrggbb`; they also light the scene |
+| `atmosphere` | `true` (the default) draws the sky from the air itself: blue overhead, paler and hazier toward the horizon, red and gold when the sun is low, the sun's light reddened as it crosses the air, the light of that sky on every surface, and haze on far things (see "The air") |
+| `atmosphere_haze` | how much haze the air holds: 1 (the default) is a clear day, 3 to 6 a humid or summer haze (whiter sky, thicker air far away), 0 only the air's molecules |
+| `aerial_perspective` | the world's distances times this as they cross the air (1, the default, is as they are): a small world looks as deep as a large one with 5 to 20; 0 puts no haze on things |
+| `clouds`, `cloud_height` | a layer of clouds lit by the sun, 0 (a clear sky) to 1 (overcast; 0.35 unless given), its underside `cloud_height` meters up (1500 unless given); they drift with the wind and their shadows sweep the ground |
+| `sky_top`, `sky_horizon`, `ground_color` | colors of the sky gradient, as `#rrggbb`; they also light the scene (with `atmosphere`, only `ground_color` counts: the ground the air's light bounces off far away) |
 | `fog_color`, `fog_density` | distance fog (it follows the horizon color unless given its own) |
 | `fog_height`, `fog_falloff` | experimental: fog that lies low. `fog_density` is its thickness at `fog_height` meters, and it thins by e every 1/`fog_falloff` meters up (0, the default, keeps it as thick at any height) |
 | `fog_sun_scatter` | experimental: how much sunlight the fog throws toward the eye: looking toward the sun, fog glows (0, the default, is none; 1 is a lot) |
@@ -136,6 +140,19 @@ new scene, starts settled. Scripts can change each setting for the game's camera
 
 Glossy surfaces reflect their surroundings: the engine keeps capturing the scene around the camera
 (one cube face per frame) and uses it for reflections and ambient light.
+
+**The air.** With `atmosphere` on, the engine works out how sunlight scatters in a planet's air
+(molecules turn the sky blue; aerosols, `atmosphere_haze`, whiten it and glow around the sun) and
+draws the sky from it, with the sun's disc and the clouds. Move the sun and the sky follows: low,
+it turns orange and the light it gives the scene turns warm; under the horizon, it is twilight. The
+same air lies between the camera and everything it sees, so far hills fade into the sky's color;
+`aerial_perspective` makes a small world look as deep as a large one. Surfaces are lit by that sky
+as by a sky picture, worked out again when the sun moves (a moment later, on another thread, so
+the frames go on). The sun light's own color is the sun's above the air: keep it white or nearly
+so, the air reddens it. A `sky_image` still draws the sky and lights the scene; the air then only
+hazes far things. A scene with no sun, or a sun of no light, keeps the sky's colors (`sky_top`
+and the rest): the air's sky is only as bright as its sun. `fog_density` and the low fog still work
+on top of it.
 
 **A sky picture.** `sky_image = "meadow_sky"` puts a picture of the whole sky around the scene
 (`images/meadow_sky.hdr`, `.png` or `.jpg`): an *equirectangular* picture, twice as wide as it is

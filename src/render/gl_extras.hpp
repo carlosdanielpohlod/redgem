@@ -7,6 +7,7 @@
 // queries.
 
 #include <cstdint>
+#include <vector>
 
 namespace redgem::render_detail {
 
@@ -52,6 +53,10 @@ void set_depth_range(float nearest, float farthest);
 // The most pixels a side of a texture or a render buffer may have on the card: of a picture drawn
 // off screen.
 int largest_target_side();
+
+// The color of a framebuffer of float texels, `width` x `height`, as four floats a texel (red,
+// green, blue, alpha), rows bottom first. Waits for the card to finish drawing it.
+std::vector<float> read_float_pixels(unsigned int framebuffer, int width, int height);
 
 // Cube maps filtered across the seams between their faces (always so on OpenGL ES 3).
 void filter_cube_maps_across_seams();

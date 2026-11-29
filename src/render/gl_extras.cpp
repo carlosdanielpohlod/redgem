@@ -219,6 +219,16 @@ void set_depth_range(float nearest, float farthest) {
 #endif
 }
 
+std::vector<float> read_float_pixels(unsigned int framebuffer, int width, int height) {
+  constexpr std::size_t kFloatsPerTexel = 4;
+  std::vector<float> texels(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * kFloatsPerTexel);
+  rlBindFramebuffer(RL_READ_FRAMEBUFFER, framebuffer);
+  glPixelStorei(GL_PACK_ALIGNMENT, 1);
+  glReadPixels(0, 0, width, height, GL_RGBA, GL_FLOAT, texels.data());
+  rlBindFramebuffer(RL_READ_FRAMEBUFFER, 0);
+  return texels;
+}
+
 void filter_cube_maps_across_seams() {
 #if !defined(GRAPHICS_API_OPENGL_ES3)
   glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);

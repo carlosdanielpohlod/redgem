@@ -46,6 +46,9 @@ the same pull request.
   the editor, which shows every texture at full size. It does not shrink `.ktx2` pictures, which go
   to the card as they are. Compression by the driver is BC1 and BC3 only: no BC5 for normal maps nor BC7,
   and none on OpenGL ES (Android, the web).
+- The air's haze (`atmosphere`) lies over surfaces and its sky, but not over particles. Its clouds
+  are one flat layer, drawn in the sky only (not over the scene between the camera and them), and
+  the air's light is not shadowed by hills or trees: haze in the shade glows as in the open.
 - Low fog (`fog_falloff`), its sunlight (`fog_sun_scatter`) and `haze` lie over surfaces only.
   The sky behind them gets none, so a scene with thick low fog matches its `fog_color` to the
   horizon. What water reflects is fogged as before, as thick at any height. The fog's light is

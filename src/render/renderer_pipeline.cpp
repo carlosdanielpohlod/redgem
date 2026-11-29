@@ -64,13 +64,14 @@ void Renderer::Impl::compile_shaders() {
   motion_shader = compile_shader(shaders::motion_vertex().c_str(), shaders::motion_fragment().c_str(), "motion");
   temporal_shader = compile_shader(nullptr, shaders::kTemporalFragment, "temporal anti-aliasing");
   sharpen_shader = compile_shader(nullptr, shaders::kSharpenFragment, "sharpening");
-  sky_shader = compile_shader(shaders::kSkyVertex, shaders::kSkyFragment, "sky");
+  sky_shader = compile_shader(shaders::kSkyVertex, shaders::sky_fragment().c_str(), "sky");
   particle_shader = compile_shader(shaders::kParticleVertex, shaders::particle_fragment().c_str(), "particles");
   decal_shader = compile_shader(shaders::kDecalVertex, shaders::kDecalFragment, "decals");
   antialias_shader = compile_shader(nullptr, shaders::kAntialiasFragment, "anti-aliasing");
   panorama_shader = compile_shader(nullptr, shaders::kPanoramaFragment, "reflection panorama");
   occlusion_shader = compile_shader(nullptr, shaders::kAmbientOcclusionFragment, "ambient occlusion");
   compile_post_shaders();
+  compile_air_shaders();
 }
 
 // The passes that work on the lit picture: bloom, tone mapping and the exposure.
@@ -93,13 +94,18 @@ void Renderer::Impl::compile_lit(const shaders::LitFeatures& features) {
   depth_water = find_water_uniforms(depth_shader);
   motion_water = find_water_uniforms(motion_shader);
   lit_instance_slot = find_instance_slot(shader);
-  // A cube map's sampler must never share a slot with a picture's, even unused: given its own.
-  assign_slot(shader, lit_uniforms.sky_reflections, kSkyReflectionSlot);
-  assign_slot(shader, lit_uniforms.sky_reflectance, kSkyReflectanceSlot);
-  assign_terrain_slots(features);
+  assign_lit_slots(features);
   for (Material& material : materials) material.shader = shader;
   fallback_material.shader = shader;
   lit_features = features;
+}
+
+// A cube map's sampler must never share a slot with a picture's, even unused: given its own.
+void Renderer::Impl::assign_lit_slots(const shaders::LitFeatures& features) {
+  assign_slot(shader, lit_uniforms.sky_reflections, kSkyReflectionSlot);
+  assign_slot(shader, lit_uniforms.sky_reflectance, kSkyReflectanceSlot);
+  assign_terrain_slots(features);
+  if (features.atmosphere) assign_air_slots(shader);
 }
 
 // A terrain's arrays are never sampled through a slot a 2D picture is bound to: given their own.
@@ -145,6 +151,7 @@ void Renderer::Impl::release_frame_buffers() {
 }
 
 void Renderer::Impl::release_sky() {
+  release_air();
   release_sky_light();
   free_maps(sky_material);
   if (sky_mesh.vaoId != 0) UnloadMesh(sky_mesh);

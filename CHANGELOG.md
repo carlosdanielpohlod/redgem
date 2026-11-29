@@ -17,6 +17,14 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **A sky made of air.** The environment's new `atmosphere` (on by default) draws the sky from how
+  sunlight scatters in the air: blue overhead, pale and hazy at the horizon, orange at sunset,
+  with the sun's disc and a layer of clouds lit by the sun (`clouds`, `cloud_height`) whose
+  shadows drift over the ground. The sun's light is reddened as it crosses the air, surfaces are
+  lit by that sky (worked out again on another thread when the sun moves), and far things fade
+  into it (`atmosphere_haze`, `aerial_perspective`). A `sky_image` still replaces the sky.
+- `redgem shot` says how long the graphics card took over a frame, pass by pass.
+
 - **A full game says why.** A guest turned away from a game with no place left now hears why,
   through `Network.on_fail`: "the game is full: no place is left of the 16 it has", in the
   language of the machine that turned it away. A host, a relay and a dedicated server all say it
