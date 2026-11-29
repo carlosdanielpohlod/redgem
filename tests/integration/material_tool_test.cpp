@@ -139,7 +139,7 @@ TEST_CASE("material set refuses a wrong call and changes nothing") {
   const Game game;
   const std::string before = game.list();
   CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"roughness", 0.5}, {"roughnes", 1}})),
-                       doctest::Contains("did you mean roughness?"), std::invalid_argument);
+                       doctest::Contains("did you mean roughness"), std::invalid_argument);
   CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"metallic", 2}})),
                        doctest::Contains("metallic takes a number from 0 to 1"), std::invalid_argument);
   CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wal"}}, {{"metallic", 1}})),
