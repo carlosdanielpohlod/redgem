@@ -84,6 +84,33 @@ TEST_CASE("game_query lists what a ray between two points and a sphere meet, nea
   CHECK(has(near_crates, "Crate2"));
 }
 
+TEST_CASE("game_query finds the walkable way between two points, baking the grid first") {
+  const std::string way = answer({{"action", "path"}, {"from", "0,1,0"}, {"to", "3,1,2"}});
+  CHECK(has(way, "the navigation grid was baked for this answer\n"));
+  CHECK(has(way, "a way of "));
+  CHECK(has(way, " m long:\n  "));
+  const std::string nowhere = answer({{"action", "path"}, {"from", "0,1,0"}, {"to", "900,1,900"}});
+  CHECK(has(nowhere, "no walkable way from 0,1,0 to 900,1,900"));
+  CHECK(has(nowhere, "to has nothing walkable within 8 m"));
+  CHECK_THROWS_AS(mcp::game_query(kPlatformer, {{"action", "path"}, {"from", "0,1,0"}}), std::invalid_argument);
+}
+
+TEST_CASE("game_query tells the navigation grid, the animation and the physics of the playing game") {
+  const std::string grid = answer({{"action", "navigation"}});
+  CHECK(has(grid, " walkable cells; baked in "));
+  CHECK(has(grid, "settings: cell_size 0.25 m, agent_radius 0.4 m"));
+  const std::string clips = answer({{"action", "animation"}, {"object", "Player"}});
+  CHECK(has(clips, "clips"));
+  CHECK(has(clips, "#5 Player: plays"));
+  const std::string world = answer({{"action", "physics"}, {"frames", 1}});
+  CHECK(has(world, "bodies: "));
+  CHECK(has(world, " character"));
+  CHECK(has(world, " sleeping)\n"));
+  CHECK(has(world, "joints the scene came with: "));
+  CHECK_THROWS_WITH_AS(mcp::game_query(kPlatformer, {{"action", "animation"}, {"object", "Nope"}}),
+                       doctest::Contains("Nope"), std::invalid_argument);
+}
+
 TEST_CASE("game_query says how many frames were played when the game ended sooner") {
   const ScriptedGame game("@frames = (@frames || 0) + 1; Game.quit if @frames == 5");
   CHECK(has(answer_in(game, {{"action", "inspect"}, {"object", "Player"}, {"frames", 600}}), "after 5 frames: "));
