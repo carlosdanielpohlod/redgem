@@ -23,7 +23,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   checked first and as one undo step in a live editor. A material's blending (`alpha_mode`,
   `alpha_cutoff`) and sides (`double_sided`) are now saved from what the editor holds.
 
-
 ## [0.8.0] - 2026-11-29
 
 ### Migrating
