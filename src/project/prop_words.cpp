@@ -30,8 +30,8 @@ constexpr double kStiffestSpring = 1000.0;   // hertz
 constexpr int kDecimals = 3;
 
 struct Word {
-  const char* key;
-  Kind kind;
+  const char* key = nullptr;
+  Kind kind = Kind::Text;
   double low = 0.0;
   double high = 0.0;
   const char* const* choices = nullptr;
