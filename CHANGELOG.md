@@ -17,6 +17,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **Property words are checked.** `scene_edit` and `redgem scene set` check the properties the
+  engine reads (`prop.body`, `prop.mass`, `prop.joint_damping`, `prop.tint`...) and refuse a wrong
+  value with what the property takes, instead of leaving it for the game to read as a default.
+  An environment object's settings are checked as the `environment` tool checks them. The docs
+  list every property word, the ones the editor writes too.
+
 - **Agents change materials.** MCP's new `material` tool lists the scene's materials, with how many
   objects show each one, their fields and their pictures. It sets a material's color, opacity,
   metallic, roughness, emission and its strength, blending, sides, coat and texture slots, all
