@@ -31,6 +31,12 @@ if [[ "${1:-}" == "--test" ]]; then
   shift
 fi
 ABIS=("$@")
+for abi in ${ABIS[@]+"${ABIS[@]}"}; do
+  if [[ "${abi}" == -* ]]; then
+    echo "usage: build_runtime.sh [--test] [abi...]: ${abi} is not a processor (--test comes first)" >&2
+    exit 2
+  fi
+done
 read -r -a EXTRA_CMAKE_ARGS <<<"${REDGEM_ANDROID_CMAKE_ARGS:-}"
 if [[ ${#ABIS[@]} -eq 0 ]]; then
   ABIS=(arm64-v8a x86_64)

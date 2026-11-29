@@ -23,6 +23,7 @@ MEMORY="${REDGEM_EMULATOR_MEMORY:-4G}"
 BOOT_SECONDS="${REDGEM_BOOT_SECONDS:-300}"  # an emulator that has not booted by then fails the run
 TEST_SECONDS="${REDGEM_TEST_SECONDS:-600}"  # nor does a test that has not ended by then
 STOP_SECONDS=30                             # how long the emulator is given to stop by itself
+APP_START_SECONDS=60                        # an app not running by then has failed to start
 ADB_SECONDS=120                             # an adb command that takes longer is given up
 POLL_SECONDS=2
 PORT=5584  # the emulator's console port (its adb name is emulator-<port>); one few others use
@@ -70,18 +71,24 @@ unit="redgem-emulator-$$"  # the scope it runs in: what it used at most is read 
 
 say() { echo "run_system_test: $*" >&2; }
 
+# Every program started here is started with the lock's descriptor (9) closed: one that outlives
+# the script (adb's server, a stray part of the emulator) would otherwise hold the lock for ever.
+
 # Runs a command, or says it in a dry run.
 run() {
   if ${dry_run}; then
     echo "+ $*"
   else
-    "$@"
+    "$@" 9>&-
   fi
 }
 
 # (Each adb command has a time limit: one sent to an emulator that has stopped would wait for it
 # for ever.)
 adb_on() { run timeout "${ADB_SECONDS}" "${adb_tool}" -s "${serial}" "$@"; }
+
+# An adb command's output, or nothing when it fails or takes too long.
+adb_says() { timeout "${ADB_SECONDS}" "${adb_tool}" -s "${serial}" "$@" 2>/dev/null 9>&- | tr -d '\r' || true; }
 
 # (These three run from the trap on the way out.)
 # shellcheck disable=SC2329
@@ -94,7 +101,8 @@ emulator_pids() {
 
 alive() { kill -0 "$1" 2>/dev/null; }
 
-# Asks the emulator to stop, then stops what is left of it by its process ids.
+# Asks the emulator to stop, then stops what is left of it by its process ids, and last whatever
+# is still in its own scope (what the emulator's processes started in turn).
 # shellcheck disable=SC2329
 stop_emulator() {
   [[ -n "${emulator_pid}" ]] || return 0
@@ -102,7 +110,7 @@ stop_emulator() {
   pids="$(emulator_pids)"
   note_peak
   say "the emulator used at most ${peak:-an unknown amount of} bytes"
-  timeout 20 "${adb_tool}" -s "${serial}" emu kill >/dev/null 2>&1 || true
+  timeout 20 "${adb_tool}" -s "${serial}" emu kill >/dev/null 2>&1 9>&- || true
   local waited=0
   while alive "${emulator_pid}" && [[ ${waited} -lt ${STOP_SECONDS} ]]; do
     sleep 1
@@ -115,6 +123,7 @@ stop_emulator() {
   for pid in ${pids}; do
     if alive "${pid}"; then kill -KILL "${pid}" 2>/dev/null || true; fi
   done
+  systemctl --user kill --signal=KILL "${unit}" 2>/dev/null || true
   emulator_pid=""
 }
 
@@ -149,6 +158,8 @@ take_lock() {
     echo "+ flock ${LOCK}"
     return
   fi
+  # (adb's server is started first, outside the lock: it outlives the script.)
+  "${adb_tool}" start-server >/dev/null 2>&1 || true
   exec 9>"${LOCK}"
   say "waiting for the machine's heavy-job lock (${LOCK})"
   flock 9
@@ -174,11 +185,11 @@ start_emulator() {
     echo "+ ${command[*]} &"
     return
   fi
-  if "${adb_tool}" devices | grep -q "^${serial}"; then
+  if "${adb_tool}" devices 9>&- | grep -q "^${serial}"; then
     say "${serial} is already running: stop it first"
     exit 1
   fi
-  "${command[@]}" >"${work_dir}/emulator.log" 2>&1 &
+  "${command[@]}" >"${work_dir}/emulator.log" 2>&1 9>&- &
   emulator_pid=$!
   say "emulator ${avd} started (process ${emulator_pid}, at most ${MEMORY})"
 }
@@ -189,7 +200,7 @@ wait_for_boot() {
     return
   fi
   local deadline=$((SECONDS + BOOT_SECONDS))
-  until [[ "$(timeout "${ADB_SECONDS}" "${adb_tool}" -s "${serial}" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]]; do
+  until [[ "$(adb_says shell getprop sys.boot_completed)" == "1" ]]; do
     if ! alive "${emulator_pid}"; then
       say "the emulator stopped while booting:"
       tail -n 20 "${work_dir}/emulator.log" >&2
@@ -204,15 +215,19 @@ wait_for_boot() {
   say "the emulator booted"
 }
 
-# Builds the game's app with the test runtime; prints the APK's path.
+# Builds the game's app with the test runtime; prints the APK's path (the one APK in the output).
 build_app() {
+  local out="${work_dir}/out"
   if ${dry_run}; then
-    echo "+ ${REDGEM} build ${game} ${work_dir}/out --target android --android-runtimes ${RUNTIMES}" >&2
-    echo "${work_dir}/out/game.apk"
+    echo "+ ${REDGEM} build ${game} ${out} --target android --android-runtimes ${RUNTIMES}" >&2
+    echo "${out}/game.apk"
     return
   fi
-  "${REDGEM}" build "${game}" "${work_dir}/out" --target android --android-runtimes "${RUNTIMES}" |
-    sed -n 's/.*adb install //p'
+  if ! "${REDGEM}" build "${game}" "${out}" --target android --android-runtimes "${RUNTIMES}" >&2 9>&-; then
+    say "the build failed"
+    return 1
+  fi
+  find "${out}" -maxdepth 1 -name '*.apk' | head -n 1
 }
 
 # The app's id, read from the APK by the SDK's own tool.
@@ -226,31 +241,45 @@ package_of() {
   "${aapt2}" dump packagename "$1"
 }
 
+# What keeps a test from ending: the emulator or the app gone, or the time up. Says it and prints
+# the exit code the run ends with; prints nothing while the test may still end.
+# (The app may take a moment to start: it is only missed once it ran, or after APP_START_SECONDS.)
+stopper() {
+  local started_at="$1" ran="$2" running="$3"
+  if ! alive "${emulator_pid}"; then
+    say "the emulator stopped while the test ran:"
+    tail -n 20 "${work_dir}/emulator.log" >&2
+    echo 1
+  elif [[ -z "${running}" ]] && { ${ran} || [[ $((SECONDS - started_at)) -ge ${APP_START_SECONDS} ]]; }; then
+    say "the app is not running, and it wrote no result"
+    echo 1
+  elif [[ $((SECONDS - started_at)) -ge ${TEST_SECONDS} ]]; then
+    say "the test did not end in ${TEST_SECONDS} s"
+    echo "${EXIT_TIMED_OUT}"
+  fi
+}
+
 # Waits for the test's result; prints its exit code.
 wait_for_result() {
-  local result="$1/${RESULT_FILE}"
+  local result="$1/${RESULT_FILE}" package="$2"
   if ${dry_run}; then
-    echo "+ wait for ${result}" >&2
+    echo "+ wait for ${result} while ${package} runs" >&2
     echo 0
     return
   fi
-  local deadline=$((SECONDS + TEST_SECONDS))
-  local said=""
+  local started_at=${SECONDS} ran=false said="" running stop
   until [[ "${said}" == exit=* ]]; do
     note_peak
-    if ! alive "${emulator_pid}"; then
-      say "the emulator stopped while the test ran:"
-      tail -n 20 "${work_dir}/emulator.log" >&2
-      echo 1
-      return
-    fi
-    if [[ ${SECONDS} -ge ${deadline} ]]; then
-      say "the test did not end in ${TEST_SECONDS} s"
-      echo "${EXIT_TIMED_OUT}"
-      return
-    fi
     sleep "${POLL_SECONDS}"
-    said="$(timeout "${ADB_SECONDS}" "${adb_tool}" -s "${serial}" shell cat "${result}" 2>/dev/null | tr -d '\r' || true)"
+    said="$(adb_says shell cat "${result}")"
+    [[ "${said}" == exit=* ]] && break
+    running="$(adb_says shell pidof "${package}")"
+    [[ -n "${running}" ]] && ran=true
+    stop="$(stopper "${started_at}" "${ran}" "${running}")"
+    if [[ -n "${stop}" ]]; then
+      echo "${stop}"
+      return
+    fi
   done
   echo "${said#exit=}"
 }
@@ -258,8 +287,8 @@ wait_for_result() {
 take_lock
 start_emulator
 wait_for_boot
-apk="$(build_app)"
-[[ -n "${apk}" ]] || { say "the build failed"; exit 1; }
+apk="$(build_app)" || exit 1
+[[ -n "${apk}" ]] || { say "the build made no APK"; exit 1; }
 package="$(package_of "${apk}")"
 folder="/sdcard/Android/data/${package}/files/${TEST_FOLDER}"
 adb_on install -r "${apk}"
@@ -271,11 +300,11 @@ adb_on push "${work_dir}/${REQUEST_FILE}" "${folder}/${REQUEST_FILE}"
 adb_on logcat -c
 # The device's log, kept as it comes (the emulator may not be there to ask once the test ends).
 if ! ${dry_run}; then
-  "${adb_tool}" -s "${serial}" logcat -v brief >"${work_dir}/logcat.txt" 2>&1 &
+  "${adb_tool}" -s "${serial}" logcat -v brief >"${work_dir}/logcat.txt" 2>&1 9>&- &
   logcat_pid=$!
 fi
 adb_on shell am start -n "${package}/android.app.NativeActivity"
-code="$(wait_for_result "${folder}")"
+code="$(wait_for_result "${folder}" "${package}")"
 stop_logcat
 if ! ${dry_run}; then
   grep -E "redgem-test|redgem.*(error|failed)|FATAL|SIGSEGV" "${work_dir}/logcat.txt" >&2 || true

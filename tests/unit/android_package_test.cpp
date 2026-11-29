@@ -188,6 +188,7 @@ TEST_CASE("the engines built for Android are found by kind of processor") {
   CHECK(runtimes.at("arm64-v8a") == scratch.dir / "arm64-v8a/libredgem.so");
 }
 
+#ifndef _WIN32  // (Android games are built on Linux: elsewhere the build stops before it looks.)
 TEST_CASE("an Android build given its own players' folder looks for them there") {
   const Scratch scratch;
   const std::filesystem::path elsewhere = scratch.dir / "test-runtimes";
@@ -196,6 +197,7 @@ TEST_CASE("an Android build given its own players' folder looks for them there")
                              {AndroidFormat::Apk, elsewhere}));
   CHECK(error.find(elsewhere.string()) != std::string::npos);
 }
+#endif
 
 TEST_CASE("a game is packed into an APK as one archive asset, listed as the one file the app unpacks") {
   const Scratch scratch;
