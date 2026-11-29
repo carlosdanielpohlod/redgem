@@ -82,11 +82,11 @@ TEST_CASE("game_net keeps a guest out of a game that is full") {
   const Json result = game.call({{"players", 2}, {"frames", kOneSecond}});
   CHECK(has(result, "the game holds 2 players"));
   CHECK(has(result, "guest 1: online as #2"));
-  CHECK(has(result, "guest 2: not in the game"));
-  // (The host hangs up on a guest it has no place for: through a lagging link, once what it said went.)
+  CHECK(has(result, "guest 2: not in the game: \"the game is full: no place is left of the 2 it has\""));
+  // (Through a lagging link the refusal comes too, before the hang-up.)
   const Json lagged = game.call({{"players", 2}, {"frames", kOneSecond}, {"latency_ms", 100}});
   CHECK(has(lagged, "guest 1: online as #2"));
-  CHECK(has(lagged, "guest 2: not in the game: \"no reason given\""));
+  CHECK(has(lagged, "guest 2: not in the game: \"the game is full: no place is left of the 2 it has\""));
 }
 
 TEST_CASE("game_net with a dedicated server: the guests join its room, and print reads its game") {
@@ -94,10 +94,17 @@ TEST_CASE("game_net with a dedicated server: the guests join its room, and print
   const Json result =
       game.call({{"host", "server"}, {"players", 2}, {"frames", kOneSecond}, {"print", "Network.server?"}});
   REQUIRE_MESSAGE(!failed(result), text_of(result));
-  CHECK(has(result, "server: status: 1/7 rooms, 2 players"));
+  CHECK(has(result, "server: status: 1/1 rooms, 2 players"));
   CHECK(has(result, "  room 1: 2 players, input commands dropped: old 0"));
   CHECK(has(result, "  print: true"));
   CHECK(has(result, "guest 1: online as #2"));
   CHECK(has(result, ", room "));
   CHECK_THROWS_AS(game.call({{"host", "server"}, {"scene", "main"}}), std::invalid_argument);
+}
+
+TEST_CASE("game_net with a dedicated server whose room is full says why the guest was turned away") {
+  const Game game(R"({"network": {"max_players": 2}})");
+  const Json result = game.call({{"host", "server"}, {"players", 3}, {"frames", kOneSecond}});
+  CHECK(has(result, "server: status: 1/1 rooms, 2 players"));
+  CHECK(has(result, "not in the game: \"the game is full: no place is left of the 2 it has\""));
 }

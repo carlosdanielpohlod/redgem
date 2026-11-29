@@ -191,7 +191,7 @@ class NetPlay {
     server::ServerSettings settings;
     settings.game_dir = request_.game_dir;
     settings.port = 0;
-    settings.limits = {server::kGamesPlayers, kMostNetGuests};
+    settings.limits = {server::kGamesPlayers, server::kOneRoom};  // (the guests play one game together)
     settings.threads = 1;
     server_ = std::make_unique<server::GameServer>(std::move(settings));
     std::string error;
