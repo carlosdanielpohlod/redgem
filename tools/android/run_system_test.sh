@@ -13,8 +13,9 @@
 # The emulator is the heaviest job a machine runs. It starts only once this script holds the
 # machine's heavy-job lock (the one safe builds wait on), in a scope with a memory cap
 # (REDGEM_EMULATOR_MEMORY, 4G), and it is stopped by its own process ids on every way out.
-# --logs keeps the emulator's output and the device's log (logcat) in a folder. --dry-run says each
-# step without taking the lock or starting anything.
+# --logs keeps the emulator's output, the device's log (logcat) and, when the test took too long,
+# the app's stacks in a folder. --dry-run says each step without taking the lock or starting
+# anything.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -254,7 +255,8 @@ stopper() {
     say "the app is not running, and it wrote no result"
     echo 1
   elif [[ $((SECONDS - started_at)) -ge ${TEST_SECONDS} ]]; then
-    say "the test did not end in ${TEST_SECONDS} s"
+    say "the test did not end in ${TEST_SECONDS} s: the app's stacks are in stacks.txt"
+    adb_says shell debuggerd -b "${running}" >"${work_dir}/stacks.txt"
     echo "${EXIT_TIMED_OUT}"
   fi
 }
