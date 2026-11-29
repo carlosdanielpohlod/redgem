@@ -1,8 +1,11 @@
 #include <doctest/doctest.h>
 
+#include <chrono>
+#include <condition_variable>
 #include <functional>
 #include <future>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <sstream>
 #include <thread>
@@ -398,19 +401,49 @@ TEST_CASE("a compressed answer that would outgrow the limit, or is corrupt, is r
   CHECK(broken.body.empty());
 }
 
+namespace {
+
+// Past what a client that goes waits for its requests' threads, on its clock.
+constexpr double kPastShutdownWait = 2.0 * std::chrono::duration<double>(net::kHttpShutdownWait).count();
+
+// Ends `client`, whose clock is `clock`: a still one, on which the client waits for every request's
+// thread as it goes. Were one never to end, the clock passes the shutdown wait after
+// test::kTestServerPatience, and the client leaves it behind and says so: a failure, never a hang.
+void end_client(std::unique_ptr<net::HttpClient>& client, test::StillClock& clock) {
+  std::mutex lock;
+  std::condition_variable ended;
+  bool gone = false;  // (under lock)
+  std::thread guard([&] {
+    std::unique_lock<std::mutex> hold(lock);
+    const auto patience = std::chrono::duration<float>(test::kTestServerPatience);
+    if (!ended.wait_for(hold, patience, [&] { return gone; })) clock.advance(kPastShutdownWait);
+  });
+  client.reset();
+  {
+    const std::lock_guard<std::mutex> hold(lock);
+    gone = true;
+  }
+  ended.notify_all();
+  guard.join();
+}
+
+}  // namespace
+
 TEST_CASE("a game that ends while a request waits on a slow server ends at once, and its thread is joined") {
   // (Its timeout is far off: only giving the request up ends it.)
   HttpTestServer server(HttpTestServer::Kind::Plain, "");
   server.keep_quiet();
-  const auto clock = std::make_shared<test::FakeClock>();  // (which never moves: no timeout comes)
+  // (A still clock: no timeout comes, and the client waits for the request's thread as it goes.)
+  const auto clock = std::make_shared<test::StillClock>();
   auto client = std::make_unique<net::HttpClient>(nullptr, clock);
   net::HttpRequest slow = request("GET", server.url("/slow"));
   slow.timeout_seconds = net::kLongestHttpTimeoutSeconds;
   start(*client, slow);
   REQUIRE(server.wait_for_requests(1));
   test::LogCapture log;
-  client.reset();
-  // Its thread was joined: had it not ended by kHttpShutdownWait, the log would say it was left behind.
+  end_client(client, *clock);
+  // Its thread was joined: had giving the request up not ended it, the log would say it was left
+  // behind.
   CHECK_FALSE(log.contains("left behind"));
   CHECK(server.wait_for_hang_up());
 }
@@ -423,18 +456,19 @@ enum class EndsWhen { AtOnce, Read, Answered, Collected };
 constexpr int kEndings = 4;
 constexpr float kAnswerPatience = 10.0f;  // a bound, never a measure
 
+bool answer_came(EndsWhen when) { return when == EndsWhen::Answered || when == EndsWhen::Collected; }
+
 // (A server of its own: a request given up at once may still reach the one it was sent to.)
 void end_game_when(EndsWhen when) {
   HttpTestServer server(HttpTestServer::Kind::Plain, http_answer("200 OK", "{}"));
-  const auto clock = std::make_shared<test::FakeClock>();  // (which never moves: it waits for every thread)
+  const auto clock = std::make_shared<test::StillClock>();  // (see end_client)
   test::LogCapture log;
-  {
-    net::HttpClient client(nullptr, clock);
-    start(client, request("GET", server.url("/")));
-    if (when != EndsWhen::AtOnce) REQUIRE(server.wait_for_requests(1));
-    if (when == EndsWhen::Answered || when == EndsWhen::Collected) REQUIRE(client.wait(kAnswerPatience));
-    if (when == EndsWhen::Collected) CHECK(client.poll().size() == 1);
-  }
+  auto client = std::make_unique<net::HttpClient>(nullptr, clock);
+  start(*client, request("GET", server.url("/")));
+  if (when != EndsWhen::AtOnce) REQUIRE(server.wait_for_requests(1));
+  if (answer_came(when)) REQUIRE(client->wait(kAnswerPatience));
+  if (when == EndsWhen::Collected) CHECK(client->poll().size() == 1);
+  end_client(client, *clock);
   // Every thread joined: one still busy when its game ended would have been left behind.
   CHECK_FALSE(log.contains("left behind"));
 }

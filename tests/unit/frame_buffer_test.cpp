@@ -120,6 +120,9 @@ TEST_CASE("bytes not taken yet are moved once for each append, not for each mess
   CHECK_FALSE(buffer.next().has_value());
   buffer.append(&second.back(), 1);
   CHECK(buffer.moved() == second.size() - 1);  // the part of the second that had arrived, once
+  // Nothing taken since: what arrives next moves nothing.
+  buffer.append(first.data(), 1);
+  CHECK(buffer.moved() == second.size() - 1);
   CHECK(buffer.next() == std::string("second"));
 }
 

@@ -140,8 +140,9 @@ class ScriptBudget {
 
 // How many times the watchdog has woken since the program started (for the tests of its sleep).
 std::uint64_t script_watchdog_wakes();
-// Whether the watchdog sleeps with no time set to wake: until a call begins (for the same tests).
-bool script_watchdog_resting();
+// How many times the watchdog has gone to sleep with no time set to wake (until a call begins),
+// for the same tests.
+std::uint64_t script_watchdog_rests();
 
 // Counts a call from C++ into the scripts against the budget for as long as it lasts, with a
 // budget of its own (see ScriptBudget).

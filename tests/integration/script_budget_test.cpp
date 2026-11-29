@@ -421,11 +421,12 @@ TEST_CASE("the watchdog sleeps while no script runs") {
   const TestDeadline deadline("idle watchdog");
   RubyVm vm;
   vm.set_budget(kShortBudget);
+  const std::uint64_t rests = script_watchdog_rests();  // (it may rest from a test before)
   REQUIRE(vm.eval("1 + 1", "one.rb").ok);
   const std::uint64_t before = script_watchdog_wakes();
-  // It comes to rest (asleep with no time set to wake) on its own, after a look or two; were it
-  // never to, the TestDeadline ends the tests. Then only a call wakes it.
-  while (!script_watchdog_resting()) std::this_thread::yield();
+  // The call woke it; it comes to rest again (asleep with no time set to wake) on its own, after a
+  // look or two. Were it never to, the TestDeadline ends the tests. Then only a call wakes it.
+  while (script_watchdog_rests() == rests) std::this_thread::yield();
   CHECK(script_watchdog_wakes() - before <= kMostIdleWakes);
   // ... and wakes when a call needs it.
   const RubyResult stuck = vm.eval("loop {}", "stuck.rb");

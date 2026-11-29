@@ -294,12 +294,13 @@ TEST_CASE("a guest that goes on at a game's pace while the host stands still is 
   };
   for (int i = 0; i < kStallFrames; ++i) guest_frame();
   // Both play on until the host heard all that was sent while it stood still (how fast that comes
-  // is the machine's), and some more. Each frame waits for the sockets, a frame's time at most: what
-  // the connection holds back for its own timers (one that lost some of what it carried sends it
-  // again a fifth of a real second later) is waited for in rounds, never timed.
+  // is the machine's), and some more. Each frame waits, a frame's time at most, for the host to have
+  // something to read: while the connection holds what it carries back for its own timers (one that
+  // lost some sends it again a fifth of a real second later), the frames go no faster than the
+  // game's pace, so the held messages never pile up into what looks like a flood. Nothing is timed.
   const auto both_frame = [&] {
     guest_frame();
-    test::wait_for_sessions({&host->network(), &guest->network()}, {}, config::kDefaultFixedDeltaSeconds);
+    test::wait_for_sessions({&host->network()}, {}, config::kDefaultFixedDeltaSeconds);
     host->frame(config::kDefaultFixedDeltaSeconds);
   };
   const auto heard_the_stall = [&] { return std::stoi(ruby(*host, "$got")) >= kStallFrames * kMessagesPerFrame; };

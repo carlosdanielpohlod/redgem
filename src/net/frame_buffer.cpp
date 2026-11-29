@@ -35,6 +35,7 @@ std::vector<std::uint8_t> frame(const std::vector<std::uint8_t>& message) {
 
 void FrameBuffer::compact(std::size_t incoming) {
   if (oversized(incoming)) return shrink(incoming);
+  if (taken_ == 0) return;  // (nothing to forget: nothing moves)
   moved_ += buffered();
   bytes_.erase(bytes_.begin(), bytes_.begin() + static_cast<std::ptrdiff_t>(taken_));
   taken_ = 0;

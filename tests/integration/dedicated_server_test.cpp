@@ -32,7 +32,8 @@ using redgem::test::fixture;
 
 namespace {
 
-constexpr int kMaxRounds = 3000;  // of one frame on every machine (see Online::round)
+constexpr int kMaxRounds = 3000;                      // of one frame on every machine (see Online::round)
+constexpr int kMostRoundsOnClock = 100 * kMaxRounds;  // (see Online::until_on)
 constexpr server::RoomLimits kOneRoomOfTwo{2, 1};
 constexpr server::RoomLimits kTwoRoomsOfTwo{2, 2};
 constexpr server::RoomLimits kRoomy{4, 2};
@@ -215,9 +216,10 @@ struct Online {
 
   // Like until, for as long as `seconds` pass on the rooms' clock (`clock`, a test's) at most: a
   // bound kept in the rooms' own time, however fast the rounds go.
+  // (kMostRoundsOnClock rounds at most besides, should the rooms stop keeping to it.)
   bool until_on(const test::FakeClock& clock, double seconds, const std::function<bool()>& done) {
     const double end = clock.now() + seconds;
-    while (clock.now() < end) {
+    for (int i = 0; i < kMostRoundsOnClock && clock.now() < end; ++i) {
       round();
       if (done()) return true;
     }
@@ -557,13 +559,35 @@ TEST_CASE("a stopped server ends every match and tells its players") {
   CHECK(ruby(first, "$log.inspect") == "[:disconnected]");
 }
 
+// Lets a slow level end loading (see kSlowScene), through the room `room`; at the latest as it goes.
+class SlowLevelGo {
+ public:
+  SlowLevelGo(server::GameServer& server, std::string room) : server_(server), room_(std::move(room)) {}
+  ~SlowLevelGo() { let_go(); }
+  SlowLevelGo(const SlowLevelGo&) = delete;
+  SlowLevelGo& operator=(const SlowLevelGo&) = delete;
+
+  void let_go() {
+    if (gone_) return;
+    gone_ = true;
+    server_.visit(room_, [](Engine& game) { game.scripts().eval("Save['go'] = true", "test.rb"); });
+  }
+
+ private:
+  server::GameServer& server_;
+  std::string room_;
+  bool gone_ = false;
+};
+
 TEST_CASE("a room loading a slow level holds up no other room: each runs on a thread of its own") {
   const SlowGame slow;
   Online online_game(kTwoRoomsOfOne, slow.game, kTwoThreads);
   Engine& first = online_game.join();
   const std::string room = first.network().room();
   online_game.served(first, "Save['slow'] = true; Scene.objects.first.add_component(FrameCount)");
-  // Into a room of its own, whose level loads until the test lets it.
+  // Into a room of its own, whose level loads until the test lets it (and lets it as it ends, a
+  // check failed or not, so that the server's stop never waits on it).
+  SlowLevelGo go(online_game.server, room);
   Engine& second = online_game.knock();
   REQUIRE(online_game.until([&] { return online_game.served(first, "Save['loading'].inspect") == "true"; }));
   // The first room plays on meanwhile: each visit comes at a later turn of its own, a frame
@@ -576,7 +600,7 @@ TEST_CASE("a room loading a slow level holds up no other room: each runs on a th
   CHECK_FALSE(online(second));
   CHECK(online_game.server.thread_count() == kTwoThreads);
   // Let go, the slow level ends loading, and its player is let in.
-  in_room(online_game.server, room, "Save['go'] = true");
+  go.let_go();
   REQUIRE(online_game.until([&second] { return online(second); }));
   CHECK(second.network().room() != room);
 }

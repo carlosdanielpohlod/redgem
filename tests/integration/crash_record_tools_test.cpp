@@ -76,15 +76,25 @@ bool gone(pid_t process) {
   return false;
 }
 
-// Whether `file` comes to hold a whole line (written by another process).
-bool written(const fs::path& file) {
+// Joins a thread as it goes, however the test ended.
+struct JoinAtEnd {
+  explicit JoinAtEnd(std::thread& thread) : thread(thread) {}
+  ~JoinAtEnd() {
+    if (thread.joinable()) thread.join();
+  }
+  JoinAtEnd(const JoinAtEnd&) = delete;
+  JoinAtEnd& operator=(const JoinAtEnd&) = delete;
+  std::thread& thread;
+};
+
+// Waits until `file` holds a whole line (written by another process), kMostLooks looks at most.
+void wait_written(const fs::path& file) {
   std::string error;
   for (int look = 0; look < kMostLooks; ++look) {
     const auto text = read_text_file(file, error);
-    if (text && !text->empty() && text->back() == '\n') return true;
+    if (text && !text->empty() && text->back() == '\n') return;
     std::this_thread::sleep_for(kLookPause);
   }
-  return false;
 }
 #endif
 
@@ -154,12 +164,14 @@ TEST_CASE("a recording that never ends is stopped past its limit, says the game 
       "printf part > '" + partial.string() + "'; sleep 60 & echo $! > '" + started_one.string() + "'; exec sleep 60";
   // Its limit passes only once it wrote its part and started the other one: however busy the
   // computer, the recording is stopped where the test says.
+  // (Passed all the same when it never got that far: the checks below then fail, and nothing hangs.)
   test::StillClock clock;
   std::thread limit([&] {
-    if (written(started_one)) clock.advance(std::chrono::duration<double>(kHungLimit).count());
+    wait_written(started_one);
+    clock.advance(std::chrono::duration<double>(kHungLimit).count());
   });
+  const JoinAtEnd joined(limit);
   const Json result = mcp::run_recording({"sh", "-c", never_quits}, video, kHungLimit, clock);
-  limit.join();
   CHECK(result["isError"] == true);
   CHECK(has(result, "the game hung"));
   CHECK(has(result, "kept in"));
