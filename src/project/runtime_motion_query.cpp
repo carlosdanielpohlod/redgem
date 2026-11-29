@@ -1,5 +1,6 @@
 #include "project/runtime_motion_query.hpp"
 
+#include <algorithm>
 #include <array>
 #include <stdexcept>
 #include <vector>
@@ -22,10 +23,15 @@ std::string seconds(float value) { return number_text(value, kSecondsDecimals) +
 
 // The running scene's navigation, its grid baked first when no bake happened yet (as the scripts'
 // first question bakes it); `baked_now` says when this one did.
+// No bake happened yet, and the engine can bake one now.
+bool bake_due(const ScriptContext& context) {
+  return !context.navigation->baked() && static_cast<bool>(context.bake_navigation);
+}
+
 const Navigation& navigation_of(Engine& engine, bool& baked_now) {
   ScriptContext& context = engine.script_context();
   if (context.navigation == nullptr) throw std::invalid_argument("the game has no navigation running");
-  baked_now = !context.navigation->baked() && static_cast<bool>(context.bake_navigation);
+  baked_now = bake_due(context);
   if (baked_now) context.bake_navigation();
   return *context.navigation;
 }
@@ -40,10 +46,11 @@ float walked(const std::vector<Vec3>& points) {
 
 std::string way_text(const std::vector<Vec3>& points) {
   std::string text = "a way of " + std::to_string(points.size()) + " points, " + meters(walked(points)) + " long:\n";
-  for (std::size_t at = 0; at < points.size() && at < kMostPathPoints; ++at)
-    text += "  " + point_text(points[at]) + "\n";
-  if (points.size() > kMostPathPoints)
-    text += "  and " + std::to_string(points.size() - kMostPathPoints) + " more points\n";
+  const std::size_t shown = std::min(points.size(), kMostPathPoints);
+  for (std::size_t at = 0; at < shown; ++at) text += "  " + point_text(points[at]) + "\n";
+  if (points.size() > shown)
+    text += "  and " + std::to_string(points.size() - shown) + " more points, ending at " + point_text(points.back()) +
+            "\n";
   return text;
 }
 
@@ -61,8 +68,10 @@ std::string path(Engine& engine, const mcp::Json& args) {
   const Navigation& navigation = navigation_of(engine, baked_now);
   const auto way = navigation.path(from, to);
   if (way) return baked_note(baked_now) + way_text(*way);
-  return baked_note(baked_now) + "no walkable way from " + point_text(from) + " to " + point_text(to) + "\n" +
-         nearest_text(navigation, "from", from) + nearest_text(navigation, "to", to);
+  // (Both ends on the grid: there may be no way between them, or the search ran out of its budget.)
+  return baked_note(baked_now) + "no way found from " + point_text(from) + " to " + point_text(to) +
+         " (there is none, or the search gave up on a long one)\n" + nearest_text(navigation, "from", from) +
+         nearest_text(navigation, "to", to);
 }
 
 std::string settings_text(const NavSettings& settings) {
@@ -91,7 +100,7 @@ std::string clips_text(const AnimationPlayer& player) {
   const std::vector<std::string> names = player.names();
   if (names.empty()) return "clips: none (the scene has no animation)\n";
   std::string text = "clips (" + std::to_string(names.size()) + "):";
-  for (std::size_t at = 0; at < names.size() && at < kMostClips; ++at)
+  for (std::size_t at = 0; at < std::min(names.size(), kMostClips); ++at)
     text += " " + names[at] + " " + seconds(player.duration(names[at]).value_or(0.0f)) + ";";
   if (names.size() > kMostClips) text += " and " + std::to_string(names.size() - kMostClips) + " more";
   return text + "\n";
@@ -102,6 +111,7 @@ std::string playing_text(Engine& engine, const SceneDesc& scene, const std::stri
   const ObjectId id = requested_object(engine, scene, reference);
   const AnimationPlayer& player = engine.animations();
   const Scene& running = engine.scene();
+  if (!engine.scene().is_alive(id)) return object_label(engine, scene, id) + " destroyed\n";
   std::string text = object_label(engine, scene, id) + ": ";
   const std::optional<std::string> clip = player.clip_on(running, id);
   if (!clip) return text + "plays no clip\n";
@@ -148,17 +158,31 @@ std::string bodies_text(const BodyCount& count) {
   return text + "(" + std::to_string(count.sleeping) + " sleeping)\n";
 }
 
-bool is_broken(const PhysicsWorld& physics, JointId joint) {
-  return physics.has_joint(joint) && physics.joint_broken(joint);
+// The joints made for the scene's objects, its spawned copies' too: those there, broken, removed.
+struct JointCount {
+  int there = 0;
+  int broken = 0;
+  int removed = 0;
+};
+
+JointCount joints_of(Engine& engine) {
+  JointCount count;
+  const PhysicsWorld& physics = engine.physics();
+  for (const auto& [object, joint] : engine.script_context().scene_joints) {
+    if (!physics.has_joint(joint.id)) {
+      ++count.removed;
+      continue;
+    }
+    ++count.there;
+    count.broken += physics.joint_broken(joint.id) ? 1 : 0;
+  }
+  return count;
 }
 
 std::string joints_text(Engine& engine) {
-  const ScriptContext& context = engine.script_context();
-  int broken = 0;
-  const PhysicsWorld& physics = engine.physics();
-  for (const auto& [object, joint] : context.scene_joints) broken += is_broken(physics, joint.id) ? 1 : 0;
-  return "joints the scene came with: " + std::to_string(context.scene_joints.size()) + " (" + std::to_string(broken) +
-         " broken)\n";
+  const JointCount count = joints_of(engine);
+  return "joints of the scene's objects: " + std::to_string(count.there) + " (" + std::to_string(count.broken) +
+         " broken), " + std::to_string(count.removed) + " removed by scripts\n";
 }
 
 std::string physics(Engine& engine) { return bodies_text(bodies_of(engine)) + joints_text(engine); }

@@ -90,7 +90,7 @@ TEST_CASE("game_query finds the walkable way between two points, baking the grid
   CHECK(has(way, "a way of "));
   CHECK(has(way, " m long:\n  "));
   const std::string nowhere = answer({{"action", "path"}, {"from", "0,1,0"}, {"to", "900,1,900"}});
-  CHECK(has(nowhere, "no walkable way from 0,1,0 to 900,1,900"));
+  CHECK(has(nowhere, "no way found from 0,1,0 to 900,1,900"));
   CHECK(has(nowhere, "to has nothing walkable within 8 m"));
   CHECK_THROWS_AS(mcp::game_query(kPlatformer, {{"action", "path"}, {"from", "0,1,0"}}), std::invalid_argument);
 }
@@ -106,7 +106,7 @@ TEST_CASE("game_query tells the navigation grid, the animation and the physics o
   CHECK(has(world, "bodies: "));
   CHECK(has(world, " character"));
   CHECK(has(world, " sleeping)\n"));
-  CHECK(has(world, "joints the scene came with: "));
+  CHECK(has(world, "joints of the scene's objects: "));
   CHECK_THROWS_WITH_AS(mcp::game_query(kPlatformer, {{"action", "animation"}, {"object", "Nope"}}),
                        doctest::Contains("Nope"), std::invalid_argument);
 }

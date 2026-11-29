@@ -80,7 +80,8 @@ cell size, walkable cells and bake time, and the settings it was baked with. Bot
 first when no bake happened yet, as a script's first question does, and say so. `animation` lists
 the scene's clips with their lengths (at most 32), and with `object`, what that character plays:
 its clip, the time in it, its graph's state and whether root motion is on. `physics` counts the
-bodies by type and those asleep, and the joints the scene came with and how many broke.
+bodies by type and those asleep, and the joints of the scene's objects: how many broke, and how
+many scripts removed.
 
 ```json
 {"action": "path", "from": "0,1,0", "to": "6,1,-4"}
