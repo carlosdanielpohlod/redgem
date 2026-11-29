@@ -296,7 +296,7 @@ TEST_CASE("a property the engine reads is refused a value it cannot read, and th
   CHECK(fs::last_write_time(game.scene()) == before);
   CHECK(scene_tool({"set", game.dir(), "Crate1", "prop.mass=4", "prop.speed=fast"}).exit_code == kExitSuccess);
   const SceneDesc saved = load(game.scene());
-  const NodeDesc& crate = node_named(saved, "Crate1");
+  const NodeDesc crate = node_named(saved, "Crate1");
   CHECK(get_number(crate.props, "mass") == doctest::Approx(4.0));
   CHECK(get_string(crate.props, "speed") == "fast");
 }
