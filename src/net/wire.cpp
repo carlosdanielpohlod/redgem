@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <limits>
 
 namespace redgem::net::wire {
 
@@ -29,6 +31,28 @@ std::optional<double> time_in(const nlohmann::json& message, const char* key) {
   return message[key].get<double>();
 }
 
+namespace {
+
+// A whole number from 1 that fits 64 bits with its sign, when `value` is one.
+std::optional<std::int64_t> counted_from_one(const nlohmann::json& value) {
+  if (value.is_number_unsigned()) {
+    const auto number = value.get<std::uint64_t>();
+    if (number < 1 || number > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()))
+      return std::nullopt;
+    return static_cast<std::int64_t>(number);
+  }
+  if (!value.is_number_integer() || value.get<std::int64_t>() < 1) return std::nullopt;
+  return value.get<std::int64_t>();
+}
+
+}  // namespace
+
+std::optional<std::int64_t> acked_input_in(const nlohmann::json& message) {
+  const auto found = message.find(kAckedInput);
+  if (found == message.end()) return std::nullopt;
+  return counted_from_one(*found);
+}
+
 nlohmann::json stamped(nlohmann::json message, double host_time) {
   message[kHostTime] = host_time;
   return message;
@@ -38,6 +62,7 @@ nlohmann::json passed_on(const nlohmann::json& message, int from) {
   nlohmann::json passed = {{kKind, message[kKind]}, {kFrom, from}, {kData, message.value(kData, nlohmann::json())}};
   if (message.contains(kName)) passed[kName] = message[kName];
   if (holds_time(message, kViewTime)) passed[kViewTime] = message[kViewTime];
+  if (const auto acked = acked_input_in(message)) passed[kAckedInput] = *acked;
   const int to = message.value(kTo, kEveryone);
   if (to != kEveryone) passed[kTo] = to;
   return passed;

@@ -973,6 +973,7 @@ if(NOT ANDROID)
     project/run_profile.cpp
     project/run_session.cpp
     project/runtime_query.cpp
+  project/runtime_motion_query.cpp
     project/mcp_game_tools.cpp
     project/mcp_vcs_tools.cpp
     project/shot_command.cpp

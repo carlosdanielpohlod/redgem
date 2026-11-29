@@ -114,6 +114,11 @@ bool resumes_well(const nlohmann::json& message) {
   return is_text_up_to(message, wire::kResume, kResumeTokenDigits) && is_window(message);
 }
 
+// An acked input number, when there is one: a whole number from 1.
+bool is_acked_input(const nlohmann::json& message) {
+  return !message.contains(wire::kAckedInput) || wire::acked_input_in(message).has_value();
+}
+
 bool is_pose(const nlohmann::json& data) { return data.is_binary() && data.get_binary().size() <= kMaxPoseBytes; }
 
 // What a message carries: a pose's bytes, or a game's data.
@@ -133,7 +138,7 @@ bool well_formed(const nlohmann::json& message) {
   return has_kind(message) && is_id(message, kFrom) && is_id(message, kTo) && is_short_text(message, kName) &&
          is_list_of_peers(message, kPeers) && is_short_text(message, kRoom) && is_flag(message, kServer) &&
          is_flag(message, kGuards) && is_text_up_to(message, kReason, kMaxReasonBytes) && is_version(message) &&
-         is_room_size(message) && resumes_well(message) && carries_what_it_may(message);
+         is_room_size(message) && resumes_well(message) && is_acked_input(message) && carries_what_it_may(message);
 }
 
 bool acceptable_auth(const nlohmann::json& auth) {
