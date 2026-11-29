@@ -58,6 +58,7 @@ The scripting API of RedGem games: the classes and methods scripts use. Generate
 | [`Network`](#network) | Games played together: on a local network, through a relay or on a dedicated server. | [Stable](stability.md) |
 | [`Network::Decision`](#networkdecision) | What an authenticate block decides with. | [Stable](stability.md) |
 | [`NetworkSync`](#networksync) | A behaviour: the same object in the same place on every machine. | [Stable](stability.md) |
+| [`PredictedCharacter`](#predictedcharacter) | A behaviour: a player's character the host moves, moved at once on the player's own machine and put right when the host's pose comes. | [Experimental](stability.md) |
 | [`Interactable`](#interactable) | A behaviour: something the player can use or talk to; its behaviours hear on_interact(actor), on_focus(actor) and on_blur(actor). | [Experimental](stability.md) |
 | [`Interactor`](#interactor) | A behaviour on the player's hero: picks the best Interactable in reach, shows its prompt and uses it with the :interact action or a tap. | [Experimental](stability.md) |
 | [`Dialogue`](#dialogue) | Conversations written in dialogue files (dialogues/<name>.json): lines, choices, conditions and effects; each player has their own, decided on the host. | [Experimental](stability.md) |
@@ -1051,7 +1052,19 @@ A behaviour: the same object in the same place on every machine. See [multiplaye
 - `host_driven? -> bool`: whether the host moves it for its owner (authority: :host) *Experimental.*
 - `moves? -> bool`: whether this machine moves it: its owner, or the host for one it drives (out of a game, always); the others follow its poses *Experimental.*
 - `mover -> Integer`: the machine whose poses of it are believed: the host for one it drives, else its owner *Experimental.*
+- `predicted -> bool | nil`: whether its owner's machine predicts it instead of following the host's poses (set by PredictedCharacter) *Experimental.*
+- `predicted = bool value`: says so *Experimental.*
 - `acked_input -> Integer`: on one the host drives: the number of its owner's last input command the host applied, as of the newest pose here (on the host, as of now); 0 before any *Experimental.*
+
+## PredictedCharacter
+
+A behaviour: a player's character the host moves, moved at once on the player's own machine and put right when the host's pose comes. *Experimental.* See [multiplayer.md#prediction](multiplayer.md#prediction).
+
+- `read_input { () -> untyped } -> Proc`: the block that reads what the player asks for in a fixed step (any message value); runs on the player's machine *Experimental.*
+- `move { (untyped, Float) -> Hash[Symbol, untyped] } -> Proc`: the block that says how a command moves the character in a fixed step (|command, dt|): {move: Vector3, jump: speed or nil}; the same on the host and the player's machine *Experimental.*
+- `corrections -> Integer`: how many of the host's poses put the character elsewhere than predicted (by more than a centimeter) *Experimental.*
+- `snaps -> Integer`: how many of those it jumped over (more than 0.5 m) instead of smoothing out *Experimental.*
+- `sync -> NetworkSync | nil`: the object's NetworkSync *Experimental.*
 
 ## Interactable
 

@@ -72,7 +72,7 @@ module Network
       key, template, owner, position, rotation, authority = record
       return @spawned[key][:object] if @spawned[key]
 
-      physics = moves_spawned?(owner, authority)
+      physics = spawned_body?(owner, authority)
       object = Scene.spawn(template, position: position && Vector3[*position],
                                      rotation: rotation && Vector3[*rotation], physics: physics)
       object.add_component(NetworkSync, owner: owner, key: key, authority: authority.to_sym)
@@ -80,12 +80,13 @@ module Network
       object
     end
 
-    # Whether this machine moves a spawned object, and so has its physics: the host for one it
-    # drives, its owner otherwise (and alone, every one).
-    def moves_spawned?(owner, authority)
+    # Whether this machine gives a spawned object its physics: the one that moves it (the host for
+    # one it drives, its owner otherwise), and the owner of one the host drives, which predicts it
+    # (see PredictedCharacter). Alone, every one.
+    def spawned_body?(owner, authority)
       return true unless __in_game?
 
-      authority == "host" ? host? : owner == id
+      owner == id || (authority == "host" && host?)
     end
 
     def record_of(key, entry)
