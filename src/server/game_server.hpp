@@ -150,6 +150,8 @@ class GameServer {
   // A machine that reconnects goes back to the room it names, full or not (the place is its own):
   // the room's game checks its token. A room nobody has counts as a guess.
   void place_back(net::Arrival& arrival);
+  // A newcomer with no place for it is told why, before it is hung up on.
+  void turn_away_full(net::Arrival& arrival) const;
   // Whether `room` took the machine: false when there is no room, or it closed meanwhile.
   static bool handed_to(Room* room, net::Arrival& arrival);
   // A room for a newcomer, not running yet (see run); nullptr when no code was found for it.

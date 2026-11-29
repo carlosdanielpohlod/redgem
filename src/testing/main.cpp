@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "app/game_texts.hpp"
+#include "core/core_texts.hpp"
 #include "app/user_settings.hpp"
 #include "core/exit_codes.hpp"
 #include "core/log.hpp"
@@ -40,6 +41,7 @@ int run_tests(const testing::TestCliOptions& options) {
 }
 
 int run_command_line(const std::vector<std::string>& args) {
+  add_core_texts();  // (why a game turned this machine away)
   add_game_texts();
   testing::add_testing_texts();
   translations::use_language(language_for_run());

@@ -5,6 +5,8 @@
 
 #include <algorithm>
 
+#include "net/turn_away.hpp"
+
 namespace redgem::net {
 
 using namespace wire;
@@ -74,7 +76,7 @@ void RelayServer::join_room(Member& member, const std::string& room, const nlohm
   Member* opener = opener_of(room);
   if (opener == nullptr) return member.connection.close();
   const int id = free_peer_id(seats_taken(room), opener->room_size);
-  if (id == kNoPeerId) return member.connection.close();
+  if (id == kNoPeerId) return member.connection.refuse(game_full_reason(opener->room_size));
   place_in(member, room);
   if (opener->guarded) {
     ask(member, *opener, id, auth);
