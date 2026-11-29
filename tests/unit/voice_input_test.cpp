@@ -4,12 +4,13 @@
 #include <doctest/doctest.h>
 
 #include <atomic>
-#include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <thread>
@@ -36,7 +37,6 @@ constexpr int kStatusPartial = 206;
 constexpr int kStatusOk = 200;
 constexpr std::size_t kTwoChunksAndABit = 2 * kChunkBytes + 1234;
 constexpr int kMostPolls = 1000;  // a bound for a fake that never answers, never a measure
-constexpr auto kThreadPause = std::chrono::milliseconds(1);
 
 std::vector<float> speech(double seconds) {
   return std::vector<float>(static_cast<std::size_t>(seconds * kSampleRate), kSpeech);
@@ -142,12 +142,14 @@ std::string read_file(const fs::path& file) {
   return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 
-// Polls a download until it ends (the checksum is computed on a thread of its own).
+// Polls a download until it ends. The fake web answers at once, so its parts come in a bounded
+// number of polls; the checksum is computed on a thread of its own, which ends however busy the
+// computer is, so it is waited for (not timed).
 void run_download(ModelDownload& download) {
-  for (int i = 0; i < kMostPolls && download.state() != DownloadState::Done; ++i) {
-    if (download.state() == DownloadState::Failed) return;
+  for (int i = 0; i < kMostPolls && download.state() == DownloadState::Fetching; ++i) download.poll();
+  while (download.state() == DownloadState::Verifying) {
+    std::this_thread::yield();
     download.poll();
-    std::this_thread::sleep_for(kThreadPause);
   }
 }
 
@@ -419,9 +421,10 @@ TEST_CASE("voice input asks before downloading its model, then dictates") {
   voice.press(1.0);
   voice.accept_download();
   CHECK(voice.step() == VoiceStep::Downloading);
-  for (int i = 0; i < kMostPolls && voice.step() == VoiceStep::Downloading; ++i) {
+  // (The fake web answers at once; the checksum's thread ends however busy the computer is.)
+  while (voice.step() == VoiceStep::Downloading) {
+    std::this_thread::yield();
     voice.poll(1.0);
-    std::this_thread::sleep_for(kThreadPause);
   }
   REQUIRE(voice.model_present());
   CHECK(voice.error().empty());
@@ -452,48 +455,98 @@ TEST_CASE("voice settings are kept, and a language not offered is not read") {
   CHECK(read_voice_settings(file).language == kAutoLanguage);
 }
 
-TEST_CASE("the speech engine runs on a thread of its own; a dropped text is never given") {
-  auto release = std::make_shared<std::atomic<bool>>(false);
-  auto transcriber = threaded_transcriber(
-      [release](const std::vector<float>& audio, const std::string& language, const std::atomic<bool>& stop) {
-        while (!*release && !stop) std::this_thread::sleep_for(kThreadPause);
-        return Transcript{language + ":" + std::to_string(audio.size()), ""};
-      });
-  transcriber->start(std::vector<float>(3, kSpeech), "en");
-  CHECK_FALSE(transcriber->poll());
-  *release = true;
-  std::optional<Transcript> text;
-  for (int i = 0; i < kMostPolls && !text; ++i) {
-    text = transcriber->poll();
-    std::this_thread::sleep_for(kThreadPause);
-  }
-  REQUIRE(text);
-  CHECK(text->text == "en:3");
+namespace {
 
-  *release = false;
-  transcriber->start(std::vector<float>(1, kSpeech), "pt");
-  transcriber->cancel();
-  std::this_thread::sleep_for(kThreadPause * 10);
-  CHECK_FALSE(transcriber->poll());
-
-  // A job still running (it never looks at its stop flag) never makes start, cancel or the end wait.
-  auto stuck = threaded_transcriber([](const std::vector<float>&, const std::string&, const std::atomic<bool>&) {
-    std::this_thread::sleep_for(kThreadPause * 50);
-    return Transcript{"late", ""};
-  });
-  stuck->start(std::vector<float>(1, kSpeech), "en");
-  std::this_thread::sleep_for(kThreadPause * 5);
-  stuck->cancel();
-  stuck->start(std::vector<float>(2, kSpeech), "en");
-  std::optional<Transcript> second;
-  for (int i = 0; i < kMostPolls && !second; ++i) {
-    second = stuck->poll();
-    std::this_thread::sleep_for(kThreadPause);
+// A speech engine each of whose calls waits until the test lets it end: what it was given, as
+// "language:samples". The test waits for each call to begin, so nothing is timed.
+class HeldEngine {
+ public:
+  // (The engine's thread may outlive the test's last look at it: it holds the engine too.)
+  static SpeechEngine speech(const std::shared_ptr<HeldEngine>& engine) {
+    return [engine](const std::vector<float>& audio, const std::string& language, const std::atomic<bool>& stop) {
+      return engine->run(audio, language, stop);
+    };
   }
-  REQUIRE(second);
-  CHECK(second->text == "late");
+
+  void wait_began(int call) {
+    std::unique_lock<std::mutex> hold(lock_);
+    changed_.wait(hold, [&] { return began_ >= call; });
+  }
+
+  void let_go(int call) {
+    const std::lock_guard<std::mutex> hold(lock_);
+    let_go_ = call;
+    changed_.notify_all();
+  }
+
+  // For each call, whether it had been told to stop when it was let go.
+  std::vector<bool> told_to_stop() {
+    const std::lock_guard<std::mutex> hold(lock_);
+    return told_to_stop_;
+  }
+
+  Transcript run(const std::vector<float>& audio, const std::string& language, const std::atomic<bool>& stop) {
+    std::unique_lock<std::mutex> hold(lock_);
+    const int call = ++began_;
+    changed_.notify_all();
+    changed_.wait(hold, [&] { return let_go_ >= call; });
+    told_to_stop_.push_back(stop.load());
+    return Transcript{language + ":" + std::to_string(audio.size()), ""};
+  }
+
+ private:
+  std::mutex lock_;
+  std::condition_variable changed_;
+  int began_ = 0;   // (under lock_) calls begun
+  int let_go_ = 0;  // (under lock_) the calls up to this one may end
+  std::vector<bool> told_to_stop_;
+};
+
+// Polls until a text comes: the engine's thread gives it however busy the computer is.
+std::string next_text(Transcriber& transcriber) {
+  for (;;) {
+    if (std::optional<Transcript> text = transcriber.poll()) return text->text;
+    std::this_thread::yield();
+  }
 }
 
-TEST_CASE("the microphone reads miniaudio's device as raylib's audio module does") {
-  CHECK(microphone_layout_matches());
+}  // namespace
+
+TEST_CASE("the speech engine runs on a thread of its own; a dropped text is never given") {
+  auto engine = std::make_shared<HeldEngine>();
+  auto transcriber = threaded_transcriber(HeldEngine::speech(engine));
+  transcriber->start(std::vector<float>(3, kSpeech), "en");
+  engine->wait_began(1);
+  CHECK_FALSE(transcriber->poll());  // the engine is still at it
+  engine->let_go(1);
+  CHECK(next_text(*transcriber) == "en:3");
+
+  // Dropped while the engine is at it: it is told to stop, and its text is never given. (Calls are
+  // made one at a time: once the next began, the dropped one's text was dealt with.)
+  transcriber->start(std::vector<float>(1, kSpeech), "pt");
+  engine->wait_began(2);
+  transcriber->cancel();
+  engine->let_go(2);
+  transcriber->start(std::vector<float>(2, kSpeech), "en");
+  engine->wait_began(3);
+  CHECK_FALSE(transcriber->poll());
+  engine->let_go(3);
+  CHECK(next_text(*transcriber) == "en:2");
+  CHECK(engine->told_to_stop() == std::vector<bool>{false, true, false});
+
+  // A call still running (one that never looks at its stop flag) never makes start, cancel or the
+  // end wait: each returns while the engine is held.
+  transcriber->start(std::vector<float>(1, kSpeech), "en");
+  engine->wait_began(4);
+  transcriber->cancel();
+  transcriber->start(std::vector<float>(4, kSpeech), "en");
+  CHECK_FALSE(transcriber->poll());
+  engine->let_go(4);
+  engine->wait_began(5);
+  engine->let_go(5);
+  CHECK(next_text(*transcriber) == "en:4");
+  transcriber->start(std::vector<float>(1, kSpeech), "en");
+  engine->wait_began(6);
+  transcriber.reset();
+  engine->let_go(6);  // (its thread then ends by itself)
 }

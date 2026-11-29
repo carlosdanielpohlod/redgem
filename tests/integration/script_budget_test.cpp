@@ -38,8 +38,6 @@ using namespace redgem;
 
 namespace {
 
-using SteadyClock = std::chrono::steady_clock;
-
 // The longest a test of the guard may take: one whose script the guard failed to stop ends the
 // test program here, failing, instead of spinning for as long as nobody stops it.
 constexpr std::chrono::seconds kTestDeadline{30};
@@ -76,9 +74,6 @@ class TestDeadline {
 
 constexpr std::chrono::milliseconds kTestBudget{100};
 constexpr int kTestBudgetMs = 100;  // what the test games' game.json says
-// Far more than a stopped call takes (its budget, and a few microseconds past it), far less than
-// a call that was never stopped would.
-constexpr std::chrono::seconds kStoppedWell{5};
 constexpr int kFramesAfter = 3;
 
 // Behaviours that never return from their update, and one that just counts its frames.
@@ -162,11 +157,10 @@ constexpr double kMillisecondsPerSecond = 1000.0;
 constexpr int kTicksPerBudget = 4;  // (a slow object's three ticks are most of a budget)
 constexpr double kTickSeconds = kTestBudgetMs / kMillisecondsPerSecond / kTicksPerBudget;
 
-// Runs frames; how long they took.
-SteadyClock::duration frames(Engine& engine, int count) {
-  const SteadyClock::time_point start = SteadyClock::now();
+// Runs frames. (That they end at all is what a stuck script's test checks: one the guard failed
+// to stop ends the tests at its TestDeadline. How long they take is never checked.)
+void frames(Engine& engine, int count) {
   for (int i = 0; i < count; ++i) engine.frame(config::kDefaultFixedDeltaSeconds);
-  return SteadyClock::now() - start;
 }
 
 // Whether a script stuck in `script` is stopped on its first frame, reported as such, and the game
@@ -177,7 +171,7 @@ void check_stopped(const char* script, const char* reported_as, const char* erro
   const SceneDesc scene = scene_of({script, "counter.rb"});
   test::LogCapture capture;
   std::unique_ptr<Engine> engine = started(game, scene);
-  CHECK(frames(*engine, kFramesAfter) < kStoppedWell);
+  frames(*engine, kFramesAfter);
   CHECK(engine->scripts().error_count() == 1);
   CHECK(capture.contains(std::string(reported_as) + " on '" + script + "' (behaviour disabled)"));
   CHECK(capture.contains(error));
@@ -226,9 +220,7 @@ TEST_CASE("code the engine runs (a scene script, a console line) is stopped the 
   const std::filesystem::path game = budget_game("eval", budget_settings());
   const SceneDesc scene = scene_of({"counter.rb"});
   std::unique_ptr<Engine> engine = started(game, scene);
-  const SteadyClock::time_point start = SteadyClock::now();
   const RubyResult stuck = engine->scripts().eval("x = 0\nloop { x += 1 }", "stuck.rb");
-  CHECK(SteadyClock::now() - start < kStoppedWell);
   CHECK_FALSE(stuck.ok);
   CHECK(stuck.error.find("ScriptTimeout") != std::string::npos);
   // The next call has a budget of its own.
@@ -411,7 +403,7 @@ TEST_CASE("a loop that only ever spawns objects is stopped all the same, within 
   const std::filesystem::path game = budget_game("breeder", budget_settings());
   test::LogCapture capture;
   std::unique_ptr<Engine> engine = started(game, scene_of({"breeder.rb", "innocent.rb"}));
-  CHECK(frames(*engine, 1) < kStoppedWell);
+  frames(*engine, 1);
   CHECK(capture.contains("Breeder#update on 'breeder.rb' (behaviour disabled)"));
   CHECK(capture.contains("ScriptTimeout"));
   engine.reset();
@@ -420,7 +412,6 @@ TEST_CASE("a loop that only ever spawns objects is stopped all the same, within 
 
 namespace {
 
-constexpr std::chrono::milliseconds kIdleWatch{400};  // eight of the budget below, with no call running
 constexpr std::chrono::milliseconds kShortBudget{50};
 constexpr std::uint64_t kMostIdleWakes = 2;  // its last look at the call, and the one after it
 
@@ -432,7 +423,9 @@ TEST_CASE("the watchdog sleeps while no script runs") {
   vm.set_budget(kShortBudget);
   REQUIRE(vm.eval("1 + 1", "one.rb").ok);
   const std::uint64_t before = script_watchdog_wakes();
-  std::this_thread::sleep_for(kIdleWatch);
+  // It comes to rest (asleep with no time set to wake) on its own, after a look or two; were it
+  // never to, the TestDeadline ends the tests. Then only a call wakes it.
+  while (!script_watchdog_resting()) std::this_thread::yield();
   CHECK(script_watchdog_wakes() - before <= kMostIdleWakes);
   // ... and wakes when a call needs it.
   const RubyResult stuck = vm.eval("loop {}", "stuck.rb");

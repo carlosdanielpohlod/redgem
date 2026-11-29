@@ -401,19 +401,6 @@ menu whose look each game sets:
   With SwiftShader graphics it crashed in SwiftShader's compiled drawing code, and has not been
   tried with the stand-in. The continuous integration only builds the player.
 
-### Engineering
-
-- A few test cases still need the real clock, so a very slow computer can fail them. Some check
-  that work ends in time: a flood of messages, many numbers to parse, a large physics world taken
-  apart, twenty games whose web requests end at once, an agent's stray child process, and the
-  bridge giving up on a silent editor. Some need real time to pass: a flood paced for the system's
-  own TCP timers, a relay's wait woken by a call from another thread, a web request cancelled while
-  it waits, the scripts' watchdog sleeping while no script runs, and a dedicated server's rooms,
-  which play on threads of their own on the real clock. The rest only print times (the encrypted
-  joins, navigation baking, async scene frames) or check a lower bound that cannot fail early (a
-  save key's bounded wait). Every other test counts rounds or frames, waits for the other thread or
-  socket, or runs on a test's clock (`tests/fake_clock.hpp`, `tests/socket_rounds.hpp`).
-
 ## After 1.0
 
 Gaps that do not block a professional multi-level multiplayer game. Each line is a gap, not a

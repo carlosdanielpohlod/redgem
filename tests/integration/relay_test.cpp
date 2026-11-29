@@ -36,7 +36,6 @@ constexpr int kQuarterSecondMs = 250;
 constexpr float kSliver = 0.0001f;  // far less than a millisecond
 constexpr double kMillisecondsPerSecond = 1000.0;
 constexpr int kMaxRounds = 3000;  // of polling, each after a wait for the sockets (see socket_rounds.hpp)
-constexpr std::chrono::milliseconds kCallerDelay{20};
 // What a test waits for another thread at most before it gives up (a bound, never a measure).
 constexpr std::chrono::seconds kGuard{30};
 constexpr float kRoundSeconds = 0.001f;
@@ -245,20 +244,15 @@ TEST_CASE("an idle relay sleeps for as long as it is told when nothing arrives")
 
 TEST_CASE("a relay's wait ends as soon as someone connects") {
   Meeting meeting;
-  Socket caller;
-  std::thread late([&] {
-    // (Most likely while the relay sleeps; whether it calls before or during the wait, the
-    // outcome below is the same, and nothing here is timed.)
-    std::this_thread::sleep_for(kCallerDelay);
-    std::string error;
-    caller = Socket::connect_to(kLocalhost, meeting.relay.port(), error);
-  });
+  std::string error;
+  // The system takes the call for the relay at once, before it is accepted: the relay's own socket
+  // then has someone waiting on it, which is what ends a wait (whether the call came before or
+  // during it). Nothing here is timed.
+  Socket caller = Socket::connect_to(kLocalhost, meeting.relay.port(), error);
+  REQUIRE(caller.valid());
   // The call is all there is to end the wait before its time (an idle relay's ends with false):
   // ended by something, it was the call, which the relay then takes.
-  const bool woken = meeting.relay.wait(kLongWaitSeconds);
-  late.join();
-  REQUIRE(caller.valid());
-  CHECK(woken);
+  CHECK(meeting.relay.wait(kLongWaitSeconds));
   CHECK(meeting.relay.connection_count() == 0);  // not taken before the poll after the wait
   meeting.relay.poll(kRoundSeconds);
   CHECK(meeting.relay.connection_count() == 1);
