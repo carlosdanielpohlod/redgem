@@ -84,6 +84,7 @@ std::string material_text(const SceneDocument& document, int index) {
 
 std::vector<std::string> material_names(const SceneDocument& document) {
   std::vector<std::string> names;
+  names.reserve(static_cast<std::size_t>(document.material_count()));
   for (int index = 0; index < document.material_count(); ++index) names.push_back(document.material(index).name);
   return names;
 }
@@ -117,6 +118,7 @@ std::vector<int> materials_called(const SceneDocument& document, const std::stri
 
 std::string ids_text(const std::vector<int>& indices) {
   std::vector<std::string> ids;
+  ids.reserve(indices.size());
   for (const int index : indices) ids.push_back(material_id(index));
   return joined(ids);
 }
@@ -256,6 +258,17 @@ void check_result(const SceneDocument& document, int index, const MaterialDesc& 
     throw std::invalid_argument("another material is called " + edited.name + ": give it a name of its own");
 }
 
+// The material with the call's fields and pictures, every one checked; notes on the pictures.
+MaterialDesc edited_material(SceneDocument& document, int index, const std::filesystem::path& game_dir,
+                             const Json& fields, const Json& textures, std::string& notes) {
+  MaterialDesc edited = document.material(index);
+  for (const auto& [key, value] : fields.items()) set_material_field(edited, key, value);
+  check_result(document, index, edited, fields);
+  for (const TextureChange& change : checked_textures(game_dir, textures))
+    notes += set_texture(document, edited, change);
+  return edited;
+}
+
 MaterialOutcome set_fields(SceneDocument& document, const std::filesystem::path& game_dir, const Json& args) {
   const int index = chosen_material(document, args);
   const Json fields = args.value("fields", Json::object());
@@ -263,13 +276,8 @@ MaterialOutcome set_fields(SceneDocument& document, const std::filesystem::path&
   if (fields.empty() && textures.empty())
     throw std::invalid_argument(
         "set needs fields, as {\"roughness\": 0.4}, or textures, as {\"normal\": \"images/n.png\"}");
-  MaterialDesc edited = document.material(index);
-  for (const auto& [key, value] : fields.items()) set_material_field(edited, key, value);
-  check_result(document, index, edited, fields);
   std::string notes;
-  for (const TextureChange& change : checked_textures(game_dir, textures))
-    notes += set_texture(document, edited, change);
-  document.set_material(index, edited);
+  document.set_material(index, edited_material(document, index, game_dir, fields, textures, notes));
   const std::size_t count = fields.size() + textures.size();
   return {index, "set " + std::to_string(count) + " on " + material_text(document, index) + notes};
 }

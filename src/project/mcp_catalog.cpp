@@ -1,6 +1,7 @@
 #include "project/mcp_tools.hpp"
 
 #include <algorithm>
+#include <array>
 #include <stdexcept>
 
 #include "project/mcp_environment_tool.hpp"
@@ -183,14 +184,24 @@ Json reading_actions(const std::string& name, bool (*reads)(const std::string&))
   return actions;
 }
 
+// Each tool --read-only narrows, and how it tells its reading actions (project's: reads_project).
+struct ReadingTool {
+  const char* name;
+  bool (*reads)(const std::string&);
+};
+constexpr std::array<ReadingTool, 5> kReadingTools = {{
+    {"scene_prefab", reads_prefab},
+    {"terrain", reads_terrain},
+    {"import_settings", reads_import_settings},
+    {"environment", reads_environment},
+    {"material", reads_materials},
+}};
+
 Json read_only_actions(const std::string& name) {
   if (name == "editor") return {"status", "capture"};
-  if (name == "scene_prefab") return reading_actions(name, reads_prefab);
-  if (name == "terrain") return reading_actions(name, reads_terrain);
-  if (name == "import_settings") return reading_actions(name, reads_import_settings);
-  if (name == "environment") return reading_actions(name, reads_environment);
-  if (name == "material") return reading_actions(name, reads_materials);
-  return reading_actions(name, reads_project);
+  const auto found = std::find_if(kReadingTools.begin(), kReadingTools.end(),
+                                  [&name](const ReadingTool& tool) { return tool.name == name; });
+  return reading_actions(name, found != kReadingTools.end() ? found->reads : reads_project);
 }
 
 // Whether this run keeps only the tool's reading actions.

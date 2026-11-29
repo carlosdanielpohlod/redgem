@@ -20,6 +20,7 @@ constexpr float kBrightestGlow = 1000.0f;  // as Material.set_emission takes it
 constexpr int kDecimals = 3;
 constexpr std::size_t kRgb = 3;
 constexpr std::size_t kRgba = 4;
+constexpr std::size_t kRed = 0, kGreen = 1, kBlue = 2, kAlpha = 3;
 constexpr std::size_t kNearestNames = 3;
 constexpr const char* kOpaque = "opaque";
 constexpr const char* kMask = "mask";
@@ -57,7 +58,7 @@ bool is_channel_list(const json& value) { return value.is_array() && (value.size
 Color color_from_list(const std::string& key, const json& value, float alpha) {
   std::array<float, kRgba> channels{kNone, kNone, kNone, alpha};
   for (std::size_t at = 0; at < value.size(); ++at) channels[at] = number_in(key, value[at], kUnit);
-  return {channels[0], channels[1], channels[2], channels[3]};
+  return {channels[kRed], channels[kGreen], channels[kBlue], channels[kAlpha]};
 }
 
 void set_base_color(MaterialDesc& material, const json& value) {
@@ -140,33 +141,33 @@ struct Field {
   std::string (*show)(const MaterialDesc&);
 };
 
-const std::array<Field, 12>& fields() {
-  static const std::array<Field, 12> kFields = {{
-      {"name", [](MaterialDesc& m, const json& v) { m.name = name_of(v); },
-       [](const MaterialDesc& m) { return property_text(PropertyValue{m.name}); }},
-      {"base_color", set_base_color,
-       [](const MaterialDesc& m) { return hex_color({m.base_color.r, m.base_color.g, m.base_color.b}); }},
-      {"opacity", [](MaterialDesc& m, const json& v) { m.base_color.a = number_in("opacity", v, kUnit); },
-       [](const MaterialDesc& m) { return unit_text(m.base_color.a); }},
-      {"metallic", [](MaterialDesc& m, const json& v) { m.metallic = number_in("metallic", v, kUnit); },
-       [](const MaterialDesc& m) { return unit_text(m.metallic); }},
-      {"roughness", [](MaterialDesc& m, const json& v) { m.roughness = number_in("roughness", v, kUnit); },
-       [](const MaterialDesc& m) { return unit_text(m.roughness); }},
-      {"emission", set_emission, [](const MaterialDesc& m) { return hex_color(glow_color(m)); }},
-      {"emission_strength", set_emission_strength, [](const MaterialDesc& m) { return unit_text(glow_strength(m)); }},
-      {"alpha_mode", set_alpha_mode, [](const MaterialDesc& m) { return alpha_mode_text(m.alpha_mode); }},
-      {"alpha_cutoff", [](MaterialDesc& m, const json& v) { m.alpha_cutoff = number_in("alpha_cutoff", v, kUnit); },
-       [](const MaterialDesc& m) { return unit_text(m.alpha_cutoff); }},
-      {"double_sided", [](MaterialDesc& m, const json& v) { m.double_sided = flag("double_sided", v); },
-       [](const MaterialDesc& m) { return std::string(m.double_sided ? "true" : "false"); }},
-      {"clearcoat", [](MaterialDesc& m, const json& v) { m.clearcoat.factor = number_in("clearcoat", v, kUnit); },
-       [](const MaterialDesc& m) { return unit_text(m.clearcoat.factor); }},
-      {"clearcoat_roughness",
-       [](MaterialDesc& m, const json& v) { m.clearcoat.roughness = number_in("clearcoat_roughness", v, kUnit); },
-       [](const MaterialDesc& m) { return unit_text(m.clearcoat.roughness); }},
-  }};
-  return kFields;
-}
+constexpr std::size_t kFieldCount = 12;
+constexpr std::array<Field, kFieldCount> kFields = {{
+    {"name", [](MaterialDesc& m, const json& v) { m.name = name_of(v); },
+     [](const MaterialDesc& m) { return property_text(PropertyValue{m.name}); }},
+    {"base_color", set_base_color,
+     [](const MaterialDesc& m) { return hex_color({m.base_color.r, m.base_color.g, m.base_color.b}); }},
+    {"opacity", [](MaterialDesc& m, const json& v) { m.base_color.a = number_in("opacity", v, kUnit); },
+     [](const MaterialDesc& m) { return unit_text(m.base_color.a); }},
+    {"metallic", [](MaterialDesc& m, const json& v) { m.metallic = number_in("metallic", v, kUnit); },
+     [](const MaterialDesc& m) { return unit_text(m.metallic); }},
+    {"roughness", [](MaterialDesc& m, const json& v) { m.roughness = number_in("roughness", v, kUnit); },
+     [](const MaterialDesc& m) { return unit_text(m.roughness); }},
+    {"emission", set_emission, [](const MaterialDesc& m) { return hex_color(glow_color(m)); }},
+    {"emission_strength", set_emission_strength, [](const MaterialDesc& m) { return unit_text(glow_strength(m)); }},
+    {"alpha_mode", set_alpha_mode, [](const MaterialDesc& m) { return alpha_mode_text(m.alpha_mode); }},
+    {"alpha_cutoff", [](MaterialDesc& m, const json& v) { m.alpha_cutoff = number_in("alpha_cutoff", v, kUnit); },
+     [](const MaterialDesc& m) { return unit_text(m.alpha_cutoff); }},
+    {"double_sided", [](MaterialDesc& m, const json& v) { m.double_sided = flag("double_sided", v); },
+     [](const MaterialDesc& m) { return std::string(m.double_sided ? "true" : "false"); }},
+    {"clearcoat", [](MaterialDesc& m, const json& v) { m.clearcoat.factor = number_in("clearcoat", v, kUnit); },
+     [](const MaterialDesc& m) { return unit_text(m.clearcoat.factor); }},
+    {"clearcoat_roughness",
+     [](MaterialDesc& m, const json& v) { m.clearcoat.roughness = number_in("clearcoat_roughness", v, kUnit); },
+     [](const MaterialDesc& m) { return unit_text(m.clearcoat.roughness); }},
+}};
+
+const std::array<Field, kFieldCount>& fields() { return kFields; }
 
 const Field& field_named(const std::string& key) {
   const auto& all = fields();

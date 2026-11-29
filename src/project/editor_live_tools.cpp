@@ -1,6 +1,7 @@
 #include "project/editor_live_tools.hpp"
 
 #include <algorithm>
+#include <array>
 #include <stdexcept>
 
 #include "core/safe_path.hpp"
@@ -343,13 +344,25 @@ Json read(EditorSession& session, const std::string& name, const Json& args) {
   return list(session, args);
 }
 
+// The tools that change the open document, each by its name.
+using Change = Json (*)(EditorSession&, const Json&, bool);
+struct ChangingTool {
+  const char* name;
+  Change change;
+};
+const std::array<ChangingTool, 5> kChangingTools = {{
+    {"scene_edit", edit},
+    {"scene_prefab", prefab},
+    {"import_settings", reimport},
+    {"environment", environment},
+    {"material", material},
+}};
+
 Json handle(EditorSession& session, const std::string& name, const Json& args, bool busy, const Invoke& window) {
-  if (name == "scene_edit") return edit(session, args, busy);
-  if (name == "scene_prefab") return prefab(session, args, busy);
   if (name == "editor") return control(session, args, busy, window);
-  if (name == "import_settings") return reimport(session, args, busy);
-  if (name == "environment") return environment(session, args, busy);
-  if (name == "material") return material(session, args, busy);
+  const auto found = std::find_if(kChangingTools.begin(), kChangingTools.end(),
+                                  [&name](const ChangingTool& tool) { return tool.name == name; });
+  if (found != kChangingTools.end()) return found->change(session, args, busy);
   return read(session, name, args);
 }
 }  // namespace
