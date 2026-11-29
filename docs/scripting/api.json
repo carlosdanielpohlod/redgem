@@ -2522,6 +2522,31 @@
           "about": "its velocity"
         },
         {
+          "name": "state",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "Hash[Symbol, untyped]"},
+          "about": "what it is doing, to put back later: {position:, velocity:, grounded:}"
+        },
+        {
+          "name": "state=",
+          "stability": "experimental",
+          "params": [
+            {"name": "state", "type": "Hash[Symbol, untyped]"}
+          ],
+          "returns": {"type": "Hash[Symbol, untyped]"},
+          "about": "puts it back as a state says (its position: and velocity:); what it stands on is found again from there, and its object is there at once"
+        },
+        {
+          "name": "simulate",
+          "stability": "experimental",
+          "params": [
+            {"name": "seconds", "type": "Numeric"}
+          ],
+          "returns": {"type": "bool"},
+          "about": "steps it alone, as a physics step does (its move, a jump asked for, gravity), with everything else where it is, nothing it meets pushed and no contact told: to go over its moves again (prediction). Once a fixed step, Time.fixed_delta"
+        },
+        {
           "name": "layer",
           "stability": "experimental",
           "params": [],

@@ -231,6 +231,38 @@ void World::character_jump(ObjectId object, float speed) {
   record->pending_jump = speed;
 }
 
+std::optional<CharacterState> World::character_state(ObjectId object) const {
+  const Record* record = find(object);
+  if (!is_character(record)) return std::nullopt;
+  const JPH::CharacterVirtual& character = *record->character;
+  return CharacterState{from_jolt(JPH::Vec3(character.GetPosition())), from_jolt(character.GetLinearVelocity()),
+                        on_ground(character)};
+}
+
+bool World::set_character_state(ObjectId object, Vec3 position, Vec3 velocity) {
+  Record* record = find(object);
+  if (!is_character(record)) return false;
+  Character& character = *record->character;
+  character.SetPosition(JPH::RVec3(to_jolt(position)));
+  character.SetLinearVelocity(to_jolt(velocity));
+  const CharacterFilters filters(object_vs_broad_phase_, object_pairs_, object_layer_of(*record), *record);
+  character.RefreshContacts(filters.broad, filters.layers, filters.bodies, filters.shapes, temp_allocator_);
+  return true;
+}
+
+bool World::simulate_character(ObjectId object, float dt) {
+  Record* record = find(object);
+  if (!is_character(record)) return false;
+  JPH::CharacterVirtual& character = *record->character;
+  const float strength = character.GetMaxStrength();
+  character.SetMaxStrength(0.0f);  // (what it pushed then was pushed then)
+  replaying_ = true;
+  update_character(*record, dt);
+  replaying_ = false;
+  character.SetMaxStrength(strength);
+  return true;
+}
+
 bool World::character_grounded(ObjectId object) const {
   const Record* record = find(object);
   return is_character(record) && on_ground(*record->character);

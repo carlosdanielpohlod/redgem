@@ -17,6 +17,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **A character's moves gone over again** (experimental). `CharacterController#state` gives
+  `{position:, velocity:, grounded:}`, and `state=` puts the character back there.
+  `simulate(seconds)` steps that one character alone, with nothing it meets pushed and no contact
+  told. This is what prediction replays a player's moves with.
 - **Agents change materials.** MCP's new `material` tool lists the scene's materials, with how many
   objects show each one, their fields and their pictures. It sets a material's color, opacity,
   metallic, roughness, emission and its strength, blending, sides, coat and texture slots, all

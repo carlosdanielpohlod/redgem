@@ -118,6 +118,9 @@ class World final : public PhysicsWorld, JPH::ContactListener, JPH::CharacterCon
   void character_jump(ObjectId object, float speed) override;
   bool character_grounded(ObjectId object) const override;
   bool resize_character(ObjectId object, float height, float radius) override;
+  std::optional<CharacterState> character_state(ObjectId object) const override;
+  bool set_character_state(ObjectId object, Vec3 position, Vec3 velocity) override;
+  bool simulate_character(ObjectId object, float dt) override;
   void set_vehicle_input(ObjectId object, const VehicleInput& input) override;
   float vehicle_forward_speed(ObjectId object) const override;
   std::vector<WheelPose> wheel_poses(ObjectId object) const override;
@@ -274,6 +277,7 @@ class World final : public PhysicsWorld, JPH::ContactListener, JPH::CharacterCon
   std::set<JointId> broken_joints_;        // a few bytes a broken joint, for as long as the scene runs
   JointId next_joint_ = kNoJoint + 1;
   bool told_bodies_full_ = false;  // the error that the world holds all the bodies it can was logged
+  bool replaying_ = false;         // a character is going over moves again (simulate_character)
 };
 
 }  // namespace redgem::jolt

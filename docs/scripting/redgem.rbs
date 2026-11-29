@@ -838,6 +838,15 @@ class CharacterController
   # its velocity
   %a{redgem:stable}
   def velocity: () -> Vector3
+  # what it is doing, to put back later: {position:, velocity:, grounded:}
+  %a{redgem:experimental}
+  def state: () -> Hash[Symbol, untyped]
+  # puts it back as a state says (its position: and velocity:); what it stands on is found again from there, and its object is there at once
+  %a{redgem:experimental}
+  def state=: (Hash[Symbol, untyped] state) -> Hash[Symbol, untyped]
+  # steps it alone, as a physics step does (its move, a jump asked for, gravity), with everything else where it is, nothing it meets pushed and no contact told: to go over its moves again (prediction). Once a fixed step, Time.fixed_delta
+  %a{redgem:experimental}
+  def simulate: (Numeric seconds) -> bool
   # its collision layer, a Symbol
   %a{redgem:experimental}
   def layer: () -> Symbol

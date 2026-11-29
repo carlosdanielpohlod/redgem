@@ -18,6 +18,11 @@ end
 # The body of a character: it walks on what is under it. To crouch, make its capsule shorter, and
 # give it back its height to stand up (refused, with false, while something is over its head):
 #   character.resize(height: 1.0, radius: 0.4)        # in fixed_update
+# To go over its moves again from where it was (prediction): keep its state, put it back, and step
+# it alone, once a fixed step, with nothing else moving and nothing it meets pushed or told of:
+#   saved = character.state                           # {position:, velocity:, grounded:}
+#   character.state = saved
+#   character.move(direction * speed); character.simulate(Time.fixed_delta)
 class CharacterController
   def self.__new(id, serial)
     controller = allocate
@@ -28,6 +33,12 @@ class CharacterController
 
   def resize(height:, radius:)
     __resize(height, radius)
+  end
+
+  # Puts the character back as a state says (see state): its position and velocity; what it stands
+  # on is found again from there.
+  def state=(state)
+    __set_state(state[:position], state[:velocity])
   end
 end
 

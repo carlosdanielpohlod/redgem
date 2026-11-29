@@ -441,6 +441,9 @@ The body of an object with body = "character": walks, jumps, climbs steps. See [
 - `grounded? -> bool`: whether it stands on something
 - `resize(height: Numeric, radius: Numeric) -> bool`: makes it an upright capsule this tall (end to end) and wide, feet kept in place (to crouch); false and no change when that would grow into something (standing up under a ceiling) or it already has that size. Call it in fixed_update *Experimental.*
 - `velocity -> Vector3`: its velocity
+- `state -> Hash[Symbol, untyped]`: what it is doing, to put back later: {position:, velocity:, grounded:} *Experimental.*
+- `state = Hash[Symbol, untyped] state`: puts it back as a state says (its position: and velocity:); what it stands on is found again from there, and its object is there at once *Experimental.*
+- `simulate(Numeric seconds) -> bool`: steps it alone, as a physics step does (its move, a jump asked for, gravity), with everything else where it is, nothing it meets pushed and no contact told: to go over its moves again (prediction). Once a fixed step, Time.fixed_delta *Experimental.*
 - `layer -> Symbol`: its collision layer, a Symbol *Experimental.*
 - `layer = Symbol name`: moves it to another collision layer *Experimental.*
 

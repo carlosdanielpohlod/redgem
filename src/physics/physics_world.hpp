@@ -115,6 +115,13 @@ struct JointDesc {
   float break_force = 0.0f;
 };
 
+// What a character is doing: where it is, how fast it goes, and whether it stands on something.
+struct CharacterState {
+  Vec3 position;
+  Vec3 velocity;
+  bool grounded = false;
+};
+
 // Physics backend as seen by the engine. Static, kinematic and trigger poses follow the scene;
 // dynamic bodies, vehicles and characters drive the scene.
 class PhysicsWorld {
@@ -169,6 +176,18 @@ class PhysicsWorld {
   // refused, one it already has, a measure that is not a positive number, a height under twice
   // the radius, or an object that is not a character.
   virtual bool resize_character(ObjectId object, float height, float radius) = 0;
+  // What a character is doing (where it is, how fast it goes, whether it stands on something),
+  // to be put back later: to replay its moves from there (prediction). None for an object that is
+  // not a character.
+  virtual std::optional<CharacterState> character_state(ObjectId object) const = 0;
+  // Puts a character there, at that speed, and finds again what it stands on from there. False for
+  // an object that is not a character.
+  virtual bool set_character_state(ObjectId object, Vec3 position, Vec3 velocity) = 0;
+  // Steps one character alone by `dt`, as a world step does (its move, a jump asked for, gravity,
+  // sliding along what it meets), with everything else left where it is. Nothing it touches is
+  // pushed, and no contact is told of: it goes over moves already made. False for an object that
+  // is not a character.
+  virtual bool simulate_character(ObjectId object, float dt) = 0;
 
   // Vehicles. Wheels are driven by the simulation and reported for rendering.
   virtual void set_vehicle_input(ObjectId object, const VehicleInput& input) = 0;

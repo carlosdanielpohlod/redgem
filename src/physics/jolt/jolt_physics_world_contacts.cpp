@@ -99,6 +99,7 @@ void World::record_contact(ObjectId a, ObjectId b) {
 }
 
 void World::record_character_contact(const JPH::CharacterVirtual* character, const JPH::BodyID& body) {
+  if (replaying_) return;  // (what it met then was told of then)
   const auto it = character_owners_.find(character);
   if (it != character_owners_.end()) record_contact(it->second, owner_of(body));
 }
