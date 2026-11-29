@@ -120,6 +120,13 @@ inline constexpr const char* kSpotProperty = "spot";
 inline constexpr const char* kInnerConeAngle = "innerConeAngle";
 inline constexpr const char* kOuterConeAngle = "outerConeAngle";
 
+// How a material is blended and whether both its faces show (written from the material).
+inline constexpr const char* kAlphaMode = "alphaMode";
+inline constexpr const char* kAlphaCutoff = "alphaCutoff";
+inline constexpr const char* kDoubleSided = "doubleSided";
+inline constexpr const char* kMaskMode = "MASK";
+inline constexpr const char* kBlendMode = "BLEND";
+
 // Extensions the editor writes.
 inline constexpr const char* kLightsExtension = "KHR_lights_punctual";
 inline constexpr const char* kClearcoatExtension = "KHR_materials_clearcoat";

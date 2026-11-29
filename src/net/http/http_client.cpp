@@ -14,6 +14,15 @@
 
 namespace redgem::net {
 
+namespace {
+
+constexpr double kMillisecondsPerSecond = 1000.0;
+// How often a client that goes looks at its clock while it waits for a request's thread: the
+// thread's end wakes it at once, this is only for the clock (which may be a test's).
+constexpr std::chrono::milliseconds kShutdownLook{10};
+
+}  // namespace
+
 struct HttpClient::Ends {
   std::mutex mutex;
   std::condition_variable one_ended;
@@ -29,8 +38,6 @@ struct HttpClient::Ends {
 };
 
 struct HttpClient::Job {
-  using Deadline = std::chrono::steady_clock::time_point;
-
   int id = 0;
   HttpCancel cancel;
   HttpResponse response;  // written by the thread before it finished, read by poll after
@@ -58,11 +65,10 @@ struct HttpClient::Job {
     return finished_;
   }
 
-  // Joins the thread once it ended, by `deadline` at most: false when it had not, and is left behind.
-  bool end_by(Deadline deadline) {
-    std::unique_lock<std::mutex> lock(mutex_);
-    const bool ended = ended_.wait_until(lock, deadline, [this] { return finished_; });
-    lock.unlock();
+  // Joins the thread once it ended, by `deadline` on `clock` at most: false when it had not, and
+  // is left behind.
+  bool end_by(const Clock& clock, double deadline) {
+    const bool ended = ended_by(clock, deadline);
     if (ended) {
       thread.join();
     } else {
@@ -72,6 +78,12 @@ struct HttpClient::Job {
   }
 
  private:
+  bool ended_by(const Clock& clock, double deadline) {
+    std::unique_lock<std::mutex> lock(mutex_);
+    while (!finished_ && clock.now() < deadline) ended_.wait_for(lock, kShutdownLook);
+    return finished_;
+  }
+
   std::mutex mutex_;
   std::condition_variable ended_;
   bool finished_ = false;  // (under mutex_)
@@ -92,10 +104,10 @@ HttpClient::HttpClient(std::shared_ptr<const TrustStore> trust, std::shared_ptr<
 HttpClient::~HttpClient() {
   // Every request is given up first: their threads end together, not one after the other.
   for (const auto& job : jobs_) job->cancel.cancel();
-  const auto deadline = std::chrono::steady_clock::now() + kHttpShutdownWait;
+  const double deadline = clock_->now() + static_cast<double>(kHttpShutdownWait.count()) / kMillisecondsPerSecond;
   std::size_t left_behind = 0;
   for (const auto& job : jobs_) {
-    if (!job->end_by(deadline)) ++left_behind;
+    if (!job->end_by(*clock_, deadline)) ++left_behind;
   }
   if (left_behind > 0) {
     log::warning(std::to_string(left_behind) + " web request(s) still busy " +

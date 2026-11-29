@@ -8,7 +8,8 @@
 #
 #   def fixed_update(dt)                     # on the host, for each player
 #     seq, command = Network.take_input(owner)
-#     apply(command || @last_command, dt)    # (none came this step: go on as before)
+#     @last_command = command if command     # (none came this step: go on as before)
+#     apply(@last_command, dt) if @last_command
 #   end
 #
 #   Network.input_acked     # on the player's machine: the last of its commands the host applied
@@ -50,9 +51,14 @@ module Network
 
       catch_up(queue)
       command = queue.shift
+      (@applied_inputs ||= {})[peer] = command[0]
       acknowledge(peer, command[0])
       command
     end
+
+    # On the host: the number of machine `peer`'s last command taken (0: none yet), for the poses
+    # of what it drives for that player (NetworkSync authority: :host).
+    def __applied_input(peer) = (@applied_inputs || {})[peer] || 0
 
     # The number of this machine's last command the host applied (0: none yet).
     def input_acked = @input_acked || 0
@@ -151,11 +157,13 @@ module Network
       @pending_inputs = []
       @inputs = {}
       @last_input = {}
+      @applied_inputs = {}
     end
 
     def forget_inputs_of(peer)
       (@inputs || {}).delete(peer)
       (@last_input || {}).delete(peer)
+      (@applied_inputs || {}).delete(peer)
     end
   end
 end
