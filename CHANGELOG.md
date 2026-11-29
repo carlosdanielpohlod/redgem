@@ -19,10 +19,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 - **A sky made of air.** The environment's new `atmosphere` (on by default) draws the sky from how
   sunlight scatters in the air: blue overhead, pale and hazy at the horizon, orange at sunset,
-  with the sun's disc and a layer of clouds lit by the sun (`clouds`, `cloud_height`) whose
-  shadows drift over the ground. The sun's light is reddened as it crosses the air, surfaces are
-  lit by that sky (worked out again on another thread when the sun moves), and far things fade
-  into it (`atmosphere_haze`, `aerial_perspective`). A `sky_image` still replaces the sky.
+  with the sun's disc. The sun's light is reddened as it crosses the air, surfaces are lit by that
+  sky (worked out again on another thread when the sun moves), and far things fade into it
+  (`atmosphere_haze`, `aerial_perspective`). With a `sky_image`, the picture draws the sky and
+  lights the scene, and the air still hazes far things. A layer of clouds lit by the sun, whose
+  shadows drift over the ground, is there when asked for (`clouds`, `cloud_height`; none by
+  default).
+- Sky pictures are kept up to 8192 pixels across at high quality (an 8K sky), 4096 before.
 - `redgem shot` says how long the graphics card took over a frame, pass by pass.
 - **Agents ask how things move.** MCP's `game_query` takes four more actions on the playing game:
   `path` (the walkable way between two points, with its length, or the nearest walkable points

@@ -92,6 +92,7 @@ struct SkyLightKey {
   float clouds = 0.0f;
   float cloud_height = 0.0f;
   Vec3 ground{};
+  float eye_height = 0.0f;  // km
 };
 bool sky_light_stale(const SkyLightKey& made, const SkyLightKey& now);
 

@@ -23,7 +23,7 @@ constexpr float kDayWind = 0.4f;
 constexpr float kDayShadows = 1.0f;
 constexpr float kDayAmbientOcclusion = 0.8f;
 constexpr float kDayFoliageTranslucency = 0.5f;
-constexpr float kDayClouds = 0.35f;
+constexpr float kDayClouds = 0.0f;          // none: the flat layer does not look real enough to be the default
 constexpr float kDayCloudHeight = 1500.0f;  // meters: fair-weather cumulus
 constexpr float kNeutralGrade = 1.0f;       // contrast and saturation that change nothing
 constexpr float kFullShadows = 1.0f;        // the most a 0..1 strength (shadows, occlusion, vignette) can be
@@ -129,7 +129,7 @@ Environment day_sky() {
   return env;
 }
 
-// The air's sky, with a few clouds.
+// The air's sky, clear.
 void add_day_air(Environment& env) {
   env.atmosphere = true;
   env.clouds = kDayClouds;

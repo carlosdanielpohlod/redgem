@@ -107,10 +107,10 @@ TEST_CASE("a setting takes values of its kind within its range, the height fog's
   CHECK(environment_value_problem(*density, -1.0) == "fog_density takes a number 0 or more");
 }
 
-TEST_CASE("a new scene's sky is the air's, with a few clouds, and a scene can turn the air off") {
+TEST_CASE("a new scene's sky is the air's, clear, and a scene can turn the air off") {
   const Environment day = environment_from_props({});
   CHECK(day.atmosphere);
-  CHECK(day.clouds > 0.0f);
+  CHECK(day.clouds == doctest::Approx(0.0f));
   CHECK(day.cloud_height > 0.0f);
   CHECK(day.atmosphere_haze == doctest::Approx(1.0f));
   CHECK(day.aerial_perspective == doctest::Approx(1.0f));

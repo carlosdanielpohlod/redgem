@@ -229,6 +229,55 @@ std::vector<float> read_float_pixels(unsigned int framebuffer, int width, int he
   return texels;
 }
 
+namespace {
+
+std::size_t float_count(int width, int height) {
+  constexpr std::size_t kFloatsPerTexel = 4;
+  return static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * kFloatsPerTexel;
+}
+
+}  // namespace
+
+FloatReadback start_float_readback(unsigned int framebuffer, int width, int height) {
+  FloatReadback readback{0, nullptr, width, height};
+  glGenBuffers(1, &readback.buffer);
+  glBindBuffer(GL_PIXEL_PACK_BUFFER, readback.buffer);
+  const auto bytes = static_cast<GLsizeiptr>(float_count(width, height) * sizeof(float));
+  glBufferData(GL_PIXEL_PACK_BUFFER, bytes, nullptr, GL_STREAM_READ);
+  rlBindFramebuffer(RL_READ_FRAMEBUFFER, framebuffer);
+  glPixelStorei(GL_PACK_ALIGNMENT, 1);
+  glReadPixels(0, 0, width, height, GL_RGBA, GL_FLOAT, nullptr);  // into the buffer
+  rlBindFramebuffer(RL_READ_FRAMEBUFFER, 0);
+  glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+  readback.fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+  return readback;
+}
+
+bool readback_done(const FloatReadback& readback) {
+  if (readback.fence == nullptr) return false;
+  const GLenum state = glClientWaitSync(static_cast<GLsync>(readback.fence), 0, 0);
+  return state == GL_ALREADY_SIGNALED || state == GL_CONDITION_SATISFIED;
+}
+
+std::vector<float> finish_float_readback(FloatReadback& readback) {
+  std::vector<float> texels(float_count(readback.width, readback.height));
+  const auto bytes = static_cast<GLsizeiptr>(texels.size() * sizeof(float));
+  glBindBuffer(GL_PIXEL_PACK_BUFFER, readback.buffer);
+  if (const void* mapped = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, bytes, GL_MAP_READ_BIT)) {
+    std::copy_n(static_cast<const float*>(mapped), texels.size(), texels.begin());
+    glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+  }
+  glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+  release(readback);
+  return texels;
+}
+
+void release(FloatReadback& readback) {
+  if (readback.fence != nullptr) glDeleteSync(static_cast<GLsync>(readback.fence));
+  if (readback.buffer != 0) glDeleteBuffers(1, &readback.buffer);
+  readback = {};
+}
+
 void filter_cube_maps_across_seams() {
 #if !defined(GRAPHICS_API_OPENGL_ES3)
   glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);

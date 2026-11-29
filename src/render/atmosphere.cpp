@@ -13,6 +13,7 @@ constexpr float kSunMoved = 0.01f;
 constexpr float kLowestEye = 1.0f;     // meters: an eye on the ground still sees its horizon
 constexpr float kTintChanged = 0.02f;  // a share of the sun's color
 constexpr float kSettingChanged = 1e-4f;
+constexpr float kEyeMoved = 0.1f;  // km up or down: the sky seen from there has changed
 // Rec. 709's weights of red, green and blue in the brightness the eye sees.
 constexpr Vec3 kLuminanceWeights{0.2126f, 0.7152f, 0.0722f};
 constexpr Vec3 kWhite{1.0f, 1.0f, 1.0f};
@@ -60,7 +61,8 @@ bool air_changed(const SkyLightKey& made, const SkyLightKey& now) {
   return !approx_equal(made.haze, now.haze, kSettingChanged) ||
          !approx_equal(made.clouds, now.clouds, kSettingChanged) ||
          !approx_equal(made.cloud_height, now.cloud_height, kSettingChanged) ||
-         !approx_equal(made.ground, now.ground, kSettingChanged);
+         !approx_equal(made.ground, now.ground, kSettingChanged) ||
+         !approx_equal(made.eye_height, now.eye_height, kEyeMoved);
 }
 
 }  // namespace

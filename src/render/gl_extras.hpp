@@ -58,6 +58,20 @@ int largest_target_side();
 // green, blue, alpha), rows bottom first. Waits for the card to finish drawing it.
 std::vector<float> read_float_pixels(unsigned int framebuffer, int width, int height);
 
+// The same texels read back without waiting: the card copies them into a buffer of its own while
+// the frames go on, and they are taken once it says it is done.
+struct FloatReadback {
+  unsigned int buffer = 0;  // 0: none on its way
+  void* fence = nullptr;    // signaled once the copy is done
+  int width = 0;
+  int height = 0;
+};
+FloatReadback start_float_readback(unsigned int framebuffer, int width, int height);
+bool readback_done(const FloatReadback& readback);
+// The texels, as read_float_pixels gives them; the readback is released.
+std::vector<float> finish_float_readback(FloatReadback& readback);
+void release(FloatReadback& readback);
+
 // Cube maps filtered across the seams between their faces (always so on OpenGL ES 3).
 void filter_cube_maps_across_seams();
 

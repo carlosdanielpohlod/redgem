@@ -85,6 +85,21 @@ TEST_CASE("the sky's light is worked out again when the sun moves past its width
   SkyLightKey warmer = made;
   warmer.sun_tint = Vec3{1.2f, 1.0f, 0.7f};
   CHECK(sky_light_stale(made, warmer));
+  SkyLightKey hazier = made;
+  hazier.haze = 3.0f;
+  CHECK(sky_light_stale(made, hazier));
+}
+
+TEST_CASE("the sky's light is worked out again when the eye climbs far, not when it jumps") {
+  constexpr float kJump = 0.002f;  // km
+  constexpr float kFlight = 3.0f;
+  const SkyLightKey made = key_toward(sun_at(0.5f));
+  SkyLightKey jumped = made;
+  jumped.eye_height += kJump;
+  CHECK_FALSE(sky_light_stale(made, jumped));
+  SkyLightKey flown = made;
+  flown.eye_height += kFlight;
+  CHECK(sky_light_stale(made, flown));
 }
 
 TEST_CASE("a sky picture's gradient is its color straight up and just over the horizon") {

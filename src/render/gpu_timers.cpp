@@ -34,7 +34,8 @@ GpuTimings GpuTimeAverage::mean() const {
   GpuTimings average;
   if (frames == 0) return average;
   average.measured = true;
-  for (std::size_t pass = 0; pass < kGpuPassCount; ++pass) average.pass_ms[pass] = sum_ms[pass] / static_cast<double>(frames);
+  for (std::size_t pass = 0; pass < kGpuPassCount; ++pass)
+    average.pass_ms[pass] = sum_ms[pass] / static_cast<double>(frames);
   return average;
 }
 

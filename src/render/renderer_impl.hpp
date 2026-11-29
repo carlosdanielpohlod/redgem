@@ -99,6 +99,7 @@ inline constexpr int kCloudNoiseSlot = 21;
 inline constexpr int kSkyViewSlot = 22;
 inline constexpr int kTransmittanceSlot = 23;
 inline constexpr int kMultipleSlot = 24;
+inline constexpr int kHighestAirSlot = kMultipleSlot;  // the card needs one texture unit more
 
 // raylib numbers what is on the graphics card; zero is what was never loaded (or is released).
 inline bool loaded(const Texture2D& texture) { return texture.id != 0; }
@@ -230,6 +231,7 @@ struct AirState {
   render_math::SkyHarmonics irradiance{};
   bool light_made = false;
   render_math::SkyLightKey made;
+  render_detail::FloatReadback readback;  // the picture on its way back from the card
   std::future<render_math::SkyLight> next;
   render_math::SkyLightKey next_key;
   render_math::SkyGradient gradient;
@@ -688,7 +690,9 @@ struct Renderer::Impl {
   // time at once, after that on another thread while the frames go on.
   void refresh_air_light(const Environment& env);
   render_math::SkyLightKey air_light_key(const Environment& env) const;
-  FloatImage draw_air_picture(const Environment& env);
+  void draw_air_picture(const Environment& env);
+  void make_air_light_now();
+  void take_air_picture();
   void collect_air_light();
   void upload_air_light(const render_math::SkyLight& light);
   // Whether the lit shader takes its light from the sky all around from a worked-out picture: a

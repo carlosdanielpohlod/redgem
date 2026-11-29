@@ -32,7 +32,7 @@ Environment in the editor, or a Blender empty) sets the mood through its propert
 | `atmosphere` | `true` (the default) draws the sky from the air itself: blue overhead, paler and hazier toward the horizon, red and gold when the sun is low, the sun's light reddened as it crosses the air, the light of that sky on every surface, and haze on far things (see "The air") |
 | `atmosphere_haze` | how much haze the air holds: 1 (the default) is a clear day, 3 to 6 a humid or summer haze (whiter sky, thicker air far away), 0 only the air's molecules |
 | `aerial_perspective` | the world's distances times this as they cross the air (1, the default, is as they are): a small world looks as deep as a large one with 5 to 20; 0 puts no haze on things |
-| `clouds`, `cloud_height` | a layer of clouds lit by the sun, 0 (a clear sky) to 1 (overcast; 0.35 unless given), its underside `cloud_height` meters up (1500 unless given); they drift with the wind and their shadows sweep the ground |
+| `clouds`, `cloud_height` | a layer of clouds lit by the sun, 0 (a clear sky, unless given) to 1 (overcast), its underside `cloud_height` meters up (1500 unless given); they drift with the wind and their shadows sweep the ground |
 | `sky_top`, `sky_horizon`, `ground_color` | colors of the sky gradient, as `#rrggbb`; they also light the scene (with `atmosphere`, only `ground_color` counts: the ground the air's light bounces off far away) |
 | `fog_color`, `fog_density` | distance fog (it follows the horizon color unless given its own) |
 | `fog_height`, `fog_falloff` | experimental: fog that lies low. `fog_density` is its thickness at `fog_height` meters, and it thins by e every 1/`fog_falloff` meters up (0, the default, keeps it as thick at any height) |
@@ -149,8 +149,15 @@ same air lies between the camera and everything it sees, so far hills fade into 
 `aerial_perspective` makes a small world look as deep as a large one. Surfaces are lit by that sky
 as by a sky picture, worked out again when the sun moves (a moment later, on another thread, so
 the frames go on). The sun light's own color is the sun's above the air: keep it white or nearly
-so, the air reddens it. A `sky_image` still draws the sky and lights the scene; the air then only
-hazes far things. A scene with no sun, or a sun of no light, keeps the sky's colors (`sky_top`
+so, the air reddens it. The air's clouds are off unless `clouds` is given: they are one flat layer,
+not yet as real as a photograph.
+
+**A sky picture and the air together.** For the most real look, give both: a `sky_image` (an HDR
+photograph of a real sky) draws the sky and lights the scene, and the air lays its haze over far
+things (`aerial_perspective`, `atmosphere_haze`). Turn the picture (`sky_rotation`) so that its sun
+lies where the scene's sun light comes from, and give the sun light the color of the picture's
+sun: the air's haze is lit by that light, and the picture already holds the sun's own color, so
+the air does not redden it again. A scene with no sun, or a sun of no light, keeps the sky's colors (`sky_top`
 and the rest): the air's sky is only as bright as its sun. `fog_density` and the low fog still work
 on top of it.
 
@@ -164,7 +171,8 @@ pointing the same way (the picture's own sun is held down in the light it gives,
 not light the scene twice) and set `ambient` to 1 for the sky's light as the picture has it.
 A Radiance picture (`.hdr`) holds light brighter than white, as a real sky has; a PNG or JPEG
 stops at white, and `sky_intensity` makes up for it. Pictures are read up to 8192 pixels a side;
-the sky drawn behind everything is kept at 4096 pixels across, its light is worked out from a
+the sky drawn behind everything is kept at up to 8192 pixels across (2048 at medium quality,
+1024 at low), so an 8K sky stays sharp at 1080p; its light is worked out from a
 smaller copy when the scene is loaded (a fraction of a second).
 
 **Large outdoor scenes.** With `shadow_cascades = 4` the sun's shadows reach `shadow_distance`

@@ -81,7 +81,7 @@ vec3 sunDisc(vec3 d, vec3 toSun) {
   if (fromMiddle >= 1.0 || toSphere(eyeInAir(), d, bottomRadius) > 0.0) return vec3(0.0);
   float limb = 1.0 - LIMB_DARKENING * (1.0 - sqrt(max(1.0 - fromMiddle * fromMiddle, 0.0)));
   vec3 through = transmittanceToTop(length(eyeInAir()), d.y);
-  return sunAboveAir * through * AIR_SUN_BRIGHTNESS * sunGlow * limb * smoothstep(1.0, SUN_SOFT_EDGE, fromMiddle);
+  return sunAboveAir * through * AIR_SUN_BRIGHTNESS * sunGlow * limb * (1.0 - smoothstep(SUN_SOFT_EDGE, 1.0, fromMiddle));
 }
 
 // The air's sky in a direction: its light, the sun's disc when asked for, and the clouds over them.

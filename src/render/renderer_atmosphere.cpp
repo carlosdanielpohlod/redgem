@@ -10,6 +10,7 @@
 #include "render/cloud_noise.hpp"
 #include "render/shaders/atmosphere.hpp"
 #include "render/sky_specular.hpp"
+#include "render/terrain_textures.hpp"
 #include "render/shaders/sky.hpp"
 #include "render/shaders/uniforms.hpp"
 
@@ -81,10 +82,11 @@ void assign_slot(const Shader& program, const char* sampler, int slot) {
   rlDisableShader();
 }
 
-// The air draws the sky when no picture does, and there is a sun to light it: without one, the
-// sky's colors (Environment::sky_top and the rest) light the scene as they did.
-bool air_draws_sky(const Environment& env, const SceneLights& lights) {
-  return env.atmosphere && env.sky_image.empty() && render_math::luminance(lights.sun_color) > 0.0f;
+// The air is there when asked for, the card has the texture units its tables are bound to, and a
+// sun lights it: without one, the sky's colors (Environment::sky_top and the rest) light the scene
+// and nothing fades far things toward black.
+bool air_lit(const Environment& env, const SceneLights& lights) {
+  return env.atmosphere && has_texture_units(kHighestAirSlot + 1) && render_math::luminance(lights.sun_color) > 0.0f;
 }
 
 }  // namespace
@@ -111,8 +113,8 @@ void Renderer::Impl::compile_air_shaders() {
 }
 
 void Renderer::Impl::prepare_air(const Environment& env, const Camera3D& camera, SceneLights& lights) {
-  air.on = env.atmosphere;
-  air.sky = air_draws_sky(env, lights);
+  air.on = air_lit(env, lights);
+  air.sky = air.on && env.sky_image.empty();  // a sky picture still draws the sky
   if (!air.on) return;
   air.sun_color = lights.sun_color;
   air.to_sun = -normalize(lights.sun_direction);
@@ -150,8 +152,7 @@ void Renderer::Impl::make_air_tables(const Environment& env) {
   if (air_tables_current(model, env.ground)) return;
   air.model = model;
   air.ground = env.ground;
-  air.tables_made = true;
-  air.light_made = false;  // the sky's light is of the air before
+  air.tables_made = true;  // (the sky's light is of the air before until its key says it is stale)
   draw_air_table(transmittance_shader, air.transmittance);
   draw_multiple_table();
 }
@@ -235,37 +236,54 @@ void Renderer::Impl::send_air_reading(const Shader& program, const Environment& 
 }
 
 render_math::SkyLightKey Renderer::Impl::air_light_key(const Environment& env) const {
-  return {air.to_sun, render_math::tint_of(air.sun_color), env.atmosphere_haze, env.clouds, env.cloud_height,
-          env.ground};
+  return {
+      air.to_sun,    render_math::tint_of(air.sun_color), env.atmosphere_haze, env.clouds, env.cloud_height, env.ground,
+      air.eye_height};
 }
 
 void Renderer::Impl::refresh_air_light(const Environment& env) {
   collect_air_light();
-  const render_math::SkyLightKey wanted = air_light_key(env);
-  if (air.next.valid() || (air.light_made && !render_math::sky_light_stale(air.made, wanted))) return;
-  FloatImage picture = draw_air_picture(env);
-  air.gradient = render_math::sky_gradient_of(picture);
-  if (!air.light_made) {  // the first one at once: no frame is drawn without the sky's light
-    upload_air_light(render_math::sky_light_of(picture));
-    air.made = wanted;
+  if (air.readback.buffer != 0) {
+    take_air_picture();
     return;
   }
+  const render_math::SkyLightKey wanted = air_light_key(env);
+  if (air.next.valid() || (air.light_made && !render_math::sky_light_stale(air.made, wanted))) return;
+  draw_air_picture(env);
   air.next_key = wanted;
+  if (air.light_made)
+    air.readback = start_float_readback(air.picture.id, render_math::kAirPictureWidth, render_math::kAirPictureHeight);
+  else
+    make_air_light_now();  // the first one: no frame is drawn without the sky's light
+}
+
+void Renderer::Impl::make_air_light_now() {
+  const std::vector<float> texels =
+      read_float_pixels(air.picture.id, render_math::kAirPictureWidth, render_math::kAirPictureHeight);
+  const FloatImage picture = picture_of(texels, render_math::kAirPictureWidth, render_math::kAirPictureHeight);
+  air.gradient = render_math::sky_gradient_of(picture);
+  upload_air_light(render_math::sky_light_of(picture));
+  air.made = air.next_key;
+}
+
+// Once the card has copied the picture out, its light is worked out on another thread.
+void Renderer::Impl::take_air_picture() {
+  if (!readback_done(air.readback)) return;
+  const std::vector<float> texels = finish_float_readback(air.readback);
+  FloatImage picture = picture_of(texels, render_math::kAirPictureWidth, render_math::kAirPictureHeight);
+  air.gradient = render_math::sky_gradient_of(picture);
   air.next = std::async(std::launch::async, [sky = std::move(picture)] { return render_math::sky_light_of(sky); });
 }
 
-// The air's sky without its sun, for a sun of luminance 1 (its color kept): the light it gives is
-// scaled by the sun's when it is sent (send_air_light).
-FloatImage Renderer::Impl::draw_air_picture(const Environment& env) {
+// The air's sky without its sun, for a sun of luminance 1 (its color kept), into air.picture: the
+// light it gives is scaled by the sun's when it is sent (send_air_light).
+void Renderer::Impl::draw_air_picture(const Environment& env) {
   send_air_reading(sky_picture_shader, env);
   send(sky_picture_shader, shaders::kSunAboveAir, to_raylib(render_math::tint_of(air.sun_color)));
   send(sky_picture_shader, shaders::kSunDirection, to_raylib(-air.to_sun));
   send(sky_picture_shader, shaders::kEyePosition,
        Vector3{0.0f, air.eye_height * render_math::kMetersPerKilometer, 0.0f});
   draw_air_table(sky_picture_shader, air.picture);
-  const std::vector<float> texels =
-      read_float_pixels(air.picture.id, render_math::kAirPictureWidth, render_math::kAirPictureHeight);
-  return picture_of(texels, render_math::kAirPictureWidth, render_math::kAirPictureHeight);
 }
 
 void Renderer::Impl::collect_air_light() {
@@ -304,6 +322,7 @@ render_math::SkyGradient Renderer::Impl::sky_gradient(const Environment& env) co
 
 void Renderer::Impl::release_air() {
   if (air.next.valid()) air.next.wait();
+  render_detail::release(air.readback);
   for (RenderTexture2D* table : {&air.transmittance, &air.multiple, &air.sky_view, &air.aerial, &air.picture})
     unload_table(*table);
   if (loaded(air.cloud_noise)) UnloadTexture(air.cloud_noise);
