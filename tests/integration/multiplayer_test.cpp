@@ -1182,3 +1182,38 @@ TEST_CASE("a guest's object moved further than the host allows is put back, on e
   lan.rounds(kSettleRounds);
   CHECK(x_of(*host, "$platform") == doctest::Approx(1.0f).epsilon(kNear));
 }
+
+TEST_CASE("a guest's input commands reach the host in order, and the host's acks come back") {
+  constexpr int kCommands = 3;
+  Lan lan;
+  Engine* host = nullptr;
+  Engine* guest = nullptr;
+  std::tie(host, guest) = lan.host_and_guest();
+  for (int i = 0; i < kCommands; ++i) ruby(*guest, "Network.input({ step: " + std::to_string(i) + " })");
+  CHECK(ruby(*guest, "Network.pending_inputs.map(&:first).inspect") == "[1, 2, 3]");
+  ruby(*host, "$taken = []");
+  REQUIRE(lan.until([&] {
+    ruby(*host, "command = Network.take_input(2); $taken << command if command");
+    return ruby(*host, "$taken.size") == std::to_string(kCommands);
+  }));
+  // (Three came together: none was skipped, as three is the catch-up.)
+  CHECK(ruby(*host, "$taken.map { |seq, command| [seq, command[:step]] }.inspect") == "[[1, 0], [2, 1], [3, 2]]");
+  REQUIRE(lan.until([&] { return ruby(*guest, "Network.input_acked") == std::to_string(kCommands); }));
+  CHECK(ruby(*guest, "Network.pending_inputs") == "[]");
+  CHECK(ruby(*host, "Network.input_stats[:caught_up]") == "0");
+}
+
+TEST_CASE("the host refuses an input command too long to be one, and counts it") {
+  Lan lan;
+  Engine* host = nullptr;
+  Engine* guest = nullptr;
+  std::tie(host, guest) = lan.host_and_guest();
+  // (A machine that does not run this game's code: it skips the check Network.input makes.)
+  ruby(*guest, "Network.__deliver(Network::INPUT, [1, 'x' * (Network::MAX_INPUT_BYTES * 2)], :host)");
+  ruby(*guest, "Network.__deliver(Network::INPUT, [2, 'short'], :host)");
+  REQUIRE(lan.until([&] { return ruby(*host, "Network.input_stats[:oversized]") == "1"; }));
+  REQUIRE(lan.until([&] { return ruby(*host, "(Network.take_input(2) || []).inspect") == "[2, \"short\"]"; }));
+  // The counts are this game's: they start again in the next.
+  ruby(*host, "Network.leave");
+  CHECK(ruby(*host, "Network.input_stats[:oversized]") == "0");
+}

@@ -370,7 +370,7 @@ Where the characters a game moves can walk, and the way from one place to anothe
 - `Navigation.bake -> Hash[Symbol, Numeric | bool]`: bakes the scene's grid again now (a level a script changed); returns what stats does *Experimental.*
 - `Navigation.stats -> Hash[Symbol, Numeric | bool]`: how the grid was baked: {columns:, cells:, cell_size:, cells_enlarged:, milliseconds:} *Experimental.*
 
-The grid is baked from the scene's static bodies as it loads when game.json has a `navigation` section (`cell_size` 0.25, `agent_radius` 0.4, `agent_height` 1.8, `max_step` 0.4, `max_slope` 45 degrees, `bake_on_load` true), and otherwise when a script first asks. Moving bodies, characters and triggers are not in the grid: a path goes around those of `avoid:`, and `steer` (or a NavAgent) around the rest, looking 3 seconds ahead. A level changed after the bake is not seen until `Navigation.bake`. A path goes through cells side by side no more than `max_step` apart, never cutting a corner, and is pulled straight. A search looks at no more than 16384 cells: a way longer than that gives nil, as one to a place nobody can reach does. A grid has at most 262144 columns: a larger level is baked with larger cells, with a warning.
+The grid is baked from the scene's static bodies as it loads when game.json has a `navigation` section (`cell_size` 0.25, `agent_radius` 0.4, `agent_height` 1.8, `max_step` 0.4, `max_slope` 45 degrees, `bake_on_load` true), and otherwise when a script first asks. A scene loaded with `Game.load_scene_async` bakes it over its loading frames, within their budget, and starts with it ready. Moving bodies, characters and triggers are not in the grid: a path goes around those of `avoid:`, and `steer` (or a NavAgent) around the rest, looking 3 seconds ahead. A level changed after the bake is not seen until `Navigation.bake`. A path goes through cells side by side no more than `max_step` apart, never cutting a corner, and is pulled straight. A search looks at no more than 16384 cells: a way longer than that gives nil, as one to a place nobody can reach does. A grid has at most 262144 columns: a larger level is baked with larger cells, with a warning.
 
 ## NavAgent
 
@@ -889,7 +889,7 @@ Marks laid on the scene's surfaces: bullet holes, scorches, cracks. *Experimenta
 - `Decals.limit = Integer count`: keeps at most this many marks, 1 to 4096: past it, placing one drops the oldest *Experimental.*
 - `Decals.clear -> void`: removes every mark *Experimental.*
 
-Marks darken what they lie on (their color multiplies it), so they take its light and shade. They stay on the object they fell on as it moves, and go with it when it is destroyed or hidden. Skinned meshes, meshes with shape keys, prefabs, the view model, water, and see-through or cut-out materials take none; a two-sided surface takes them on both sides. Marks are local: never sent to other machines, and a machine that draws nothing keeps none. A scene loaded anew starts without them.
+Marks darken what they lie on (their color multiplies it), so they take its light and shade. They stay on the object they fell on as it moves, and go with it when it is destroyed or hidden. Skinned meshes, meshes with shape keys, templates (prefab = true objects, never drawn), the view model, water, and see-through or cut-out materials take none; a two-sided surface takes them on both sides. Pieces placed from prefab files and copies made by Scene.spawn or Scene.spawn_prefab take them like any object. A shot marks what its raycast hits, and a raycast hits only what collides: give a piece a collider (a box or a mesh) for shots to mark it. Marks are local: never sent to other machines, and a machine that draws nothing keeps none. A scene loaded anew starts without them.
 
 ## Hitboxes
 
@@ -980,6 +980,11 @@ Games played together: on a local network, through a relay or on a dedicated ser
 - `Network.reconnect_window = Numeric seconds`: holds a dropped player's place and id that long, up to 300 (0 turns it off) *Experimental.*
 - `Network.send_hz -> Integer`: poses a second a NetworkSync sends unless it says otherwise: game.json's network send_hz (20 by default) *Experimental.*
 - `Network.time -> Float`: seconds on this machine's network clock: on the host, the clock lag compensation goes by *Experimental.*
+- `Network.input(untyped command) -> Integer`: in fixed_update, numbers what the player asked for this step (any message value, MAX_INPUT_BYTES at most) and sends it to the host; its number *Experimental.*
+- `Network.take_input(Integer peer) -> [Integer, untyped] | nil`: on the host, the next command of that machine, [seq, command], applied from now on (and acked); nil when none waits. With more than 3 waiting, the oldest are skipped *Experimental.*
+- `Network.input_acked -> Integer`: the number of this machine's last command the host applied (0: none yet) *Experimental.*
+- `Network.pending_inputs -> Array[[Integer, untyped]]`: this machine's commands the host has not applied yet, oldest first: [[seq, command]...] *Experimental.*
+- `Network.input_stats -> Hash[Symbol, Integer]`: the commands the host dropped: {old:, overflow:, caught_up:, oversized:} (repeats, past half a second waiting, skipped to catch up, too long) *Experimental.*
 - `Network.view_time -> Float | nil`: the host time this machine shows the others' objects at; every message a guest sends carries it (on the host and offline: Network.time; on a guest, nil until it shows an object the host passed on) *Experimental.*
 - `Network.host? -> bool`: whether this machine hosts
 - `Network.server? -> bool`: whether this machine is a dedicated server

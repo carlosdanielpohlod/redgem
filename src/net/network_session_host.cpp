@@ -8,6 +8,7 @@
 #include <string>
 
 #include "core/log.hpp"
+#include "net/turn_away.hpp"
 
 namespace redgem::net {
 
@@ -58,7 +59,24 @@ void NetworkSession::handle_as_host(Link& link, const nlohmann::json& message, s
   take_from_game(link, passed_on(message, link.peer), events);
 }
 
+bool NetworkSession::oversized_input(const nlohmann::json& message) {
+  const auto name = message.find(kName);
+  if (name == message.end() || *name != kInputMessageName) return false;
+  return nlohmann::json::to_msgpack(message.value(kData, nlohmann::json())).size() > kMaxInputBytes;
+}
+
+void NetworkSession::note_dropped_inputs(const InputDrops& dropped) {
+  input_drops_.old += dropped.old;
+  input_drops_.overflow += dropped.overflow;
+  input_drops_.caught_up += dropped.caught_up;
+  input_drops_.oversized += dropped.oversized;
+}
+
 void NetworkSession::take_from_game(Link& link, const nlohmann::json& given, std::vector<NetworkEvent>& events) {
+  if (oversized_input(given)) {
+    ++input_drops_.oversized;  // (nobody hears of it: a cheat flooding the host with long commands)
+    return;
+  }
   // A pose goes on stamped with when the host passed it on: the time the others show it at.
   const nlohmann::json passed = given[kKind] == kPose ? stamped(given, clock_) : given;
   if (checks_movement(passed)) {
@@ -85,10 +103,7 @@ void NetworkSession::admit(Link& link, std::vector<NetworkEvent>& events) {
 void NetworkSession::let_in(Link& link, int peer, std::vector<NetworkEvent>& events) {
   link.peer = peer;
   link.asking_as = 0;
-  if (!link.let_in()) {
-    link.connection.close();  // full
-    return;
-  }
+  if (!link.let_in()) return refuse(link, game_full_reason(room_size_));
   issue_token(link);
   link.connection.send(welcome_for(link));
   queue_for_everyone_but(link.peer, word_about(kArrived, link.peer));

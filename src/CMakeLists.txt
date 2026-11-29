@@ -81,6 +81,7 @@ set(REDGEM_PRELUDE_SOURCES
   ${CMAKE_SOURCE_DIR}/ruby/engine/game_menu_journal.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/game_menu_journal_screen.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/network_quests.rb
+  ${CMAKE_SOURCE_DIR}/ruby/engine/network_inputs.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/dialogue_box.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/perception.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/brain.rb
@@ -301,6 +302,7 @@ redgem_add_library(redgem_net
   net/rooms/relay_server_approval.cpp
   net/rooms/relay_program.cpp
   net/rooms/relay_texts.cpp
+  net/turn_away.cpp
   net/stun/stun_message.cpp
   net/stun/stun_probe.cpp
   net/stun/stun_responder.cpp
@@ -538,6 +540,7 @@ redgem_add_library(redgem_runtime
   script/bindings/network_security_bindings.cpp
   script/bindings/network_pose_bindings.cpp
   script/bindings/network_movement_bindings.cpp
+  script/bindings/network_input_bindings.cpp
   script/bindings/network_approval_bindings.cpp
   script/bindings/http_bindings.cpp
   render/mesh_builder.cpp
@@ -606,6 +609,7 @@ redgem_add_library(redgem_runtime
   render/capture_views.cpp
   render/shader_source.cpp
   render/environment.cpp
+  render/environment_settings.cpp
   render/auto_exposure.cpp
   render/material_emission.cpp
   render/scene_lights.cpp
@@ -614,6 +618,7 @@ redgem_add_library(redgem_runtime
   render/gpu_select.cpp
   render/window.cpp
   render/display_settings.cpp
+  render/texture_limits.cpp
   render/ui_scale.cpp
   render/quality.cpp
   render/font_rasterizer.cpp
@@ -953,6 +958,11 @@ if(NOT ANDROID)
     project/mcp_record_tool.cpp
     project/mcp_import_settings_tool.cpp
     project/mcp_terrain_tool.cpp
+    project/mcp_environment_tool.cpp
+    project/mcp_net_tool.cpp
+  project/mcp_material_tool.cpp
+  project/material_fields.cpp
+    project/net_run.cpp
     project/scene_command.cpp
     project/scene_prefab_words.cpp
     project/script_messages.cpp
@@ -988,7 +998,7 @@ if(NOT ANDROID)
   target_include_directories(redgem_project PRIVATE ${REDGEM_PROJECT_GENERATED_DIR})
   # What `redgem --version` says: the version in project() at the top of the build.
   target_compile_definitions(redgem_project PRIVATE REDGEM_VERSION="${redgem_VERSION}")
-  target_link_libraries(redgem_project PUBLIC redgem_editor)
+  target_link_libraries(redgem_project PUBLIC redgem_editor redgem_game_server)
   # (Public: what includes project/ruby_eval.hpp sees the same choice as what was built.)
   if(REDGEM_RUBY_EVAL)
     target_sources(redgem_project PRIVATE project/ruby_eval.cpp)

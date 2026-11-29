@@ -27,13 +27,22 @@ std::vector<std::string> camera_names(const SceneDesc& scene) {
 
 bool is_camera_named(const NodeDesc& node, const std::string& name) { return node.camera && node.name == name; }
 
+// The camera the request asks for made the scene's only one: one at its pose, or the one it names.
+std::optional<std::string> choose_camera(SceneDesc& scene, const PlayRequest& request) {
+  if (request.pose) {
+    place_camera(scene, *request.pose);
+    return std::nullopt;
+  }
+  if (!request.camera) return std::nullopt;
+  return keep_camera(scene, *request.camera);
+}
+
 std::variant<SceneDesc, std::string> scene_of(const PlayRequest& request) {
   std::string error;
   if (!named_scene_file(request.game_dir, request.scene, error)) return error;
   std::optional<SceneDesc> scene = read_scene(request.game_dir, request.scene);
   if (!scene) return tr("project.run.scene_unreadable", {{"scene", request.scene}});
-  if (!request.camera) return std::move(*scene);
-  if (const auto problem = keep_camera(*scene, *request.camera)) return *problem;
+  if (const auto problem = choose_camera(*scene, request)) return *problem;
   return std::move(*scene);
 }
 
@@ -101,6 +110,16 @@ std::optional<std::string> keep_camera(SceneDesc& scene, const std::string& name
     if (!is_camera_named(node, name)) node.camera.reset();
   }
   return std::nullopt;
+}
+
+void place_camera(SceneDesc& scene, const CameraPose& pose) {
+  for (NodeDesc& node : scene.nodes) node.camera.reset();
+  NodeDesc camera;
+  camera.name = kPoseCameraName;
+  camera.local.position = pose.from;
+  camera.local.rotation = quat_look_rotation(pose.look_at - pose.from, Vec3::up());
+  camera.camera = CameraDesc{};  // the default lens
+  scene.nodes.push_back(std::move(camera));
 }
 
 std::optional<long long> frames_asked(const ToolLine& line, double otherwise, double steps_per_second) {

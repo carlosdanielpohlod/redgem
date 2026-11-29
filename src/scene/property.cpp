@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
+#include <cstdio>
 
 #include "scene/color_space.hpp"
 
@@ -60,6 +62,11 @@ std::optional<float> parse_hex_channel(const std::string& text, std::size_t chan
   return linear_from_srgb(static_cast<float>(std::stoi(digits, nullptr, kHexBase)) / kMaxColorChannel);
 }
 
+// One linear channel as the 0..255 sRGB number "#rrggbb" writes.
+int hex_channel(float linear) {
+  return static_cast<int>(std::lround(srgb_from_linear(std::clamp(linear, 0.0f, 1.0f)) * kMaxColorChannel));
+}
+
 bool is_written_as_a_hex_color(const std::string& text) {
   return text.size() == kHexColorLength && text.front() == kHexColorMark;
 }
@@ -74,6 +81,13 @@ std::optional<Vec3> parse_hex_color(const std::string& text) {
   const bool all_read = red && green && blue;
   if (!all_read) return std::nullopt;
   return Vec3{*red, *green, *blue};
+}
+
+std::string hex_color(Vec3 linear) {
+  char text[kHexColorLength + 1] = {};
+  std::snprintf(text, sizeof(text), "#%02x%02x%02x", hex_channel(linear.x), hex_channel(linear.y),
+                hex_channel(linear.z));
+  return text;
 }
 
 }  // namespace redgem

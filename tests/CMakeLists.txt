@@ -13,6 +13,7 @@ add_executable(redgem_tests
   unit/profile_overlay_test.cpp
   unit/gpu_timers_test.cpp
   unit/frame_pacer_test.cpp
+  unit/texture_limits_test.cpp
   unit/card_memory_test.cpp
   unit/picture_check_test.cpp
   unit/debug_labels_test.cpp
@@ -140,6 +141,7 @@ unit/temp_dirs_test.cpp
   unit/project_files_test.cpp
   unit/game_scenes_test.cpp
   unit/environment_test.cpp
+  unit/environment_settings_test.cpp
   unit/auto_exposure_test.cpp
   unit/scene_lights_test.cpp
   unit/local_shadows_test.cpp
@@ -335,6 +337,10 @@ unit/temp_dirs_test.cpp
   integration/project_tools_test.cpp
   integration/prefab_tools_test.cpp
   integration/import_settings_tool_test.cpp
+  integration/environment_tool_test.cpp
+  integration/material_tool_test.cpp
+  integration/net_tool_test.cpp
+  integration/middleman_test.cpp
   integration/build_tool_test.cpp
   integration/crash_record_tools_test.cpp
   integration/terrain_tool_test.cpp
@@ -753,6 +759,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/async_scene_render_test.cpp
                render_system/staged_upload_render_test.cpp
                render_system/specular_brdf_render_test.cpp
+               render_system/texture_limits_render_test.cpp
                render_system/height_fog_render_test.cpp
                render_system/render_look_test.cpp render_system/water_render_test.cpp render_system/scatter_lod_render_test.cpp render_system/screen_lod_render_test.cpp render_system/particle_render_test.cpp
                render_system/see_through_render_test.cpp render_system/temporal_render_test.cpp

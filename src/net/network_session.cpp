@@ -145,6 +145,7 @@ void NetworkSession::go_offline() {
 
 void NetworkSession::forget_game_state() {
   view_time_.reset();  // (of the game left: another host's clock)
+  input_drops_ = InputDrops();
   room_.clear();
   refusal_.clear();
   pending_events_.clear();

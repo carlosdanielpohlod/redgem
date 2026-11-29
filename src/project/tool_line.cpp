@@ -15,6 +15,22 @@ bool listed(const std::vector<std::string>& names, const std::string& name) {
   return std::find(names.begin(), names.end(), name) != names.end();
 }
 
+constexpr char kSideSeparator = ',';
+
+// Whether a word starts with a number: "-3", "-5,2,3" (a point) do.
+bool starts_with_number(const std::string& word) {
+  return number_from(word.substr(0, word.find(kSideSeparator))).has_value();
+}
+
+// A negative number, or a point whose first side is one, is a value, not an option.
+bool is_option_word(const std::string& word) { return command_line::is_option(word) && !starts_with_number(word); }
+
+// The value at `next` (stepping over it); nothing when the line ends there or an option comes.
+std::optional<std::string> value_at(const std::vector<std::string>& args, std::size_t& next) {
+  if (next >= args.size() || is_option_word(args[next])) return std::nullopt;
+  return args[next++];
+}
+
 // Reads the option at `next` (stepping over it and its value). False, with `error`, when it is
 // none the grammar knows or is not given its value.
 bool read_option(const std::vector<std::string>& args, std::size_t& next, const ToolGrammar& grammar, ToolLine& line,
@@ -28,7 +44,7 @@ bool read_option(const std::vector<std::string>& args, std::size_t& next, const 
     error = tr("project.tools.unknown_option", {{"option", option}});
     return false;
   }
-  const auto value = command_line::option_value(args, next);
+  const auto value = value_at(args, next);
   if (!value) error = tr("project.tools.option_needs_value", {{"option", option}});
   if (value) line.values[option] = *value;
   return value.has_value();
@@ -39,9 +55,6 @@ bool is_count(double number) {
   const double end = std::ldexp(1.0, std::numeric_limits<std::size_t>::digits);
   return number >= 0 && number < end && std::floor(number) == number;
 }
-
-// A negative number is a value, not an option.
-bool is_option_word(const std::string& word) { return command_line::is_option(word) && !number_from(word); }
 
 }  // namespace
 

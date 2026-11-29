@@ -37,6 +37,8 @@ class RoomSlot {
   bool closed() const;
   // How long its thread's recent turns took (see note_frame).
   FrameTimes frame_times() const;
+  // The input commands its game dropped, as of the last census.
+  net::InputDrops input_drops() const;
   // Runs `visitor` with the room's game on the room's thread, between two of its frames, and
   // waits for it. False when the room closed first.
   bool visit(const std::function<void(Engine&)>& visitor);
@@ -79,6 +81,7 @@ class RoomSlot {
   std::condition_variable visited_;
   std::vector<net::Arrival> arrivals_;  // handed, not let in yet
   Visits visits_;                       // waiting for the room's thread
+  net::InputDrops input_drops_;         // as of the last census
   std::size_t players_ = 0;             // as of the last census
   std::size_t deciding_ = 0;
   std::vector<std::string> addresses_;

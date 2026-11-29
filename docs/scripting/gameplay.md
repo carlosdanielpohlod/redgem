@@ -704,8 +704,9 @@ shows the walkable cells around a point for one frame, a flat square each; call 
 while you look, in the game or while playing in the editor.
 
 The walkable area is baked from the scene's static bodies: floors, walls, terrain and mesh colliders.
-A game whose `game.json` has a `navigation` section bakes it as each scene loads; any other bakes it
-when a script first asks (that frame takes longer). The section says how big the characters are,
+A game whose `game.json` has a `navigation` section bakes it as each scene loads (over the loading
+frames of `Game.load_scene_async`, so no frame takes much longer); any other bakes it when a script
+first asks (that frame takes longer). The section says how big the characters are,
 and every key may be left out:
 
 ```json
@@ -1096,7 +1097,8 @@ Normal simulation pauses while the file is read; the loading screen, audio and n
 Failure or cancellation preserves the current scene. Check `Game.loading_error` after the load
 ends to report a failure or retry. Successful activation removes the old loading callback.
 The new scene is made ready over several frames while the loading screen keeps drawing (its
-bodies a few milliseconds a frame, its textures and meshes a few megabytes a frame); its scripts
+bodies a few milliseconds a frame, then its navigation grid when the game bakes one as each
+scene loads, then its textures and meshes a few megabytes a frame); its scripts
 all start in the frame it takes the old one's place, so they see the whole level. See
 [the API's loading limits](api.md#game). Use `Game.load_scene` for the existing synchronous switch.
 
@@ -1505,9 +1507,13 @@ kept, and `Decals.clear` removes them all; a scene loaded anew starts without an
 
 Marks are looks only, and local: they are not sent to the other machines of a multiplayer game
 (each machine places its own where it sees a shot land), and a machine that draws nothing, a
-dedicated server, keeps none. Skinned characters, meshes with shape keys, prefabs, the view model,
-water, and see-through or cut-out materials (glass, leaves, a fence) take none. A two-sided
-surface (a flag, a sign) takes marks on both its sides.
+dedicated server, keeps none. Skinned characters, meshes with shape keys, templates (`prefab = true`
+objects, never drawn), the view model, water, and see-through or cut-out materials (glass, leaves, a
+fence) take none. A two-sided surface (a flag, a sign) takes marks on both its sides. Pieces placed
+from prefab files, and copies made by `Scene.spawn` or `Scene.spawn_prefab`, take marks like any
+object, and carry them as they move. A shot marks what its raycast hits, and a raycast hits only what
+collides: a rock without a collider is shot through, and the mark lands behind it. Give the pieces
+shots should mark a collider (`collider: mesh`, or a box).
 
 ## Light that flickers and fades
 

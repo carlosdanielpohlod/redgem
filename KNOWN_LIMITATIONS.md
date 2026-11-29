@@ -36,6 +36,16 @@ the same pull request.
 
 ## Rendering and animation
 
+- Ambient occlusion darkens the whole picture where it falls, reflections and highlights included, not
+  only the light from the sky. See-through surfaces other than water (glass, leaves blended in)
+  keep no depth, so it shades them as it shades what is behind them.
+- Water hides what is drawn after it below its surface: see-through objects (blended glass, leaves)
+  and particles under clear water are not seen through it, as the bottom is. Seen from under the
+  water, they show.
+- The `"textures"` section of `game.json` applies to the game (its window and `redgem shot`), not to
+  the editor, which shows every texture at full size. It does not shrink `.ktx2` pictures, which go
+  to the card as they are. Compression by the driver is BC1 and BC3 only: no BC5 for normal maps nor BC7,
+  and none on OpenGL ES (Android, the web).
 - Low fog (`fog_falloff`), its sunlight (`fog_sun_scatter`) and `haze` lie over surfaces only.
   The sky behind them gets none, so a scene with thick low fog matches its `fog_color` to the
   horizon. What water reflects is fogged as before, as thick at any height. The fog's light is
@@ -80,6 +90,9 @@ the same pull request.
   lights of the scene do not light it, and its own fill light is fixed (white, from the eye).
   `Camera.from_view_model` works from the steady camera: while it shakes, what starts there is
   off the muzzle by as much as the shake moves the picture.
+- Scattered copies (`Scatter.place`) are drawn only: they are not objects, so no decal lands on
+  them and no raycast hits them. A rock or log that shots should mark is placed or spawned as an
+  object, with a collider.
 - Decals (`Decals.place`) only darken what they lie on (their color multiplies it): a mark lighter
   than its surface (white paint on a dark wall) cannot be made, and they do not shine or reflect.
   They are cut from the surfaces' triangles near them when placed, on the machine's main thread, and
@@ -367,12 +380,8 @@ the same pull request.
 The 1.0 blockers still open are what a competitive multiplayer first-person shooter needs, and a
 menu whose look each game sets:
 
-- A fixed step and server tick a game picks (64 or 128 Hz), and a send rate of its own.
-- Moving bodies and characters drawn between physics steps, so the camera is smooth above 60 fps.
-- Rooms of more than 16 machines.
-- Shots checked by the host against where the shooter saw the others (lag compensation).
-- Inputs sent as numbered commands, character movement decided by the host, and prediction with
-  correction on the player's own machine.
+- Character movement decided by the host from the players' input commands (the commands
+  themselves are in: `Network.input`), and prediction with correction on the player's own machine.
 - An unreliable, sequenced channel for inputs and positions beside the reliable one.
 - A theme for `GameMenu`: fonts, colors, buttons, layout, the title screen's background and logo,
   transitions, sounds and music, from `game.json` or Ruby.
@@ -432,7 +441,7 @@ promise of how it will be closed.
   synchronous, limited to 64 MiB and embedded GLB buffers, and needs the original scene to remain
   loadable when reopening. Linked images keep their existing paths; scripts and external assets
   are not backed up. See [scene recovery](docs/editor.md#scene-recovery).
-- No animation preview. Only fly camera movement keys can be rebound; dark theme only.
+- Only fly camera movement keys can be rebound; dark theme only.
 - The scene preview renders at logical viewport resolution. The editor has a manual interface
   scale, while the project hub uses automatic monitor scaling.
 
@@ -570,13 +579,14 @@ promise of how it will be closed.
   first happens. A game that keeps spawning (bullets, debris) has to destroy what it no longer
   needs.
 - `Game.load_scene` is synchronous. `Game.load_scene_async` reads, parses and decodes pictures in
-  a bounded shared worker and makes the scene ready over frames within a per-frame budget, but
-  creating the scene's objects, its water and its navigation bake still take one frame each, and
-  the editor's Play view uploads the new scene's textures and meshes in the frame it first shows
-  it. Old and new scenes, their physics worlds included, coexist in memory until the swap, and
-  the new one's decoded pictures are all held at once until they are on the graphics card.
-  Offline fixed-step runs intentionally wait for the reader and activate all at once, for
-  reproducible activation frames.
+  a bounded shared worker and makes the scene ready over frames within a per-frame budget (its
+  bodies, then its navigation grid when game.json bakes one on load, then its uploads), but
+  creating the scene's objects, its water and the broad-phase pass before its navigation bake
+  still take one frame each, and the editor's Play view uploads the new scene's textures and
+  meshes in the frame it first shows it. Old and new scenes, their physics worlds and navigation
+  grids included, coexist in memory until the swap, and the new one's decoded pictures are all
+  held at once until they are on the graphics card. Offline fixed-step runs intentionally wait for
+  the reader and activate all at once, for reproducible activation frames.
 - `Debug` supports an opt-in foreground phase profiler, FPS/frame-time overlay, immediate
   world-space lines/wire boxes and labels, GPU pass timings and a sampling profiler of the scripts.
   GPU timings need desktop OpenGL 3.3 timer queries and the game's own window: OpenGL ES
@@ -840,6 +850,21 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
 - MCP's `import_settings` `apply` needs a connected editor, and it reaches only the open scene:
   other scenes keep their old import until they are opened and applied too. It finds only the
   objects the editor imported (they carry `model_file`).
+- MCP's `game_net` plays in real time, so 600 frames take ten seconds, and its lag is the same
+  on every guest and in frames (a 100 ms link at 60 Hz holds what it carries six frames). It
+  drops nothing and does not vary the lag. While it plays, the host's or the server's port
+  listens on every network of the computer, as a hosted game's does. Its dedicated server opens
+  one room, so `players` past the game's `network.max_players` are turned away, not given a room
+  of their own.
+- Why a game turned a guest away is in the language of the machine that turned it away (the
+  host, the relay or the dedicated server), not in the guest's.
+- MCP's `material` does not set a normal map's strength, the occlusion's strength, the dithered
+  see-through of hair cards, or water: they keep what the scene's file says. A picture it puts in a
+  slot is any picture file inside the game, not only of `images/`, and goes into the scene's file.
+- MCP's `environment` checks each setting's kind and range, but not that a `sky_image` is in the
+  images folder: a missing picture shows the gradient sky. `game_shot`'s `from` and `look_at`
+  camera has the default lens (45 degrees), and a script that makes a camera of its own while the
+  game plays can still take the picture over.
 - MCP's `project` tool checks a write as `redgem check` does: `game.json`'s physics, input and
   menu sections, and what the locales, dialogues and quests name of each other. Other sections of
   `game.json` and items no quest names are written as given. It edits files only: an open editor

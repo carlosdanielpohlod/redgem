@@ -34,16 +34,19 @@ Legacy clients send `initialize`, then `notifications/initialized`, before using
 | `template_search` | Finds the templates new games start from by the words of `query` in their name or description. |
 | `game_run` | Plays headlessly with `frames` (default 60, maximum 600), `seed`, `input`, `assert`, `until`, `print`, `every`, `scene`. `input` replays keys, the mouse, gamepads and touch (see [Repeating a headless session](assistants.md#repeating-a-headless-session)). `profile: true` adds where the frames' time went and the script methods that took it, as `redgem run --profile` does. |
 | `game_check` | Checks scripts, scenes and assets. `run_tests: true` then runs the game's own tests (`tests/*_test.rb`) once the check finds no error, as `redgem check --run-tests` does, with a `FAIL` line per failing file. |
-| `game_shot` | Returns a PNG picture of the saved game at `at` seconds (default 1), `width` pixels wide (default 512, 16:9), optionally through another `camera`. |
+| `game_shot` | Returns a PNG picture of the saved game at `at` seconds (default 1), `width` pixels wide (default 512, 16:9), optionally through another `camera`, or from any point: `from` and `look_at` (`[x, y, z]` in meters, both) place a still camera of its own there. |
 | `game_query` | Asks the playing game: `inspect` an `object`, `raycast` `from` one point `to` another, or `overlap` a sphere `at` a point with a `radius`. |
 | `project` | Reads and changes the game beyond its scenes, as files (see [The project](#the-project)): `action` `settings`, `set_settings`, `texts`, `set_texts`, `story`, `set_story`, `scenes`, `new_scene` or `new_game`. |
 | `build` | Makes a standalone game from the saved files, on a thread of its own (see [Building the game](#building-the-game)): `action` `start` or `status`. |
 | `terrain` | A terrain's ground layers and the rules that paint them, as files (see [Terrain layers](#terrain-layers)): `action` `layers`, `set_layers` or `paint`. |
 | `import_settings` | How the engine takes in one `asset` (see [Import settings](#import-settings)): `action` `settings`, `set` or `apply`. |
+| `environment` | The scene's sky, fog, light and effects (see [Environment](#environment)): `action` `settings` or `set`. |
+| `material` | The materials the scene's objects are drawn with (see [Materials](#materials)): `action` `list` or `set`. |
 | `vcs_status` | The game's version control: its branch, what is not pushed or pulled yet, and the changed files (see [Version control](#version-control)). Reads only. |
 | `vcs_history` | The last versions (`limit`, default 20), of one `file` when given. Reads only. |
 | `vcs_commit` | Saves every change as a version with `message`, and pushes it when the game is published. |
 | `crash_reports` | The reports a built game wrote when it crashed (see [Crash reports and videos](#crash-reports-and-videos)): `action` `list`, `read` or `symbolize`. Read-only. |
+| `game_net` | Plays the saved game as a host and guests at once, over this computer's own network, with lag on the guests' links (see [Multiplayer](#multiplayer)). |
 | `game_record` | Plays the saved game into a video next to it, as `redgem <game> --record` does (see [Crash reports and videos](#crash-reports-and-videos)). |
 | `api` | Reads the API index, a `class`, or a `search`. |
 | `events` | Reads this server's log history with `since`, `limit` (default 20, maximum 32), `level`. |
@@ -75,7 +78,12 @@ that crashes takes only that process down, and the call reports it. It needs a d
 it returns a tool error that says so, and the server keeps answering. Some MCP clients start
 servers with only a few environment variables; pass `DISPLAY` in the server's configuration
 if pictures are wanted. Prefer `game_run` to find out whether something works and use pictures
-for how it looks.
+for how it looks. To see a level from anywhere, give `from` and `look_at`: the scene's
+own cameras are left out, and the still camera carries no script.
+
+```json
+{"from": [0, 12, 20], "look_at": [0, 0, 0], "width": 1024}
+```
 
 Invalid arguments come back as tool errors (`isError: true`) naming the argument and what it
 accepts, such as `frames: must be at most 600, not 601`, so the model can correct the call.
@@ -257,6 +265,63 @@ is replaced by the new import. Each object is one undo step, unsaved until `save
 editor, `apply` is refused: the settings are saved, and the editor uses them when it imports the
 model. `--read-only` keeps `settings`.
 
+## Environment
+
+`environment` reads and sets the look of a scene beyond its objects: the settings of its
+environment object (the one with `environment = true`; see
+[Look of a scene](levels.md#look-of-a-scene-environment-lights-and-effects)).
+
+| Action | Result |
+|--------|--------|
+| `settings` | Every setting, a line each: its value as the renderer reads it, `(set)` by the scene or its `(default)`, and what it does. A value the renderer reads otherwise than given (held to its range) says `(set as 3)`. Then the scene's lights, at most 16. |
+| `set` | Sets `settings`. Each is checked first, for its kind and range, and the call is refused whole when one is wrong. `null` gives a setting back to its default. A scene with no environment object gets one, holding only these settings. |
+
+```json
+{"action": "set", "settings": {"fog_density": 0.03, "fog_height": 4, "fog_falloff": 0.25, "fog_sun_scatter": 0.5, "haze": 0.0005}}
+```
+
+The height fog is `fog_density` (per meter, at `fog_height`), `fog_height` (meters, any sign),
+`fog_falloff` (how fast it thins per meter up; 0 is as thick at every height) and
+`fog_sun_scatter` (sunlight the fog throws toward the eye). `haze` is the thin air of long
+distances. In a live editor, `set` is one undo step and selects the environment object, unsaved
+until `save`. On files the scene is saved at once. Lights are objects: change them with
+`scene_edit` (`light_color`, `light_intensity`), then look with `game_shot`. `--read-only`
+keeps `settings`.
+
+## Materials
+
+`material` reads and changes the materials of a scene, as the Inspector's mesh card does. A
+material is shared: every object drawn with it changes with it.
+
+| Action | Result |
+|--------|--------|
+| `list` | The scene's materials, or those `object` is drawn with, `limit` of them (default 32, at most 256). Each has its number (`#3`), its name, how many objects show it, its fields and the pictures of its texture slots. |
+| `set` | Sets `fields` and `textures` on one material: the one `material` names (its name, or `#3` when several share a name), or the only one `object` is drawn with. Each value is checked first, and the call is refused whole when one is wrong. |
+
+```json
+{"action": "set", "object": "Crate", "fields": {"roughness": 0.35, "base_color": "#8a5a32"}, "textures": {"normal": "images/crate_normal.png"}}
+```
+
+| Field | Values |
+|-------|--------|
+| `name` | The material's name. Scripts find it by it (`Material.set_emission`). |
+| `base_color` | `"#rrggbb"` as color pickers show it, or `[r, g, b]` or `[r, g, b, a]` in linear 0 to 1. A texture in the slot is tinted by it. |
+| `opacity` | The base color's alpha, 0 to 1. It shows with `alpha_mode` `blend` or `mask`. |
+| `metallic`, `roughness` | 0 to 1. |
+| `emission` | `"#rrggbb"`: the color it glows in. `emission_strength` is how bright, from 0 (none) to 1000, as `Material.set_emission` takes it; above 1 it glows through bloom. `list` shows the color with its brightest channel full, and the strength apart. |
+| `alpha_mode` | `opaque`, `mask` (texels less opaque than `alpha_cutoff` are left out) or `blend` (see-through). |
+| `alpha_cutoff` | 0 to 1, for `mask`. |
+| `double_sided` | `true` draws both faces. |
+| `clearcoat`, `clearcoat_roughness` | The polished coat above it, 0 to 1 (see [Coated materials](levels.md#coated-materials)). |
+
+`textures` puts a picture inside the game (`"images/bark.png"`) in a slot: `base_color`,
+`metallic_roughness`, `normal`, `occlusion` or `emission`. `null` takes the picture off. The
+picture goes into the scene's file, as the Inspector puts it there. When its
+[import settings](import-settings.md) say it is a normal map, or read it in another color space
+than the slot, the answer says so, and it goes in all the same. In a live editor `set` is one undo
+step, unsaved until `save`. On files the scene is saved at once. See the result with `game_shot`.
+`--read-only` keeps `list`.
+
 ## Version control
 
 `vcs_status`, `vcs_history` and `vcs_commit` work on the game's folder as the editor's
@@ -272,6 +337,35 @@ new scenes/cave.glb
 
 `vcs_commit` is refused, with nothing saved, when nothing changed, a conflict is open, or a file
 over 100 MB does not go through Git LFS. `--read-only` keeps `vcs_status` and `vcs_history`.
+
+## Multiplayer
+
+`game_net` plays the saved game as several machines at once, in the MCP server's process, over
+this computer's own network (see [Multiplayer](scripting/multiplayer.md)). One machine hosts and
+plays (`host: "player"`, the default), or a [dedicated server](dedicated-server.md) hosts
+(`host: "server"`) and the guests join its rooms. `players` guests join (default 1, at most 7).
+Each joins through a link of its own that holds what it carries `latency_ms` each way (default 0,
+at most 500), as a network far away would. The run plays `frames` frames (default 180, at most
+600) in real time, because the network's timers keep to the real clock: 180 frames take three
+seconds at the default tick.
+
+```json
+{"players": 2, "latency_ms": 80, "frames": 300, "print": "Network.peers", "assert": "Network.online?"}
+```
+
+The answer has a line for each machine: in the game with its id, its peers and its room, or why
+not, with the reason the host gave (a game that is full says so, and how many it holds); and the bytes its link carried each way. A server's
+line is its [status](dedicated-server.md#status): rooms, players and frame times. The server
+opens one room, so the guests play one game together. The host, and
+each room of a server, says what it dropped of the guests'
+[input commands](scripting/multiplayer.md#input-commands), as `Network.input_stats` counts them. `print` is
+read on every machine at the end, the server's game too, and `assert` must be true on every one,
+or the call fails and names those where it is not. The answer then says what the game's
+`game.json` makes of a match: `network.max_players` and `network.max_rewind_ms`. When the lag
+takes a guest past what [`Physics.rewind`](scripting/multiplayer.md) goes back, it says so: that
+guest's shots are judged at the limit. A server plays the game's first scene, so `scene` is
+refused with `host: "server"`. Each machine saves into a folder of its own that goes with the
+run, never into the players' save.
 
 ## Crash reports and videos
 
@@ -368,6 +462,8 @@ external file conflict pending. Play starts a copy of the unsaved scene; Stop di
 runtime and restores the edited document. Pause/resume/stop/step control that runtime, not the
 file. Read operations still describe the edited document, not runtime-mutated objects. An
 explicit `scene` must match the open scene; requests never switch or discard scenes.
+
+`environment` reads and sets the open scene's environment, its unsaved edits included.
 
 `events` reads the editor's log history. `game_query` asks the game the editor is playing (the
 runtime, not the edited document); it refuses `frames` there, so pause and `step` to advance.

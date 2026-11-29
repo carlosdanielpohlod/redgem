@@ -1,10 +1,13 @@
 #include "project/editor_live_tools.hpp"
 
 #include <algorithm>
+#include <array>
 #include <stdexcept>
 
 #include "core/safe_path.hpp"
 #include "core/config.hpp"
+#include "project/mcp_environment_tool.hpp"
+#include "project/mcp_material_tool.hpp"
 #include "project/mcp_import_settings_tool.hpp"
 #include "project/mcp_tools.hpp"
 #include "project/scene_assignments.hpp"
@@ -278,6 +281,27 @@ ToolResult compared_with_revision(EditorSession& session, const Json& args, std:
                                 args.at("revision").get<std::string>(), limit);
 }
 
+// environment in the open scene: settings reads it as it is now (unsaved edits too); set is one
+// undo step, and selects the environment object.
+Json environment(EditorSession& session, const Json& args, bool busy) {
+  if (reads_environment(args.at("action"))) return tool_result(edit_environment(session.document(), args).text);
+  require_editable(session, busy);
+  const EnvironmentOutcome outcome = edit_environment(session.document(), args);
+  session.refresh_preview();
+  session.select(static_cast<ObjectId>(outcome.object));
+  return tool_result(outcome.text + "unsaved until editor save\n");
+}
+
+// material in the open scene: list reads it as it is now (unsaved edits too); set is one undo step.
+Json material(EditorSession& session, const Json& args, bool busy) {
+  if (reads_materials(args.at("action")))
+    return tool_result(edit_materials(session.document(), session.game_dir(), args).text);
+  require_editable(session, busy);
+  const MaterialOutcome outcome = edit_materials(session.document(), session.game_dir(), args);
+  session.refresh_preview();
+  return tool_result(outcome.text + "unsaved until editor save\n");
+}
+
 Json compare(EditorSession& session, const Json& args) {
   check_diff_baseline(args);
   const std::size_t limit = args.value("limit", kDefaultDiffLines);
@@ -320,11 +344,25 @@ Json read(EditorSession& session, const std::string& name, const Json& args) {
   return list(session, args);
 }
 
+// The tools that change the open document, each by its name.
+using Change = Json (*)(EditorSession&, const Json&, bool);
+struct ChangingTool {
+  const char* name;
+  Change change;
+};
+const std::array<ChangingTool, 5> kChangingTools = {{
+    {"scene_edit", edit},
+    {"scene_prefab", prefab},
+    {"import_settings", reimport},
+    {"environment", environment},
+    {"material", material},
+}};
+
 Json handle(EditorSession& session, const std::string& name, const Json& args, bool busy, const Invoke& window) {
-  if (name == "scene_edit") return edit(session, args, busy);
-  if (name == "scene_prefab") return prefab(session, args, busy);
   if (name == "editor") return control(session, args, busy, window);
-  if (name == "import_settings") return reimport(session, args, busy);
+  const auto found = std::find_if(kChangingTools.begin(), kChangingTools.end(),
+                                  [&name](const ChangingTool& tool) { return tool.name == name; });
+  if (found != kChangingTools.end()) return found->change(session, args, busy);
   return read(session, name, args);
 }
 }  // namespace

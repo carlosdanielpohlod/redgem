@@ -205,6 +205,11 @@ class Engine {
   void build_world(const GameSettings& settings);
   // Bakes the running scene's navigation grid now, and logs what it cost.
   void bake_navigation();
+  // The settings a scene being made ready bakes its grid with: none when the game bakes none as
+  // each scene loads.
+  std::optional<NavSettings> navigation_to_bake() const;
+  void adopt_navigation(SceneActivation& incoming);
+  void report_bake(const NavBakeReport& report);
   void open_presenter(const GameSettings& settings);
   void open_audio();
   void open_saves();

@@ -326,7 +326,10 @@ machines into a room the game hosts or opens on a relay. It may be from 2 to 63.
 refuses a number out of those limits, and a game played with one is warned and keeps 16. A
 dedicated server takes the same number of players for each of its rooms, unless `--max-players`
 says otherwise; the server is one machine more than its players. A newcomer to a full room is
-turned away. A relay and a dedicated server let one address connect 24 machines
+turned away, and `on_fail` gets why: "the game is full: no place is left of the 16 it has", in the language of
+the host, relay or server. When every room of a dedicated server is full and it may open no
+more, a newcomer by quick play hears that the server is full; on a server of one room
+(`--rooms 1`), that the game is full. A relay and a dedicated server let one address connect 24 machines
 (`--per-address`): raise it when a whole room plays behind one address. An address is kept out
 for two minutes after 48 wrong room codes, whatever `--per-address` says.
 
@@ -397,6 +400,38 @@ host (there and back) shows the others about 210 ms behind: the default leaves r
 some more. Only the host rewinds: elsewhere, and with `nil`, the block runs with things where they
 are. Keep what the block does to queries (rays and shapes): moving or
 destroying objects in it is undone or lost.
+
+### Input commands
+
+*Experimental.* The first step toward the host deciding where every player is: each machine
+sends what its player asked for in each fixed step, numbered, and the host applies the commands
+in order.
+
+```ruby
+def fixed_update(dt)                       # on the player's machine
+  Network.input({ move: [Input.axis(:horizontal), Input.axis(:vertical)], jump: Input.pressed?(:jump) })
+end
+
+def fixed_update(dt)                       # on the host, for that player
+  seq, command = Network.take_input(owner)
+  apply(command || @last_command, dt)      # (none came this step: go on as before)
+end
+```
+
+A command is any value a message carries, 512 bytes at most as it travels (with its number):
+`Network.input` raises for a longer one, and the host drops one that gets through anyway. While
+the connection is being won back, commands are not sent: they stay pending. `take_input` acks
+what it gives. On the player's machine, `Network.input_acked` is the number of the last command
+the host applied, and `Network.pending_inputs` lists the ones after it, for the player's machine
+to replay over the host's pose. The host's own player goes through the same calls, with no
+network in between.
+
+The host keeps half a second of steps for each machine (30 at 60 Hz, 64 at 128 Hz). Commands
+travel on the reliable connection, so they can arrive in bursts after a hiccup. When more than
+3 wait, `take_input` skips the oldest down to 3, so a player is never far behind.
+`Network.input_stats` counts what the host dropped: `old` (repeats), `overflow`, `caught_up` and
+`oversized`. A dedicated server shows the same counts per room in its status. Numbers start
+again in every game.
 
 ## Changing level together
 
