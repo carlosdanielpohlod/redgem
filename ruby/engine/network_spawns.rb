@@ -9,13 +9,16 @@ module Network
     # Copies a template (see Scene.spawn) on every machine in the game, now and for whoever joins
     # later. The copy belongs to `owner`: that machine moves it, with its physics, and the others
     # watch it move (it gets a NetworkSync, and no physics there). It goes away with its owner.
+    # With authority: :host, the host moves it (and has its physics) from its owner's input commands
+    # (see NetworkSync's authority).
     # A machine has only so many at a time, and so does a game (MAX_SPAWNS_PER_PEER, MAX_SPAWNS):
     # past that nothing is made, here or anywhere, and nil comes back.
-    def spawn(template, owner: id, position: nil, rotation: nil)
+    def spawn(template, owner: id, position: nil, rotation: nil, authority: :owner)
+      check_authority(authority)
       return refuse_spawn(template, owner) unless room_for?(owner)
 
       allow_spawn(template)
-      record = [next_key(template), template.to_s, owner, position&.to_a, rotation&.to_a]
+      record = [next_key(template), template.to_s, owner, position&.to_a, rotation&.to_a, authority.to_s]
       __deliver(SPAWN, record, :all)
       place(record)
     end
@@ -37,6 +40,12 @@ module Network
     def __despawns?(keys) = online? && keys.any?
 
     private
+
+    def check_authority(authority)
+      return if Said.authority?(authority.to_s)
+
+      raise ArgumentError, "Network.spawn: authority #{authority.inspect} is not :owner or :host"
+    end
 
     def refuse_spawn(template, owner)
       Debug.warn("Network.spawn(#{template}): machine #{owner} or the game has all the spawned objects it may")
@@ -60,20 +69,28 @@ module Network
     def keys_spawned_by(owner) = spawned_by(owner).map(&:first)
 
     def place(record)
-      key, template, owner, position, rotation = record
+      key, template, owner, position, rotation, authority = record
       return @spawned[key][:object] if @spawned[key]
 
-      mine = !__in_game? || owner == id
+      physics = moves_spawned?(owner, authority)
       object = Scene.spawn(template, position: position && Vector3[*position],
-                                     rotation: rotation && Vector3[*rotation], physics: mine)
-      object.add_component(NetworkSync, owner: owner, key: key)
-      @spawned[key] = { template: template, owner: owner, object: object }
+                                     rotation: rotation && Vector3[*rotation], physics: physics)
+      object.add_component(NetworkSync, owner: owner, key: key, authority: authority.to_sym)
+      @spawned[key] = { template: template, owner: owner, object: object, authority: authority }
       object
+    end
+
+    # Whether this machine moves a spawned object, and so has its physics: the host for one it
+    # drives, its owner otherwise (and alone, every one).
+    def moves_spawned?(owner, authority)
+      return true unless __in_game?
+
+      authority == "host" ? host? : owner == id
     end
 
     def record_of(key, entry)
       transform = entry[:object].transform
-      [key, entry[:template], entry[:owner], transform.position.to_a, transform.rotation.to_a]
+      [key, entry[:template], entry[:owner], transform.position.to_a, transform.rotation.to_a, entry[:authority]]
     end
 
     # This machine just got into a game: what it spawned while in none becomes its own there, under
