@@ -82,11 +82,11 @@ TEST_CASE("game_net keeps a guest out of a game that is full") {
   const Json result = game.call({{"players", 2}, {"frames", kOneSecond}});
   CHECK(has(result, "the game holds 2 players"));
   CHECK(has(result, "guest 1: online as #2"));
-  CHECK(has(result, "guest 2: not in the game: \"the game is full: it holds 2 players\""));
+  CHECK(has(result, "guest 2: not in the game: \"the game is full: no place is left of the 2 it has\""));
   // (Through a lagging link the refusal comes too, before the hang-up.)
   const Json lagged = game.call({{"players", 2}, {"frames", kOneSecond}, {"latency_ms", 100}});
   CHECK(has(lagged, "guest 1: online as #2"));
-  CHECK(has(lagged, "guest 2: not in the game: \"the game is full: it holds 2 players\""));
+  CHECK(has(lagged, "guest 2: not in the game: \"the game is full: no place is left of the 2 it has\""));
 }
 
 TEST_CASE("game_net with a dedicated server: the guests join its room, and print reads its game") {
@@ -106,5 +106,5 @@ TEST_CASE("game_net with a dedicated server whose room is full says why the gues
   const Game game(R"({"network": {"max_players": 2}})");
   const Json result = game.call({{"host", "server"}, {"players", 3}, {"frames", kOneSecond}});
   CHECK(has(result, "server: status: 1/1 rooms, 2 players"));
-  CHECK(has(result, "not in the game: \"the game is full: it holds 2 players\""));
+  CHECK(has(result, "not in the game: \"the game is full: no place is left of the 2 it has\""));
 }

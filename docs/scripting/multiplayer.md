@@ -326,9 +326,10 @@ machines into a room the game hosts or opens on a relay. It may be from 2 to 63.
 refuses a number out of those limits, and a game played with one is warned and keeps 16. A
 dedicated server takes the same number of players for each of its rooms, unless `--max-players`
 says otherwise; the server is one machine more than its players. A newcomer to a full room is
-turned away, and `on_fail` gets why: "the game is full: it holds 16 players", in the language of
+turned away, and `on_fail` gets why: "the game is full: no place is left of the 16 it has", in the language of
 the host, relay or server. When every room of a dedicated server is full and it may open no
-more, a newcomer by quick play hears that the server is full. A relay and a dedicated server let one address connect 24 machines
+more, a newcomer by quick play hears that the server is full; on a server of one room
+(`--rooms 1`), that the game is full. A relay and a dedicated server let one address connect 24 machines
 (`--per-address`): raise it when a whole room plays behind one address. An address is kept out
 for two minutes after 48 wrong room codes, whatever `--per-address` says.
 

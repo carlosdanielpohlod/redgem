@@ -12,8 +12,6 @@ namespace redgem::server {
 
 namespace {
 
-constexpr int kOneRoom = 1;
-
 // Whether what was full is one game: the room asked for by its code, or a server's only room. (Or
 // else every room, with none left to open, for quick play.)
 bool one_game_full(const net::Arrival& arrival, const RoomLimits& limits) {
@@ -29,10 +27,8 @@ void GameServer::place(net::Arrival arrival) {
   if (placement.kind == Placement::Kind::Full) return turn_away_full(arrival);
   const bool new_room = placement.kind == Placement::Kind::NewRoom;
   Room* room = new_room ? open_room() : find_room(placement.code);
-  if (!handed_to(room, arrival)) {
-    arrival.connection.close();
-    return;
-  }
+  // (No room: no code was left for a new one. Or it closed meanwhile.)
+  if (!handed_to(room, arrival)) return turn_away_full(arrival);
   // A new room runs once it holds its first machine: empty, it would close at its first turn.
   if (new_room) run(*room);
 }

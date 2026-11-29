@@ -365,8 +365,9 @@ TEST_CASE("a server with no place left tells the player it turns away why: a ful
   Engine& no_room_left = online_game.knock();
   for (Engine* refused : {&too_late, &no_room_left}) ruby(*refused, "Network.on_fail { |why| $why = why }");
   REQUIRE(online_game.until([&] { return offline(too_late) && offline(no_room_left); }));
-  CHECK(ruby(too_late, "$why") == "the game is full: it holds 2 players");
-  CHECK(ruby(no_room_left, "$why") == "the server is full: its rooms are all full (2 at most, of 2 players each)");
+  CHECK(ruby(too_late, "$why") == "the game is full: no place is left of the 2 it has");
+  CHECK(ruby(no_room_left, "$why") ==
+        "the server is full: its rooms have no place left (of the 2 each has), and it opens no more than 2");
 }
 
 TEST_CASE("a server of one room says the game is full to a player by quick play") {
@@ -376,7 +377,7 @@ TEST_CASE("a server of one room says the game is full to a player by quick play"
   Engine& no_room_left = online_game.knock();
   ruby(no_room_left, "Network.on_fail { |why| $why = why }");
   REQUIRE(online_game.until([&] { return offline(no_room_left); }));
-  CHECK(ruby(no_room_left, "$why") == "the game is full: it holds 2 players");
+  CHECK(ruby(no_room_left, "$why") == "the game is full: no place is left of the 2 it has");
 }
 
 TEST_CASE("a match that ends closes its room: its players are told, and the next get a new game") {

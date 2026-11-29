@@ -800,7 +800,7 @@ TEST_CASE("a relay turning a guest away from a full room tells it why: the game 
   for (std::size_t seat = 1; seat <= party.guests.size(); ++seat) {
     const NetworkEvent* failed = party.meeting.last(seat, NetworkEvent::Kind::Failed);
     if (failed == nullptr) continue;
-    CHECK(failed->name == "the game is full: it holds 2 players");
+    CHECK(failed->name == "the game is full: no place is left of the 2 it has");
     ++told;
   }
   CHECK(told == 1);

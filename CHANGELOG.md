@@ -18,10 +18,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 ### Added
 
 - **A full game says why.** A guest turned away from a game with no place left now hears why,
-  through `Network.on_fail`: "the game is full: it holds 16 players", in the language of the
-  machine that turned it away. A host, a relay and a dedicated server all say it before they hang
-  up; a dedicated server whose rooms are all full says the server is full. MCP's `game_net` shows
-  the reason, and its dedicated server opens one room, for the guests to play together.
+  through `Network.on_fail`: "the game is full: no place is left of the 16 it has", in the
+  language of the machine that turned it away. A host, a relay and a dedicated server all say it
+  before they hang up. A dedicated server whose rooms are all full says the server is full (with
+  one room, that the game is). MCP's `game_net` shows the reason, and its dedicated server opens
+  one room, for the guests to play together.
 
 - **Agents test multiplayer.** MCP's new `game_net` tool plays the saved game as a host and up to
   seven guests at once, over this computer's own network, with lag on each guest's link. A

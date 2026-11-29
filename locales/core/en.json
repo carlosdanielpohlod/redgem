@@ -1,6 +1,6 @@
 {
   "core.cli.needs_number": "{option} needs a number from {least} to {most}",
   "core.cli.unexpected_argument": "unexpected argument {argument}",
-  "core.net.game_full": "the game is full: it holds {players} players",
-  "core.net.server_full": "the server is full: its rooms are all full ({rooms} at most, of {players} players each)"
+  "core.net.game_full": "the game is full: no place is left of the {players} it has",
+  "core.net.server_full": "the server is full: its rooms have no place left (of the {players} each has), and it opens no more than {rooms}"
 }

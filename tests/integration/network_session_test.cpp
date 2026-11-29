@@ -475,7 +475,7 @@ TEST_CASE("a host with no place left tells the guest it turns away why: the game
     REQUIRE(table.until([&] { return host.peers().size() + host.deciding() == 1; }));
     REQUIRE(second.join(kLocalhost, host.port(), error));
     REQUIRE(table.until([&table] { return table.count(2, NetworkEvent::Kind::Failed) == 1; }));
-    CHECK(table.last(2, NetworkEvent::Kind::Failed)->name == "the game is full: it holds 2 players");
+    CHECK(table.last(2, NetworkEvent::Kind::Failed)->name == "the game is full: no place is left of the 2 it has");
   }
 }
 

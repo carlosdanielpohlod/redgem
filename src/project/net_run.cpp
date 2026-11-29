@@ -34,7 +34,6 @@ using Clock = std::chrono::steady_clock;
 
 constexpr const char* kExpressionFile = "game_net.rb";
 constexpr double kMillisecondsPerSecond = 1000.0;
-constexpr int kOneRoom = 1;
 constexpr std::size_t kMostValueBytes = 512;  // of one machine's print
 constexpr const char* kCut = "...";
 constexpr const char* kHostName = "host";
@@ -192,7 +191,7 @@ class NetPlay {
     server::ServerSettings settings;
     settings.game_dir = request_.game_dir;
     settings.port = 0;
-    settings.limits = {server::kGamesPlayers, kOneRoom};  // (the guests play one game together)
+    settings.limits = {server::kGamesPlayers, server::kOneRoom};  // (the guests play one game together)
     settings.threads = 1;
     server_ = std::make_unique<server::GameServer>(std::move(settings));
     std::string error;
