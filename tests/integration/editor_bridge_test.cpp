@@ -529,6 +529,10 @@ TEST_CASE("live game_query asks the editor's running game, not the edited docume
   CHECK(text(crate).find("#18 Crate1 pos=9,9,9 body=dynamic") == 0);
   const auto ray = invoke_editor(session, "game_query", {{"action", "raycast"}, {"from", "0,5,-4"}, {"to", "0,-5,-4"}});
   CHECK(text(ray).find("Ground") != std::string::npos);
+  const auto world = invoke_editor(session, "game_query", {{"action", "physics"}});
+  CHECK(text(world).find("dynamic") != std::string::npos);
+  const auto grid = invoke_editor(session, "game_query", {{"action", "navigation"}});
+  CHECK(text(grid).find("walkable cells") != std::string::npos);
   CHECK_FALSE(ok(invoke_editor(session, "game_query", {{"action", "inspect"}, {"object", "Player"}, {"frames", 3}})));
   session.stop();
 }
