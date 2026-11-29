@@ -18,10 +18,7 @@ namespace redgem::net {
 
 class Middleman {
  public:
-  explicit Middleman(std::uint16_t target) : target_(target) {
-    std::string error;
-    listener_ = Socket::listen_local(0, error);  // (this computer only)
-  }
+  explicit Middleman(std::uint16_t target) : listener_(listen_here()), target_(target) {}
 
   bool valid() const { return listener_.valid(); }
   std::uint16_t port() const { return listener_.local_port(); }
@@ -68,6 +65,12 @@ class Middleman {
   }
 
  private:
+  // A port for the calls, on this computer only.
+  static Socket listen_here() {
+    std::string error;
+    return Socket::listen_local(0, error);
+  }
+
   // Bytes read, and the turn they go on at.
   struct Held {
     long due = 0;

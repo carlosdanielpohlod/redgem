@@ -21,11 +21,11 @@ enum class SettingKind {
 };
 
 struct EnvironmentSetting {
-  const char* key;
-  SettingKind kind;
-  double low;
-  double high;
-  const char* about;             // what it does, in a few words
+  const char* key = nullptr;
+  SettingKind kind = SettingKind::Number;
+  double low = 0.0;
+  double high = 0.0;
+  const char* about = nullptr;   // what it does, in a few words
   const char* choice = nullptr;  // the one text a Text setting takes besides "" (none), if any
 };
 
