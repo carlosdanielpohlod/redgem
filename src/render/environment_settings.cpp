@@ -128,9 +128,8 @@ bool is_choice(const EnvironmentSetting& setting, const std::string& text) {
 // "\"filmic\", \"agx\" or \"\"": the texts a setting with choices takes.
 std::string choices_text(const EnvironmentSetting& setting) {
   std::string text;
-  for (const auto& choice : choices_of(setting)) text += "\"" + choice + "\", ";
-  text.replace(text.size() - 2, 2, " or ");
-  return text + "\"\"";
+  for (const auto& choice : choices_of(setting)) text += (text.empty() ? "\"" : ", \"") + choice + "\"";
+  return text + " or \"\"";
 }
 
 std::string text_problem(const EnvironmentSetting& setting, const PropertyValue& value) {
