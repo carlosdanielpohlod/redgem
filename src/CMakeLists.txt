@@ -553,6 +553,9 @@ redgem_add_library(redgem_runtime
   render/sky_light.cpp
   render/sky_picture.cpp
   render/renderer_sky.cpp
+  render/atmosphere.cpp
+  render/cloud_noise.cpp
+  render/renderer_atmosphere.cpp
   render/shadow_cascades.cpp
   render/temporal.cpp
   render/gl_extras.cpp
@@ -948,6 +951,7 @@ if(NOT ANDROID)
     project/scene_fingerprint.cpp
     project/scene_lookup.cpp
     project/scene_assignments.cpp
+  project/prop_words.cpp
     project/component_words.cpp
     project/scene_edits.cpp
     project/prefab_edits.cpp
@@ -973,6 +977,7 @@ if(NOT ANDROID)
     project/run_profile.cpp
     project/run_session.cpp
     project/runtime_query.cpp
+  project/runtime_motion_query.cpp
     project/mcp_game_tools.cpp
     project/mcp_vcs_tools.cpp
     project/shot_command.cpp

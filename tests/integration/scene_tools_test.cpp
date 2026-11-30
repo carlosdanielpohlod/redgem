@@ -30,7 +30,7 @@ namespace fs = std::filesystem;
 namespace {
 
 const fs::path kPlatformer = REDGEM_PLATFORMER_DIR;
-constexpr std::size_t kPlatformerObjects = 27;
+constexpr std::size_t kPlatformerObjects = 28;
 constexpr int kPlayerId = 5;  // games/platformer/scene.glb, as Blender exported it
 constexpr int kVisorId = 6;   // the Player's child
 constexpr std::size_t kFewLines = 3;
@@ -80,7 +80,7 @@ bool has(const std::string& text, const std::string& part) { return text.find(pa
 TEST_CASE("a scene lists one short line per object, children under their parent") {
   const ToolResult listed = scene_tool({"list", kPlatformer.string()});
   CHECK(listed.exit_code == kExitSuccess);
-  CHECK(has(listed.out, "scene main: 27 objects"));
+  CHECK(has(listed.out, "scene main: 28 objects"));
   // Only what differs from an object's defaults: no rotation, no scale of 1, no mesh named as it is.
   CHECK(has(listed.out, "\n#5 Player pos=0,1.1,0 scripts=Player body=character jump_speed=9 speed=6 tag=player\n"));
   CHECK(has(listed.out, "\n  #6 Visor pos=0,0.45,-0.35 scale=0.5,0.2,0.12\n"));
@@ -284,6 +284,21 @@ TEST_CASE("what set cannot do is refused, with what it can, and nothing is saved
   CHECK(has(scene_tool({"set", game.dir(), "Player", "parent=Visor"}).err, "cannot move an object under itself"));
   CHECK(has(scene_tool({"set", game.dir(), "Coin1"}).err, "nothing to set"));
   CHECK(fs::last_write_time(game.scene()) == before);
+}
+
+TEST_CASE("a property the engine reads is refused a value it cannot read, and the game's own take anything") {
+  GameCopy game("prop_words");
+  const auto before = fs::last_write_time(game.scene());
+  CHECK(has(scene_tool({"set", game.dir(), "Crate1", "prop.body=dynamc"}).err,
+            "body is one of static, dynamic, kinematic, character, vehicle, not dynamc"));
+  CHECK(has(scene_tool({"set", game.dir(), "Crate1", "mass=-2"}).err, "mass takes a number from 0.001"));
+  CHECK(has(scene_tool({"set", game.dir(), "Crate1", "prop.tint=orange"}).err, "tint takes a color"));
+  CHECK(fs::last_write_time(game.scene()) == before);
+  CHECK(scene_tool({"set", game.dir(), "Crate1", "prop.mass=4", "prop.speed=fast"}).exit_code == kExitSuccess);
+  const SceneDesc saved = load(game.scene());
+  const NodeDesc crate = node_named(saved, "Crate1");
+  CHECK(get_number(crate.props, "mass") == doctest::Approx(4.0));
+  CHECK(get_string(crate.props, "speed") == "fast");
 }
 
 TEST_CASE("a placement no float holds, or past the tools' reach, is refused before anything is saved") {

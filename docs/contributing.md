@@ -288,8 +288,9 @@ cmake         dependencies (pinned versions) and file embedding
 
 The folders of `src` are layers, in the order above: each includes only itself and what is below
 it (`core`; then `scene`, `net`, `input`, `audio`, `physics`, `storage`; then `navigation`
-(above `physics`) and `render`; then `script`; then `app`; then `server`, `editor`, `project`; `testing` sees everything and nothing
-sees it).
+(above `physics`) and `render`; then `script`; then `app`; then `server`; then `editor`; then
+`project`, which sees `server` too (MCP's `game_net` runs a dedicated server beside the game's
+machines), while `editor` does not; `testing` sees everything and nothing sees it).
 Each layer keeps its own numbers in a `<layer>_config.hpp` next to its code.
 
 ### Objects, and keeping hold of one

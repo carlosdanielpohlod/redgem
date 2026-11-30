@@ -62,11 +62,11 @@ inline constexpr std::size_t kMaxInputBytes = 512;
 // The input commands the host dropped (Network.input_stats): repeats and ones older than one it
 // kept, ones past what waits for a machine, ones dropped to catch up when too many waited, and
 // ones too long. Counted on the host, for its scripts and a dedicated server's status.
-struct InputDrops {
-  long old = 0;
-  long overflow = 0;
-  long caught_up = 0;
-  long oversized = 0;
+struct InputDrops {  // 64-bit, as a script's Integer is (long is 32-bit on Windows)
+  std::int64_t old = 0;
+  std::int64_t overflow = 0;
+  std::int64_t caught_up = 0;
+  std::int64_t oversized = 0;
 };
 // The objects of one machine the host remembers the others place where it believes them (see
 // relay_pose); past that, a new one is placed where its machine says again from its next whole pose on.
@@ -230,9 +230,11 @@ class NetworkSession {
   // Sends everyone else where an object of this machine is (NetworkSync), in as few bytes as it
   // takes (see pose_codec.hpp), with what its animation does when `animated` (only when that is
   // news: see PoseSender). False when offline, for a key longer than kMaxPoseKeyBytes, or for a
-  // pose that is not numbers (infinity, NaN).
+  // pose that is not numbers (infinity, NaN). `acked`: the number of the owner's last input command
+  // applied, on a pose of an object the host moves for a player (kAckedInput).
   bool send_pose(const std::string& key, Vec3 position, Quat rotation,
-                 const std::optional<Animated>& animated = std::nullopt);
+                 const std::optional<Animated>& animated = std::nullopt,
+                 std::optional<std::int64_t> acked = std::nullopt);
 
   // Whether the next pose of `key` would carry an animation of that revision (see PoseSender).
   bool tells_animation(const std::string& key, std::uint32_t revision) const {

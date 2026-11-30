@@ -18,6 +18,7 @@
 #include "app/crash_report.hpp"
 #include "app/game_data_location.hpp"
 #include "core/files.hpp"
+#include "fake_clock.hpp"
 #include "project/mcp_record_tool.hpp"
 #include "project/mcp_tools.hpp"
 #include "scene/scene_ids.hpp"
@@ -32,10 +33,6 @@ namespace {
 
 constexpr const char* kOlder = "crash-20261024-130509.log";
 constexpr const char* kNewer = "crash-20261025-090000.log";
-constexpr std::chrono::milliseconds kHungLimit{300};
-// Far less than the 60 s the program would take: it was stopped, not waited for.
-constexpr std::chrono::seconds kMostStopTime{10};
-constexpr std::chrono::milliseconds kGoneCheckInterval{50};
 constexpr const char* kReportText = "Game: Arena\nBuild: 0123abcd arena\nCause: SIGSEGV\n";
 
 // A game in a folder of its own, its players' folder elsewhere, with two crash reports.
@@ -65,14 +62,41 @@ struct Game {
 };
 
 #if !defined(_WIN32)
+// (Only the tests of a process that hangs, which need POSIX signals, use these.)
+constexpr std::chrono::milliseconds kHungLimit{300};  // on a test's clock: it passes when the test says
+// How often, and how many times at most, a test looks for what another process does: a bound,
+// never a measure.
+constexpr std::chrono::milliseconds kLookPause{10};
+constexpr int kMostLooks = 3000;
+
 // Whether a process ended, given the system a moment to take it off its list.
 bool gone(pid_t process) {
-  const auto deadline = std::chrono::steady_clock::now() + kMostStopTime;
-  while (std::chrono::steady_clock::now() < deadline) {
+  for (int look = 0; look < kMostLooks; ++look) {
     if (kill(process, 0) != 0) return true;
-    std::this_thread::sleep_for(kGoneCheckInterval);
+    std::this_thread::sleep_for(kLookPause);
   }
   return false;
+}
+
+// Joins a thread as it goes, however the test ended.
+struct JoinAtEnd {
+  explicit JoinAtEnd(std::thread& thread) : thread(thread) {}
+  ~JoinAtEnd() {
+    if (thread.joinable()) thread.join();
+  }
+  JoinAtEnd(const JoinAtEnd&) = delete;
+  JoinAtEnd& operator=(const JoinAtEnd&) = delete;
+  std::thread& thread;
+};
+
+// Waits until `file` holds a whole line (written by another process), kMostLooks looks at most.
+void wait_written(const fs::path& file) {
+  std::string error;
+  for (int look = 0; look < kMostLooks; ++look) {
+    const auto text = read_text_file(file, error);
+    if (text && !text->empty() && text->back() == '\n') return;
+    std::this_thread::sleep_for(kLookPause);
+  }
 }
 #endif
 
@@ -140,9 +164,16 @@ TEST_CASE("a recording that never ends is stopped past its limit, says the game 
   const fs::path started_one = game.root / "encoder.pid";
   const std::string never_quits =
       "printf part > '" + partial.string() + "'; sleep 60 & echo $! > '" + started_one.string() + "'; exec sleep 60";
-  const auto started = std::chrono::steady_clock::now();
-  const Json result = mcp::run_recording({"sh", "-c", never_quits}, video, kHungLimit);
-  CHECK(std::chrono::steady_clock::now() - started < kMostStopTime);
+  // Its limit passes only once it wrote its part and started the other one: however busy the
+  // computer, the recording is stopped where the test says.
+  // (Passed all the same when it never got that far: the checks below then fail, and nothing hangs.)
+  test::StillClock clock;
+  std::thread limit([&] {
+    wait_written(started_one);
+    clock.advance(std::chrono::duration<double>(kHungLimit).count());
+  });
+  const JoinAtEnd joined(limit);
+  const Json result = mcp::run_recording({"sh", "-c", never_quits}, video, kHungLimit, clock);
   CHECK(result["isError"] == true);
   CHECK(has(result, "the game hung"));
   CHECK(has(result, "kept in"));

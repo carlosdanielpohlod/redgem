@@ -1,5 +1,10 @@
 #pragma once
 
+#include <string>
+
+#include "render/shaders/atmosphere.hpp"
+#include "render/shaders/clouds.hpp"
+
 namespace redgem::shaders {
 
 // The sky dome: drawn around the camera before everything else.
@@ -14,13 +19,13 @@ void main() {
 }
 )GLSL";
 
-// A gradient with the sun's disc in it, or a picture of the sky (its own sun included), laid as
-// render/sky_directions.hpp says.
-inline constexpr const char* kSkyFragment = R"GLSL(
-#version 330
-in vec3 direction;
+// What the dome and the sky's own picture (for its light) share: a gradient with the sun's disc in
+// it, a picture of the sky (its own sun included, laid as render/sky_directions.hpp says), or the
+// air's sky with its sun and clouds (after the air's parts: atmosphere.hpp, clouds.hpp).
+inline constexpr const char* kSkyLooks = R"GLSL(
 uniform sampler2D texture0;  // the sky's picture, when it has one
 uniform float skyLight;      // 1: the sky is that picture
+uniform float skyAir;        // 1: the sky is the air's
 uniform vec2 skyTurn;        // cosine and sine of the turn that leads from the world into the picture
 uniform float skyIntensity;
 uniform vec3 skyTop;
@@ -29,6 +34,7 @@ uniform vec3 groundColor;
 uniform vec3 sunDirection;
 uniform vec3 sunColor;
 uniform float sunGlow;
+uniform vec3 eyePosition;    // meters: the clouds are seen from it
 out vec4 finalColor;
 
 const float ZENITH_CURVE = 0.6;    // the same curve the lit shader uses for ambient light
@@ -45,6 +51,11 @@ const float SWITCH_ON = 0.5;
 const float HALF = 0.5;
 const float PI = 3.14159265;
 const float TWO_PI = 6.28318531;
+// The air's sun: about half a degree across, darker toward its rim, far brighter than the sky.
+const float SUN_RADIUS = 0.00465;          // radians
+const float SUN_SOFT_EDGE = 0.85;          // of its radius, where the rim starts to soften
+const float LIMB_DARKENING = 0.6;
+const float AIR_SUN_BRIGHTNESS = 40.0;     // of its illuminance, at sun_glow 1
 
 vec3 gradient(vec3 d) {
   vec3 color = mix(skyHorizon, skyTop, pow(clamp(d.y, 0.0, 1.0), ZENITH_CURVE));
@@ -62,10 +73,62 @@ vec3 picture(vec3 d) {
   return texture(texture0, uv).rgb * skyIntensity;
 }
 
+vec3 eyeInAir() { return vec3(0.0, bottomRadius + max(eyePosition.y, 0.0) / 1000.0, 0.0); }
+
+// The sun's disc as the air lets it through, darker toward its rim (none where the ground hides it).
+vec3 sunDisc(vec3 d, vec3 toSun) {
+  float fromMiddle = acos(clamp(dot(d, toSun), -1.0, 1.0)) / SUN_RADIUS;
+  if (fromMiddle >= 1.0 || toSphere(eyeInAir(), d, bottomRadius) > 0.0) return vec3(0.0);
+  float limb = 1.0 - LIMB_DARKENING * (1.0 - sqrt(max(1.0 - fromMiddle * fromMiddle, 0.0)));
+  vec3 through = transmittanceToTop(length(eyeInAir()), d.y);
+  return sunAboveAir * through * AIR_SUN_BRIGHTNESS * sunGlow * limb * (1.0 - smoothstep(SUN_SOFT_EDGE, 1.0, fromMiddle));
+}
+
+// The air's sky in a direction: its light, the sun's disc when asked for, and the clouds over them.
+vec3 airSky(vec3 d, bool withSun) {
+  vec3 toSun = normalize(-sunDirection);
+  vec3 color = skyRadiance(d);
+  if (withSun) color += sunDisc(d, toSun);
+  vec4 clouds = cloudsSeen(d, eyePosition, toSun);
+  return mix(color, clouds.rgb, clouds.a);
+}
+)GLSL";
+
+inline constexpr const char* kSkyMain = R"GLSL(
+in vec3 direction;
+const bool WITH_SUN = true;
+
 void main() {
   vec3 d = normalize(direction);
+  if (skyAir > SWITCH_ON) {
+    finalColor = vec4(airSky(d, WITH_SUN), 1.0);
+    return;
+  }
   finalColor = vec4(skyLight > SWITCH_ON ? picture(d) : gradient(d), 1.0);
 }
 )GLSL";
+
+// The air's sky as a picture laid as render/sky_directions.hpp says (the zenith along its top
+// row), without the sun's disc: what its light is worked out from (render/sky_light.hpp). A
+// full-screen pass.
+inline constexpr const char* kSkyPictureMain = R"GLSL(
+uniform vec2 targetSize;
+const bool WITHOUT_SUN = false;
+
+void main() {
+  vec2 spot = vec2(gl_FragCoord.x / targetSize.x, 1.0 - gl_FragCoord.y / targetSize.y);
+  float longitude = (spot.x - HALF) * TWO_PI;
+  float latitude = (HALF - spot.y) * PI;
+  vec3 d = vec3(cos(longitude) * cos(latitude), sin(latitude), sin(longitude) * cos(latitude));
+  finalColor = vec4(airSky(d, WITHOUT_SUN), 1.0);
+}
+)GLSL";
+
+// The dome's fragment shader, and the pass that draws the air's sky as a picture.
+inline std::string sky_fragment(const char* main) {
+  return std::string("#version 330\n") + kAtmosphereCommon + kAtmosphereReading + kCloudLayer + kSkyLooks + main;
+}
+inline std::string sky_fragment() { return sky_fragment(kSkyMain); }
+inline std::string sky_picture_fragment() { return sky_fragment(kSkyPictureMain); }
 
 }  // namespace redgem::shaders

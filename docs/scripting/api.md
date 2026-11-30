@@ -409,7 +409,7 @@ The scene's look while the game runs: sky, fog, light and effects, as its enviro
 - `Environment.set(**untyped settings) -> nil`: changes several settings at once, as []= does each: all of them, or none when one is refused *Experimental.*
 - `Environment.present? -> bool`: whether the scene has an environment object (environment = true) for scripts to change *Experimental.*
 
-The settings are the environment object's properties (see Levels): `sky_image`, `sky_intensity`, `ambient`, `fog_color`, `fog_density`, `fog_height`, `fog_falloff`, `fog_sun_scatter`, `haze`, `exposure`, `bloom`, `auto_exposure` and the rest. A new `sky_image` loads that picture, which takes a moment; a number or a color costs nothing. An unknown setting, or a value of the wrong kind, raises an ArgumentError (a String where a number goes: a TypeError). A scene without an environment object reads nil and refuses changes with a RuntimeError. Each machine keeps its own look: over the network, change it on every machine. A scene loaded anew starts from its own file.
+The settings are the environment object's properties (see Levels): `sky_image`, `sky_intensity`, `ambient`, `fog_color`, `fog_density`, `fog_height`, `fog_falloff`, `fog_sun_scatter`, `haze`, `atmosphere`, `atmosphere_haze`, `aerial_perspective`, `clouds`, `cloud_height`, `exposure`, `bloom`, `auto_exposure` and the rest. A new `sky_image` loads that picture, which takes a moment; a number or a color costs nothing. An unknown setting, or a value of the wrong kind, raises an ArgumentError (a String where a number goes: a TypeError). A scene without an environment object reads nil and refuses changes with a RuntimeError. Each machine keeps its own look: over the network, change it on every machine. A scene loaded anew starts from its own file.
 
 ## Material
 
@@ -441,6 +441,9 @@ The body of an object with body = "character": walks, jumps, climbs steps. See [
 - `grounded? -> bool`: whether it stands on something
 - `resize(height: Numeric, radius: Numeric) -> bool`: makes it an upright capsule this tall (end to end) and wide, feet kept in place (to crouch); false and no change when that would grow into something (standing up under a ceiling) or it already has that size. Call it in fixed_update *Experimental.*
 - `velocity -> Vector3`: its velocity
+- `state -> Hash[Symbol, untyped]`: what it is doing, to put back later: {position:, velocity:, grounded:} *Experimental.*
+- `state = Hash[Symbol, untyped] state`: puts it back as a state says (its position: and velocity:); what it stands on is found again from there, and its object is there at once *Experimental.*
+- `simulate(Numeric seconds, move: Vector3 = Vector3.new(0, 0, 0), jump: Numeric | nil = nil) -> bool`: steps it alone by seconds (more than 0), moving at move (horizontal) and jumping at jump speed when given, with gravity and sliding as a physics step, everything else where it is, nothing it meets pushed and no contact told: to go over a move again (prediction). What it was told for the next physics step stays for it. Once a fixed step, Time.fixed_delta *Experimental.*
 - `layer -> Symbol`: its collision layer, a Symbol *Experimental.*
 - `layer = Symbol name`: moves it to another collision layer *Experimental.*
 
@@ -1023,7 +1026,7 @@ Games played together: on a local network, through a relay or on a dedicated ser
 - `Network.changing_level? -> bool`: the machines are between two levels: loading, or waiting for each other *Experimental.*
 - `Network.level_timeout -> Float`: seconds the host, once it has a new level, waits for the others to have it (30); later ones are let go *Experimental.*
 - `Network.level_timeout = Numeric seconds`: sets it *Experimental.*
-- `Network.spawn(String template, owner: Integer = Network.id, position: Vector3 | nil = nil, rotation: Vector3 | nil = nil) -> GameObject | nil`: spawns a copy on every machine
+- `Network.spawn(String template, owner: Integer = Network.id, position: Vector3 | nil = nil, rotation: Vector3 | nil = nil, authority: Symbol = :owner) -> GameObject | nil`: spawns a copy on every machine (authority: :host: the host moves it from its owner's input commands, and has its physics)
 - `Network.allow_spawn(*String templates) -> void`: lets guests spawn those templates
 
 ## Network::Decision
@@ -1044,6 +1047,11 @@ A behaviour: the same object in the same place on every machine. See [multiplaye
 - `assign(owner: Integer, key: String = self.key) -> void`: sets its owner and key
 - `send_hz -> Float`: poses a second its owner sends: its send_hz setting, else Network.send_hz *Experimental.*
 - `send_interval -> Float`: seconds between two of its poses (1 / send_hz) *Experimental.*
+- `authority -> Symbol`: who moves it: :owner (the default), or :host, from its owner's input commands (its authority setting) *Experimental.*
+- `host_driven? -> bool`: whether the host moves it for its owner (authority: :host) *Experimental.*
+- `moves? -> bool`: whether this machine moves it: its owner, or the host for one it drives (out of a game, always); the others follow its poses *Experimental.*
+- `mover -> Integer`: the machine whose poses of it are believed: the host for one it drives, else its owner *Experimental.*
+- `acked_input -> Integer`: on one the host drives: the number of its owner's last input command the host applied, as of the newest pose here (on the host, as of now); 0 before any *Experimental.*
 
 ## Interactable
 

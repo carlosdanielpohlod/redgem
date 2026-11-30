@@ -23,6 +23,31 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   is always stopped at the end. `tools/android/build_runtime.sh --test` builds the test player,
   and `redgem build --android-runtimes <folder>` packs the players found in a folder. Builds for
   players never carry the test code.
+- **A character's moves gone over again** (experimental). `CharacterController#state` gives
+  `{position:, velocity:, grounded:}`, and `state=` puts the character back there.
+  `simulate(seconds)` steps that one character alone, with nothing it meets pushed and no contact
+  told. This is what prediction replays a player's moves with.
+- **A sky made of air.** The environment's new `atmosphere` (on by default) draws the sky from how
+  sunlight scatters in the air: blue overhead, pale and hazy at the horizon, orange at sunset,
+  with the sun's disc. The sun's light is reddened as it crosses the air, surfaces are lit by that
+  sky (worked out again on another thread when the sun moves), and far things fade into it
+  (`atmosphere_haze`, `aerial_perspective`). With a `sky_image`, the picture draws the sky and
+  lights the scene, and the air still hazes far things. A layer of clouds lit by the sun, whose
+  shadows drift over the ground, is there when asked for (`clouds`, `cloud_height`; none by
+  default).
+- Sky pictures are kept up to 8192 pixels across at high quality (an 8K sky), 4096 before.
+- `redgem shot` says how long the graphics card took over a frame, pass by pass.
+- **Property words are checked.** `scene_edit` and `redgem scene set` check the properties the
+  engine reads (`prop.body`, `prop.mass`, `prop.joint_damping`, `prop.tint`...) and refuse a wrong
+  value with what the property takes, instead of leaving it for the game to read as a default.
+  An environment object's settings are checked as the `environment` tool checks them. The docs
+  list every property word, the ones the editor writes too.
+
+- **Agents ask how things move.** MCP's `game_query` takes four more actions on the playing game:
+  `path` (the walkable way between two points, with its length, or the nearest walkable points
+  when there is none), `navigation` (the grid's size, cells and bake time, and its settings),
+  `animation` (the scene's clips, and what a character plays now) and `physics` (the bodies by
+  type, those asleep, and the scene's joints).
 - **Agents change materials.** MCP's new `material` tool lists the scene's materials, with how many
   objects show each one, their fields and their pictures. It sets a material's color, opacity,
   metallic, roughness, emission and its strength, blending, sides, coat and texture slots, all
@@ -62,6 +87,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   player's machine what is still to replay. The host keeps half a second of steps for a machine,
   skips the oldest when more than 3 wait, refuses commands over 512 bytes, and counts what it
   dropped (`Network.input_stats`, and `inputs_dropped` per room in a dedicated server's status).
+- **Characters the host moves** (experimental). `add_component(NetworkSync, authority: :host)`:
+  the host moves a player's object from that player's input commands, and every machine follows
+  the host's poses. Each pose carries the number of the owner's last command the host applied
+  (`NetworkSync#acked_input`). `NetworkSync#moves?` says whether this machine is the one moving it.
+  `Network.spawn(..., authority: :host)` spawns such an object, with its physics on the host.
 - **A cap on the size of a game's textures, and textures compressed by the driver** (experimental).
   `game.json`'s `"textures": {"max_size": 2048}` scales down every texture of a scene, those inside
   `.glb` models included, as it loads. `"compression": "driver"` has the graphics driver compress
