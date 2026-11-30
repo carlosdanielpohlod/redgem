@@ -55,6 +55,7 @@ bool NetworkSession::host(std::uint16_t port, std::string& error, int waiting_pe
   if (!listener_.valid()) return false;
   port_ = listener_.local_port();
   identity_ = std::move(identity);
+  open_datagrams(port_);
   start_hosting();
   return true;
 }
@@ -132,6 +133,7 @@ void NetworkSession::leave() {
 void NetworkSession::go_offline() {
   links_.clear();
   listener_.close();
+  udp_.close();
   peers_.clear();
   room_asking_.clear();
   state_ = State::Offline;
@@ -151,11 +153,16 @@ void NetworkSession::forget_game_state() {
   pending_events_.clear();
   held_.clear();
   rejoin_ = Rejoin();
+  pose_number_ = 0;
+  unacked_inputs_.clear();
+  inputs_due_ = false;
+  since_inputs_went_ = 0.0f;
   forget_objects();
 }
 
 void NetworkSession::forget_objects() {
   poses_ = PoseBaselines();
+  repeated_animations_.clear();
   movement_.clear();
   diverged_.clear();
 }
@@ -193,12 +200,16 @@ void NetworkSession::on_the_way(float seconds, std::vector<NetworkEvent>& events
 
 void NetworkSession::after_serving(float seconds, std::vector<NetworkEvent>& events) {
   if (offline()) return;
+  receive_datagrams(events);
+  tend_datagrams(seconds);
+  if (offline()) return;  // (what came over them may have ended the game)
   drop_closed_links(events);
   if (relaying()) expire_held_places(seconds, events);
   flush();  // what was passed on in this poll, a write a machine
 }
 
 void NetworkSession::flush() {
+  flush_datagrams();  // (what fell through to TCP since goes with the connections)
   for (Link& link : links_) link.connection.flush();
 }
 

@@ -34,6 +34,7 @@ struct ShadowUniforms {
   int cascades = kNoLocation;
   int sun_size = kNoLocation;
   int depth_range = kNoLocation;
+  int anchor = kNoLocation;
 };
 ShadowUniforms find_shadow_uniforms(const Shader& program);
 
@@ -221,6 +222,9 @@ inline void send(const Shader& shader, int location, Vector2 value) {
 }
 inline void send(const Shader& shader, int location, Vector3 value) {
   SetShaderValue(shader, location, &value, SHADER_UNIFORM_VEC3);
+}
+inline void send(const Shader& shader, int location, Vector4 value) {
+  SetShaderValue(shader, location, &value, SHADER_UNIFORM_VEC4);
 }
 // The same, by name: for uniforms set too seldom to be worth remembering their location.
 template <typename Value>

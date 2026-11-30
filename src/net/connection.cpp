@@ -54,6 +54,7 @@ bool Connection::established() {
   const IoStatus status = socket_.connect_status();
   if (status == IoStatus::Closed) hang_up();  // refused
   established_ = status == IoStatus::Ok;
+  if (established_) address_ = socket_.peer_address();  // (a call out knows where it got only now)
   return established_;
 }
 

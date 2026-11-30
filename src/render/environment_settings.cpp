@@ -5,6 +5,8 @@
 #include <iterator>
 #include <limits>
 #include <sstream>
+#include <string>
+#include <vector>
 
 #include "render/auto_exposure.hpp"
 #include "render/render_config.hpp"
@@ -19,6 +21,7 @@ constexpr double kNoEnd = std::numeric_limits<double>::infinity();
 constexpr double kFull = 1.0;  // the most a 0..1 strength is
 constexpr double kWidestEv = kWidestExposureEv;
 constexpr double kFastest = kFastestExposureSpeed;
+constexpr char kChoiceSeparator = '|';  // between the texts a setting's choice names
 
 using Kind = SettingKind;
 
@@ -55,6 +58,9 @@ constexpr EnvironmentSetting kSettings[] = {
     {env::kShadowSoftness, Kind::Number, 0, config::kWidestSunDegrees,
      "degrees across the sun: shadow edges widen away from their casters (0: sharp)"},
     {env::kLocalShadows, Kind::Whole, 0, config::kMostLocalShadows, "point and spot lights casting shadows at once"},
+    {env::kToneMapping, Kind::Text, 0, 0,
+     "\"filmic\" keeps hues as they brighten, \"agx\" is flatter and paler (\"\": the standard curve)",
+     env::kToneCurveChoices},
     {env::kAntialias, Kind::Text, 0, 0,
      "\"temporal\" smooths edges with the frames before (\"\": after the picture is drawn)", env::kTemporalAntialias},
     {env::kAutoExposure, Kind::Flag, 0, 0, "the exposure adapts to the scene's brightness, as eyes do"},
@@ -104,15 +110,32 @@ std::string number_problem(const EnvironmentSetting& setting, const PropertyValu
   return taken ? std::string() : setting.key + std::string(what) + range_text(setting);
 }
 
-// Whether a text is one the setting takes: any, or its choice, or none ("": off).
+// The texts a setting's choice names ("filmic|agx" names two).
+std::vector<std::string> choices_of(const EnvironmentSetting& setting) {
+  std::vector<std::string> choices;
+  std::istringstream list(setting.choice);
+  for (std::string choice; std::getline(list, choice, kChoiceSeparator);) choices.push_back(choice);
+  return choices;
+}
+
+// Whether a text is one the setting takes: any, or one of its choices, or none ("": off).
 bool is_choice(const EnvironmentSetting& setting, const std::string& text) {
-  return setting.choice == nullptr || text == setting.choice || text.empty();
+  if (setting.choice == nullptr || text.empty()) return true;
+  const auto choices = choices_of(setting);
+  return std::find(choices.begin(), choices.end(), text) != choices.end();
+}
+
+// "\"filmic\", \"agx\" or \"\"": the texts a setting with choices takes.
+std::string choices_text(const EnvironmentSetting& setting) {
+  std::string text;
+  for (const auto& choice : choices_of(setting)) text += (text.empty() ? "\"" : ", \"") + choice + "\"";
+  return text + " or \"\"";
 }
 
 std::string text_problem(const EnvironmentSetting& setting, const PropertyValue& value) {
   const auto* text = std::get_if<std::string>(&value);
   if (text != nullptr && is_choice(setting, *text)) return {};
-  if (setting.choice != nullptr) return setting.key + std::string(" takes \"") + setting.choice + "\" or \"\" (off)";
+  if (setting.choice != nullptr) return setting.key + std::string(" takes ") + choices_text(setting);
   return setting.key + std::string(" takes a text");
 }
 

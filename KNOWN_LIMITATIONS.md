@@ -102,8 +102,11 @@ the same pull request.
   and debug lines are the world's, drawn with the world's field of view (start them at
   `Camera.from_view_model`), and the weapon is never hidden behind particles. It writes no motion
   for temporal anti-aliasing: where it is, the frames before count for less, so its edges are
-  smoothed less. The world's ambient occlusion may darken its edges a little. Point and spot
-  lights of the scene do not light it, and its own fill light is fixed (white, from the eye).
+  smoothed less. The world's ambient occlusion may darken its edges a little. The scene's point
+  and spot lights nearest the eye light it without their shadows (a lamp behind a wall still
+  does), and its own fill light is fixed
+  (white, from the eye). It takes the sun's shadow of the eye, all of it at once: a leaf's shadow
+  does not cross it.
   `Camera.from_view_model` works from the steady camera: while it shakes, what starts there is
   off the muzzle by as much as the shake moves the picture.
 - Scattered copies (`Scatter.place`) are drawn only: they are not objects, so no decal lands on
@@ -217,7 +220,9 @@ the same pull request.
 - A dedicated server runs each room on a thread of its own, up to `--threads` (the machine's
   cores by default). With more rooms open than threads, rooms share them, and a level loading in
   one holds up the others on its thread for that moment.
-- Messages travel over TCP: a packet lost on the way holds up the ones after it. What others
+- Messages travel over TCP: a packet lost on the way holds up the ones after it. In a game hosted
+  directly, poses and input commands go over UDP instead while it gets through; in a room on a
+  relay or a dedicated server they still go over TCP. What others
   move is shown a moment behind them (interpolated). The host can judge a hit where its shooter
   saw the target (`Physics.rewind`, experimental), for what a `NetworkSync` keeps in step only,
   and no further back than `network.max_rewind_ms`. In a room on a relay the host does not stamp
@@ -393,12 +398,14 @@ the same pull request.
 
 ## Before 1.0
 
-The 1.0 blockers still open are what a competitive multiplayer first-person shooter needs, and a
-menu whose look each game sets:
+The 1.0 blockers still open are what a competitive multiplayer first-person shooter needs:
 
 - An unreliable, sequenced channel for inputs and positions beside the reliable one.
-- A theme for `GameMenu`: fonts, colors, buttons, layout, the title screen's background and logo,
-  transitions, sounds and music, from `game.json` or Ruby.
+
+The menu theme (fonts, colors, buttons, layout, the title screen's background and logo,
+transitions, sounds and music, from `game.json` or Ruby) is in, but marked experimental: its keys
+may still change, and the editor has no panel for it yet (game.json, a script, or the assistant's
+`set_settings` set it).
 
 ### Gameplay API
 

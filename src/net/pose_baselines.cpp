@@ -1,5 +1,6 @@
 #include "net/pose_baselines.hpp"
 
+#include <algorithm>
 #include <iterator>
 
 namespace redgem::net {
@@ -71,13 +72,21 @@ PoseUpdate PoseSender::change(const std::string& key, Sent& sent, const PoseStep
   return update;
 }
 
-std::optional<Pose> PoseReceiver::take(int from, const PoseUpdate& update) {
+std::optional<Pose> PoseReceiver::take(int from, const PoseUpdate& update, std::int64_t number) {
+  if (stale(from, update.key, number)) return std::nullopt;
   const Source source{from, update.key};
   if (update.whole()) start(source);
   const auto found = known_.find(source);
   if (found == known_.end()) return std::nullopt;
   apply(update, found->second);
+  found->second.number = std::max(found->second.number, number);
   return Pose{found->second.position, unpacked_rotation(found->second.rotation)};
+}
+
+bool PoseReceiver::stale(int from, const std::string& key, std::int64_t number) const {
+  if (number <= 0) return false;  // (not numbered: as it came)
+  const auto found = known_.find({from, key});
+  return found != known_.end() && number <= found->second.number;
 }
 
 void PoseReceiver::apply(const PoseUpdate& update, Known& known) {

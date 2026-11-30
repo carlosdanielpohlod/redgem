@@ -52,6 +52,7 @@ constexpr std::pair<int ShadowUniforms::*, const char*> kShadowUniforms[] = {
     {&ShadowUniforms::cascades, shaders::kShadowCascades},
     {&ShadowUniforms::sun_size, shaders::kSunSize},
     {&ShadowUniforms::depth_range, shaders::kShadowDepthRange},
+    {&ShadowUniforms::anchor, shaders::kShadowAnchor},
 };
 
 // A uniform of the lit shader, and where its location is kept.

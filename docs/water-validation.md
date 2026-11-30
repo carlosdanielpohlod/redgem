@@ -9,7 +9,7 @@ All scene geometry was created for this study; no vehicle or production-scene as
 The images are 1600 × 900, with the wave clock fixed at 0.5 seconds. Water has a maximum wave
 height of 0.045 m, dominant wavelength of 2.3 m, roughness of 0.065, IOR of 1.333 and absorption
 coefficients (0.42, 0.07, 0.035) per meter. Shore foam is disabled. The display uses exposure 0.8,
-the runtime's ACES fit and gamma 2.2. The Cycles reference uses 64 samples and denoising.
+the runtime's ACES fit of the time (taken channel by channel, before it kept hues) and gamma 2.2. The Cycles reference uses 64 samples and denoising.
 
 | Runtime refraction | SSIM against reference | Mean absolute RGB error |
 | --- | ---: | ---: |

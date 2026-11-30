@@ -218,6 +218,7 @@ unit/temp_dirs_test.cpp
   unit/replay_window_test.cpp
   unit/datagram_packet_test.cpp
   unit/datagram_channel_test.cpp
+  unit/datagram_wire_test.cpp
   unit/room_choice_test.cpp
   unit/tick_pacer_test.cpp
   unit/server_command_test.cpp
@@ -322,6 +323,7 @@ unit/temp_dirs_test.cpp
   integration/http_client_test.cpp
   integration/http_game_test.cpp
   integration/network_session_test.cpp
+  integration/network_datagrams_test.cpp
   integration/network_reconnect_test.cpp
   integration/movement_validation_test.cpp
   integration/multiplayer_test.cpp
@@ -769,6 +771,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/texture_limits_render_test.cpp
                render_system/height_fog_render_test.cpp
                render_system/detail_map_render_test.cpp
+               render_system/tone_curve_render_test.cpp
                render_system/atmosphere_render_test.cpp
                render_system/render_look_test.cpp render_system/water_render_test.cpp render_system/scatter_lod_render_test.cpp render_system/screen_lod_render_test.cpp render_system/particle_render_test.cpp
                render_system/see_through_render_test.cpp render_system/temporal_render_test.cpp

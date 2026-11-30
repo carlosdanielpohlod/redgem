@@ -94,6 +94,19 @@ TEST_CASE("a cipher never seals a sequence twice, nor one before the last it sea
   CHECK_FALSE(sealed(sealer, kSequence + 1).empty());
 }
 
+TEST_CASE("a cipher whose key did not take seals and opens nothing, plaintext included") {
+  const DatagramOffer keys = offer();
+  DatagramCipher refused = DatagramCipher::refused(Direction::ToHost);
+  CHECK(refused.refused());
+  CHECK(refused.encrypted());
+  CHECK(sealed(refused).empty());
+  DatagramCipher keyed(keys.to_host, Direction::ToHost);
+  CHECK_FALSE(keyed.refused());
+  CHECK_FALSE(opened(refused, sealed(keyed)));
+  DatagramCipher plain(std::nullopt, Direction::ToHost);
+  CHECK_FALSE(opened(refused, sealed(plain)));
+}
+
 TEST_CASE("a body longer than a datagram holds is not sealed") {
   const DatagramOffer keys = offer();
   DatagramCipher sealer(keys.to_host, Direction::ToHost);
