@@ -65,6 +65,7 @@ unit/temp_dirs_test.cpp
   unit/lod_bake_test.cpp
   unit/pose_preview_test.cpp
   unit/mcp_test.cpp
+  unit/prop_words_test.cpp
   unit/vcs_files_test.cpp
   unit/vcs_github_test.cpp
   unit/project_json_files_test.cpp
@@ -153,6 +154,7 @@ unit/temp_dirs_test.cpp
   unit/quality_test.cpp
   unit/culling_test.cpp
   unit/render_math_test.cpp
+  unit/atmosphere_test.cpp
   unit/font_chain_test.cpp
   unit/bidi_text_test.cpp
   unit/material_alpha_test.cpp
@@ -339,6 +341,7 @@ unit/temp_dirs_test.cpp
   integration/prefab_tools_test.cpp
   integration/import_settings_tool_test.cpp
   integration/environment_tool_test.cpp
+  integration/material_tool_test.cpp
   integration/net_tool_test.cpp
   integration/middleman_test.cpp
   integration/build_tool_test.cpp
@@ -762,6 +765,8 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/texture_limits_render_test.cpp
                render_system/height_fog_render_test.cpp
                render_system/render_look_test.cpp render_system/water_render_test.cpp render_system/scatter_lod_render_test.cpp render_system/coverage_mips_render_test.cpp render_system/screen_lod_render_test.cpp render_system/particle_render_test.cpp
+               render_system/atmosphere_render_test.cpp
+               render_system/render_look_test.cpp render_system/water_render_test.cpp render_system/scatter_lod_render_test.cpp render_system/screen_lod_render_test.cpp render_system/particle_render_test.cpp
                render_system/see_through_render_test.cpp render_system/temporal_render_test.cpp
                render_system/mirrored_render_test.cpp
                render_system/view_model_render_test.cpp

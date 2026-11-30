@@ -48,7 +48,12 @@ const std::string kEngineShaders[] = {shaders::lit_vertex(),
                                       shaders::lit_fragment(),
                                       shaders::depth_fragment(),
                                       shaders::kSkyVertex,
-                                      shaders::kSkyFragment,
+                                      shaders::sky_fragment(),
+                                      shaders::sky_picture_fragment(),
+                                      shaders::atmosphere_pass(shaders::kTransmittanceMain),
+                                      shaders::atmosphere_pass(shaders::kMultipleMain),
+                                      shaders::atmosphere_pass(shaders::kSkyViewMain),
+                                      shaders::atmosphere_pass(shaders::kAerialMain),
                                       shaders::particle_fragment(),
                                       shaders::kPanoramaFragment,
                                       shaders::kAmbientOcclusionFragment,
@@ -265,4 +270,13 @@ TEST_CASE("the tone mapping pass takes auto exposure's adapted brightness, and t
 TEST_CASE("the adaptation shader exposes for middle grey as the engine's math does") {
   const std::string grey = std::to_string(render_math::kMiddleGreyLog2).substr(0, 6);  // "-2.473"
   CHECK(contains(shaders::kAdaptFragment, "MIDDLE_GREY_LOG2 = " + grey));
+}
+
+TEST_CASE("the lit shader reads the air's haze and clouds only when the scene has the air") {
+  shaders::LitFeatures air;
+  air.atmosphere = true;
+  CHECK(contains(shaders::lit_fragment(air), "#define ATMOSPHERE"));
+  CHECK(contains(shaders::lit_fragment(air), std::string("uniform sampler2D ") + shaders::kAerialTable));
+  CHECK_FALSE(contains(shaders::lit_fragment(), shaders::kAerialTable));
+  CHECK(shaders::lit_fragment(air) != shaders::lit_fragment());
 }

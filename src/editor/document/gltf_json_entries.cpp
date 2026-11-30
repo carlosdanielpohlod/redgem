@@ -58,6 +58,19 @@ void write_emission(nlohmann::json& out, const MaterialDesc& material) {
   }
 }
 
+// glTF's defaults are left out: opaque, one-sided, and no cutoff but for a masked material.
+void write_alpha(nlohmann::json& out, const MaterialDesc& material) {
+  out.erase(kAlphaMode);
+  out.erase(kAlphaCutoff);
+  out.erase(kDoubleSided);
+  if (material.alpha_mode == AlphaMode::Mask) {
+    out[kAlphaMode] = kMaskMode;
+    out[kAlphaCutoff] = material.alpha_cutoff;
+  }
+  if (material.alpha_mode == AlphaMode::Blend) out[kAlphaMode] = kBlendMode;
+  if (material.double_sided) out[kDoubleSided] = true;
+}
+
 bool has_coat(const nlohmann::json& out) {
   return has_object(out, kExtensions) && out[kExtensions].contains(kClearcoatExtension);
 }
@@ -145,6 +158,7 @@ nlohmann::json material_json(const MaterialDesc& material, const nlohmann::json&
   out[kPbr][kMetallicFactor] = material.metallic;
   out[kPbr][kRoughnessFactor] = material.roughness;
   write_emission(out, material);
+  write_alpha(out, material);
   write_clearcoat(out, material.clearcoat);
   write_water(out, material.water);
   return out;

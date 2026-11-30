@@ -239,7 +239,7 @@ TEST_CASE("live MCP catalog exposes status only under read-only and narrows edit
   options.editor_connection = "connection.json";
   options.read_only = true;
   const auto read = mcp::catalog(options);
-  CHECK(read.size() == 16);
+  CHECK(read.size() == 17);
   for (const auto& tool : read) {
     if (tool["name"] == "editor")
       CHECK(tool["inputSchema"]["properties"]["action"]["enum"] == Json::array({"status", "capture"}));
@@ -529,6 +529,10 @@ TEST_CASE("live game_query asks the editor's running game, not the edited docume
   CHECK(text(crate).find("#18 Crate1 pos=9,9,9 body=dynamic") == 0);
   const auto ray = invoke_editor(session, "game_query", {{"action", "raycast"}, {"from", "0,5,-4"}, {"to", "0,-5,-4"}});
   CHECK(text(ray).find("Ground") != std::string::npos);
+  const auto world = invoke_editor(session, "game_query", {{"action", "physics"}});
+  CHECK(text(world).find("dynamic") != std::string::npos);
+  const auto grid = invoke_editor(session, "game_query", {{"action", "navigation"}});
+  CHECK(text(grid).find("walkable cells") != std::string::npos);
   CHECK_FALSE(ok(invoke_editor(session, "game_query", {{"action", "inspect"}, {"object", "Player"}, {"frames", 3}})));
   session.stop();
 }
@@ -684,10 +688,7 @@ class FakeListener {
     REQUIRE(listener_.valid());
     thread_ = std::thread([this] { serve(); });
   }
-  ~FakeListener() {
-    stop_ = true;
-    thread_.join();
-  }
+  ~FakeListener() { stop(); }
   FakeListener(const FakeListener&) = delete;
   FakeListener& operator=(const FakeListener&) = delete;
   std::uint16_t port() const { return listener_.local_port(); }
@@ -695,13 +696,27 @@ class FakeListener {
     const std::lock_guard<std::mutex> lock(mutex_);
     return std::string(received_.begin(), received_.end());
   }
+  // Stops serving; how many connections came in all, the ones still waiting to be taken too (a
+  // connection the caller already gave up on is still there to take).
+  int stop_and_count() {
+    stop();
+    net::Socket guest;
+    while (listener_.accept(guest) == net::IoStatus::Ok) ++connections_;
+    return connections_;
+  }
 
  private:
+  void stop() {
+    stop_ = true;
+    if (thread_.joinable()) thread_.join();
+  }
+
   void serve() {
     while (!stop_) {
       net::Socket guest;
       net::Socket::wait({{&listener_, false}}, bridge::kPollSeconds);
       if (listener_.accept(guest) != net::IoStatus::Ok) continue;
+      ++connections_;
       bridge::Bytes bytes;
       behave_(guest, bytes);
       const std::lock_guard<std::mutex> lock(mutex_);
@@ -712,6 +727,7 @@ class FakeListener {
   Behaviour behave_;
   std::thread thread_;
   std::atomic<bool> stop_{false};
+  int connections_ = 0;  // (the serving thread's, until it ended)
   std::mutex mutex_;
   bridge::Bytes received_;
 };
@@ -800,9 +816,10 @@ TEST_CASE("discovery forgets refused connection files and backs off from unprove
   CHECK(text(first).rfind("(no editor is running: answered from the saved files)", 0) == 0);
   CHECK_FALSE(fs::exists(refused.parent_path()));
   CHECK(fs::exists(unproven));
-  const auto started = std::chrono::steady_clock::now();
+  // Backed off from: the next call does not try the silent listener again (and so never waits
+  // for its handshake).
   CHECK(ok(mcp::invoke(options, "scene_list", {{"limit", 1}})));
-  CHECK(std::chrono::steady_clock::now() - started < bridge::kHandshakeTimeout);
+  CHECK(silent.stop_and_count() == 1);
 }
 
 TEST_CASE("open_scene asks for discard over unsaved edits, and both scene actions take a scene") {

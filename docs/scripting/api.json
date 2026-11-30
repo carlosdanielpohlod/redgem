@@ -2371,7 +2371,7 @@
         }
       ],
       "guide": "../levels.md#changing-the-look-while-the-game-runs",
-      "notes": "The settings are the environment object's properties (see Levels): `sky_image`, `sky_intensity`, `ambient`, `fog_color`, `fog_density`, `fog_height`, `fog_falloff`, `fog_sun_scatter`, `haze`, `exposure`, `bloom`, `auto_exposure` and the rest. A new `sky_image` loads that picture, which takes a moment; a number or a color costs nothing. An unknown setting, or a value of the wrong kind, raises an ArgumentError (a String where a number goes: a TypeError). A scene without an environment object reads nil and refuses changes with a RuntimeError. Each machine keeps its own look: over the network, change it on every machine. A scene loaded anew starts from its own file."
+      "notes": "The settings are the environment object's properties (see Levels): `sky_image`, `sky_intensity`, `ambient`, `fog_color`, `fog_density`, `fog_height`, `fog_falloff`, `fog_sun_scatter`, `haze`, `atmosphere`, `atmosphere_haze`, `aerial_perspective`, `clouds`, `cloud_height`, `exposure`, `bloom`, `auto_exposure` and the rest. A new `sky_image` loads that picture, which takes a moment; a number or a color costs nothing. An unknown setting, or a value of the wrong kind, raises an ArgumentError (a String where a number goes: a TypeError). A scene without an environment object reads nil and refuses changes with a RuntimeError. Each machine keeps its own look: over the network, change it on every machine. A scene loaded anew starts from its own file."
     },
     {
       "name": "Material",
@@ -6725,10 +6725,11 @@
             {"name": "template", "type": "String"},
             {"name": "owner", "type": "Integer", "keyword": true, "optional": true, "default": "Network.id"},
             {"name": "position", "type": "Vector3 | nil", "keyword": true, "optional": true, "default": "nil"},
-            {"name": "rotation", "type": "Vector3 | nil", "keyword": true, "optional": true, "default": "nil"}
+            {"name": "rotation", "type": "Vector3 | nil", "keyword": true, "optional": true, "default": "nil"},
+            {"name": "authority", "type": "Symbol", "keyword": true, "optional": true, "default": ":owner"}
           ],
           "returns": {"type": "GameObject | nil"},
-          "about": "spawns a copy on every machine"
+          "about": "spawns a copy on every machine (authority: :host: the host moves it from its owner's input commands, and has its physics)"
         },
         {
           "name": "allow_spawn",
@@ -6831,6 +6832,41 @@
           "params": [],
           "returns": {"type": "Float"},
           "about": "seconds between two of its poses (1 / send_hz)"
+        },
+        {
+          "name": "authority",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "Symbol"},
+          "about": "who moves it: :owner (the default), or :host, from its owner's input commands (its authority setting)"
+        },
+        {
+          "name": "host_driven?",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "bool"},
+          "about": "whether the host moves it for its owner (authority: :host)"
+        },
+        {
+          "name": "moves?",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "bool"},
+          "about": "whether this machine moves it: its owner, or the host for one it drives (out of a game, always); the others follow its poses"
+        },
+        {
+          "name": "mover",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "Integer"},
+          "about": "the machine whose poses of it are believed: the host for one it drives, else its owner"
+        },
+        {
+          "name": "acked_input",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "Integer"},
+          "about": "on one the host drives: the number of its owner's last input command the host applied, as of the newest pose here (on the host, as of now); 0 before any"
         }
       ],
       "internal": [

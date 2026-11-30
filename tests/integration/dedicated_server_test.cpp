@@ -1,7 +1,6 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <csignal>
 #include <filesystem>
@@ -33,36 +32,31 @@ using redgem::test::fixture;
 
 namespace {
 
-constexpr int kMaxRounds = 3000;  // of one frame on every machine (see Online::round)
+constexpr int kMaxRounds = 3000;                      // of one frame on every machine (see Online::round)
+constexpr int kMostRoundsOnClock = 100 * kMaxRounds;  // (see Online::until_on)
 constexpr server::RoomLimits kOneRoomOfTwo{2, 1};
 constexpr server::RoomLimits kTwoRoomsOfTwo{2, 2};
 constexpr server::RoomLimits kRoomy{4, 2};
 constexpr server::RoomLimits kTwoRoomsOfOne{1, 2};
 constexpr int kTwoThreads = 2;
-constexpr int kFramesToSayHello = 30;          // of a joining player's, for its hello to be on its way
-constexpr int kVisitsPerRoom = 300;            // changes each room makes to one saved value
-constexpr double kSlowLoadSeconds = 1.5;       // what a slow room's level takes to load (see kSlowScene)
-constexpr int kSlowLevelBudgetMs = 10 * 1000;  // what its scripts may take, far more than that
-// The longest a room may go without a frame while another loads: far less than the load.
-constexpr double kLongestPause = kSlowLoadSeconds / 2;
-constexpr double kLongestJoinSeconds = 10.0;
-// The sandbox game's first level, which a server's room takes kSlowLoadSeconds to load once the
-// server's save says "slow"; and what measures the longest pause between two frames of a room.
+constexpr int kFramesToSayHello = 30;  // of a joining player's, for its hello to be on its way
+constexpr int kVisitsPerRoom = 300;    // changes each room makes to one saved value
+// What a slow room's level may take to load at most (see kSlowScene): a bound, never a measure.
+constexpr int kSlowLevelBudgetMs = 60 * 1000;
+constexpr int kFramesWhileLoading = 30;  // of another room, played while a slow level loads
+// The sandbox game's first level, which a server's room loads until the server's save says "go",
+// once it says "slow"; and what counts the frames of a room.
 constexpr const char* kSlowScene = R"(
-class PauseWatch < Behaviour
-  def update(_dt)
-    now = Time.now
-    $longest_pause = [$longest_pause, now - @last].max if @last
-    @last = now
-  end
+class FrameCount < Behaviour
+  def update(_dt) = $frames = ($frames || 0) + 1
 end
 
 class MainScene < SceneScript
   def setup
     return unless Network.server? && Save["slow"]
 
-    started = Time.now
-    nil while Time.now - started < 1.5
+    Save["loading"] = true
+    nil until Save["go"]
   end
 end
 )";
@@ -220,14 +214,14 @@ struct Online {
     return false;
   }
 
-  // Like until, with the players on the real clock as the rooms are (a frame of theirs a frame of
-  // real time, not as fast as they go), for `seconds` at most.
-  bool until_for(double seconds, const std::function<bool()>& done) {
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds);
-    while (std::chrono::steady_clock::now() < deadline) {
+  // Like until, for as long as `seconds` pass on the rooms' clock (`clock`, a test's) at most: a
+  // bound kept in the rooms' own time, however fast the rounds go.
+  // (kMostRoundsOnClock rounds at most besides, should the rooms stop keeping to it.)
+  bool until_on(const test::FakeClock& clock, double seconds, const std::function<bool()>& done) {
+    const double end = clock.now() + seconds;
+    for (int i = 0; i < kMostRoundsOnClock && clock.now() < end; ++i) {
       round();
       if (done()) return true;
-      std::this_thread::sleep_for(std::chrono::duration<double>(config::kDefaultFixedDeltaSeconds));
     }
     return false;
   }
@@ -589,24 +583,50 @@ TEST_CASE("a stopped server ends every match and tells its players") {
   CHECK(ruby(first, "$log.inspect") == "[:disconnected]");
 }
 
+// Lets a slow level end loading (see kSlowScene), through the room `room`; at the latest as it goes.
+class SlowLevelGo {
+ public:
+  SlowLevelGo(server::GameServer& server, std::string room) : server_(server), room_(std::move(room)) {}
+  ~SlowLevelGo() { let_go(); }
+  SlowLevelGo(const SlowLevelGo&) = delete;
+  SlowLevelGo& operator=(const SlowLevelGo&) = delete;
+
+  void let_go() {
+    if (gone_) return;
+    gone_ = true;
+    server_.visit(room_, [](Engine& game) { game.scripts().eval("Save['go'] = true", "test.rb"); });
+  }
+
+ private:
+  server::GameServer& server_;
+  std::string room_;
+  bool gone_ = false;
+};
+
 TEST_CASE("a room loading a slow level holds up no other room: each runs on a thread of its own") {
   const SlowGame slow;
   Online online_game(kTwoRoomsOfOne, slow.game, kTwoThreads);
   Engine& first = online_game.join();
-  online_game.served(first, "Save['slow'] = true; $longest_pause = 0.0; Scene.objects.first.add_component(PauseWatch)");
-  online_game.served(first, "$longest_pause = 0.0");
-  const auto started = std::chrono::steady_clock::now();
-  // Into a room of its own, whose level loads slowly: on the real clock, the player waits for it
-  // as long as a player would.
+  const std::string room = first.network().room();
+  online_game.served(first, "Save['slow'] = true; Scene.objects.first.add_component(FrameCount)");
+  // Into a room of its own, whose level loads until the test lets it (and lets it as it ends, a
+  // check failed or not, so that the server's stop never waits on it).
+  SlowLevelGo go(online_game.server, room);
   Engine& second = online_game.knock();
-  REQUIRE(online_game.until_for(kLongestJoinSeconds, [&second] { return online(second); }));
-  const double waited = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
-  const double longest_pause = std::stod(online_game.served(first, "$longest_pause"));
-  CHECK(second.network().room() != first.network().room());
+  REQUIRE(online_game.until([&] { return online_game.served(first, "Save['loading'].inspect") == "true"; }));
+  // The first room plays on meanwhile: each visit comes at a later turn of its own, a frame
+  // later at least. (No player plays a frame meanwhile: nothing here waits for anyone's time.)
+  const auto frames = [&] { return std::stoi(in_room(online_game.server, room, "$frames || 0")); };
+  const int before = frames();
+  int after = before;
+  for (int visit = 0; visit < kFramesWhileLoading; ++visit) after = frames();
+  CHECK(after >= before + kFramesWhileLoading);
+  CHECK_FALSE(online(second));
   CHECK(online_game.server.thread_count() == kTwoThreads);
-  CHECK(waited >= kSlowLoadSeconds);  // it did load slowly ...
-  // ... and the first room played on meanwhile.
-  CHECK(longest_pause < kLongestPause);
+  // Let go, the slow level ends loading, and its player is let in.
+  go.let_go();
+  REQUIRE(online_game.until([&second] { return online(second); }));
+  CHECK(second.network().room() != room);
 }
 
 TEST_CASE("rooms changing one saved value at the same time lose none of each other's changes") {
@@ -655,7 +675,9 @@ TEST_CASE("Ctrl+C and SIGTERM ask a server to stop instead of ending it") {
 }
 
 TEST_CASE("the platformer on a dedicated server plays no hero, keeps the coins, and ends the match after a win") {
-  Online online_game(kRoomy, REDGEM_PLATFORMER_DIR);
+  // (Its room keeps to a test's clock, a tick a turn: the match's end is waited for in its time.)
+  test::FakeClock clock(0.0, test::RealSleep::Yes);
+  Online online_game(kRoomy, REDGEM_PLATFORMER_DIR, kOneThread, &clock);
   Engine& player = online_game.join();
   CHECK(ruby(player, "CoOp.instance.ghosts.size") == "0");  // none for the server
   // (The room hears of the player at its next frame, on its own thread.)
@@ -667,7 +689,7 @@ TEST_CASE("the platformer on a dedicated server plays no hero, keeps the coins, 
   ruby(player, "Network.emit(CoOp::WON)");
   REQUIRE(online_game.until([&] { return online_game.served(player, "GameManager.instance.won?") == "true"; }));
   CHECK(online_game.served(player, "[GameMenu.instance.open?, Time.scale].inspect") == "[false, 1.0]");
-  CHECK(online_game.until_for(kPastMatchOverSeconds, [&] { return offline(player); }));
+  CHECK(online_game.until_on(clock, kPastMatchOverSeconds, [&] { return offline(player); }));
   REQUIRE(online_game.until([&] { return online_game.server.room_count() == 0; }));
 }
 

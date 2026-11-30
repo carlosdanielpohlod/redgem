@@ -1,7 +1,7 @@
 class NetworkTest < RedGemTest::Case
   HALF = 0.5
   POSITION = [1.0, 2.0, 3.0].freeze
-  RECORD = ["Ball#2.1", "Ball", 2, POSITION, nil].freeze
+  RECORD = ["Ball#2.1", "Ball", 2, POSITION, nil, "owner"].freeze
 
   FAR = Network::Said::MAX_DISTANCE
   MOST_DIGITS = "9" * Network::Said::MAX_COUNT_DIGITS
@@ -76,13 +76,19 @@ class NetworkTest < RedGemTest::Case
 
   def test_a_spawn_record_must_be_well_formed
     assert Said.record?(RECORD)
-    assert Said.record?(["Ball#2.1", "Ball", 2, POSITION, POSITION])
+    assert Said.record?(["Ball#2.1", "Ball", 2, POSITION, POSITION, "owner"])
     refute Said.record?(nil)
     refute Said.record?(RECORD.first(4))
-    refute Said.record?([:key, "Ball", 2, nil, nil])
-    refute Said.record?(["Ball#2.1", "Ball", 0, nil, nil])
-    refute Said.record?(["Ball#2.1", "Ball", 2, [1.0], nil])
-    refute Said.record?(["Ball#2.1", "Ball", 2, nil, [FAR * 2, 0, 0]])
+    refute Said.record?([:key, "Ball", 2, nil, nil, "owner"])
+    refute Said.record?(["Ball#2.1", "Ball", 0, nil, nil, "owner"])
+    refute Said.record?(["Ball#2.1", "Ball", 2, [1.0], nil, "owner"])
+    refute Said.record?(["Ball#2.1", "Ball", 2, nil, [FAR * 2, 0, 0], "owner"])
+  end
+
+  def test_a_spawn_record_says_who_moves_the_object
+    assert Said.record?(["Ball#2.1", "Ball", 2, nil, nil, "host"])
+    refute Said.record?(["Ball#2.1", "Ball", 2, nil, nil, "server"])
+    refute Said.record?(["Ball#2.1", "Ball", 2, nil, nil, :host])
   end
 
   def test_a_spawned_objects_key_is_its_makers_count_of_that_template
