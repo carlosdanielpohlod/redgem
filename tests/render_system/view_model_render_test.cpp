@@ -1,7 +1,7 @@
 // System test: the view model (a first-person weapon) in a real window. Pressed against a wall,
 // the weapon is drawn over it instead of going into it; its field of view is its own, apart from
-// the world's; a muzzle under it is drawn with it; it is lit in a dark room; and it casts no
-// shadow on the world.
+// the world's; a muzzle under it is drawn with it; it is lit in a dark room; it lies in the
+// shadows the world casts on it; and it casts no shadow on the world.
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -66,6 +66,12 @@ constexpr float kPlateSize = 2.0f;
 constexpr int kInShadow = 250;  // the sum of a pixel's channels in the sun's shadow is below this
 constexpr std::size_t kSomeShadow = 100;
 constexpr float kMiddle = 0.5f;
+
+// The shade test: the weapon under a wide roof, the sun above it.
+constexpr Vec3 kRoofAt{0.0f, 3.0f, 0.0f};
+constexpr Vec3 kRoofSize{80.0f, 0.2f, 80.0f};
+constexpr int kVisible = 30;              // the sum of a pixel's channels on the barrel, at least
+constexpr float kSunlitOverShade = 1.5f;  // the barrel in the sun is this many times as bright as in shade
 
 int luma(::Color c) { return c.r + c.g + c.b; }
 bool over(int a, int b, int c) { return a > b + kStrongly && a > c + kStrongly; }
@@ -182,6 +188,31 @@ SceneDesc plate_in_the_sun(bool view_model) {
   return scene;
 }
 
+// The plain weapon out in the sun with no sky light, under a roof or not.
+SceneDesc weapon_in_the_sun(bool roofed) {
+  SceneDesc scene = stage_scene(true);
+  scene.nodes[2].mesh = kPlainMaterial;  // the barrel
+  if (roofed) add(scene, node("Roof", kPlainMaterial, kRoofAt, kRoofSize));
+  add(scene, environment(0.0));
+  return scene;
+}
+
+// How bright the barrel is: the mean of its gray pixels' channels, in the picture's lower right
+// (where it is held, below the roof and the horizon).
+float barrel_brightness(const Picture& picture) {
+  long total = 0;
+  long pixels = 0;
+  for (int y = picture.height / 2; y < picture.height; ++y) {
+    for (int x = picture.width / 2; x < picture.width; ++x) {
+      const ::Color c = picture.pixels[static_cast<std::size_t>(y * picture.width + x)];
+      if (!gray(c) || luma(c) < kVisible) continue;
+      total += luma(c);
+      ++pixels;
+    }
+  }
+  return pixels > 0 ? static_cast<float>(total) / static_cast<float>(pixels) : 0.0f;
+}
+
 Picture draw(RenderStage& stage, const SceneDesc& desc, const std::string& name) {
   stage.upload(desc);
   return stage.draw(Scene::from_desc(desc), name);
@@ -239,6 +270,14 @@ TEST_CASE("the view model has a light of its own: it is seen in a room with no l
   REQUIRE(world.find(yellow).count > kSeen);  // the muzzle glows: the barrel is there
   CHECK(world.find(lit_barrel).count <= kNone);
   CHECK(held.find(lit_barrel).count > kSeen);
+}
+
+TEST_CASE("the view model lies in the shadows the world casts on it") {
+  RenderStage stage;
+  const float sunlit = barrel_brightness(draw(stage, weapon_in_the_sun(false), "view_model_in_sun"));
+  const float shaded = barrel_brightness(draw(stage, weapon_in_the_sun(true), "view_model_in_shade"));
+  REQUIRE(shaded > 0.0f);  // the fill light still shows it
+  CHECK(sunlit > shaded * kSunlitOverShade);
 }
 
 TEST_CASE("the view model casts no shadow on the world") {

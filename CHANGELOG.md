@@ -34,6 +34,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   checked first and as one undo step in a live editor. A material's blending (`alpha_mode`,
   `alpha_cutoff`) and sides (`double_sided`) are now saved from what the editor holds.
 
+### Changed
+
+- **The view model lies in the world's shade.** A first-person weapon and arms take the sun's
+  shadows where they are: under a tree or a roof they are shaded as the world around them, not lit
+  as if pasted on. The fill light from the eye still keeps them readable in the dark.
+
 ## [0.8.0] - 2026-11-29
 
 ### Migrating

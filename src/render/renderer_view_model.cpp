@@ -2,7 +2,8 @@
 // under them). It is drawn after the world, its depths squeezed in front of all of the world's, so
 // it never goes into a wall the player presses against (and the world's depth stays, for ambient
 // occlusion, underwater fog and overlays). It has a field of view of its own (Camera.view_model_fov), is lit
-// by the sun without the world's shadows and by a fill light from the eye (readable indoors), and
+// by the sun, in the world's shadows (its parts are where they are in the world, a step from the
+// eye: under a tree's shade it is in that shade), and by a fill light from the eye (readable indoors), and
 // casts no shadow on the world (the world's passes leave it out: see `seen`). No frustum culls
 // it: it is always in front of the camera.
 
@@ -23,7 +24,6 @@ using render_math::to_vec3;
 // The fill light: a white point light at the eye, reaching a little past arm's length.
 constexpr float kFillIntensity = 0.08f;
 constexpr float kFillRange = 3.0f;
-constexpr float kNoShadow = 0.0f;
 constexpr int kNoLocalShadows = 0;
 // The share of the depth buffer, at its near end, the view model's depths are squeezed into. The
 // world's are behind it but for what is closer to the eye than a thousandth of the near distance
@@ -75,9 +75,9 @@ Matrix Renderer::Impl::view_model_projection() const {
                                hdr.texture.height);
 }
 
-// The sun as the world has it, but no shadow (the world's would darken it indoors), and the fill.
+// The sun as the world has it, its shadows too (the frame's shadow map), and the fill; no point or
+// spot light's shadows, as the fill is the only one of those that lights it.
 void Renderer::Impl::light_view_model(Vec3 viewer) {
-  send(shader, lit_uniforms.shadows.strength, kNoShadow);
   send(shader, lit_uniforms.local_shadow_count, kNoLocalShadows);
   const render_math::PointLightUniforms fill = render_math::pack_point_lights({fill_light(viewer)});
   send_lights(frame_sun.direction, frame_sun.color, frame_sun.ambient, fill);

@@ -268,8 +268,9 @@ does not stretch the weapon:
 Camera.view_model_fov = 55   # degrees; 50 unless set
 ```
 
-It is lit by the sun without the world's shadows, and by a fill light from the eye, so it reads
-indoors too. It casts no shadow on the world, and the world casts none on it.
+It is lit by the sun, in the world's shadows: under a tree or a roof the weapon and the arms are in
+its shade, as the player is. A fill light from the eye keeps it readable in the dark. It casts no
+shadow on the world, nor on itself.
 
 A muzzle flash goes on a socket: an empty under the weapon, at the end of the barrel. A flash
 that is part of the weapon (a mesh under it) is drawn with it. Particles, lights and tracers are
