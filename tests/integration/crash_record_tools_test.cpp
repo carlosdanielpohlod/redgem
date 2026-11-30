@@ -33,11 +33,6 @@ namespace {
 
 constexpr const char* kOlder = "crash-20261024-130509.log";
 constexpr const char* kNewer = "crash-20261025-090000.log";
-constexpr std::chrono::milliseconds kHungLimit{300};  // on a test's clock: it passes when the test says
-// How often, and how many times at most, a test looks for what another process does: a bound,
-// never a measure.
-constexpr std::chrono::milliseconds kLookPause{10};
-constexpr int kMostLooks = 3000;
 constexpr const char* kReportText = "Game: Arena\nBuild: 0123abcd arena\nCause: SIGSEGV\n";
 
 // A game in a folder of its own, its players' folder elsewhere, with two crash reports.
@@ -67,6 +62,13 @@ struct Game {
 };
 
 #if !defined(_WIN32)
+// (Only the tests of a process that hangs, which need POSIX signals, use these.)
+constexpr std::chrono::milliseconds kHungLimit{300};  // on a test's clock: it passes when the test says
+// How often, and how many times at most, a test looks for what another process does: a bound,
+// never a measure.
+constexpr std::chrono::milliseconds kLookPause{10};
+constexpr int kMostLooks = 3000;
+
 // Whether a process ended, given the system a moment to take it off its list.
 bool gone(pid_t process) {
   for (int look = 0; look < kMostLooks; ++look) {
