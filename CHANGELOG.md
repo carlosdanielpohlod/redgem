@@ -17,6 +17,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **A character's moves gone over again** (experimental). `CharacterController#state` gives
+  `{position:, velocity:, grounded:}`, and `state=` puts the character back there.
+  `simulate(seconds)` steps that one character alone, with nothing it meets pushed and no contact
+  told. This is what prediction replays a player's moves with.
 - **A sky made of air.** The environment's new `atmosphere` (on by default) draws the sky from how
   sunlight scatters in the air: blue overhead, pale and hazy at the horizon, orange at sunset,
   with the sun's disc. The sun's light is reddened as it crosses the air, surfaces are lit by that

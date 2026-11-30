@@ -2522,6 +2522,33 @@
           "about": "its velocity"
         },
         {
+          "name": "state",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "Hash[Symbol, untyped]"},
+          "about": "what it is doing, to put back later: {position:, velocity:, grounded:}"
+        },
+        {
+          "name": "state=",
+          "stability": "experimental",
+          "params": [
+            {"name": "state", "type": "Hash[Symbol, untyped]"}
+          ],
+          "returns": {"type": "Hash[Symbol, untyped]"},
+          "about": "puts it back as a state says (its position: and velocity:); what it stands on is found again from there, and its object is there at once"
+        },
+        {
+          "name": "simulate",
+          "stability": "experimental",
+          "params": [
+            {"name": "seconds", "type": "Numeric"},
+            {"name": "move", "type": "Vector3", "keyword": true, "optional": true, "default": "Vector3.new(0, 0, 0)"},
+            {"name": "jump", "type": "Numeric | nil", "keyword": true, "optional": true, "default": "nil"}
+          ],
+          "returns": {"type": "bool"},
+          "about": "steps it alone by seconds (more than 0), moving at move (horizontal) and jumping at jump speed when given, with gravity and sliding as a physics step, everything else where it is, nothing it meets pushed and no contact told: to go over a move again (prediction). What it was told for the next physics step stays for it. Once a fixed step, Time.fixed_delta"
+        },
+        {
           "name": "layer",
           "stability": "experimental",
           "params": [],

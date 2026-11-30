@@ -66,6 +66,15 @@ bool OverlappedPhysicsWorld::character_grounded(ObjectId object) const { return 
 bool OverlappedPhysicsWorld::resize_character(ObjectId object, float height, float radius) {
   return settled().resize_character(object, height, radius);
 }
+std::optional<CharacterState> OverlappedPhysicsWorld::character_state(ObjectId object) const {
+  return settled().character_state(object);
+}
+bool OverlappedPhysicsWorld::set_character_state(ObjectId object, Vec3 position, Vec3 velocity) {
+  return settled().set_character_state(object, position, velocity);
+}
+bool OverlappedPhysicsWorld::simulate_character(ObjectId object, float dt, const CharacterStep& step) {
+  return settled().simulate_character(object, dt, step);
+}
 void OverlappedPhysicsWorld::set_vehicle_input(ObjectId object, const VehicleInput& input) {
   settled().set_vehicle_input(object, input);
 }
