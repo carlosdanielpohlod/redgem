@@ -85,8 +85,10 @@ void assign_slot(const Shader& program, const char* sampler, int slot) {
 // The air is there when asked for, the card has the texture units its tables are bound to, and a
 // sun lights it: without one, the sky's colors (Environment::sky_top and the rest) light the scene
 // and nothing fades far things toward black.
+bool card_holds_air() { return has_texture_units(kHighestAirSlot + 1); }
+
 bool air_lit(const Environment& env, const SceneLights& lights) {
-  return env.atmosphere && has_texture_units(kHighestAirSlot + 1) && render_math::luminance(lights.sun_color) > 0.0f;
+  return env.atmosphere && card_holds_air() && render_math::luminance(lights.sun_color) > 0.0f;
 }
 
 }  // namespace
@@ -107,6 +109,7 @@ void Renderer::Impl::compile_air_shaders() {
   sky_view_shader = compile_shader(nullptr, shaders::atmosphere_pass(shaders::kSkyViewMain).c_str(), "air sky view");
   aerial_shader = compile_shader(nullptr, shaders::atmosphere_pass(shaders::kAerialMain).c_str(), "air aerial");
   sky_picture_shader = compile_shader(nullptr, shaders::sky_picture_fragment().c_str(), "air sky picture");
+  if (!card_holds_air()) return;  // its slots are past the card's units: the air stays off
   for (const Shader* program :
        {&transmittance_shader, &multiple_shader, &sky_view_shader, &aerial_shader, &sky_picture_shader, &sky_shader})
     assign_air_slots(*program);
@@ -270,8 +273,9 @@ void Renderer::Impl::make_air_light_now() {
 void Renderer::Impl::take_air_picture() {
   if (!readback_done(air.readback)) return;
   const std::vector<float> texels = finish_float_readback(air.readback);
+  if (texels.empty()) return;  // the card would not give it: the light kept, tried again next frame
   FloatImage picture = picture_of(texels, render_math::kAirPictureWidth, render_math::kAirPictureHeight);
-  air.gradient = render_math::sky_gradient_of(picture);
+  air.next_gradient = render_math::sky_gradient_of(picture);  // given with its light
   air.next = std::async(std::launch::async, [sky = std::move(picture)] { return render_math::sky_light_of(sky); });
 }
 
@@ -290,6 +294,7 @@ void Renderer::Impl::collect_air_light() {
   if (!air.next.valid() || air.next.wait_for(kNoWait) != std::future_status::ready) return;
   upload_air_light(air.next.get());
   air.made = air.next_key;
+  air.gradient = air.next_gradient;
 }
 
 void Renderer::Impl::upload_air_light(const render_math::SkyLight& light) {

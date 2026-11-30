@@ -235,6 +235,7 @@ struct AirState {
   std::future<render_math::SkyLight> next;
   render_math::SkyLightKey next_key;
   render_math::SkyGradient gradient;
+  render_math::SkyGradient next_gradient;  // of the light being worked out
 };
 
 inline constexpr std::size_t kHistories = 2;  // the mixed frames: this one's, and the last one's

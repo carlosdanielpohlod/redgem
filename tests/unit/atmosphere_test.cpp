@@ -42,6 +42,9 @@ TEST_CASE("the air takes more from a low sun than a high one, and all of a sun u
   CHECK(low.x < high.x);
   CHECK(low.z / low.x < high.z / high.x);  // a low sun is redder
   CHECK(length(transmittance_from_above(air, 0.0f, kBelow)) == doctest::Approx(0.0f));
+  // Just set, seen from a little over the ground: the planet hides it, none comes through it.
+  constexpr float kJustSet = -0.01f;  // the cosine of a sun about half a degree under the horizon
+  CHECK(length(transmittance_from_above(air, height_in_air(2.0f), kJustSet)) == doctest::Approx(0.0f));
 }
 
 TEST_CASE("haze thickens the air, and none leaves only the molecules and the ozone") {

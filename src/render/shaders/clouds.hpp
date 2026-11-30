@@ -55,11 +55,11 @@ float cloudDensity(vec2 ground, float spread) {
 
 // The share of the sun's light the clouds let through to `point`, the sun toward `toSun`.
 float cloudShadow(vec3 point, vec3 toSun) {
-  if (cloudCover <= 0.0 || toSun.y <= LOW_SUN) return 1.0;
-  float up = cloudHeight + CLOUD_THICKNESS * AIR_HALF - point.y;
+  if (cloudCover <= 0.0 || toSun.y <= 0.0) return 1.0;
+  float up = cloudHeight + CLOUD_THICKNESS * AIR_HALF - point.y;  // (toSun.y > 0: a ray to the layer)
   if (up <= 0.0) return 1.0;
   float density = cloudDensity(point.xz + toSun.xz * (up / toSun.y), CLOUD_SHADOW_SPREAD);
-  return exp(-density * CLOUD_SHADOW_DEPTH);
+  return mix(1.0, exp(-density * CLOUD_SHADOW_DEPTH), smoothstep(0.0, LOW_SUN, toSun.y));  // gone at sunset
 }
 
 float henyeyGreenstein(float cosAngle, float g) {
@@ -83,8 +83,8 @@ float sunwardThrough(vec2 ground, vec3 toSun, float density) {
   return light / OCTAVE_TOTAL;
 }
 
-// The clouds seen along `direction` from `eye` (meters), over `sky` (the sky's radiance behind
-// them): their radiance (rgb) and how much of the sky they hide (a).
+// The clouds seen along `direction` from `eye` (meters): their radiance (rgb) and how much of the
+// sky behind them they hide (a).
 vec4 cloudsSeen(vec3 direction, vec3 eye, vec3 toSun) {
   float pixelAngle = length(fwidth(direction));  // before any branch: radians a pixel spans
   if (cloudCover <= 0.0 || direction.y <= 0.0) return vec4(0.0);

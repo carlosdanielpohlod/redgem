@@ -263,10 +263,10 @@ std::vector<float> finish_float_readback(FloatReadback& readback) {
   std::vector<float> texels(float_count(readback.width, readback.height));
   const auto bytes = static_cast<GLsizeiptr>(texels.size() * sizeof(float));
   glBindBuffer(GL_PIXEL_PACK_BUFFER, readback.buffer);
-  if (const void* mapped = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, bytes, GL_MAP_READ_BIT)) {
-    std::copy_n(static_cast<const float*>(mapped), texels.size(), texels.begin());
-    glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
-  }
+  const void* mapped = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, bytes, GL_MAP_READ_BIT);
+  if (mapped != nullptr) std::copy_n(static_cast<const float*>(mapped), texels.size(), texels.begin());
+  if (mapped != nullptr) glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+  if (mapped == nullptr) texels.clear();
   glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
   release(readback);
   return texels;

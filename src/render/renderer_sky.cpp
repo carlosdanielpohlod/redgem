@@ -25,10 +25,12 @@ constexpr int kOneLevel = 1;
 // Pixels across the narrowest sky picture a quality loads: its light still has the cube's detail.
 constexpr std::uint32_t kNarrowestSky = 512;
 
-// Pixels across a sky picture is loaded at most at, under a quality's share of the widest.
+// Pixels across a sky picture is loaded at most at, under a quality's share of the widest and the
+// widest texture the card takes.
 std::uint32_t sky_widest(float detail) {
+  static const auto card_widest = static_cast<std::uint32_t>(largest_target_side());
   const auto widest = static_cast<float>(render_math::kSkyPictureWidest) * std::clamp(detail, 0.0f, 1.0f);
-  return std::max(kNarrowestSky, static_cast<std::uint32_t>(widest));
+  return std::min(card_widest, std::max(kNarrowestSky, static_cast<std::uint32_t>(widest)));
 }
 
 // Whether the picture loaded is the one asked for, as wide as asked.

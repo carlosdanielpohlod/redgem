@@ -68,7 +68,8 @@ struct FloatReadback {
 };
 FloatReadback start_float_readback(unsigned int framebuffer, int width, int height);
 bool readback_done(const FloatReadback& readback);
-// The texels, as read_float_pixels gives them; the readback is released.
+// The texels, as read_float_pixels gives them (none when the card would not give them); the
+// readback is released.
 std::vector<float> finish_float_readback(FloatReadback& readback);
 void release(FloatReadback& readback);
 

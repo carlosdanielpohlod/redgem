@@ -52,6 +52,9 @@ the same pull request.
   fall. The air's light is not shadowed by hills or trees: haze in the shade glows as in the open.
   A graphics card with fewer than 25 texture units (some phones) gets no air: the sky's colors
   are drawn instead.
+  The sky's light takes the clouds over the scene's middle as they were when it was last worked
+  out (when the sun, the air or the eye's height changed), not those drifting over the camera.
+  An 8K sky picture takes about 650 MB of memory while it loads, and 256 MB on the card.
 - Low fog (`fog_falloff`), its sunlight (`fog_sun_scatter`) and `haze` lie over surfaces only.
   The sky behind them gets none, so a scene with thick low fog matches its `fog_color` to the
   horizon. What water reflects is fogged as before, as thick at any height. The fog's light is

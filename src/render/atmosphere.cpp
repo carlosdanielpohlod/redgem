@@ -17,7 +17,7 @@ constexpr float kEyeMoved = 0.1f;  // km up or down: the sky seen from there has
 // Rec. 709's weights of red, green and blue in the brightness the eye sees.
 constexpr Vec3 kLuminanceWeights{0.2126f, 0.7152f, 0.0722f};
 constexpr Vec3 kWhite{1.0f, 1.0f, 1.0f};
-// The rows of a sky picture averaged for its colors: the top tenth (straight up) and the tenth
+// The rows of a sky picture averaged for its colors: the top tenth (straight up) and the twentieth
 // just over the horizon (its middle row is the horizon).
 constexpr float kZenithRows = 0.1f;
 constexpr float kHorizonRows = 0.05f;
@@ -31,7 +31,7 @@ float ozone_share(const Atmosphere& air, float height) {
 // Whether a ray from `radius` (km from the planet's middle) going `cos_zenith` up meets the ground.
 bool meets_ground(const Atmosphere& air, float radius, float cos_zenith) {
   const float grazing = air.bottom_radius / radius;
-  return cos_zenith < 0.0f && cos_zenith * cos_zenith < 1.0f - grazing * grazing;
+  return cos_zenith < 0.0f && cos_zenith * cos_zenith > 1.0f - grazing * grazing;
 }
 
 // How far (km) a ray from `radius` going `cos_zenith` up has to go to leave the air.
