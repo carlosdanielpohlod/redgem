@@ -286,6 +286,21 @@ TEST_CASE("what set cannot do is refused, with what it can, and nothing is saved
   CHECK(fs::last_write_time(game.scene()) == before);
 }
 
+TEST_CASE("a property the engine reads is refused a value it cannot read, and the game's own take anything") {
+  GameCopy game("prop_words");
+  const auto before = fs::last_write_time(game.scene());
+  CHECK(has(scene_tool({"set", game.dir(), "Crate1", "prop.body=dynamc"}).err,
+            "body is one of static, dynamic, kinematic, character, vehicle, not dynamc"));
+  CHECK(has(scene_tool({"set", game.dir(), "Crate1", "mass=-2"}).err, "mass takes a number from 0.001"));
+  CHECK(has(scene_tool({"set", game.dir(), "Crate1", "prop.tint=orange"}).err, "tint takes a color"));
+  CHECK(fs::last_write_time(game.scene()) == before);
+  CHECK(scene_tool({"set", game.dir(), "Crate1", "prop.mass=4", "prop.speed=fast"}).exit_code == kExitSuccess);
+  const SceneDesc saved = load(game.scene());
+  const NodeDesc crate = node_named(saved, "Crate1");
+  CHECK(get_number(crate.props, "mass") == doctest::Approx(4.0));
+  CHECK(get_string(crate.props, "speed") == "fast");
+}
+
 TEST_CASE("a placement no float holds, or past the tools' reach, is refused before anything is saved") {
   GameCopy game("out_of_reach");
   const auto before = fs::last_write_time(game.scene());

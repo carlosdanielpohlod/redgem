@@ -622,14 +622,14 @@ TEST_CASE("a machine only spawns for others what this game spawns, and only for 
   CHECK_FALSE(guest->scripts().eval("Network.emit('$spawn', [])", "bad.rb").ok);
   // ... and a guest that sends them anyway gets nowhere: an object for someone else, a template
   // the game never spawns, a list only the host may send, something that is not a record at all.
-  ruby(*guest, "Network.__deliver(Network::SPAWN, ['Ball#2.1', 'Ball', 1, nil, nil], :all)");
-  ruby(*guest, "Network.__deliver(Network::SPAWN, ['Platform#2.2', 'Platform', 2, nil, nil], :all)");
-  ruby(*guest, "Network.__deliver(Network::SPAWNED, [['Ball#2.3', 'Ball', 2, nil, nil]], :all)");
+  ruby(*guest, "Network.__deliver(Network::SPAWN, ['Ball#2.1', 'Ball', 1, nil, nil, 'owner'], :all)");
+  ruby(*guest, "Network.__deliver(Network::SPAWN, ['Platform#2.2', 'Platform', 2, nil, nil, 'owner'], :all)");
+  ruby(*guest, "Network.__deliver(Network::SPAWNED, [['Ball#2.3', 'Ball', 2, nil, nil, 'owner']], :all)");
   ruby(*guest, "Network.__deliver(Network::SPAWN, 'nonsense', :all)");
-  ruby(*guest, "Network.__deliver(Network::SPAWN, ['Ball#2.4', 'Ball', 2, 'here', nil], :all)");
+  ruby(*guest, "Network.__deliver(Network::SPAWN, ['Ball#2.4', 'Ball', 2, 'here', nil, 'owner'], :all)");
   ruby(*guest, "Network.__deliver(Network::SYNC, 'nonsense', :all)");
   // ... or a template the game does spawn, in a level that has none.
-  ruby(*guest, "Network.__deliver(Network::SPAWN, ['Crate#2.6', 'Crate', 2, nil, nil], :all)");
+  ruby(*guest, "Network.__deliver(Network::SPAWN, ['Crate#2.6', 'Crate', 2, nil, nil, 'owner'], :all)");
   ruby(*guest, "Network.emit(:done)");
   ruby(*host, "$done = false; Network.on(:done) { $done = true }");
   REQUIRE(lan.until([&] { return ruby(*host, "$done") == "true"; }));
@@ -638,7 +638,7 @@ TEST_CASE("a machine only spawns for others what this game spawns, and only for 
   CHECK(ruby(*host, "Scene.find('Crate').nil?") == "true");
   CHECK(host->scripts().error_count() == 0);
   // What it may ask for: its own ball.
-  ruby(*guest, "Network.__deliver(Network::SPAWN, ['Ball#2.5', 'Ball', 2, [1, 0, 0], nil], :all)");
+  ruby(*guest, "Network.__deliver(Network::SPAWN, ['Ball#2.5', 'Ball', 2, [1, 0, 0], nil, 'owner'], :all)");
   REQUIRE(lan.until([&] { return balls_on_host() == "2"; }));
 }
 
@@ -668,9 +668,9 @@ TEST_CASE("a spawned object's key is its maker's to give: nobody takes the key s
   // under keys written as no machine writes them, and somewhere no object can be.
   for (const char* key :
        {"hero-1", "Ball#1.1", "Ball#1.2", "Ball#3.1", "Crate#2.1", "Ball#2.01", "Ball#2.-1", "Ball"}) {
-    ruby(*guest, std::string("Network.__deliver(Network::SPAWN, ['") + key + "', 'Ball', 2, nil, nil], :all)");
+    ruby(*guest, std::string("Network.__deliver(Network::SPAWN, ['") + key + "', 'Ball', 2, nil, nil, 'owner'], :all)");
   }
-  ruby(*guest, "Network.__deliver(Network::SPAWN, ['Ball#2.1', 'Ball', 2, [1.0e12, 0, 0], nil], :all)");
+  ruby(*guest, "Network.__deliver(Network::SPAWN, ['Ball#2.1', 'Ball', 2, [1.0e12, 0, 0], nil, 'owner'], :all)");
   heard_out(lan, *guest, *host);
   lan.round();
   CHECK(balls_on_host() == "1");
@@ -679,7 +679,7 @@ TEST_CASE("a spawned object's key is its maker's to give: nobody takes the key s
   lan.rounds(kSettleRounds);
   CHECK(x_of(*host, "$hero") == doctest::Approx(kFarAlong).epsilon(kNear));
   // Its own key works, once: saying it again makes no second object.
-  ruby(*guest, "2.times { Network.__deliver(Network::SPAWN, ['Ball#2.1', 'Ball', 2, nil, nil], :all) }");
+  ruby(*guest, "2.times { Network.__deliver(Network::SPAWN, ['Ball#2.1', 'Ball', 2, nil, nil, 'owner'], :all) }");
   heard_out(lan, *guest, *host);
   CHECK(balls_on_host() == "2");
   // And the host's next ball gets the key the guest was after.
@@ -711,7 +711,7 @@ TEST_CASE("a machine has only so many spawned objects, by its own count as by ev
   CHECK(balls_spawned_on(*guest) == most);
   CHECK(balls_spawned_on(*host) == most);
   // A guest that does not count is counted by the others.
-  ruby(*guest, "Network.__deliver(Network::SPAWN, ['Ball#2.999', 'Ball', 2, nil, nil], :all)");
+  ruby(*guest, "Network.__deliver(Network::SPAWN, ['Ball#2.999', 'Ball', 2, nil, nil, 'owner'], :all)");
   heard_out(lan, *guest, *host);
   CHECK(balls_spawned_on(*host) == most);
   CHECK(host->scripts().error_count() + guest->scripts().error_count() == 0);
@@ -795,9 +795,9 @@ TEST_CASE("a host spawns only for machines in the game, and what it says in the 
   ruby(*guest, "$platform = Scene.find('Platform'); $platform.add_component(NetworkSync)");
   lan.round();
   // An object for a machine that is not there, and lists and places that are not what they should be.
-  ruby(*host, "Network.__deliver(Network::SPAWN, ['Ball#1.1', 'Ball', 9, nil, nil], :all)");
+  ruby(*host, "Network.__deliver(Network::SPAWN, ['Ball#1.1', 'Ball', 9, nil, nil, 'owner'], :all)");
   ruby(*host, "Network.__deliver(Network::SPAWNED, 'nonsense', :all)");
-  ruby(*host, "Network.__deliver(Network::SPAWNED, [7, nil, ['Ball#1.2', 'Ball', 9, nil, nil]], :all)");
+  ruby(*host, "Network.__deliver(Network::SPAWNED, [7, nil, ['Ball#1.2', 'Ball', 9, nil, nil, 'owner']], :all)");
   ruby(*host, "Network.__deliver(Network::DESPAWN, [7, nil, ['Ball']], :all)");
   for (const char* placement : {"['Platform', 'here', nil]", "['Platform', [1, 2], [0, 0, 0]]", "['Platform']", "[]",
                                 "[nil, nil, nil]", "['Platform', [1.0e12, 0, 0], [0, 0, 0]]"}) {
@@ -808,7 +808,7 @@ TEST_CASE("a host spawns only for machines in the game, and what it says in the 
   CHECK(guest->scripts().error_count() == 0);  // (each of these once raised inside the handler)
   CHECK(x_of(*guest, "$platform") == doctest::Approx(0.0f));
   // For a machine that is in the game it works, under the host's own key for it.
-  ruby(*host, "Network.__deliver(Network::SPAWN, ['Ball#1.3', 'Ball', 2, nil, nil], :all)");
+  ruby(*host, "Network.__deliver(Network::SPAWN, ['Ball#1.3', 'Ball', 2, nil, nil, 'owner'], :all)");
   REQUIRE(lan.until([&] { return balls_on_guest() == "2"; }));
 }
 
@@ -1201,6 +1201,58 @@ TEST_CASE("a guest's input commands reach the host in order, and the host's acks
   REQUIRE(lan.until([&] { return ruby(*guest, "Network.input_acked") == std::to_string(kCommands); }));
   CHECK(ruby(*guest, "Network.pending_inputs") == "[]");
   CHECK(ruby(*host, "Network.input_stats[:caught_up]") == "0");
+}
+
+TEST_CASE("the host moves a player's object from its input commands, and its poses say what it applied") {
+  constexpr int kCommands = 3;
+  Lan lan;
+  Engine* host = nullptr;
+  Engine* guest = nullptr;
+  std::tie(host, guest) = lan.host_and_guest();
+  for (Engine* machine : {host, guest}) {
+    ruby(
+        *machine,
+        "$platform = Scene.find('Platform'); $sync = $platform.add_component(NetworkSync, owner: 2, authority: :host)");
+  }
+  lan.rounds(kSettleRounds);
+  CHECK(ruby(*host, "$sync.moves?") == "true");
+  CHECK(ruby(*guest, "[$sync.mine?, $sync.moves?].inspect") == "[true, false]");
+  for (int i = 0; i < kCommands; ++i) ruby(*guest, "Network.input({ move: 1.0 })");
+  REQUIRE(lan.until([&] {
+    ruby(*host,
+         "seq, command = Network.take_input(2); p = $platform.transform.position; "
+         "$platform.transform.position = Vector3.new(p.x + command[:move], p.y, p.z) if command");
+    return ruby(*host, "$sync.acked_input") == std::to_string(kCommands);
+  }));
+  CHECK(x_of(*host, "$platform") == doctest::Approx(kCommands).epsilon(kNear));
+  // The owner follows the host's poses, and hears with them which of its commands they come from.
+  REQUIRE(lan.until([&] { return ruby(*guest, "$sync.acked_input") == std::to_string(kCommands); }));
+  lan.rounds(kSettleRounds);
+  CHECK(x_of(*guest, "$platform") == doctest::Approx(kCommands).epsilon(kNear));
+  // What the owner does to its own copy goes nowhere: the host's pose puts it back.
+  ruby(*guest, "$platform.transform.position = Vector3.new(" + std::to_string(kFarAlong) + ", 0, 0)");
+  lan.rounds(kSettleRounds);
+  CHECK(x_of(*host, "$platform") == doctest::Approx(kCommands).epsilon(kNear));
+  CHECK(x_of(*guest, "$platform") == doctest::Approx(kCommands).epsilon(kNear));
+}
+
+TEST_CASE("a spawned object the host moves for a player has its physics on the host") {
+  Lan lan;
+  Engine* host = nullptr;
+  Engine* guest = nullptr;
+  std::tie(host, guest) = lan.host_and_guest();
+  // (Which machine makes it with its physics, as Scene.spawn is told.)
+  for (Engine* machine : {host, guest}) {
+    ruby(*machine,
+         "class << Scene; alias_method :plain_spawn, :spawn; "
+         "def spawn(template, **options); $physics = options[:physics]; plain_spawn(template, **options); end; end");
+  }
+  ruby(*host, "Network.spawn('Ball', owner: 2, authority: :host)");
+  const std::string ball = "(Network.instance_variable_get(:@spawned)['Ball#1.1'] || {})[:object]";
+  REQUIRE(lan.until([&] { return ruby(*guest, "!" + ball + ".nil?") == "true"; }));
+  const std::string sync = ball + ".get_component(NetworkSync)";
+  CHECK(ruby(*host, "[" + sync + ".authority, " + sync + ".moves?, $physics].inspect") == "[:host, true, true]");
+  CHECK(ruby(*guest, "[" + sync + ".authority, " + sync + ".moves?, $physics].inspect") == "[:host, false, false]");
 }
 
 TEST_CASE("the host refuses an input command too long to be one, and counts it") {

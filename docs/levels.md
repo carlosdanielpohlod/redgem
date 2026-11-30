@@ -598,6 +598,10 @@ regenerates a whole level from code; `tools/blender/scene_kit.py` has helpers to
 | `view_model` | `false` / `true`                            | `true` draws the object and what is under it as the view model: a first-person weapon drawn over the world, never into a wall (see "A first-person weapon" in [gameplay.md](scripting/gameplay.md)) |
 | `sway`     | `true` / `false`                               | Whether the wind sways its foliage: unless said, yes, except on objects a skeleton moves (see "See-through materials and wind") |
 | `environment` | `true`                                      | This object's properties set the sky, fog and effects (see "Look of a scene") |
+| `hitbox`, `region` | `true`, a text such as `"head"`          | A hit box `Hitboxes.build` made under a bone, and the part of the body it stands for (see "Hit boxes on animated characters" in [gameplay.md](scripting/gameplay.md)). Experimental |
+| `terrain`, `terrain_size`, `terrain_cells`, `terrain_layers` | written by the editor | A terrain made in the editor (meters across, quads per side) and the game's ground layers file it uses (see "Terrain") |
+| `model_file` | written by the editor                          | The file in `models/` an imported object came from, to import it again when its import settings change |
+| `prefab_overrides`, `prefab_parent` | written by the editor   | What a prefab placement changes of the parts it inherits, and the part an added child hangs from (see [prefabs](prefabs.md)) |
 | anything   | number / string / bool                         | Available in Ruby as `props[:name]` / `prop(:name, default)` |
 
 Cameras and lights (sun, point, spot) are taken from the Blender scene; a spot shines within its
