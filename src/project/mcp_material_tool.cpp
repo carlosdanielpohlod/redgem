@@ -196,7 +196,7 @@ std::filesystem::path picture_file(const std::filesystem::path& game_dir, const 
 // One slot of the call, checked: the picture for it (none: taken off).
 struct TextureChange {
   std::string key;
-  Slot slot;
+  Slot slot = Slot::BaseColor;
   std::optional<std::filesystem::path> picture;
 };
 
