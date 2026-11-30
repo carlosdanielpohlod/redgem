@@ -24,6 +24,7 @@ const std::uint8_t* bytes_of(const std::string& text) { return reinterpret_cast<
 }  // namespace
 
 void NetworkSession::open_datagrams(std::uint16_t port) {
+  if (!uses_datagrams_) return;  // (told to send everything over TCP: no port is taken for nothing)
   std::string error;
   udp_ = Datagrams::open_alone(port, error);
   if (!udp_.valid()) udp_ = Datagrams::open_alone(0, error);
