@@ -1,5 +1,7 @@
 #include "render/texture_loading.hpp"
 
+#include <array>
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <cstdlib>
@@ -114,10 +116,17 @@ std::atomic<bool>& compressed_by_driver() {
   return compressed;
 }
 
-// Whether a picture's smaller copies keep its coverage: a cut-out's, in RGBA8 (what pictures are
-// decoded to, but for a JPEG's RGB, which has no alpha to keep).
+// Whether a picture's pixels carry an alpha a cut-out's smaller copies can keep (a JPEG's RGB has
+// none; a grey and alpha PNG has).
+bool has_alpha(const Image& picture) {
+  constexpr std::array kWithAlpha{PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA, PIXELFORMAT_UNCOMPRESSED_R5G5B5A1,
+                                  PIXELFORMAT_UNCOMPRESSED_R4G4B4A4, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
+  return std::find(kWithAlpha.begin(), kWithAlpha.end(), picture.format) != kWithAlpha.end();
+}
+
+// Whether a picture's smaller copies keep its coverage: a cut-out's, when it has an alpha.
 bool keeps_coverage(const Image& picture, render_math::AlphaCutoff cutoff) {
-  return cutoff.has_value() && picture.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
+  return cutoff.has_value() && has_alpha(picture);
 }
 
 // Whether a picture's smaller copies are made on the CPU, not by the card.
@@ -128,8 +137,10 @@ bool chain_on_cpu(const Image& picture, render_math::AlphaCutoff cutoff) {
 // The picture with its smaller copies, made on the CPU: a cut-out's keep its coverage.
 Image mip_chain(const Image& picture, render_math::AlphaCutoff cutoff) {
   Image chain = ImageCopy(picture);
+  const bool keeping = keeps_coverage(chain, cutoff);
+  if (keeping) ImageFormat(&chain, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);  // the coverage pass reads RGBA8
   ImageMipmaps(&chain);
-  if (keeps_coverage(chain, cutoff))
+  if (keeping)
     render_math::keep_alpha_coverage(static_cast<std::uint8_t*>(chain.data), chain.width, chain.height, chain.mipmaps,
                                      *cutoff);
   return chain;

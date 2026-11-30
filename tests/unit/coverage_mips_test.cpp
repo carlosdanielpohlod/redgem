@@ -125,3 +125,18 @@ TEST_CASE("a picture is a cut-out's when a Mask material takes it for base color
   CHECK_FALSE(cutoff_of_picture(materials, 2).has_value());
   CHECK_FALSE(cutoff_of_picture(materials, 3).has_value());
 }
+
+TEST_CASE("a picture a see-through material also shows keeps the usual copies; an opaque one's does not matter") {
+  const std::vector<MaterialDesc> materials{
+      material(AlphaMode::Mask, 0, kCutoff), material(AlphaMode::Blend, 0, kCutoff),
+      material(AlphaMode::Mask, 1, kCutoff), material(AlphaMode::Opaque, 1, kCutoff)};
+  CHECK_FALSE(cutoff_of_picture(materials, 0).has_value());
+  CHECK(cutoff_of_picture(materials, 1) == doctest::Approx(kCutoff));
+}
+
+TEST_CASE("the smallest copy, a single texel, still passes the cutoff") {
+  Chain chain = chain_of(leaves());
+  keep_alpha_coverage(chain.texels.data(), kSide, kSide, chain.levels, kCutoff);
+  const std::uint8_t last_alpha = chain.texels[chain.texels.size() - kChannels + kAlpha];
+  CHECK(static_cast<double>(last_alpha) / kOpaque >= kCutoff);
+}

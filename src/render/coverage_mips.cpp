@@ -18,6 +18,10 @@ bool cuts_out_with(const MaterialDesc& material, std::size_t image) {
   return material.alpha_mode == AlphaMode::Mask && material.base_color_image == static_cast<int>(image);
 }
 
+bool blends_with(const MaterialDesc& material, std::size_t image) {
+  return material.alpha_mode == AlphaMode::Blend && material.base_color_image == static_cast<int>(image);
+}
+
 // The lowest 8-bit alpha that passes `cutoff`.
 int passing_alpha(float cutoff) { return std::clamp(static_cast<int>(std::ceil(cutoff * kOpaque)), 1, kLevels - 1); }
 
@@ -57,6 +61,7 @@ std::size_t texels_of(int width, int height) {
 AlphaCutoff cutoff_of_picture(const std::vector<MaterialDesc>& materials, std::size_t image) {
   AlphaCutoff lowest;
   for (const MaterialDesc& material : materials) {
+    if (blends_with(material, image)) return std::nullopt;  // its see-through would thicken far away
     if (cuts_out_with(material, image))
       lowest = std::min(lowest.value_or(material.alpha_cutoff), material.alpha_cutoff);
   }
@@ -79,7 +84,8 @@ void keep_alpha_coverage(std::uint8_t* chain, int width, int height, int levels,
     width = std::max(1, width / 2);
     height = std::max(1, height / 2);
     const std::size_t texels = texels_of(width, height);
-    scale_level(level, texels, static_cast<std::size_t>(std::lround(share * static_cast<double>(texels))), cutoff);
+    // (Rounded up: a level with any coverage keeps a texel passing, the smallest too.)
+    scale_level(level, texels, static_cast<std::size_t>(std::ceil(share * static_cast<double>(texels))), cutoff);
   }
 }
 

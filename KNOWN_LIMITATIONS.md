@@ -198,10 +198,13 @@ the same pull request.
   drawn as a cut-out glows in the sun the same way. Far-away foliage is still each copy's own
   mesh: impostors and a separate far-grass layer are planned follow-ups.
 - A cut-out's smaller copies keep its coverage (the share of it over the cutoff) only when made
-  from an RGBA8 picture as the scene loads: a KTX2 picture that brought its own mipmaps keeps
-  them as they are, and a cut-out picture with no alpha channel has none to keep. Coverage is kept
-  for the picture as a whole, not region by region. Its copies are made on the processor
-  (as for driver compression), which adds to the scene's loading time.
+  from a decoded picture with an alpha channel as the scene loads: a KTX2 picture that brought its
+  own mipmaps keeps them as they are. Coverage is kept for the picture as a whole, not region by
+  region, and for the lowest cutoff of the cut-outs sharing it (one with a higher cutoff still
+  thins a little). A picture a see-through (Blend) material also shows keeps the usual copies, so
+  as not to thicken it far away. Changing a material's alpha mode or cutoff in the editor shows in
+  the copies once the scene is loaded again. The copies are made on the processor, in the frame
+  the picture goes to the card (as for driver compression), which adds to the scene's loading.
 - A sky picture, shadow cascades, `msaa` and temporal anti-aliasing have been seen on desktop
   OpenGL only, not on a phone.
   On OpenGL ES 3 they rely on what the engine already needs there (half-float textures that can
