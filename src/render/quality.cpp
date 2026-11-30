@@ -24,12 +24,12 @@ constexpr int kMediumSamples = 2;
 constexpr int kMediumCascades = 2;
 constexpr float kMediumReach = 0.5f;
 constexpr float kMediumDensity = 0.5f;
-constexpr float kMediumSky = 0.5f;
+constexpr float kMediumSky = 0.25f;  // 2048 pixels across
 constexpr float kMediumOcclusion = 0.5f;
 constexpr int kMediumLocalShadows = 1;
 constexpr float kLowReach = 0.35f;
 constexpr float kLowDensity = 0.25f;
-constexpr float kLowSky = 0.25f;
+constexpr float kLowSky = 0.125f;  // 1024
 
 QualityCaps high_caps() {
   QualityCaps caps;

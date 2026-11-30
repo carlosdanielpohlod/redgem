@@ -13,7 +13,7 @@
 
 namespace redgem::render_math {
 
-inline constexpr std::uint32_t kSkyPictureWidest = 4096;  // pixels of the sky drawn behind everything
+inline constexpr std::uint32_t kSkyPictureWidest = 8192;  // pixels of the sky drawn behind everything (an 8K sky)
 inline constexpr std::uint32_t kSkyLightWidest = 512;     // pixels of the picture the light is worked out from
 // The brightest a pixel of the picture lights the scene with (linear, its brightest channel): a
 // sun in the picture would otherwise light everything a second time, on top of the scene's sun.

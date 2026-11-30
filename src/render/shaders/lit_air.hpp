@@ -65,10 +65,25 @@ Air airBetween(vec3 from, vec3 to) {
 
 Air airTo(vec3 point) { return airBetween(viewPos, point); }
 
-// A surface's color as the eye sees it through the air.
+#ifdef ATMOSPHERE
+// The air of the atmosphere (atmosphere.hpp) between the eye and a point: what it lets through of
+// the point's light, and its own.
+vec4 atmosphereTo(vec3 point) {
+  vec3 ray = point - viewPos;
+  float meters = length(ray);
+  return aerialAt(ray / max(meters, EPSILON), meters);
+}
+#endif
+
+// A surface's color as the eye sees it through the air: the fog near it, then the atmosphere.
 vec3 throughAir(vec3 color, vec3 point) {
   Air air = airTo(point);
-  return color * air.through + air.glow * (1.0 - air.through);
+  color = color * air.through + air.glow * (1.0 - air.through);
+#ifdef ATMOSPHERE
+  vec4 atmosphere = atmosphereTo(point);
+  color = color * atmosphere.a + atmosphere.rgb;
+#endif
+  return color;
 }
 )GLSL";
 

@@ -29,7 +29,11 @@ Environment in the editor, or a Blender empty) sets the mood through its propert
 
 | Property | Meaning |
 |----------|---------|
-| `sky_top`, `sky_horizon`, `ground_color` | colors of the sky gradient, as `#rrggbb`; they also light the scene |
+| `atmosphere` | `true` (the default) draws the sky from the air itself: blue overhead, paler and hazier toward the horizon, red and gold when the sun is low, the sun's light reddened as it crosses the air, the light of that sky on every surface, and haze on far things (see "The air") |
+| `atmosphere_haze` | how much haze the air holds: 1 (the default) is a clear day, 3 to 6 a humid or summer haze (whiter sky, thicker air far away), 0 only the air's molecules |
+| `aerial_perspective` | the world's distances times this as they cross the air (1, the default, is as they are): a small world looks as deep as a large one with 5 to 20; 0 puts no haze on things |
+| `clouds`, `cloud_height` | a layer of clouds lit by the sun, 0 (a clear sky, unless given) to 1 (overcast), its underside `cloud_height` meters up (1500 unless given); they drift with the wind and their shadows sweep the ground |
+| `sky_top`, `sky_horizon`, `ground_color` | colors of the sky gradient, as `#rrggbb`; they also light the scene (with `atmosphere`, only `ground_color` counts: the ground the air's light bounces off far away) |
 | `fog_color`, `fog_density` | distance fog (it follows the horizon color unless given its own) |
 | `fog_height`, `fog_falloff` | experimental: fog that lies low. `fog_density` is its thickness at `fog_height` meters, and it thins by e every 1/`fog_falloff` meters up (0, the default, keeps it as thick at any height) |
 | `fog_sun_scatter` | experimental: how much sunlight the fog throws toward the eye: looking toward the sun, fog glows (0, the default, is none; 1 is a lot) |
@@ -137,6 +141,26 @@ new scene, starts settled. Scripts can change each setting for the game's camera
 Glossy surfaces reflect their surroundings: the engine keeps capturing the scene around the camera
 (one cube face per frame) and uses it for reflections and ambient light.
 
+**The air.** With `atmosphere` on, the engine works out how sunlight scatters in a planet's air
+(molecules turn the sky blue; aerosols, `atmosphere_haze`, whiten it and glow around the sun) and
+draws the sky from it, with the sun's disc and the clouds. Move the sun and the sky follows: low,
+it turns orange and the light it gives the scene turns warm; under the horizon, it is twilight. The
+same air lies between the camera and everything it sees, so far hills fade into the sky's color;
+`aerial_perspective` makes a small world look as deep as a large one. Surfaces are lit by that sky
+as by a sky picture, worked out again when the sun moves (a moment later, on another thread, so
+the frames go on). The sun light's own color is the sun's above the air: keep it white or nearly
+so, the air reddens it. The air's clouds are off unless `clouds` is given: they are one flat layer,
+not yet as real as a photograph.
+
+**A sky picture and the air together.** For the most real look, give both: a `sky_image` (an HDR
+photograph of a real sky) draws the sky and lights the scene, and the air lays its haze over far
+things (`aerial_perspective`, `atmosphere_haze`). Turn the picture (`sky_rotation`) so that its sun
+lies where the scene's sun light comes from, and give the sun light the color of the picture's
+sun: the air's haze is lit by that light, and the picture already holds the sun's own color, so
+the air does not redden it again. A scene with no sun, or a sun of no light, keeps the sky's colors (`sky_top`
+and the rest): the air's sky is only as bright as its sun. `fog_density` and the low fog still work
+on top of it.
+
 **A sky picture.** `sky_image = "meadow_sky"` puts a picture of the whole sky around the scene
 (`images/meadow_sky.hdr`, `.png` or `.jpg`): an *equirectangular* picture, twice as wide as it is
 high, the kind sites of free skies offer and Blender takes as a world texture. It is laid as
@@ -147,7 +171,8 @@ pointing the same way (the picture's own sun is held down in the light it gives,
 not light the scene twice) and set `ambient` to 1 for the sky's light as the picture has it.
 A Radiance picture (`.hdr`) holds light brighter than white, as a real sky has; a PNG or JPEG
 stops at white, and `sky_intensity` makes up for it. Pictures are read up to 8192 pixels a side;
-the sky drawn behind everything is kept at 4096 pixels across, its light is worked out from a
+the sky drawn behind everything is kept at up to 8192 pixels across (2048 at medium quality,
+1024 at low), so an 8K sky stays sharp at 1080p; its light is worked out from a
 smaller copy when the scene is loaded (a fraction of a second).
 
 **Large outdoor scenes.** With `shadow_cascades = 4` the sun's shadows reach `shadow_distance`
@@ -573,6 +598,10 @@ regenerates a whole level from code; `tools/blender/scene_kit.py` has helpers to
 | `view_model` | `false` / `true`                            | `true` draws the object and what is under it as the view model: a first-person weapon drawn over the world, never into a wall (see "A first-person weapon" in [gameplay.md](scripting/gameplay.md)) |
 | `sway`     | `true` / `false`                               | Whether the wind sways its foliage: unless said, yes, except on objects a skeleton moves (see "See-through materials and wind") |
 | `environment` | `true`                                      | This object's properties set the sky, fog and effects (see "Look of a scene") |
+| `hitbox`, `region` | `true`, a text such as `"head"`          | A hit box `Hitboxes.build` made under a bone, and the part of the body it stands for (see "Hit boxes on animated characters" in [gameplay.md](scripting/gameplay.md)). Experimental |
+| `terrain`, `terrain_size`, `terrain_cells`, `terrain_layers` | written by the editor | A terrain made in the editor (meters across, quads per side) and the game's ground layers file it uses (see "Terrain") |
+| `model_file` | written by the editor                          | The file in `models/` an imported object came from, to import it again when its import settings change |
+| `prefab_overrides`, `prefab_parent` | written by the editor   | What a prefab placement changes of the parts it inherits, and the part an added child hangs from (see [prefabs](prefabs.md)) |
 | anything   | number / string / bool                         | Available in Ruby as `props[:name]` / `prop(:name, default)` |
 
 Cameras and lights (sun, point, spot) are taken from the Blender scene; a spot shines within its

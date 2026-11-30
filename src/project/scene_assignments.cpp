@@ -1,3 +1,4 @@
+#include "project/prop_words.hpp"
 #include "project/scene_assignments.hpp"
 
 #include <algorithm>
@@ -273,10 +274,13 @@ std::string set_property(SceneEdit& edit, int index, const std::string& key, con
   if (assignment.op != kEquals) return only_equals(assignment);
   if (assignment.value.empty()) {
     edit.document.remove_prop(index, key);
-  } else {
-    edit.document.set_prop(index, key, typed_value(assignment.value));
+    return {};
   }
-  return {};
+  const PropertyValue value = typed_value(assignment.value);
+  const bool environment = get_bool(edit.document.node(index).props, props::kEnvironment).value_or(false);
+  const std::string problem = prop_value_problem(key, value, environment);
+  if (problem.empty()) edit.document.set_prop(index, key, value);
+  return problem;
 }
 
 // mesh= and light= say what an object is: a line's words are taken back as they are, and not changed.
