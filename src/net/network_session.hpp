@@ -410,9 +410,9 @@ class NetworkSession {
   void age_inputs(float seconds);
   // Datagrams to the host fell through: the commands not acked go over TCP.
   void fall_back_inputs(Link& host);
-  // On the host: an input command over datagrams that is not past the newest of its machine's (a
-  // repeat), which nobody hears of.
-  bool repeated_input(const Link& link, const nlohmann::json& message);
+  // On the host: an input command (passed on: who it is from is known) that is not past the newest
+  // of its machine's, over datagrams or TCP (a repeat), which nobody hears of.
+  bool repeated_input(const nlohmann::json& message);
 
   // Whether a link is one to keep in touch with: this machine is in the game, and so is the other.
   bool in_touch_with(const Link& link) const;
@@ -672,9 +672,9 @@ class NetworkSession {
   std::deque<UnackedInput> unacked_inputs_;
   bool inputs_due_ = false;         // ... and whether they go again at the next flush
   float since_inputs_went_ = 0.0f;  // ... and how long since they last went
-  // On the host: the newest input command of each machine that came over datagrams (directly, or
-  // passed on by a relay), from the time it joined.
-  std::map<int, std::int64_t> newest_datagram_inputs_;
+  // On the host: the newest input command of each machine (directly, or passed on by a relay), from
+  // the time it joined.
+  std::map<int, std::int64_t> newest_inputs_;
   // The animations of this machine's objects whose poses over datagrams tell them again.
   struct RepeatedAnimation {
     AnimationPart part;

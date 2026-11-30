@@ -130,7 +130,9 @@ TEST_CASE("machines in a room on a relay take to datagrams, and poses and input 
 
 TEST_CASE("an input command a guest repeats over a relay's datagrams reaches the room's game once") {
   Room room;
-  REQUIRE(room.until([&room] { return room.all_on_datagrams(); }));
+  // (The opener's own UDP blocked: the relay passes every repeat on to it over TCP.)
+  room.opener.impair_datagrams({0.0f, 0.0f, 0.0f, true});
+  REQUIRE(room.until([&room] { return room.guest.links_on_datagrams() == 1; }));
   for (int sequence = 1; sequence <= static_cast<int>(kRepeatedInputs) + 1; ++sequence) {
     REQUIRE(room.guest.send(kInputMessageName, input_command(sequence), kHostId));
     room.round();

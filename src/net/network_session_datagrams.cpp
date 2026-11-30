@@ -33,7 +33,7 @@ void NetworkSession::open_datagrams(std::uint16_t port) {
 void NetworkSession::offer_datagrams(Link& link) {
   link.datagrams.reset();
   link.on_datagrams = false;
-  newest_datagram_inputs_.erase(link.peer);  // (a machine numbers its commands from 1 again as it comes back)
+  newest_inputs_.erase(link.peer);  // (a machine numbers its commands from 1 again as it comes back)
   if (!uses_datagrams_ || !udp_.valid()) return;
   const auto offer = new_datagram_offer(identity_ != nullptr);
   if (!offer) return;
@@ -87,7 +87,7 @@ void NetworkSession::hear_datagram(Link& link, const std::string& bytes, std::ve
   const auto message = unpacked(bytes);
   if (!message || !well_formed(*message) || !may_come_unreliably(*message)) return;
   police(link, bytes.size(), 0.0f);
-  if (link.connection.closed() || !police_message(link) || repeated_input(link, *message)) return;
+  if (link.connection.closed() || !police_message(link)) return;
   unreliable_turn_ = true;
   handle(link, *message, events);
   unreliable_turn_ = false;
@@ -109,7 +109,8 @@ void NetworkSession::tend_channel(Link& link, float seconds) {
   link.on_datagrams = usable;
   if (!link.datagrams->gave_up() || link.told_given_up) return;
   link.told_given_up = true;
-  log::info("no datagrams get through to the host: poses and input commands go over TCP");
+  log::info(std::string("no datagrams get through to the ") + (through_relay_ ? "relay" : "host") +
+            ": poses and input commands go over TCP");
 }
 
 void NetworkSession::flush_datagrams() {
@@ -222,12 +223,10 @@ void NetworkSession::fall_back_inputs(Link& host) {
   unacked_inputs_.clear();
 }
 
-bool NetworkSession::repeated_input(const Link& link, const nlohmann::json& message) {
+bool NetworkSession::repeated_input(const nlohmann::json& message) {
   if (id_ != kHostId || message.value(kName, std::string()) != kInputMessageName) return false;
-  // (Through a relay, the relay says whose it is; directly, the link does.)
-  const int from = through_relay_ ? message.value(kFrom, kNoPeerId) : link.peer;
   const std::int64_t sequence = input_sequence(message);
-  std::int64_t& newest = newest_datagram_inputs_[from];
+  std::int64_t& newest = newest_inputs_[message.value(kFrom, kNoPeerId)];
   if (sequence <= newest) return true;
   newest = sequence;
   return false;
