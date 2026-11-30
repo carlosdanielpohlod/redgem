@@ -17,6 +17,14 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **Poses and input commands go over UDP.** In a game hosted directly, `NetworkSync`'s poses and
+  `Network.input`'s commands (and their acks) also travel over UDP, encrypted with keys the host
+  gives over the connection, so a lost packet no longer holds up the ones after it. Each packet
+  repeats a player's three newest commands; a pose older than one shown is dropped. Where UDP does
+  not get through, the game goes on over TCP as before. The host's port is forwarded for UDP as
+  well as TCP. Rooms on a relay or a dedicated server still use TCP for everything. The protocol
+  is now version 5: machines of an older version are turned away.
+
 - **Property words are checked.** `scene_edit` and `redgem scene set` check the properties the
   engine reads (`prop.body`, `prop.mass`, `prop.joint_damping`, `prop.tint`...) and refuse a wrong
   value with what the property takes, instead of leaving it for the game to read as a default.

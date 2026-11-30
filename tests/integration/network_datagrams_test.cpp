@@ -1,0 +1,194 @@
+#include <doctest/doctest.h>
+
+#include <functional>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "net/network_session.hpp"
+#include "socket_rounds.hpp"
+
+using namespace redgem::net;
+
+namespace {
+
+constexpr int kMaxRounds = 4000;
+constexpr float kRoundSeconds = 0.05f;  // what a round tells the sessions went by: probes and keepalives are due
+constexpr const char* kLocalhost = "127.0.0.1";
+constexpr int kFirstGuest = kHostId + 1;
+constexpr int kSecondGuest = kHostId + 2;
+constexpr int kManyPoses = 400;
+constexpr int kManyInputs = 200;
+constexpr int kUnrepeatedInputs = 2;  // the newest, which no later datagram carried again yet
+constexpr float kPoseStepMeters = 0.25f;
+constexpr int kRoundsToGiveUp = static_cast<int>(kDatagramGiveUpSeconds / kRoundSeconds) + 10;
+constexpr int kSettleRounds = 20;
+constexpr float kSomeLoss = 0.02f;
+constexpr float kSomeHeld = 0.05f;
+constexpr float kSomeDoubled = 0.05f;
+constexpr float kInputLoss = 0.1f;
+
+// Sessions on this machine, and what each heard.
+struct Table {
+  std::vector<NetworkSession*> sessions;
+  std::vector<std::vector<NetworkEvent>> events;
+
+  void seat(NetworkSession& session) {
+    sessions.push_back(&session);
+    events.emplace_back();
+  }
+
+  void round() {
+    for (std::size_t i = 0; i < sessions.size(); ++i) {
+      for (NetworkEvent& event : sessions[i]->poll(kRoundSeconds)) events[i].push_back(std::move(event));
+      sessions[i]->flush();
+    }
+    redgem::test::wait_for_sessions(sessions);
+  }
+
+  bool until(const std::function<bool()>& done) {
+    for (int i = 0; i < kMaxRounds; ++i) {
+      round();
+      if (done()) return true;
+    }
+    return false;
+  }
+
+  void rounds(int count) {
+    for (int i = 0; i < count; ++i) round();
+  }
+
+  // What seat `seat` heard of messages named `name`.
+  std::vector<NetworkEvent> heard(std::size_t seat, const std::string& name) const {
+    std::vector<NetworkEvent> found;
+    for (const NetworkEvent& event : events[seat])
+      if (event.kind == NetworkEvent::Kind::Message && event.name == name) found.push_back(event);
+    return found;
+  }
+};
+
+// A host and a guest in a game, plaintext (the engine's own tests of the protocol), or a second guest.
+struct Game {
+  NetworkSession host, guest, other;
+  Table table;
+  static constexpr std::size_t kHostSeat = 0, kGuestSeat = 1, kOtherSeat = 2;
+
+  explicit Game(bool two_guests = false) {
+    std::string error;
+    REQUIRE_MESSAGE(host.host(0, error), error);
+    table.seat(host);
+    table.seat(guest);
+    REQUIRE_MESSAGE(guest.join(kLocalhost, host.port(), error), error);
+    REQUIRE(table.until([this] { return guest.state() == NetworkSession::State::Online; }));
+    if (!two_guests) return;
+    table.seat(other);
+    REQUIRE_MESSAGE(other.join(kLocalhost, host.port(), error), error);
+    REQUIRE(table.until([this] { return other.state() == NetworkSession::State::Online; }));
+  }
+
+  bool all_on_datagrams() const {
+    const bool first = host.on_datagrams(kFirstGuest) && guest.on_datagrams(kHostId);
+    return first && (table.sessions.size() < 3 || (host.on_datagrams(kSecondGuest) && other.on_datagrams(kHostId)));
+  }
+};
+
+nlohmann::json input_command(int sequence) { return nlohmann::json::array({sequence, {{"move", 1}}}); }
+
+float x_of(const NetworkEvent& pose) { return pose.data[1][0].get<float>(); }
+
+}  // namespace
+
+TEST_CASE("a guest and its host take to datagrams, and poses and input commands go over them") {
+  Game game;
+  REQUIRE(game.table.until([&game] { return game.all_on_datagrams(); }));
+  CHECK(game.host.links_on_datagrams() == 1);
+  const long taken = game.host.datagram_counts().taken;
+  REQUIRE(game.guest.send_pose("hero", {1.0f, 2.0f, 3.0f}, redgem::Quat::identity()));
+  REQUIRE(game.guest.send(kInputMessageName, input_command(1), kHostId));
+  REQUIRE(game.table.until([&game] {
+    return !game.table.heard(Game::kHostSeat, kPoseMessageName).empty() &&
+           !game.table.heard(Game::kHostSeat, kInputMessageName).empty();
+  }));
+  CHECK(game.host.datagram_counts().taken > taken);
+  CHECK(x_of(game.table.heard(Game::kHostSeat, kPoseMessageName).back()) == doctest::Approx(1.0f));
+  REQUIRE(game.host.send(kInputAckMessageName, nlohmann::json::array({1}), kFirstGuest));
+  REQUIRE(game.table.until([&game] { return !game.table.heard(Game::kGuestSeat, kInputAckMessageName).empty(); }));
+}
+
+TEST_CASE("with UDP blocked a guest gives up on datagrams, and nothing it sends is lost") {
+  Game game;
+  game.guest.impair_datagrams({0.0f, 0.0f, 0.0f, true});
+  for (int i = 0; i < kRoundsToGiveUp; ++i) {
+    REQUIRE(
+        game.guest.send_pose("hero", {static_cast<float>(i) * kPoseStepMeters, 0.0f, 0.0f}, redgem::Quat::identity()));
+    REQUIRE(game.guest.send(kInputMessageName, input_command(i + 1), kHostId));
+    game.table.round();
+  }
+  CHECK_FALSE(game.guest.on_datagrams(kHostId));
+  CHECK_FALSE(game.host.on_datagrams(kFirstGuest));
+  game.table.rounds(kSettleRounds);
+  CHECK(game.table.heard(Game::kHostSeat, kPoseMessageName).size() == static_cast<std::size_t>(kRoundsToGiveUp));
+  CHECK(game.table.heard(Game::kHostSeat, kInputMessageName).size() == static_cast<std::size_t>(kRoundsToGiveUp));
+  CHECK(game.host.datagram_counts().taken == 0);
+}
+
+TEST_CASE("through a network that loses, doubles and reorders datagrams, an object's poses never go back") {
+  Game game(true);
+  const DatagramImpairment rough{kSomeLoss, kSomeDoubled, kSomeHeld, false};
+  for (NetworkSession* session : {&game.host, &game.guest, &game.other}) session->impair_datagrams(rough);
+  REQUIRE(game.table.until([&game] { return game.all_on_datagrams(); }));
+  for (int i = 1; i <= kManyPoses; ++i) {
+    REQUIRE(
+        game.guest.send_pose("hero", {static_cast<float>(i) * kPoseStepMeters, 0.0f, 0.0f}, redgem::Quat::identity()));
+    game.table.round();
+  }
+  game.table.rounds(kSettleRounds);
+  for (const std::size_t seat : {Game::kHostSeat, Game::kOtherSeat}) {
+    const auto poses = game.table.heard(seat, kPoseMessageName);
+    CHECK(poses.size() > static_cast<std::size_t>(kManyPoses * 9 / 10));  // (some were lost: that is fine)
+    for (std::size_t i = 1; i < poses.size(); ++i) CHECK(x_of(poses[i]) > x_of(poses[i - 1]));
+  }
+  CHECK(game.host.datagram_counts().repeated > 0);  // the doubled ones were dropped
+}
+
+TEST_CASE("input commands lost on the way arrive with the ones after them") {
+  Game game;
+  game.guest.impair_datagrams({kInputLoss, 0.0f, 0.0f, false});
+  REQUIRE(game.table.until([&game] { return game.all_on_datagrams(); }));
+  for (int sequence = 1; sequence <= kManyInputs; ++sequence) {
+    REQUIRE(game.guest.send(kInputMessageName, input_command(sequence), kHostId));
+    game.table.round();
+  }
+  game.table.rounds(kSettleRounds);
+  std::set<int> arrived;
+  for (const NetworkEvent& input : game.table.heard(Game::kHostSeat, kInputMessageName))
+    arrived.insert(input.data[0].get<int>());
+  for (int sequence = 1; sequence <= kManyInputs - kUnrepeatedInputs; ++sequence) CHECK(arrived.count(sequence) == 1);
+}
+
+TEST_CASE("a guest whose UDP port changes is followed there, and stays on datagrams") {
+  Game game;
+  REQUIRE(game.table.until([&game] { return game.all_on_datagrams(); }));
+  game.guest.move_datagram_port();
+  REQUIRE(game.guest.send_pose("hero", {7.0f, 0.0f, 0.0f}, redgem::Quat::identity()));
+  game.table.rounds(kSettleRounds);
+  REQUIRE(game.table.until([&game] { return game.all_on_datagrams(); }));
+  REQUIRE(game.host.send(kInputAckMessageName, nlohmann::json::array({1}), kFirstGuest));
+  REQUIRE(game.table.until([&game] { return !game.table.heard(Game::kGuestSeat, kInputAckMessageName).empty(); }));
+  CHECK(game.guest.datagram_counts().taken > 0);
+}
+
+TEST_CASE("a game told not to use datagrams sends everything over TCP") {
+  NetworkSession host, guest;
+  host.use_datagrams(false);
+  Table table;
+  table.seat(host);
+  table.seat(guest);
+  std::string error;
+  REQUIRE(host.host(0, error));
+  REQUIRE(guest.join(kLocalhost, host.port(), error));
+  REQUIRE(table.until([&guest] { return guest.state() == NetworkSession::State::Online; }));
+  table.rounds(kRoundsToGiveUp);
+  CHECK_FALSE(guest.on_datagrams(kHostId));
+  CHECK(guest.datagram_counts().sent == 0);
+}

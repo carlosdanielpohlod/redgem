@@ -2,10 +2,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <optional>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -14,6 +16,8 @@
 #include "core/math.hpp"
 #include "net/byte_allowance.hpp"
 #include "net/connection.hpp"
+#include "net/datagram/datagram_channel.hpp"
+#include "net/datagram/impaired_link.hpp"
 #include "net/movement_validator.hpp"
 #include "net/placed_objects.hpp"
 #include "net/pose_baselines.hpp"
@@ -58,6 +62,15 @@ inline constexpr const char* kCorrectionMessageName = "$correct";
 // travels (MessagePack): a command says what a player asked for in one step, a few keys and axes.
 inline constexpr const char* kInputMessageName = "$input";
 inline constexpr std::size_t kMaxInputBytes = 512;
+// The host's word to a machine that its commands were applied up to [sequence number]
+// (Network.input_acked): over the link's datagrams when it can, as input commands go.
+inline constexpr const char* kInputAckMessageName = "$input_ack";
+// How many of a machine's newest input commands not acked yet go again with each datagram it sends:
+// a command lost on the way arrives with the next one, as the host skips those it has.
+inline constexpr std::size_t kRepeatedInputs = 3;
+// How many of the poses of an object over datagrams after its animation changed carry it again:
+// a pose may be lost there, the animation it told with it should not.
+inline constexpr int kRepeatedAnimationPoses = 3;
 
 // The input commands the host dropped (Network.input_stats): repeats and ones older than one it
 // kept, ones past what waits for a machine, ones dropped to catch up when too many waited, and
@@ -109,12 +122,24 @@ struct NetworkEvent {
 // One multiplayer game over TCP (Network in Ruby). One machine hosts and the others join it;
 // every message goes through the host, which passes it on. Messages arrive whole and in the order
 // they were sent. Nothing here waits: call poll() every frame.
+// Poses and input commands, which are better lost than late, also go over each link's datagrams
+// (UDP, see net/datagram/datagram_channel.hpp) while they get through both ways, and over TCP when
+// they do not: a pose lost there is made good by the next one, an input command by the repeats.
+// (A game on a relay or a dedicated server sends everything over TCP for now.)
 // When the machines cannot reach each other directly they meet in a room on a relay (see
 // RelayServer): whoever opens the room is the game's host in every way but one, the relay does
 // the passing on. On a dedicated server (redgem-server) each room is a game the server hosts,
 // with no player of its own: the server hands the room the machines that asked for it.
 class NetworkSession {
  public:
+  NetworkSession() = default;
+  ~NetworkSession() = default;
+  // (Its datagrams go out through links that hold on to its UDP port: it stays where it is made.)
+  NetworkSession(const NetworkSession&) = delete;
+  NetworkSession& operator=(const NetworkSession&) = delete;
+  NetworkSession(NetworkSession&&) = delete;
+  NetworkSession& operator=(NetworkSession&&) = delete;
+
   // Reconnecting: in the game still, with its id and the others, while its connection that
   // dropped is made again (nothing can be sent meanwhile).
   enum class State { Offline, Connecting, Online, Reconnecting };
@@ -209,6 +234,18 @@ class NetworkSession {
   // Seconds this machine's network has run: the seconds its polls were told, added up. The host's
   // is the game's clock for what happened when (lag compensation): it stamps the poses it passes on.
   double clock() const { return clock_; }
+  // What the links' datagrams did in this game, all together, and how many links send over them now.
+  DatagramCounts datagram_counts() const;
+  int links_on_datagrams() const;
+  // Whether `peer` (on the host; the host, on a guest) is reached over datagrams now.
+  bool on_datagrams(int peer) const;
+  // Datagrams are used when they get through (the default), or never (everything over TCP).
+  void use_datagrams(bool used) { uses_datagrams_ = used; }
+  // What the network does to the datagrams this machine sends from now on: some lost, some sent
+  // twice or late, or none getting through (UDP blocked). For the engine's tests, and game_net.
+  void impair_datagrams(const DatagramImpairment& impairment) { impaired_.impair(impairment); }
+  // Sends this machine's datagrams from another UDP port, as a router that maps it anew would.
+  void move_datagram_port();
   // What the host dropped of the others' input commands in this game (oversized ones here, and
   // what its scripts say: note_dropped_inputs).
   const InputDrops& input_drops() const { return input_drops_; }
@@ -276,9 +313,12 @@ class NetworkSession {
     int asking_as = kNoPeerId;  // the id a newcomer would have, while the game decides on it
     int ticket = 0;             // ... and what the decision names
     float asking_for = 0.0f;
-    std::string token{};       // what gets its place back should it drop (empty: none is held for it)
-    float window = 0.0f;       // ... and for how long, as its welcome said
-    std::string let_go_for{};  // why the host let it go, when it did (see kick)
+    std::string token{};                         // what gets its place back should it drop (empty: none is held for it)
+    float window = 0.0f;                         // ... and for how long, as its welcome said
+    std::string let_go_for{};                    // why the host let it go, when it did (see kick)
+    std::optional<DatagramChannel> datagrams{};  // its unreliable channel, once offered
+    bool on_datagrams = false;                   // ... and whether it was usable at the last poll
+    bool told_given_up = false;                  // ... and whether the log said a guest gave up on it
 
     bool let_in() const { return peer != kNoPeerId; }
     bool asking() const { return asking_as != kNoPeerId; }
@@ -329,6 +369,45 @@ class NetworkSession {
   bool offline() const { return state_ == State::Offline; }
   // Whether the link at that place gets its turn: there is one, and the game did not end before it.
   bool still_serving(std::size_t link) const;
+  // Datagrams (network_session_datagrams.cpp).
+  // Opens the host's UDP port: `port` when it can, any free one when it cannot.
+  void open_datagrams(std::uint16_t port);
+  // Offers a link let in (or back) its unreliable channel, when this machine hosts it directly.
+  void offer_datagrams(Link& link);
+  // A guest takes its host's offer.
+  void accept_offer(const nlohmann::json& message);
+  // Whether an offer can be taken: datagrams are used, and it is encrypted when the link is.
+  bool takes_offer(const wire::OfferedDatagrams& offered) const;
+  void receive_datagrams(std::vector<NetworkEvent>& events);
+  void take_datagram(const std::string& from, std::uint16_t port, std::vector<NetworkEvent>& events);
+  Link* link_of_channel(std::uint32_t channel);
+  // A message that came over `link`'s datagrams: handled as one over TCP, when it is one that may
+  // come that way (a pose, an input command or its ack) and the link may send it.
+  void hear_datagram(Link& link, const std::string& bytes, std::vector<NetworkEvent>& events);
+  static bool may_come_unreliably(const nlohmann::json& message);
+  // Time passing for the links' channels; a link that falls back to TCP gets whole poses from now on.
+  void tend_datagrams(float seconds);
+  void tend_channel(Link& link, float seconds);
+  void flush_datagrams();
+  // Sends a message to one link: over its datagrams when it may go that way and they take it.
+  void send_on(Link& link, const nlohmann::json& message);
+  void send_packed_on(Link& link, const std::vector<std::uint8_t>& bytes, bool unreliable);
+  // Whether a message this machine sends now may go over datagrams: a pose that came over them, or
+  // an input command or its ack.
+  bool goes_unreliably(const nlohmann::json& message) const;
+  // A pose of this machine: `message` (what changed) for links on TCP, `whole` for those on datagrams.
+  bool deliver_pose(const nlohmann::json& message, const nlohmann::json& whole);
+  // The whole pose of an object that goes over datagrams, with its animation when that is news or
+  // was not long ago (kRepeatedAnimationPoses).
+  PoseUpdate datagram_pose(const std::string& key, Vec3 position, Quat rotation, const PoseUpdate& update);
+  std::optional<AnimationPart> repeated_animation(const std::string& key, const std::optional<AnimationPart>& told);
+  // A pose that came late: one of that object newer than it was taken already.
+  bool stale_pose(int from, const nlohmann::json& message) const;
+  // Input commands a guest sends over datagrams, repeated until acked.
+  bool queue_input(const nlohmann::json& message);
+  void repeat_inputs(Link& host);
+  void note_input_acked(std::int64_t sequence);
+
   // Whether a link is one to keep in touch with: this machine is in the game, and so is the other.
   bool in_touch_with(const Link& link) const;
   // Online as the game's host, with the game told so at the next poll.
@@ -568,6 +647,29 @@ class NetworkSession {
   std::vector<Held> held_;                    // ... on the host
   Rejoin rejoin_;                             // ... on a guest
   PoseBaselines poses_;
+  std::int64_t pose_number_ = 0;  // of the last pose this machine sent (kPoseNumber)
+  // Datagrams: this machine's UDP port, what arrives there (its memory kept between datagrams),
+  // and whether they are used.
+  Datagrams udp_;
+  std::string udp_arrived_;
+  bool uses_datagrams_ = true;
+  stun::UdpLink udp_link_{udp_};
+  ImpairedLink impaired_{udp_link_};  // what this machine's datagrams go out through
+  bool unreliable_turn_ = false;      // a message that came over datagrams is being handled
+  // A guest's input commands sent over datagrams and not acked yet (the newest kRepeatedInputs).
+  struct UnackedInput {
+    std::int64_t sequence = 0;
+    std::vector<std::uint8_t> bytes;
+    bool sent = false;
+  };
+  std::deque<UnackedInput> unacked_inputs_;
+  bool inputs_due_ = false;  // ... and whether one came since the last flush
+  // The animations of this machine's objects whose poses over datagrams tell them again.
+  struct RepeatedAnimation {
+    AnimationPart part;
+    int left = 0;
+  };
+  std::unordered_map<std::string, RepeatedAnimation> repeated_animations_;
   MovementValidator movement_;  // its rules last while hosting other games, until turned off
   // The objects (machine, key) the others place where the host believes them, not where their
   // machine does (see relay_pose).

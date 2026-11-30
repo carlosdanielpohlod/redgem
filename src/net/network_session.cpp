@@ -55,6 +55,7 @@ bool NetworkSession::host(std::uint16_t port, std::string& error, int waiting_pe
   if (!listener_.valid()) return false;
   port_ = listener_.local_port();
   identity_ = std::move(identity);
+  open_datagrams(port_);
   start_hosting();
   return true;
 }
@@ -132,6 +133,7 @@ void NetworkSession::leave() {
 void NetworkSession::go_offline() {
   links_.clear();
   listener_.close();
+  udp_.close();
   peers_.clear();
   room_asking_.clear();
   state_ = State::Offline;
@@ -151,11 +153,15 @@ void NetworkSession::forget_game_state() {
   pending_events_.clear();
   held_.clear();
   rejoin_ = Rejoin();
+  pose_number_ = 0;
+  unacked_inputs_.clear();
+  inputs_due_ = false;
   forget_objects();
 }
 
 void NetworkSession::forget_objects() {
   poses_ = PoseBaselines();
+  repeated_animations_.clear();
   movement_.clear();
   diverged_.clear();
 }
@@ -182,6 +188,8 @@ std::vector<NetworkEvent> NetworkSession::poll(float seconds) {
   // By index: handling a message may add nothing to links_, but keep it obvious. (And any of
   // them may end the game: nobody after that gets a turn.)
   for (std::size_t i = 0; still_serving(i); ++i) serve(links_[i], seconds, events);
+  receive_datagrams(events);
+  tend_datagrams(seconds);
   after_serving(seconds, events);
   return events;
 }
@@ -199,6 +207,7 @@ void NetworkSession::after_serving(float seconds, std::vector<NetworkEvent>& eve
 }
 
 void NetworkSession::flush() {
+  flush_datagrams();  // (what fell through to TCP since goes with the connections)
   for (Link& link : links_) link.connection.flush();
 }
 

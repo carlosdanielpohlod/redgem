@@ -312,6 +312,8 @@ redgem_add_library(redgem_net
   net/datagram/datagram_offer.cpp
   net/datagram/datagram_frames.cpp
   net/datagram/datagram_channel.cpp
+  net/datagram/impaired_link.cpp
+  net/network_session_datagrams.cpp
   net/http/http_url.cpp
   net/http/http_message.cpp
   net/http/http_chunks.cpp

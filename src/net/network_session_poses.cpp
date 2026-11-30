@@ -47,6 +47,13 @@ nlohmann::json placement(const PoseUpdate& update, const Pose& pose, std::option
   return heard;
 }
 
+// The number an input command's ack says, [sequence]: 0 when it says none.
+std::int64_t input_ack_of(const nlohmann::json& message) {
+  const nlohmann::json data = message.value(kData, nlohmann::json());
+  if (!data.is_array() || data.empty() || !data[0].is_number_integer()) return 0;
+  return data[0].get<std::int64_t>();
+}
+
 nlohmann::json with_acked_input(nlohmann::json message, std::optional<std::int64_t> acked) {
   if (acked) message[kAckedInput] = *acked;
   return message;
@@ -68,14 +75,17 @@ PoseUpdate whole_pose(const PoseUpdate& update, const Pose& shown) {
 bool NetworkSession::send_pose(const std::string& key, Vec3 position, Quat rotation,
                                const std::optional<Animated>& animated, std::optional<std::int64_t> acked) {
   if (!can_send_pose(key, position, rotation)) return false;
-  const nlohmann::json message =
-      with_acked_input(pose_message(encoded(poses_.sent.update(key, position, rotation, animated)), id_), acked);
-  return deliver(relaying() ? stamped(message, clock_) : message, kEveryone);
+  const PoseUpdate update = poses_.sent.update(key, position, rotation, animated);
+  const std::int64_t number = ++pose_number_;
+  const nlohmann::json message = with_acked_input(pose_message(encoded(update), id_, number), acked);
+  const PoseUpdate whole = datagram_pose(key, position, rotation, update);
+  return deliver_pose(message, with_acked_input(pose_message(encoded(whole), id_, number), acked));
 }
 
 void NetworkSession::hear_from_game(const nlohmann::json& message, std::vector<NetworkEvent>& events) {
   const int from = message.value(kFrom, 0);
   if (message[kKind] == kPose) return hear_pose(from, message, events);
+  if (message[kName] == kInputAckMessageName && !relaying()) note_input_acked(input_ack_of(message));
   // (Only the host goes by when a guest says it saw the others: see Physics.rewind.)
   const std::optional<double> seen_at = relaying() ? time_in(message, kViewTime) : std::nullopt;
   events.push_back(NetworkEvent::message(from, message[kName], message.value(kData, nlohmann::json()), seen_at));
@@ -84,7 +94,7 @@ void NetworkSession::hear_from_game(const nlohmann::json& message, std::vector<N
 void NetworkSession::hear_pose(int from, const nlohmann::json& message, std::vector<NetworkEvent>& events) {
   const auto update = decoded(message[kData].get_binary());
   if (!update) return;  // not a pose: nothing of it is used
-  if (const auto whole = poses_.heard.take(from, *update)) {
+  if (const auto whole = poses_.heard.take(from, *update, pose_number_in(message).value_or(0))) {
     const auto at = time_in(message, kHostTime);
     events.push_back(
         NetworkEvent::message(from, kPoseMessageName, placement(*update, *whole, acked_input_in(message)), at));
@@ -100,7 +110,7 @@ void NetworkSession::validate_movement(const MovementRules& rules) {
 void NetworkSession::relay_checked_pose(Link& link, const nlohmann::json& passed, std::vector<NetworkEvent>& events) {
   const auto update = decoded(passed[kData].get_binary());
   if (!update) return;  // not a pose: nobody hears of it
-  const auto claimed = poses_.heard.take(link.peer, *update);
+  const auto claimed = poses_.heard.take(link.peer, *update, pose_number_in(passed).value_or(0));
   if (!claimed) {
     queue_for_everyone_but(link.peer, passed);  // nothing to check it against: as without validation
     return;
@@ -128,7 +138,8 @@ void NetworkSession::relay_pose(int from, const PoseUpdate& update, const Pose& 
     return;
   }
   if (diverged_of(from) < kMaxDivergedObjects) diverged_.insert(source);
-  queue_for_everyone_but(from, stamped(pose_message(encoded(whole_pose(update, shown)), from), clock_));
+  const std::int64_t number = pose_number_in(passed).value_or(0);
+  queue_for_everyone_but(from, stamped(pose_message(encoded(whole_pose(update, shown)), from, number), clock_));
 }
 
 bool NetworkSession::passes_as_sent(const std::pair<int, std::string>& source, const PoseUpdate& update,
