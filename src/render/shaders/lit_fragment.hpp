@@ -8,7 +8,10 @@
 // with copies fading by distance (copy_fade.hpp) and which texels are drawn after the head.
 
 #include <string>
+#include <utility>
 
+#include "render/shaders/atmosphere.hpp"
+#include "render/shaders/clouds.hpp"
 #include "render/shaders/copy_fade.hpp"
 #include "render/shaders/lit_air.hpp"
 #include "render/shaders/lit_clearcoat.hpp"
@@ -176,10 +179,11 @@ struct LitFeatures {
   bool clearcoat = false;     // only scenes with a coating need the layered BRDF
   bool water = false;         // refraction and procedural waves only when a scene needs them
   bool terrain = false;       // ground layers only when a scene has a terrain with them
+  bool atmosphere = false;    // the air's haze on far things and its clouds' shadows
 
   bool operator==(const LitFeatures& other) const {
     return sky_picture == other.sky_picture && soft_shadows == other.soft_shadows && clearcoat == other.clearcoat &&
-           water == other.water && terrain == other.terrain;
+           water == other.water && terrain == other.terrain && atmosphere == other.atmosphere;
   }
   bool operator!=(const LitFeatures& other) const { return !(*this == other); }
 };
@@ -190,15 +194,18 @@ inline constexpr const char* kWaterSwitch = "#define WATER\n";
 inline constexpr const char* kClearcoatSwitch = "#define CLEARCOAT\n";
 inline constexpr const char* kSoftShadowsSwitch = "#define SOFT_SHADOWS\n";
 inline constexpr const char* kTerrainSwitch = "#define TERRAIN\n";
+inline constexpr const char* kAtmosphereSwitch = "#define ATMOSPHERE\n";
 
 // The #defines that switch the features asked for on.
 inline std::string lit_switches(const LitFeatures& features) {
+  const std::pair<bool, const char*> asked[] = {
+      {features.sky_picture, kSkyPictureSwitch}, {features.soft_shadows, kSoftShadowsSwitch},
+      {features.clearcoat, kClearcoatSwitch},    {features.water, kWaterSwitch},
+      {features.terrain, kTerrainSwitch},        {features.atmosphere, kAtmosphereSwitch}};
   std::string switches;
-  if (features.sky_picture) switches += kSkyPictureSwitch;
-  if (features.soft_shadows) switches += kSoftShadowsSwitch;
-  if (features.clearcoat) switches += kClearcoatSwitch;
-  if (features.water) switches += kWaterSwitch;
-  if (features.terrain) switches += kTerrainSwitch;
+  for (const auto& [on, line] : asked) {
+    if (on) switches += line;
+  }
   return switches;
 }
 
@@ -206,8 +213,10 @@ inline std::string lit_switches(const LitFeatures& features) {
 // after its version line.
 inline std::string lit_fragment(const LitFeatures& features = {}) {
   const std::string switches = lit_switches(features);
-  std::string source = std::string(kLitHead) + kCopyFade + kLitAlpha + kLitShadows + kLitLocalShadows + kLitFoliage +
-                       kLitSky + kLitAir + kLitClearcoat;
+  std::string source =
+      std::string(kLitHead) + kCopyFade + kLitAlpha + kLitShadows + kLitLocalShadows + kLitFoliage + kLitSky;
+  if (features.atmosphere) source += std::string(kAtmosphereCommon) + kAtmosphereReading + kCloudLayer;
+  source += std::string(kLitAir) + kLitClearcoat;
   if (features.water) source += std::string(kWaterWaves) + kWaterFilter + kLitWater;
   source += lit_terrain() + kLitMain;
   const std::size_t version = source.find(kVersionLine);

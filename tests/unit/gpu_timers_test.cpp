@@ -31,3 +31,20 @@ TEST_CASE("timers that are off measure nothing and touch no graphics context") {
   timers.end();
   CHECK_FALSE(timers.timings().measured);
 }
+
+TEST_CASE("the mean of several frames' timings counts only the frames the card measured") {
+  GpuTimeAverage average;
+  CHECK_FALSE(average.mean().measured);
+  GpuTimings frame;
+  frame.measured = true;
+  frame.pass_ms = {1.0, 4.0, 2.0};
+  average.add(frame);
+  frame.pass_ms = {3.0, 8.0, 2.0};
+  average.add(frame);
+  average.add(GpuTimings{});  // not measured: left out
+  const GpuTimings mean = average.mean();
+  CHECK(mean.measured);
+  CHECK(mean.pass_ms[0] == doctest::Approx(2.0));
+  CHECK(mean.pass_ms[1] == doctest::Approx(6.0));
+  CHECK(mean.pass_ms[2] == doctest::Approx(2.0));
+}

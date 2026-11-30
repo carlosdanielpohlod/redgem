@@ -409,7 +409,7 @@ The scene's look while the game runs: sky, fog, light and effects, as its enviro
 - `Environment.set(**untyped settings) -> nil`: changes several settings at once, as []= does each: all of them, or none when one is refused *Experimental.*
 - `Environment.present? -> bool`: whether the scene has an environment object (environment = true) for scripts to change *Experimental.*
 
-The settings are the environment object's properties (see Levels): `sky_image`, `sky_intensity`, `ambient`, `fog_color`, `fog_density`, `fog_height`, `fog_falloff`, `fog_sun_scatter`, `haze`, `exposure`, `bloom`, `auto_exposure` and the rest. A new `sky_image` loads that picture, which takes a moment; a number or a color costs nothing. An unknown setting, or a value of the wrong kind, raises an ArgumentError (a String where a number goes: a TypeError). A scene without an environment object reads nil and refuses changes with a RuntimeError. Each machine keeps its own look: over the network, change it on every machine. A scene loaded anew starts from its own file.
+The settings are the environment object's properties (see Levels): `sky_image`, `sky_intensity`, `ambient`, `fog_color`, `fog_density`, `fog_height`, `fog_falloff`, `fog_sun_scatter`, `haze`, `atmosphere`, `atmosphere_haze`, `aerial_perspective`, `clouds`, `cloud_height`, `exposure`, `bloom`, `auto_exposure` and the rest. A new `sky_image` loads that picture, which takes a moment; a number or a color costs nothing. An unknown setting, or a value of the wrong kind, raises an ArgumentError (a String where a number goes: a TypeError). A scene without an environment object reads nil and refuses changes with a RuntimeError. Each machine keeps its own look: over the network, change it on every machine. A scene loaded anew starts from its own file.
 
 ## Material
 
@@ -441,6 +441,9 @@ The body of an object with body = "character": walks, jumps, climbs steps. See [
 - `grounded? -> bool`: whether it stands on something
 - `resize(height: Numeric, radius: Numeric) -> bool`: makes it an upright capsule this tall (end to end) and wide, feet kept in place (to crouch); false and no change when that would grow into something (standing up under a ceiling) or it already has that size. Call it in fixed_update *Experimental.*
 - `velocity -> Vector3`: its velocity
+- `state -> Hash[Symbol, untyped]`: what it is doing, to put back later: {position:, velocity:, grounded:} *Experimental.*
+- `state = Hash[Symbol, untyped] state`: puts it back as a state says (its position: and velocity:); what it stands on is found again from there, and its object is there at once *Experimental.*
+- `simulate(Numeric seconds, move: Vector3 = Vector3.new(0, 0, 0), jump: Numeric | nil = nil) -> bool`: steps it alone by seconds (more than 0), moving at move (horizontal) and jumping at jump speed when given, with gravity and sliding as a physics step, everything else where it is, nothing it meets pushed and no contact told: to go over a move again (prediction). What it was told for the next physics step stays for it. Once a fixed step, Time.fixed_delta *Experimental.*
 - `layer -> Symbol`: its collision layer, a Symbol *Experimental.*
 - `layer = Symbol name`: moves it to another collision layer *Experimental.*
 
