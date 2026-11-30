@@ -18,7 +18,7 @@ constexpr int kFramesToGiveUp = static_cast<int>(kDatagramGiveUpSeconds / kFrame
 constexpr int kFramesOfSilence = static_cast<int>(kDatagramSilenceSeconds / kFrame);
 // Enough for a probe, its answer, and a keepalive that shows the answer was heard.
 constexpr int kFramesToComeUp = static_cast<int>(2 * kKeepAliveSeconds / kFrame);
-constexpr int kProbeFlood = 20;
+constexpr int kProbeFlood = 16;  // (four seconds of probes: a guest gives up at five)
 constexpr const char* kHostAddress = "198.51.100.20";
 constexpr std::uint16_t kHostPort = 7777;
 constexpr const char* kGuestAddress = "203.0.113.7";
