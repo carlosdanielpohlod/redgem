@@ -17,6 +17,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **Property words are checked.** `scene_edit` and `redgem scene set` check the properties the
+  engine reads (`prop.body`, `prop.mass`, `prop.joint_damping`, `prop.tint`...) and refuse a wrong
+  value with what the property takes, instead of leaving it for the game to read as a default.
+  An environment object's settings are checked as the `environment` tool checks them. The docs
+  list every property word, the ones the editor writes too.
+
 - **Agents ask how things move.** MCP's `game_query` takes four more actions on the playing game:
   `path` (the walkable way between two points, with its length, or the nearest walkable points
   when there is none), `navigation` (the grid's size, cells and bake time, and its settings),
@@ -61,6 +67,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   player's machine what is still to replay. The host keeps half a second of steps for a machine,
   skips the oldest when more than 3 wait, refuses commands over 512 bytes, and counts what it
   dropped (`Network.input_stats`, and `inputs_dropped` per room in a dedicated server's status).
+- **Characters the host moves** (experimental). `add_component(NetworkSync, authority: :host)`:
+  the host moves a player's object from that player's input commands, and every machine follows
+  the host's poses. Each pose carries the number of the owner's last command the host applied
+  (`NetworkSync#acked_input`). `NetworkSync#moves?` says whether this machine is the one moving it.
+  `Network.spawn(..., authority: :host)` spawns such an object, with its physics on the host.
 - **A cap on the size of a game's textures, and textures compressed by the driver** (experimental).
   `game.json`'s `"textures": {"max_size": 2048}` scales down every texture of a scene, those inside
   `.glb` models included, as it loads. `"compression": "driver"` has the graphics driver compress

@@ -27,8 +27,8 @@ using Setting = EnvironmentSetting;
 // renderer holds the numbers to their ranges.
 const Setting& setting_named(mrb_state* mrb, const std::string& key) {
   const Setting* found = environment_setting(key);
-  if (found == nullptr) mrb_raisef(mrb, E_ARGUMENT_ERROR, "Environment has no setting %s", key.c_str());
-  return *found;
+  if (found != nullptr) return *found;
+  mrb_raisef(mrb, E_ARGUMENT_ERROR, "Environment has no setting %s", key.c_str());
 }
 
 // Whether an object is one whose properties describe the environment (scene_environment() takes
