@@ -76,6 +76,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   the light around are hidden where ambient occlusion hides it, as the view's angle says, and
   under a surface's own horizon, where its normal map tilts it away. Far away, a normal map's
   bumps too fine to show make the surface rougher, instead of glinting.
+- **The view model lies in the world's shade.** A first-person weapon and arms take the sun's
+  shadow where the eye is: under a tree or a roof they are shaded as the world around them, not lit
+  as if pasted on. The world's nearest point and spot lights light them too, so they match a lamp-lit
+  room. The fill light from the eye still keeps them readable in the dark.
 - **Tone curves that keep hues** (experimental). `tone_mapping = "filmic"` takes the curve by each
   pixel's brightest channel and scales the others with it, then pales highlights toward white, as
   film does: sunlit greens stay green instead of sliding to yellow-lime, as they do through the

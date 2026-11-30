@@ -52,6 +52,7 @@ constexpr std::pair<int ShadowUniforms::*, const char*> kShadowUniforms[] = {
     {&ShadowUniforms::cascades, shaders::kShadowCascades},
     {&ShadowUniforms::sun_size, shaders::kSunSize},
     {&ShadowUniforms::depth_range, shaders::kShadowDepthRange},
+    {&ShadowUniforms::anchor, shaders::kShadowAnchor},
 };
 
 // A uniform of the lit shader, and where its location is kept.
@@ -180,7 +181,9 @@ Shader compile_shader(const char* vertex, const char* fragment, const char* name
   const std::string fragment_text = shaders::for_this_gpu(fragment);
   const Shader compiled =
       LoadShaderFromMemory(vertex != nullptr ? vertex_text.c_str() : nullptr, fragment_text.c_str());
-  if (!IsShaderValid(compiled)) throw std::runtime_error(std::string("failed to compile the ") + name + " shader");
+  // (raylib answers a program that does not compile or link with its own default one.)
+  if (!IsShaderValid(compiled) || compiled.id == rlGetShaderIdDefault())
+    throw std::runtime_error(std::string("failed to compile the ") + name + " shader");
   return compiled;
 }
 

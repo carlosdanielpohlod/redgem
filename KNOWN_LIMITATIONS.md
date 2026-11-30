@@ -45,8 +45,7 @@ the same pull request.
   normals only; its smaller copies smooth the ridges flat far away instead of making the surface
   rougher there. The terrain's layers and water take none. A picture added to the images folder,
   or named anew, while the scene is open shows once the scene is loaded again. The layer takes a
-  texture unit of its own: a card with only the 16 units OpenGL 3.3 promises loses the last of the
-  frame's (the motion of shape keys for temporal smoothing, then the terrain's layers).
+  texture unit of its own, one more for the frame's (the air's tables now reach the 26th unit).
 - Ambient occlusion darkens the whole picture where it falls, reflections and highlights included, not
   only the light from the sky. See-through surfaces other than water (glass, leaves blended in)
   keep no depth, so it shades them as it shades what is behind them.
@@ -106,8 +105,11 @@ the same pull request.
   and debug lines are the world's, drawn with the world's field of view (start them at
   `Camera.from_view_model`), and the weapon is never hidden behind particles. It writes no motion
   for temporal anti-aliasing: where it is, the frames before count for less, so its edges are
-  smoothed less. The world's ambient occlusion may darken its edges a little. Point and spot
-  lights of the scene do not light it, and its own fill light is fixed (white, from the eye).
+  smoothed less. The world's ambient occlusion may darken its edges a little. The scene's point
+  and spot lights nearest the eye light it without their shadows (a lamp behind a wall still
+  does), and its own fill light is fixed
+  (white, from the eye). It takes the sun's shadow of the eye, all of it at once: a leaf's shadow
+  does not cross it.
   `Camera.from_view_model` works from the steady camera: while it shakes, what starts there is
   off the muzzle by as much as the shake moves the picture.
 - Scattered copies (`Scatter.place`) are drawn only: they are not objects, so no decal lands on

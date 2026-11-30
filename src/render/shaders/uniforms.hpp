@@ -42,6 +42,7 @@ inline constexpr const char* kOcclusionStrength = "occlusionStrength";
 inline constexpr const char* kShadowMap = "shadowMap";
 inline constexpr const char* kLightViewProjection = "lightViewProjection";
 inline constexpr const char* kShadowStrength = "shadowStrength";
+inline constexpr const char* kShadowAnchor = "shadowAnchor";
 inline constexpr const char* kShadowTexel = "shadowTexel";
 inline constexpr const char* kShadowDepthRange = "shadowDepthRange";
 inline constexpr const char* kFrameTexels = "frameTexels";

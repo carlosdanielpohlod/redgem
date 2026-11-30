@@ -64,7 +64,7 @@ void main() {
   vec3 toSun = normalize(-sunDirection);
   float sunLit = sunVisibility(fragPosition, sunSide(flatNormal, toSun), toSun);
 #ifdef ATMOSPHERE
-  sunLit *= cloudShadow(fragPosition, toSun);
+  sunLit *= cloudShadow(mix(fragPosition, shadowAnchor.xyz, shadowAnchor.w), toSun);
 #endif
   vec3 color = (shadeSurface(n, v, toSun, sunColor * PI, albedo, f0, rough, metal) + throughLeaf(flatNormal, v, toSun, albedo)) * sunLit;
   for (int i = 0; i < pointLightCount; ++i) {
