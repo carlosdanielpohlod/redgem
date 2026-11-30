@@ -18,10 +18,7 @@ namespace redgem::net {
 
 class Middleman {
  public:
-  explicit Middleman(std::uint16_t target) : target_(target) {
-    std::string error;
-    listener_ = Socket::listen_local(0, error);  // (this computer only)
-  }
+  explicit Middleman(std::uint16_t target) : listener_(listen_here()), target_(target) {}
 
   bool valid() const { return listener_.valid(); }
   std::uint16_t port() const { return listener_.local_port(); }
@@ -149,6 +146,12 @@ class Middleman {
     // (What one side hung up on, the other hears hung up too, once what it said went through.)
     hang_up_when_drained(line.near_gone, line.held_far, line.to_far, line.far);
     hang_up_when_drained(line.far_gone, line.held_near, line.to_near, line.near);
+  }
+
+  // A port of this computer only, for the machine to call; not valid() when none could open.
+  static Socket listen_here() {
+    std::string error;
+    return Socket::listen_local(0, error);
   }
 
   Socket listener_;
