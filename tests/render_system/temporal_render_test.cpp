@@ -103,6 +103,7 @@ NodeDesc dark_environment(PropertyMap props) {
   for (const char* off : {"fog_density", "ambient", "bloom", "vignette", "sun_glow", "grain", "ambient_occlusion"}) {
     node.props[off] = 0.0;
   }
+  node.props["atmosphere"] = false;  // the sky its black colors, not the air's
   node.props["environment"] = true;
   return node;
 }

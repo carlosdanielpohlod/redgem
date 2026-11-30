@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "core/clock.hpp"
 #include "project/mcp_tools.hpp"
 
 namespace redgem::tools::mcp {
@@ -40,8 +41,9 @@ std::filesystem::path partial_file(const std::filesystem::path& video);
 
 // Runs a recording (`words`, the program first) that writes partial_file(video), for at most
 // `limit`: what game_record answers. A finished one replaces `video`; one past its limit is
-// stopped, and what it wrote is left in the partial file.
+// stopped, and what it wrote is left in the partial file. The limit is kept on `clock` (see
+// run_within).
 Json run_recording(const std::vector<std::string>& words, const std::filesystem::path& video,
-                   std::chrono::milliseconds limit);
+                   std::chrono::milliseconds limit, Clock& clock = steady_clock());
 
 }  // namespace redgem::tools::mcp

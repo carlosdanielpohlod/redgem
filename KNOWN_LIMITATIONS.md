@@ -46,6 +46,15 @@ the same pull request.
   the editor, which shows every texture at full size. It does not shrink `.ktx2` pictures, which go
   to the card as they are. Compression by the driver is BC1 and BC3 only: no BC5 for normal maps nor BC7,
   and none on OpenGL ES (Android, the web).
+- The air's haze (`atmosphere`) lies over surfaces and its sky, but not over particles. Its clouds
+  are one flat layer, drawn in the sky only (not over the scene between the camera and them) and
+  seen from under it only: a camera above `cloud_height` sees none, though their shadows still
+  fall. The air's light is not shadowed by hills or trees: haze in the shade glows as in the open.
+  A graphics card with fewer than 25 texture units (some phones) gets no air: the sky's colors
+  are drawn instead.
+  The sky's light takes the clouds over the scene's middle as they were when it was last worked
+  out (when the sun, the air or the eye's height changed), not those drifting over the camera.
+  An 8K sky picture takes about 650 MB of memory while it loads, and 256 MB on the card.
 - Low fog (`fog_falloff`), its sunlight (`fog_sun_scatter`) and `haze` lie over surfaces only.
   The sky behind them gets none, so a scene with thick low fog matches its `fog_color` to the
   horizon. What water reflects is fogged as before, as thick at any height. The fog's light is
@@ -380,8 +389,9 @@ the same pull request.
 The 1.0 blockers still open are what a competitive multiplayer first-person shooter needs, and a
 menu whose look each game sets:
 
-- Character movement decided by the host from the players' input commands (the commands
-  themselves are in: `Network.input`), and prediction with correction on the player's own machine.
+- Prediction with correction on the player's own machine. The host moves a player's character
+  from its input commands (`NetworkSync` `authority: :host`), but until then the owner sees its own
+  character a round trip behind.
 - An unreliable, sequenced channel for inputs and positions beside the reliable one.
 - A theme for `GameMenu`: fonts, colors, buttons, layout, the title screen's background and logo,
   transitions, sounds and music, from `game.json` or Ruby.
@@ -409,19 +419,6 @@ menu whose look each game sets:
   engine's; the run above swapped in tools/android/emulator_tcmalloc_stand_in.c (how, in it).
   With SwiftShader graphics it crashed in SwiftShader's compiled drawing code, and has not been
   tried with the stand-in. The continuous integration only builds the player.
-
-### Engineering
-
-- A few test cases still need the real clock, so a very slow computer can fail them. Some check
-  that work ends in time: a flood of messages, many numbers to parse, a large physics world taken
-  apart, twenty games whose web requests end at once, an agent's stray child process, and the
-  bridge giving up on a silent editor. Some need real time to pass: a flood paced for the system's
-  own TCP timers, a relay's wait woken by a call from another thread, a web request cancelled while
-  it waits, the scripts' watchdog sleeping while no script runs, and a dedicated server's rooms,
-  which play on threads of their own on the real clock. The rest only print times (the encrypted
-  joins, navigation baking, async scene frames) or check a lower bound that cannot fail early (a
-  save key's bounded wait). Every other test counts rounds or frames, waits for the other thread or
-  socket, or runs on a test's clock (`tests/fake_clock.hpp`, `tests/socket_rounds.hpp`).
 
 ## After 1.0
 
@@ -875,6 +872,13 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   of their own.
 - Why a game turned a guest away is in the language of the machine that turned it away (the
   host, the relay or the dedicated server), not in the guest's.
+- MCP's `game_query` `path` finds the way the grid has: bodies that move are not in it, as for
+  `Navigation.path`. `animation` tells one character's clip at a time, not the layers mixed over
+  it, and `physics` counts the joints of the scene's objects and their spawned copies, not the ones
+  scripts made with `Joint`.
+- MCP's `material` does not set a normal map's strength, the occlusion's strength, the dithered
+  see-through of hair cards, or water: they keep what the scene's file says. A picture it puts in a
+  slot is any picture file inside the game, not only of `images/`, and goes into the scene's file.
 - MCP's `environment` checks each setting's kind and range, but not that a `sky_image` is in the
   images folder: a missing picture shows the gradient sky. `game_shot`'s `from` and `look_at`
   camera has the default lens (45 degrees), and a script that makes a camera of its own while the

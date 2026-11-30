@@ -26,7 +26,7 @@ ProcessEnd run_to_end(const std::vector<std::string>& /*arguments*/, const std::
 }
 
 ProcessEnd run_within(const std::vector<std::string>& /*arguments*/, const std::filesystem::path& /*output*/,
-                      std::chrono::milliseconds /*limit*/) {
+                      std::chrono::milliseconds /*limit*/, Clock& /*clock*/) {
   return {};
 }
 
@@ -39,7 +39,6 @@ ProcessEnd run_within(const std::vector<std::string>& /*arguments*/, const std::
 #else
 #include <array>
 #include <optional>
-#include <thread>
 
 #include <cerrno>
 
@@ -191,11 +190,11 @@ std::optional<ProcessEnd> ended(pid_t process) {
 
 // Waits for it to end, for at most `limit`; then kills its process group: it, and what it
 // started (a recording's encoder).
-ProcessEnd end_within(pid_t process, std::chrono::milliseconds limit) {
-  const auto deadline = std::chrono::steady_clock::now() + limit;
-  while (std::chrono::steady_clock::now() < deadline) {
+ProcessEnd end_within(pid_t process, std::chrono::milliseconds limit, Clock& clock) {
+  const double deadline = clock.now() + std::chrono::duration<double>(limit).count();
+  while (clock.now() < deadline) {
     if (const auto end = ended(process)) return *end;
-    std::this_thread::sleep_for(kPollInterval);
+    clock.sleep(std::chrono::duration<double>(kPollInterval).count());
   }
   kill(-process, SIGKILL);
   ProcessEnd end = end_of(process);
@@ -270,7 +269,7 @@ ProcessEnd run_to_end(const std::vector<std::string>& arguments, const std::file
 }
 
 ProcessEnd run_within(const std::vector<std::string>& arguments, const std::filesystem::path& output,
-                      std::chrono::milliseconds limit) {
+                      std::chrono::milliseconds limit, Clock& /*clock*/) {
   const std::string command =
       shell_command(arguments) + kReadNothingWriteTo + shell_command({output.string()}) + kErrorsWithOutput;
   return run_shell_within(command, limit);
@@ -327,13 +326,13 @@ ProcessEnd run_to_end(const std::vector<std::string>& arguments, const std::file
 }
 
 ProcessEnd run_within(const std::vector<std::string>& arguments, const std::filesystem::path& output,
-                      std::chrono::milliseconds limit) {
+                      std::chrono::milliseconds limit, Clock& clock) {
   posix_spawn_file_actions_t actions;
   read_nothing_write_to(actions, output);
   posix_spawn_file_actions_adddup2(&actions, STDOUT_FILENO, STDERR_FILENO);
   const pid_t process = spawn_in_group(arguments, actions);
   posix_spawn_file_actions_destroy(&actions);
-  return process == 0 ? ProcessEnd{} : end_within(process, limit);
+  return process == 0 ? ProcessEnd{} : end_within(process, limit, clock);
 }
 #endif
 

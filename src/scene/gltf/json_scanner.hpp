@@ -11,6 +11,11 @@
 
 namespace redgem {
 
+// The longest number read, in characters: more digits than a double can tell apart, with room to
+// spare. A number is read from a copy of its own characters, never more, so reading many numbers
+// takes as long as reading their text once.
+inline constexpr std::size_t kMaxJsonNumberLength = 64;
+
 class JsonError : public std::runtime_error {
  public:
   using std::runtime_error::runtime_error;

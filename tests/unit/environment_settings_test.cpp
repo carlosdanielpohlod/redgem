@@ -106,3 +106,16 @@ TEST_CASE("a setting takes values of its kind within its range, the height fog's
   const EnvironmentSetting* density = environment_setting(env::kFogDensity);
   CHECK(environment_value_problem(*density, -1.0) == "fog_density takes a number 0 or more");
 }
+
+TEST_CASE("a new scene's sky is the air's, clear, and a scene can turn the air off") {
+  const Environment day = environment_from_props({});
+  CHECK(day.atmosphere);
+  CHECK(day.clouds == doctest::Approx(0.0f));
+  CHECK(day.cloud_height > 0.0f);
+  CHECK(day.atmosphere_haze == doctest::Approx(1.0f));
+  CHECK(day.aerial_perspective == doctest::Approx(1.0f));
+  const Environment plain = environment_from_props({{"atmosphere", false}, {"clouds", 3.0}, {"atmosphere_haze", 4.0}});
+  CHECK_FALSE(plain.atmosphere);
+  CHECK(plain.clouds == doctest::Approx(1.0f));  // past full: full
+  CHECK(plain.atmosphere_haze == doctest::Approx(4.0f));
+}
