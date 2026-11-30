@@ -75,11 +75,11 @@ inline constexpr int kRepeatedAnimationPoses = 3;
 // The input commands the host dropped (Network.input_stats): repeats and ones older than one it
 // kept, ones past what waits for a machine, ones dropped to catch up when too many waited, and
 // ones too long. Counted on the host, for its scripts and a dedicated server's status.
-struct InputDrops {
-  long old = 0;
-  long overflow = 0;
-  long caught_up = 0;
-  long oversized = 0;
+struct InputDrops {  // 64-bit, as a script's Integer is (long is 32-bit on Windows)
+  std::int64_t old = 0;
+  std::int64_t overflow = 0;
+  std::int64_t caught_up = 0;
+  std::int64_t oversized = 0;
 };
 // The objects of one machine the host remembers the others place where it believes them (see
 // relay_pose); past that, a new one is placed where its machine says again from its next whole pose on.

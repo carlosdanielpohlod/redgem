@@ -6,6 +6,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <string>
 #include <utility>
 
 #include "app/scene_files.hpp"
@@ -178,6 +179,24 @@ TEST_CASE("the character walks with input, hits the coin trigger and the coin is
   CHECK(ruby(*engine, "$coin_destroyed") == "true");
   CHECK(engine->scene().find("Coin") == kNoObject);
   CHECK(ruby(*engine, "Scene.find_all(:coin).size") == "0");
+}
+
+TEST_CASE("a script keeps a character's state, puts it back, and steps the character alone") {
+  auto engine = sandbox();
+  frames(*engine, kOneSecondOfFrames);
+  ruby(*engine, "$hero = Scene.find('Hero'); $saved = $hero.character.state");
+  CHECK(ruby(*engine, "$saved[:grounded]") == "true");
+  ruby(
+      *engine,
+      "$hero.character.state = { position: $saved[:position] + Vector3.new(0, 3, 0), velocity: Vector3.new(0, 0, 0) }");
+  // (Its object is there at once, as after a step.)
+  CHECK(position_of(*engine, "Hero").y == doctest::Approx(std::stof(ruby(*engine, "$saved[:position].y + 3"))));
+  CHECK(ruby(*engine, "$hero.character.state[:grounded]") == "false");
+  CHECK(ruby(*engine, "$hero.character.simulate(Time.fixed_delta)") == "true");
+  CHECK_FALSE(engine->scripts().eval("$hero.character.simulate(0)", "zero.rb").ok);
+  CHECK(ruby(*engine, "$hero.character.state[:velocity].y < 0") == "true");
+  ruby(*engine, "$hero.character.state = $saved");
+  CHECK(ruby(*engine, "$hero.character.state[:grounded]") == "true");
 }
 
 TEST_CASE("jumping leaves the ground") {

@@ -1,6 +1,8 @@
 // Network natives for input commands (network_inputs.rb): how long a command is as it travels,
 // and what the host dropped of the others' commands (NetworkSession::input_drops).
 
+#include <cstdint>
+
 #include <mruby.h>
 #include <mruby/hash.h>
 
@@ -16,7 +18,7 @@ namespace {
 
 using namespace binding;
 
-mrb_value count_value(mrb_state* mrb, long count) { return mrb_int_value(mrb, static_cast<mrb_int>(count)); }
+mrb_value count_value(mrb_state* mrb, std::int64_t count) { return mrb_int_value(mrb, static_cast<mrb_int>(count)); }
 
 // Network.__input_bytes(data): how many bytes a command takes as it travels (MessagePack); a
 // TypeError, as Network.emit's, for what cannot travel.

@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "render/scene_lights.hpp"
+#include "render/shaders/atmosphere.hpp"
 #include "render/shaders/uniforms.hpp"
 
 namespace redgem {
@@ -19,8 +20,7 @@ constexpr float kLightFadeDistance = 12.0f;  // meters over which the farthest u
 
 }  // namespace
 
-void Renderer::Impl::apply_lights(const Scene& scene, const Environment& env, Vec3 viewer) {
-  SceneLights lights = scene_lights(scene);
+void Renderer::Impl::apply_lights(SceneLights lights, const Environment& env, Vec3 viewer) {
   pick_frame_lights(std::move(lights.points), env, viewer);
   const Vector3 sun_direction = to_raylib(lights.sun_direction);
   const Vector3 sun_color = to_raylib(lights.sun_color);
@@ -65,8 +65,9 @@ void Renderer::Impl::send_particle_lights(Vector3 sun_direction, Vector3 sun_col
   send(particle_shader, at.sun_direction, sun_direction);
   send(particle_shader, at.sun_color, sun_color);
   send(particle_shader, at.ambient, env.ambient);
-  send(particle_shader, at.sky_top, to_raylib(env.sky_top));
-  send(particle_shader, at.sky_horizon, to_raylib(env.sky_horizon));
+  const render_math::SkyGradient around = sky_gradient(env);
+  send(particle_shader, at.sky_top, to_raylib(around.top));
+  send(particle_shader, at.sky_horizon, to_raylib(around.horizon));
   send(particle_shader, at.ground, to_raylib(env.ground));
   send(particle_shader, at.point_count, points.count);
   if (points.count == 0) return;
@@ -78,8 +79,9 @@ void Renderer::Impl::send_particle_lights(Vector3 sun_direction, Vector3 sun_col
 
 // What surfaces are lit by from all around, what hides them far away, and the time foliage sways by.
 void Renderer::Impl::send_atmosphere(const Environment& env) {
-  send(shader, lit_uniforms.sky_top, to_raylib(env.sky_top));
-  send(shader, lit_uniforms.sky_horizon, to_raylib(env.sky_horizon));
+  const render_math::SkyGradient around = sky_gradient(env);
+  send(shader, lit_uniforms.sky_top, to_raylib(around.top));
+  send(shader, lit_uniforms.sky_horizon, to_raylib(around.horizon));
   send(shader, lit_uniforms.ground, to_raylib(env.ground));
   send(shader, lit_uniforms.fog_color, to_raylib(env.fog_color));
   send(shader, lit_uniforms.fog_density, env.fog_density);
@@ -88,6 +90,7 @@ void Renderer::Impl::send_atmosphere(const Environment& env) {
   send(shader, lit_uniforms.fog_sun_scatter, env.fog_sun_scatter);
   send(shader, lit_uniforms.haze_density, env.haze);
   send(shader, lit_uniforms.time, now());
+  if (lit_features.atmosphere) send_air_reading(shader, env);
 }
 
 // The sky dome shows the same sky the surfaces are lit by.
@@ -98,9 +101,12 @@ void Renderer::Impl::send_sky_dome(const Environment& env, Vector3 sun_direction
   send(sky_shader, shaders::kSunDirection, sun_direction);
   send(sky_shader, shaders::kSunColor, sun_color);
   send(sky_shader, shaders::kSunGlow, env.sun_glow);
+  if (!air.sky) return;
+  send_air_reading(sky_shader, env);
 }
 
 void Renderer::Impl::draw_sky(const Camera3D& camera) {
+  send(sky_shader, shaders::kEyePosition, camera.position);
   rlDisableBackfaceCulling();
   rlDisableDepthMask();
   rlDisableDepthTest();

@@ -560,6 +560,9 @@ redgem_add_library(redgem_runtime
   render/sky_light.cpp
   render/sky_picture.cpp
   render/renderer_sky.cpp
+  render/atmosphere.cpp
+  render/cloud_noise.cpp
+  render/renderer_atmosphere.cpp
   render/shadow_cascades.cpp
   render/temporal.cpp
   render/gl_extras.cpp

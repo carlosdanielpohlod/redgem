@@ -153,6 +153,7 @@ unit/temp_dirs_test.cpp
   unit/quality_test.cpp
   unit/culling_test.cpp
   unit/render_math_test.cpp
+  unit/atmosphere_test.cpp
   unit/font_chain_test.cpp
   unit/bidi_text_test.cpp
   unit/material_alpha_test.cpp
@@ -251,6 +252,7 @@ unit/temp_dirs_test.cpp
   unit/session_history_test.cpp
   unit/capsule_shape_test.cpp
   integration/physics_world_test.cpp
+  integration/character_replay_test.cpp
   integration/character_resize_test.cpp
   integration/threaded_physics_test.cpp
   integration/physics_debug_test.cpp
@@ -767,6 +769,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/specular_brdf_render_test.cpp
                render_system/texture_limits_render_test.cpp
                render_system/height_fog_render_test.cpp
+               render_system/atmosphere_render_test.cpp
                render_system/render_look_test.cpp render_system/water_render_test.cpp render_system/scatter_lod_render_test.cpp render_system/screen_lod_render_test.cpp render_system/particle_render_test.cpp
                render_system/see_through_render_test.cpp render_system/temporal_render_test.cpp
                render_system/mirrored_render_test.cpp

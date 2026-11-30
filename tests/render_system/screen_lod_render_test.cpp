@@ -28,8 +28,11 @@ constexpr float kMostly = 0.9f;  // how much of an unfaded cube a cross-fade mus
 constexpr float kCenter = 0.5f;
 constexpr float kHalf = 0.5f;
 
-bool red(::Color c) { return c.r > c.g && c.r > c.b; }
-bool green(::Color c) { return c.g > c.r && c.g > c.b; }
+// A channel well over the other two: the meshes' own colors, not the air's ground under the horizon.
+constexpr int kClearly = 32;
+bool over(int channel, int other, int another) { return channel > other + kClearly && channel > another + kClearly; }
+bool red(::Color c) { return over(c.r, c.g, c.b); }
+bool green(::Color c) { return over(c.g, c.r, c.b); }
 bool colored(::Color c) { return red(c) || green(c); }
 
 float tan_half_fov() { return std::tan(degrees_to_radians(config::kDefaultFovYDegrees) * kHalf); }
