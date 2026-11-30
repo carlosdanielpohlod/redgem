@@ -174,6 +174,7 @@ inline constexpr const char* kAberration = "aberration";
 inline constexpr const char* kToneMapping = "tone_mapping";
 inline constexpr const char* kFilmicToneMapping = "filmic";
 inline constexpr const char* kAgxToneMapping = "agx";
+inline constexpr const char* kToneCurveChoices = "filmic|agx";  // the two above, as a setting's choices
 // The sky as a picture of the game's images folder, which also lights the scene.
 inline constexpr const char* kSkyImage = "sky_image";        // its name
 inline constexpr const char* kSkyRotation = "sky_rotation";  // degrees it is turned around the vertical

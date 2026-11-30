@@ -59,6 +59,7 @@ const float FILMIC_C = 2.43;
 const float FILMIC_D = 0.59;
 const float FILMIC_E = 0.14;
 const float FILMIC_TINY = 1e-6;  // a black pixel's brightest channel, so as not to divide by zero
+const float BRIGHTEST_GRADED = 65504.0;  // half float's largest: the most light the grade gives the curve
 const float HIGHLIGHT_START = 0.5;
 const float HIGHLIGHT_PALING = 0.8;
 // AgX (Troy Sobotka's; this polynomial fit after Benjamin Wrensch): the light into a wider gamut
@@ -126,9 +127,12 @@ vec3 filmic(vec3 color) {
 }
 
 // Saturation, then contrast as a power around middle grey (in stops, as film's is), in linear light.
+// The power's base and exponent stay above 0 (pow(0, 0) is undefined), its result below half
+// float's largest, so a bright sun under strong contrast stays white instead of overflowing.
 vec3 graded(vec3 color) {
-  color = max(mix(vec3(dot(color, LINEAR_LUMA)), color, saturation), 0.0);
-  return LINEAR_MID_GREY * pow(color / LINEAR_MID_GREY, vec3(contrast));
+  color = max(mix(vec3(dot(color, LINEAR_LUMA)), color, saturation), FILMIC_TINY);
+  vec3 spread = pow(color / LINEAR_MID_GREY, vec3(max(contrast, FILMIC_TINY)));
+  return min(LINEAR_MID_GREY * spread, vec3(BRIGHTEST_GRADED));
 }
 
 float noise(vec2 at) { return fract(sin(dot(at, NOISE_DIRECTION)) * NOISE_SCALE); }
