@@ -324,6 +324,7 @@ unit/temp_dirs_test.cpp
   integration/http_game_test.cpp
   integration/network_session_test.cpp
   integration/network_datagrams_test.cpp
+  integration/relay_datagrams_test.cpp
   integration/network_reconnect_test.cpp
   integration/movement_validation_test.cpp
   integration/multiplayer_test.cpp
