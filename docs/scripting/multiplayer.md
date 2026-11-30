@@ -122,8 +122,32 @@ floods of tiny messages count too).
 ## By the host's address
 
 Without a relay, players anywhere can still join the host's public address
-(`Network.join("203.0.113.7")`) if the host's router forwards the game's port (7777, TCP) to the
-host's machine.
+(`Network.join("203.0.113.7")`) if the host's router forwards the game's port (7777, TCP, and UDP
+for poses and input commands: see "Poses and input commands over UDP") to the host's machine.
+
+## Poses and input commands over UDP
+
+In a game hosted directly, the poses `NetworkSync` sends and the input commands of
+`Network.input` (with their acks) also go over UDP, beside each player's TCP connection. Over UDP
+a lost packet holds nothing up: a pose lost on the way is made good by the next one, and each
+packet carries a player's three newest commands the host has not acked, so a lost command comes
+with the next. With no new command, those go again every 0.1 seconds, for half a second at most.
+The host hears each command once: the copies that come again are dropped before the game sees
+them, and do not count in `Network.input_stats`.
+Everything else (messages, joins, approval, reconnecting) stays on the connection.
+
+- The host offers each player its UDP port (the game's port number when it is free) and a key for
+  each direction, over the encrypted connection. Every packet is encrypted and checked with those
+  keys, so a packet that was changed, replayed or forged is dropped.
+- A player uses UDP once a packet came back from the host, and only while the host still answers
+  (3 seconds without an answer and it goes back to TCP until UDP works again). With no answer
+  within 5 seconds (a firewall that blocks UDP) it sends everything over TCP for the rest of the
+  game, as before. The game plays the same either way; only the delay differs.
+- An object's pose that arrives after a newer one is dropped, so nothing moves back in time.
+- A player whose router gives it another UDP port mid-game is followed there.
+- When a player goes back to TCP, its commands the host has not acked go again over TCP. Commands
+  sent over UDP in the last seconds before that, while nothing came back, may be lost.
+- A room on a relay or a dedicated server sends everything over TCP for now.
 
 A host reached directly, whether it is a player or a dedicated server, lets go of a machine that
 sends far more than a game does: more than 256 KB a second over time (and a burst of 2 MB), or
@@ -461,8 +485,36 @@ the host sends of the object carries the number of the owner's last command it a
 `sync.acked_input` gives it: on the owner's machine, as of the newest pose that arrived; on the
 host, as of now.
 
-Until prediction comes in (see KNOWN_LIMITATIONS.md), the owner sees its own character as the
-others do: a moment behind, the time a command takes to reach the host and its pose to come back.
+Alone, the owner sees its own character as the others do: a moment behind, the time a command
+takes to reach the host and its pose to come back. A character also predicts it (below).
+
+### Prediction
+
+*Experimental.* `PredictedCharacter` moves the player's own character at once on its machine, from
+the same commands it sends the host. When the host's pose of it comes, it puts the character where
+the host had it and goes over the commands the host had not applied yet
+(`CharacterController#simulate`). If the host disagreed, the difference is smoothed out over 0.1 s,
+or jumped over when it is more than 0.5 m.
+
+```ruby
+hero.add_component(NetworkSync, owner: peer, key: "hero-#{peer}", authority: :host)
+predicted = hero.add_component(PredictedCharacter)
+predicted.read_input { { x: Input.axis(:horizontal), z: Input.axis(:vertical), jump: Input.pressed?(:jump) } }
+predicted.move do |command, _dt|
+  { move: Vector3.new(command[:x], 0, command[:z]) * SPEED, jump: (JUMP_SPEED if command[:jump]) }
+end
+```
+
+The same `move` block runs on the host and on the player's machine, so both move the character the
+same way: give it nothing but the command (no `Input`, no randomness). It returns what the
+character does in one fixed step, `move:` (a horizontal velocity) and `jump:` (a speed, or nil).
+`read_input` runs only on the player's machine. Alone, and on the host for its own player, the
+character moves from the input with no network in between.
+
+`predicted.corrections` counts the poses that put the character elsewhere than predicted, and
+`predicted.snaps` counts those it jumped over. Walking where both machines see the same world,
+neither grows. The character's object needs a body (`body = "character"`) on the host and on
+its owner's machine. `Network.spawn(..., authority: :host)` gives it one on both.
 
 ## Changing level together
 
@@ -627,8 +679,9 @@ and join `127.0.0.1` in the other.
 
 There is no matchmaking or public list of games: players are on the same network, share a room
 code, or know the host's or the server's address. No relay or server is run for you: each game
-runs its own. Every message passes through the host (or the relay), over TCP: a packet lost on
-the way holds up the ones after it. Lag compensation (experimental) rewinds only what a
+runs its own. Every message passes through the host (or the relay), over TCP, but for poses and
+input commands in a game hosted directly, which go over UDP when it gets through: on a relay or a
+dedicated server, a packet lost on the way holds up the ones after it. Lag compensation (experimental) rewinds only what a
 `NetworkSync` keeps in step, and not in a room on a relay: there the host's handlers get no view
 time, and a shot is judged where things are now. Connections are
 encrypted, but who answers is checked only when the game gives its fingerprint (see "Encrypted

@@ -81,8 +81,12 @@ struct Pose {
 class PoseReceiver {
  public:
   // The pose machine `from` says one of its objects is at now: what it said before, with what
-  // changed; nothing while no whole pose of that object came from it yet.
-  std::optional<Pose> take(int from, const PoseUpdate& update);
+  // changed; nothing while no whole pose of that object came from it yet, and nothing for a pose
+  // of a `number` (kPoseNumber: 0 for none) no newer than the newest taken of that object.
+  std::optional<Pose> take(int from, const PoseUpdate& update, std::int64_t number = 0);
+  // Whether a pose of that number is no newer than the newest taken of that object (one that
+  // arrived late, over datagrams): nothing of it is used.
+  bool stale(int from, const std::string& key, std::int64_t number) const;
   // Forgets the objects of a machine that left.
   void forget(int peer);
 
@@ -90,6 +94,7 @@ class PoseReceiver {
   struct Known {
     Vec3 position;
     std::uint32_t rotation = 0;
+    std::int64_t number = 0;  // of the newest pose taken (0: none numbered)
   };
   using Source = std::pair<int, std::string>;  // a machine's id, and its object's key
 

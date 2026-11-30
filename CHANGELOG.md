@@ -17,6 +17,24 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **Poses and input commands go over UDP.** In a game hosted directly, `NetworkSync`'s poses and
+  `Network.input`'s commands (and their acks) also travel over UDP, encrypted with keys the host
+  gives over the connection, so a lost packet no longer holds up the ones after it. Each packet
+  repeats a player's three newest commands; a pose older than one shown is dropped. Where UDP does
+  not get through, the game goes on over TCP as before. The host's port is forwarded for UDP as
+  well as TCP. Rooms on a relay or a dedicated server still use TCP for everything. The protocol
+  is now version 5: machines of an older version are turned away.
+
+- **Prediction** (experimental). `PredictedCharacter` moves a player's own character at once on
+  its machine, from the same input commands the host moves it by (`NetworkSync`
+  `authority: :host`). When the host's pose comes, it puts the character where the host had it,
+  replays the commands the host had not applied yet, and smooths a difference out over 0.1 s (or
+  jumps over one past 0.5 m). `corrections` and `snaps` count them. `Network.spawn(..., authority:
+  :host)` now gives the owner's machine a body too.
+- **A character's moves gone over again** (experimental). `CharacterController#state` gives
+  `{position:, velocity:, grounded:}`, and `state=` puts the character back there.
+  `simulate(seconds)` steps that one character alone, with nothing it meets pushed and no contact
+  told. This is what prediction replays a player's moves with.
 - **A sky made of air.** The environment's new `atmosphere` (on by default) draws the sky from how
   sunlight scatters in the air: blue overhead, pale and hazy at the horizon, orange at sunset,
   with the sun's disc. The sun's light is reddened as it crosses the air, surfaces are lit by that
