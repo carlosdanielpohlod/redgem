@@ -21,6 +21,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   `{position:, velocity:, grounded:}`, and `state=` puts the character back there.
   `simulate(seconds)` steps that one character alone, with nothing it meets pushed and no contact
   told. This is what prediction replays a player's moves with.
+- **Property words are checked.** `scene_edit` and `redgem scene set` check the properties the
+  engine reads (`prop.body`, `prop.mass`, `prop.joint_damping`, `prop.tint`...) and refuse a wrong
+  value with what the property takes, instead of leaving it for the game to read as a default.
+  An environment object's settings are checked as the `environment` tool checks them. The docs
+  list every property word, the ones the editor writes too.
+
 - **Agents ask how things move.** MCP's `game_query` takes four more actions on the playing game:
   `path` (the walkable way between two points, with its length, or the nearest walkable points
   when there is none), `navigation` (the grid's size, cells and bake time, and its settings),
