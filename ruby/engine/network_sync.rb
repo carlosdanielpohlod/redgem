@@ -153,7 +153,10 @@ class NetworkSync < Behaviour
 
   # On an object the host drives: the number of the owner's last input command the host applied,
   # as of the newest pose here (on the host: as of now). 0 before any.
-  def acked_input = host_driven? && moves? ? Network.__applied_input(owner) : @acked_input || 0
+  def acked_input = host_driven? && moves? ? Network.__applied_input(__commander) : @acked_input || 0
+  # Whose input commands move it, where it is moved: this machine's for its own player (alone,
+  # whatever its owner), else its owner's.
+  def __commander = mine? ? Network.id : owner
 
   def start
     Network.__track(self)
@@ -190,8 +193,17 @@ class NetworkSync < Behaviour
   # Whether its owner tells the others where it is: in a game, and not between two levels.
   def __sends? = Network.online? && !Network.changing_level?
 
+  # Whether its owner's machine predicts it instead of following the host's poses (see
+  # PredictedCharacter): set by that behaviour.
+  attr_accessor :predicted
+
+  # The newest pose its mover sent (where it was then), and how many have come: a script that
+  # predicts it puts it back there when a new one comes.
+  def __latest_position = @position
+  def __poses_heard = @poses_heard || 0
+
   def update(dt)
-    return watch(dt) unless moves?
+    return follow_mover(dt) unless moves?
     return unless __sends?
 
     @since_sent += dt
@@ -215,6 +227,7 @@ class NetworkSync < Behaviour
 
     @position = Vector3[*position]
     @rotation = Vector3[*rotation]
+    @poses_heard = __poses_heard + 1
     animation = nil unless animated?
     return take_animation(animation) unless @snapshots
 
@@ -237,6 +250,9 @@ class NetworkSync < Behaviour
   private
 
   def host_ack?(acked, from) = acked && host_driven? && from == mover
+
+  # (What its owner predicts is placed by the prediction instead.)
+  def follow_mover(dt) = (watch(dt) unless predicted)
 
   def send_pose = Network.__pose(key, transform.position, transform.rotation, (game_object if animated?), pose_ack)
   # (Only on what the host drives: the others' poses carry none.)

@@ -121,7 +121,7 @@ class Connection {
   Watched watched() const { return {&socket_, has_to_send()}; }
   // Whether something waits for the socket to take it: messages, or the TLS handshake's bytes.
   bool has_to_send() const;
-  // Where the other side connected from, in numbers.
+  // Where the other side connected from, in numbers (where a call out got to, once it is made).
   const std::string& address() const { return address_; }
 
  private:

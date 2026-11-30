@@ -158,6 +158,9 @@ void Renderer::Impl::send_grade(const Environment& env) {
       {shaders::kAberration, env.aberration},  {shaders::kMotionBlur, motion_blur},
       {shaders::kBackdropBlur, backdrop_blur}, {shaders::kGradeTime, now()}};
   for (const auto& [name, value] : grade) send(composite_shader, name, value);
+  const int curve = static_cast<int>(env.tone_curve);
+  SetShaderValue(composite_shader, GetShaderLocation(composite_shader, shaders::kToneCurve), &curve,
+                 SHADER_UNIFORM_INT);
 }
 
 // The underwater look's values: none of it above the water.

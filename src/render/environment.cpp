@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <string>
 
 #include "scene/props.hpp"
 
@@ -118,6 +119,29 @@ void read_colors(const PropertyMap& props, Environment& env) {
   read_color(props, props::environment::kFogColor, env.fog_color);
 }
 
+// The curves by name; the standard one is named by none (anything else).
+struct NamedCurve {
+  ToneCurve curve;
+  const char* name;
+};
+constexpr NamedCurve kNamedCurves[] = {{ToneCurve::Filmic, props::environment::kFilmicToneMapping},
+                                       {ToneCurve::Agx, props::environment::kAgxToneMapping}};
+
+ToneCurve tone_curve_of(const PropertyMap& props) {
+  const auto name = get_string(props, props::environment::kToneMapping);
+  for (const NamedCurve& named : kNamedCurves) {
+    if (name == named.name) return named.curve;
+  }
+  return ToneCurve::Standard;
+}
+
+const char* tone_curve_name(ToneCurve curve) {
+  for (const NamedCurve& named : kNamedCurves) {
+    if (curve == named.curve) return named.name;
+  }
+  return "";
+}
+
 // The sky, the ground and the fog of a clear day.
 Environment day_sky() {
   Environment env;
@@ -161,6 +185,7 @@ Environment environment_from_props(const PropertyMap& props) {
   for (const NumberProp& prop : kNumberProps) read_number(props, prop.key, env.*prop.value);
   if (const auto height = finite_number(props, props::environment::kFogHeight)) env.fog_height = *height;
   for (const NumberProp& prop : kStrengthProps) read_strength(props, prop.key, env.*prop.value);
+  env.tone_curve = tone_curve_of(props);
   read_sky_and_quality(props, env);
   read_auto_exposure(props, env.auto_exposure);
   env.atmosphere = get_bool(props, props::environment::kAtmosphere).value_or(env.atmosphere);
@@ -176,6 +201,7 @@ PropertyMap environment_props(const Environment& env) {
   for (const NumberProp& prop : kNumberProps) props[prop.key] = static_cast<double>(env.*prop.value);
   props[props::environment::kFogHeight] = static_cast<double>(env.fog_height);
   for (const NumberProp& prop : kStrengthProps) props[prop.key] = static_cast<double>(env.*prop.value);
+  props[props::environment::kToneMapping] = std::string(tone_curve_name(env.tone_curve));
   write_sky_and_quality(env, props);
   write_auto_exposure(env.auto_exposure, props);
   props[props::environment::kAtmosphere] = env.atmosphere;

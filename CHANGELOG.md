@@ -22,6 +22,24 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   smoothing, ambient occlusion, post), the program's time sending them, and the mesh draws: the
   mean of up to 60 frames before the picture. The statistics overlay shows the same for the last
   frame, in place of its three coarse passes.
+- **Poses and input commands go over UDP.** In a game hosted directly, `NetworkSync`'s poses and
+  `Network.input`'s commands (and their acks) also travel over UDP, encrypted with keys the host
+  gives over the connection, so a lost packet no longer holds up the ones after it. Each packet
+  repeats a player's three newest commands; a pose older than one shown is dropped. Where UDP does
+  not get through, the game goes on over TCP as before. The host's port is forwarded for UDP as
+  well as TCP. Rooms on a relay or a dedicated server still use TCP for everything. The protocol
+  is now version 5: machines of an older version are turned away.
+
+- **Prediction** (experimental). `PredictedCharacter` moves a player's own character at once on
+  its machine, from the same input commands the host moves it by (`NetworkSync`
+  `authority: :host`). When the host's pose comes, it puts the character where the host had it,
+  replays the commands the host had not applied yet, and smooths a difference out over 0.1 s (or
+  jumps over one past 0.5 m). `corrections` and `snaps` count them. `Network.spawn(..., authority:
+  :host)` now gives the owner's machine a body too.
+- **A character's moves gone over again** (experimental). `CharacterController#state` gives
+  `{position:, velocity:, grounded:}`, and `state=` puts the character back there.
+  `simulate(seconds)` steps that one character alone, with nothing it meets pushed and no contact
+  told. This is what prediction replays a player's moves with.
 - **A sky made of air.** The environment's new `atmosphere` (on by default) draws the sky from how
   sunlight scatters in the air: blue overhead, pale and hazy at the horizon, orange at sunset,
   with the sun's disc. The sun's light is reddened as it crosses the air, surfaces are lit by that
@@ -47,6 +65,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   metallic, roughness, emission and its strength, blending, sides, coat and texture slots, all
   checked first and as one undo step in a live editor. A material's blending (`alpha_mode`,
   `alpha_cutoff`) and sides (`double_sided`) are now saved from what the editor holds.
+
+### Changed
+
+- **Tone curves that keep hues** (experimental). `tone_mapping = "filmic"` takes the curve by each
+  pixel's brightest channel and scales the others with it, then pales highlights toward white, as
+  film does: sunlit greens stay green instead of sliding to yellow-lime, as they do through the
+  standard curve (still the default). `tone_mapping = "agx"` picks AgX, flatter and paler. Middle
+  grey comes out alike through all three. `contrast` and `saturation` now grade the scene's light
+  before any curve, contrast around middle grey: a scene that set them may want them nearer 1.
 
 ## [0.8.0] - 2026-11-29
 
@@ -128,6 +155,40 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - **How much graphics memory a game uses.** `redgem shot` ends with a line such as `graphics
   memory: 2310 of 6141 MB used`, and the statistics overlay shows the same line under the graphics
   card's passes. NVIDIA's drivers tell used and total, AMD's what is free, the others nothing.
+
+### Changed
+
+- **Which prefab pieces take decals, said plainly.** The docs said prefabs take no decals. Only
+  templates (`prefab = true` objects, never drawn) take none: pieces placed from prefab files and
+  copies made by `Scene.spawn` or `Scene.spawn_prefab` take bullet holes like any object, and carry
+  them as they move. Tests now hold this. A shot marks what its raycast hits, so a piece needs a
+  collider to be marked; scattered copies take none.
+- **A level's navigation grid bakes over its loading frames.** `Game.load_scene_async` used to
+  bake a game's navigation grid in the frame the new scene took over, a long hitch on a big level.
+  It now bakes it a share at a time, within the loading frames' budget, after the bodies and
+  before the uploads; the scene starts with its grid ready. The log says how many frames the bake
+  took. `Game.load_scene` and offline fixed-step runs still bake at once.
+
+### Fixed
+
+- **No more dark streaks on deep water.** Ambient occlusion was worked out from the depth of the
+  bottom under the water, so the creases of a bottom you cannot see showed as soft dark bands on
+  the surface. Water now keeps its own depth: ambient occlusion, and whatever else reads the depth
+  after it, sees the surface.
+- **A graphics card that runs out of memory no longer fails silently.** It drops what it cannot hold,
+  and frames come out black, as noise, or with missing textures. The game now logs an error the
+  first time the card reports it, and `redgem shot` fails with a non-zero exit, as it also does when
+  its picture comes back see-through over much of it. Before, the shot warned and exited 0.
+### Migrating
+
+- The network protocol is version 4: machines of 0.7.0 or older cannot join a game of this
+  release, nor it theirs. Games need no change.
+- The AppImage is now `RedGem-x86_64.AppImage` (it was `redgem-linux-x86_64.AppImage`), as the
+  AppImage catalog asks. Update links and scripts that download it by name. The other downloads keep
+  their names. Games need no change.
+
+### Added
+
 - **Fog that lies low, fog lit by the sun, and haze far away** (experimental). The environment's
   `fog_height` and `fog_falloff` make fog that is `fog_density` thick at a height and thins going
   up: a valley holds mist that the hills rise out of. `fog_sun_scatter` lets the fog glow looking

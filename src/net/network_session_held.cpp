@@ -53,6 +53,7 @@ void NetworkSession::resume(Link& link, const std::string& token, std::vector<Ne
   link.peer = claimed.peer;
   issue_token(link);  // a token gets a place back once
   link.connection.send(welcome_for(link));
+  offer_datagrams(link);  // (new keys: what the old channel's keys sealed opens nowhere)
   tell_departures(link, claimed.departed);
   // The others start its objects over from whole poses: it missed what they sent meanwhile.
   queue_for_everyone_but(link.peer, word_about(kBack, link.peer));
