@@ -14,6 +14,9 @@ struct DatagramOffer {
   std::uint32_t channel = 0;
   std::optional<DatagramKey> to_host;  // none: plaintext (the engine's own tests of the protocol)
   std::optional<DatagramKey> to_guest;
+
+  // Whether it is plaintext both ways or encrypted both ways: a channel takes no other.
+  bool consistent() const { return to_host.has_value() == to_guest.has_value(); }
 };
 
 // A new offer: a random channel id, and, when `encrypted`, two random keys. Nothing when no

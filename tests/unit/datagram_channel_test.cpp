@@ -282,3 +282,78 @@ TEST_CASE("a plaintext channel comes up the same way") {
   CHECK(pair.guest.usable());
   CHECK(pair.host.usable());
 }
+
+constexpr float kOneSecond = 1.0f;
+
+TEST_CASE("probes a host did not answer cost it nothing: the next second it answers again") {
+  Pair pair;
+  for (int i = 0; i < kProbeFlood; ++i) {
+    pair.guest.update(kProbeEverySeconds);
+    pair.guest.flush(pair.guest_link);
+  }
+  for (const auto& probe : pair.guest_link.take_sent()) arrive(pair.host, probe, pair.guest_at);
+  pair.host.flush(pair.host_link);
+  pair.host_link.take_sent();
+  pair.host.update(kOneSecond);
+  pair.guest.update(kProbeEverySeconds);
+  pair.guest.flush(pair.guest_link);
+  for (const auto& probe : pair.guest_link.take_sent()) arrive(pair.host, probe, pair.guest_at);
+  pair.host.flush(pair.host_link);
+  CHECK(pair.host_link.sent.size() == 1);
+}
+
+TEST_CASE("answers owed to where the guest was are not sent to where it went") {
+  constexpr int kProbesFromBefore = 3;
+  Pair pair;
+  for (int i = 0; i < kProbesFromBefore; ++i) {
+    pair.guest.update(kProbeEverySeconds);
+    pair.guest.flush(pair.guest_link);
+  }
+  for (const auto& probe : pair.guest_link.take_sent()) arrive(pair.host, probe, pair.guest_at);
+  pair.guest.update(kProbeEverySeconds);
+  pair.guest.flush(pair.guest_link);
+  arrive(pair.host, pair.guest_link.take_sent().back(), {kMovedAddress, kMovedPort});
+  pair.host.flush(pair.host_link);
+  REQUIRE(pair.host_link.sent.size() == 1);
+  CHECK(pair.host_link.sent.back().address == kMovedAddress);
+}
+
+TEST_CASE("a frame that hitched does not take a channel off UDP") {
+  constexpr float kLevelLoad = 4.0f;
+  Pair pair;
+  pair.frames(kFramesToComeUp);
+  REQUIRE(pair.guest.usable());
+  pair.guest.update(kLevelLoad);
+  pair.host.update(kLevelLoad);
+  CHECK(pair.guest.usable());
+  CHECK(pair.host.usable());
+}
+
+TEST_CASE("a datagram of another channel is dropped, plaintext too") {
+  Pair pair;
+  pair.offer = *new_datagram_offer(false);
+  pair.host = DatagramChannel(DatagramRole::Host, pair.offer);
+  DatagramOffer other = pair.offer;
+  other.channel = pair.offer.channel + 1;
+  DatagramChannel stranger(DatagramRole::Guest, other, {kHostAddress, kHostPort});
+  stranger.update(kProbeEverySeconds);
+  stranger.flush(pair.guest_link);
+  REQUIRE(pair.guest_link.sent.size() == 1);
+  CHECK(arrive(pair.host, pair.guest_link.sent.back(), pair.guest_at).empty());
+  CHECK(pair.host.counts().unchecked == 1);
+  CHECK_FALSE(pair.host.peer().known());
+}
+
+TEST_CASE("a channel of an offer with a key one way only is never used") {
+  DatagramOffer half = *new_datagram_offer(true);
+  half.to_guest.reset();
+  CHECK_FALSE(half.consistent());
+  DatagramChannel guest(DatagramRole::Guest, half, {kHostAddress, kHostPort});
+  FakeLink link;
+  for (int i = 0; i < kFramesToComeUp; ++i) {
+    guest.update(kFrame);
+    guest.flush(link);
+  }
+  CHECK(link.sent.empty());
+  CHECK_FALSE(guest.usable());
+}

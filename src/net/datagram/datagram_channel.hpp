@@ -4,7 +4,6 @@
 #include <string>
 #include <vector>
 
-#include "net/byte_allowance.hpp"
 #include "net/datagram/datagram_frames.hpp"
 #include "net/datagram/datagram_offer.hpp"
 #include "net/datagram/datagram_packet.hpp"
@@ -59,7 +58,8 @@ struct DatagramCounts {
 
 class DatagramChannel {
  public:
-  // A guest's channel knows `host` (from the offer); a host's learns where the guest is.
+  // A guest's channel knows `host` (from the offer); a host's learns where the guest is. One of
+  // an offer that is not consistent (a key one way only) is never used.
   DatagramChannel(DatagramRole role, const DatagramOffer& offer, DatagramPeer host = {});
 
   std::uint32_t id() const { return id_; }
@@ -96,7 +96,7 @@ class DatagramChannel {
   bool word_due() const;
   float word_interval() const { return proven_ ? kKeepAliveSeconds : kProbeEverySeconds; }
   // Whether this end may send to its peer at all: it knows where it is, and has not given up.
-  bool can_send() const { return peer_.known() && !gave_up_; }
+  bool can_send() const { return peer_.known() && !gave_up_ && !refused_; }
   void send_data(stun::DatagramLink& link);
   void send_answers(stun::DatagramLink& link);
   void send_body(stun::DatagramLink& link, const std::vector<std::uint8_t>& frames);
@@ -117,8 +117,9 @@ class DatagramChannel {
   float age_ = 0.0f;
   float since_sent_ = 0.0f;
   int answers_owed_ = 0;
-  ByteAllowance answers_{kMostProbeAnswersPerSecond, kMostProbeAnswersPerSecond};
+  float answers_left_ = kMostProbeAnswersPerSecond;  // answers this second may still take (refused probes cost none)
   bool gave_up_ = false;
+  bool refused_;  // its offer was not consistent
   DatagramCounts counts_;
 };
 

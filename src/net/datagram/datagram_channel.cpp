@@ -1,5 +1,6 @@
 #include "net/datagram/datagram_channel.hpp"
 
+#include <algorithm>
 #include <utility>
 
 #include "net/stun/step_time.hpp"
@@ -25,7 +26,8 @@ DatagramChannel::DatagramChannel(DatagramRole role, const DatagramOffer& offer, 
       sealer_(key_for(outgoing(role), offer), outgoing(role)),
       opener_(key_for(incoming(role), offer), incoming(role)),
       peer_(std::move(host)),
-      verified_(role == DatagramRole::Guest) {}
+      verified_(role == DatagramRole::Guest),
+      refused_(!offer.consistent()) {}
 
 bool DatagramChannel::usable() const {
   return verified_ && proven_ && since_proof_ < kDatagramSilenceSeconds && can_send();
@@ -34,10 +36,11 @@ bool DatagramChannel::usable() const {
 bool DatagramChannel::add(const std::vector<std::uint8_t>& framed) { return usable() && packer_.add(framed); }
 
 void DatagramChannel::update(float seconds) {
-  age_ += stun::counted_step(seconds);  // (a frame that hitched does not use up the time to hear back)
-  since_proof_ += seconds;
+  // (A frame that hitched, a level loading, uses up neither the time to hear back nor the silence.)
+  age_ += stun::counted_step(seconds);
+  since_proof_ += stun::counted_step(seconds);
   since_sent_ += seconds;
-  answers_.refill(seconds);
+  answers_left_ = std::min(kMostProbeAnswersPerSecond, answers_left_ + seconds * kMostProbeAnswersPerSecond);
   if (role_ == DatagramRole::Guest && !proven_ && age_ >= kDatagramGiveUpSeconds) gave_up_ = true;
 }
 
@@ -66,6 +69,10 @@ std::vector<std::string> DatagramChannel::take(const DatagramHeader& header, con
 
 bool DatagramChannel::admitted(const DatagramHeader& header, const std::uint8_t* bytes, std::size_t size,
                                DatagramBody& body, std::size_t& body_size) {
+  if (refused_ || header.channel != id_) {
+    ++counts_.unchecked;
+    return false;
+  }
   if (!window_.fresh(header.sequence)) {
     ++counts_.repeated;
     return false;
@@ -87,6 +94,7 @@ void DatagramChannel::move_to(const DatagramPeer& to) {
   peer_ = to;
   verified_ = false;
   first_to_peer_ = next_sequence_;
+  answers_owed_ = 0;  // (what was owed to where it was is not sent to where it is)
 }
 
 void DatagramChannel::note_heard(std::uint64_t heard) {
@@ -99,11 +107,12 @@ void DatagramChannel::note_heard(std::uint64_t heard) {
 }
 
 void DatagramChannel::owe_answer() {
-  if (answers_.charge(static_cast<std::size_t>(kOneAnswer))) {
-    ++answers_owed_;
+  if (answers_left_ < kOneAnswer) {
+    ++counts_.unanswered;
     return;
   }
-  ++counts_.unanswered;
+  answers_left_ -= kOneAnswer;
+  ++answers_owed_;
 }
 
 bool DatagramChannel::word_due() const {
@@ -111,8 +120,8 @@ bool DatagramChannel::word_due() const {
 }
 
 void DatagramChannel::send_data(stun::DatagramLink& link) {
-  for (const auto& frames : packer_.take())
-    if (usable()) send_body(link, frames);
+  // (What add took goes, even if the silence ran out since: the caller was told it would.)
+  for (const auto& frames : packer_.take()) send_body(link, frames);
 }
 
 void DatagramChannel::send_answers(stun::DatagramLink& link) {
@@ -125,9 +134,9 @@ void DatagramChannel::send_body(stun::DatagramLink& link, const std::vector<std:
   body.reserve(kHeardBytes + frames.size());
   write_heard(window_.newest(), body);
   body.insert(body.end(), frames.begin(), frames.end());
-  std::string sealed = sealer_.seal({id_, next_sequence_}, body.data(), body.size());
+  // (A sequence is used up even if sealing failed: none is ever tried twice.)
+  std::string sealed = sealer_.seal({id_, next_sequence_++}, body.data(), body.size());
   if (sealed.empty()) return;
-  ++next_sequence_;
   link.send({std::move(sealed), peer_.address, peer_.port});
   since_sent_ = 0.0f;
   ++counts_.sent;
