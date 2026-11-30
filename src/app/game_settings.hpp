@@ -169,5 +169,8 @@ prefabs::Limits read_prefab_limits(const std::filesystem::path& game_dir);
 // physics' threads (taken out of the file for the default). What else the file holds (its "android"
 // section, an id the settings have none for...) stays as it is.
 bool write_game_settings(const std::filesystem::path& game_dir, const GameSettings& settings, std::string& error);
+// Writes the "menu" section (JSON text: an object); an empty one takes the section away. What else the
+// file holds stays as it is.
+bool write_menu_section(const std::filesystem::path& game_dir, const std::string& menu, std::string& error);
 
 }  // namespace redgem

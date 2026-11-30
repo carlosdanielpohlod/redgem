@@ -1,21 +1,17 @@
 #include "editor/story_preview.hpp"
 
-#include <mruby.h>
-#include <mruby/string.h>
-
 #include <exception>
 #include <optional>
 #include <utility>
 
 #include "app/engine.hpp"
 #include "core/translations.hpp"
+#include "editor/preview_calls.hpp"
 
 namespace redgem {
 namespace {
 
-constexpr const char* kPreviewModule = "EditorPreview";
 constexpr const char* kPreviewScene = "story_preview";  // a scene no game has: no scene script runs
-constexpr const char* kWhere = "story_preview.rb";
 
 std::string text_of(const nlohmann::json& json, const char* key) {
   const auto found = json.find(key);
@@ -89,28 +85,11 @@ std::vector<PreviewVariable> variables_from(const nlohmann::json& json) {
   return variables;
 }
 
-// A method of EditorPreview called with these texts (the module's own error when it is not there).
-RubyResult called(RubyVm& vm, const std::string& method, const std::vector<std::string>& args) {
-  RubyResult module = vm.eval(kPreviewModule, kWhere);
-  if (!module.ok) return module;
-  return vm.call_with(module.value, method.c_str(), [&args](mrb_state* mrb) {
-    std::vector<mrb_value> values;
-    values.reserve(args.size());
-    for (const std::string& arg : args) values.push_back(mrb_str_new(mrb, arg.data(), arg.size()));
-    return values;
-  });
-}
-
 // What a method of EditorPreview answers (the state, as JSON text), or nothing with `error` saying why.
 std::optional<std::string> answer_of(RubyVm& vm, const std::string& method, const std::vector<std::string>& args,
                                      std::string& error) {
-  const int arena = mrb_gc_arena_save(vm.state());
-  const RubyResult answer = called(vm, method, args);
-  const bool told = answer.ok && mrb_string_p(answer.value);
-  std::optional<std::string> text;
-  if (told) text = std::string(RSTRING_PTR(answer.value), static_cast<std::size_t>(RSTRING_LEN(answer.value)));
-  mrb_gc_arena_restore(vm.state(), arena);
-  if (!told) error = answer.ok ? tr("editor.story.no_answer") : answer.error;
+  std::optional<std::string> text = preview_answer(vm, method, args, error);
+  if (!text && error.empty()) error = tr("editor.story.no_answer");
   return text;
 }
 

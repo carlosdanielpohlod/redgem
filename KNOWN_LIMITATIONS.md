@@ -633,9 +633,10 @@ positions go over an unreliable, sequenced channel (UDP) beside the reliable one
 game is played online, hosted directly, on a relay or on a dedicated server.
 
 The menu theme (fonts, colors, buttons, layout, the title screen's background and logo,
-transitions, sounds and music, from `game.json` or Ruby) is in, but marked experimental: its keys
-may still change, and the editor has no panel for it yet (game.json, a script, or the assistant's
-`set_settings` set it).
+transitions, sounds and music, from `game.json`, Ruby or the editor's Menu panel) is in, but
+marked experimental: its keys may still change. The Menu panel's preview runs in the game played
+(Play): a script's `GameMenu.theme =` or `screen.theme =` goes over the panel's keys there, and
+what a game draws itself (`on_draw_button`, `on_draw_background`) the panel cannot change.
 
 ### Gameplay API
 
