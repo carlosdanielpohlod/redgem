@@ -24,6 +24,21 @@ std::size_t gpu_set_before(std::uint64_t frame, std::size_t age) {
   return static_cast<std::size_t>((frame + kGpuTimerFrames - age % kGpuTimerFrames) % kGpuTimerFrames);
 }
 
+void GpuTimeAverage::add(const GpuTimings& frame) {
+  if (!frame.measured) return;
+  for (std::size_t pass = 0; pass < kGpuPassCount; ++pass) sum_ms[pass] += frame.pass_ms[pass];
+  ++frames;
+}
+
+GpuTimings GpuTimeAverage::mean() const {
+  GpuTimings average;
+  if (frames == 0) return average;
+  average.measured = true;
+  for (std::size_t pass = 0; pass < kGpuPassCount; ++pass)
+    average.pass_ms[pass] = sum_ms[pass] / static_cast<double>(frames);
+  return average;
+}
+
 double gpu_milliseconds(std::uint64_t nanoseconds) {
   return static_cast<double>(nanoseconds) / kNanosecondsPerMillisecond;
 }

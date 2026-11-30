@@ -495,7 +495,12 @@ vec3 waterCompose(vec3 n, vec3 v, WaterTransmission optics, WaterSurfaceLight li
   transmitted *= 1.0 - foam;
   Air air = airTo(fragPosition);
   // The snapshot already contains atmospheric fog. Only the new surface contribution needs it.
-  return optics.background * transmitted + surface * air.through + air.glow * (1.0 - transmitted) * (1.0 - air.through);
+  vec3 own = surface * air.through + air.glow * (1.0 - transmitted) * (1.0 - air.through);
+#ifdef ATMOSPHERE
+  vec4 atmosphere = atmosphereTo(fragPosition);
+  own = own * atmosphere.a + atmosphere.rgb * (1.0 - transmitted);
+#endif
+  return optics.background * transmitted + own;
 }
 // Meters of depth per horizontal meter from the shore: only a bottom steeper than this (about 76
 // degrees) can be deeper than this many reaches where foam still shows. Deeper water skips the

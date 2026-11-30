@@ -46,6 +46,15 @@ the same pull request.
   the editor, which shows every texture at full size. It does not shrink `.ktx2` pictures, which go
   to the card as they are. Compression by the driver is BC1 and BC3 only: no BC5 for normal maps nor BC7,
   and none on OpenGL ES (Android, the web).
+- The air's haze (`atmosphere`) lies over surfaces and its sky, but not over particles. Its clouds
+  are one flat layer, drawn in the sky only (not over the scene between the camera and them) and
+  seen from under it only: a camera above `cloud_height` sees none, though their shadows still
+  fall. The air's light is not shadowed by hills or trees: haze in the shade glows as in the open.
+  A graphics card with fewer than 25 texture units (some phones) gets no air: the sky's colors
+  are drawn instead.
+  The sky's light takes the clouds over the scene's middle as they were when it was last worked
+  out (when the sun, the air or the eye's height changed), not those drifting over the camera.
+  An 8K sky picture takes about 650 MB of memory while it loads, and 256 MB on the card.
 - Low fog (`fog_falloff`), its sunlight (`fog_sun_scatter`) and `haze` lie over surfaces only.
   The sky behind them gets none, so a scene with thick low fog matches its `fog_color` to the
   horizon. What water reflects is fogged as before, as thick at any height. The fog's light is
