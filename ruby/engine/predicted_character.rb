@@ -52,7 +52,7 @@ class PredictedCharacter < Behaviour
   # The host (or a machine alone) moves it from its owner's commands, its own player's included.
   def drive(dt)
     Network.input(@read_input.call) if sync.mine?
-    _seq, command = Network.take_input(sync.commander)
+    _seq, command = Network.take_input(sync.__commander)
     @last_command = command if command
     step(@last_command, dt) if @last_command
   end
