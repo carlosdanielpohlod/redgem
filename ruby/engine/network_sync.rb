@@ -153,7 +153,10 @@ class NetworkSync < Behaviour
 
   # On an object the host drives: the number of the owner's last input command the host applied,
   # as of the newest pose here (on the host: as of now). 0 before any.
-  def acked_input = host_driven? && moves? ? Network.__applied_input(owner) : @acked_input || 0
+  def acked_input = host_driven? && moves? ? Network.__applied_input(commander) : @acked_input || 0
+  # Whose input commands move it, where it is moved: this machine's for its own player (alone,
+  # whatever its owner), else its owner's.
+  def commander = mine? ? Network.id : owner
 
   def start
     Network.__track(self)

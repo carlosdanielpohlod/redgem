@@ -150,9 +150,7 @@ TEST_CASE("a wall only the host has stops the character, and the player's machin
   CHECK(arena.hero(arena.host(), "x") < kWallX);
   CHECK(ruby(arena.guest(), "$predicted.corrections.positive?") == "true");
   CHECK(std::fabs(arena.hero(arena.guest(), "x") - arena.hero(arena.host(), "x")) <= kSamePlace);
-  MESSAGE("PROBE: corrections " << ruby(arena.guest(), "$predicted.corrections") << ", snaps "
-                                << ruby(arena.guest(), "$predicted.snaps") << ", host x "
-                                << arena.hero(arena.host(), "x"));
+  CHECK(ruby(arena.guest(), "$predicted.snaps") == "0");  // (a walk into a wall is never far off)
 }
 
 TEST_CASE("the host moves the character without predicting it, and the owner's machine predicts it") {

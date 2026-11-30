@@ -27,7 +27,7 @@ class PredictedCharacter < Behaviour
 
   def start
     @corrections = @snaps = 0
-    @sent = []  # [[seq, command]...] the host had not applied, as of the newest pose
+    @sent = []  # [[seq, command, velocity before it]...] the host had not applied, as of the newest pose
   end
 
   # The block that reads what the player asks for this fixed step: any message value.
@@ -49,13 +49,10 @@ class PredictedCharacter < Behaviour
 
   def ready? = @read_input && @move && sync
 
-  # Whose commands move it: this machine's when it is its own player's (alone, whatever its owner).
-  def commander = sync.mine? ? Network.id : sync.owner
-
   # The host (or a machine alone) moves it from its owner's commands, its own player's included.
   def drive(dt)
     Network.input(@read_input.call) if sync.mine?
-    _seq, command = Network.take_input(commander)
+    _seq, command = Network.take_input(sync.commander)
     @last_command = command if command
     step(@last_command, dt) if @last_command
   end
@@ -68,9 +65,20 @@ class PredictedCharacter < Behaviour
     reconcile(dt)
     smooth(dt)
     command = @read_input.call
-    @sent << [Network.input(command), command]
+    keep_sent(Network.input(command), command)
     step(command, dt)
   end
+
+  # What was sent, with how fast the character went as it was: to start a replay from. Half a
+  # second of it at most, as the host keeps (past that, the host had dropped the oldest anyway).
+  def keep_sent(seq, command)
+    return unless seq.is_a?(Integer)
+
+    @sent << [seq, command, character.velocity]
+    @sent.shift(@sent.size - most_sent) if @sent.size > most_sent
+  end
+
+  def most_sent = (Network::MAX_QUEUED_INPUT_SECONDS / Time.fixed_delta).ceil
 
   # Moves it in this fixed step, as the world's step will.
   def step(command, dt)
@@ -93,11 +101,12 @@ class PredictedCharacter < Behaviour
 
   def new_pose? = sync.__latest_position && sync.__poses_heard != @poses_heard
 
+  # (From the host's pose, at the speed the character went as the first command after it was made.)
   def replay(dt)
     acked = sync.acked_input
-    @sent.reject! { |seq, _command| seq <= acked }
-    place(sync.__latest_position)
-    @sent.each { |sent| replay_step(sent.last, dt) }
+    @sent.reject! { |seq, _command, _velocity| seq <= acked }
+    place(sync.__latest_position, @sent.first ? @sent.first[2] : character.velocity)
+    @sent.each { |sent| replay_step(sent[1], dt) }
   end
 
   def replay_step(command, dt)
@@ -107,6 +116,7 @@ class PredictedCharacter < Behaviour
 
   # Where it was shown against where it should be: none, smoothed, or jumped over.
   def settle(shown)
+    @correction = nil  # (what was left to smooth out was of a pose before)
     error = transform.position - shown
     return if error.length <= CORRECTION_TOLERANCE
 
@@ -129,5 +139,5 @@ class PredictedCharacter < Behaviour
     @correction = nil if @correction_left <= 0.0
   end
 
-  def place(position) = (character.state = { position: position, velocity: character.velocity })
+  def place(position, velocity = character.velocity) = (character.state = { position: position, velocity: velocity })
 end
