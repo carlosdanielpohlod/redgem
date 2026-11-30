@@ -26,6 +26,9 @@ constexpr float kSomeLoss = 0.02f;
 constexpr float kSomeHeld = 0.05f;
 constexpr float kSomeDoubled = 0.05f;
 constexpr float kInputLoss = 0.1f;
+// Some poses are lost, and some held back come after a newer one and are dropped, on each of the
+// two ways to the other guest (about 7% each): that is fine.
+constexpr int kLeastPosesHeard = kManyPoses * 3 / 4;
 
 // Sessions on this machine, and what each heard.
 struct Table {
@@ -159,7 +162,7 @@ TEST_CASE("through a network that loses, doubles and reorders datagrams, an obje
   game.table.rounds(kSettleRounds);
   for (const std::size_t seat : {Game::kHostSeat, Game::kOtherSeat}) {
     const auto poses = game.table.heard(seat, kPoseMessageName);
-    CHECK(poses.size() > static_cast<std::size_t>(kManyPoses * 9 / 10));  // (some were lost: that is fine)
+    CHECK(poses.size() > static_cast<std::size_t>(kLeastPosesHeard));
     for (std::size_t i = 1; i < poses.size(); ++i) CHECK(x_of(poses[i]) > x_of(poses[i - 1]));
   }
   CHECK(game.host.datagram_counts().repeated > 0);  // the doubled ones were dropped
