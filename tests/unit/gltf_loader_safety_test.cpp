@@ -644,12 +644,18 @@ TEST_CASE("a material's detail layer comes from its custom properties, held with
   constexpr float kStrength = 0.6f;
   constexpr float kRoughness = 0.3f;
   constexpr float kTooStrong = 50.0f;
+  constexpr float kStrongest = 4.0f;
+  constexpr float kRoughest = 1.0f;
   file.doc["materials"] = json::array({{{"extras",
                                          {{"detail_normal", "detail/leather"},
                                           {"detail_scale", kScale},
                                           {"detail_strength", kStrength},
                                           {"detail_roughness", kRoughness}}}},
-                                       {{"extras", {{"detail_normal", "weave"}, {"detail_strength", kTooStrong}}}},
+                                       {{"extras",
+                                         {{"detail_normal", "weave"},
+                                          {"detail_strength", kTooStrong},
+                                          {"detail_roughness", kTooStrong},
+                                          {"detail_scale", -1.0}}}},
                                        json::object()});
   const LoadResult result = load_gltf_scene(written(scratch, file));
   REQUIRE_MESSAGE(result.ok, result.error);
@@ -660,7 +666,8 @@ TEST_CASE("a material's detail layer comes from its custom properties, held with
   CHECK(leather.strength == doctest::Approx(kStrength));
   CHECK(leather.roughness == doctest::Approx(kRoughness));
   const DetailDesc& weave = result.scene.materials[1].detail;
-  CHECK(weave.scale == doctest::Approx(kDetailScale));
-  CHECK(weave.strength < kTooStrong);
+  CHECK(weave.scale > 0.0f);
+  CHECK(weave.strength == doctest::Approx(kStrongest));
+  CHECK(weave.roughness == doctest::Approx(kRoughest));
   CHECK(result.scene.materials[2].detail.picture.empty());
 }

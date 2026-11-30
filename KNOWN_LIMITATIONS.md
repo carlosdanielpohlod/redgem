@@ -39,7 +39,10 @@ the same pull request.
 - A material's detail layer (`detail_normal`) is set only by the material's custom properties: the
   editor's material panel and MCP's `material` tool neither show nor change it. It bends the
   normals only; its smaller copies smooth the ridges flat far away instead of making the surface
-  rougher there. The terrain's layers and water take none.
+  rougher there. The terrain's layers and water take none. A picture added to the images folder,
+  or named anew, while the scene is open shows once the scene is loaded again. The layer takes a
+  texture unit of its own: a card with only the 16 units OpenGL 3.3 promises loses the last of the
+  frame's (the motion of shape keys for temporal smoothing, then the terrain's layers).
 - Ambient occlusion darkens the whole picture where it falls, reflections and highlights included, not
   only the light from the sky. See-through surfaces other than water (glass, leaves blended in)
   keep no depth, so it shades them as it shades what is behind them.

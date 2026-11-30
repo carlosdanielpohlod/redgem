@@ -553,7 +553,8 @@ struct Renderer::Impl {
   Material load_material(const MaterialDesc& source) const;
   void bind_textures(Material& material, const MaterialDesc& source) const;
   void send_detail(const DetailDesc& detail);
-  void load_detail_pictures(const SceneDesc& desc);
+  void load_detail_pictures(const std::vector<MaterialDesc>& descs);
+  void reload_detail_pictures();
   void release_detail_pictures();
   void release_assets();
   void release_meshes();

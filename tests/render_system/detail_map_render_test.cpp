@@ -34,8 +34,9 @@ constexpr float kSunStrength = 3.0f;
 constexpr float kSpanFrom = 0.35f;  // of the picture's width: the row measured, across the wall
 constexpr float kSpanTo = 0.65f;
 constexpr float kMiddle = 0.5f;
-constexpr int kStriped = 60;  // brightest minus darkest along the row, at least, of 765
-constexpr int kEven = 20;     // and at most, with no layer
+constexpr int kStriped = 60;        // brightest minus darkest along the row, at least, of 765
+constexpr int kEven = 20;           // and at most, with no layer
+constexpr int kRunNames = 1000000;  // runs at once take folders of different names
 
 int luma(::Color c) { return c.r + c.g + c.b; }
 
@@ -98,7 +99,8 @@ int drawn_spread(RenderStage& stage, const std::string& picture, const std::stri
 }  // namespace
 
 TEST_CASE("a material's detail picture shows its ridges under a skimming sun; without it the wall is even") {
-  const std::filesystem::path folder = std::filesystem::temp_directory_path() / "redgem_detail_map_test";
+  const std::filesystem::path folder = std::filesystem::temp_directory_path() /
+                                       ("redgem_detail_map_test_" + std::to_string(GetRandomValue(0, kRunNames)));
   std::filesystem::create_directories(folder);
   write_ridges(folder / (std::string(kPictureName) + ".png"));
   RenderStage stage;

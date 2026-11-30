@@ -225,11 +225,19 @@ void Renderer::Impl::bind_textures(Material& material, const MaterialDesc& sourc
 }
 
 // The detail pictures the scene's materials name and that are not loaded yet.
-void Renderer::Impl::load_detail_pictures(const SceneDesc& desc) {
-  for (const MaterialDesc& material : desc.materials) {
+void Renderer::Impl::load_detail_pictures(const std::vector<MaterialDesc>& descs) {
+  for (const MaterialDesc& material : descs) {
     const std::string& name = material.detail.picture;
     if (!name.empty() && detail_pictures.count(name) == 0) detail_pictures[name] = load_tiled_picture(images_dir, name);
   }
+}
+
+// The detail pictures loaded again from the images folder, and the materials bound to them.
+void Renderer::Impl::reload_detail_pictures() {
+  release_detail_pictures();
+  load_detail_pictures(material_factors);
+  for (std::size_t i = 0; i < material_factors.size() && i < materials.size(); ++i)
+    bind_textures(materials[i], material_factors[i]);
 }
 
 void Renderer::Impl::release_detail_pictures() {
@@ -244,14 +252,14 @@ void Renderer::Impl::release_detail_pictures() {
 }
 
 void Renderer::Impl::upload_new_materials(const SceneDesc& desc) {
-  load_detail_pictures(desc);
+  load_detail_pictures(desc.materials);
   for (std::size_t i = materials.size(); i < desc.materials.size(); ++i) {
     materials.push_back(load_material(desc.materials[i]));
   }
 }
 
 void Renderer::Impl::refresh_material_values(const SceneDesc& desc) {
-  load_detail_pictures(desc);
+  load_detail_pictures(desc.materials);
   for (std::size_t i = 0; i < desc.materials.size(); ++i) {
     materials[i].maps[MATERIAL_MAP_ALBEDO].color = to_raylib(desc.materials[i].base_color);
     bind_textures(materials[i], desc.materials[i]);

@@ -110,6 +110,7 @@ WaterDesc water_of(const cgltf_material& material) {
   return water;
 }
 
+constexpr double kMinDetailScale = 0.01;  // (0 would tilt a whole surface by one texel)
 constexpr double kMaxDetailScale = 1000.0;
 constexpr double kMaxDetailStrength = 4.0;
 
@@ -118,7 +119,7 @@ DetailDesc detail_of(const cgltf_material& material) {
   if (material.extras.data == nullptr) return detail;
   const PropertyMap properties = parse_extras(material.extras.data).properties;
   detail.picture = get_string(properties, props::kDetailNormal).value_or("");
-  detail.scale = bounded_number(properties, props::kDetailScale, detail.scale, 0.0, kMaxDetailScale);
+  detail.scale = bounded_number(properties, props::kDetailScale, detail.scale, kMinDetailScale, kMaxDetailScale);
   detail.strength = bounded_number(properties, props::kDetailStrength, detail.strength, 0.0, kMaxDetailStrength);
   detail.roughness = bounded_number(properties, props::kDetailRoughness, detail.roughness, 0.0, 1.0);
   return detail;
