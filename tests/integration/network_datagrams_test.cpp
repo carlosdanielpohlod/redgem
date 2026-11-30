@@ -26,6 +26,7 @@ constexpr float kSomeLoss = 0.02f;
 constexpr float kSomeHeld = 0.05f;
 constexpr float kSomeDoubled = 0.05f;
 constexpr float kInputLoss = 0.1f;
+constexpr std::int64_t kAckedNumber = 9;
 // Some poses are lost, and some held back come after a newer one and are dropped, on each of the
 // two ways to the other guest (about 7% each): that is fine.
 constexpr int kLeastPosesHeard = kManyPoses * 3 / 4;
@@ -118,6 +119,18 @@ TEST_CASE("a guest and its host take to datagrams, and poses and input commands 
   REQUIRE(game.host.send(kInputAckMessageName, 1, kFirstGuest));
   REQUIRE(game.table.until([&game] { return !game.table.heard(Game::kGuestSeat, kInputAckMessageName).empty(); }));
   CHECK(game.guest.inputs_not_acked() == 0);
+}
+
+TEST_CASE("a pose the host sends over datagrams carries the acked input number inside it") {
+  Game game;
+  REQUIRE(game.table.until([&game] { return game.all_on_datagrams(); }));
+  const long taken = game.guest.datagram_counts().taken;
+  REQUIRE(game.host.send_pose("guest_hero", {2.0f, 0.0f, 0.0f}, redgem::Quat::identity(), std::nullopt, kAckedNumber));
+  REQUIRE(game.table.until([&game] { return !game.table.heard(Game::kGuestSeat, kPoseMessageName).empty(); }));
+  CHECK(game.guest.datagram_counts().taken > taken);
+  const NetworkEvent pose = game.table.heard(Game::kGuestSeat, kPoseMessageName).back();
+  CHECK(x_of(pose) == doctest::Approx(2.0f));
+  CHECK(pose.data.back() == kAckedNumber);
 }
 
 TEST_CASE("a guest's last input command, lost on the way, goes again with no new one after it") {
