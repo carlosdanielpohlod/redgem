@@ -40,6 +40,7 @@ void NetworkSession::open_datagrams(std::uint16_t port) {
 void NetworkSession::offer_datagrams(Link& link) {
   link.datagrams.reset();
   link.on_datagrams = false;
+  link.newest_datagram_input = 0;  // (a machine numbers its commands from 1 again as it comes back)
   if (!uses_datagrams_ || !udp_.valid()) return;
   const auto offer = new_datagram_offer(identity_ != nullptr);
   if (!offer) return;
@@ -93,7 +94,7 @@ void NetworkSession::hear_datagram(Link& link, const std::string& bytes, std::ve
   const auto message = unpacked(bytes);
   if (!message || !well_formed(*message) || !may_come_unreliably(*message)) return;
   police(link, bytes.size(), 0.0f);
-  if (link.connection.closed() || !police_message(link)) return;
+  if (link.connection.closed() || !police_message(link) || repeated_input(link, *message)) return;
   unreliable_turn_ = true;
   handle(link, *message, events);
   unreliable_turn_ = false;
@@ -105,6 +106,7 @@ bool NetworkSession::may_come_unreliably(const nlohmann::json& message) {
 
 void NetworkSession::tend_datagrams(float seconds) {
   for (Link& link : links_) tend_channel(link, seconds);
+  if (!relaying()) age_inputs(seconds);
 }
 
 void NetworkSession::tend_channel(Link& link, float seconds) {
@@ -114,7 +116,7 @@ void NetworkSession::tend_channel(Link& link, float seconds) {
   // Fallen back to TCP: what it heard over datagrams may have been lost, so this machine's poses
   // start over whole (and its input commands go over TCP as before).
   if (link.on_datagrams && !usable) poses_.sent.start_over();
-  if (!usable && !relaying()) unacked_inputs_.clear();
+  if (!usable && !relaying()) fall_back_inputs(link);
   link.on_datagrams = usable;
   if (!link.datagrams->gave_up() || link.told_given_up) return;
   link.told_given_up = true;
@@ -197,8 +199,9 @@ bool NetworkSession::queue_input(const nlohmann::json& message) {
   unacked_inputs_.push_back({input_sequence(message), packed(message), false});
   inputs_due_ = true;
   if (unacked_inputs_.size() <= kRepeatedInputs) return true;
-  // (The oldest goes no more; if it never went, it goes now.)
-  if (!unacked_inputs_.front().sent) host.datagrams->add(unacked_inputs_.front().bytes);
+  // (The oldest goes no more; if it never went, it goes over TCP: a burst of commands in one
+  // datagram must not all be lost with it.)
+  if (!unacked_inputs_.front().sent) host.connection.send_packed(unacked_inputs_.front().bytes);
   unacked_inputs_.pop_front();
   return true;
 }
@@ -206,6 +209,7 @@ bool NetworkSession::queue_input(const nlohmann::json& message) {
 void NetworkSession::repeat_inputs(Link& host) {
   if (!inputs_due_) return;
   inputs_due_ = false;
+  since_inputs_went_ = 0.0f;
   for (UnackedInput& input : unacked_inputs_) {
     const bool went = host.datagrams && host.datagrams->add(input.bytes);
     if (!went && !input.sent) host.connection.send_packed(input.bytes);  // (datagrams fell through meanwhile)
@@ -215,6 +219,26 @@ void NetworkSession::repeat_inputs(Link& host) {
 
 void NetworkSession::note_input_acked(std::int64_t sequence) {
   while (!unacked_inputs_.empty() && unacked_inputs_.front().sequence <= sequence) unacked_inputs_.pop_front();
+}
+
+void NetworkSession::age_inputs(float seconds) {
+  since_inputs_went_ += seconds;
+  for (UnackedInput& input : unacked_inputs_) input.age += seconds;
+  while (!unacked_inputs_.empty() && unacked_inputs_.front().age > kUnackedInputSeconds) unacked_inputs_.pop_front();
+  if (!unacked_inputs_.empty() && since_inputs_went_ >= kInputRepeatSeconds) inputs_due_ = true;
+}
+
+void NetworkSession::fall_back_inputs(Link& host) {
+  for (const UnackedInput& input : unacked_inputs_) host.connection.send_packed(input.bytes);
+  unacked_inputs_.clear();
+}
+
+bool NetworkSession::repeated_input(Link& link, const nlohmann::json& message) {
+  if (!relaying() || message.value(kName, std::string()) != kInputMessageName) return false;
+  const std::int64_t sequence = input_sequence(message);
+  if (sequence <= link.newest_datagram_input) return true;
+  link.newest_datagram_input = sequence;
+  return false;
 }
 
 DatagramCounts NetworkSession::datagram_counts() const {

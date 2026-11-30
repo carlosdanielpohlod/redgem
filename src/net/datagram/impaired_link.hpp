@@ -23,7 +23,11 @@ class ImpairedLink final : public stun::DatagramLink {
  public:
   explicit ImpairedLink(stun::DatagramLink& inner) : inner_(inner) {}
 
-  void impair(const DatagramImpairment& impairment) { impairment_ = impairment; }
+  // (A datagram held back under the impairment before is lost with it.)
+  void impair(const DatagramImpairment& impairment) {
+    impairment_ = impairment;
+    held_.reset();
+  }
   bool send(const stun::Datagram& datagram) override;
   std::optional<stun::Datagram> receive() override { return inner_.receive(); }
 

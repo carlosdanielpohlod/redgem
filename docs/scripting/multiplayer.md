@@ -130,7 +130,10 @@ for poses and input commands: see "Poses and input commands over UDP") to the ho
 In a game hosted directly, the poses `NetworkSync` sends and the input commands of
 `Network.input` (with their acks) also go over UDP, beside each player's TCP connection. Over UDP
 a lost packet holds nothing up: a pose lost on the way is made good by the next one, and each
-packet carries a player's three newest commands again, so a lost command comes with the next.
+packet carries a player's three newest commands the host has not acked, so a lost command comes
+with the next. With no new command, those go again every 0.1 seconds, for half a second at most.
+The host hears each command once: the copies that come again are dropped before the game sees
+them, and do not count in `Network.input_stats`.
 Everything else (messages, joins, approval, reconnecting) stays on the connection.
 
 - The host offers each player its UDP port (the game's port number when it is free) and a key for
@@ -142,6 +145,8 @@ Everything else (messages, joins, approval, reconnecting) stays on the connectio
   game, as before. The game plays the same either way; only the delay differs.
 - An object's pose that arrives after a newer one is dropped, so nothing moves back in time.
 - A player whose router gives it another UDP port mid-game is followed there.
+- When a player goes back to TCP, its commands the host has not acked go again over TCP. Commands
+  sent over UDP in the last seconds before that, while nothing came back, may be lost.
 - A room on a relay or a dedicated server sends everything over TCP for now.
 
 A host reached directly, whether it is a player or a dedicated server, lets go of a machine that

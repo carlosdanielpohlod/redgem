@@ -60,7 +60,12 @@ class DatagramCipher {
   DatagramCipher(const DatagramCipher&) = delete;
   DatagramCipher& operator=(const DatagramCipher&) = delete;
 
-  bool encrypted() const { return context_ != nullptr; }
+  // A cipher whose key did not take, as a failed key setup leaves one: it seals and opens nothing,
+  // so a keyed channel never goes on in plaintext.
+  static DatagramCipher refused(Direction direction);
+
+  bool encrypted() const { return context_ != nullptr || refused_; }
+  bool refused() const { return refused_; }
   // The datagram of `body` (at most kMaxDatagramBodyBytes) under `header`; empty when its sequence
   // is not past the last this cipher sealed (its nonce would come again), or the body is too long.
   std::string seal(const DatagramHeader& header, const std::uint8_t* body, std::size_t size);
@@ -76,6 +81,7 @@ class DatagramCipher {
   std::unique_ptr<Context> context_;  // null: plaintext
   Direction direction_;
   std::uint64_t last_sealed_ = 0;
+  bool refused_ = false;  // its key did not take: nothing is sealed or opened
 };
 
 }  // namespace redgem::net

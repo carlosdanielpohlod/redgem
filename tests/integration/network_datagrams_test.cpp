@@ -1,7 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <functional>
-#include <set>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -19,7 +19,6 @@ constexpr int kFirstGuest = kHostId + 1;
 constexpr int kSecondGuest = kHostId + 2;
 constexpr int kManyPoses = 400;
 constexpr int kManyInputs = 200;
-constexpr int kUnrepeatedInputs = 2;  // the newest, which no later datagram carried again yet
 constexpr float kPoseStepMeters = 0.25f;
 constexpr int kRoundsToGiveUp = static_cast<int>(kDatagramGiveUpSeconds / kRoundSeconds) + 10;
 constexpr int kSettleRounds = 20;
@@ -111,8 +110,23 @@ TEST_CASE("a guest and its host take to datagrams, and poses and input commands 
   }));
   CHECK(game.host.datagram_counts().taken > taken);
   CHECK(x_of(game.table.heard(Game::kHostSeat, kPoseMessageName).back()) == doctest::Approx(1.0f));
-  REQUIRE(game.host.send(kInputAckMessageName, nlohmann::json::array({1}), kFirstGuest));
+  CHECK(game.guest.inputs_not_acked() == 1);
+  // (The ack as the scripts send it: the number, bare.)
+  REQUIRE(game.host.send(kInputAckMessageName, 1, kFirstGuest));
   REQUIRE(game.table.until([&game] { return !game.table.heard(Game::kGuestSeat, kInputAckMessageName).empty(); }));
+  CHECK(game.guest.inputs_not_acked() == 0);
+}
+
+TEST_CASE("a guest's last input command, lost on the way, goes again with no new one after it") {
+  Game game;
+  REQUIRE(game.table.until([&game] { return game.all_on_datagrams(); }));
+  game.guest.impair_datagrams({1.0f, 0.0f, 0.0f, false});
+  REQUIRE(game.guest.send(kInputMessageName, input_command(1), kHostId));
+  game.table.round();
+  game.guest.impair_datagrams({});
+  REQUIRE(game.table.until([&game] { return !game.table.heard(Game::kHostSeat, kInputMessageName).empty(); }));
+  game.table.rounds(kSettleRounds);
+  CHECK(game.table.heard(Game::kHostSeat, kInputMessageName).size() == 1);  // its repeats go unheard
 }
 
 TEST_CASE("with UDP blocked a guest gives up on datagrams, and nothing it sends is lost") {
@@ -160,10 +174,10 @@ TEST_CASE("input commands lost on the way arrive with the ones after them") {
     game.table.round();
   }
   game.table.rounds(kSettleRounds);
-  std::set<int> arrived;
+  std::map<int, int> arrived;
   for (const NetworkEvent& input : game.table.heard(Game::kHostSeat, kInputMessageName))
-    arrived.insert(input.data[0].get<int>());
-  for (int sequence = 1; sequence <= kManyInputs - kUnrepeatedInputs; ++sequence) CHECK(arrived.count(sequence) == 1);
+    ++arrived[input.data[0].get<int>()];
+  for (int sequence = 1; sequence <= kManyInputs; ++sequence) CHECK(arrived[sequence] == 1);
 }
 
 TEST_CASE("a guest whose UDP port changes is followed there, and stays on datagrams") {

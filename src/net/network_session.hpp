@@ -68,6 +68,10 @@ inline constexpr const char* kInputAckMessageName = "$input_ack";
 // How many of a machine's newest input commands not acked yet go again with each datagram it sends:
 // a command lost on the way arrives with the next one, as the host skips those it has.
 inline constexpr std::size_t kRepeatedInputs = 3;
+// With no new command, those not acked go again this often (a lost last command still arrives),
+// for as long as the host keeps a machine's commands waiting at most.
+inline constexpr float kInputRepeatSeconds = 0.1f;
+inline constexpr float kUnackedInputSeconds = 0.5f;
 // How many of the poses of an object over datagrams after its animation changed carry it again:
 // a pose may be lost there, the animation it told with it should not.
 inline constexpr int kRepeatedAnimationPoses = 3;
@@ -237,6 +241,8 @@ class NetworkSession {
   // What the links' datagrams did in this game, all together, and how many links send over them now.
   DatagramCounts datagram_counts() const;
   int links_on_datagrams() const;
+  // A guest's input commands sent over datagrams that the host has not acked yet.
+  std::size_t inputs_not_acked() const { return unacked_inputs_.size(); }
   // Whether `peer` (on the host; the host, on a guest) is reached over datagrams now.
   bool on_datagrams(int peer) const;
   // Datagrams are used when they get through (the default), or never (everything over TCP).
@@ -319,6 +325,7 @@ class NetworkSession {
     std::optional<DatagramChannel> datagrams{};  // its unreliable channel, once offered
     bool on_datagrams = false;                   // ... and whether it was usable at the last poll
     bool told_given_up = false;                  // ... and whether the log said a guest gave up on it
+    std::int64_t newest_datagram_input = 0;      // ... and the newest input command that came over it
 
     bool let_in() const { return peer != kNoPeerId; }
     bool asking() const { return asking_as != kNoPeerId; }
@@ -408,6 +415,13 @@ class NetworkSession {
   bool queue_input(const nlohmann::json& message);
   void repeat_inputs(Link& host);
   void note_input_acked(std::int64_t sequence);
+  // Ages the commands not acked: the old ones go no more, the others are due again in a while.
+  void age_inputs(float seconds);
+  // Datagrams to the host fell through: the commands not acked go over TCP.
+  void fall_back_inputs(Link& host);
+  // On the host: an input command over datagrams that is not past the newest of that link's (a
+  // guest's repeat), which nobody hears of.
+  bool repeated_input(Link& link, const nlohmann::json& message);
 
   // Whether a link is one to keep in touch with: this machine is in the game, and so is the other.
   bool in_touch_with(const Link& link) const;
@@ -662,9 +676,11 @@ class NetworkSession {
     std::int64_t sequence = 0;
     std::vector<std::uint8_t> bytes;
     bool sent = false;
+    float age = 0.0f;
   };
   std::deque<UnackedInput> unacked_inputs_;
-  bool inputs_due_ = false;  // ... and whether one came since the last flush
+  bool inputs_due_ = false;         // ... and whether they go again at the next flush
+  float since_inputs_went_ = 0.0f;  // ... and how long since they last went
   // The animations of this machine's objects whose poses over datagrams tell them again.
   struct RepeatedAnimation {
     AnimationPart part;

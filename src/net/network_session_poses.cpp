@@ -47,11 +47,12 @@ nlohmann::json placement(const PoseUpdate& update, const Pose& pose, std::option
   return heard;
 }
 
-// The number an input command's ack says, [sequence]: 0 when it says none.
+// The sequence number a host's ack carries: its data (Network.acknowledge sends it bare), or the
+// first of it; 0 when none.
 std::int64_t input_ack_of(const nlohmann::json& message) {
   const nlohmann::json data = message.value(kData, nlohmann::json());
-  if (!data.is_array() || data.empty() || !data[0].is_number_integer()) return 0;
-  return data[0].get<std::int64_t>();
+  const nlohmann::json& said = data.is_array() && !data.empty() ? data[0] : data;
+  return said.is_number_integer() ? said.get<std::int64_t>() : 0;
 }
 
 nlohmann::json with_acked_input(nlohmann::json message, std::optional<std::int64_t> acked) {

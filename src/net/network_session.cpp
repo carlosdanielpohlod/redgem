@@ -156,6 +156,7 @@ void NetworkSession::forget_game_state() {
   pose_number_ = 0;
   unacked_inputs_.clear();
   inputs_due_ = false;
+  since_inputs_went_ = 0.0f;
   forget_objects();
 }
 

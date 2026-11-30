@@ -85,7 +85,13 @@ std::optional<DatagramHeader> datagram_header(const std::uint8_t* bytes, std::si
 DatagramCipher::DatagramCipher(const std::optional<DatagramKey>& key, Direction direction) : direction_(direction) {
   if (!key) return;
   context_ = std::make_unique<Context>();
-  if (mbedtls_chachapoly_setkey(&context_->chachapoly, key->data()) != 0) context_.reset();
+  refused_ = mbedtls_chachapoly_setkey(&context_->chachapoly, key->data()) != 0;
+}
+
+DatagramCipher DatagramCipher::refused(Direction direction) {
+  DatagramCipher cipher(std::nullopt, direction);
+  cipher.refused_ = true;
+  return cipher;
 }
 
 DatagramCipher::~DatagramCipher() = default;
@@ -93,7 +99,7 @@ DatagramCipher::DatagramCipher(DatagramCipher&& other) noexcept = default;
 DatagramCipher& DatagramCipher::operator=(DatagramCipher&& other) noexcept = default;
 
 std::string DatagramCipher::seal(const DatagramHeader& header, const std::uint8_t* body, std::size_t size) {
-  if (header.sequence <= last_sealed_ || size > kMaxDatagramBodyBytes) return {};
+  if (refused_ || header.sequence <= last_sealed_ || size > kMaxDatagramBodyBytes) return {};
   last_sealed_ = header.sequence;
   const Header head = header_bytes(header);
   std::string datagram(head.begin(), head.end());
@@ -109,6 +115,7 @@ std::string DatagramCipher::seal(const DatagramHeader& header, const std::uint8_
 
 bool DatagramCipher::open(const DatagramHeader& header, const std::uint8_t* bytes, std::size_t size, DatagramBody& body,
                           std::size_t& body_size) const {
+  if (refused_) return false;
   if (!encrypted()) return open_plaintext(bytes, size, body, body_size);
   if (size < kDatagramHeaderBytes + kDatagramTagBytes) return false;
   body_size = size - kDatagramHeaderBytes - kDatagramTagBytes;
