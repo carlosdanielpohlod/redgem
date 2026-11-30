@@ -44,6 +44,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   checked first and as one undo step in a live editor. A material's blending (`alpha_mode`,
   `alpha_cutoff`) and sides (`double_sided`) are now saved from what the editor holds.
 
+### Changed
+
+- **Tone curves that keep hues** (experimental). `tone_mapping = "filmic"` takes the curve by each
+  pixel's brightest channel and scales the others with it, then pales highlights toward white, as
+  film does: sunlit greens stay green instead of sliding to yellow-lime, as they do through the
+  standard curve (still the default). `tone_mapping = "agx"` picks AgX, flatter and paler. Middle
+  grey comes out alike through all three. `contrast` and `saturation` now grade the scene's light
+  before any curve, contrast around middle grey: a scene that set them may want them nearer 1.
+
 ## [0.8.0] - 2026-11-29
 
 ### Migrating
@@ -126,13 +135,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   card's passes. NVIDIA's drivers tell used and total, AMD's what is free, the others nothing.
 
 ### Changed
-
-- **Tone curves that keep hues** (experimental). `tone_mapping = "filmic"` takes the curve by each
-  pixel's brightest channel and scales the others with it, then pales highlights toward white, as
-  film does: sunlit greens stay green instead of sliding to yellow-lime, as they do through the
-  standard curve (still the default). `tone_mapping = "agx"` picks AgX, flatter and paler. Middle
-  grey comes out alike through all three. `contrast` and `saturation` now grade the scene's light
-  before any curve, contrast around middle grey: a scene that set them may want them nearer 1.
 
 - **Which prefab pieces take decals, said plainly.** The docs said prefabs take no decals. Only
   templates (`prefab = true` objects, never drawn) take none: pieces placed from prefab files and
