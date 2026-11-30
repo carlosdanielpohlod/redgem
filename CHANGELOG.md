@@ -37,8 +37,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 ### Changed
 
 - **The view model lies in the world's shade.** A first-person weapon and arms take the sun's
-  shadows where they are: under a tree or a roof they are shaded as the world around them, not lit
-  as if pasted on. The fill light from the eye still keeps them readable in the dark.
+  shadow where the eye is: under a tree or a roof they are shaded as the world around them, not lit
+  as if pasted on. The world's nearest point and spot lights light them too, so they match a lamp-lit
+  room. The fill light from the eye still keeps them readable in the dark.
 
 ## [0.8.0] - 2026-11-29
 

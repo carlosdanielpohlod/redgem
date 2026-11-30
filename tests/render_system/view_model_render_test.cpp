@@ -68,6 +68,7 @@ constexpr std::size_t kSomeShadow = 100;
 constexpr float kMiddle = 0.5f;
 
 // The shade test: the weapon under a wide roof, the sun above it.
+constexpr std::size_t kBarrelNode = 2;  // stage_scene's camera, weapon, then barrel
 constexpr Vec3 kRoofAt{0.0f, 3.0f, 0.0f};
 constexpr Vec3 kRoofSize{80.0f, 0.2f, 80.0f};
 constexpr int kVisible = 30;              // the sum of a pixel's channels on the barrel, at least
@@ -170,7 +171,7 @@ NodeDesc dark_sun() {
 // only the view model's fill can light it.
 SceneDesc in_a_dark_room(bool view_model) {
   SceneDesc scene = stage_scene(view_model);
-  scene.nodes[2].mesh = kPlainMaterial;  // the barrel
+  scene.nodes[kBarrelNode].mesh = kPlainMaterial;
   add(scene, node("Room", kInsideMaterial, Vec3::zero(), Vec3::one() * kRoomSize));
   add(scene, dark_sun());
   add(scene, environment(0.0));
@@ -191,11 +192,14 @@ SceneDesc plate_in_the_sun(bool view_model) {
 // The plain weapon out in the sun with no sky light, under a roof or not.
 SceneDesc weapon_in_the_sun(bool roofed) {
   SceneDesc scene = stage_scene(true);
-  scene.nodes[2].mesh = kPlainMaterial;  // the barrel
+  scene.nodes[kBarrelNode].mesh = kPlainMaterial;
   if (roofed) add(scene, node("Roof", kPlainMaterial, kRoofAt, kRoofSize));
   add(scene, environment(0.0));
   return scene;
 }
+
+// A pixel of the plain barrel: gray, and lit at least by the fill.
+bool barrel_pixel(::Color c) { return gray(c) && luma(c) >= kVisible; }
 
 // How bright the barrel is: the mean of its gray pixels' channels, in the picture's lower right
 // (where it is held, below the roof and the horizon).
@@ -205,7 +209,7 @@ float barrel_brightness(const Picture& picture) {
   for (int y = picture.height / 2; y < picture.height; ++y) {
     for (int x = picture.width / 2; x < picture.width; ++x) {
       const ::Color c = picture.pixels[static_cast<std::size_t>(y * picture.width + x)];
-      if (!gray(c) || luma(c) < kVisible) continue;
+      if (!barrel_pixel(c)) continue;
       total += luma(c);
       ++pixels;
     }

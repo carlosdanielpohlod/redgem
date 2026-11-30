@@ -268,9 +268,12 @@ does not stretch the weapon:
 Camera.view_model_fov = 55   # degrees; 50 unless set
 ```
 
-It is lit by the sun, in the world's shadows: under a tree or a roof the weapon and the arms are in
-its shade, as the player is. A fill light from the eye keeps it readable in the dark. It casts no
-shadow on the world, nor on itself.
+It is lit by the sun, in the world's shadow where the eye is: under a tree or a roof the weapon and
+the arms are in its shade, as the player is (all of it at once: a dapple of light does not cross
+it). The world's point and spot lights nearest the eye light it too, without their shadows, and a
+fill light from the eye keeps it readable in the dark. It casts no shadow on the world, nor on
+itself. A body drawn around the first-person camera should not cast a shadow (`cast_shadow =
+false`): from above, its head would shade the weapon.
 
 A muzzle flash goes on a socket: an empty under the weapon, at the end of the barrel. A flash
 that is part of the weapon (a mesh under it) is drawn with it. Particles, lights and tracers are

@@ -12,6 +12,7 @@
 #include <raymath.h>
 
 #include <algorithm>
+#include <vector>
 
 #include "render/temporal.hpp"
 
@@ -49,6 +50,14 @@ PointLight fill_light(Vec3 eye) {
   return fill;
 }
 
+// The frame's lights (those nearest the eye), and the fill in place of the last of them when there
+// is no room for it.
+std::vector<PointLight> view_model_lights(std::vector<PointLight> lights, Vec3 eye) {
+  if (lights.size() >= static_cast<std::size_t>(shaders::kMaxPointLights)) lights.pop_back();
+  lights.push_back(fill_light(eye));
+  return lights;
+}
+
 }  // namespace
 
 // (In a 3D mode of its own: after the world's particles' glow, so glow behind it does not cover it.)
@@ -63,6 +72,8 @@ void Renderer::Impl::draw_view_model(const Camera3D& camera) {
   if (motion_needed()) mark_view_model_cover(first, viewer);
   rlDrawRenderBatchActive();
   set_depth_range(kNearest, kFarthest);
+  send(shader, lit_uniforms.shadows.anchor,
+       Vector4{0.0f, 0.0f, 0.0f, render_math::kOff});  // (the world's shadows: at each point)
   EndMode3D();
 }
 
@@ -75,12 +86,14 @@ Matrix Renderer::Impl::view_model_projection() const {
                                hdr.texture.height);
 }
 
-// The sun as the world has it, its shadows too (the frame's shadow map), and the fill; no point or
-// spot light's shadows, as the fill is the only one of those that lights it.
+// The sun as the world has it, with its shadow where the eye is (the view model's parts may be
+// through a wall the player presses against, behind it in the world, but are drawn in front of it);
+// the world's point and spot lights nearest the eye, without their shadows; and the fill.
 void Renderer::Impl::light_view_model(Vec3 viewer) {
+  send(shader, lit_uniforms.shadows.anchor, Vector4{viewer.x, viewer.y, viewer.z, render_math::kOn});
   send(shader, lit_uniforms.local_shadow_count, kNoLocalShadows);
-  const render_math::PointLightUniforms fill = render_math::pack_point_lights({fill_light(viewer)});
-  send_lights(frame_sun.direction, frame_sun.color, frame_sun.ambient, fill);
+  send_lights(frame_sun.direction, frame_sun.color, frame_sun.ambient,
+              render_math::pack_point_lights(view_model_lights(frame_lights, viewer)));
 }
 
 std::size_t Renderer::Impl::draw_view_model_objects(Vec3 viewer) {

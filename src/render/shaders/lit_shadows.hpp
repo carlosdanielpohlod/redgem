@@ -36,6 +36,9 @@ uniform vec4 shadowTiles[MAX_CASCADES];    // where each cascade is in the map: 
 uniform float shadowScales[MAX_CASCADES];  // how much larger a texel of each is than one of the map taken whole
 uniform int shadowCascades;
 uniform float shadowStrength;      // 0 = no shadows
+// Where the sun's shadow is looked up instead of at each point (xyz), when w is 1: the eye, for
+// the view model, which is drawn over a wall it goes into but is not behind it.
+uniform vec4 shadowAnchor;
 uniform float shadowTexel;         // size of one shadow map texel in UV
 uniform float shadowDepthRange;    // meters between the near and far planes of the sun's view
 uniform float sunSize;             // the tangent of the sun's apparent radius (soft shadows)
@@ -116,6 +119,7 @@ float softShadow(vec2 uv, float depth, int cascade, float slope) {
 // everything is lit.
 float sunVisibility(vec3 position, vec3 n, vec3 toSun) {
   if (shadowStrength <= 0.0) return 1.0;
+  position = mix(position, shadowAnchor.xyz, shadowAnchor.w);
   int cascade = cascadeOf(position);
   float scale = shadowScales[cascade];
   vec3 coords = shadowCoords(cascade, position + n * SHADOW_NORMAL_OFFSET * scale);
