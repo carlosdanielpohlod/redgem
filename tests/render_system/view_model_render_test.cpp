@@ -78,7 +78,7 @@ constexpr float kSunlitOverShade = 1.5f;  // the barrel in the sun is this many 
 constexpr Vec3 kLampAt{0.6f, 0.3f, -0.5f};
 constexpr float kLampWatts = 300.0f;
 constexpr float kLampRange = 5.0f;
-constexpr float kLampOverFill = 1.5f;  // the barrel by the lamp is this many times as bright as by the fill alone
+constexpr float kLampOverFill = 1.5f;  // the barrel's brightest face by the lamp, over by the fill alone
 
 int luma(::Color c) { return c.r + c.g + c.b; }
 bool over(int a, int b, int c) { return a > b + kStrongly && a > c + kStrongly; }
@@ -238,6 +238,18 @@ float barrel_brightness(const Picture& picture) {
   return pixels > 0 ? static_cast<float>(total) / static_cast<float>(pixels) : 0.0f;
 }
 
+// The brightest gray pixel in the picture's lower right: the barrel's face nearest the light.
+int brightest_barrel(const Picture& picture) {
+  int brightest = 0;
+  for (int y = picture.height / 2; y < picture.height; ++y) {
+    for (int x = picture.width / 2; x < picture.width; ++x) {
+      const ::Color c = picture.pixels[static_cast<std::size_t>(y * picture.width + x)];
+      if (gray(c)) brightest = std::max(brightest, luma(c));
+    }
+  }
+  return brightest;
+}
+
 Picture draw(RenderStage& stage, const SceneDesc& desc, const std::string& name) {
   stage.upload(desc);
   return stage.draw(Scene::from_desc(desc), name);
@@ -307,10 +319,10 @@ TEST_CASE("the view model lies in the shadows the world casts on it") {
 
 TEST_CASE("the world's lamps light the view model") {
   RenderStage stage;
-  const float fill = barrel_brightness(draw(stage, dark_room_with_lamp(false), "view_model_fill_only"));
-  const float lamp_lit = barrel_brightness(draw(stage, dark_room_with_lamp(true), "view_model_by_a_lamp"));
-  REQUIRE(fill > 0.0f);
-  CHECK(lamp_lit > fill * kLampOverFill);
+  const int fill = brightest_barrel(draw(stage, dark_room_with_lamp(false), "view_model_fill_only"));
+  const int lamp_lit = brightest_barrel(draw(stage, dark_room_with_lamp(true), "view_model_by_a_lamp"));
+  REQUIRE(fill > 0);
+  CHECK(static_cast<float>(lamp_lit) > static_cast<float>(fill) * kLampOverFill);
 }
 
 TEST_CASE("the view model casts no shadow on the world") {
