@@ -161,6 +161,35 @@ The assignments are those of `redgem scene set` (see [the command line](command-
 Objects are named as `scene_get` names them. Each answer gives a line per object it made or
 changed, with its id, so the next call can name it by `#id`.
 
+### Property words
+
+The properties the engine reads (see [Custom properties](levels.md#custom-properties)) are
+checked when `set` gives them, and a wrong value refuses the call with what the property takes.
+A property of any other name is the game's own and takes anything (`prop.speed=2.5`). On an
+environment object, its [settings](#environment) are checked as `environment` checks them.
+
+| Takes | Properties |
+|-------|------------|
+| one of its words | `body` (`static`, `dynamic`, `kinematic`, `character`, `vehicle`), `collider` (`box`, `sphere`, `capsule`, `mesh`), `joint` (`fixed`, `hinge`, `slider`, `point`, `distance`) |
+| `true` or `false` (or 0 or 1) | `trigger`, `wheel`, `visible`, `cast_shadow`, `sway`, `view_model`, `prefab`, `hitbox`, `environment` |
+| a text | `layer`, `tag`, `script`, `prefab_file`, `region`, `joint_to` |
+| `"#rrggbb"` | `tint` |
+| kilograms, 0.001 to 1000000 | `mass` |
+| kg/m³, 0.001 to 100000 | `density` |
+| meters, 0 or more | `visible_from`, `visible_to`, `lod_radius`, `joint_min`, `joint_max` |
+| a share of the view's height, 0 to 100 | `screen_size_from`, `screen_size_to` |
+| 0 to 1 | `lod_fade`, `joint_damping` |
+| a whole number, 1 to 16 | `lod_level` |
+| any number of meters or degrees | `joint_anchor_x`, `joint_anchor_y`, `joint_anchor_z`, `joint_other_anchor_x`, `joint_other_anchor_y`, `joint_other_anchor_z`, `joint_axis_x`, `joint_axis_y`, `joint_axis_z`, `joint_low`, `joint_high` |
+| degrees per second, -100000 to 100000 | `joint_motor_speed` |
+| hertz, 0 to 1000 | `joint_spring` |
+| newtons or newton meters, 0 or more | `joint_motor_torque`, `joint_break_force` |
+
+The editor writes a few more itself, and they are best left to it: `terrain`, `terrain_size`,
+`terrain_cells` and `terrain_layers` (a terrain and its ground layers), `model_file` (the model an
+imported object came from), `prefab_overrides` and `prefab_parent` (a prefab placement's
+changes), and `lod_level` with the screen sizes (levels of detail it made).
+
 ## The project
 
 `project` works on the game's files, with or without an editor:

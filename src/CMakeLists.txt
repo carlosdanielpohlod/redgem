@@ -948,6 +948,7 @@ if(NOT ANDROID)
     project/scene_fingerprint.cpp
     project/scene_lookup.cpp
     project/scene_assignments.cpp
+  project/prop_words.cpp
     project/component_words.cpp
     project/scene_edits.cpp
     project/prefab_edits.cpp
