@@ -188,6 +188,11 @@ the same pull request.
   do not shine through, there is no per-material thickness or translucency map, and a fence
   drawn as a cut-out glows in the sun the same way. Far-away foliage is still each copy's own
   mesh: impostors and a separate far-grass layer are planned follow-ups.
+- A cut-out's smaller copies keep its coverage (the share of it over the cutoff) only when made
+  from an RGBA8 picture as the scene loads: a KTX2 picture that brought its own mipmaps keeps
+  them as they are, and a cut-out picture with no alpha channel has none to keep. Coverage is kept
+  for the picture as a whole, not region by region. Its copies are made on the processor
+  (as for driver compression), which adds to the scene's loading time.
 - A sky picture, shadow cascades, `msaa` and temporal anti-aliasing have been seen on desktop
   OpenGL only, not on a phone.
   On OpenGL ES 3 they rely on what the engine already needs there (half-float textures that can

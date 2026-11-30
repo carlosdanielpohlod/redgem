@@ -14,6 +14,7 @@
 #include "core/safe_path.hpp"
 #include "core/webp_image.hpp"
 #include "render/compressed_textures.hpp"
+#include "render/coverage_mips.hpp"
 
 namespace redgem::render_detail {
 namespace {
@@ -113,25 +114,55 @@ std::atomic<bool>& compressed_by_driver() {
   return compressed;
 }
 
-// A decoded picture on the card with its smaller copies: compressed by the driver when the game
-// asks for it and the card can, as it is otherwise.
-Texture2D card_texture(const Image& picture) {
+// Whether a picture's smaller copies keep its coverage: a cut-out's, in RGBA8 (what pictures are
+// decoded to, but for a JPEG's RGB, which has no alpha to keep).
+bool keeps_coverage(const Image& picture, render_math::AlphaCutoff cutoff) {
+  return cutoff.has_value() && picture.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
+}
+
+// Whether a picture's smaller copies are made on the CPU, not by the card.
+bool chain_on_cpu(const Image& picture, render_math::AlphaCutoff cutoff) {
+  return compressed_by_driver().load() || keeps_coverage(picture, cutoff);
+}
+
+// The picture with its smaller copies, made on the CPU: a cut-out's keep its coverage.
+Image mip_chain(const Image& picture, render_math::AlphaCutoff cutoff) {
+  Image chain = ImageCopy(picture);
+  ImageMipmaps(&chain);
+  if (keeps_coverage(chain, cutoff))
+    render_math::keep_alpha_coverage(static_cast<std::uint8_t*>(chain.data), chain.width, chain.height, chain.mipmaps,
+                                     *cutoff);
+  return chain;
+}
+
+// The chain on the card: compressed by the driver when the game asks for it and the card can.
+Texture2D chain_texture(const Image& chain) {
   if (compressed_by_driver().load()) {
-    const Texture2D compressed = upload_driver_compressed(picture);
-    if (compressed.id != 0) return filtered(compressed);
+    const Texture2D compressed = upload_driver_compressed(chain);
+    if (compressed.id != 0) return compressed;
   }
-  return with_smaller_copies(LoadTextureFromImage(picture));
+  return LoadTextureFromImage(chain);
+}
+
+// A decoded picture on the card with its smaller copies: compressed by the driver when the game
+// asks for it and the card can, as it is otherwise; a cut-out's keep its coverage.
+Texture2D card_texture(const Image& picture, render_math::AlphaCutoff cutoff) {
+  if (!chain_on_cpu(picture, cutoff)) return with_smaller_copies(LoadTextureFromImage(picture));
+  Image chain = mip_chain(picture, cutoff);
+  const Texture2D texture = chain_texture(chain);
+  UnloadImage(chain);
+  return filtered(texture);
 }
 
 // The texture of a picture decoded on the CPU, no bigger than the game's cap.
-Texture2D decoded_scene_texture(const ImageData& image) {
+Texture2D decoded_scene_texture(const ImageData& image, render_math::AlphaCutoff cutoff) {
   Image decoded = decode_picture(image.encoded);
   if (!IsImageValid(decoded)) {
     log::warning("scene picture is unreadable; using a checkerboard");
     return with_smaller_copies(missing_picture_texture());
   }
   fit_picture(decoded, texture_cap().load());
-  const Texture2D texture = card_texture(decoded);
+  const Texture2D texture = card_texture(decoded, cutoff);
   UnloadImage(decoded);
   return texture;
 }
@@ -156,21 +187,21 @@ Image decode_picture(const std::vector<std::uint8_t>& encoded) {
   return LoadImageFromMemory(hint, encoded.data(), static_cast<int>(encoded.size()));
 }
 
-Texture2D load_scene_texture(const ImageData& image) {
+Texture2D load_scene_texture(const ImageData& image, render_math::AlphaCutoff cutoff) {
   Texture2D texture = compressed_scene_texture(image.encoded);
-  if (texture.id == 0) texture = decoded_scene_texture(image);
+  if (texture.id == 0) texture = decoded_scene_texture(image, cutoff);
   return filtered(texture);
 }
 
-Texture2D load_scene_texture(const ImageData& image, const DecodedPicture& decoded) {
+Texture2D load_scene_texture(const ImageData& image, const DecodedPicture& decoded, render_math::AlphaCutoff cutoff) {
   if (decoded.unreadable) {
     log::warning("scene picture is unreadable; using a checkerboard");
     return with_smaller_copies(missing_picture_texture());
   }
-  if (decoded.empty()) return load_scene_texture(image);
+  if (decoded.empty()) return load_scene_texture(image, cutoff);
   // (raylib only reads the pixels of an image it uploads.)
   const Image rows{const_cast<std::uint8_t*>(decoded.pixels.data()), decoded.width, decoded.height, 1, decoded.format};
-  return card_texture(rows);
+  return card_texture(rows, cutoff);
 }
 
 DecodedPicture decode_scene_picture(const ImageData& image) {

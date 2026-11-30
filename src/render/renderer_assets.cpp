@@ -152,7 +152,8 @@ void Renderer::Impl::upload_new_textures(const SceneDesc& desc) {
 Texture2D Renderer::Impl::scene_picture(const SceneDesc& desc, std::size_t image) {
   static const DecodedPicture kNotDecoded;
   const bool decoded = image < desc.decoded_images.size();
-  return load_scene_texture(desc.images[image], decoded ? desc.decoded_images[image] : kNotDecoded);
+  return load_scene_texture(desc.images[image], decoded ? desc.decoded_images[image] : kNotDecoded,
+                            render_math::cutoff_of_picture(desc.materials, image));
 }
 
 bool Renderer::Impl::staged_all(const SceneDesc& desc) const {

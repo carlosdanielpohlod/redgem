@@ -83,7 +83,7 @@ TEST_CASE("a staged KTX2 picture goes up as it would unstaged, compressed where 
   desc.decoded_images = {render_detail::decode_scene_picture(desc.images[0])};
   CHECK(calls_until_staged(stage, desc, kEverything) == 1);
   stage.upload(desc, kStagedScene);
-  const Texture2D unstaged = render_detail::load_scene_texture(desc.images[0]);
+  const Texture2D unstaged = render_detail::load_scene_texture(desc.images[0], std::nullopt);
   CHECK(stage.scene_texture(0).format == unstaged.format);
   CHECK(stage.scene_texture(0).mipmaps == unstaged.mipmaps);
   UnloadTexture(unstaged);

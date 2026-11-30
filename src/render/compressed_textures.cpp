@@ -176,16 +176,12 @@ Texture2D upload_compressed(const TranscodedPicture& picture) {
                    static_cast<int>(picture.levels.size()), format.pixel_format};
 }
 
-Texture2D upload_driver_compressed(const Image& picture) {
-  const std::optional<DriverFormat> format = driver_format(picture.format);
+Texture2D upload_driver_compressed(const Image& chain) {
+  const std::optional<DriverFormat> format = driver_format(chain.format);
   if (!format || !driver_compresses()) return Texture2D{};
-  Image chain = ImageCopy(picture);
-  ImageMipmaps(&chain);
   const unsigned int id = driver_compressed_texture(chain, *format);
-  const int levels = chain.mipmaps;
-  UnloadImage(chain);
   if (id == 0) return Texture2D{};
-  return Texture2D{id, picture.width, picture.height, levels, format->compressed};
+  return Texture2D{id, chain.width, chain.height, chain.mipmaps, format->compressed};
 }
 
 }  // namespace redgem::render_detail

@@ -38,7 +38,7 @@ ImageData green_picture(int wide = kWide, bool alpha = true) {
 // The picture as the scenes loaded under `limits` get it.
 Texture2D loaded_under(const TextureLimits& limits, const ImageData& picture) {
   render_detail::set_scene_texture_limits(limits);
-  const Texture2D texture = render_detail::load_scene_texture(picture);
+  const Texture2D texture = render_detail::load_scene_texture(picture, std::nullopt);
   render_detail::set_scene_texture_limits({});
   return texture;
 }

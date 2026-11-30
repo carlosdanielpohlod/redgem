@@ -11,6 +11,7 @@
 #include <optional>
 #include <string>
 
+#include "render/coverage_mips.hpp"
 #include "render/texture_limits.hpp"
 #include "scene/scene_desc.hpp"
 
@@ -34,11 +35,12 @@ class SceneTextureLimitsInForce {
   SceneTextureLimitsInForce& operator=(const SceneTextureLimitsInForce&) = delete;
 };
 
-// A scene's image as a texture surfaces are drawn with, smaller copies of itself included. Its
-// missing or undecodable data becomes an opaque checkerboard, with a warning.
-Texture2D load_scene_texture(const ImageData& image);
+// A scene's image as a texture surfaces are drawn with, smaller copies of itself included: a
+// cut-out's (`cutoff`, see coverage_mips.hpp) keep its coverage, but for a KTX2 picture that brought
+// its own. Its missing or undecodable data becomes an opaque checkerboard, with a warning.
+Texture2D load_scene_texture(const ImageData& image, render_math::AlphaCutoff cutoff);
 // The same from a picture already decoded (see decode_scene_picture); `image` when it is empty.
-Texture2D load_scene_texture(const ImageData& image, const DecodedPicture& decoded);
+Texture2D load_scene_texture(const ImageData& image, const DecodedPicture& decoded, render_math::AlphaCutoff cutoff);
 
 // A scene's image decoded on the CPU, on any thread: marked unreadable when it cannot be, and
 // left empty (for load_scene_texture to do) when it is a KTX2 picture that may stay compressed.

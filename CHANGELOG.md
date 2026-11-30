@@ -81,6 +81,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- **Far foliage keeps its leaves.** A cut-out material's picture (alpha mode Mask) is drawn from
+  smaller copies as dense as the full picture, at its cutoff. Grass, leaves and fences no longer
+  thin out to bare twigs in the distance.
+
 - **Which prefab pieces take decals, said plainly.** The docs said prefabs take no decals. Only
   templates (`prefab = true` objects, never drawn) take none: pieces placed from prefab files and
   copies made by `Scene.spawn` or `Scene.spawn_prefab` take bullet holes like any object, and carry
