@@ -2,21 +2,21 @@
 
 #include <rlgl.h>
 
+#include <algorithm>
+
 #include "render/gl_extras.hpp"
 
 namespace redgem {
 namespace {
 
-constexpr std::array<std::string_view, kGpuPassCount> kPassNames{"prepare", "scene", "post"};
+std::uint64_t& draw_call_counter() {
+  static std::uint64_t count = 0;
+  return count;
+}
 
 std::size_t index_of(GpuPass pass) { return static_cast<std::size_t>(pass); }
 
 }  // namespace
-
-std::string_view gpu_pass_name(GpuPass pass) {
-  const std::size_t index = index_of(pass);
-  return index < kPassNames.size() ? kPassNames[index] : std::string_view{};
-}
 
 std::size_t gpu_write_set(std::uint64_t frame) { return static_cast<std::size_t>(frame % kGpuTimerFrames); }
 
@@ -24,28 +24,13 @@ std::size_t gpu_set_before(std::uint64_t frame, std::size_t age) {
   return static_cast<std::size_t>((frame + kGpuTimerFrames - age % kGpuTimerFrames) % kGpuTimerFrames);
 }
 
-void GpuTimeAverage::add(const GpuTimings& frame) {
-  if (!frame.measured) return;
-  for (std::size_t pass = 0; pass < kGpuPassCount; ++pass) sum_ms[pass] += frame.pass_ms[pass];
-  ++frames;
-}
+void count_draw_call() { ++draw_call_counter(); }
 
-GpuTimings GpuTimeAverage::mean() const {
-  GpuTimings average;
-  if (frames == 0) return average;
-  average.measured = true;
-  for (std::size_t pass = 0; pass < kGpuPassCount; ++pass)
-    average.pass_ms[pass] = sum_ms[pass] / static_cast<double>(frames);
-  return average;
-}
-
-double gpu_milliseconds(std::uint64_t nanoseconds) {
-  return static_cast<double>(nanoseconds) / kNanosecondsPerMillisecond;
-}
+std::uint64_t draw_calls_so_far() { return draw_call_counter(); }
 
 void GpuTimers::set_enabled(bool enabled) {
   if (enabled == enabled_) return;
-  end();
+  finish_frame();
   enabled_ = enabled;
   timings_ = {};
   issued_ = {};
@@ -67,49 +52,77 @@ bool GpuTimers::active() { return enabled_ && loaded(); }
 
 void GpuTimers::start_frame() {
   if (!active()) return;
-  end();
+  finish_frame();
   ++frame_;
-  // (Oldest first: what is left in the end is the newest answer.)
+  // (Oldest first. A set the card has still not answered for is given up as it is written again.)
   for (std::size_t age = kGpuTimerFrames - 1; age > 0; --age) collect(gpu_set_before(frame_, age));
+  issued_[gpu_write_set(frame_)] = {};
+  frame_cpu_ms_ = {};
+  draws_before_frame_ = draw_calls_so_far();
+  in_frame_ = true;
+}
+
+// A frame counts once the card has answered for every pass it timed in it; an answer not there yet
+// is looked for again next frame.
+bool GpuTimers::all_answered(std::size_t set) const {
+  const IssuedSet& issued = issued_[set];
+  if (std::none_of(issued.begin(), issued.end(), [](bool timed) { return timed; })) return false;
+  for (std::size_t pass = 0; pass < kGpuPassCount; ++pass) {
+    if (issued[pass] && !render_detail::timer_ready(queries_[set][pass])) return false;
+  }
+  return true;
+}
+
+// (A pass the frame did not draw, such as see-through surfaces in a scene with none, took no time.)
+void GpuTimers::read_answers(std::size_t set) {
+  PassMilliseconds frame{};
+  for (std::size_t pass = 0; pass < kGpuPassCount; ++pass) {
+    if (issued_[set][pass]) frame[pass] = gpu_milliseconds(render_detail::timer_nanoseconds(queries_[set][pass]));
+  }
+  issued_[set] = {};
+  add_gpu_frame(timings_.totals, frame);
+  timings_.last.gpu_ms = frame;
+  timings_.last.measured = true;
+  timings_.measured = true;
 }
 
 void GpuTimers::collect(std::size_t set) {
-  for (std::size_t pass = 0; pass < kGpuPassCount; ++pass) collect_pass(set, pass);
-}
-
-// An answer not there yet is looked for again next frame, until its set is written again.
-bool GpuTimers::answered(std::size_t set, std::size_t pass) const {
-  return issued_[set][pass] && render_detail::timer_ready(queries_[set][pass]);
-}
-
-void GpuTimers::collect_pass(std::size_t set, std::size_t pass) {
-  if (!answered(set, pass)) return;
-  const unsigned int query = queries_[set][pass];
-  timings_.pass_ms[pass] = gpu_milliseconds(render_detail::timer_nanoseconds(query));
-  timings_.measured = true;
-  issued_[set][pass] = false;
+  if (all_answered(set)) read_answers(set);
 }
 
 // (What raylib still holds back is sent first, so that it counts for the pass it was drawn in.)
 void GpuTimers::begin(GpuPass pass) {
-  if (!active()) return;
-  end();
+  if (!in_frame_) return;
+  stop_pass();
   rlDrawRenderBatchActive();
   const std::size_t set = gpu_write_set(frame_);
   render_detail::begin_timer(queries_[set][index_of(pass)]);
   issued_[set][index_of(pass)] = true;
   running_ = pass;
+  pass_started_ = Clock::now();
 }
 
-void GpuTimers::end() {
+void GpuTimers::stop_pass() {
   if (!running_) return;
   rlDrawRenderBatchActive();
   render_detail::end_timer();
+  const std::chrono::duration<double, std::milli> spent = Clock::now() - pass_started_;
+  frame_cpu_ms_[index_of(*running_)] += spent.count();
   running_.reset();
 }
 
+void GpuTimers::finish_frame() {
+  if (!in_frame_) return;
+  stop_pass();
+  const std::uint64_t draws = draw_calls_so_far() - draws_before_frame_;
+  add_cpu_frame(timings_.totals, frame_cpu_ms_, draws);
+  timings_.last.cpu_ms = frame_cpu_ms_;
+  timings_.last.draw_calls = static_cast<double>(draws);
+  in_frame_ = false;
+}
+
 void GpuTimers::release() {
-  end();
+  finish_frame();
   for (QuerySet& set : queries_) {
     for (unsigned int& query : set) render_detail::release_timer_query(query);
   }

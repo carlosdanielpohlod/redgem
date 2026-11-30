@@ -17,7 +17,8 @@ TEST_CASE("a frame looks back at the sets the frames before it wrote, never at i
 
 TEST_CASE("the passes have names and the card's nanoseconds become milliseconds") {
   CHECK(gpu_pass_name(GpuPass::Prepare) == "prepare");
-  CHECK(gpu_pass_name(GpuPass::Scene) == "scene");
+  CHECK(gpu_pass_name(GpuPass::Shadows) == "shadows");
+  CHECK(gpu_pass_name(GpuPass::SeeThrough) == "see-through");
   CHECK(gpu_pass_name(GpuPass::Post) == "post");
   CHECK(gpu_pass_name(GpuPass::Count).empty());
   CHECK(gpu_milliseconds(2500000) == doctest::Approx(2.5));
@@ -26,25 +27,12 @@ TEST_CASE("the passes have names and the card's nanoseconds become milliseconds"
 TEST_CASE("timers that are off measure nothing and touch no graphics context") {
   GpuTimers timers;
   CHECK_FALSE(timers.enabled());
+  const std::uint64_t draws = draw_calls_so_far();
   timers.start_frame();
-  timers.begin(GpuPass::Scene);
-  timers.end();
+  timers.begin(GpuPass::Surfaces);
+  count_draw_call();
+  timers.finish_frame();
   CHECK_FALSE(timers.timings().measured);
-}
-
-TEST_CASE("the mean of several frames' timings counts only the frames the card measured") {
-  GpuTimeAverage average;
-  CHECK_FALSE(average.mean().measured);
-  GpuTimings frame;
-  frame.measured = true;
-  frame.pass_ms = {1.0, 4.0, 2.0};
-  average.add(frame);
-  frame.pass_ms = {3.0, 8.0, 2.0};
-  average.add(frame);
-  average.add(GpuTimings{});  // not measured: left out
-  const GpuTimings mean = average.mean();
-  CHECK(mean.measured);
-  CHECK(mean.pass_ms[0] == doctest::Approx(2.0));
-  CHECK(mean.pass_ms[1] == doctest::Approx(6.0));
-  CHECK(mean.pass_ms[2] == doctest::Approx(2.0));
+  CHECK(timers.timings().totals.cpu_frames == 0);
+  CHECK(draw_calls_so_far() == draws + 1);
 }

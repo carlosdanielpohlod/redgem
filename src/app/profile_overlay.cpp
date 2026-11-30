@@ -18,6 +18,9 @@ constexpr Color kPanelColor{0.0f, 0.0f, 0.0f, 0.85f};
 constexpr Color kTextColor{1.0f, 1.0f, 1.0f, 1.0f};
 constexpr const char* kGpuPrefix = "GPU ";
 constexpr const char* kMilliseconds = " ms";
+constexpr const char* kGpuTotal = "GPU frame";
+constexpr const char* kCpuSending = "CPU sending the passes";
+constexpr const char* kDrawCalls = "Mesh draws: ";
 constexpr const char* kScriptsTitle = "Scripts (";
 constexpr const char* kScriptsSuffix = " samples):";
 
@@ -36,10 +39,15 @@ void add_frame_lines(std::vector<std::string>& lines, const ProfileSummary& stat
 }
 void add_gpu_lines(std::vector<std::string>& lines, const GpuTimings& gpu) {
   if (!gpu.measured) return;
+  const FrameCost& frame = gpu.last;
+  lines.push_back(measured(kGpuTotal, sum_of(frame.gpu_ms), kMilliseconds));
   for (std::size_t i = 0; i < kGpuPassCount; ++i) {
+    if (frame.gpu_ms[i] <= 0.0) continue;  // (a pass the frame did not draw: kept off the panel)
     const std::string name = kGpuPrefix + std::string(gpu_pass_name(static_cast<GpuPass>(i)));
-    lines.push_back(measured(name, gpu.pass_ms[i], kMilliseconds));
+    lines.push_back(measured(name, frame.gpu_ms[i], kMilliseconds));
   }
+  lines.push_back(measured(kCpuSending, sum_of(frame.cpu_ms), kMilliseconds));
+  lines.push_back(kDrawCalls + std::to_string(static_cast<std::uint64_t>(frame.draw_calls)));
 }
 bool has_samples(const ScriptProfile* scripts) { return scripts != nullptr && scripts->samples() > 0; }
 void add_script_lines(std::vector<std::string>& lines, const ScriptProfile* scripts) {

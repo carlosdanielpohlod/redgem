@@ -1701,8 +1701,10 @@ The panel works in the player, editor Play and recordings. Collection is off by 
 keeps at most 120 completed frames. Timings use the steady clock, so pausing or slowing the game
 does not change what is measured. Physics is included in update, and presentation includes any
 upload, frame cap or synchronization wait: these are inclusive foreground wall times. Where the
-graphics card can time its work (desktop OpenGL), the panel adds its time over the prepare, scene
-and post passes. Leave the panel off for reproducible pictures.
+graphics card can time its work (desktop OpenGL), the panel adds the card's time for the last frame
+it answered for, in all and pass by pass (the passes `redgem shot` names), the program's time
+sending those passes, and the frame's mesh draws (those two of the latest frame, the card's a few
+frames older). Leave the panel off for reproducible pictures.
 
 ## Find the slow scripts
 

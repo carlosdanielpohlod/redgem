@@ -605,7 +605,11 @@ promise of how it will be closed.
   world-space lines/wire boxes and labels, GPU pass timings and a sampling profiler of the scripts.
   GPU timings need desktop OpenGL 3.3 timer queries and the game's own window: OpenGL ES
   (Android) and the editor's Play show none. GPU time is
-  split into three coarse passes (prepare, scene, post), not per shadow cascade or effect. The
+  split into ten passes (those `redgem shot` names), not per shadow cascade, object or effect
+  inside them; bloom, exposure, tone mapping and anti-aliasing count as one post pass. Mesh draws
+  count the instanced mesh draws, not the sky, decals, particles or full-screen passes. Timing adds
+  a flush of raylib's batch at each pass boundary. A frame counts once the card has answered for
+  all its passes: a driver four or more frames behind is never measured. The
   script sampler only samples while Ruby runs instructions: time inside the engine's own
   functions counts for the Ruby method that called them, and Ruby blocks count for the method
   that made them. It samples the running fiber's stack only (its innermost 64 frames) and keeps

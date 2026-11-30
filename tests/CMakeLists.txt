@@ -11,6 +11,7 @@ add_executable(redgem_tests
   unit/frame_profiler_test.cpp
   unit/script_profile_test.cpp
   unit/profile_overlay_test.cpp
+  unit/frame_costs_test.cpp
   unit/gpu_timers_test.cpp
   unit/frame_pacer_test.cpp
   unit/texture_limits_test.cpp

@@ -17,6 +17,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **What a frame costs, pass by pass.** `redgem shot` adds a line with the graphics card's time per
+  frame and per pass (shadows, reflection, surfaces, motion, see-through, particles, temporal
+  smoothing, ambient occlusion, post), the program's time sending them, and the mesh draws: the
+  mean of up to 60 frames before the picture. The statistics overlay shows the same for the last
+  frame, in place of its three coarse passes.
 - **Poses and input commands go over UDP.** In a game hosted directly, `NetworkSync`'s poses and
   `Network.input`'s commands (and their acks) also travel over UDP, encrypted with keys the host
   gives over the connection, so a lost packet no longer holds up the ones after it. Each packet
@@ -44,7 +49,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   shadows drift over the ground, is there when asked for (`clouds`, `cloud_height`; none by
   default).
 - Sky pictures are kept up to 8192 pixels across at high quality (an 8K sky), 4096 before.
-- `redgem shot` says how long the graphics card took over a frame, pass by pass.
 - **Property words are checked.** `scene_edit` and `redgem scene set` check the properties the
   engine reads (`prop.body`, `prop.mass`, `prop.joint_damping`, `prop.tint`...) and refuse a wrong
   value with what the property takes, instead of leaving it for the game to read as a default.

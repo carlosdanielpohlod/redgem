@@ -46,8 +46,11 @@ void render_detail::draw_full(const RenderTexture2D& source, int width, int heig
 void Renderer::Impl::post_process(const Environment& env, const RenderTexture2D* output) {
   rlDrawRenderBatchActive();
   rlDisableColorBlend();  // these passes replace pixels (alpha carries data, not transparency)
+  gpu_timers.begin(GpuPass::Temporal);
   if (temporal.on) resolve_temporal();
+  gpu_timers.begin(GpuPass::Occlusion);
   if (env.ambient_occlusion > 0.0f) draw_occlusion();
+  gpu_timers.begin(GpuPass::Post);
   adapt_exposure(env.auto_exposure);
   draw_bloom(env.auto_exposure);
   tone_map(env);
