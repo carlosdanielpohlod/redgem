@@ -17,6 +17,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **Skin and cloth** (experimental). A material's custom property `surface = "skin"` warms the
+  edge of its shade, as light scattered under skin does; `surface = "cloth"` gives it a fibres'
+  sheen in place of a glossy highlight. A first-person glove or sleeve no longer looks plastic.
 - **Poses and input commands go over UDP.** In a game hosted directly, `NetworkSync`'s poses and
   `Network.input`'s commands (and their acks) also travel over UDP, encrypted with keys the host
   gives over the connection, so a lost packet no longer holds up the ones after it. Each packet
@@ -64,6 +67,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- **Rough surfaces stay matte in the light around them.** A rough surface no longer turns into a
+  mirror of the sky at its rim (the reflection's Fresnel now knows the roughness). Reflections of
+  the light around are hidden where ambient occlusion hides it, as the view's angle says, and
+  under a surface's own horizon, where its normal map tilts it away. Far away, a normal map's
+  bumps too fine to show make the surface rougher, instead of glinting.
 - **Tone curves that keep hues** (experimental). `tone_mapping = "filmic"` takes the curve by each
   pixel's brightest channel and scales the others with it, then pales highlights toward white, as
   film does: sunlit greens stay green instead of sliding to yellow-lime, as they do through the

@@ -122,6 +122,12 @@ Properties → Custom Properties, exported when the exporter's *Custom Propertie
 are then left out in a fine pattern that thins with their alpha, which needs no sorting at all,
 at the price of a slight grain.
 
+**Skin and cloth** (experimental). The material's custom property `surface = "skin"` lights it as
+skin: light scattered under it warms the edge of its shade, reddest where it fades. `surface =
+"cloth"` lights it as cloth or a knit glove: its fibres catch the light at grazing angles (a
+sheen of its own color) instead of showing a glossy highlight, and the light reaches a little past
+its shade's edge. Anything else, or nothing, lights it as most things are.
+
 **Wind.** Textured cut-out and blended materials are foliage: drawn on both sides, and swaying
 with the environment's `wind`. An object whose foliage must stay still gives itself `sway =
 false`; objects moved by a skeleton (characters, and so their hair) do not sway unless they say

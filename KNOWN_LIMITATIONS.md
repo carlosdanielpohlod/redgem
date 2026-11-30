@@ -36,6 +36,10 @@ the same pull request.
 
 ## Rendering and animation
 
+- Skin (`surface = "skin"`) and cloth (`surface = "cloth"`) are approximations: skin's light is
+  wrapped past its shade's edge, not scattered through it, so thin parts (ears, fingers) do not
+  glow against the light; cloth has one sheen, of its own color. The editor's material panel and
+  MCP's `material` tool neither show nor change the property.
 - Ambient occlusion darkens the whole picture where it falls, reflections and highlights included, not
   only the light from the sky. See-through surfaces other than water (glass, leaves blended in)
   keep no depth, so it shades them as it shades what is behind them.
