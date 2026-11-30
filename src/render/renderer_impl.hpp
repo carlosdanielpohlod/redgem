@@ -30,9 +30,11 @@
 #include <rlgl.h>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <future>
+#include <iterator>
 #include <optional>
 #include <map>
 #include <string>
@@ -95,12 +97,29 @@ inline constexpr int kTerrainSplatSlot = kTerrainTextureSlot + 2;
 inline constexpr int kNoTerrainYet = -2;  // a pass that told the lit shader of no terrain (kNoIndex is none)
 // The air's tables and the clouds' noise (see shaders/atmosphere.hpp), read by the sky and the lit
 // shader all frame long.
-inline constexpr int kAerialSlot = 20;
-inline constexpr int kCloudNoiseSlot = 21;
-inline constexpr int kSkyViewSlot = 22;
-inline constexpr int kTransmittanceSlot = 23;
-inline constexpr int kMultipleSlot = 24;
+inline constexpr int kAerialSlot = kTerrainSplatSlot + 1;
+inline constexpr int kCloudNoiseSlot = kAerialSlot + 1;
+inline constexpr int kSkyViewSlot = kCloudNoiseSlot + 1;
+inline constexpr int kTransmittanceSlot = kSkyViewSlot + 1;
+inline constexpr int kMultipleSlot = kTransmittanceSlot + 1;
 inline constexpr int kHighestAirSlot = kMultipleSlot;  // the card needs one texture unit more
+
+// Every slot the frame binds, after the materials' maps. Two samplers of different kinds on one
+// slot make the card refuse every draw of the program, with no error said: each has its own.
+inline constexpr int kFrameSlots[] = {
+    kLocalShadowTextureSlot, kReflectionTextureSlot, kShadowTextureSlot, kFrameTexelSlot, kSkyReflectionSlot,
+    kSkyReflectanceSlot,     kSceneDepthSlot,        kPreviousTexelSlot, kMorphTexelSlot, kTerrainTextureSlot,
+    kTerrainSurfaceSlot,     kTerrainSplatSlot,      kAerialSlot,        kCloudNoiseSlot, kSkyViewSlot,
+    kTransmittanceSlot,      kMultipleSlot};
+constexpr bool slots_apart() {
+  for (std::size_t i = 0; i < std::size(kFrameSlots); ++i) {
+    if (kFrameSlots[i] <= kDetailNormalMap) return false;  // (the materials' maps take the slots up to it)
+    for (std::size_t j = i + 1; j < std::size(kFrameSlots); ++j)
+      if (kFrameSlots[i] == kFrameSlots[j]) return false;
+  }
+  return true;
+}
+static_assert(slots_apart(), "every texture slot of the frame is its own, above the materials' maps");
 
 // raylib numbers what is on the graphics card; zero is what was never loaded (or is released).
 inline bool loaded(const Texture2D& texture) { return texture.id != 0; }

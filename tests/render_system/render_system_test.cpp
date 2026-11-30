@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "render/shader_programs.hpp"
 #include "render_system/render_stage.hpp"
 #include "scene/animation/animation_player.hpp"
 
@@ -160,4 +161,10 @@ TEST_CASE("scattered copies are drawn where they were placed, and are gone once 
   CHECK(drawn.across > kMiddle);  // both stand right of the middle
   scene.scattered().remove(id);
   CHECK(stage.draw(scene, "scattered_copies_removed").find(green).count == 0);
+}
+
+TEST_CASE("a shader that does not compile is an error, not the default shader drawing nothing") {
+  RenderStage stage;  // (a window, so there is a graphics card to compile with)
+  constexpr const char* kBroken = "#version 330\nout vec4 finalColor;\nvoid main() { finalColor = notDeclared; }\n";
+  CHECK_THROWS_WITH(render_detail::compile_shader(nullptr, kBroken, "broken"), "failed to compile the broken shader");
 }
