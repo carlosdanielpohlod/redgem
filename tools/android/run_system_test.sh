@@ -2,7 +2,8 @@
 # Plays one of a game's system tests inside the game's own app, on the Android emulator, and exits
 # as the test did (0: it passed). The app is built with the test runtime, the player that plays the
 # test it is asked for instead of the game (see src/testing/device_test.hpp).
-#   tools/android/run_system_test.sh <game_dir> <test.rb> [--avd <name>] [--logs <dir>] [--dry-run]
+#   tools/android/run_system_test.sh <game_dir> <test.rb> [--avd <name>] [--logs <dir>] [--no-wait]
+#                                    [--dry-run]
 #   tools/android/run_system_test.sh games/platformer tests/system/platformer/jump_test.rb
 #
 # It needs:
@@ -14,8 +15,8 @@
 # machine's heavy-job lock (the one safe builds wait on), in a scope with a memory cap
 # (REDGEM_EMULATOR_MEMORY, 4G), and it is stopped by its own process ids on every way out.
 # --logs keeps the emulator's output, the device's log (logcat) and, when the test took too long,
-# the app's stacks in a folder. --dry-run says each step without taking the lock or starting
-# anything.
+# the app's stacks in a folder. --no-wait gives up at once (exit 75) when another job holds the
+# lock. --dry-run says each step without taking the lock or starting anything.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -39,9 +40,11 @@ TEST_FOLDER="redgem-test"  # testing::kDeviceTestFolder
 REQUEST_FILE="run.txt"     # testing::kDeviceTestRequestFile
 RESULT_FILE="result.txt"   # testing::kDeviceTestResultFile
 EXIT_TIMED_OUT=124
+EXIT_LOCK_BUSY=75  # what safe builds exit with too: try again later
 
 usage() {
-  echo "usage: run_system_test.sh <game_dir> <test.rb> [--avd <name>] [--logs <dir>] [--dry-run]" >&2
+  echo "usage: run_system_test.sh <game_dir> <test.rb> [--avd <name>] [--logs <dir>] [--no-wait]" \
+    "[--dry-run]" >&2
   exit 2
 }
 
@@ -49,11 +52,13 @@ game=""
 test_file=""
 avd="redgem_test"
 logs=""
+wait_for_lock=true
 dry_run=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --avd) [[ $# -ge 2 ]] || usage; avd="$2"; shift 2 ;;
     --logs) [[ $# -ge 2 ]] || usage; logs="$2"; shift 2 ;;
+    --no-wait) wait_for_lock=false; shift ;;
     --dry-run) dry_run=true; shift ;;
     -*) usage ;;
     *)
@@ -166,6 +171,10 @@ take_lock() {
   # (adb's server is started first, outside the lock: it outlives the script.)
   "${adb_tool}" start-server >/dev/null 2>&1 || true
   exec 9>"${LOCK}"
+  if ! ${wait_for_lock}; then
+    flock -n 9 || { say "another job holds ${LOCK}: try again later"; exit "${EXIT_LOCK_BUSY}"; }
+    return
+  fi
   say "waiting for the machine's heavy-job lock (${LOCK})"
   flock 9
 }

@@ -241,8 +241,8 @@ The script builds the game with the test player (`redgem build --android-runtime
 emulator `redgem_test` without a window, installs the app, gives it the test, and waits for the
 result. Its exit code is the test's: 0 when it passed. It stops the emulator when it ends, even
 when the test failed or took too long. `--avd <name>` picks another emulator, `--logs <folder>`
-keeps the emulator's output and the device's log, and `--dry-run` says each step without doing
-it. The emulator draws with the computer's graphics card; on a machine without one,
+keeps the emulator's output and the device's log, `--no-wait` gives up at once (exit 75) when
+the machine is busy with another heavy job, and `--dry-run` says each step without doing it. The emulator draws with the computer's graphics card; on a machine without one,
 `REDGEM_EMULATOR_GPU=swangle_indirect` makes it draw on the processor.
 
 The emulator takes a lot of memory. The script runs one at a time on a machine (it waits for
