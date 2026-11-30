@@ -92,6 +92,8 @@ std::size_t Renderer::Impl::draw_view_model_objects(Vec3 viewer) {
   for (const render_math::InstanceBatch& batch : batches.batches()) draw_batch(batch, first, objects);
   face_forward(objects);
   end_mesh_pass();
+  rlDrawRenderBatchActive();
+  split_indirect(false);  // (its see-through parts leave the light from all around they cover)
   draw_see_through(first, viewer);
   return first;
 }

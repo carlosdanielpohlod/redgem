@@ -38,9 +38,9 @@ the same pull request.
 
 - Ambient occlusion darkens only the light from all around (the sky's, the surroundings'), never
   the sun's or the lamps'; but it is worked out from the picture's depth, so it reaches 0.7 m and
-  misses what is off screen. See-through surfaces (glass, leaves blended in) and particles keep no
-  depth and write no light from all around: it leaves them, and darkens what is behind them only
-  where that shows through.
+  misses what is off screen. See-through surfaces (glass, leaves blended in), particles and decals
+  keep no light from all around of their own: over a crease it takes off the light from all
+  around of what is under them, never more than a share of all the light there.
 - Water hides what is drawn after it below its surface: see-through objects (blended glass, leaves)
   and particles under clear water are not seen through it, as the bottom is. Seen from under the
   water, they show.

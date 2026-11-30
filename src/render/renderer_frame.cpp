@@ -103,9 +103,14 @@ void Renderer::Impl::use_environment(const Environment& env, const Camera3D& cam
   const bool clearcoat = std::any_of(material_factors.begin(), material_factors.end(), coated);
   const bool water = std::any_of(material_factors.begin(), material_factors.end(), water_surface);
   use_lit_features({sky_light_ready(), env.shadow_softness > 0.0f, clearcoat, water, has_terrains(), air.on});
+  occluding = can_occlude(env);
   if (water) ensure_water_target();
   send(shader, lit_uniforms.water_ready, render_math::kOff);
   begin_temporal(env, camera);
+}
+
+bool Renderer::Impl::can_occlude(const Environment& env) const {
+  return env.ambient_occlusion > 0.0f && loaded(hdr_indirect);
 }
 
 // (A renderer that draws more than one view a frame times the last one drawn.)
@@ -139,27 +144,31 @@ void Renderer::Impl::draw_lit_scene(const Camera3D& camera, const ParticleSystem
 }
 
 void Renderer::Impl::clear_lit_picture() {
-  write_indirect(true);  // (both colors cleared; only the opaque surfaces write the second)
+  split_indirect(true);  // (both colors cleared; only the opaque surfaces write the second)
   ClearBackground(kBlack);
-  write_indirect(false);
+  split_indirect(false);
+}
+
+void Renderer::Impl::split_indirect(bool on) const {
+  if (occluding) write_indirect(on);
 }
 
 // The view model writes its own light from all around, not the world's it covers.
 void Renderer::Impl::draw_lit_view_model(const Camera3D& camera) {
   rlDrawRenderBatchActive();
-  write_indirect(true);
+  split_indirect(true);
   draw_view_model(camera);
   rlDrawRenderBatchActive();
-  write_indirect(false);
+  split_indirect(false);
 }
 
 void Renderer::Impl::draw_surfaces(Vec3 viewer, bool sampled) {
   covering = sampled;
   rlDrawRenderBatchActive();
-  write_indirect(true);
+  split_indirect(true);
   const std::size_t first = draw_objects(false, viewer);
   rlDrawRenderBatchActive();
-  write_indirect(false);
+  split_indirect(false);
   covering = false;
   draw_decals();
   if (temporal.on) draw_motion(first, viewer);

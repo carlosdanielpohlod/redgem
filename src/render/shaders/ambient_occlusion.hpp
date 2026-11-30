@@ -77,18 +77,23 @@ void main() {
 }
 )GLSL";
 
-// What ambient occlusion hides of the opaque surfaces' indirect light (texture0, the lit picture's
-// second color): subtracted from the lit picture, so the sun and the lamps stay as they were.
+// The lit picture (texture0) less what ambient occlusion hides of the opaque surfaces' indirect
+// light (the lit picture's second color), so the sun and the lamps stay as they were. Never darker
+// than occlusion over all the light: where something drawn after the opaque surfaces (a decal,
+// glass, a particle) left less light than the indirect light under it.
 inline constexpr const char* kOccludeIndirectFragment = R"GLSL(
 #version 330
 in vec2 fragTexCoord;
-uniform sampler2D texture0;          // the indirect light
+uniform sampler2D texture0;          // the lit picture
+uniform sampler2D indirectTexture;   // its opaque surfaces' light from all around
 uniform sampler2D occlusionTexture;  // 1 = open
 uniform float occlusionAmount;
 out vec4 finalColor;
 void main() {
+  vec4 lit = texture(texture0, fragTexCoord);
+  vec3 indirect = max(texture(indirectTexture, fragTexCoord).rgb, vec3(0.0));
   float hidden = (1.0 - texture(occlusionTexture, fragTexCoord).r) * occlusionAmount;
-  finalColor = vec4(max(texture(texture0, fragTexCoord).rgb, vec3(0.0)) * hidden, 0.0);
+  finalColor = vec4(max(lit.rgb - indirect * hidden, lit.rgb * (1.0 - hidden)), lit.a);
 }
 )GLSL";
 

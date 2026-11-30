@@ -25,10 +25,10 @@ struct Multisampled {
 };
 Multisampled load_multisampled(int width, int height, int samples);
 void release(Multisampled& target);
-// Averages its samples into the color, the indirect light and the depth of `framebuffer` (of the
-// same size, its depth a depth_texture, its second color the indirect light's). False when the
+// Averages its samples into the color and depth of `framebuffer` (of the same size, its depth a
+// depth_texture), and the indirect light into its second color `with_indirect`. False when the
 // graphics card would not.
-bool resolve(const Multisampled& target, unsigned int framebuffer);
+bool resolve(const Multisampled& target, unsigned int framebuffer, bool with_indirect);
 
 // A depth texture of 24 bits, as a Multisampled's depth is: depth is only copied between the two
 // when their formats are the same.

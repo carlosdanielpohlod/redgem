@@ -47,7 +47,7 @@ void render_detail::draw_full(const RenderTexture2D& source, int width, int heig
 void Renderer::Impl::post_process(const Environment& env, const RenderTexture2D* output) {
   rlDrawRenderBatchActive();
   rlDisableColorBlend();  // these passes replace pixels (alpha carries data, not transparency)
-  if (env.ambient_occlusion > 0.0f) {
+  if (occluding) {
     draw_occlusion();
     occlude_indirect(env.ambient_occlusion);
   }
@@ -72,28 +72,15 @@ void Renderer::Impl::draw_occlusion() {
   blur(occlusion_a, occlusion_b);
 }
 
-// hdr minus the indirect light times what the occlusion hides of it: a reversed subtraction blended
-// into hdr itself, so the picture is not copied.
+// hdr less the indirect light the occlusion hides, worked out into `occluded`, then copied back.
 void Renderer::Impl::occlude_indirect(float amount) {
-  RenderTexture2D indirect{};
-  indirect.texture = hdr_indirect;
-  rlEnableColorBlend();
-  rlSetBlendFactors(RL_ONE, RL_ONE, RL_FUNC_REVERSE_SUBTRACT);
-  BeginTextureMode(hdr);
-  BeginBlendMode(BLEND_CUSTOM);
-  begin_occlude_indirect(amount);
-  draw_full(indirect, hdr.texture.width, hdr.texture.height);
-  EndShaderMode();
-  EndBlendMode();
-  EndTextureMode();
-  rlDisableColorBlend();
-}
-
-void Renderer::Impl::begin_occlude_indirect(float amount) {
-  BeginShaderMode(occlude_indirect_shader);
-  send(occlude_indirect_shader, shaders::kOcclusionAmount, amount);
-  SetShaderValueTexture(occlude_indirect_shader, GetShaderLocation(occlude_indirect_shader, shaders::kOcclusionTexture),
-                        occlusion_a.texture);
+  const Shader& effect = occlude_indirect_shader;
+  send(effect, shaders::kOcclusionAmount, amount);
+  SetShaderValueTexture(effect, GetShaderLocation(effect, shaders::kIndirectTexture), hdr_indirect);
+  SetShaderValueTexture(effect, GetShaderLocation(effect, shaders::kOcclusionTexture), occlusion_a.texture);
+  apply_effect(occluded, effect, hdr);
+  copy_buffer(occluded.id, hdr.id, hdr.texture.width, hdr.texture.height, Buffer::Color);
+  rlDisableFramebuffer();
 }
 
 // The bright parts of the picture as it will be exposed, at a fraction of its size, blurred until

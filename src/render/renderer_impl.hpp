@@ -351,9 +351,11 @@ struct Renderer::Impl {
   RenderTexture2D debug_output{};  // opt-in native-window overlay target; follows its own size
   std::pair<int, int> refused_debug_size{};
   RenderTexture2D* debug_surface(int width, int height);
-  RenderTexture2D hdr{};      // the lit scene, linear HDR, with depth
-  Texture2D hdr_indirect{};   // its second color: the opaque surfaces' light from all around
-  RenderTexture2D bloom_a{};  // bright parts, blurred (ping-pong with bloom_b)
+  RenderTexture2D hdr{};       // the lit scene, linear HDR, with depth
+  Texture2D hdr_indirect{};    // its second color: the opaque surfaces' light from all around
+  RenderTexture2D occluded{};  // the lit scene less what ambient occlusion hides, before it is copied back
+  bool occluding = false;      // this frame takes ambient occlusion off the indirect light
+  RenderTexture2D bloom_a{};   // bright parts, blurred (ping-pong with bloom_b)
   RenderTexture2D bloom_b{};
   RenderTexture2D ldr{};          // tone mapped, luma in alpha, before anti-aliasing
   RenderTexture2D occlusion_a{};  // ambient occlusion (ping-pong with occlusion_b for the blur)
@@ -611,6 +613,9 @@ struct Renderer::Impl {
   // What the environment asks of the frame's shaders: the sky picture, the lit shader's features,
   // smoothing with the frames before.
   void use_environment(const Environment& env, const Camera3D& camera);
+  // Whether the frame takes ambient occlusion off the indirect light: asked for, and the lit
+  // picture has its second color.
+  bool can_occlude(const Environment& env) const;
   // The opaque surfaces (with several samples a pixel when `sampled`), where they moved from, and
   // the see-through ones.
   void draw_surfaces(Vec3 viewer, bool sampled);
@@ -928,8 +933,9 @@ struct Renderer::Impl {
   // Takes off the lit picture what ambient occlusion hides of the light from all around: the
   // indirect light alone, never the sun's or the lamps'.
   void occlude_indirect(float amount);
-  // Its shader, with what it reads.
-  void begin_occlude_indirect(float amount);
+  // Whether the opaque surfaces write their light from all around this frame (ambient occlusion
+  // is on and the lit picture could have its second color).
+  void split_indirect(bool on) const;
   void draw_bloom(const AutoExposure& exposure);
   // Blurs `picture` across, then down. `scratch` (the same size) holds the half-way result.
   void blur(const RenderTexture2D& picture, const RenderTexture2D& scratch);

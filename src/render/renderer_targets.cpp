@@ -78,20 +78,24 @@ void unload_depth_target(RenderTexture2D& target) {
   target = RenderTexture2D{};
 }
 
+constexpr unsigned int kNoTexture = 0;
+
 // The lit picture's second color (see kIndirectAttachment): the light from all around its opaque
-// surfaces, which ambient occlusion darkens.
+// surfaces, which ambient occlusion darkens. None, and no ambient occlusion, when the graphics
+// card will not draw into two colors.
 Texture2D load_indirect(unsigned int framebuffer, int width, int height) {
-  Texture2D indirect{};
-  indirect.id = rlLoadTexture(nullptr, width, height, kHdrFormat, kOneMipLevel);
-  indirect.width = width;
-  indirect.height = height;
-  indirect.format = kHdrFormat;
-  indirect.mipmaps = kOneMipLevel;
+  Texture2D indirect{rlLoadTexture(nullptr, width, height, kHdrFormat, kOneMipLevel), width, height, kOneMipLevel,
+                     kHdrFormat};
   rlFramebufferAttach(framebuffer, indirect.id, RL_ATTACHMENT_COLOR_CHANNEL1, RL_ATTACHMENT_TEXTURE2D, 0);
-  if (!rlFramebufferComplete(framebuffer)) throw std::runtime_error("cannot give the lit picture a second color");
-  SetTextureFilter(indirect, TEXTURE_FILTER_BILINEAR);
-  SetTextureWrap(indirect, TEXTURE_WRAP_CLAMP);
-  return indirect;
+  if (rlFramebufferComplete(framebuffer)) {
+    SetTextureFilter(indirect, TEXTURE_FILTER_BILINEAR);
+    SetTextureWrap(indirect, TEXTURE_WRAP_CLAMP);
+    return indirect;
+  }
+  log::warning("the graphics card cannot draw the lit picture's second color: no ambient occlusion");
+  rlFramebufferAttach(framebuffer, kNoTexture, RL_ATTACHMENT_COLOR_CHANNEL1, RL_ATTACHMENT_TEXTURE2D, 0);
+  rlUnloadTexture(indirect.id);
+  return Texture2D{};
 }
 
 // A framebuffer with only a depth texture, which shaders sample (the sun's shadow map, what soft
@@ -185,7 +189,7 @@ void Renderer::Impl::ensure_targets(int width, int height, int asked) {
 }
 
 void Renderer::Impl::resolve_samples() {
-  if (resolve(scene_samples, hdr.id)) return;
+  if (resolve(scene_samples, hdr.id, occluding)) return;
   log::warning("the graphics card cannot copy the picture of several samples a pixel: drawing one");
   gpu.multisampling = false;
   render_detail::release(scene_samples);
@@ -197,6 +201,7 @@ void Renderer::Impl::make_targets(int width, int height) {
   const int bloom_height = downscaled(height, kBloomDownscale);
   hdr = load_target(width, height, kHdrFormat, true);
   hdr_indirect = load_indirect(hdr.id, width, height);
+  occluded = load_target(width, height, kHdrFormat, false);
   bloom_a = load_target(bloom_width, bloom_height, kHdrFormat, false);
   bloom_b = load_target(bloom_width, bloom_height, kHdrFormat, false);
   ldr = load_target(width, height, kScreenFormat, false);
@@ -252,7 +257,8 @@ void Renderer::Impl::release_targets() {
   unload_target_on(glow);  // before the lit picture, whose depth it draws on
   if (loaded(hdr_indirect)) rlUnloadTexture(hdr_indirect.id);
   hdr_indirect = Texture2D{};
-  for (RenderTexture2D* target : {&hdr, &bloom_a, &bloom_b, &ldr, &occlusion_a, &occlusion_b, &water_background})
+  for (RenderTexture2D* target :
+       {&hdr, &occluded, &bloom_a, &bloom_b, &ldr, &occlusion_a, &occlusion_b, &water_background})
     unload(*target);
   release_temporal_targets();
   render_detail::release(scene_samples);

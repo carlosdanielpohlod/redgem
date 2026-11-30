@@ -187,13 +187,13 @@ void resolve_indirect(const Multisampled& target) {
 
 }  // namespace
 
-bool resolve(const Multisampled& target, unsigned int framebuffer) {
+bool resolve(const Multisampled& target, unsigned int framebuffer, bool with_indirect) {
   forget_errors();
   rlBindFramebuffer(RL_READ_FRAMEBUFFER, target.framebuffer);
   rlBindFramebuffer(RL_DRAW_FRAMEBUFFER, framebuffer);
   rlBlitFramebuffer(0, 0, target.width, target.height, 0, 0, target.width, target.height,
                     GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-  resolve_indirect(target);
+  if (with_indirect) resolve_indirect(target);
   rlDisableFramebuffer();
   return no_new_error();
 }

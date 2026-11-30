@@ -92,7 +92,14 @@ TEST_CASE("ambient occlusion darkens the light from all around in the creases") 
   RenderStage stage;
   const test::Picture open = drawn(stage, crease(kNoSun, kOn, kOff), "occlusion_sky_only_off");
   const test::Picture occluded = drawn(stage, crease(kNoSun, kOn, kOn), "occlusion_sky_only_on");
+  REQUIRE(open.pixels.size() == occluded.pixels.size());
   long long darker = 0;
-  for (std::size_t i = 0; i < open.pixels.size(); ++i) darker += luma(open.pixels[i]) - luma(occluded.pixels[i]);
+  int brightened = 0;
+  for (std::size_t i = 0; i < open.pixels.size(); ++i) {
+    const int change = luma(open.pixels[i]) - luma(occluded.pixels[i]);
+    darker += change;
+    brightened = std::max(brightened, -change);
+  }
   CHECK(darker > kNoticeably);
+  CHECK(brightened <= kSamePixel);  // it only ever takes light away
 }
