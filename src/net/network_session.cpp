@@ -188,8 +188,6 @@ std::vector<NetworkEvent> NetworkSession::poll(float seconds) {
   // By index: handling a message may add nothing to links_, but keep it obvious. (And any of
   // them may end the game: nobody after that gets a turn.)
   for (std::size_t i = 0; still_serving(i); ++i) serve(links_[i], seconds, events);
-  receive_datagrams(events);
-  tend_datagrams(seconds);
   after_serving(seconds, events);
   return events;
 }
@@ -201,6 +199,9 @@ void NetworkSession::on_the_way(float seconds, std::vector<NetworkEvent>& events
 
 void NetworkSession::after_serving(float seconds, std::vector<NetworkEvent>& events) {
   if (offline()) return;
+  receive_datagrams(events);
+  tend_datagrams(seconds);
+  if (offline()) return;  // (what came over them may have ended the game)
   drop_closed_links(events);
   if (relaying()) expire_held_places(seconds, events);
   flush();  // what was passed on in this poll, a write a machine

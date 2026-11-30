@@ -397,6 +397,7 @@ class NetworkSession {
   bool goes_unreliably(const nlohmann::json& message) const;
   // A pose of this machine: `message` (what changed) for links on TCP, `whole` for those on datagrams.
   bool deliver_pose(const nlohmann::json& message, const nlohmann::json& whole);
+  bool deliver_pose_as_host(const nlohmann::json& message, const nlohmann::json& whole);
   // The whole pose of an object that goes over datagrams, with its animation when that is news or
   // was not long ago (kRepeatedAnimationPoses).
   PoseUpdate datagram_pose(const std::string& key, Vec3 position, Quat rotation, const PoseUpdate& update);

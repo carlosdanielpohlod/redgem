@@ -76,7 +76,7 @@ void NetworkSession::take_datagram(const std::string& from, std::uint16_t port, 
   const auto header = datagram_header(bytes_of(udp_arrived_), udp_arrived_.size());
   if (!header) return;
   Link* link = link_of_channel(header->channel);
-  if (link == nullptr) return;
+  if (link == nullptr || !link->datagrams) return;
   for (const std::string& message :
        link->datagrams->take(*header, bytes_of(udp_arrived_), udp_arrived_.size(), {from, port}))
     hear_datagram(*link, message, events);
@@ -144,11 +144,13 @@ bool NetworkSession::goes_unreliably(const nlohmann::json& message) const {
 }
 
 bool NetworkSession::deliver_pose(const nlohmann::json& message, const nlohmann::json& whole) {
-  if (!relaying()) {
-    Link& host = links_.front();
-    if (!host.datagrams || !host.datagrams->add(packed(whole))) host.connection.send(message);
-    return true;
-  }
+  if (relaying()) return deliver_pose_as_host(message, whole);
+  Link& host = links_.front();
+  if (!host.datagrams || !host.datagrams->add(packed(whole))) host.connection.send(message);
+  return true;
+}
+
+bool NetworkSession::deliver_pose_as_host(const nlohmann::json& message, const nlohmann::json& whole) {
   const std::vector<std::uint8_t> changed = packed(stamped(message, clock_));
   const std::vector<std::uint8_t> all_of_it = packed(stamped(whole, clock_));
   for (Link& link : links_) {

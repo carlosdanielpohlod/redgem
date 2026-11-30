@@ -36,7 +36,7 @@ class ImpairedLink final : public stun::DatagramLink {
 
   stun::DatagramLink& inner_;
   DatagramImpairment impairment_;
-  std::mt19937 random_{kSeed};
+  std::mt19937 random_{kSeed};  // NOLINT(bugprone-random-generator-seed): the same network every run, on purpose
   std::uniform_real_distribution<float> chance_{0.0f, 1.0f};
   std::optional<stun::Datagram> held_;
 };
