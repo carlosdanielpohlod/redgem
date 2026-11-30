@@ -104,6 +104,15 @@ void write_water(nlohmann::json& out, const WaterDesc& water) {
   extras[props::kRefraction] = water.refraction;
 }
 
+// How the material's surface takes light, kept in its extras (none said: as most do).
+void write_surface(nlohmann::json& out, SurfaceKind surface) {
+  if (surface == SurfaceKind::Plain) {
+    if (has_object(out, kExtras)) out[kExtras].erase(props::kSurface);
+    return;
+  }
+  out[kExtras][props::kSurface] = surface == SurfaceKind::Skin ? props::kSkinSurface : props::kClothSurface;
+}
+
 // A node gets a new entry when it came from none, or when another node took the one it came from.
 bool needs_new_entry(bool known, const std::set<int>& claimed, int source) {
   return !known || claimed.count(source) != 0;
@@ -161,6 +170,7 @@ nlohmann::json material_json(const MaterialDesc& material, const nlohmann::json&
   write_alpha(out, material);
   write_clearcoat(out, material.clearcoat);
   write_water(out, material.water);
+  write_surface(out, material.surface);
   return out;
 }
 

@@ -59,6 +59,11 @@ struct ClearcoatDesc {
   float normal_scale = 1.0f;
 };
 
+// How a material's surface takes light: as most things do, as skin (light scattered under it
+// warms the edge of its shade) or as cloth (its fibres' sheen in place of a glossy highlight, and
+// light a little past its shade's edge). Experimental.
+enum class SurfaceKind { Plain, Skin, Cloth };
+
 // Calm-water defaults, in world meters and inverse meters for absorption.
 inline constexpr float kWaterWaveHeight = 0.08f;
 inline constexpr float kWaterWavelength = 3.0f;
@@ -100,6 +105,7 @@ struct MaterialDesc {
   bool dithered = false;
   ClearcoatDesc clearcoat;
   WaterDesc water;
+  SurfaceKind surface = SurfaceKind::Plain;  // the material's custom property `surface`
 };
 
 // A shape key (glTF morph target) of a primitive: how far each of its vertices moves, and how its

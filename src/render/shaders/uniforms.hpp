@@ -107,6 +107,7 @@ inline constexpr const char* kCoatNormalScale = "coatNormalScale";
 inline constexpr const char* kCoatFactorMap = "coatFactorMap";
 inline constexpr const char* kCoatRoughnessMap = "coatRoughnessMap";
 inline constexpr const char* kCoatNormalMap = "coatNormalMap";
+inline constexpr const char* kSurfaceKind = "surfaceKind";
 // Post-processing.
 inline constexpr const char* kThreshold = "threshold";
 inline constexpr const char* kBlurStep = "blurStep";

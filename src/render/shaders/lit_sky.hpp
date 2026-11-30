@@ -25,6 +25,8 @@ const float BAND2_CROSS = 1.092548;
 const float BAND2_ZONAL = 0.315392;
 const float BAND2_SQUARE = 0.546274;
 const float THREE = 3.0;
+const float SPECULAR_OCCLUSION_SHARPNESS = 16.0;  // how much more of the light around a rougher surface lets through
+const float HORIZON_FADE = 1.3;                   // how quickly reflections from under a surface's own horizon fade
 
 uniform float ambientStrength;
 uniform vec3 skyTop;
@@ -71,9 +73,30 @@ vec3 pictureReflection(vec3 mirror, float rough) {
   return textureLod(skyReflections, intoPicture(mirror), rough * SKY_ROUGHEST_LEVEL).rgb * skyIntensity;
 }
 
+// Set by main before the light around is added (the defaults leave it as it is): the surface's
+// normal before its maps, whose own horizon hides reflections from under it, and its ambient
+// occlusion, which hides the light around and, as the view's angle says, its reflections.
+vec3 geometricNormal = vec3(0.0);
+float aroundOcclusion = 1.0;
+
+// Schlick's Fresnel for the light around: a rough surface does not turn into a mirror at grazing
+// angles, as a smooth one does.
+vec3 roughFresnel(float nv, vec3 f0, float rough) {
+  return f0 + (max(vec3(1.0 - rough), f0) - f0) * pow(clamp(1.0 - nv, 0.0, 1.0), FRESNEL_POWER);
+}
+
+// How much of the reflected light around reaches the eye: occluded (Lagarde's approximation, from
+// the ambient occlusion) and under the surface's own horizon (Jimenez's).
+float specularShade(float nv, vec3 mirror, float rough) {
+  float seen = pow(nv + aroundOcclusion, exp2(-SPECULAR_OCCLUSION_SHARPNESS * rough - 1.0)) - 1.0 + aroundOcclusion;
+  float horizon = clamp(1.0 + HORIZON_FADE * dot(mirror, geometricNormal), 0.0, 1.0);
+  return clamp(seen, 0.0, 1.0) * horizon * horizon;
+}
+
 // What a surface reflects of the light around it, besides the sun and the lamps.
 vec3 ambientLight(vec3 n, vec3 v, vec3 albedo, vec3 f0, float rough, float metal) {
-  vec3 f = fresnel(max(dot(n, v), 0.0), f0);
+  float nv = max(dot(n, v), 0.0);
+  vec3 f = roughFresnel(nv, f0, rough);
   vec3 mirror = reflect(-v, n);
 #ifdef SKY_PICTURE
   vec3 fromAround = pictureIrradiance(n);
@@ -86,10 +109,11 @@ vec3 ambientLight(vec3 n, vec3 v, vec3 albedo, vec3 f0, float rough, float metal
     fromAround = mix(fromAround, surroundings(n, REFLECTION_DIFFUSE_LOD), REFLECTION_DIFFUSE_MIX * reflectionStrength);
     reflected = mix(reflected, surroundings(mirror, rough * REFLECTION_MAX_LOD), reflectionStrength);
   }
-  vec3 diffuseAmbient = (1.0 - f) * (1.0 - metal) * albedo * fromAround;
+  vec3 diffuseAmbient = (1.0 - f) * (1.0 - metal) * albedo * fromAround * aroundOcclusion;
+  reflected *= specularShade(nv, mirror, rough);
   // With a picture, the share reflected is the split sum's table; without, an estimate of it.
 #ifdef SKY_PICTURE
-  vec2 table = texture(skyReflectance, vec2(max(dot(n, v), 0.0), rough)).rg;
+  vec2 table = texture(skyReflectance, vec2(nv, rough)).rg;
   return diffuseAmbient + reflected * (f0 * table.x + table.y);
 #else
   return diffuseAmbient + f * reflected * (1.0 - rough * ROUGH_SPECULAR_DAMPING);

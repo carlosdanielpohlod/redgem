@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 #include "core/ktx2_image.hpp"
 #include "core/safe_path.hpp"
@@ -77,6 +78,14 @@ bool dithered(const cgltf_material& material) {
   if (material.extras.data == nullptr) return false;
   const ExtrasParseResult parsed = parse_extras(material.extras.data);
   return get_string(parsed.properties, props::kTransparency).value_or("") == props::kDithered;
+}
+
+// How the material's custom properties say its surface takes light.
+SurfaceKind surface_of(const cgltf_material& material) {
+  if (material.extras.data == nullptr) return SurfaceKind::Plain;
+  const std::string said = get_string(parse_extras(material.extras.data).properties, props::kSurface).value_or("");
+  if (said == props::kSkinSurface) return SurfaceKind::Skin;
+  return said == props::kClothSurface ? SurfaceKind::Cloth : SurfaceKind::Plain;
 }
 
 // Limits also keep malformed custom properties from creating invalid shader arithmetic.
@@ -182,6 +191,7 @@ MaterialDesc GltfReader::load_material(const cgltf_material& material) const {
   out.alpha_cutoff = material.alpha_cutoff;
   out.double_sided = material.double_sided;
   out.dithered = dithered(material);
+  out.surface = surface_of(material);
   return out;
 }
 

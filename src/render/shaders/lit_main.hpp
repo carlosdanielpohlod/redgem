@@ -36,7 +36,10 @@ void main() {
   if (!gl_FrontFacing) n = -n;  // double-sided surfaces (leaves) are lit on both sides
   if (fragCopy.z > 0.0) n = normalize(mix(n, fragUp, fragCopy.z));  // grass lit as the meadow it stands in
   vec3 flatNormal = n;
-  if (hasNormalMap > SWITCH_ON) n = mappedNormal(n, fragPosition, fragTexCoord);
+  if (hasNormalMap > SWITCH_ON) {
+    n = mappedNormal(n, fragPosition, fragTexCoord);
+    rough = max(spreadRough(rough), MIN_ROUGHNESS);
+  }
 #ifdef TERRAIN
   float groundOcclusion = 1.0;
   if (terrainLayers > 0) {
@@ -74,7 +77,9 @@ void main() {
 #ifdef TERRAIN
   occlusion *= groundOcclusion;
 #endif
-  color += ambientSurface(n, v, albedo, f0, rough, metal) * ambientStrength * occlusion;
+  aroundOcclusion = occlusion;
+  geometricNormal = flatNormal;
+  color += ambientSurface(n, v, albedo, f0, rough, metal) * ambientStrength;
 
   vec3 glow = emissive;
   if (hasEmissiveMap > SWITCH_ON) glow *= pow(texture(emissiveMap, fragTexCoord).rgb, vec3(GAMMA));

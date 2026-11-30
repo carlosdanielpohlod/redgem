@@ -88,6 +88,14 @@ const float SPECULAR_DIVISOR = 4.0;      // Cook-Torrance: D G F / (4 nv nl)
 // Below the smallest GGX denominator MIN_ROUGHNESS allows (about 4e-6, at the lobe's peak): it
 // changes no lobe callers can ask for and keeps a zero roughness from dividing zero by zero.
 const float GGX_DENOMINATOR_FLOOR = 1e-7;
+// How a material's surface takes light (MaterialDesc::surface): plain, skin or cloth.
+const int SKIN_SURFACE = 1;
+const int CLOTH_SURFACE = 2;
+const vec3 SKIN_WRAP = vec3(0.5, 0.2, 0.12);  // red scatters farthest under skin: its shade's edge warms
+const float CLOTH_WRAP = 0.3;
+const float CLOTH_SHEEN = 0.6;      // how bright the fibres' sheen is, of the cloth's own color
+const float CLOTH_SHARPEST = 0.07;  // the narrowest sheen (keeps its power finite)
+uniform int surfaceKind;
 
 float distributionGGX(float nh, float a) {
   float a2 = a * a;
@@ -105,16 +113,49 @@ float geometrySmith(float nv, float nl, float rough) {
 // (Clamped: rounding can push the cosine of two unit vectors past 1, and pow of a negative is undefined.)
 vec3 fresnel(float cosTheta, vec3 f0) { return f0 + (1.0 - f0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), FRESNEL_POWER); }
 
+// Light wrapped past where a surface turns from it, `wrap` of the way round: as light scattered
+// under skin or through cloth's fibres lights it a little past the line of shade. 0: plain.
+vec3 wrapped(float facing, vec3 wrap) { return clamp((vec3(facing) + wrap) / (1.0 + wrap), 0.0, 1.0); }
+
+// Cloth's sheen (Estevez and Kulla's distribution, Neubelt's visibility): fibres catch the light at
+// grazing angles, as velvet and a glove's knit do, instead of a glossy highlight.
+float sheen(float nh, float nv, float nl, float rough) {
+  float a = max(rough * rough, CLOTH_SHARPEST);
+  float sinSquared = max(1.0 - nh * nh, 0.0);
+  float d = (2.0 + 1.0 / a) * pow(sinSquared, HALF / a) / TWO_PI;
+  return d / (SPECULAR_DIVISOR * (nl + nv - nl * nv) + EPSILON);
+}
+
+vec3 diffuseShare(float facing) {
+  if (surfaceKind == SKIN_SURFACE) return wrapped(facing, SKIN_WRAP);
+  if (surfaceKind == CLOTH_SURFACE) return wrapped(facing, vec3(CLOTH_WRAP));
+  return vec3(max(facing, 0.0));
+}
+
 vec3 shade(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 albedo, vec3 f0, float rough, float metal) {
   vec3 h = normalize(v + l + vec3(EPSILON));  // never the zero vector (light exactly behind the eye)
-  float nl = max(dot(n, l), 0.0);
+  float facing = dot(n, l);
+  float nl = max(facing, 0.0);
   float nv = max(dot(n, v), EPSILON);
   vec3 f = fresnel(max(dot(h, v), 0.0), f0);
   float a = rough * rough;
   vec3 specular = distributionGGX(max(dot(n, h), 0.0), a) * geometrySmith(nv, nl, rough) * f / (SPECULAR_DIVISOR * nv * nl + EPSILON);
+  if (surfaceKind == CLOTH_SURFACE) specular = sqrt(albedo) * CLOTH_SHEEN * sheen(max(dot(n, h), 0.0), nv, nl, rough);
   vec3 diffuse = (1.0 - f) * (1.0 - metal) * albedo / PI;
-  return (diffuse + specular) * radiance * nl;
+  return (diffuse * diffuseShare(facing) + specular * nl) * radiance;
 }
+
+// How far the normal map's texels disagree where it is seen: its smaller copies average their
+// texels' normals, shorter as they disagree (Toksvig). 0 up close, where the sharpest copy shows.
+float normalSpread = 0.0;
+void noteSpread(vec2 uv, vec3 averaged, float strength) {
+  vec3 sharpest = textureLod(normalMap, uv, 0.0).xyz * NORMAL_MAP_RANGE - 1.0;
+  float shrink = clamp(length(averaged) / max(length(sharpest), EPSILON), EPSILON, 1.0);
+  normalSpread = (1.0 - shrink) / shrink * min(strength * strength, 1.0);
+}
+
+// A roughness widened by the normals' spread: tiny bumps too fine to show still scatter the light.
+float spreadRough(float rough) { return min(pow(pow(rough, 4.0) + normalSpread, 0.25), 1.0); }
 
 // Bends the surface normal by a tangent-space normal map, building the tangent frame from the
 // screen-space derivatives of position and UV.
@@ -135,12 +176,14 @@ vec3 mappedNormal(vec3 n, vec3 position, vec2 uv, sampler2D normalTexture, float
 }
 
 vec3 mappedNormal(vec3 n, vec3 position, vec2 uv) {
+  noteSpread(uv, texture(normalMap, uv).xyz * NORMAL_MAP_RANGE - 1.0, normalScale);
   return mappedNormal(n, position, uv, normalMap, normalScale);
 }
 
 #else
 vec3 mappedNormal(vec3 n, vec3 position, vec2 uv) {
   vec3 detail = texture(normalMap, uv).xyz * NORMAL_MAP_RANGE - 1.0;
+  noteSpread(uv, detail, normalScale);
   detail.xy *= normalScale;
   vec3 dp1 = dFdx(position);
   vec3 dp2 = dFdy(position);

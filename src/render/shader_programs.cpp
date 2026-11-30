@@ -73,6 +73,7 @@ constexpr LitUniform kLitUniforms[] = {
     {&LitUniforms::has_coat_roughness_map, shaders::kHasCoatRoughnessMap},
     {&LitUniforms::has_coat_normal_map, shaders::kHasCoatNormalMap},
     {&LitUniforms::coat_normal_scale, shaders::kCoatNormalScale},
+    {&LitUniforms::surface_kind, shaders::kSurfaceKind},
     {&LitUniforms::has_normal_map, shaders::kHasNormalMap},
     {&LitUniforms::normal_scale, shaders::kNormalScale},
     {&LitUniforms::has_surface_map, shaders::kHasSurfaceMap},
