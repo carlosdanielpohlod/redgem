@@ -96,7 +96,8 @@ void Renderer::Impl::send_motion_alpha(const render_math::AlphaTest& test, bool 
 // How a material's surface answers light.
 void Renderer::Impl::send_surface(const MaterialDesc& factors) {
   send_clearcoat(factors.clearcoat);
-  send(shader, lit_uniforms.surface_kind, static_cast<int>(factors.surface));  // the shader's SKIN_SURFACE, CLOTH_SURFACE
+  send(shader, lit_uniforms.surface_kind,
+       static_cast<int>(factors.surface));  // the shader's SKIN_SURFACE, CLOTH_SURFACE
   const bool has_occlusion_map = factors.occlusion_image != kNoIndex;
   send(shader, lit_uniforms.has_normal_map, on_with(factors.normal_image));
   send(shader, lit_uniforms.normal_scale, factors.normal_scale);

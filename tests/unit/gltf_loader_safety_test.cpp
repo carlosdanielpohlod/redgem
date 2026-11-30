@@ -636,3 +636,19 @@ TEST_CASE("a caller's smaller glTF budget is enforced before accessor data is re
   CHECK(loaded.error.find("loading byte budget") != std::string::npos);
   CHECK(loaded.scene.meshes.empty());
 }
+
+TEST_CASE("a material's custom property says whether its surface is skin or cloth; anything else is plain") {
+  const Scratch scratch;
+  Gltf file = triangle();
+  file.doc["materials"] = json::array({{{"extras", {{"surface", "skin"}}}},
+                                       {{"extras", {{"surface", "cloth"}}}},
+                                       {{"extras", {{"surface", "velvet"}}}},
+                                       json::object()});
+  const LoadResult result = load_gltf_scene(written(scratch, file));
+  REQUIRE_MESSAGE(result.ok, result.error);
+  REQUIRE(result.scene.materials.size() == 4);
+  CHECK(result.scene.materials[0].surface == SurfaceKind::Skin);
+  CHECK(result.scene.materials[1].surface == SurfaceKind::Cloth);
+  CHECK(result.scene.materials[2].surface == SurfaceKind::Plain);
+  CHECK(result.scene.materials[3].surface == SurfaceKind::Plain);
+}
