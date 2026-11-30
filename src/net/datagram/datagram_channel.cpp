@@ -54,16 +54,9 @@ void DatagramChannel::flush(stun::DatagramLink& link) {
 
 std::vector<std::string> DatagramChannel::take(const DatagramHeader& header, const std::uint8_t* bytes,
                                                std::size_t size, const DatagramPeer& from) {
-  if (!window_.fresh(header.sequence)) {
-    ++counts_.repeated;
-    return {};
-  }
   DatagramBody body;
   std::size_t body_size = 0;
-  if (!opened(header, bytes, size, body, body_size)) {
-    ++counts_.unchecked;
-    return {};
-  }
+  if (!admitted(header, bytes, size, body, body_size)) return {};
   note_sender(header.sequence, from);
   window_.mark(header.sequence);
   ++counts_.taken;
@@ -71,9 +64,15 @@ std::vector<std::string> DatagramChannel::take(const DatagramHeader& header, con
   return messages_in(body.data() + kHeardBytes, body_size - kHeardBytes);
 }
 
-bool DatagramChannel::opened(const DatagramHeader& header, const std::uint8_t* bytes, std::size_t size,
-                             DatagramBody& body, std::size_t& body_size) {
-  return opener_.open(header, bytes, size, body, body_size) && body_size >= kHeardBytes;
+bool DatagramChannel::admitted(const DatagramHeader& header, const std::uint8_t* bytes, std::size_t size,
+                               DatagramBody& body, std::size_t& body_size) {
+  if (!window_.fresh(header.sequence)) {
+    ++counts_.repeated;
+    return false;
+  }
+  const bool checks = opener_.open(header, bytes, size, body, body_size) && body_size >= kHeardBytes;
+  if (!checks) ++counts_.unchecked;
+  return checks;
 }
 
 void DatagramChannel::note_sender(std::uint64_t sequence, const DatagramPeer& from) {

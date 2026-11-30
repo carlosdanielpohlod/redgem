@@ -83,9 +83,9 @@ class DatagramChannel {
   const DatagramPeer& peer() const { return peer_; }
 
  private:
-  // Opens a datagram that is fresh: false when it does not check.
-  bool opened(const DatagramHeader& header, const std::uint8_t* bytes, std::size_t size, DatagramBody& body,
-              std::size_t& body_size);
+  // Opens a datagram that is fresh (counted as dropped when it is not, or does not check).
+  bool admitted(const DatagramHeader& header, const std::uint8_t* bytes, std::size_t size, DatagramBody& body,
+                std::size_t& body_size);
   // On a host: where the guest is now, and an answer owed to an address not shown to hear it.
   void note_sender(std::uint64_t sequence, const DatagramPeer& from);
   void move_to(const DatagramPeer& to);
