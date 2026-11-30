@@ -44,6 +44,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   checked first and as one undo step in a live editor. A material's blending (`alpha_mode`,
   `alpha_cutoff`) and sides (`double_sided`) are now saved from what the editor holds.
 
+### Changed
+
+- **Far foliage keeps its leaves.** A cut-out material's picture (alpha mode Mask) is drawn from
+  smaller copies as dense as the full picture, at its cutoff. Grass, leaves and fences no longer
+  thin out to bare twigs in the distance.
+
 ## [0.8.0] - 2026-11-29
 
 ### Migrating
@@ -126,10 +132,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   card's passes. NVIDIA's drivers tell used and total, AMD's what is free, the others nothing.
 
 ### Changed
-
-- **Far foliage keeps its leaves.** A cut-out material's picture (alpha mode Mask) is drawn from
-  smaller copies as dense as the full picture, at its cutoff. Grass, leaves and fences no longer
-  thin out to bare twigs in the distance.
 
 - **Which prefab pieces take decals, said plainly.** The docs said prefabs take no decals. Only
   templates (`prefab = true` objects, never drawn) take none: pieces placed from prefab files and
