@@ -34,6 +34,7 @@
 #include <filesystem>
 #include <future>
 #include <optional>
+#include <map>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -78,17 +79,17 @@ inline constexpr ::Color kWhite{config::kMaxColorByte, config::kMaxColorByte, co
                                 config::kMaxColorByte};  // also the tint that leaves a drawn texture unchanged
 inline constexpr ::Color kBlack{0, 0, 0, config::kMaxColorByte};
 // Texture slots no material uses: bound once per frame.
-inline constexpr int kLocalShadowTextureSlot = 8;  // the atlas of point and spot lights' shadows
-inline constexpr int kReflectionTextureSlot = 9;
-inline constexpr int kShadowTextureSlot = 10;
-inline constexpr int kFrameTexelSlot = 11;
-inline constexpr int kSkyReflectionSlot = 12;
-inline constexpr int kSkyReflectanceSlot = 13;
-inline constexpr int kSceneDepthSlot = 14;     // what soft particles fade into
-inline constexpr int kMorphTexelSlot = 16;     // every mesh part's shape-key deltas (morph_shapes.hpp)
-inline constexpr int kPreviousTexelSlot = 15;  // the last frame's records and bones (temporal anti-aliasing)
+inline constexpr int kLocalShadowTextureSlot = 9;  // the atlas of point and spot lights' shadows
+inline constexpr int kReflectionTextureSlot = 10;
+inline constexpr int kShadowTextureSlot = 11;
+inline constexpr int kFrameTexelSlot = 12;
+inline constexpr int kSkyReflectionSlot = 13;
+inline constexpr int kSkyReflectanceSlot = 14;
+inline constexpr int kSceneDepthSlot = 15;     // what soft particles fade into
+inline constexpr int kMorphTexelSlot = 17;     // every mesh part's shape-key deltas (morph_shapes.hpp)
+inline constexpr int kPreviousTexelSlot = 16;  // the last frame's records and bones (temporal anti-aliasing)
 // A terrain's three texture arrays (colors, surfaces, weights) take this slot and the two after it.
-inline constexpr int kTerrainTextureSlot = 17;
+inline constexpr int kTerrainTextureSlot = 18;
 inline constexpr int kTerrainSurfaceSlot = kTerrainTextureSlot + 1;
 inline constexpr int kTerrainSplatSlot = kTerrainTextureSlot + 2;
 inline constexpr int kNoTerrainYet = -2;  // a pass that told the lit shader of no terrain (kNoIndex is none)
@@ -370,6 +371,8 @@ struct Renderer::Impl {
   std::array<RenderTexture2D, render_detail::kHistories> histories{};
   // The scene's assets.
   std::vector<Texture2D> textures;
+  // Materials' detail pictures (DetailDesc), by name: loaded as a material first names one.
+  std::map<std::string, Texture2D> detail_pictures;
   std::vector<Texture2D> retired_scene_textures;
   bool scene_textures_in_use = false;
   std::vector<Material> materials;
@@ -549,6 +552,10 @@ struct Renderer::Impl {
   Material make_material(redgem::Color base_color) const;
   Material load_material(const MaterialDesc& source) const;
   void bind_textures(Material& material, const MaterialDesc& source) const;
+  void send_detail(const DetailDesc& detail);
+  void load_detail_pictures(const std::vector<MaterialDesc>& descs);
+  void reload_detail_pictures();
+  void release_detail_pictures();
   void release_assets();
   void release_meshes();
 

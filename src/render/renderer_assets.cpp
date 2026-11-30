@@ -220,15 +220,46 @@ void Renderer::Impl::bind_textures(Material& material, const MaterialDesc& sourc
     material.maps[slot].texture =
         has_texture(textures, image) ? textures[static_cast<std::size_t>(image)] : blank_map(slot);
   }
+  const auto detail = detail_pictures.find(source.detail.picture);
+  material.maps[kDetailNormalMap].texture = detail != detail_pictures.end() ? detail->second : Texture2D{};
+}
+
+// The detail pictures the scene's materials name and that are not loaded yet.
+void Renderer::Impl::load_detail_pictures(const std::vector<MaterialDesc>& descs) {
+  for (const MaterialDesc& material : descs) {
+    const std::string& name = material.detail.picture;
+    if (!name.empty() && detail_pictures.count(name) == 0) detail_pictures[name] = load_tiled_picture(images_dir, name);
+  }
+}
+
+// The detail pictures loaded again from the images folder, and the materials bound to them.
+void Renderer::Impl::reload_detail_pictures() {
+  release_detail_pictures();
+  load_detail_pictures(material_factors);
+  for (std::size_t i = 0; i < material_factors.size() && i < materials.size(); ++i)
+    bind_textures(materials[i], material_factors[i]);
+}
+
+void Renderer::Impl::release_detail_pictures() {
+  for (const auto& [name, texture] : detail_pictures) {
+    if (texture.id == 0) continue;
+    if (scene_textures_in_use)
+      retired_scene_textures.push_back(texture);
+    else
+      UnloadTexture(texture);
+  }
+  detail_pictures.clear();
 }
 
 void Renderer::Impl::upload_new_materials(const SceneDesc& desc) {
+  load_detail_pictures(desc.materials);
   for (std::size_t i = materials.size(); i < desc.materials.size(); ++i) {
     materials.push_back(load_material(desc.materials[i]));
   }
 }
 
 void Renderer::Impl::refresh_material_values(const SceneDesc& desc) {
+  load_detail_pictures(desc.materials);
   for (std::size_t i = 0; i < desc.materials.size(); ++i) {
     materials[i].maps[MATERIAL_MAP_ALBEDO].color = to_raylib(desc.materials[i].base_color);
     bind_textures(materials[i], desc.materials[i]);
@@ -267,6 +298,7 @@ void Renderer::Impl::release_assets() {
     for (const Texture2D& texture : textures) UnloadTexture(texture);
   }
   textures.clear();
+  release_detail_pictures();
   // Materials share the shader and textures released above; only free their map arrays.
   for (Material& material : materials) MemFree(material.maps);
   materials.clear();

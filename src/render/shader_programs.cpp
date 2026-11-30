@@ -25,6 +25,7 @@ constexpr std::pair<int, const char*> kKnownUniforms[] = {
     {SHADER_LOC_MAP_DIFFUSE + kCoatFactorMap, shaders::kCoatFactorMap},
     {SHADER_LOC_MAP_DIFFUSE + kCoatRoughnessMap, shaders::kCoatRoughnessMap},
     {SHADER_LOC_MAP_DIFFUSE + kCoatNormalMap, shaders::kCoatNormalMap},
+    {SHADER_LOC_MAP_DIFFUSE + kDetailNormalMap, shaders::kDetailMap},
 };
 
 constexpr std::pair<int TerrainUniforms::*, const char*> kTerrainUniforms[] = {
@@ -74,6 +75,8 @@ constexpr LitUniform kLitUniforms[] = {
     {&LitUniforms::has_coat_normal_map, shaders::kHasCoatNormalMap},
     {&LitUniforms::coat_normal_scale, shaders::kCoatNormalScale},
     {&LitUniforms::surface_kind, shaders::kSurfaceKind},
+    {&LitUniforms::has_detail_map, shaders::kHasDetailMap},
+    {&LitUniforms::detail_layer, shaders::kDetailLayer},
     {&LitUniforms::has_normal_map, shaders::kHasNormalMap},
     {&LitUniforms::normal_scale, shaders::kNormalScale},
     {&LitUniforms::has_surface_map, shaders::kHasSurfaceMap},

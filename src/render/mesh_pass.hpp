@@ -17,11 +17,13 @@ namespace redgem::render_detail {
 inline constexpr int kCoatFactorMap = MATERIAL_MAP_METALNESS;
 inline constexpr int kCoatRoughnessMap = MATERIAL_MAP_HEIGHT;
 inline constexpr int kCoatNormalMap = MATERIAL_MAP_CUBEMAP;
+inline constexpr int kDetailNormalMap = MATERIAL_MAP_IRRADIANCE;  // a material's detail picture
 
-// The texture maps materials use (base color, emission, normal, metallic-roughness, occlusion).
+// The texture maps materials use (base color, emission, normal, metallic-roughness, occlusion,
+// the coat's, the detail).
 inline constexpr int kMaterialMaps[] = {MATERIAL_MAP_ALBEDO,    MATERIAL_MAP_EMISSION,  MATERIAL_MAP_NORMAL,
                                         MATERIAL_MAP_ROUGHNESS, MATERIAL_MAP_OCCLUSION, kCoatFactorMap,
-                                        kCoatRoughnessMap,      kCoatNormalMap};
+                                        kCoatRoughnessMap,      kCoatNormalMap,         kDetailNormalMap};
 
 // Meshes being drawn through one shader, from the view raylib is in (between BeginMode3D and
 // EndMode3D).

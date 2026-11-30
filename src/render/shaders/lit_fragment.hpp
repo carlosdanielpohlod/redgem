@@ -48,6 +48,9 @@ uniform float hasEmissiveMap;
 uniform sampler2D normalMap;
 uniform float hasNormalMap;
 uniform float normalScale;
+uniform sampler2D detailMap;       // a material's detail picture (DetailDesc), tiled
+uniform float hasDetailMap;
+uniform vec3 detailLayer;          // how often it repeats, how strongly it bends, how much rougher its slopes
 uniform sampler2D surfaceMap;      // glTF metallic-roughness: G = roughness, B = metallic
 uniform float hasSurfaceMap;
 uniform sampler2D occlusionMap;    // R = ambient occlusion
@@ -198,6 +201,25 @@ vec3 mappedNormal(vec3 n, vec3 position, vec2 uv) {
 }
 
 #endif
+
+// The material's detail picture bends the normal further, tiled detailLayer.x times across the
+// texture (the frame is the texture's, from its unscaled coordinates). Says how steep the detail
+// is there (0: flat), for its roughness.
+float addDetail(inout vec3 n, vec3 position, vec2 uv) {
+  vec3 detail = texture(detailMap, uv * detailLayer.x).xyz * NORMAL_MAP_RANGE - 1.0;
+  detail.xy *= detailLayer.y;
+  vec3 dp1 = dFdx(position);
+  vec3 dp2 = dFdy(position);
+  vec2 duv1 = dFdx(uv);
+  vec2 duv2 = dFdy(uv);
+  vec3 dp2perp = cross(dp2, n);
+  vec3 dp1perp = cross(n, dp1);
+  vec3 tangent = dp2perp * duv1.x + dp1perp * duv2.x;
+  vec3 bitangent = dp2perp * duv1.y + dp1perp * duv2.y;
+  float scale = inversesqrt(max(max(dot(tangent, tangent), dot(bitangent, bitangent)), EPSILON));
+  n = normalize(mat3(tangent * scale, bitangent * scale, n) * detail);
+  return min(length(detail.xy), 1.0);
+}
 
 )GLSL";
 

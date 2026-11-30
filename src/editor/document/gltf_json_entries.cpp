@@ -113,6 +113,16 @@ void write_surface(nlohmann::json& out, SurfaceKind surface) {
   out[kExtras][props::kSurface] = surface == SurfaceKind::Skin ? props::kSkinSurface : props::kClothSurface;
 }
 
+// A material's detail layer, kept in its extras (an entry new to the file has none to keep it in).
+void write_detail(nlohmann::json& out, const DetailDesc& detail) {
+  if (detail.picture.empty()) return;
+  auto& extras = out[kExtras];
+  extras[props::kDetailNormal] = detail.picture;
+  extras[props::kDetailScale] = detail.scale;
+  extras[props::kDetailStrength] = detail.strength;
+  extras[props::kDetailRoughness] = detail.roughness;
+}
+
 // A node gets a new entry when it came from none, or when another node took the one it came from.
 bool needs_new_entry(bool known, const std::set<int>& claimed, int source) {
   return !known || claimed.count(source) != 0;
@@ -171,6 +181,7 @@ nlohmann::json material_json(const MaterialDesc& material, const nlohmann::json&
   write_clearcoat(out, material.clearcoat);
   write_water(out, material.water);
   write_surface(out, material.surface);
+  write_detail(out, material.detail);
   return out;
 }
 

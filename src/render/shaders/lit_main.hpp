@@ -40,6 +40,10 @@ void main() {
     n = mappedNormal(n, fragPosition, fragTexCoord);
     rough = max(spreadRough(rough), MIN_ROUGHNESS);
   }
+  if (hasDetailMap > SWITCH_ON) {
+    float steep = addDetail(n, fragPosition, fragTexCoord);
+    rough = clamp(rough + detailLayer.z * steep * (1.0 - rough), MIN_ROUGHNESS, 1.0);  // slopes rougher, toward 1
+  }
 #ifdef TERRAIN
   float groundOcclusion = 1.0;
   if (terrainLayers > 0) {

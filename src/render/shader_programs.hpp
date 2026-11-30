@@ -58,6 +58,8 @@ struct LitUniforms {
   int has_coat_normal_map = kNoLocation;
   int coat_normal_scale = kNoLocation;
   int surface_kind = kNoLocation;
+  int has_detail_map = kNoLocation;
+  int detail_layer = kNoLocation;  // the detail's scale, strength and roughness
   int metallic = kNoLocation;
   int roughness = kNoLocation;
   int emissive = kNoLocation;
