@@ -211,8 +211,8 @@ the same pull request.
   cores by default). With more rooms open than threads, rooms share them, and a level loading in
   one holds up the others on its thread for that moment.
 - Messages travel over TCP: a packet lost on the way holds up the ones after it. In a game hosted
-  directly, poses and input commands go over UDP instead while it gets through; in a room on a
-  relay or a dedicated server they still go over TCP. What others
+  directly or in a room on a relay, poses and input commands go over UDP instead while it gets
+  through; on a dedicated server they still go over TCP. What others
   move is shown a moment behind them (interpolated). The host can judge a hit where its shooter
   saw the target (`Physics.rewind`, experimental), for what a `NetworkSync` keeps in step only,
   and no further back than `network.max_rewind_ms`. In a room on a relay the host does not stamp
