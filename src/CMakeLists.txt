@@ -91,6 +91,7 @@ set(REDGEM_PRELUDE_SOURCES
   ${CMAKE_SOURCE_DIR}/ruby/engine/head_look.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/voice_mouth.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/editor_preview.rb
+  ${CMAKE_SOURCE_DIR}/ruby/engine/editor_preview_menu.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/editor_gizmos.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/http.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/environment.rb
@@ -786,6 +787,9 @@ if(NOT ANDROID)
     editor/scene_overlays.cpp
     editor/joint_gizmo.cpp
     editor/story_preview.cpp
+    editor/preview_calls.cpp
+    editor/menu_preview.cpp
+    editor/menu_theme_edit.cpp
     editor/npc_gizmo.cpp
     editor/scene_overlays_physics.cpp
     editor/scene_viewport_debug.cpp
@@ -836,6 +840,7 @@ if(NOT ANDROID)
     editor/ui/inspector_properties.cpp
     editor/ui/console_panel.cpp
     editor/ui/story_panel.cpp
+    editor/ui/menu_panel.cpp
     editor/ui/agent_panel.cpp
     editor/ui/agent_voice_view.cpp
     editor/ui/agent_settings_view.cpp

@@ -23,6 +23,8 @@ void EditorApp::make_agent_panel(const AgentHooks& hooks) {
 
 void EditorApp::make_panels(const AgentHooks& hooks) {
   story_ = std::make_unique<StoryPreview>(session_->game_dir());
+  menu_theme_ = std::make_unique<MenuThemeEdit>(session_->game_dir());
+  menu_preview_ = std::make_unique<MenuPreview>(session_->game_dir());
   make_agent_panel(hooks);
   make_changes_panel();
 }

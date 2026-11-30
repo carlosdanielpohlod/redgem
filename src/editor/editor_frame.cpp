@@ -55,6 +55,7 @@ void EditorApp::update_before_drawing() {
   feed_game();
   session_->tick(frame_seconds());
   if (session_->runtime() == nullptr) retire_game_view();  // the game quit by itself
+  menu_preview_->follow(session_->runtime(), menu_theme_->menu(), menu_theme_->version());
   render_viewport_texture();
   update_title();
 }

@@ -32,6 +32,9 @@ class GameMenu < Behaviour
   LAST = -1                   # where an option is added unless said: after the others
   REFERENCE_HEIGHT = 720      # the interface's height (UI.height) the sizes of its theme are for
   REFERENCE_WIDTH = 800       # the width its widest rows need, with room beside them
+  # The screens every menu has, and the ids of their options (a theme's icons go by these ids).
+  SCREENS = %i[title pause over settings controls journal].freeze
+  OPTION_IDS = %i[play resume restart settings journal play_again quit].freeze
 
   # The name of the open screen; nil while the game goes on.
   attr_reader :screen

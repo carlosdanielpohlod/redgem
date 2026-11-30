@@ -78,6 +78,11 @@ void EditorApp::stop() {
   retire_game_view();
 }
 
+void EditorApp::preview_menu(const std::string& screen) {
+  if (editing()) play();
+  if (session_->runtime() != nullptr) menu_preview_->show(screen);
+}
+
 void EditorApp::toggle_pause() { session_->pause(session_->play_state() == PlayState::Playing); }
 
 void EditorApp::save() {

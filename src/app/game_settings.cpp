@@ -418,4 +418,20 @@ bool write_game_settings(const std::filesystem::path& game_dir, const GameSettin
   return write_text_file(game_dir / kGameSettingsFile, json.dump(kJsonIndent) + "\n", error);
 }
 
+bool write_menu_section(const std::filesystem::path& game_dir, const std::string& menu, std::string& error) {
+  const nlohmann::json section = nlohmann::json::parse(menu, nullptr, false);
+  if (!section.is_object()) {
+    error = "the menu section must be a JSON object";
+    return false;
+  }
+  nlohmann::json json = read_json_file(game_dir / kGameSettingsFile);
+  if (!json.is_object()) json = nlohmann::json::object();
+  if (section.empty()) {
+    json.erase(kMenuKey);
+  } else {
+    json[kMenuKey] = section;
+  }
+  return write_text_file(game_dir / kGameSettingsFile, json.dump(kJsonIndent) + "\n", error);
+}
+
 }  // namespace redgem

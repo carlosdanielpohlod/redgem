@@ -85,6 +85,13 @@ struct StoryState {
   std::string quest;
 };
 
+// The Menu panel: the layer edited, and whether the panel has the keyboard (Ctrl+Z then undoes its
+// changes, not the scene's).
+struct MenuThemeState {
+  std::string screen;  // empty: the menus' theme, every screen's
+  bool focused = false;
+};
+
 struct ScriptTabsState {
   std::string pending_close;  // a tab closed with unsaved changes, waiting for the dialog
 };
@@ -95,6 +102,7 @@ struct PanelState {
   ProjectState project;
   ConsoleState console;
   StoryState story;
+  MenuThemeState menu_theme;
   ScriptTabsState script_tabs;
 };
 

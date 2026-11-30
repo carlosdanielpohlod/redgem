@@ -315,6 +315,32 @@ The runs go in an engine of their own with no scene: nothing of the scene's scri
 `check` objective is never passed, a conversation has no speaker for a `talk_to` objective, and
 voices do not play.
 
+## Menu panel
+
+The **Menu** tab, beside the Story tab, sets how the game's menus look: the theme in game.json's
+`"menu"` section (see [Giving the menu your game's look](scripting/gameplay.md#giving-the-menu-your-games-look)).
+It lists every key a theme has, section by section: fonts, sizes, colors, buttons, layout,
+background, logo, footer, transition, sounds and music.
+
+- The list at the top picks what is edited: **Every screen** (the menus' theme), or one screen's
+  own (`title`, `pause`, `over`, `settings`, `controls`, `journal`, and any screen game.json gives
+  a theme of its own). A screen's own keys go over the menus' theme.
+- Each field shows what the screen is drawn with now. A key the layer sets itself has its name
+  highlighted and a × that takes it away, so the layer under it (or the engine's own look) says it
+  again. Fonts, pictures and sounds are picked from the game's `fonts/`, `images/` and `sounds/`.
+- Every change is written to game.json at once (a drag once it is let go). **Undo** and **Redo**,
+  or Ctrl+Z and Ctrl+Shift+Z while the panel has the keyboard, step through the panel's changes;
+  the scene's own undo is apart.
+- **Preview** plays the game with the screen edited open (the title screen while every screen's
+  theme is), and every change shows in it as it is made: colors, the buttons' layout, the
+  background, the music. A game with no menu of its own gets one on its camera. **Stop preview**,
+  or the editor's Stop, ends it.
+- What the game would not take of the section (a key it does not have, a value of the wrong kind)
+  is listed in yellow under the buttons, as `redgem check` says it.
+
+A script's `GameMenu.theme =` and `screen.theme =` go over what game.json says, so what a script
+sets wins over the panel in the game and in its preview.
+
 ## Scene recovery
 
 While editing, the editor writes changed scene data roughly once a minute, outside active

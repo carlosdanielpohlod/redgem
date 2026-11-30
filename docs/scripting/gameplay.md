@@ -1169,7 +1169,8 @@ A theme is made of layers, each over the last, and each says only what it change
 
 ### In game.json
 
-Non-programmers, and the editor, set it in game.json. This gives a game a display font for its
+Non-programmers set it in game.json, or in the editor's **Menu** panel, which writes the same keys
+and shows them in the game as they change ([Menu panel](../editor.md#menu-panel)). This gives a game a display font for its
 headings, buttons on a picture, an icon on Play, the column on the right, screens that fade in,
 and a title screen with a logo over the level, blurred, seen from a camera that flies around it:
 

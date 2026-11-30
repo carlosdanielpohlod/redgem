@@ -31,6 +31,7 @@ inline constexpr const char* kProjectWindow = "###project";
 inline constexpr const char* kAgentWindow = "###agent";
 inline constexpr const char* kStoryWindow = "###story";
 inline constexpr const char* kChangesWindow = "###changes";
+inline constexpr const char* kMenuThemeWindow = "###menu_theme";
 // The keys of their titles.
 inline constexpr const char* kViewportTitle = "editor.scene.title";
 inline constexpr const char* kHierarchyTitle = "editor.hierarchy.title";
@@ -40,7 +41,10 @@ inline constexpr const char* kProjectTitle = "editor.project.title";
 inline constexpr const char* kAgentTitle = "editor.agent.title";
 inline constexpr const char* kStoryTitle = "editor.story.title";
 inline constexpr const char* kChangesTitle = "editor.vcs.title";
+inline constexpr const char* kMenuThemeTitle = "editor.menu_theme.title";
 inline constexpr float kStoryPickerWidth = 12.0f;  // a Story panel's list of files, in font heights
+inline constexpr float kMenuLabelWidth = 9.0f;     // the Menu panel's column of key names, in font heights
+inline constexpr float kMenuLayerWidth = 10.0f;    // its list of layers (every screen's, each screen's own)
 
 // Bars around the dock space (pixels).
 inline constexpr float kToolbarHeight = 42.0f;

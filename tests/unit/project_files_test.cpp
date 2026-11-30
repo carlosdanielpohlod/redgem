@@ -42,6 +42,17 @@ TEST_CASE("the pictures of images/ are listed by file name, whatever the case of
   std::filesystem::remove_all(game);
 }
 
+TEST_CASE("the faces of fonts/ are listed by the name UI.font takes, whatever the case of their extension") {
+  const std::filesystem::path game = redgem::test::temp_root() / "redgem_project_files_fonts";
+  std::filesystem::remove_all(game);
+  std::filesystem::create_directories(game / "fonts");
+  for (const char* file : {"Bangers.ttf", "Inter.OTF", "LICENSE.txt"}) {
+    std::ofstream(game / "fonts" / file) << "data";
+  }
+  CHECK(ProjectFiles::scan(game).fonts == std::vector<std::string>{"Bangers", "Inter"});
+  std::filesystem::remove_all(game);
+}
+
 TEST_CASE("files reached through links are not listed: built games leave them out") {
   const std::filesystem::path game = redgem::test::temp_root() / "redgem_project_files_links";
   std::filesystem::remove_all(game);

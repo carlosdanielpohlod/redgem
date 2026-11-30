@@ -52,7 +52,7 @@ void dock_right_tabs(ImGuiID right) {
 }
 
 void dock_bottom_tabs(ImGuiID bottom) {
-  for (const char* window : {kProjectWindow, kConsoleWindow, kStoryWindow, kChangesWindow}) {
+  for (const char* window : {kProjectWindow, kConsoleWindow, kStoryWindow, kMenuThemeWindow, kChangesWindow}) {
     ImGui::DockBuilderDockWindow(window, bottom);
   }
 }
@@ -139,7 +139,14 @@ void EditorApp::draw_side_panels(ui::PanelContext& context) {
   ui::draw_project(context);
   ui::draw_console(*console_, panel_state_.console, context.scripts);
   ui::draw_story(*story_, panel_state_.story, session_->game_dir());
+  draw_menu_theme_panel();
   changes_panel_->draw();
+}
+
+void EditorApp::draw_menu_theme_panel() {
+  const ui::MenuPanelResult result = ui::draw_menu_theme(*menu_theme_, *menu_preview_, files_, panel_state_.menu_theme);
+  if (result.stop_preview) menu_preview_->stop();
+  if (result.preview) preview_menu(*result.preview);
 }
 
 void EditorApp::draw_hierarchy_panel(ui::PanelContext& context) {

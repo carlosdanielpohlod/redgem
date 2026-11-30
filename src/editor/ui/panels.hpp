@@ -18,6 +18,8 @@
 namespace redgem {
 class Renderer;
 class StoryPreview;
+class MenuThemeEdit;
+class MenuPreview;
 }  // namespace redgem
 
 namespace redgem::ui {
@@ -85,6 +87,16 @@ void draw_console(ConsoleLog& console, ConsoleState& state, ScriptWorkspace& scr
 
 // A dialogue stepped through and a quest moved on without Play, on the game's files on disk.
 void draw_story(StoryPreview& preview, StoryState& story, const std::filesystem::path& game_dir);
+
+// How the game's menus look (game.json's "menu" section), key by key, for every screen or one;
+// each change an undo step written to game.json. What its buttons ask of the game played: a
+// preview of a screen (playing the game first when it is stopped), or the end of it.
+struct MenuPanelResult {
+  std::optional<std::string> preview;
+  bool stop_preview = false;
+};
+MenuPanelResult draw_menu_theme(MenuThemeEdit& edit, MenuPreview& preview, const ProjectFiles& files,
+                                MenuThemeState& state);
 
 // One code editor tab per open script (dockable: drag tabs to split, like a code editor). Ctrl+S
 // saves with a syntax check. New tabs dock into `new_tab_dock`.

@@ -50,10 +50,15 @@ void EditorApp::handle_editing_shortcuts() {
 // Ctrl + a key, while editing.
 void EditorApp::handle_document_shortcuts() {
   if (IsKeyPressed(KEY_S)) save();
-  if (IsKeyPressed(KEY_Z)) shift_down() ? session_->redo() : session_->undo();
-  if (IsKeyPressed(KEY_Y)) session_->redo();
+  if (!panel_state_.menu_theme.focused) handle_history_shortcuts();
   if (IsKeyPressed(KEY_D)) session_->duplicate_selection();
   handle_clipboard_shortcuts();
+}
+
+// Ctrl + Z (Shift: redo) or Y, on the scene: the Menu panel has its own while it has the keyboard.
+void EditorApp::handle_history_shortcuts() {
+  if (IsKeyPressed(KEY_Z)) shift_down() ? session_->redo() : session_->undo();
+  if (IsKeyPressed(KEY_Y)) session_->redo();
 }
 
 // Ctrl + X, C or V; with Shift, V pastes under the selected object.

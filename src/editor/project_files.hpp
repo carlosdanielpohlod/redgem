@@ -19,6 +19,7 @@ bool is_picture_file(const std::filesystem::path& file);
 //   sounds   sounds/*.wav|ogg|mp3|flac  sound names ("jump", what Audio.play takes)
 //   scenes   scene.glb, scenes/*.glb  scene names ("main" first, then "level2": what Game.load_scene takes)
 //   images   images/*.png|jpg|jpeg|webp  file names ("wood.png"): pictures for materials
+//   fonts    fonts/*.ttf|otf          font names ("Bangers", what UI.font takes)
 struct ProjectFiles {
   std::vector<std::string> scripts;
   std::vector<std::string> models;
@@ -26,6 +27,7 @@ struct ProjectFiles {
   std::vector<std::string> scenes;
   std::vector<std::string> images;
   std::vector<std::string> prefabs;  // prefabs/*.glb, file names (linked when placed)
+  std::vector<std::string> fonts;
 
   static ProjectFiles scan(const std::filesystem::path& game_dir);
   bool operator==(const ProjectFiles& other) const;
