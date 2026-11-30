@@ -388,12 +388,14 @@ the same pull request.
 
 ## Before 1.0
 
-The 1.0 blockers still open are what a competitive multiplayer first-person shooter needs, and a
-menu whose look each game sets:
+The 1.0 blockers still open are what a competitive multiplayer first-person shooter needs:
 
 - An unreliable, sequenced channel for inputs and positions beside the reliable one.
-- A theme for `GameMenu`: fonts, colors, buttons, layout, the title screen's background and logo,
-  transitions, sounds and music, from `game.json` or Ruby.
+
+The menu theme (fonts, colors, buttons, layout, the title screen's background and logo,
+transitions, sounds and music, from `game.json` or Ruby) is in, but marked experimental: its keys
+may still change, and the editor has no panel for it yet (game.json, a script, or the assistant's
+`set_settings` set it).
 
 ### Gameplay API
 
