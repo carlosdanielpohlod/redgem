@@ -125,9 +125,7 @@ void Renderer::Impl::draw_lit_scene(const Camera3D& camera, const ParticleSystem
   glow_gathered = false;  // until this frame's particles gather some (a frame may have none)
   const bool sampled = scene_samples.framebuffer != 0;
   BeginTextureMode(sampled ? target_of(scene_samples) : hdr);
-  write_indirect(true);  // (both colors cleared; only the opaque surfaces write the second)
-  ClearBackground(kBlack);
-  write_indirect(false);
+  clear_lit_picture();
   BeginMode3D(camera);
   if (temporal.on) jitter_view();
   draw_sky(camera);
@@ -135,9 +133,24 @@ void Renderer::Impl::draw_lit_scene(const Camera3D& camera, const ParticleSystem
   draw_scene_particles(particles, camera);
   EndMode3D();
   if (glow_gathered) add_gathered_glow();
-  draw_view_model(camera);
+  draw_lit_view_model(camera);
   EndTextureMode();
   if (sampled) resolve_samples();
+}
+
+void Renderer::Impl::clear_lit_picture() {
+  write_indirect(true);  // (both colors cleared; only the opaque surfaces write the second)
+  ClearBackground(kBlack);
+  write_indirect(false);
+}
+
+// The view model writes its own light from all around, not the world's it covers.
+void Renderer::Impl::draw_lit_view_model(const Camera3D& camera) {
+  rlDrawRenderBatchActive();
+  write_indirect(true);
+  draw_view_model(camera);
+  rlDrawRenderBatchActive();
+  write_indirect(false);
 }
 
 void Renderer::Impl::draw_surfaces(Vec3 viewer, bool sampled) {

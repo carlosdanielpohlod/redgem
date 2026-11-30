@@ -604,6 +604,10 @@ struct Renderer::Impl {
                          const ParticleSystem* particles, const RenderTexture2D* output);
   // The scene as the camera sees it, into the HDR target.
   void draw_lit_scene(const Camera3D& camera, const ParticleSystem* particles);
+  // Clears both its colors: the picture and the light from all around (see kIndirectAttachment).
+  void clear_lit_picture();
+  // draw_view_model, writing the view model's light from all around too.
+  void draw_lit_view_model(const Camera3D& camera);
   // What the environment asks of the frame's shaders: the sky picture, the lit shader's features,
   // smoothing with the frames before.
   void use_environment(const Environment& env, const Camera3D& camera);
@@ -924,6 +928,8 @@ struct Renderer::Impl {
   // Takes off the lit picture what ambient occlusion hides of the light from all around: the
   // indirect light alone, never the sun's or the lamps'.
   void occlude_indirect(float amount);
+  // Its shader, with what it reads.
+  void begin_occlude_indirect(float amount);
   void draw_bloom(const AutoExposure& exposure);
   // Blurs `picture` across, then down. `scratch` (the same size) holds the half-way result.
   void blur(const RenderTexture2D& picture, const RenderTexture2D& scratch);

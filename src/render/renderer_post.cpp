@@ -81,15 +81,19 @@ void Renderer::Impl::occlude_indirect(float amount) {
   rlSetBlendFactors(RL_ONE, RL_ONE, RL_FUNC_REVERSE_SUBTRACT);
   BeginTextureMode(hdr);
   BeginBlendMode(BLEND_CUSTOM);
-  BeginShaderMode(occlude_indirect_shader);
-  send(occlude_indirect_shader, shaders::kOcclusionAmount, amount);
-  SetShaderValueTexture(occlude_indirect_shader, GetShaderLocation(occlude_indirect_shader, shaders::kOcclusionTexture),
-                        occlusion_a.texture);
+  begin_occlude_indirect(amount);
   draw_full(indirect, hdr.texture.width, hdr.texture.height);
   EndShaderMode();
   EndBlendMode();
   EndTextureMode();
   rlDisableColorBlend();
+}
+
+void Renderer::Impl::begin_occlude_indirect(float amount) {
+  BeginShaderMode(occlude_indirect_shader);
+  send(occlude_indirect_shader, shaders::kOcclusionAmount, amount);
+  SetShaderValueTexture(occlude_indirect_shader, GetShaderLocation(occlude_indirect_shader, shaders::kOcclusionTexture),
+                        occlusion_a.texture);
 }
 
 // The bright parts of the picture as it will be exposed, at a fraction of its size, blurred until

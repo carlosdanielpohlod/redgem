@@ -171,13 +171,18 @@ constexpr GLenum kColorOnly[] = {GL_COLOR_ATTACHMENT0};
 constexpr GLenum kIndirectOnly[] = {GL_NONE, GL_COLOR_ATTACHMENT1};
 constexpr GLenum kBoth[] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
 
+template <std::size_t Count>
+void draw_into(const GLenum (&buffers)[Count]) {
+  glDrawBuffers(static_cast<GLsizei>(Count), buffers);
+}
+
 // Copies the indirect light's samples, averaged, into the other framebuffer's second color.
 void resolve_indirect(const Multisampled& target) {
   glReadBuffer(GL_COLOR_ATTACHMENT1);
-  glDrawBuffers(2, kIndirectOnly);
+  draw_into(kIndirectOnly);
   rlBlitFramebuffer(0, 0, target.width, target.height, 0, 0, target.width, target.height, GL_COLOR_BUFFER_BIT);
   glReadBuffer(GL_COLOR_ATTACHMENT0);
-  glDrawBuffers(1, kColorOnly);
+  draw_into(kColorOnly);
 }
 
 }  // namespace
@@ -195,9 +200,9 @@ bool resolve(const Multisampled& target, unsigned int framebuffer) {
 
 void write_indirect(bool on) {
   if (on) {
-    glDrawBuffers(2, kBoth);
+    draw_into(kBoth);
   } else {
-    glDrawBuffers(1, kColorOnly);
+    draw_into(kColorOnly);
   }
 }
 

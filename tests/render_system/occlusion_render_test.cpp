@@ -37,6 +37,25 @@ NodeDesc box(const char* name, Vec3 at, Vec3 size) {
   return node;
 }
 
+NodeDesc sun_of(float strength) {
+  NodeDesc sun;
+  sun.name = "Sun";
+  sun.light = LightDesc{};
+  sun.light->intensity = strength;
+  sun.local.rotation = quat_from_euler_degrees(kSunAngles);
+  return sun;
+}
+
+// No air, no glow: only the surfaces' light, so occlusion is all that changes.
+NodeDesc environment_of(double ambient, double occlusion) {
+  NodeDesc environment;
+  environment.name = "Environment";
+  environment.props = {{"environment", true}, {"ambient", ambient}, {"ambient_occlusion", occlusion}};
+  for (const char* off : {"bloom", "vignette", "grain", "fog_density", "sun_glow"}) environment.props[off] = kOff;
+  environment.props["atmosphere"] = false;
+  return environment;
+}
+
 // A matte white box on a matte white floor, a sun as strong as `sun`, and the sky's light `ambient`.
 SceneDesc crease(float sun_strength, double ambient, double occlusion) {
   SceneDesc desc;
@@ -44,17 +63,8 @@ SceneDesc crease(float sun_strength, double ambient, double occlusion) {
   matte.base_color = white();
   desc.materials = {matte};
   desc.meshes = {test::cube_mesh(0)};
-  NodeDesc sun;
-  sun.name = "Sun";
-  sun.light = LightDesc{};
-  sun.light->intensity = sun_strength;
-  sun.local.rotation = quat_from_euler_degrees(kSunAngles);
-  NodeDesc environment;
-  environment.name = "Environment";
-  environment.props = {{"environment", true}, {"ambient", ambient}, {"ambient_occlusion", occlusion}};
-  for (const char* off : {"bloom", "vignette", "grain", "fog_density", "sun_glow"}) environment.props[off] = kOff;
-  desc.nodes = {test::camera_at(kCameraAt), box("Floor", Vec3::zero(), kFloorSize), box("Box", kBoxAt, kBoxSize), sun,
-                environment};
+  desc.nodes = {test::camera_at(kCameraAt), box("Floor", Vec3::zero(), kFloorSize), box("Box", kBoxAt, kBoxSize),
+                sun_of(sun_strength), environment_of(ambient, occlusion)};
   return desc;
 }
 
