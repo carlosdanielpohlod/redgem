@@ -36,9 +36,11 @@ the same pull request.
 
 ## Rendering and animation
 
-- Ambient occlusion darkens the whole picture where it falls, reflections and highlights included, not
-  only the light from the sky. See-through surfaces other than water (glass, leaves blended in)
-  keep no depth, so it shades them as it shades what is behind them.
+- Ambient occlusion darkens only the light from all around (the sky's, the surroundings'), never
+  the sun's or the lamps'; but it is worked out from the picture's depth, so it reaches 0.7 m and
+  misses what is off screen. See-through surfaces (glass, leaves blended in) and particles keep no
+  depth and write no light from all around: it leaves them, and darkens what is behind them only
+  where that shows through.
 - Water hides what is drawn after it below its surface: see-through objects (blended glass, leaves)
   and particles under clear water are not seen through it, as the bottom is. Seen from under the
   water, they show.

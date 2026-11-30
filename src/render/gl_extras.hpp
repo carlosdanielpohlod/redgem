@@ -17,6 +17,7 @@ namespace redgem::render_detail {
 struct Multisampled {
   unsigned int framebuffer = 0;
   unsigned int color = 0;
+  unsigned int indirect = 0;  // the second color: the light from all around (see kIndirectAttachment)
   unsigned int depth = 0;
   int width = 0;
   int height = 0;
@@ -24,8 +25,9 @@ struct Multisampled {
 };
 Multisampled load_multisampled(int width, int height, int samples);
 void release(Multisampled& target);
-// Averages its samples into the color and depth of `framebuffer` (of the same size, its depth a
-// depth_texture). False when the graphics card would not.
+// Averages its samples into the color, the indirect light and the depth of `framebuffer` (of the
+// same size, its depth a depth_texture, its second color the indirect light's). False when the
+// graphics card would not.
 bool resolve(const Multisampled& target, unsigned int framebuffer);
 
 // A depth texture of 24 bits, as a Multisampled's depth is: depth is only copied between the two
@@ -38,6 +40,13 @@ enum class Buffer { Color, Depth };
 // filtering: float texels come out the same; several samples a pixel are resolved). The
 // framebuffers stay bound.
 void copy_buffer(unsigned int from, unsigned int to, int width, int height, Buffer which);
+
+// The scene's picture has a second color: the light from all around its opaque surfaces have (the
+// lit shader's second output), which ambient occlusion darkens afterwards and nothing else.
+inline constexpr int kIndirectAttachment = 1;
+// Whether what is drawn from now on into the framebuffer bound writes the indirect light too (the
+// opaque surfaces) or only the color (everything else: their shaders write no second output).
+void write_indirect(bool on);
 
 // While on, a fragment's alpha says how many of its pixel's samples it covers.
 void set_alpha_to_coverage(bool on);

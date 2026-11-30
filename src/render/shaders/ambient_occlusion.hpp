@@ -77,4 +77,19 @@ void main() {
 }
 )GLSL";
 
+// What ambient occlusion hides of the opaque surfaces' indirect light (texture0, the lit picture's
+// second color): subtracted from the lit picture, so the sun and the lamps stay as they were.
+inline constexpr const char* kOccludeIndirectFragment = R"GLSL(
+#version 330
+in vec2 fragTexCoord;
+uniform sampler2D texture0;          // the indirect light
+uniform sampler2D occlusionTexture;  // 1 = open
+uniform float occlusionAmount;
+out vec4 finalColor;
+void main() {
+  float hidden = (1.0 - texture(occlusionTexture, fragTexCoord).r) * occlusionAmount;
+  finalColor = vec4(max(texture(texture0, fragTexCoord).rgb, vec3(0.0)) * hidden, 0.0);
+}
+)GLSL";
+
 }  // namespace redgem::shaders

@@ -85,6 +85,15 @@ vec3 throughAir(vec3 color, vec3 point) {
 #endif
   return color;
 }
+
+// How much of a surface's own light reaches the eye through the air (the fog's, then the atmosphere's).
+vec3 seenThrough(vec3 point) {
+  vec3 through = airTo(point).through;
+#ifdef ATMOSPHERE
+  through *= atmosphereTo(point).a;
+#endif
+  return through;
+}
 )GLSL";
 
 }  // namespace redgem::shaders

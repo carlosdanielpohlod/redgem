@@ -145,22 +145,42 @@ int largest_target_side() {
 }
 
 Multisampled load_multisampled(int width, int height, int samples) {
-  Multisampled target{rlLoadFramebuffer(), 0, 0, width, height, samples};
+  Multisampled target{rlLoadFramebuffer(), 0, 0, 0, width, height, samples};
   target.color = render_buffer(width, height, samples, GL_RGBA16F);
+  target.indirect = render_buffer(width, height, samples, GL_RGBA16F);
   target.depth = render_buffer(width, height, samples, kDepthFormat);
   rlFramebufferAttach(target.framebuffer, target.color, RL_ATTACHMENT_COLOR_CHANNEL0, RL_ATTACHMENT_RENDERBUFFER, 0);
+  rlFramebufferAttach(target.framebuffer, target.indirect, RL_ATTACHMENT_COLOR_CHANNEL1, RL_ATTACHMENT_RENDERBUFFER, 0);
   rlFramebufferAttach(target.framebuffer, target.depth, RL_ATTACHMENT_DEPTH, RL_ATTACHMENT_RENDERBUFFER, 0);
   if (rlFramebufferComplete(target.framebuffer)) return target;
   release(target);
-  return Multisampled{0, 0, 0, width, height, samples};  // what was asked, so that it is not asked again
+  return Multisampled{0, 0, 0, 0, width, height, samples};  // what was asked, so that it is not asked again
 }
 
 void release(Multisampled& target) {
   glDeleteRenderbuffers(1, &target.color);
+  glDeleteRenderbuffers(1, &target.indirect);
   // (rlgl lets the depth buffer go with its framebuffer.)
   if (target.framebuffer != 0) rlUnloadFramebuffer(target.framebuffer);
   target = Multisampled{};
 }
+
+namespace {
+
+constexpr GLenum kColorOnly[] = {GL_COLOR_ATTACHMENT0};
+constexpr GLenum kIndirectOnly[] = {GL_NONE, GL_COLOR_ATTACHMENT1};
+constexpr GLenum kBoth[] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+
+// Copies the indirect light's samples, averaged, into the other framebuffer's second color.
+void resolve_indirect(const Multisampled& target) {
+  glReadBuffer(GL_COLOR_ATTACHMENT1);
+  glDrawBuffers(2, kIndirectOnly);
+  rlBlitFramebuffer(0, 0, target.width, target.height, 0, 0, target.width, target.height, GL_COLOR_BUFFER_BIT);
+  glReadBuffer(GL_COLOR_ATTACHMENT0);
+  glDrawBuffers(1, kColorOnly);
+}
+
+}  // namespace
 
 bool resolve(const Multisampled& target, unsigned int framebuffer) {
   forget_errors();
@@ -168,8 +188,17 @@ bool resolve(const Multisampled& target, unsigned int framebuffer) {
   rlBindFramebuffer(RL_DRAW_FRAMEBUFFER, framebuffer);
   rlBlitFramebuffer(0, 0, target.width, target.height, 0, 0, target.width, target.height,
                     GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+  resolve_indirect(target);
   rlDisableFramebuffer();
   return no_new_error();
+}
+
+void write_indirect(bool on) {
+  if (on) {
+    glDrawBuffers(2, kBoth);
+  } else {
+    glDrawBuffers(1, kColorOnly);
+  }
 }
 
 unsigned int depth_texture(int width, int height) {

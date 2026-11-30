@@ -321,6 +321,7 @@ struct Renderer::Impl {
   Shader glow_limit_shader{};
   Shader panorama_shader{};
   Shader occlusion_shader{};
+  Shader occlude_indirect_shader{};
   Shader bright_shader{};
   Shader blur_shader{};
   Shader composite_shader{};
@@ -351,6 +352,7 @@ struct Renderer::Impl {
   std::pair<int, int> refused_debug_size{};
   RenderTexture2D* debug_surface(int width, int height);
   RenderTexture2D hdr{};      // the lit scene, linear HDR, with depth
+  Texture2D hdr_indirect{};   // its second color: the opaque surfaces' light from all around
   RenderTexture2D bloom_a{};  // bright parts, blurred (ping-pong with bloom_b)
   RenderTexture2D bloom_b{};
   RenderTexture2D ldr{};          // tone mapped, luma in alpha, before anti-aliasing
@@ -919,6 +921,9 @@ struct Renderer::Impl {
   // screen when null).
   void post_process(const Environment& env, const RenderTexture2D* output);
   void draw_occlusion();
+  // Takes off the lit picture what ambient occlusion hides of the light from all around: the
+  // indirect light alone, never the sun's or the lamps'.
+  void occlude_indirect(float amount);
   void draw_bloom(const AutoExposure& exposure);
   // Blurs `picture` across, then down. `scratch` (the same size) holds the half-way result.
   void blur(const RenderTexture2D& picture, const RenderTexture2D& scratch);

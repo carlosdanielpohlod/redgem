@@ -42,7 +42,7 @@ Environment in the editor, or a Blender empty) sets the mood through its propert
 | `bloom`, `vignette`, `sun_glow` | glow around bright things, dark corners, the sun's disc and halo (0 turns each off) |
 | `wind` | how much foliage sways |
 | `shadows` | darkness of the sun's shadows (0 = none, 1 = full) |
-| `ambient_occlusion` | darkening of creases and contact areas (0 = none, 1 = full) |
+| `ambient_occlusion` | darkening of creases and contact areas, of the light from all around only: the sun and the lamps keep theirs (0 = none, 1 = full) |
 | `contrast`, `saturation` | the finished picture's grade: 1 leaves it as it is |
 | `grain`, `aberration` | film grain, and color fringes toward the corners as through a lens (0 turns each off) |
 | `sky_image`, `sky_rotation`, `sky_intensity` | a picture of the sky in the game's `images/` folder, drawn behind everything and lighting the scene (see "A sky picture"), the degrees it is turned around the vertical, and its brightness (1 = as the picture is) |

@@ -9,6 +9,7 @@ inline constexpr const char* kLitMain = R"GLSL(
 const float MIN_OCCLUSION = 0.0;
 
 void main() {
+  indirectLight = vec4(0.0);
   if (fadedAway(fragCopy)) discard;
 #ifdef WATER
   if (waterEnabled > SWITCH_ON) {
@@ -74,7 +75,8 @@ void main() {
 #ifdef TERRAIN
   occlusion *= groundOcclusion;
 #endif
-  color += ambientSurface(n, v, albedo, f0, rough, metal) * ambientStrength * occlusion;
+  vec3 indirect = ambientSurface(n, v, albedo, f0, rough, metal) * ambientStrength * occlusion;
+  color += indirect;
 
   vec3 glow = emissive;
   if (hasEmissiveMap > SWITCH_ON) glow *= pow(texture(emissiveMap, fragTexCoord).rgb, vec3(GAMMA));
@@ -84,6 +86,7 @@ void main() {
   color += glow;
 
   color = throughAir(color, fragPosition);
+  indirectLight = vec4(indirect * seenThrough(fragPosition), 1.0);
   bool shown = covering || alphaMixed > SWITCH_ON;  // its alpha says how much of the pixel it covers
   finalColor = vec4(color, shown ? min(alpha, 1.0) : 1.0);
 }

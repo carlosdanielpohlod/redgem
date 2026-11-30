@@ -43,6 +43,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   metallic, roughness, emission and its strength, blending, sides, coat and texture slots, all
   checked first and as one undo step in a live editor. A material's blending (`alpha_mode`,
   `alpha_cutoff`) and sides (`double_sided`) are now saved from what the editor holds.
+### Changed
+
+- **Ambient occlusion darkens only the light from all around.** Creases and contacts lose the sky's
+  light, as before, but the sun's and the lamps' stay as their shadows leave them: a sunlit
+  corner is no longer grey. It is taken off before the frames are mixed, so it is smoother too.
 
 ## [0.8.0] - 2026-11-29
 

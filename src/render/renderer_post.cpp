@@ -19,6 +19,7 @@ using render_math::kOn;
 // Bloom: what is brighter than the threshold (in linear light) glows.
 constexpr float kBloomThreshold = 1.0f;
 constexpr int kBloomBlurPasses = 3;
+constexpr float kNoOcclusion = 0.0f;
 constexpr float kSharpness = 0.25f;  // how much a picture smoothed with the frames before is sharpened
 
 Vector2 size_of(const RenderTexture2D& target) {
@@ -46,8 +47,11 @@ void render_detail::draw_full(const RenderTexture2D& source, int width, int heig
 void Renderer::Impl::post_process(const Environment& env, const RenderTexture2D* output) {
   rlDrawRenderBatchActive();
   rlDisableColorBlend();  // these passes replace pixels (alpha carries data, not transparency)
+  if (env.ambient_occlusion > 0.0f) {
+    draw_occlusion();
+    occlude_indirect(env.ambient_occlusion);
+  }
   if (temporal.on) resolve_temporal();
-  if (env.ambient_occlusion > 0.0f) draw_occlusion();
   adapt_exposure(env.auto_exposure);
   draw_bloom(env.auto_exposure);
   tone_map(env);
@@ -66,6 +70,26 @@ void Renderer::Impl::draw_occlusion() {
   send(occlusion_shader, shaders::kFarPlane, static_cast<float>(rlGetCullDistanceFar()));
   apply_effect(occlusion_a, occlusion_shader, depth_view);
   blur(occlusion_a, occlusion_b);
+}
+
+// hdr minus the indirect light times what the occlusion hides of it: a reversed subtraction blended
+// into hdr itself, so the picture is not copied.
+void Renderer::Impl::occlude_indirect(float amount) {
+  RenderTexture2D indirect{};
+  indirect.texture = hdr_indirect;
+  rlEnableColorBlend();
+  rlSetBlendFactors(RL_ONE, RL_ONE, RL_FUNC_REVERSE_SUBTRACT);
+  BeginTextureMode(hdr);
+  BeginBlendMode(BLEND_CUSTOM);
+  BeginShaderMode(occlude_indirect_shader);
+  send(occlude_indirect_shader, shaders::kOcclusionAmount, amount);
+  SetShaderValueTexture(occlude_indirect_shader, GetShaderLocation(occlude_indirect_shader, shaders::kOcclusionTexture),
+                        occlusion_a.texture);
+  draw_full(indirect, hdr.texture.width, hdr.texture.height);
+  EndShaderMode();
+  EndBlendMode();
+  EndTextureMode();
+  rlDisableColorBlend();
 }
 
 // The bright parts of the picture as it will be exposed, at a fraction of its size, blurred until
@@ -138,7 +162,7 @@ void Renderer::Impl::tone_map(const Environment& env) {
   send_grade(env);
   send_exposure(composite_shader, env.auto_exposure);
   SetShaderValueTexture(composite_shader, GetShaderLocation(composite_shader, shaders::kBloomTexture), bloom_a.texture);
-  send(composite_shader, shaders::kOcclusionAmount, env.ambient_occlusion);
+  send(composite_shader, shaders::kOcclusionAmount, kNoOcclusion);  // (taken off the indirect light before)
   SetShaderValueTexture(composite_shader, GetShaderLocation(composite_shader, shaders::kOcclusionTexture),
                         occlusion_a.texture);
   send_underwater();

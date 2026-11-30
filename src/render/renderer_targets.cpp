@@ -78,6 +78,22 @@ void unload_depth_target(RenderTexture2D& target) {
   target = RenderTexture2D{};
 }
 
+// The lit picture's second color (see kIndirectAttachment): the light from all around its opaque
+// surfaces, which ambient occlusion darkens.
+Texture2D load_indirect(unsigned int framebuffer, int width, int height) {
+  Texture2D indirect{};
+  indirect.id = rlLoadTexture(nullptr, width, height, kHdrFormat, kOneMipLevel);
+  indirect.width = width;
+  indirect.height = height;
+  indirect.format = kHdrFormat;
+  indirect.mipmaps = kOneMipLevel;
+  rlFramebufferAttach(framebuffer, indirect.id, RL_ATTACHMENT_COLOR_CHANNEL1, RL_ATTACHMENT_TEXTURE2D, 0);
+  if (!rlFramebufferComplete(framebuffer)) throw std::runtime_error("cannot give the lit picture a second color");
+  SetTextureFilter(indirect, TEXTURE_FILTER_BILINEAR);
+  SetTextureWrap(indirect, TEXTURE_WRAP_CLAMP);
+  return indirect;
+}
+
 // A framebuffer with only a depth texture, which shaders sample (the sun's shadow map, what soft
 // particles fade into).
 RenderTexture2D load_depth_target(int width, int height) {
@@ -162,7 +178,7 @@ void Renderer::Impl::ensure_targets(int width, int height, int asked) {
   const int samples = asked;  // (the environment's, which the card's abilities already held it to)
   if (asked_before(scene_samples, width, height, samples)) return;
   render_detail::release(scene_samples);
-  scene_samples = samples > 0 ? load_multisampled(width, height, samples) : Multisampled{0, 0, 0, width, height, 0};
+  scene_samples = samples > 0 ? load_multisampled(width, height, samples) : Multisampled{0, 0, 0, 0, width, height, 0};
   if (refused(scene_samples)) {
     log::warning("the graphics card cannot draw " + std::to_string(samples) + " samples a pixel: drawing one");
   }
@@ -180,6 +196,7 @@ void Renderer::Impl::make_targets(int width, int height) {
   const int bloom_width = downscaled(width, kBloomDownscale);
   const int bloom_height = downscaled(height, kBloomDownscale);
   hdr = load_target(width, height, kHdrFormat, true);
+  hdr_indirect = load_indirect(hdr.id, width, height);
   bloom_a = load_target(bloom_width, bloom_height, kHdrFormat, false);
   bloom_b = load_target(bloom_width, bloom_height, kHdrFormat, false);
   ldr = load_target(width, height, kScreenFormat, false);
@@ -233,6 +250,8 @@ void Renderer::Impl::release_temporal_targets() {
 
 void Renderer::Impl::release_targets() {
   unload_target_on(glow);  // before the lit picture, whose depth it draws on
+  if (loaded(hdr_indirect)) rlUnloadTexture(hdr_indirect.id);
+  hdr_indirect = Texture2D{};
   for (RenderTexture2D* target : {&hdr, &bloom_a, &bloom_b, &ldr, &occlusion_a, &occlusion_b, &water_background})
     unload(*target);
   release_temporal_targets();

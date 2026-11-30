@@ -125,7 +125,9 @@ void Renderer::Impl::draw_lit_scene(const Camera3D& camera, const ParticleSystem
   glow_gathered = false;  // until this frame's particles gather some (a frame may have none)
   const bool sampled = scene_samples.framebuffer != 0;
   BeginTextureMode(sampled ? target_of(scene_samples) : hdr);
+  write_indirect(true);  // (both colors cleared; only the opaque surfaces write the second)
   ClearBackground(kBlack);
+  write_indirect(false);
   BeginMode3D(camera);
   if (temporal.on) jitter_view();
   draw_sky(camera);
@@ -140,7 +142,11 @@ void Renderer::Impl::draw_lit_scene(const Camera3D& camera, const ParticleSystem
 
 void Renderer::Impl::draw_surfaces(Vec3 viewer, bool sampled) {
   covering = sampled;
+  rlDrawRenderBatchActive();
+  write_indirect(true);
   const std::size_t first = draw_objects(false, viewer);
+  rlDrawRenderBatchActive();
+  write_indirect(false);
   covering = false;
   draw_decals();
   if (temporal.on) draw_motion(first, viewer);

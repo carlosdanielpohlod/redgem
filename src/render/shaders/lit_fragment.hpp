@@ -70,7 +70,8 @@ uniform vec3 pointLightColors[MAX_POINT_LIGHTS];
 uniform float pointLightRanges[MAX_POINT_LIGHTS];
 uniform vec4 pointLightSpots[MAX_POINT_LIGHTS];  // a spot's axis times its cone's scale, and its offset (0, 0, 0, 1: a point light)
 
-out vec4 finalColor;
+layout(location = 0) out vec4 finalColor;
+layout(location = 1) out vec4 indirectLight;  // the light from all around, as the eye gets it (kIndirectAttachment)
 
 const float PI = 3.14159265;
 const float TWO_PI = 6.28318531;
