@@ -518,7 +518,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   gives over the connection, so a lost packet no longer holds up the ones after it. Each packet
   repeats a player's three newest commands; a pose older than one shown is dropped. Where UDP does
   not get through, the game goes on over TCP as before. The host's port is forwarded for UDP as
-  well as TCP. Rooms on a relay or a dedicated server still use TCP for everything. The protocol
+  well as TCP. In a room on a relay, they go through the relay over UDP on its own port number
+  (open UDP 7778 as well as TCP), beside its STUN answers. A dedicated server still uses TCP for
+  everything. The protocol
   is now version 5: machines of an older version are turned away.
 
 - **Prediction** (experimental). `PredictedCharacter` moves a player's own character at once on
