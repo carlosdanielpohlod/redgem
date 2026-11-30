@@ -168,15 +168,20 @@ struct RawMachine {
     return status;
   }
 
-  // The next message the relay sent, waited for.
+  // The next message the relay sent, waited for. (Not its offer of datagrams, after a welcome: a
+  // machine of these tests has no UDP port.)
   nlohmann::json next_message() {
-    std::optional<std::string> text;
-    REQUIRE(meeting.until([&] {
-      listen();
-      text = heard.next();
-      return text.has_value();
-    }));
-    return redgem::test::message_in(*text);
+    nlohmann::json message;
+    do {
+      std::optional<std::string> text;
+      REQUIRE(meeting.until([&] {
+        listen();
+        text = heard.next();
+        return text.has_value();
+      }));
+      message = redgem::test::message_in(*text);
+    } while (message[wire::kKind] == wire::kDatagramOffer);
+    return message;
   }
 
   // Opens a room and returns its code.
@@ -262,7 +267,7 @@ TEST_CASE("a relay's wait ends when a machine it knows says something, or hangs 
   Meeting meeting;
   RawMachine machine(meeting);
   REQUIRE(meeting.until([&] { return meeting.relay.connection_count() == 1; }));
-  CHECK(meeting.relay.watched().size() == 2);  // what it listens on, and the machine's connection
+  CHECK(meeting.relay.watched().size() == 3);  // what it listens on (TCP and UDP), and the machine's connection
   // Connected and silent: only the time ends the wait.
   CHECK_FALSE(meeting.relay.wait(kShortWaitSeconds));
   std::vector<std::uint8_t> words = wire_frame(R"({"k":"h","r":"new"})");
