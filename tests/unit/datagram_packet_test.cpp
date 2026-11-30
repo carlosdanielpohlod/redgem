@@ -141,10 +141,14 @@ TEST_CASE("messages are packed into as few datagrams as they fit, in order, and 
   const auto bodies = packer.take();
   REQUIRE(bodies.size() == 3);  // two of ~410 bytes fit a datagram's frames, a third does not
   CHECK(packer.empty());
-  const auto first = messages_in(bodies[0].data(), bodies[0].size());
-  const auto second = messages_in(bodies[1].data(), bodies[1].size());
-  CHECK(first.size() + second.size() == 5);
-  for (const auto& bytes : first) CHECK(redgem::net::wire::unpacked(bytes) == redgem::net::wire::unpacked(first[0]));
+  std::size_t messages = 0;
+  for (const auto& body : bodies) {
+    const auto inside = messages_in(body.data(), body.size());
+    messages += inside.size();
+    for (const auto& bytes : inside)
+      CHECK(redgem::net::wire::unpacked(bytes) == redgem::net::wire::unpacked(inside[0]));
+  }
+  CHECK(messages == 5);
 }
 
 TEST_CASE("a message longer than a datagram's frames is not packed, and frames cut short are left out") {
