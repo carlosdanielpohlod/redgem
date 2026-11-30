@@ -21,6 +21,16 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   `{position:, velocity:, grounded:}`, and `state=` puts the character back there.
   `simulate(seconds)` steps that one character alone, with nothing it meets pushed and no contact
   told. This is what prediction replays a player's moves with.
+- **A sky made of air.** The environment's new `atmosphere` (on by default) draws the sky from how
+  sunlight scatters in the air: blue overhead, pale and hazy at the horizon, orange at sunset,
+  with the sun's disc. The sun's light is reddened as it crosses the air, surfaces are lit by that
+  sky (worked out again on another thread when the sun moves), and far things fade into it
+  (`atmosphere_haze`, `aerial_perspective`). With a `sky_image`, the picture draws the sky and
+  lights the scene, and the air still hazes far things. A layer of clouds lit by the sun, whose
+  shadows drift over the ground, is there when asked for (`clouds`, `cloud_height`; none by
+  default).
+- Sky pictures are kept up to 8192 pixels across at high quality (an 8K sky), 4096 before.
+- `redgem shot` says how long the graphics card took over a frame, pass by pass.
 - **Property words are checked.** `scene_edit` and `redgem scene set` check the properties the
   engine reads (`prop.body`, `prop.mass`, `prop.joint_damping`, `prop.tint`...) and refuse a wrong
   value with what the property takes, instead of leaving it for the game to read as a default.

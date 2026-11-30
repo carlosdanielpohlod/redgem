@@ -57,6 +57,14 @@ struct Environment {
   // How much sunlight comes through leaves lit from behind (textured cut-out and blended
   // materials: see material_alpha.hpp), 0 (none) to 1.
   float foliage_translucency = 0.0f;
+  // The air (see atmosphere.hpp). On, the sky, the light it gives surfaces, the sun's color and the
+  // haze on far things come from it; a sky picture still draws the sky and lights the scene, and
+  // the air only hazes far things then.
+  bool atmosphere = false;
+  float atmosphere_haze = 1.0f;     // the air's aerosols: 1 a clear day, more a hazier one
+  float aerial_perspective = 1.0f;  // the world's distances times this, through the air (0: no haze on things)
+  float clouds = 0.0f;              // how much of the sky a layer of clouds covers: 0 to 1
+  float cloud_height = 0.0f;        // meters: the clouds' underside
 };
 
 // A clear day: what scenes without an environment object get.
@@ -74,6 +82,8 @@ Environment default_environment();
 //   auto_exposure (true or false), exposure_min_ev, exposure_max_ev, exposure_compensation (EV,
 //   within kWidestExposureEv either way), exposure_speed_up, exposure_speed_down (per second),
 //   foliage_translucency (0 to 1)
+//   atmosphere (true or false), atmosphere_haze, aerial_perspective, clouds (0 to 1), cloud_height
+//   (meters)
 Environment environment_from_props(const PropertyMap& props);
 
 // Every setting of the list above as the properties that read back as `env`, colors as "#rrggbb"

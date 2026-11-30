@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <utility>
 
 #include "render/render_config.hpp"
 #include "scene/camera_ray.hpp"
@@ -74,13 +75,15 @@ Camera3D Renderer::Impl::camera_for(const Scene& scene) const {
 
 void Renderer::Impl::prepare_frame(const Scene& scene, const Camera3D& camera, const Environment& env, float aspect,
                                    const ParticleSystem* particles) {
+  SceneLights lights = scene_lights(scene);
+  prepare_air(env, camera, lights);
   use_environment(env, camera);
   // Where every object is, worked out once: each of the frame's passes (shadows, reflections, the
   // view) would otherwise walk every object's chain of parents again. So are its bones.
   render_math::world_transforms(scene, worlds);
   slots.used = 0;  // the frame's passes start over in the buffer of what they see
   view_tan_half_fov = std::tan(camera.fovy * DEG2RAD * kHalf);  // (levels of detail are chosen by it)
-  prepare_scene_data(scene, env, to_vec3(camera.position));
+  prepare_scene_data(scene, env, to_vec3(camera.position), std::move(lights));
   view_aspect = aspect;
   view_model_fov = view_model_fov_of(scene);
   draw_shadow_map(camera, env, particles);
@@ -88,18 +91,18 @@ void Renderer::Impl::prepare_frame(const Scene& scene, const Camera3D& camera, c
   send(shader, shader.locs[SHADER_LOC_VECTOR_VIEW], camera.position);
 }
 
-void Renderer::Impl::prepare_scene_data(const Scene& scene, const Environment& env, Vec3 eye) {
+void Renderer::Impl::prepare_scene_data(const Scene& scene, const Environment& env, Vec3 eye, SceneLights lights) {
   write_frame_texels(scene);
   gather_decals(scene, eye);
   send_frame_texels();
-  apply_lights(scene, env, eye);
+  apply_lights(std::move(lights), env, eye);
 }
 
 void Renderer::Impl::use_environment(const Environment& env, const Camera3D& camera) {
   use_sky_picture(env);
   const bool clearcoat = std::any_of(material_factors.begin(), material_factors.end(), coated);
   const bool water = std::any_of(material_factors.begin(), material_factors.end(), water_surface);
-  use_lit_features({loaded(sky.picture), env.shadow_softness > 0.0f, clearcoat, water, has_terrains()});
+  use_lit_features({sky_light_ready(), env.shadow_softness > 0.0f, clearcoat, water, has_terrains(), air.on});
   if (water) ensure_water_target();
   send(shader, lit_uniforms.water_ready, render_math::kOff);
   begin_temporal(env, camera);
