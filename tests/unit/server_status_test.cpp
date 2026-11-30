@@ -4,6 +4,7 @@
 #include <doctest/doctest.h>
 
 #include <csignal>
+#include <cstdint>
 #include <string>
 
 #include "net/traffic.hpp"
@@ -37,7 +38,9 @@ constexpr std::size_t kRooms = 2;
 constexpr const char* kGet = "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n";
 constexpr const char* kDocument = "{\"a\":1}";
 
-constexpr long kCaughtUpInputs = 4;  // commands the first room's game skipped to catch up
+constexpr std::int64_t kCaughtUpInputs = 4;  // commands the first room's game skipped to catch up
+constexpr int kPast32BitsShift = 40;
+constexpr std::int64_t kManyOldInputs = std::int64_t{1} << kPast32BitsShift;  // more than 32 bits hold
 
 // Two rooms: one with short frames, the other with one long frame among them.
 ServerStatus two_rooms() {
@@ -119,6 +122,13 @@ TEST_CASE("a server's status is one JSON document of counts and times, in millis
   CHECK(json["bytes_per_second"]["out"] == kBytesOutASecond);
   CHECK(json["threads"]["running"] == kThreads);
   CHECK(json["threads"]["limit"] == kMaxThreads);
+}
+
+TEST_CASE("a room's dropped input commands are counted past 32 bits, as a script's Integer is") {
+  ServerStatus status = two_rooms();
+  status.rooms[0].inputs.old = kManyOldInputs;
+  const nlohmann::json json = status_json(status);
+  CHECK(json["rooms"]["list"][0]["inputs_dropped"]["old"].get<std::int64_t>() == kManyOldInputs);
 }
 
 TEST_CASE("a server's status says nothing of its rooms' codes or players, and fits on one log line") {

@@ -42,7 +42,9 @@ PropertyMap foggy_evening() {
 // Whether two property maps say the same, numbers within float rounding (angles go through radians).
 void check_same(const PropertyMap& a, const PropertyMap& b) {
   REQUIRE(a.size() == b.size());
-  for (const auto& [key, value] : a) {
+  for (const auto& entry : a) {
+    const std::string& key = entry.first;  // (a structured binding cannot be captured before C++20)
+    const PropertyValue& value = entry.second;
     const PropertyValue& other = b.at(key);
     if (const auto* number = std::get_if<double>(&value)) {
       CHECK_MESSAGE(std::get<double>(other) == doctest::Approx(*number), key);
