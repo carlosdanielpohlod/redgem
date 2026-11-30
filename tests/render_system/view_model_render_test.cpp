@@ -1,7 +1,7 @@
 // System test: the view model (a first-person weapon) in a real window. Pressed against a wall,
 // the weapon is drawn over it instead of going into it; its field of view is its own, apart from
-// the world's; a muzzle under it is drawn with it; it is lit in a dark room; it lies in the
-// shadows the world casts on it; and it casts no shadow on the world.
+// the world's; a muzzle under it is drawn with it; it is lit in a dark room, and by a lamp there;
+// it lies in the shadows the world casts on it; and it casts no shadow on the world.
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -73,6 +73,12 @@ constexpr Vec3 kRoofAt{0.0f, 3.0f, 0.0f};
 constexpr Vec3 kRoofSize{80.0f, 0.2f, 80.0f};
 constexpr int kVisible = 30;              // the sum of a pixel's channels on the barrel, at least
 constexpr float kSunlitOverShade = 1.5f;  // the barrel in the sun is this many times as bright as in shade
+
+// The lamp test: a lamp in the dark room, beside the weapon and above it.
+constexpr Vec3 kLampAt{0.6f, 0.3f, -0.5f};
+constexpr float kLampWatts = 300.0f;
+constexpr float kLampRange = 5.0f;
+constexpr float kLampOverFill = 1.5f;  // the barrel by the lamp is this many times as bright as by the fill alone
 
 int luma(::Color c) { return c.r + c.g + c.b; }
 bool over(int a, int b, int c) { return a > b + kStrongly && a > c + kStrongly; }
@@ -189,6 +195,21 @@ SceneDesc plate_in_the_sun(bool view_model) {
   return scene;
 }
 
+NodeDesc lamp() {
+  NodeDesc node;
+  node.name = "Lamp";
+  node.light = LightDesc{LightType::Point, {1.0f, 1.0f, 1.0f, 1.0f}, kLampWatts, kLampRange};
+  node.local.position = kLampAt;
+  return node;
+}
+
+// The dark room with the weapon held, lit by a lamp or not.
+SceneDesc dark_room_with_lamp(bool lit) {
+  SceneDesc scene = in_a_dark_room(true);
+  if (lit) add(scene, lamp());
+  return scene;
+}
+
 // The plain weapon out in the sun with no sky light, under a roof or not.
 SceneDesc weapon_in_the_sun(bool roofed) {
   SceneDesc scene = stage_scene(true);
@@ -282,6 +303,14 @@ TEST_CASE("the view model lies in the shadows the world casts on it") {
   const float shaded = barrel_brightness(draw(stage, weapon_in_the_sun(true), "view_model_in_shade"));
   REQUIRE(shaded > 0.0f);  // the fill light still shows it
   CHECK(sunlit > shaded * kSunlitOverShade);
+}
+
+TEST_CASE("the world's lamps light the view model") {
+  RenderStage stage;
+  const float fill = barrel_brightness(draw(stage, dark_room_with_lamp(false), "view_model_fill_only"));
+  const float lamp_lit = barrel_brightness(draw(stage, dark_room_with_lamp(true), "view_model_by_a_lamp"));
+  REQUIRE(fill > 0.0f);
+  CHECK(lamp_lit > fill * kLampOverFill);
 }
 
 TEST_CASE("the view model casts no shadow on the world") {

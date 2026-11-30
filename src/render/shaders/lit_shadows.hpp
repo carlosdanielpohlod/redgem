@@ -94,7 +94,7 @@ vec2 inTile(vec2 uv, vec4 tile) { return clamp(uv, tile.xy + shadowTexel, tile.x
 float softShadow(vec2 uv, float depth, int cascade, float slope) {
   vec4 tile = shadowTiles[cascade];
   float metersPerUv = SHADOW_BASE_EXTENT * shadowScales[cascade];
-  float angle = pixelNoise() * TWO_PI;
+  float angle = pixelNoise() * TWO_PI * (1.0 - shadowAnchor.w);  // anchored: one turn for every pixel
   vec2 turn = vec2(cos(angle), sin(angle));
   float search = sunSize * BLOCKER_REACH / metersPerUv;
   float searchDepth = depth - search * metersPerUv * slope / shadowDepthRange;
@@ -120,6 +120,7 @@ float softShadow(vec2 uv, float depth, int cascade, float slope) {
 float sunVisibility(vec3 position, vec3 n, vec3 toSun) {
   if (shadowStrength <= 0.0) return 1.0;
   position = mix(position, shadowAnchor.xyz, shadowAnchor.w);
+  n = normalize(mix(n, toSun, shadowAnchor.w));  // anchored: every face looks the same point up
   int cascade = cascadeOf(position);
   float scale = shadowScales[cascade];
   vec3 coords = shadowCoords(cascade, position + n * SHADOW_NORMAL_OFFSET * scale);

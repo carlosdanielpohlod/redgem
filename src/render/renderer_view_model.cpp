@@ -2,8 +2,9 @@
 // under them). It is drawn after the world, its depths squeezed in front of all of the world's, so
 // it never goes into a wall the player presses against (and the world's depth stays, for ambient
 // occlusion, underwater fog and overlays). It has a field of view of its own (Camera.view_model_fov), is lit
-// by the sun, in the world's shadows (its parts are where they are in the world, a step from the
-// eye: under a tree's shade it is in that shade), and by a fill light from the eye (readable indoors), and
+// by the sun, in the world's shadows (taken where the eye is, for all of it at once: under a tree's
+// shade it is in that shade, pushed through a sunlit wall it is not), by the frame's lamps and a
+// fill light from the eye (readable indoors), and
 // casts no shadow on the world (the world's passes leave it out: see `seen`). No frustum culls
 // it: it is always in front of the camera.
 
@@ -50,8 +51,8 @@ PointLight fill_light(Vec3 eye) {
   return fill;
 }
 
-// The frame's lights (those nearest the eye), and the fill in place of the last of them when there
-// is no room for it.
+// The frame's lights (those nearest the eye, the shadowed ones first), and the fill in place of the
+// last of them (the farthest unshadowed one) when there is no room for it.
 std::vector<PointLight> view_model_lights(std::vector<PointLight> lights, Vec3 eye) {
   if (lights.size() >= static_cast<std::size_t>(shaders::kMaxPointLights)) lights.pop_back();
   lights.push_back(fill_light(eye));

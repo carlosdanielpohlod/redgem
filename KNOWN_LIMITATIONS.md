@@ -96,7 +96,8 @@ the same pull request.
   `Camera.from_view_model`), and the weapon is never hidden behind particles. It writes no motion
   for temporal anti-aliasing: where it is, the frames before count for less, so its edges are
   smoothed less. The world's ambient occlusion may darken its edges a little. The scene's point
-  and spot lights nearest the eye light it without their shadows, and its own fill light is fixed
+  and spot lights nearest the eye light it without their shadows (a lamp behind a wall still
+  does), and its own fill light is fixed
   (white, from the eye). It takes the sun's shadow of the eye, all of it at once: a leaf's shadow
   does not cross it.
   `Camera.from_view_model` works from the steady camera: while it shakes, what starts there is
