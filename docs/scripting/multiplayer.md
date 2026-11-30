@@ -461,8 +461,36 @@ the host sends of the object carries the number of the owner's last command it a
 `sync.acked_input` gives it: on the owner's machine, as of the newest pose that arrived; on the
 host, as of now.
 
-Until prediction comes in (see KNOWN_LIMITATIONS.md), the owner sees its own character as the
-others do: a moment behind, the time a command takes to reach the host and its pose to come back.
+Alone, the owner sees its own character as the others do: a moment behind, the time a command
+takes to reach the host and its pose to come back. A character also predicts it (below).
+
+### Prediction
+
+*Experimental.* `PredictedCharacter` moves the player's own character at once on its machine, from
+the same commands it sends the host. When the host's pose of it comes, it puts the character where
+the host had it and goes over the commands the host had not applied yet
+(`CharacterController#simulate`). If the host disagreed, the difference is smoothed out over 0.1 s,
+or jumped over when it is more than 0.5 m.
+
+```ruby
+hero.add_component(NetworkSync, owner: peer, key: "hero-#{peer}", authority: :host)
+predicted = hero.add_component(PredictedCharacter)
+predicted.read_input { { x: Input.axis(:horizontal), z: Input.axis(:vertical), jump: Input.pressed?(:jump) } }
+predicted.move do |command, _dt|
+  { move: Vector3.new(command[:x], 0, command[:z]) * SPEED, jump: (JUMP_SPEED if command[:jump]) }
+end
+```
+
+The same `move` block runs on the host and on the player's machine, so both move the character the
+same way: give it nothing but the command (no `Input`, no randomness). It returns what the
+character does in one fixed step, `move:` (a horizontal velocity) and `jump:` (a speed, or nil).
+`read_input` runs only on the player's machine. Alone, and on the host for its own player, the
+character moves from the input with no network in between.
+
+`predicted.corrections` counts the poses that put the character elsewhere than predicted, and
+`predicted.snaps` counts those it jumped over. Walking where both machines see the same world,
+neither grows. The character's object needs a body (`body = "character"`) on the host and on
+its owner's machine. `Network.spawn(..., authority: :host)` gives it one on both.
 
 ## Changing level together
 

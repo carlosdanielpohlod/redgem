@@ -17,6 +17,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **Prediction** (experimental). `PredictedCharacter` moves a player's own character at once on
+  its machine, from the same input commands the host moves it by (`NetworkSync`
+  `authority: :host`). When the host's pose comes, it puts the character where the host had it,
+  replays the commands the host had not applied yet, and smooths a difference out over 0.1 s (or
+  jumps over one past 0.5 m). `corrections` and `snaps` count them. `Network.spawn(..., authority:
+  :host)` now gives the owner's machine a body too.
 - **A character's moves gone over again** (experimental). `CharacterController#state` gives
   `{position:, velocity:, grounded:}`, and `state=` puts the character back there.
   `simulate(seconds)` steps that one character alone, with nothing it meets pushed and no contact
