@@ -9,7 +9,7 @@ EVEN_SHARE = 0.15       # how far a frame's move may be from the mean one, as a 
 FOLLOW_OFFSET = Vector3.new(0, 5, 9)
 
 # How far a list of positions along x moves from each one to the next.
-def moves(xs) = xs.each_cons(2).map { |a, b| (b - a).abs }
+def moves(positions) = positions.each_cons(2).map { |before, after| (after - before).abs }
 
 def mean(values) = values.sum / values.size
 

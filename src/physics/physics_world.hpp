@@ -258,4 +258,8 @@ std::unique_ptr<PhysicsWorld> create_jolt_physics_world(Vec3 gravity, const Coll
                                                         std::uint32_t max_bodies = kDefaultMaxBodies,
                                                         int threads = config::kDefaultPhysicsThreads);
 
+// How many records of other objects forgetting objects (destroyed, or their world taken apart)
+// has looked at so far, in every world of the program: for the tests of what that costs.
+std::uint64_t physics_forget_looks();
+
 }  // namespace redgem

@@ -35,6 +35,8 @@ std::vector<std::uint8_t> frame(const std::vector<std::uint8_t>& message) {
 
 void FrameBuffer::compact(std::size_t incoming) {
   if (oversized(incoming)) return shrink(incoming);
+  if (taken_ == 0) return;  // (nothing to forget: nothing moves)
+  moved_ += buffered();
   bytes_.erase(bytes_.begin(), bytes_.begin() + static_cast<std::ptrdiff_t>(taken_));
   taken_ = 0;
 }
@@ -46,6 +48,7 @@ bool FrameBuffer::oversized(std::size_t incoming) const {
 // (A copy is the only shrink the standard promises: shrink_to_fit may keep the memory.) The bytes
 // not taken yet are copied once, into room for what arrives too.
 void FrameBuffer::shrink(std::size_t incoming) {
+  moved_ += buffered();
   std::vector<std::uint8_t> kept;
   kept.reserve(std::max(kRetainedFrameBytes, buffered() + incoming));
   kept.assign(bytes_.begin() + static_cast<std::ptrdiff_t>(taken_), bytes_.end());

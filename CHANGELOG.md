@@ -17,13 +17,55 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **A sky made of air.** The environment's new `atmosphere` (on by default) draws the sky from how
+  sunlight scatters in the air: blue overhead, pale and hazy at the horizon, orange at sunset,
+  with the sun's disc. The sun's light is reddened as it crosses the air, surfaces are lit by that
+  sky (worked out again on another thread when the sun moves), and far things fade into it
+  (`atmosphere_haze`, `aerial_perspective`). With a `sky_image`, the picture draws the sky and
+  lights the scene, and the air still hazes far things. A layer of clouds lit by the sun, whose
+  shadows drift over the ground, is there when asked for (`clouds`, `cloud_height`; none by
+  default).
+- Sky pictures are kept up to 8192 pixels across at high quality (an 8K sky), 4096 before.
+- `redgem shot` says how long the graphics card took over a frame, pass by pass.
+- **Property words are checked.** `scene_edit` and `redgem scene set` check the properties the
+  engine reads (`prop.body`, `prop.mass`, `prop.joint_damping`, `prop.tint`...) and refuse a wrong
+  value with what the property takes, instead of leaving it for the game to read as a default.
+  An environment object's settings are checked as the `environment` tool checks them. The docs
+  list every property word, the ones the editor writes too.
+
+- **Agents ask how things move.** MCP's `game_query` takes four more actions on the playing game:
+  `path` (the walkable way between two points, with its length, or the nearest walkable points
+  when there is none), `navigation` (the grid's size, cells and bake time, and its settings),
+  `animation` (the scene's clips, and what a character plays now) and `physics` (the bodies by
+  type, those asleep, and the scene's joints).
+- **Agents change materials.** MCP's new `material` tool lists the scene's materials, with how many
+  objects show each one, their fields and their pictures. It sets a material's color, opacity,
+  metallic, roughness, emission and its strength, blending, sides, coat and texture slots, all
+  checked first and as one undo step in a live editor. A material's blending (`alpha_mode`,
+  `alpha_cutoff`) and sides (`double_sided`) are now saved from what the editor holds.
+
+## [0.8.0] - 2026-11-29
+
+### Migrating
+
+- The network protocol is version 4: machines of 0.7.0 or older cannot join a game of this
+  release, nor it theirs. Games need no change.
+- The AppImage is now `RedGem-x86_64.AppImage` (it was `redgem-linux-x86_64.AppImage`), as the
+  AppImage catalog asks. Update links and scripts that download it by name. The other downloads keep
+  their names. Games need no change.
+- A dedicated server started without `--max-players` now holds the game's `network.max_players`
+  (16 unless the game sets it) in each room; it held 8. Pass `--max-players 8` to keep rooms of 8.
+- `redgem shot` now exits non-zero when the graphics card runs out of memory (it warned and exited
+  0). Scripts that run it see a failure there.
+
+### Added
+
 - **A full game says why.** A guest turned away from a game with no place left now hears why,
   through `Network.on_fail`: "the game is full: no place is left of the 16 it has", in the
   language of the machine that turned it away. A host, a relay and a dedicated server all say it
   before they hang up. A dedicated server whose rooms are all full says the server is full (with
   one room, that the game is). MCP's `game_net` shows the reason, and its dedicated server opens
   one room, for the guests to play together.
-
 - **Agents test multiplayer.** MCP's new `game_net` tool plays the saved game as a host and up to
   seven guests at once, over this computer's own network, with lag on each guest's link. A
   dedicated server can host in place of a player. It says which machines are in the game, what
@@ -35,11 +77,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   player's machine what is still to replay. The host keeps half a second of steps for a machine,
   skips the oldest when more than 3 wait, refuses commands over 512 bytes, and counts what it
   dropped (`Network.input_stats`, and `inputs_dropped` per room in a dedicated server's status).
+- **Characters the host moves** (experimental). `add_component(NetworkSync, authority: :host)`:
+  the host moves a player's object from that player's input commands, and every machine follows
+  the host's poses. Each pose carries the number of the owner's last command the host applied
+  (`NetworkSync#acked_input`). `NetworkSync#moves?` says whether this machine is the one moving it.
+  `Network.spawn(..., authority: :host)` spawns such an object, with its physics on the host.
 - **A cap on the size of a game's textures, and textures compressed by the driver** (experimental).
   `game.json`'s `"textures": {"max_size": 2048}` scales down every texture of a scene, those inside
   `.glb` models included, as it loads. `"compression": "driver"` has the graphics driver compress
   them (BC1 without alpha, BC3 with it) as they go to the card. Both are off unless given.
-
 - **Save a game to GitHub from the editor, without knowing Git.** The new Changes panel sets the
   game's folder up as a repository (a `.gitignore` for build output and recovery files, Git LFS for
   models, pictures and sounds, a first version), publishes it to a new GitHub repository (private by
@@ -124,7 +170,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   up: a valley holds mist that the hills rise out of. `fog_sun_scatter` lets the fog glow looking
   toward the sun. `haze` is the thin air of long distances: far hills turn pale and blue. All are 0
   unless given, so scenes look as before.
-
 - **Lag compensation** (experimental). The host stamps the poses it passes on with its network
   clock (`Network.time`); a guest's `Network.view_time` is the time it shows the others at, and
   every message it sends carries it, so a host's `Network.on` handler gets it as a third argument.
@@ -157,6 +202,16 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- **Which prefab pieces take decals, said plainly.** The docs said prefabs take no decals. Only
+  templates (`prefab = true` objects, never drawn) take none: pieces placed from prefab files and
+  copies made by `Scene.spawn` or `Scene.spawn_prefab` take bullet holes like any object, and carry
+  them as they move. Tests now hold this. A shot marks what its raycast hits, so a piece needs a
+  collider to be marked; scattered copies take none.
+- **A level's navigation grid bakes over its loading frames.** `Game.load_scene_async` used to
+  bake a game's navigation grid in the frame the new scene took over, a long hitch on a big level.
+  It now bakes it a share at a time, within the loading frames' budget, after the bodies and
+  before the uploads; the scene starts with its grid ready. The log says how many frames the bake
+  took. `Game.load_scene` and offline fixed-step runs still bake at once.
 - A dedicated server's `--max-players` is the game's `network.max_players` (16) unless given, and
   may be up to 63 (it was 8, up to 15).
 - The README starts with a heading that names the engine, and its Quick start says what the Agent
@@ -164,6 +219,14 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- **No more dark streaks on deep water.** Ambient occlusion was worked out from the depth of the
+  bottom under the water, so the creases of a bottom you cannot see showed as soft dark bands on
+  the surface. Water now keeps its own depth: ambient occlusion, and whatever else reads the depth
+  after it, sees the surface.
+- **A graphics card that runs out of memory no longer fails silently.** It drops what it cannot hold,
+  and frames come out black, as noise, or with missing textures. The game now logs an error the
+  first time the card reports it, and `redgem shot` fails with a non-zero exit, as it also does when
+  its picture comes back see-through over much of it. Before, the shot warned and exited 0.
 - The Agent panel now finds Node.js (and `npx`) for an editor started from a desktop launcher or an
   AppImage. On Linux and macOS, a program not on the editor's PATH is also looked for on the login
   shell's PATH, and in the folders of nvm, asdf, Volta, fnm, npm and Homebrew. The agent then runs

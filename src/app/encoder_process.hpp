@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+#include "core/clock.hpp"
+
 namespace redgem {
 
 struct EncoderProcess {
@@ -39,7 +41,8 @@ ProcessEnd run_to_end(const std::vector<std::string>& arguments, const std::file
                       const std::filesystem::path& errors);
 // The first run_to_end, for at most `limit`: past it the program is killed (by its process id;
 // on Windows, with what it started), and timed_out says so. What it wrote until then is kept.
+// The limit is kept on `clock` (a test's, in tests); on Windows, on the system's own wait.
 ProcessEnd run_within(const std::vector<std::string>& arguments, const std::filesystem::path& output,
-                      std::chrono::milliseconds limit);
+                      std::chrono::milliseconds limit, Clock& clock = steady_clock());
 
 }  // namespace redgem

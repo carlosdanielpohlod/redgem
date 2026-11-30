@@ -41,7 +41,7 @@ TEST_CASE("MCP legacy initialization gates calls until the initialized notificat
   CHECK(session.receive(request("tools/list"))->contains("error"));
   CHECK_FALSE(session.receive({{"jsonrpc", "2.0"}, {"method", "notifications/initialized"}}));
   const auto listed = session.receive(request("tools/list"));
-  CHECK((*listed)["result"]["tools"].size() == 24);
+  CHECK((*listed)["result"]["tools"].size() == 25);
   CHECK_FALSE((*listed)["result"].contains("resultType"));
 }
 
@@ -143,7 +143,7 @@ TEST_CASE("MCP confines input and comparison files and requires explicit deletio
 
 TEST_CASE("MCP exposes native read-only scene and API commands") {
   const Options options{REDGEM_PLATFORMER_DIR, true, {}};
-  CHECK(contains(invoke(options, "scene_list", {{"limit", 2}}), "27 objects"));
+  CHECK(contains(invoke(options, "scene_list", {{"limit", 2}}), "28 objects"));
   CHECK_FALSE(contains(invoke(options, "scene_list", {{"limit", 0}}), "more not shown"));
   CHECK(contains(invoke(options, "scene_get", {{"object", "Player"}}), "Player"));
   CHECK(contains(invoke(options, "scene_diff", {{"against", "scene.glb"}}), "no object changes"));
