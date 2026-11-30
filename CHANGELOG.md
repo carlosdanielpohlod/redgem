@@ -17,6 +17,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **Materials keep their detail up close** (experimental). A material's custom properties
+  `detail_normal` (a normal picture of the game's images), `detail_scale`, `detail_strength` and
+  `detail_roughness` lay a tiled layer of fine detail over its normals: leather's grain or cloth's
+  weave stays sharp at arm's length, and its slopes can break up highlights.
 - **Prediction** (experimental). `PredictedCharacter` moves a player's own character at once on
   its machine, from the same input commands the host moves it by (`NetworkSync`
   `authority: :host`). When the host's pose comes, it puts the character where the host had it,

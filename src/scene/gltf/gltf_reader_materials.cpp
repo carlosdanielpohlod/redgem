@@ -88,7 +88,8 @@ constexpr double kMaxAbsorption = 10.0;  // inverse meters
 constexpr double kMaxFoamWidth = 10.0;
 constexpr double kMaxRefraction = 0.1;
 
-float water_number(const PropertyMap& properties, const char* key, float fallback, double low, double high) {
+// A number of a material's properties, held within its range (the fallback when not a number).
+float bounded_number(const PropertyMap& properties, const char* key, float fallback, double low, double high) {
   const double value = get_number(properties, key).value_or(fallback);
   return std::isfinite(value) ? static_cast<float>(std::clamp(value, low, high)) : fallback;
 }
@@ -98,15 +99,29 @@ WaterDesc water_of(const cgltf_material& material) {
   if (material.extras.data == nullptr) return water;
   const PropertyMap properties = parse_extras(material.extras.data).properties;
   water.enabled = get_bool(properties, props::kWater).value_or(false);
-  water.wave_height = water_number(properties, props::kWaveHeight, water.wave_height, 0.0, kMaxWaveHeight);
-  water.wavelength = water_number(properties, props::kWavelength, water.wavelength, kMinWavelength, kMaxWavelength);
-  water.speed = water_number(properties, props::kWaveSpeed, water.speed, 0.0, kMaxWaveSpeed);
-  water.foam_width = water_number(properties, props::kFoamWidth, water.foam_width, 0.0, kMaxFoamWidth);
-  water.refraction = water_number(properties, props::kRefraction, water.refraction, 0.0, kMaxRefraction);
-  water.absorption.x = water_number(properties, props::kAbsorptionRed, water.absorption.x, 0.0, kMaxAbsorption);
-  water.absorption.y = water_number(properties, props::kAbsorptionGreen, water.absorption.y, 0.0, kMaxAbsorption);
-  water.absorption.z = water_number(properties, props::kAbsorptionBlue, water.absorption.z, 0.0, kMaxAbsorption);
+  water.wave_height = bounded_number(properties, props::kWaveHeight, water.wave_height, 0.0, kMaxWaveHeight);
+  water.wavelength = bounded_number(properties, props::kWavelength, water.wavelength, kMinWavelength, kMaxWavelength);
+  water.speed = bounded_number(properties, props::kWaveSpeed, water.speed, 0.0, kMaxWaveSpeed);
+  water.foam_width = bounded_number(properties, props::kFoamWidth, water.foam_width, 0.0, kMaxFoamWidth);
+  water.refraction = bounded_number(properties, props::kRefraction, water.refraction, 0.0, kMaxRefraction);
+  water.absorption.x = bounded_number(properties, props::kAbsorptionRed, water.absorption.x, 0.0, kMaxAbsorption);
+  water.absorption.y = bounded_number(properties, props::kAbsorptionGreen, water.absorption.y, 0.0, kMaxAbsorption);
+  water.absorption.z = bounded_number(properties, props::kAbsorptionBlue, water.absorption.z, 0.0, kMaxAbsorption);
   return water;
+}
+
+constexpr double kMaxDetailScale = 1000.0;
+constexpr double kMaxDetailStrength = 4.0;
+
+DetailDesc detail_of(const cgltf_material& material) {
+  DetailDesc detail;
+  if (material.extras.data == nullptr) return detail;
+  const PropertyMap properties = parse_extras(material.extras.data).properties;
+  detail.picture = get_string(properties, props::kDetailNormal).value_or("");
+  detail.scale = bounded_number(properties, props::kDetailScale, detail.scale, 0.0, kMaxDetailScale);
+  detail.strength = bounded_number(properties, props::kDetailStrength, detail.strength, 0.0, kMaxDetailStrength);
+  detail.roughness = bounded_number(properties, props::kDetailRoughness, detail.roughness, 0.0, 1.0);
+  return detail;
 }
 
 }  // namespace
@@ -177,6 +192,7 @@ MaterialDesc GltfReader::load_material(const cgltf_material& material) const {
   read_detail_textures(material, out);
   read_clearcoat(material, out);
   out.water = water_of(material);
+  out.detail = detail_of(material);
   out.emissive = emissive_of(material);
   out.alpha_mode = alpha_mode_of(material.alpha_mode);
   out.alpha_cutoff = material.alpha_cutoff;

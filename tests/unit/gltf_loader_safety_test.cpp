@@ -636,3 +636,31 @@ TEST_CASE("a caller's smaller glTF budget is enforced before accessor data is re
   CHECK(loaded.error.find("loading byte budget") != std::string::npos);
   CHECK(loaded.scene.meshes.empty());
 }
+
+TEST_CASE("a material's detail layer comes from its custom properties, held within range") {
+  const Scratch scratch;
+  Gltf file = triangle();
+  constexpr float kScale = 16.0f;
+  constexpr float kStrength = 0.6f;
+  constexpr float kRoughness = 0.3f;
+  constexpr float kTooStrong = 50.0f;
+  file.doc["materials"] = json::array({{{"extras",
+                                         {{"detail_normal", "detail/leather"},
+                                          {"detail_scale", kScale},
+                                          {"detail_strength", kStrength},
+                                          {"detail_roughness", kRoughness}}}},
+                                       {{"extras", {{"detail_normal", "weave"}, {"detail_strength", kTooStrong}}}},
+                                       json::object()});
+  const LoadResult result = load_gltf_scene(written(scratch, file));
+  REQUIRE_MESSAGE(result.ok, result.error);
+  REQUIRE(result.scene.materials.size() == 3);
+  const DetailDesc& leather = result.scene.materials[0].detail;
+  CHECK(leather.picture == "detail/leather");
+  CHECK(leather.scale == doctest::Approx(kScale));
+  CHECK(leather.strength == doctest::Approx(kStrength));
+  CHECK(leather.roughness == doctest::Approx(kRoughness));
+  const DetailDesc& weave = result.scene.materials[1].detail;
+  CHECK(weave.scale == doctest::Approx(kDetailScale));
+  CHECK(weave.strength < kTooStrong);
+  CHECK(result.scene.materials[2].detail.picture.empty());
+}

@@ -121,6 +121,20 @@ Properties → Custom Properties, exported when the exporter's *Custom Propertie
 are then left out in a fine pattern that thins with their alpha, which needs no sorting at all,
 at the price of a slight grain.
 
+**Detail** (experimental). A material can lay a tiled picture of fine detail over its own normals,
+so it stays rich up close: leather's grain, cloth's weave, a metal's brushing, skin's pores. Give
+the material these custom properties:
+
+| Property | Default | What it does |
+|---|---|---|
+| `detail_normal` | none | a normal picture (OpenGL's convention, green up) of the game's `images` folder, by name |
+| `detail_scale` | `8` | how many times it repeats across the material's own texture, up to 1000 |
+| `detail_strength` | `1` | how far it bends the surface, from 0 to 4 |
+| `detail_roughness` | `0` | how much rougher its slopes are than its flats, from 0 to 1: a grain that breaks up highlights |
+
+A picture that is not there is warned of, and the material goes without it. The detail follows
+the material's texture coordinates, so a material with none shows none.
+
 **Wind.** Textured cut-out and blended materials are foliage: drawn on both sides, and swaying
 with the environment's `wind`. An object whose foliage must stay still gives itself `sway =
 false`; objects moved by a skeleton (characters, and so their hair) do not sway unless they say

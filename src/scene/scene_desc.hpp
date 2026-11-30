@@ -59,6 +59,17 @@ struct ClearcoatDesc {
   float normal_scale = 1.0f;
 };
 
+// A tiled layer of fine detail over a material's own normals (leather's grain, cloth's weave, a
+// metal's brushing): a normal picture of the game's images folder, repeated `scale` times across
+// the material's texture, so the surface stays rich close up. Experimental.
+inline constexpr float kDetailScale = 8.0f;
+struct DetailDesc {
+  std::string picture;         // the picture's name in the images folder; none when empty
+  float scale = kDetailScale;  // times the picture repeats across the material's texture
+  float strength = 1.0f;       // how far it bends the normals (0: not at all)
+  float roughness = 0.0f;      // how much rougher its slopes are than its flats (0: the same)
+};
+
 // Calm-water defaults, in world meters and inverse meters for absorption.
 inline constexpr float kWaterWaveHeight = 0.08f;
 inline constexpr float kWaterWavelength = 3.0f;
@@ -100,6 +111,7 @@ struct MaterialDesc {
   bool dithered = false;
   ClearcoatDesc clearcoat;
   WaterDesc water;
+  DetailDesc detail;
 };
 
 // A shape key (glTF morph target) of a primitive: how far each of its vertices moves, and how its

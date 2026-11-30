@@ -75,6 +75,12 @@ inline constexpr const char* kViewModel = "view_model";
 // default), or `kDithered` (see MaterialDesc::dithered).
 inline constexpr const char* kTransparency = "transparency";
 inline constexpr const char* kDithered = "dithered";
+// A tiled layer of fine detail (see DetailDesc): the picture, how often it repeats, how strongly
+// it bends the surface, and how much rougher its slopes are.
+inline constexpr const char* kDetailNormal = "detail_normal";
+inline constexpr const char* kDetailScale = "detail_scale";
+inline constexpr const char* kDetailStrength = "detail_strength";
+inline constexpr const char* kDetailRoughness = "detail_roughness";
 inline constexpr const char* kWater = "water";
 inline constexpr const char* kWaveHeight = "wave_height";
 inline constexpr const char* kWavelength = "wavelength";

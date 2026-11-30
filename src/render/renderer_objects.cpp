@@ -96,6 +96,7 @@ void Renderer::Impl::send_motion_alpha(const render_math::AlphaTest& test, bool 
 // How a material's surface answers light.
 void Renderer::Impl::send_surface(const MaterialDesc& factors) {
   send_clearcoat(factors.clearcoat);
+  send_detail(factors.detail);
   const bool has_occlusion_map = factors.occlusion_image != kNoIndex;
   send(shader, lit_uniforms.has_normal_map, on_with(factors.normal_image));
   send(shader, lit_uniforms.normal_scale, factors.normal_scale);
@@ -106,6 +107,13 @@ void Renderer::Impl::send_surface(const MaterialDesc& factors) {
   send(shader, lit_uniforms.emissive, to_raylib(factors.emissive));
   send(shader, lit_uniforms.has_emissive_map, on_with(factors.emissive_image));
   send(shader, lit_uniforms.foliage_translucency, render_math::translucency_of(factors, foliage_translucency));
+}
+
+void Renderer::Impl::send_detail(const DetailDesc& detail) {
+  const auto found = detail_pictures.find(detail.picture);
+  const bool shown = found != detail_pictures.end() && found->second.id != 0;
+  send(shader, lit_uniforms.has_detail_map, shown ? kOn : kOff);
+  send(shader, lit_uniforms.detail_layer, Vector3{detail.scale, detail.strength, detail.roughness});
 }
 
 void Renderer::Impl::send_clearcoat(const ClearcoatDesc& coat) {

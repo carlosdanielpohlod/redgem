@@ -206,6 +206,18 @@ Texture2D load_picture_file(const std::filesystem::path& folder, const std::stri
   return texture;
 }
 
+Texture2D load_tiled_picture(const std::filesystem::path& folder, const std::string& name) {
+  const auto file = picture_file(folder, name);
+  Image decoded = file ? decode_picture_file(*file) : Image{};
+  if (!IsImageValid(decoded)) {
+    log::warning("detail picture '" + printable(name) + "' is missing or unreadable: the material goes without it");
+    return Texture2D{};
+  }
+  const Texture2D texture = with_smaller_copies(LoadTextureFromImage(decoded));
+  UnloadImage(decoded);
+  return texture;
+}
+
 void set_scene_texture_limits(const TextureLimits& limits) {
   texture_cap().store(limits.max_size);
   compressed_by_driver().store(limits.driver_compression);

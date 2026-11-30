@@ -36,6 +36,10 @@ the same pull request.
 
 ## Rendering and animation
 
+- A material's detail layer (`detail_normal`) is set only by the material's custom properties: the
+  editor's material panel and MCP's `material` tool neither show nor change it. It bends the
+  normals only; its smaller copies smooth the ridges flat far away instead of making the surface
+  rougher there. The terrain's layers and water take none.
 - Ambient occlusion darkens the whole picture where it falls, reflections and highlights included, not
   only the light from the sky. See-through surfaces other than water (glass, leaves blended in)
   keep no depth, so it shades them as it shades what is behind them.

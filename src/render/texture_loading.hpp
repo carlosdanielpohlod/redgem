@@ -50,6 +50,10 @@ DecodedPicture decode_scene_picture(const ImageData& image);
 // Its import settings' max_size (core/import_settings.hpp) applies: a bigger picture is scaled down.
 Texture2D load_picture_file(const std::filesystem::path& folder, const std::string& name);
 
+// A picture of `folder` repeated across surfaces (a material's detail), with its smaller copies
+// and filtered. An empty texture (id 0), with a warning, when there is none that can be read.
+Texture2D load_tiled_picture(const std::filesystem::path& folder, const std::string& name);
+
 // The file load_picture_file reads for `name`; nullopt when there is none.
 std::optional<std::filesystem::path> picture_file(const std::filesystem::path& folder, const std::string& name);
 
