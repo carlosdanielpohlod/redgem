@@ -30,6 +30,7 @@ void RelayServer::offer_datagrams(Member& member) {
   const auto offer = new_datagram_offer(identity_ != nullptr);
   // (A channel id already given, however unlikely, and this one goes over TCP.)
   if (!offer || channels_.count(offer->channel) != 0) return;
+  forget_channel(member);  // (one offered before goes no more)
   member.datagrams.emplace(DatagramRole::Host, *offer);
   channels_[offer->channel] = &member;
   member.connection.send(datagram_offer({*offer, udp_.local_port()}));

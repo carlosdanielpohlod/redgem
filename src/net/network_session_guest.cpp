@@ -96,7 +96,7 @@ void NetworkSession::peer_arrived(int peer, std::vector<NetworkEvent>& events) {
   // What a host says is checked like anything else.
   if (!can_arrive(peer)) return;
   poses_.sent.start_over();  // the newcomer knows none of this machine's objects
-  newest_datagram_inputs_.erase(peer);
+  newest_inputs_.erase(peer);
   peers_.push_back(peer);
   events.push_back(NetworkEvent::of(NetworkEvent::Kind::PeerJoined, peer));
 }

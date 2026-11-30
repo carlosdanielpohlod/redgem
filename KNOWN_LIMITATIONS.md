@@ -896,11 +896,11 @@ promise of how it will be closed.
   connections in (a forwarded port, UPnP done by hand). TCP hole punching (simultaneous open) is
   not done: routers handle it unevenly, and both ends would have to agree on which is the TLS
   client. Everyone else plays through the relay, as now.
-- The relay's STUN answers are IPv4 only, unauthenticated (no MESSAGE-INTEGRITY or FINGERPRINT)
-  and only as fast as the relay wakes: about once a second while no TCP traffic arrives, 64
-  requests a wake at most (a game asks again every half second for five seconds). Its UDP port is
-  not limited per address; an answer is 32 bytes for a request of at least 20, and none goes to
-  a broadcast or multicast address, little to bounce traffic with. Behind something that proxies
+- The relay's STUN answers are IPv4 only and unauthenticated (no MESSAGE-INTEGRITY or
+  FINGERPRINT). Its UDP port is read 64 datagrams a poll at most, STUN and rooms together, and
+  is not limited per address: a flood of forged datagrams there crowds out the real ones, whose
+  machines then go on over TCP. An answer is 32 bytes for a request of at least 20, and none goes
+  to a broadcast or multicast address, little to bounce traffic with. Behind something that proxies
   UDP (Docker's userland proxy, rootless Docker), the relay sees the proxy's address and names
   that instead of the player's.
 - A change of level is the host's alone, one at a time, and waits for every machine
