@@ -391,9 +391,6 @@ the same pull request.
 The 1.0 blockers still open are what a competitive multiplayer first-person shooter needs, and a
 menu whose look each game sets:
 
-- Prediction with correction on the player's own machine. The host moves a player's character
-  from its input commands (`NetworkSync` `authority: :host`), but until then the owner sees its own
-  character a round trip behind.
 - An unreliable, sequenced channel for inputs and positions beside the reliable one.
 - A theme for `GameMenu`: fonts, colors, buttons, layout, the title screen's background and logo,
   transitions, sounds and music, from `game.json` or Ruby.

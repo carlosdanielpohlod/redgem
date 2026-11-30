@@ -1236,7 +1236,7 @@ TEST_CASE("the host moves a player's object from its input commands, and its pos
   CHECK(x_of(*guest, "$platform") == doctest::Approx(kCommands).epsilon(kNear));
 }
 
-TEST_CASE("a spawned object the host moves for a player has its physics on the host") {
+TEST_CASE("a spawned object the host moves for a player has its physics on the host and its owner's machine") {
   Lan lan;
   Engine* host = nullptr;
   Engine* guest = nullptr;
@@ -1252,7 +1252,7 @@ TEST_CASE("a spawned object the host moves for a player has its physics on the h
   REQUIRE(lan.until([&] { return ruby(*guest, "!" + ball + ".nil?") == "true"; }));
   const std::string sync = ball + ".get_component(NetworkSync)";
   CHECK(ruby(*host, "[" + sync + ".authority, " + sync + ".moves?, $physics].inspect") == "[:host, true, true]");
-  CHECK(ruby(*guest, "[" + sync + ".authority, " + sync + ".moves?, $physics].inspect") == "[:host, false, false]");
+  CHECK(ruby(*guest, "[" + sync + ".authority, " + sync + ".moves?, $physics].inspect") == "[:host, false, true]");
 }
 
 TEST_CASE("the host refuses an input command too long to be one, and counts it") {
