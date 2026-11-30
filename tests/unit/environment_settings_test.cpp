@@ -42,7 +42,9 @@ PropertyMap foggy_evening() {
 // Whether two property maps say the same, numbers within float rounding (angles go through radians).
 void check_same(const PropertyMap& a, const PropertyMap& b) {
   REQUIRE(a.size() == b.size());
-  for (const auto& [key, value] : a) {
+  for (const auto& entry : a) {
+    const std::string& key = entry.first;  // (a structured binding cannot be captured before C++20)
+    const PropertyValue& value = entry.second;
     const PropertyValue& other = b.at(key);
     if (const auto* number = std::get_if<double>(&value)) {
       CHECK_MESSAGE(std::get<double>(other) == doctest::Approx(*number), key);
@@ -98,6 +100,9 @@ TEST_CASE("a setting takes values of its kind within its range, the height fog's
   CHECK(takes(env::kAntialias, std::string("temporal")));
   CHECK_FALSE(takes(env::kAntialias, std::string("fxaa")));
   CHECK(takes(env::kAntialias, std::string()));
+  CHECK(takes(env::kToneMapping, std::string("filmic")));
+  CHECK(takes(env::kToneMapping, std::string("agx")));
+  CHECK_FALSE(takes(env::kToneMapping, std::string("AgX")));
   CHECK(takes(env::kFogColor, std::string("#aabbcc")));
   CHECK_FALSE(takes(env::kFogColor, std::string("grey")));
   CHECK(takes(env::kAutoExposure, true));
@@ -105,6 +110,10 @@ TEST_CASE("a setting takes values of its kind within its range, the height fog's
   CHECK_FALSE(takes(env::kExposureMinEv, -20.0));
   const EnvironmentSetting* density = environment_setting(env::kFogDensity);
   CHECK(environment_value_problem(*density, -1.0) == "fog_density takes a number 0 or more");
+  const EnvironmentSetting* curve = environment_setting(env::kToneMapping);
+  CHECK(environment_value_problem(*curve, std::string("aces")) == "tone_mapping takes \"filmic\", \"agx\" or \"\"");
+  const EnvironmentSetting* smoothing = environment_setting(env::kAntialias);
+  CHECK(environment_value_problem(*smoothing, std::string("fxaa")) == "antialias takes \"temporal\" or \"\"");
 }
 
 TEST_CASE("a new scene's sky is the air's, clear, and a scene can turn the air off") {

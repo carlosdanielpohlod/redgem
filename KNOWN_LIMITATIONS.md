@@ -213,7 +213,9 @@ the same pull request.
 - A dedicated server runs each room on a thread of its own, up to `--threads` (the machine's
   cores by default). With more rooms open than threads, rooms share them, and a level loading in
   one holds up the others on its thread for that moment.
-- Messages travel over TCP: a packet lost on the way holds up the ones after it. What others
+- Messages travel over TCP: a packet lost on the way holds up the ones after it. In a game hosted
+  directly, poses and input commands go over UDP instead while it gets through; in a room on a
+  relay or a dedicated server they still go over TCP. What others
   move is shown a moment behind them (interpolated). The host can judge a hit where its shooter
   saw the target (`Physics.rewind`, experimental), for what a `NetworkSync` keeps in step only,
   and no further back than `network.max_rewind_ms`. In a room on a relay the host does not stamp
@@ -389,15 +391,14 @@ the same pull request.
 
 ## Before 1.0
 
-The 1.0 blockers still open are what a competitive multiplayer first-person shooter needs, and a
-menu whose look each game sets:
+The 1.0 blockers still open are what a competitive multiplayer first-person shooter needs:
 
-- Prediction with correction on the player's own machine. The host moves a player's character
-  from its input commands (`NetworkSync` `authority: :host`), but until then the owner sees its own
-  character a round trip behind.
 - An unreliable, sequenced channel for inputs and positions beside the reliable one.
-- A theme for `GameMenu`: fonts, colors, buttons, layout, the title screen's background and logo,
-  transitions, sounds and music, from `game.json` or Ruby.
+
+The menu theme (fonts, colors, buttons, layout, the title screen's background and logo,
+transitions, sounds and music, from `game.json` or Ruby) is in, but marked experimental: its keys
+may still change, and the editor has no panel for it yet (game.json, a script, or the assistant's
+`set_settings` set it).
 
 ### Gameplay API
 

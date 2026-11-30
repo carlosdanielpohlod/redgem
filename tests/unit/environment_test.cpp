@@ -142,6 +142,14 @@ TEST_CASE("edges are smoothed with the frames before only when the environment a
   CHECK_FALSE(environment_from_props(props).temporal_antialias);
 }
 
+TEST_CASE("the light is shown through the standard curve unless the environment names another") {
+  CHECK(environment_from_props({}).tone_curve == ToneCurve::Standard);
+  CHECK(environment_from_props({{"tone_mapping", std::string("filmic")}}).tone_curve == ToneCurve::Filmic);
+  CHECK(environment_from_props({{"tone_mapping", std::string("agx")}}).tone_curve == ToneCurve::Agx);
+  CHECK(environment_from_props({{"tone_mapping", std::string("aces")}}).tone_curve == ToneCurve::Standard);
+  CHECK(environment_from_props({{"tone_mapping", 1.0}}).tone_curve == ToneCurve::Standard);
+}
+
 TEST_CASE("glowing particles have no limit unless the environment sets one") {
   constexpr double kLimit = 3.0;
   CHECK(default_environment().glow_limit == doctest::Approx(0.0f));

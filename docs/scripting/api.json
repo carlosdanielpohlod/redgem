@@ -2522,6 +2522,33 @@
           "about": "its velocity"
         },
         {
+          "name": "state",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "Hash[Symbol, untyped]"},
+          "about": "what it is doing, to put back later: {position:, velocity:, grounded:}"
+        },
+        {
+          "name": "state=",
+          "stability": "experimental",
+          "params": [
+            {"name": "state", "type": "Hash[Symbol, untyped]"}
+          ],
+          "returns": {"type": "Hash[Symbol, untyped]"},
+          "about": "puts it back as a state says (its position: and velocity:); what it stands on is found again from there, and its object is there at once"
+        },
+        {
+          "name": "simulate",
+          "stability": "experimental",
+          "params": [
+            {"name": "seconds", "type": "Numeric"},
+            {"name": "move", "type": "Vector3", "keyword": true, "optional": true, "default": "Vector3.new(0, 0, 0)"},
+            {"name": "jump", "type": "Numeric | nil", "keyword": true, "optional": true, "default": "nil"}
+          ],
+          "returns": {"type": "bool"},
+          "about": "steps it alone by seconds (more than 0), moving at move (horizontal) and jumping at jump speed when given, with gravity and sliding as a physics step, everything else where it is, nothing it meets pushed and no contact told: to go over a move again (prediction). What it was told for the next physics step stays for it. Once a fixed step, Time.fixed_delta"
+        },
+        {
           "name": "layer",
           "stability": "experimental",
           "params": [],
@@ -6862,6 +6889,22 @@
           "about": "the machine whose poses of it are believed: the host for one it drives, else its owner"
         },
         {
+          "name": "predicted",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "bool | nil"},
+          "about": "whether its owner's machine predicts it instead of following the host's poses (set by PredictedCharacter)"
+        },
+        {
+          "name": "predicted=",
+          "stability": "experimental",
+          "params": [
+            {"name": "value", "type": "bool"}
+          ],
+          "returns": {"type": "bool"},
+          "about": "says so"
+        },
+        {
           "name": "acked_input",
           "stability": "experimental",
           "params": [],
@@ -6878,6 +6921,59 @@
         "watch_afresh"
       ],
       "guide": "multiplayer.md#objects-in-the-same-place-everywhere"
+    },
+    {
+      "name": "PredictedCharacter",
+      "stability": "experimental",
+      "kind": "class",
+      "superclass": "Behaviour",
+      "about": "A behaviour: a player's character the host moves, moved at once on the player's own machine and put right when the host's pose comes.",
+      "methods": [
+        {
+          "name": "read_input",
+          "stability": "experimental",
+          "params": [
+            {"name": "block", "type": "^() -> untyped", "block": true}
+          ],
+          "returns": {"type": "Proc"},
+          "about": "the block that reads what the player asks for in a fixed step (any message value); runs on the player's machine"
+        },
+        {
+          "name": "move",
+          "stability": "experimental",
+          "params": [
+            {"name": "block", "type": "^(untyped, Float) -> Hash[Symbol, untyped]", "block": true}
+          ],
+          "returns": {"type": "Proc"},
+          "about": "the block that says how a command moves the character in a fixed step (|command, dt|): {move: Vector3, jump: speed or nil}; the same on the host and the player's machine"
+        },
+        {
+          "name": "corrections",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "Integer"},
+          "about": "how many of the host's poses put the character elsewhere than predicted (by more than a centimeter)"
+        },
+        {
+          "name": "snaps",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "Integer"},
+          "about": "how many of those it jumped over (more than 0.5 m) instead of smoothing out"
+        },
+        {
+          "name": "sync",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "NetworkSync | nil"},
+          "about": "the object's NetworkSync"
+        }
+      ],
+      "internal": [
+        "fixed_update",
+        "start"
+      ],
+      "guide": "multiplayer.md#prediction"
     },
     {
       "name": "Interactable",

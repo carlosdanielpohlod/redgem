@@ -5,7 +5,8 @@
 namespace redgem::shaders {
 
 // HDR scene + bloom -> exposure (the environment's, times the adapted one when auto exposure is on:
-// see exposure.hpp, whose adaptedScale with_adapted_scale puts in), filmic tone mapping (ACES fit), vignette, gamma.
+// see exposure.hpp, whose adaptedScale with_adapted_scale puts in), the grade (saturation, and
+// contrast around middle grey, in linear light), a filmic tone curve (Environment::tone_curve), vignette, gamma.
 // Alpha carries the luma, which the anti-aliasing pass reads.
 // Under water (underwater > 0) the picture wobbles a little and fades with distance into the
 // water's own color, what its absorption leaves of the light (render/underwater.hpp).
@@ -19,6 +20,7 @@ uniform sampler2D occlusionTexture;  // ambient occlusion: 1 = open
 uniform float occlusionAmount;
 uniform float exposure;
 uniform float vignette;
+uniform int toneCurve;       // 0 standard, 1 filmic, 2 AgX (Environment::tone_curve)
 uniform float contrast;      // 1 = unchanged
 uniform float saturation;    // 1 = unchanged
 uniform float grain;         // film grain strength
@@ -42,14 +44,47 @@ const float BACKDROP_REACH = 0.025;   // the outer circle's radius, as a share o
 const float RING_TWIST = 0.5;         // spokes each circle is turned past the last
 const float TURN = 6.2831853;
 const float ABERRATION_REACH = 0.0035;
-const float MID_GREY = 0.5;
 const float GRAIN_SCALE = 0.08;
 const vec2 NOISE_DRIFT = vec2(173.0, 311.0);  // pixels the noise pattern jumps each frame, so it never sits still
-const float ACES_A = 2.51;
-const float ACES_B = 0.03;
-const float ACES_C = 2.43;
-const float ACES_D = 0.59;
-const float ACES_E = 0.14;
+const int FILMIC_CURVE = 1;
+const int AGX_CURVE = 2;
+// The standard curve is an ACES fit (the FILMIC_ constants) bent channel by channel. The filmic
+// curve is the same, taken by each pixel's brightest channel and the others scaled
+// with it: a color keeps its hue as it brightens, where a curve per channel slides bright greens
+// toward yellow (green flattens first and red catches up). Toward white it pales instead, as film
+// does: from HIGHLIGHT_START of the screen's luminance, by up to HIGHLIGHT_PALING.
+const float FILMIC_A = 2.51;
+const float FILMIC_B = 0.03;
+const float FILMIC_C = 2.43;
+const float FILMIC_D = 0.59;
+const float FILMIC_E = 0.14;
+const float FILMIC_TINY = 1e-6;  // a black pixel's brightest channel, so as not to divide by zero
+const float BRIGHTEST_GRADED = 65504.0;  // half float's largest: the most light the grade gives the curve
+const float HIGHLIGHT_START = 0.5;
+const float HIGHLIGHT_PALING = 0.8;
+// AgX (Troy Sobotka's; this polynomial fit after Benjamin Wrensch): the light into a wider gamut
+// that bends toward white as it brightens. Flatter and paler than the filmic curve. Middle grey
+// (0.18) times AGX_MID_GREY_SCALE comes out as it does through the filmic curve (0.267 linear).
+const float AGX_MID_GREY_SCALE = 1.3331;
+const mat3 AGX_INSET = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051,
+                            0.0784335999999992, 0.878468636469772, 0.0784336,
+                            0.0792237451477643, 0.0791661274605434, 0.879142973793104);
+const mat3 AGX_OUTSET = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438,
+                             -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
+                             -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
+const float AGX_MIN_EV = -12.47393;  // stops around middle grey the curve spans
+const float AGX_MAX_EV = 4.026069;
+const float AGX_TINY = 1e-10;        // no log of zero
+const float AGX_C6 = 15.5;           // the curve's polynomial, highest power first
+const float AGX_C5 = -40.14;
+const float AGX_C4 = 31.96;
+const float AGX_C3 = -6.868;
+const float AGX_C2 = 0.4298;
+const float AGX_C1 = 0.1191;
+const float AGX_C0 = -0.00232;
+const float AGX_DISPLAY_GAMMA = 2.2;  // its curve gives the display's values: back to linear light
+const float LINEAR_MID_GREY = 0.18;
+const vec3 LINEAR_LUMA = vec3(0.2126, 0.7152, 0.0722);  // Rec. 709, of linear light
 const float VIGNETTE_START = 0.35;  // distance from the center where the darkening begins
 const float VIGNETTE_END = 1.0;
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
@@ -64,6 +99,42 @@ const float WOBBLE_SPEED = 1.7;       // radians per second
 const float FOG_SCALE = 2.0;          // particles in the water scatter as much again as it absorbs
 const float FOG_COLOR_DEPTH = 4.0;    // meters of water the light reaching the camera came through
 const float FOG_BRIGHTNESS = 0.35;    // linear light of the water's own color
+vec3 agxCurve(vec3 x) {
+  vec3 x2 = x * x;
+  vec3 x4 = x2 * x2;
+  return AGX_C6 * x4 * x2 + AGX_C5 * x4 * x + AGX_C4 * x4 + AGX_C3 * x2 * x + AGX_C2 * x2 + AGX_C1 * x + AGX_C0;
+}
+
+vec3 agx(vec3 color) {
+  vec3 stops = clamp(log2(max(AGX_INSET * color * AGX_MID_GREY_SCALE, AGX_TINY)), AGX_MIN_EV, AGX_MAX_EV);
+  vec3 shown = AGX_OUTSET * agxCurve((stops - AGX_MIN_EV) / (AGX_MAX_EV - AGX_MIN_EV));
+  return pow(max(shown, 0.0), vec3(AGX_DISPLAY_GAMMA));
+}
+
+float filmicCurve(float x) {
+  return clamp((x * (FILMIC_A * x + FILMIC_B)) / (x * (FILMIC_C * x + FILMIC_D) + FILMIC_E), 0.0, 1.0);
+}
+
+vec3 standard(vec3 color) {
+  return vec3(filmicCurve(color.r), filmicCurve(color.g), filmicCurve(color.b));
+}
+
+vec3 filmic(vec3 color) {
+  float brightest = max(max(color.r, color.g), max(color.b, FILMIC_TINY));
+  vec3 shown = color * (filmicCurve(brightest) / brightest);
+  float luma = dot(shown, LINEAR_LUMA);
+  return mix(shown, vec3(luma), smoothstep(HIGHLIGHT_START, 1.0, luma) * HIGHLIGHT_PALING);
+}
+
+// Saturation, then contrast as a power around middle grey (in stops, as film's is), in linear light.
+// The power's base and exponent stay above 0 (pow(0, 0) is undefined), its result below half
+// float's largest, so a bright sun under strong contrast stays white instead of overflowing.
+vec3 graded(vec3 color) {
+  color = max(mix(vec3(dot(color, LINEAR_LUMA)), color, saturation), FILMIC_TINY);
+  vec3 spread = pow(color / LINEAR_MID_GREY, vec3(max(contrast, FILMIC_TINY)));
+  return min(LINEAR_MID_GREY * spread, vec3(BRIGHTEST_GRADED));
+}
+
 float noise(vec2 at) { return fract(sin(dot(at, NOISE_DIRECTION)) * NOISE_SCALE); }
 
 vec2 underwaterWobble(vec2 at) {
@@ -125,14 +196,12 @@ void main() {
   scene *= mix(1.0, texture(occlusionTexture, at).r, occlusionAmount);
   // Under water, the glow of bright things (the sun through the surface) fades into the water too.
   scene = underwaterFog(scene + texture(bloomTexture, at).rgb * bloomStrength, at);
-  vec3 color = scene * exposure * adaptedScale();
-  color = clamp((color * (ACES_A * color + ACES_B)) / (color * (ACES_C * color + ACES_D) + ACES_E), 0.0, 1.0);
+  vec3 color = graded(scene * exposure * adaptedScale());
+  color = clamp(toneCurve == AGX_CURVE ? agx(color) : (toneCurve == FILMIC_CURVE ? filmic(color) : standard(color)),
+                0.0, 1.0);
   float fromCenter = length(fragTexCoord - MIDDLE) * EDGE_DISTANCE;
   color *= 1.0 - vignette * smoothstep(VIGNETTE_START, VIGNETTE_END + VIGNETTE_START, fromCenter);
   color = pow(color, vec3(1.0 / GAMMA));
-  // The grade: on the picture as the eye sees it.
-  color = mix(vec3(dot(color, LUMA)), color, saturation);
-  color = (color - MID_GREY) * contrast + MID_GREY;
   color += (noise(gl_FragCoord.xy + fract(time) * NOISE_DRIFT) - NOISE_MIDDLE) * grain * GRAIN_SCALE;
   color = clamp(color, 0.0, 1.0);
   finalColor = vec4(color, dot(color, LUMA));

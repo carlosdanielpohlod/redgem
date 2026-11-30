@@ -37,6 +37,7 @@ void NetworkSession::hear_of_the_game(const nlohmann::json& message, std::vector
   if (kind == kArrived) peer_arrived(message.value(kFrom, 0), events);
   if (kind == kGone) peer_gone(message.value(kFrom, 0), events);
   if (kind == kAsking) hear_asking(message, events);
+  if (kind == kDatagramOffer) accept_offer(message);
   hear_of_reconnects(kind, message);
   if (is_game_message(message)) hear_from_game(message, events);
 }
@@ -121,6 +122,9 @@ std::string NetworkSession::why_host_gone() const {
 bool NetworkSession::send_through_host(const nlohmann::json& message, int to) {
   // Everything goes to the host (or the relay), which passes it on.
   if (!can_reach(to)) return false;
+  if (message[kKind] == kGameMessage && message.value(kName, std::string()) == kInputMessageName &&
+      queue_input(message))
+    return true;
   links_.front().connection.send(message);
   return true;
 }

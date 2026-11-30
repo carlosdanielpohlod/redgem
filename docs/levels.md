@@ -43,7 +43,8 @@ Environment in the editor, or a Blender empty) sets the mood through its propert
 | `wind` | how much foliage sways |
 | `shadows` | darkness of the sun's shadows (0 = none, 1 = full) |
 | `ambient_occlusion` | darkening of creases and contact areas (0 = none, 1 = full) |
-| `contrast`, `saturation` | the finished picture's grade: 1 leaves it as it is |
+| `contrast`, `saturation` | the grade, in the scene's light before the tone curve: 1 leaves it as it is. Contrast steepens the light around middle grey, as film does; saturation lowers or raises color at the same brightness |
+| `tone_mapping` | experimental: the curve the light is shown through. The standard one (the default, an ACES fit) bends each color channel on its own, so bright greens slide toward yellow-lime and bright reds toward pink. `"filmic"` is the same fit keeping each color's hue as it brightens, pale toward white as film is: suits sunlit foliage. `"agx"` is flatter and paler. All three show middle grey alike |
 | `grain`, `aberration` | film grain, and color fringes toward the corners as through a lens (0 turns each off) |
 | `sky_image`, `sky_rotation`, `sky_intensity` | a picture of the sky in the game's `images/` folder, drawn behind everything and lighting the scene (see "A sky picture"), the degrees it is turned around the vertical, and its brightness (1 = as the picture is) |
 | `msaa` | samples per pixel of the scene's picture (2, 4 or 8; 0, the default, is one): smoother edges, and grass and leaves whose cut-out edges are smoothed too |

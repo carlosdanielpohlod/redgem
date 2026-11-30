@@ -123,6 +123,7 @@ inline constexpr const char* kFarPlane = "farPlane";
 inline constexpr const char* kOcclusionTexture = "occlusionTexture";
 inline constexpr const char* kOcclusionAmount = "occlusionAmount";
 inline constexpr const char* kContrast = "contrast";
+inline constexpr const char* kToneCurve = "toneCurve";
 inline constexpr const char* kSaturation = "saturation";
 inline constexpr const char* kGrain = "grain";
 inline constexpr const char* kAberration = "aberration";

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 #include "net/pose_codec.hpp"
 #include "net/wire.hpp"
@@ -119,6 +120,29 @@ bool is_acked_input(const nlohmann::json& message) {
   return !message.contains(wire::kAckedInput) || wire::acked_input_in(message).has_value();
 }
 
+// A pose's number, when there is one: a whole number from 1.
+bool is_pose_number(const nlohmann::json& message) {
+  return !message.contains(wire::kPoseNumber) || wire::pose_number_in(message).has_value();
+}
+
+bool is_key(const nlohmann::json& message, const char* name) {
+  if (!message.contains(name)) return true;
+  const nlohmann::json& key = message[name];
+  return key.is_binary() && key.get_binary().size() == kDatagramKeyBytes;
+}
+
+constexpr int kLargestPort = 65535;
+
+// What an offer of a channel holds: a channel id, a port, and its keys both ways or none.
+bool offers_well(const nlohmann::json& message) {
+  if (message[wire::kKind] != wire::kDatagramOffer) return true;
+  const nlohmann::json& channel = message.value(wire::kChannel, nlohmann::json());
+  const bool numbered = channel.is_number_unsigned() && channel <= std::numeric_limits<std::uint32_t>::max();
+  const bool keys = is_key(message, wire::kToHostKey) && is_key(message, wire::kToGuestKey) &&
+                    message.contains(wire::kToHostKey) == message.contains(wire::kToGuestKey);
+  return numbered && is_number_between(message.value(wire::kDatagramPort, nlohmann::json()), 1, kLargestPort) && keys;
+}
+
 bool is_pose(const nlohmann::json& data) { return data.is_binary() && data.get_binary().size() <= kMaxPoseBytes; }
 
 // What a message carries: a pose's bytes, or a game's data.
@@ -138,7 +162,8 @@ bool well_formed(const nlohmann::json& message) {
   return has_kind(message) && is_id(message, kFrom) && is_id(message, kTo) && is_short_text(message, kName) &&
          is_list_of_peers(message, kPeers) && is_short_text(message, kRoom) && is_flag(message, kServer) &&
          is_flag(message, kGuards) && is_text_up_to(message, kReason, kMaxReasonBytes) && is_version(message) &&
-         is_room_size(message) && resumes_well(message) && is_acked_input(message) && carries_what_it_may(message);
+         is_room_size(message) && resumes_well(message) && is_acked_input(message) && is_pose_number(message) &&
+         offers_well(message) && carries_what_it_may(message);
 }
 
 bool acceptable_auth(const nlohmann::json& auth) {

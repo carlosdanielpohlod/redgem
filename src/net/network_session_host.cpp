@@ -73,6 +73,7 @@ void NetworkSession::note_dropped_inputs(const InputDrops& dropped) {
 }
 
 void NetworkSession::take_from_game(Link& link, const nlohmann::json& given, std::vector<NetworkEvent>& events) {
+  if (given[kKind] == kPose && stale_pose(link.peer, given)) return;  // (a newer one of it came first)
   if (oversized_input(given)) {
     ++input_drops_.oversized;  // (nobody hears of it: a cheat flooding the host with long commands)
     return;
@@ -106,6 +107,7 @@ void NetworkSession::let_in(Link& link, int peer, std::vector<NetworkEvent>& eve
   if (!link.let_in()) return refuse(link, game_full_reason(room_size_));
   issue_token(link);
   link.connection.send(welcome_for(link));
+  offer_datagrams(link);
   queue_for_everyone_but(link.peer, word_about(kArrived, link.peer));
   poses_.sent.start_over();  // the newcomer knows none of this machine's objects
   peers_.push_back(link.peer);
@@ -134,7 +136,7 @@ nlohmann::json NetworkSession::welcome_for(const Link& link) const {
 bool NetworkSession::pass_on(int from, int to, const nlohmann::json& message) {
   if (to == kEveryone) queue_for_everyone_but(from, message);
   if (reaches_host(to)) return true;
-  if (Link* other = link_to(to)) other->connection.send(message);
+  if (Link* other = link_to(to)) send_on(*other, message);
   return false;
 }
 
@@ -192,14 +194,15 @@ bool NetworkSession::send_as_host(const nlohmann::json& message, int to) {
   }
   Link* link = link_to(to);
   if (link == nullptr) return false;
-  link->connection.send(message);
+  send_on(*link, message);
   return true;
 }
 
 void NetworkSession::queue_for_everyone_but(int peer, const nlohmann::json& message) {
   const std::vector<std::uint8_t> bytes = packed(message);  // once, however many it goes to
+  const bool unreliable = goes_unreliably(message);
   for (Link& link : links_) {
-    if (link.is_another_than(peer)) link.connection.send_packed(bytes);
+    if (link.is_another_than(peer)) send_packed_on(link, bytes, unreliable);
   }
 }
 

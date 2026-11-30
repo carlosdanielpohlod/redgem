@@ -82,6 +82,7 @@ set(REDGEM_PRELUDE_SOURCES
   ${CMAKE_SOURCE_DIR}/ruby/engine/game_menu_journal_screen.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/network_quests.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/network_inputs.rb
+  ${CMAKE_SOURCE_DIR}/ruby/engine/predicted_character.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/dialogue_box.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/perception.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/brain.rb
@@ -307,6 +308,13 @@ redgem_add_library(redgem_net
   net/stun/stun_probe.cpp
   net/stun/stun_responder.cpp
   net/stun/route_choice.cpp
+  net/datagram/replay_window.cpp
+  net/datagram/datagram_packet.cpp
+  net/datagram/datagram_offer.cpp
+  net/datagram/datagram_frames.cpp
+  net/datagram/datagram_channel.cpp
+  net/datagram/impaired_link.cpp
+  net/network_session_datagrams.cpp
   net/http/http_url.cpp
   net/http/http_message.cpp
   net/http/http_chunks.cpp
