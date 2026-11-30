@@ -21,6 +21,7 @@ bool RelayServer::start(std::uint16_t port, std::string& error, std::shared_ptr<
   listener_ = Socket::listen_on(port, error);
   if (!listener_.valid()) return false;
   port_ = listener_.local_port();
+  open_datagrams();  // (the relay works without: everything goes over TCP)
   return true;
 }
 
@@ -31,8 +32,11 @@ void RelayServer::poll(float seconds) {
   accept_newcomers();
   // By index: nothing below adds members, but entering a room touches other members.
   for (std::size_t i = 0; i < members_.size(); ++i) serve(*members_[i], seconds);
+  receive_datagrams();
+  tend_datagrams(seconds);
   // What a poll passed on goes out together, a write a machine, before what is still held is
   // weighed; the news of who left goes out in the same poll.
+  flush_datagrams();
   flush_members();
   shed_load();
   drop_closed_members();
@@ -55,6 +59,7 @@ std::vector<Watched> RelayServer::watched() const {
   // (A newcomer that cannot be taken would end every wait at once: it is not watched for a while.)
   std::vector<Watched> watched;
   if (!resting()) watched.push_back({&listener_, false});
+  if (udp_.valid()) watched.push_back({nullptr, false, &udp_});
   for (const auto& member : members_) watched.push_back(member->connection.watched());
   return watched;
 }
@@ -122,14 +127,17 @@ void RelayServer::act_on(Member& member, const nlohmann::json& message) {
   }
 }
 
-void RelayServer::pass_on(Member& sender, const nlohmann::json& message) {
+void RelayServer::pass_on(Member& sender, const nlohmann::json& message, bool unreliable) {
   // Who it is from is what the relay knows, not what the message claims.
   const nlohmann::json passed = passed_on(message, sender.peer);
   const int to = passed.value(kTo, kEveryone);
   const std::vector<std::uint8_t> bytes = packed(passed);  // once, however many it goes to
   for (Member* other : members_of(sender.room)) {
     if (other->peer == sender.peer) continue;
-    if (is_for(to, other->peer)) other->connection.send_packed(bytes);
+    if (!is_for(to, other->peer)) continue;
+    // (What came over TCP goes on over TCP: a pose there may say only what changed.)
+    const bool went = unreliable && other->datagrams && other->datagrams->add(bytes);
+    if (!went) other->connection.send_packed(bytes);
   }
 }
 
@@ -141,7 +149,9 @@ void RelayServer::drop_closed_members() {
     changed = tell_rooms_who_left();
   }
   for (const auto& member : members_) {
-    if (member->connection.closed()) take_out_of_room(*member);
+    if (!member->connection.closed()) continue;
+    take_out_of_room(*member);
+    forget_channel(*member);
   }
   members_.erase(std::remove_if(members_.begin(), members_.end(),
                                 [](const std::unique_ptr<Member>& member) { return member->connection.closed(); }),

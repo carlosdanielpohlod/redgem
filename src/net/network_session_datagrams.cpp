@@ -12,13 +12,6 @@ using namespace wire;
 
 namespace {
 
-// Whether a game message is an input command or the host's ack of one.
-bool is_input_talk(const nlohmann::json& message) {
-  if (message[kKind] != kGameMessage) return false;
-  const std::string name = message.value(kName, std::string());
-  return name == kInputMessageName || name == kInputAckMessageName;
-}
-
 // The sequence number an input command carries first in its data ([sequence, command]); 0 when none.
 std::int64_t input_sequence(const nlohmann::json& message) {
   const nlohmann::json data = message.value(kData, nlohmann::json());
@@ -40,7 +33,7 @@ void NetworkSession::open_datagrams(std::uint16_t port) {
 void NetworkSession::offer_datagrams(Link& link) {
   link.datagrams.reset();
   link.on_datagrams = false;
-  link.newest_datagram_input = 0;  // (a machine numbers its commands from 1 again as it comes back)
+  newest_datagram_inputs_.erase(link.peer);  // (a machine numbers its commands from 1 again as it comes back)
   if (!uses_datagrams_ || !udp_.valid()) return;
   const auto offer = new_datagram_offer(identity_ != nullptr);
   if (!offer) return;
@@ -98,10 +91,6 @@ void NetworkSession::hear_datagram(Link& link, const std::string& bytes, std::ve
   unreliable_turn_ = true;
   handle(link, *message, events);
   unreliable_turn_ = false;
-}
-
-bool NetworkSession::may_come_unreliably(const nlohmann::json& message) {
-  return message[kKind] == kPose ? message.contains(kData) : is_input_talk(message);
 }
 
 void NetworkSession::tend_datagrams(float seconds) {
@@ -233,11 +222,14 @@ void NetworkSession::fall_back_inputs(Link& host) {
   unacked_inputs_.clear();
 }
 
-bool NetworkSession::repeated_input(Link& link, const nlohmann::json& message) {
-  if (!relaying() || message.value(kName, std::string()) != kInputMessageName) return false;
+bool NetworkSession::repeated_input(const Link& link, const nlohmann::json& message) {
+  if (id_ != kHostId || message.value(kName, std::string()) != kInputMessageName) return false;
+  // (Through a relay, the relay says whose it is; directly, the link does.)
+  const int from = through_relay_ ? message.value(kFrom, kNoPeerId) : link.peer;
   const std::int64_t sequence = input_sequence(message);
-  if (sequence <= link.newest_datagram_input) return true;
-  link.newest_datagram_input = sequence;
+  std::int64_t& newest = newest_datagram_inputs_[from];
+  if (sequence <= newest) return true;
+  newest = sequence;
   return false;
 }
 
