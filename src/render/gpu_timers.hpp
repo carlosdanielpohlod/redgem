@@ -31,6 +31,17 @@ struct GpuTimings {
   std::array<double, kGpuPassCount> pass_ms{};
 };
 
+// The mean of the timings of several frames, pass by pass: a single frame's are noisy.
+struct GpuTimeAverage {
+  std::array<double, kGpuPassCount> sum_ms{};
+  std::size_t frames = 0;
+
+  // Counts a frame's timings when the card measured them.
+  void add(const GpuTimings& frame);
+  // The mean so far: measured is false until a frame was counted.
+  GpuTimings mean() const;
+};
+
 // The set of queries frame `frame` writes, and the one frame `frame - age` wrote (age below
 // kGpuTimerFrames): what it reads back, oldest first.
 std::size_t gpu_write_set(std::uint64_t frame);

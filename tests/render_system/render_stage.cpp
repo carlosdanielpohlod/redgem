@@ -9,6 +9,7 @@ constexpr ::Color kNativeBackground{0, 0, 0, 255};
 constexpr ::Color kHudBackground{255, 255, 255, 255};
 constexpr int kSide = 256;  // pixels across the picture, and down
 constexpr const char* kTitle = "RedGem render test";
+constexpr double kStillClock = 0.0;  // seconds: the clock pictures are drawn at, unless a test sets its own
 
 std::filesystem::path picture_file(const std::string& name) {
   return std::filesystem::path(REDGEM_SCREENSHOT_DIR) / "render" / (name + ".png");
@@ -50,6 +51,7 @@ Picture::Found Picture::find(const std::function<bool(::Color)>& wanted) const {
 
 RenderStage::RenderStage() : window_(WindowSettings{kSide, kSide, kTitle}) {
   renderer_ = std::make_unique<Renderer>(window_);
+  renderer_->set_clock(kStillClock);  // what moves with time (the clouds) holds still between pictures
   target_ = LoadRenderTexture(kSide, kSide);
 }
 

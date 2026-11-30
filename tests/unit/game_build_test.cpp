@@ -238,13 +238,15 @@ TEST_CASE("a build packs the game's files obfuscated, unless game.json says pack
   const std::filesystem::path out = scratch.dir / "out";
   std::string error;
   REQUIRE_MESSAGE(build_game(scratch.game, out, player, BuildTarget::Linux, error), error);
-  std::ifstream packed(out / kArchiveFileName, std::ios::binary);
-  const std::string bytes((std::istreambuf_iterator<char>(packed)), std::istreambuf_iterator<char>());
-  CHECK(bytes.find("secret_rock") == std::string::npos);
-  CHECK(bytes.find("a licensed rock") == std::string::npos);
-  const auto archive = GameArchive::open(out / kArchiveFileName, error);
-  REQUIRE_MESSAGE(archive.has_value(), error);
-  CHECK(archive->find("secret_rock.txt") != nullptr);
+  {  // (Closed before the next build: Windows cannot empty a folder with a file open in it.)
+    std::ifstream packed(out / kArchiveFileName, std::ios::binary);
+    const std::string bytes((std::istreambuf_iterator<char>(packed)), std::istreambuf_iterator<char>());
+    CHECK(bytes.find("secret_rock") == std::string::npos);
+    CHECK(bytes.find("a licensed rock") == std::string::npos);
+    const auto archive = GameArchive::open(out / kArchiveFileName, error);
+    REQUIRE_MESSAGE(archive.has_value(), error);
+    CHECK(archive->find("secret_rock.txt") != nullptr);
+  }
   std::ofstream(scratch.game / "game.json") << R"({"pack_files": false})";
   REQUIRE_MESSAGE(build_game(scratch.game, out, player, BuildTarget::Linux, error), error);
   CHECK_FALSE(std::filesystem::exists(out / kArchiveFileName));
