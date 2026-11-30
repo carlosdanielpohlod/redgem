@@ -20,6 +20,7 @@
 #include "core/game_archive.hpp"
 #include "core/image_header.hpp"
 #include "core/platform.hpp"
+#include "project/game_build.hpp"
 #include "project/game_shipping.hpp"
 #include "test_support.hpp"
 
@@ -186,6 +187,17 @@ TEST_CASE("the engines built for Android are found by kind of processor") {
   REQUIRE(runtimes.size() == 2);
   CHECK(runtimes.at("arm64-v8a") == scratch.dir / "arm64-v8a/libredgem.so");
 }
+
+#ifndef _WIN32  // (Android games are built on Linux: elsewhere the build stops before it looks.)
+TEST_CASE("an Android build given its own players' folder looks for them there") {
+  const Scratch scratch;
+  const std::filesystem::path elsewhere = scratch.dir / "test-runtimes";
+  std::string error;
+  CHECK_FALSE(build_game_for(fixture("games/sandbox"), scratch.dir / "out", BuildTarget::Android, error,
+                             {AndroidFormat::Apk, elsewhere}));
+  CHECK(error.find(elsewhere.string()) != std::string::npos);
+}
+#endif
 
 TEST_CASE("a game is packed into an APK as one archive asset, listed as the one file the app unpacks") {
   const Scratch scratch;

@@ -42,13 +42,16 @@ their own (`tests/`), which `redgem check --run-tests` runs. Every new game also
 ## `redgem build`: make a standalone game
 
 ```bash
-redgem build <game_dir> <out_dir> [--target linux|windows|macos|android] [--bundle] [--loose]
+redgem build <game_dir> <out_dir> [--target linux|windows|macos|android] [--bundle] [--loose] [--android-runtimes <folder>]
 ```
 
 Makes the game for players in `<out_dir>`: the player named after the game, with the game's files
 packed into one archive, `game.rgpak` (for the Mac, an app; for Android, an `.apk`, or with
 `--bundle` an App Bundle). `--loose` keeps the files as they are, in a `game/` folder, to look
-into a build while debugging it. See [Building and sharing](shipping.md).
+into a build while debugging it. `--android-runtimes <folder>` packs the Android players found in
+that folder instead of the engine's own (the test player is built there; see
+[Running a test on an emulator](shipping.md#running-a-test-on-an-emulator)). See
+[Building and sharing](shipping.md).
 
 ## `redgem scene`: read and change a scene
 

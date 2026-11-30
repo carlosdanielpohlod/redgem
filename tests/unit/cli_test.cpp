@@ -161,8 +161,24 @@ TEST_CASE("--bundle asks an Android build for an App Bundle, and a build for a c
   CHECK_FALSE(played.ok);
   CHECK(played.error == tr("project.cli.bundle_needs_build"));
   std::string error;
-  CHECK_FALSE(build_game_for("games/mine", "dist/mine", BuildTarget::Linux, error, AndroidFormat::Bundle));
+  CHECK_FALSE(build_game_for("games/mine", "dist/mine", BuildTarget::Linux, error, {AndroidFormat::Bundle, {}}));
   CHECK(error == tr("project.build.bundle_is_for_android"));
+}
+
+TEST_CASE("--android-runtimes names the Android players a build packs, for Android builds only") {
+  const CliResult built =
+      parse_cli({"build", "games/mine", "dist/apk", "--target", "android", "--android-runtimes", "runtimes/test"});
+  REQUIRE(built.ok);
+  CHECK(built.options.android_runtimes == "runtimes/test");
+  CHECK(parse_cli({"build", "games/mine", "dist/apk", "--target", "android"}).options.android_runtimes.empty());
+  CHECK(usage().find("--android-runtimes") != std::string::npos);
+  const CliResult for_linux = parse_cli({"build", "games/mine", "dist/mine", "--android-runtimes", "runtimes/test"});
+  CHECK_FALSE(for_linux.ok);
+  CHECK(for_linux.error == tr("project.cli.android_runtimes_needs_android_build"));
+  const CliResult no_folder =
+      parse_cli({"build", "games/mine", "dist/apk", "--target", "android", "--android-runtimes"});
+  CHECK_FALSE(no_folder.ok);
+  CHECK(no_folder.error == tr("project.cli.android_runtimes_needs_folder"));
 }
 
 TEST_CASE("--loose keeps a build's files loose, and is for builds only") {

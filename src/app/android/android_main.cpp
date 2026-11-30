@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "app/android/android_bundle.hpp"
+#include "app/android/android_play.hpp"
 #include "app/android/android_soft_keyboard.hpp"
 #include "app/crash_report.hpp"
 #include "app/game_data_location.hpp"
@@ -199,9 +200,10 @@ int play_unpacked_game(android_app* app, const std::filesystem::path& game) {
   return play_with_phone_input(options, app);
 }
 
-// Plays the game with the crash handling a shipped game has: a crash writes its report in the
-// game's folder of the app's storage (crashes/, beside its save) and in the system's log, and the
-// next run says in the log that the one before crashed (see app/crash_report.hpp).
+}  // namespace
+
+namespace redgem::android {
+
 int play_reporting_crashes(android_app* app, const std::filesystem::path& game) {
   add_core_texts();  // (why a game turned this machine away)
   add_game_texts();
@@ -209,6 +211,12 @@ int play_reporting_crashes(android_app* app, const std::filesystem::path& game) 
   crash::install_crash_handling({game, players_data_folder(game), false});
   return play_unpacked_game(app, game);
 }
+
+}  // namespace redgem::android
+
+namespace {
+
+using namespace redgem;
 
 // The unpacked game, opened (its archive checked and mounted, see app/bundled_game.hpp): the
 // relative folder "game", in the working folder. Nothing, with the reason logged, when it cannot be.
@@ -223,7 +231,7 @@ std::optional<std::filesystem::path> open_unpacked_game() {
 int open_and_play(android_app* app) {
   const auto game = open_unpacked_game();
   if (!game) return kExitFailure;
-  return play_reporting_crashes(app, *game);
+  return android::play_game(app, *game);
 }
 
 }  // namespace

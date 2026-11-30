@@ -26,9 +26,12 @@ struct CliOptions {
   std::filesystem::path game_dir;
   std::string template_name = kDefaultTemplate;  // RunMode::NewGame
   std::filesystem::path build_dir;               // RunMode::BuildGame
-  std::string build_target;        // --target linux|windows|macos|android (empty: the system this runs on)
-  bool android_bundle = false;     // --bundle: an Android build makes an App Bundle (.aab), not an APK
-  bool loose = false;              // --loose: a build keeps the game's files loose, not packed into game.rgpak
+  std::string build_target;     // --target linux|windows|macos|android (empty: the system this runs on)
+  bool android_bundle = false;  // --bundle: an Android build makes an App Bundle (.aab), not an APK
+  bool loose = false;           // --loose: a build keeps the game's files loose, not packed into game.rgpak
+  // --android-runtimes <folder>: the Android players an Android build packs (<folder>/<abi>/libredgem.so),
+  // instead of the ones beside this program: the test runtime (tools/android/run_system_test.sh)
+  std::filesystem::path android_runtimes;
   std::optional<std::string> gpu;  // --gpu auto|dedicated|integrated (overrides the saved setting)
   // --record <file> plays the game into a video (with --record-fps, --record-size, --record-scale,
   // --record-seconds and --record-audio); no file: nothing is recorded.

@@ -9,6 +9,7 @@
 #include "core/files.hpp"
 #include "core/translations.hpp"
 #include "project/cli_reading.hpp"
+#include "project/game_build.hpp"
 #include "project/game_templates.hpp"
 
 namespace redgem {
@@ -104,8 +105,27 @@ bool bundle_outside_build(const CliOptions& options) {
   return options.android_bundle && options.mode != RunMode::BuildGame;
 }
 
+// Whether the line builds the game for Android.
+bool builds_for_android(const CliOptions& options) {
+  if (options.mode != RunMode::BuildGame) return false;
+  return build_target_from_name(options.build_target) == BuildTarget::Android;
+}
+
+// Whether --android-runtimes was given to anything but a build for Android (nothing else packs them).
+bool android_runtimes_outside_android_build(const CliOptions& options) {
+  return !options.android_runtimes.empty() && !builds_for_android(options);
+}
+
 // Whether --loose was given to anything but a build (nothing else ships the game's files).
 bool loose_outside_build(const CliOptions& options) { return options.loose && options.mode != RunMode::BuildGame; }
+
+// What is wrong with a build's options that only some builds take; empty when nothing is.
+std::string misplaced_build_option(const CliOptions& options) {
+  if (bundle_outside_build(options)) return tr("project.cli.bundle_needs_build");
+  if (loose_outside_build(options)) return tr("project.cli.loose_needs_build");
+  if (android_runtimes_outside_android_build(options)) return tr("project.cli.android_runtimes_needs_android_build");
+  return {};
+}
 
 // What is wrong with a line that was read to its end; empty when nothing is.
 std::string problem_with(const Reading& reading) {
@@ -113,9 +133,7 @@ std::string problem_with(const Reading& reading) {
   if (reading.conflict) return tr("project.cli.choose_one_mode");
   if (lacks_game(options)) return tr("project.cli.missing_game_dir");
   if (lacks_out_dir(options)) return tr("project.cli.missing_out_dir");
-  if (bundle_outside_build(options)) return tr("project.cli.bundle_needs_build");
-  if (loose_outside_build(options)) return tr("project.cli.loose_needs_build");
-  return {};
+  return misplaced_build_option(options);
 }
 
 // Whether the line opens a folder it names in the editor, or plays it.

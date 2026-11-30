@@ -25,6 +25,7 @@ constexpr const char* kTemplateOption = "--template";
 constexpr const char* kTargetOption = "--target";
 constexpr const char* kBundleOption = "--bundle";
 constexpr const char* kLooseOption = "--loose";
+constexpr const char* kAndroidRuntimesOption = "--android-runtimes";
 constexpr const char* kGpuOption = "--gpu";
 
 // What the option just read was given (see command_line::option_value).
@@ -79,6 +80,15 @@ void read_target(Reading& reading) {
 void read_bundle(Reading& reading) { reading.result.options.android_bundle = true; }
 
 void read_loose(Reading& reading) { reading.result.options.loose = true; }
+
+void read_android_runtimes(Reading& reading) {
+  const auto folder = value(reading);
+  if (!folder) {
+    fail(reading, tr("project.cli.android_runtimes_needs_folder"));
+    return;
+  }
+  reading.result.options.android_runtimes = *folder;
+}
 
 void read_gpu(Reading& reading) {
   const std::string name = value(reading).value_or("");
@@ -156,6 +166,7 @@ constexpr Option kOptions[] = {
     {kTargetOption, read_target},
     {kBundleOption, read_bundle},
     {kLooseOption, read_loose},
+    {kAndroidRuntimesOption, read_android_runtimes},
     {kGpuOption, read_gpu},
     {kRecordOption, read_record},
     {kRecordFpsOption, read_record_fps},

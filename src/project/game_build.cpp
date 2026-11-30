@@ -123,13 +123,14 @@ GameLayout layout_for(const std::filesystem::path& game_dir, GameLayout asked) {
 
 std::optional<std::filesystem::path> build_game_for(const std::filesystem::path& game_dir,
                                                     const std::filesystem::path& out_dir, BuildTarget target,
-                                                    std::string& error, AndroidFormat format, GameLayout layout) {
+                                                    std::string& error, const AndroidChoices& android,
+                                                    GameLayout layout) {
   const std::filesystem::path self = platform::executable_path();
   if (target == BuildTarget::Android) {
-    return build_android_game(game_dir, out_dir, runtime_location(target, self), error, format,
-                              layout_for(game_dir, layout));
+    const auto runtimes = android.runtimes.empty() ? runtime_location(target, self) : android.runtimes;
+    return build_android_game(game_dir, out_dir, runtimes, error, android.format, layout_for(game_dir, layout));
   }
-  if (!fits_computer(format, error)) return std::nullopt;
+  if (!fits_computer(android.format, error)) return std::nullopt;
   return build_for_computer(normalized_folder(game_dir), normalized_folder(out_dir), target, self, error, layout);
 }
 

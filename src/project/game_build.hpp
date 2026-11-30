@@ -57,12 +57,18 @@ bool build_game(const std::filesystem::path& game_dir, const std::filesystem::pa
 // What a build for Android makes: an APK, to install on a phone, or an App Bundle (.aab), which
 // Google Play takes and makes the phones' APKs from.
 enum class AndroidFormat { Apk, Bundle };
+// How a build for Android is made: what it makes, and the folder of the players it packs (empty:
+// the engine's own, beside it).
+struct AndroidChoices {
+  AndroidFormat format = AndroidFormat::Apk;
+  std::filesystem::path runtimes;
+};
 // Everything a build needs, for the editor and the command line: finds the player for `target`
 // and builds. Returns the game's executable (for the Mac, its .app; for Android, its .apk or
 // .aab), or nullopt with `error` set. An App Bundle is for Android only.
 std::optional<std::filesystem::path> build_game_for(const std::filesystem::path& game_dir,
                                                     const std::filesystem::path& out_dir, BuildTarget target,
-                                                    std::string& error, AndroidFormat format = AndroidFormat::Apk,
+                                                    std::string& error, const AndroidChoices& android = {},
                                                     GameLayout layout = GameLayout::Packed);
 
 // What every build checks before it starts, each false with `error` saying why not: that what is

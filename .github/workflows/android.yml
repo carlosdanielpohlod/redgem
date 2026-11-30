@@ -1,6 +1,7 @@
 # The player for Android (libredgem.so), built for phones (arm64-v8a) and emulators (x86_64) with
 # the NDK release tools/android/fetch_toolchain.sh pins, by tools/android/build_runtime.sh as a
-# developer builds it. Nothing is run (there is no phone, and no emulator): this catches code that
+# developer builds it, and the test player for emulators. Nothing is run (there is no phone, and no
+# emulator): this catches code that
 # only breaks the Android build, which no other run compiles.
 name: Android
 
@@ -87,6 +88,18 @@ jobs:
           tools/android/build_runtime.sh arm64-v8a x86_64
           ccache --show-stats
           ls -l build/src/runtimes/android/*/libredgem.so
+
+      # The player that runs a system test on an emulator (tools/android/run_system_test.sh),
+      # built here so its code keeps compiling. (Only for emulators: no test runs on a phone.)
+      - name: Build the test player for emulators
+        env:
+          REDGEM_ANDROID_CMAKE_ARGS: >-
+            -DFETCHCONTENT_UPDATES_DISCONNECTED=ON
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+            -DREDGEM_WARNINGS_AS_ERRORS=ON
+        run: |
+          tools/android/build_runtime.sh --test x86_64
+          ls -l build/src/runtimes/android-test/x86_64/libredgem.so
 
       # (Only after a build that worked: one cut short may have half of them.)
       - name: Keep the libraries' sources

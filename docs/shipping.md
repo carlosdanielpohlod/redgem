@@ -227,6 +227,28 @@ What changes on a phone:
   `"network": true`, or says nothing and the scripts call `Network.` or `HTTP.` (see above).
   Without it, `Network` and `HTTP` cannot reach anything on a phone.
 
+### Running a test on an emulator
+
+A system test (see [Testing your game](testing.md)) can run inside the packed app, on an Android
+emulator:
+
+```bash
+tools/android/build_runtime.sh --test x86_64                     # once: the test player
+tools/android/run_system_test.sh games/platformer tests/system/platformer/jump_test.rb
+```
+
+The script builds the game with the test player (`redgem build --android-runtimes`), starts the
+emulator `redgem_test` without a window, installs the app, gives it the test, and waits for the
+result. Its exit code is the test's: 0 when it passed. It stops the emulator when it ends, even
+when the test failed or took too long. `--avd <name>` picks another emulator, `--logs <folder>`
+keeps the emulator's output and the device's log, `--no-wait` gives up at once (exit 75) when
+the machine is busy with another heavy job, and `--dry-run` says each step without doing it. The emulator draws with the computer's graphics card; on a machine without one,
+`REDGEM_EMULATOR_GPU=swangle_indirect` makes it draw on the processor.
+
+The emulator takes a lot of memory. The script runs one at a time on a machine (it waits for
+`/tmp/redgem-heavy.lock`), caps it at 4 GB, and stops it by its own process ids. The test player
+carries the test code: it is never packed into a game for players.
+
 ### For Google Play: an App Bundle
 
 Google Play takes App Bundles (`.aab`), not APKs. `--bundle` makes one:

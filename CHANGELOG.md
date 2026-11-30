@@ -17,6 +17,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **System tests on an Android emulator** (experimental). `tools/android/run_system_test.sh
+  <game> <test.rb>` packs the game with a test player, runs the test inside the app on an
+  emulator, and exits with the test's code. One emulator runs at a time, capped at 4 GB, and it
+  is always stopped at the end. `tools/android/build_runtime.sh --test` builds the test player,
+  and `redgem build --android-runtimes <folder>` packs the players found in a folder. Builds for
+  players never carry the test code.
 - **A character's moves gone over again** (experimental). `CharacterController#state` gives
   `{position:, velocity:, grounded:}`, and `state=` puts the character back there.
   `simulate(seconds)` steps that one character alone, with nothing it meets pushed and no contact
