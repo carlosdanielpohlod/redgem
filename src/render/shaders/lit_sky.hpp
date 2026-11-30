@@ -12,7 +12,9 @@ const float HORIZON_BLEND = 0.25;        // softness of the ground/sky seam in t
 const float ZENITH_CURVE = 0.6;          // how quickly the horizon color turns into the zenith color
 const float ROUGH_SKY_BLUR = 0.7;
 const float ROUGH_SPECULAR_DAMPING = 0.5;
-const float REFLECTION_MAX_LOD = 6.0;    // blurriest level used, for fully rough surfaces
+// The panorama's texels per radian across (render_detail kPanoramaWidth / 2 pi): a reflection's
+// level is the one whose texels are as wide as the surface's lobe.
+const float PANORAMA_TEXELS_PER_RADIAN = 163.0;
 const float REFLECTION_DIFFUSE_LOD = 8.0;
 const float REFLECTION_DIFFUSE_MIX = 0.5; // how much the surroundings (not just the sky) color the ambient light
 const float MAX_REFLECTION = 12.0;       // the sun's disc must not turn glossy surfaces into mirrors of it
@@ -44,6 +46,10 @@ uniform float skyIntensity;
 vec2 panoramaUv(vec3 d) {
   return vec2(atan(d.x, -d.z) / TWO_PI + HALF, asin(clamp(d.y, -1.0, 1.0)) / PI + HALF);
 }
+
+// The panorama's level as blurred as a surface of roughness `rough` reflects: its lobe is about
+// GGX's alpha (rough squared) radians wide.
+float lobeLevel(float rough) { return log2(max(rough * rough * PANORAMA_TEXELS_PER_RADIAN, 1.0)); }
 
 vec3 surroundings(vec3 direction, float lod) {
   return min(textureLod(reflectionMap, panoramaUv(direction), lod).rgb, vec3(MAX_REFLECTION));
@@ -107,7 +113,7 @@ vec3 ambientLight(vec3 n, vec3 v, vec3 albedo, vec3 f0, float rough, float metal
 #endif
   if (reflectionStrength > 0.0) {
     fromAround = mix(fromAround, surroundings(n, REFLECTION_DIFFUSE_LOD), REFLECTION_DIFFUSE_MIX * reflectionStrength);
-    reflected = mix(reflected, surroundings(mirror, rough * REFLECTION_MAX_LOD), reflectionStrength);
+    reflected = mix(reflected, surroundings(mirror, lobeLevel(rough)), reflectionStrength);
   }
   vec3 diffuseAmbient = (1.0 - f) * (1.0 - metal) * albedo * fromAround * aroundOcclusion;
   reflected *= specularShade(nv, mirror, rough);

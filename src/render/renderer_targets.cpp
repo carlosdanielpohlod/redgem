@@ -21,7 +21,7 @@ constexpr int kDepthFormat24 = 19;      // raylib's internal id of a 24-bit dept
 constexpr int kOneMipLevel = 1;         // a texture with no smaller copies of itself
 // Reflections: one cube face at a time, gathered into a panorama.
 constexpr int kReflectionFaceSize = 256;  // pixels along each side
-constexpr int kPanoramaWidth = 1024;      // pixels
+constexpr int kPanoramaWidth = 1024;      // pixels (lit_sky.hpp's PANORAMA_TEXELS_PER_RADIAN follows it)
 constexpr int kPanoramaHeight = 512;
 constexpr int kHdrFormat = PIXELFORMAT_UNCOMPRESSED_R16G16B16A16;  // linear light, brighter than white allowed
 // The adapted exposure, in full floats: in half floats a frame's small step toward the target is
