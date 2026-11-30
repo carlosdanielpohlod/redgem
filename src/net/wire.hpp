@@ -8,6 +8,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "net/datagram/datagram_offer.hpp"
 #include "net/frame_buffer.hpp"
 
 // What machines in a game say to each other, and to a relay or a dedicated server: maps, one per
@@ -85,7 +86,7 @@ namespace wire {
 // turned away, told why, and both sides log it: nothing of one version is understood by another.
 // What says so never changes, so that every version understands it: a frame (length, then
 // MessagePack) holding a map with kKind, kVersion and, in a refusal, kReason.
-inline constexpr int kProtocolVersion = 4;
+inline constexpr int kProtocolVersion = 5;
 // The largest a version that arrives can be (a number past it is not one).
 inline constexpr int kLargestProtocolVersion = 65535;
 
@@ -143,6 +144,25 @@ inline constexpr const char* kViewTime = "vt";
 // On a pose the host sends of an object it moves for a player (NetworkSync authority: :host): the
 // number of that player's last input command it applied (Network.take_input).
 inline constexpr const char* kAckedInput = "q";
+// On a pose: its number, one more for each pose its machine sends in a game (from 1), kept as the
+// host passes it on. Of one object, a pose older than one shown already is dropped: over datagrams
+// a pose may arrive after a newer one.
+inline constexpr const char* kPoseNumber = "N";
+// The unreliable channel of a link (net/datagram/): the machine its datagrams go through offers
+// it to the other end, after the welcome, with the channel's id (kChannel), the UDP port to send
+// to (kDatagramPort) and, encrypted, a key for each way (kToHostKey, kToGuestKey: kDatagramKeyBytes
+// bytes each, both or none). A reconnect is offered a new one.
+inline constexpr const char* kDatagramOffer = "U";
+inline constexpr const char* kChannel = "C";
+inline constexpr const char* kDatagramPort = "P";
+inline constexpr const char* kToHostKey = "K";
+inline constexpr const char* kToGuestKey = "G";
+
+// An offer of a channel, and the port its datagrams go to.
+struct OfferedDatagrams {
+  DatagramOffer offer;
+  std::uint16_t port = 0;
+};
 
 // The lowest id no machine in `taken` has, for a newcomer; 0 when the game is full: `room_size`
 // machines, the host included. Ids are handed out again once free, so they never outgrow what a
@@ -155,7 +175,12 @@ int usable_room_size(int asked);
 nlohmann::json hello();
 // A message a game sent (to kEveryone unless said), and an object's pose (to everyone).
 nlohmann::json game_message(const std::string& name, const nlohmann::json& data, int from, int to);
-nlohmann::json pose_message(const std::vector<std::uint8_t>& pose, int from);
+nlohmann::json pose_message(const std::vector<std::uint8_t>& pose, int from, std::int64_t number = 0);
+// The number a pose carries (kPoseNumber), when it carries one: a whole number from 1.
+std::optional<std::int64_t> pose_number_in(const nlohmann::json& message);
+// The offer of a link's unreliable channel, and what one that is well formed holds.
+nlohmann::json datagram_offer(const OfferedDatagrams& offered);
+OfferedDatagrams offer_in(const nlohmann::json& message);
 // A message from a machine in the game as it is passed on to the others: from whom the host (or
 // relay) knows it is, whatever it claims, and to whom it says.
 nlohmann::json passed_on(const nlohmann::json& message, int from);

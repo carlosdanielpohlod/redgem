@@ -17,8 +17,10 @@ nlohmann::json game_message(const std::string& name, const nlohmann::json& data,
   return message;
 }
 
-nlohmann::json pose_message(const std::vector<std::uint8_t>& pose, int from) {
-  return {{kKind, kPose}, {kFrom, from}, {kData, nlohmann::json::binary(pose)}};
+nlohmann::json pose_message(const std::vector<std::uint8_t>& pose, int from, std::int64_t number) {
+  nlohmann::json message = {{kKind, kPose}, {kFrom, from}, {kData, nlohmann::json::binary(pose)}};
+  if (number > 0) message[kPoseNumber] = number;
+  return message;
 }
 
 bool holds_time(const nlohmann::json& message, const char* key) {
@@ -53,6 +55,42 @@ std::optional<std::int64_t> acked_input_in(const nlohmann::json& message) {
   return counted_from_one(*found);
 }
 
+std::optional<std::int64_t> pose_number_in(const nlohmann::json& message) {
+  const auto found = message.find(kPoseNumber);
+  if (found == message.end()) return std::nullopt;
+  return counted_from_one(*found);
+}
+
+namespace {
+
+nlohmann::json key_bytes(const DatagramKey& key) { return nlohmann::json::binary({key.begin(), key.end()}); }
+
+std::optional<DatagramKey> key_in(const nlohmann::json& message, const char* name) {
+  if (!message.contains(name)) return std::nullopt;
+  const auto& bytes = message[name].get_binary();
+  DatagramKey key{};
+  std::copy(bytes.begin(), bytes.end(), key.begin());  // (well_formed saw to its length)
+  return key;
+}
+
+}  // namespace
+
+nlohmann::json datagram_offer(const OfferedDatagrams& offered) {
+  nlohmann::json message = {{kKind, kDatagramOffer}, {kChannel, offered.offer.channel}, {kDatagramPort, offered.port}};
+  if (offered.offer.to_host) message[kToHostKey] = key_bytes(*offered.offer.to_host);
+  if (offered.offer.to_guest) message[kToGuestKey] = key_bytes(*offered.offer.to_guest);
+  return message;
+}
+
+OfferedDatagrams offer_in(const nlohmann::json& message) {
+  OfferedDatagrams offered;
+  offered.offer.channel = message.value(kChannel, std::uint32_t{0});
+  offered.port = message.value(kDatagramPort, std::uint16_t{0});
+  offered.offer.to_host = key_in(message, kToHostKey);
+  offered.offer.to_guest = key_in(message, kToGuestKey);
+  return offered;
+}
+
 nlohmann::json stamped(nlohmann::json message, double host_time) {
   message[kHostTime] = host_time;
   return message;
@@ -63,6 +101,7 @@ nlohmann::json passed_on(const nlohmann::json& message, int from) {
   if (message.contains(kName)) passed[kName] = message[kName];
   if (holds_time(message, kViewTime)) passed[kViewTime] = message[kViewTime];
   if (const auto acked = acked_input_in(message)) passed[kAckedInput] = *acked;
+  if (const auto number = pose_number_in(message)) passed[kPoseNumber] = *number;
   const int to = message.value(kTo, kEveryone);
   if (to != kEveryone) passed[kTo] = to;
   return passed;
