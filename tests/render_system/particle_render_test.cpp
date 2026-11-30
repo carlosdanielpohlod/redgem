@@ -448,7 +448,9 @@ TEST_CASE("unlit particles and their glow ignore object sun shadows") {
 
 TEST_CASE("a particle in sun shadow retains ambient and point lighting") {
   auto desc = receiving_puff_scene();
-  desc.nodes[static_cast<std::size_t>(desc.find_node("Environment"))].props["ambient"] = 0.2;
+  auto& environment = desc.nodes[static_cast<std::size_t>(desc.find_node("Environment"))].props;
+  environment["ambient"] = 0.2;
+  environment["atmosphere"] = false;  // the air's sky is lit by the sun: the ambient must not go with it
   NodeDesc point;
   point.name = "Point";
   point.light = LightDesc{};

@@ -197,6 +197,14 @@ inline constexpr const char* kExposureSpeedDown = "exposure_speed_down";
 inline constexpr const char* kExposureCompensation = "exposure_compensation";
 // How much sunlight comes through leaves lit from behind (foliage materials), 0 to 1.
 inline constexpr const char* kFoliageTranslucency = "foliage_translucency";
+// The air (see render/atmosphere.hpp): whether the sky, its light, the sun's color and the haze on
+// far things come from it; how hazy it is; how far the world's distances reach into it; and a
+// layer of clouds, how much of the sky it covers (0 to 1) and how high (meters).
+inline constexpr const char* kAtmosphere = "atmosphere";
+inline constexpr const char* kAtmosphereHaze = "atmosphere_haze";
+inline constexpr const char* kAerialPerspective = "aerial_perspective";
+inline constexpr const char* kClouds = "clouds";
+inline constexpr const char* kCloudHeight = "cloud_height";
 }  // namespace environment
 
 }  // namespace redgem::props

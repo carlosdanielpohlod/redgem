@@ -30,7 +30,7 @@ namespace fs = std::filesystem;
 namespace {
 
 const fs::path kPlatformer = REDGEM_PLATFORMER_DIR;
-constexpr std::size_t kPlatformerObjects = 27;
+constexpr std::size_t kPlatformerObjects = 28;
 constexpr int kPlayerId = 5;  // games/platformer/scene.glb, as Blender exported it
 constexpr int kVisorId = 6;   // the Player's child
 constexpr std::size_t kFewLines = 3;
@@ -80,7 +80,7 @@ bool has(const std::string& text, const std::string& part) { return text.find(pa
 TEST_CASE("a scene lists one short line per object, children under their parent") {
   const ToolResult listed = scene_tool({"list", kPlatformer.string()});
   CHECK(listed.exit_code == kExitSuccess);
-  CHECK(has(listed.out, "scene main: 27 objects"));
+  CHECK(has(listed.out, "scene main: 28 objects"));
   // Only what differs from an object's defaults: no rotation, no scale of 1, no mesh named as it is.
   CHECK(has(listed.out, "\n#5 Player pos=0,1.1,0 scripts=Player body=character jump_speed=9 speed=6 tag=player\n"));
   CHECK(has(listed.out, "\n  #6 Visor pos=0,0.45,-0.35 scale=0.5,0.2,0.12\n"));

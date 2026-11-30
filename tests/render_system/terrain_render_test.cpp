@@ -76,6 +76,15 @@ SceneDesc tinted_terrain() {
   return desc;
 }
 
+// An environment whose sky is its colors, not the air's.
+NodeDesc sky_of_colors() {
+  NodeDesc node;
+  node.name = "Environment";
+  node.props[props::kEnvironment] = true;
+  node.props[props::environment::kAtmosphere] = false;
+  return node;
+}
+
 struct Difference {
   double mean = 0.0;
   int most = 0;
@@ -100,7 +109,8 @@ Difference difference(const Picture& drawn, const Image& baseline) {
 
 TEST_CASE("a terrain without ground layers is drawn as it was before layers existed") {
   RenderStage stage;
-  const SceneDesc desc = tinted_terrain();
+  SceneDesc desc = tinted_terrain();
+  desc.nodes.push_back(sky_of_colors());  // the picture it is held to was drawn before the air's sky
   stage.upload(desc);
   const Picture drawn = stage.draw(Scene::from_desc(desc), "terrain_tinted");
   Image baseline = LoadImage(test::fixture(kBaseline).c_str());
