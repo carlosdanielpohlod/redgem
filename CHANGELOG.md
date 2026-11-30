@@ -31,7 +31,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   shadows drift over the ground, is there when asked for (`clouds`, `cloud_height`; none by
   default).
 - Sky pictures are kept up to 8192 pixels across at high quality (an 8K sky), 4096 before.
-- `redgem shot` says how long the graphics card took over a frame, pass by pass.
 - **Property words are checked.** `scene_edit` and `redgem scene set` check the properties the
   engine reads (`prop.body`, `prop.mass`, `prop.joint_damping`, `prop.tint`...) and refuse a wrong
   value with what the property takes, instead of leaving it for the game to read as a default.
