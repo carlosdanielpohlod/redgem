@@ -215,6 +215,9 @@ unit/temp_dirs_test.cpp
   unit/stun_message_test.cpp
   unit/stun_probe_test.cpp
   unit/route_choice_test.cpp
+  unit/replay_window_test.cpp
+  unit/datagram_packet_test.cpp
+  unit/datagram_channel_test.cpp
   unit/room_choice_test.cpp
   unit/tick_pacer_test.cpp
   unit/server_command_test.cpp
