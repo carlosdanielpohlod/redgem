@@ -169,6 +169,11 @@ inline constexpr const char* kContrast = "contrast";
 inline constexpr const char* kSaturation = "saturation";
 inline constexpr const char* kGrain = "grain";
 inline constexpr const char* kAberration = "aberration";
+// The curve the light is shown through: kFilmicToneMapping, kAgxToneMapping, or the standard one
+// (anything else).
+inline constexpr const char* kToneMapping = "tone_mapping";
+inline constexpr const char* kFilmicToneMapping = "filmic";
+inline constexpr const char* kAgxToneMapping = "agx";
 // The sky as a picture of the game's images folder, which also lights the scene.
 inline constexpr const char* kSkyImage = "sky_image";        // its name
 inline constexpr const char* kSkyRotation = "sky_rotation";  // degrees it is turned around the vertical

@@ -55,6 +55,8 @@ constexpr EnvironmentSetting kSettings[] = {
     {env::kShadowSoftness, Kind::Number, 0, config::kWidestSunDegrees,
      "degrees across the sun: shadow edges widen away from their casters (0: sharp)"},
     {env::kLocalShadows, Kind::Whole, 0, config::kMostLocalShadows, "point and spot lights casting shadows at once"},
+    {env::kToneMapping, Kind::Text, 0, 0,
+     "\"filmic\" keeps hues as they brighten, \"agx\" is flatter and paler (\"\": the standard curve)"},
     {env::kAntialias, Kind::Text, 0, 0,
      "\"temporal\" smooths edges with the frames before (\"\": after the picture is drawn)", env::kTemporalAntialias},
     {env::kAutoExposure, Kind::Flag, 0, 0, "the exposure adapts to the scene's brightness, as eyes do"},

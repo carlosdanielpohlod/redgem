@@ -10,6 +10,9 @@
 
 namespace redgem {
 
+// The tone curves (the order is the tone mapping shader's toneCurve).
+enum class ToneCurve { Standard, Filmic, Agx };
+
 // How a scene looks beyond its objects: sky, fog, ambient light and post-processing.
 // Colors are linear RGB.
 struct Environment {
@@ -35,6 +38,10 @@ struct Environment {
   float saturation = 0.0f;  // 1 leaves colors as they are; 0 is black and white
   float grain = 0.0f;       // film grain (0 = none)
   float aberration = 0.0f;  // color fringes toward the corners, as through a lens (0 = none)
+  // The curve from the scene's light to the screen's: standard (an ACES fit, channel by channel:
+  // bright greens slide toward yellow), filmic (the same fit keeping each color's hue as it
+  // brightens, pale toward white as film is), or AgX (flatter and paler).
+  ToneCurve tone_curve = ToneCurve::Standard;
   // The sky as a picture (a file of the game's images folder), drawn behind everything and
   // lighting the scene in place of the gradient. Empty: the gradient.
   std::string sky_image;
@@ -66,6 +73,7 @@ Environment default_environment();
 //   sky_top, sky_horizon, ground_color, fog_color   "#rrggbb"
 //   fog_density, fog_falloff, fog_sun_scatter, haze, ambient, exposure, bloom, vignette, sun_glow, wind, shadows,
 //   ambient_occlusion, contrast, saturation, grain, aberration, glow_limit   numbers fog_height (meters, any sign)
+//   tone_mapping ("filmic" or "agx"; anything else is the standard curve)
 //   sky_image (a name), sky_rotation (degrees), sky_intensity
 //   msaa (samples: 2, 4 or 8), shadow_cascades (1 to 4), shadow_distance (meters),
 //   shadow_softness (degrees across the sun: the real one is about half a degree),

@@ -81,6 +81,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- **Tone curves that keep hues** (experimental). `tone_mapping = "filmic"` takes the curve by each
+  pixel's brightest channel and scales the others with it, then pales highlights toward white, as
+  film does: sunlit greens stay green instead of sliding to yellow-lime, as they do through the
+  standard curve (still the default). `tone_mapping = "agx"` picks AgX, flatter and paler. Middle
+  grey comes out alike through all three. `contrast` and `saturation` now grade the scene's light
+  before any curve, contrast around middle grey: a scene that set them may want them nearer 1.
+
 - **Which prefab pieces take decals, said plainly.** The docs said prefabs take no decals. Only
   templates (`prefab = true` objects, never drawn) take none: pieces placed from prefab files and
   copies made by `Scene.spawn` or `Scene.spawn_prefab` take bullet holes like any object, and carry
