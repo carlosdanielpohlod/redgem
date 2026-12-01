@@ -133,6 +133,16 @@ TEST_CASE("a pose the host sends over datagrams carries the acked input number i
   CHECK(pose.data.back() == kAckedNumber);
 }
 
+TEST_CASE("only the host's ack of an input command counts: another guest's is not believed") {
+  Game game(true);
+  REQUIRE(game.table.until([&game] { return game.all_on_datagrams(); }));
+  REQUIRE(game.guest.send(kInputMessageName, input_command(1), kHostId));
+  game.table.round();
+  REQUIRE(game.other.send(kInputAckMessageName, 1, kFirstGuest));
+  REQUIRE(game.table.until([&game] { return !game.table.heard(Game::kGuestSeat, kInputAckMessageName).empty(); }));
+  CHECK(game.guest.inputs_not_acked() == 1);
+}
+
 TEST_CASE("a guest's last input command, lost on the way, goes again with no new one after it") {
   Game game;
   REQUIRE(game.table.until([&game] { return game.all_on_datagrams(); }));

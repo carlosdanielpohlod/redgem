@@ -185,6 +185,16 @@ bool is_game_message(const nlohmann::json& message) {
   return named_message || pose;
 }
 
+bool is_input_talk(const nlohmann::json& message) {
+  if (message[kKind] != kGameMessage) return false;
+  const std::string name = message.value(kName, std::string());
+  return name == kInputMessageName || name == kInputAckMessageName;
+}
+
+bool may_come_unreliably(const nlohmann::json& message) {
+  return message[kKind] == kPose ? message.contains(kData) : is_input_talk(message);
+}
+
 }  // namespace wire
 
 }  // namespace redgem::net

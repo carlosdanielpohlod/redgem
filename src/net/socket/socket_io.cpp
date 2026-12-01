@@ -33,7 +33,9 @@ IoStatus nothing_more(std::size_t got) { return would_block() ? read_so_far(got)
 // Whether a wait of that length sleeps at all (one of no length, or of none that is a number, does not).
 bool lasts(float seconds) { return seconds > 0.0f; }
 
-bool can_be_watched(const Watched& watched) { return watched.socket != nullptr && watched.socket->valid(); }
+bool watches_socket(const Watched& watched) { return watched.socket != nullptr && watched.socket->valid(); }
+bool watches_datagrams(const Watched& watched) { return watched.datagrams != nullptr && watched.datagrams->valid(); }
+bool can_be_watched(const Watched& watched) { return watches_socket(watched) || watches_datagrams(watched); }
 
 // What the system is asked to watch a socket for.
 short events_of(const Watched& watched) {
@@ -73,9 +75,13 @@ IoStatus Socket::write(std::vector<std::uint8_t>& bytes) {
 bool Socket::wait(const std::vector<Watched>& sockets, float seconds, Clock& clock) {
   std::vector<Waiting> waiting;
   for (const Watched& watched : sockets) {
-    if (can_be_watched(watched)) waiting.push_back({native(watched.socket->handle_), events_of(watched), 0});
+    if (can_be_watched(watched)) waiting.push_back({native(handle_of(watched)), events_of(watched), 0});
   }
   return wait_or_sleep(waiting, seconds, clock);
+}
+
+std::intptr_t Socket::handle_of(const Watched& watched) {
+  return watches_socket(watched) ? watched.socket->handle_ : watched.datagrams->handle_;
 }
 
 bool os::wait_or_sleep(std::vector<Waiting>& waiting, float seconds, Clock& clock) {

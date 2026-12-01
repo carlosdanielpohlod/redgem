@@ -3,14 +3,18 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "net/byte_allowance.hpp"
-#include "net/rooms/code_guessers.hpp"
 #include "net/connection.hpp"
+#include "net/datagram/datagram_channel.hpp"
+#include "net/rooms/code_guessers.hpp"
 #include "net/rooms/room_codes.hpp"
 #include "net/socket/socket.hpp"
+#include "net/stun/stun_responder.hpp"
 #include "net/wire.hpp"
 
 namespace redgem::net {
@@ -59,9 +63,18 @@ struct RelayLimits {
 // When the game of a room decides who comes in (Network.authenticate), the relay decides
 // nothing: it passes what a newcomer's join carries to the room's opener, and the opener's
 // decision back (relay_server_approval.cpp).
+// On the same port number over UDP it offers each machine in a room a datagram channel, and
+// passes poses and input commands on over them as a host does (relay_server_datagrams.cpp); it
+// answers STUN there too. A datagram is ours by its first byte (kDatagramMagic), which no STUN
+// message starts with.
 class RelayServer {
  public:
   RelayServer() = default;
+  RelayServer(const RelayServer&) = delete;
+  RelayServer& operator=(const RelayServer&) = delete;
+  RelayServer(RelayServer&&) = delete;
+  RelayServer& operator=(RelayServer&&) = delete;
+  ~RelayServer() = default;
   // A relay that holds at most `buffered_bytes` for all its machines (a small server's may be less).
   explicit RelayServer(std::size_t buffered_bytes) : max_buffered_bytes_(buffered_bytes) {}
   // A relay that lets each address hold what `limits` say.
@@ -88,6 +101,14 @@ class RelayServer {
   std::size_t room_count() const { return rooms_.size(); }
   std::size_t connection_count() const { return members_.size(); }
 
+  // Whether it has its UDP port (the same number as its TCP one), and why not when it does not:
+  // without, everything goes over TCP and nobody gets STUN answers.
+  bool answers_datagrams() const { return udp_.valid(); }
+  const std::string& datagram_failure() const { return datagram_failure_; }
+  // What its machines' datagram channels did, all together, and how many send over them now.
+  DatagramCounts datagram_counts() const;
+  int members_on_datagrams() const;
+
  private:
   // A machine connected to the relay: in no room until it said which.
   struct Member {
@@ -100,6 +121,7 @@ class RelayServer {
     int room_size = kDefaultRoomSize;  // it opened its room: how many machines its game takes
     int asking_as = kNoPeerId;         // the id it would have, while the game of its room decides on it
     float asking_for = 0.0f;
+    std::optional<DatagramChannel> datagrams{};  // its unreliable channel, once in a room
 
     bool in_room() const { return peer != kNoPeerId; }
     bool asking() const { return asking_as != kNoPeerId; }
@@ -161,7 +183,22 @@ class RelayServer {
   Member* opener_of(const std::string& room);
   // The ids of a room's members and of the newcomers its game is deciding on.
   std::vector<int> seats_taken(const std::string& room) const;
-  void pass_on(Member& sender, const nlohmann::json& message);
+  // `unreliable`: it came over datagrams, and goes on over each one's datagrams when they take it.
+  void pass_on(Member& sender, const nlohmann::json& message, bool unreliable = false);
+  // Datagrams (relay_server_datagrams.cpp).
+  void open_datagrams();
+  // Offers a member just in a room its channel, over its connection.
+  void offer_datagrams(Member& member);
+  // Reads what arrived on the UDP port: STUN answered, datagrams of a channel taken.
+  void receive_datagrams();
+  void take_arrival(const stun::Datagram& arrival);
+  void take_datagram(Member& member, const DatagramHeader& header, const stun::Datagram& arrival);
+  // A message that came over a member's datagrams: passed on, when it is one that may come that way.
+  void hear_datagram(Member& member, const std::string& bytes);
+  Member* member_of_channel(std::uint32_t channel);
+  void tend_datagrams(float seconds);
+  void flush_datagrams();
+  void forget_channel(const Member& member);
   void drop_closed_members();
   void flush_members();  // writes what each member was told this poll
   void close_rooms_without_opener();
@@ -195,6 +232,11 @@ class RelayServer {
   std::size_t max_buffered_bytes_ = kMaxRelayBufferedBytes;
   RelayLimits limits_;
   float accept_rest_ = 0.0f;  // seconds until newcomers are taken again (see kAcceptRestSeconds)
+  Datagrams udp_;
+  std::string datagram_failure_;
+  std::unique_ptr<stun::UdpLink> udp_link_;
+  std::unique_ptr<stun::StunResponder> stun_;
+  std::unordered_map<std::uint32_t, Member*> channels_;  // the members' channels by id
 };
 
 }  // namespace redgem::net
