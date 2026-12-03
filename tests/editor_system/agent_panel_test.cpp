@@ -24,6 +24,7 @@
 #include "core/config.hpp"
 #include "editor/editor_app.hpp"
 #include "editor/editor_config.hpp"
+#include "editor/voice/dictation.hpp"
 #include "editor/voice/voice_input.hpp"
 #include "project/agent_tools.hpp"
 #include "project/editor_setup.hpp"
@@ -385,11 +386,12 @@ TEST_CASE("Ctrl+Space dictates into the message box at its cursor, and nothing i
   run(app, kClickFrames);
   REQUIRE(panel.input() == kTyped);
 
-  press_shortcut(app, true);  // (a tap: it records until the next press)
-  press_shortcut(app, false);
+  // Held (push to talk), on the UI's clock: a tap's few frames outlast a tap on a slow machine.
+  press_shortcut(app, true);
+  const double pressed_at = ImGui::GetTime();
+  while (ImGui::GetTime() - pressed_at < voice::kHoldToTalk) run(app, 1);
   CHECK(panel.voice()->step() == voice::VoiceStep::Recording);
   take_picture(app, "agent_voice_recording");
-  press_shortcut(app, true);
   press_shortcut(app, false);
   run(app, kPictureFrames);
   CHECK(panel.input() == std::string(kTyped) + kSpoken);
