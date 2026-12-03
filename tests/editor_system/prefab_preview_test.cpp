@@ -8,6 +8,7 @@
 #include "core/config.hpp"
 #include "editor/document/scene_document.hpp"
 #include "editor/editor_app.hpp"
+#include "editor/new_objects.hpp"
 #include "editor/prefab_instances.hpp"
 #include "editor/ui/project_folders.hpp"
 #include "project/editor_setup.hpp"
@@ -46,7 +47,11 @@ std::filesystem::path game_files() {
   std::filesystem::create_directories(game / "prefabs");
   source_file(game, PrimitiveShape::Cube, kRed);
   auto scene = SceneDocument::create_empty(game / config::kSceneFileName);
-  scene.add_light(LightType::Directional, "Sun", redgem::Color{1, 1, 1, 1}, 3);
+  // The editor's own sun, high in the sky: a level sun is red at sunset and turns blue things grey.
+  const int sun = scene.add_light(LightType::Directional, "Sun", redgem::Color{1, 1, 1, 1}, 3);
+  redgem::Transform sun_pose;
+  sun_pose.rotation = new_objects::sun_rotation();
+  scene.set_local(sun, sun_pose);
   const int camera = scene.add_camera("Camera", kPi / 3);
   redgem::Transform pose;
   pose.position = kPlacement + kSourceOffset + Vec3{0, 0, 6};

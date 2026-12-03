@@ -4,6 +4,7 @@
 #include "core/config.hpp"
 #include "core/files.hpp"
 #include "editor/editor_app.hpp"
+#include "editor/new_objects.hpp"
 #include "editor/editor_config.hpp"
 #include "project/editor_setup.hpp"
 #include "scene/props.hpp"
@@ -40,7 +41,11 @@ std::filesystem::path game_files() {
   redgem::Transform pose;
   pose.position = {0, 2, 0};
   doc.set_local(actor, pose);
-  doc.add_light(LightType::Directional, "Sun", redgem::Color{1, 1, 1, 1}, 3);
+  // The editor's own sun, high in the sky: a level sun is red at sunset and turns blue things grey.
+  const int sun = doc.add_light(LightType::Directional, "Sun", redgem::Color{1, 1, 1, 1}, 3);
+  redgem::Transform sun_pose;
+  sun_pose.rotation = new_objects::sun_rotation();
+  doc.set_local(sun, sun_pose);
   const int camera = doc.add_camera("Camera", kPi / 3);
   pose.position.z = 6;
   doc.set_local(camera, pose);

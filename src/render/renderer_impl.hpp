@@ -595,6 +595,8 @@ struct Renderer::Impl {
   // the air, the sun's shadow map and one more face of the reflections. `aspect`: width over height.
   void prepare_frame(const Scene& scene, const Camera3D& camera, const Environment& env, float aspect,
                      const ParticleSystem* particles);
+  // The sun's shadow map and this frame's face of the reflections, each timed as its own pass.
+  void draw_frame_maps(const Camera3D& camera, const Environment& env, const ParticleSystem* particles);
   // The frame's per-object data (texels and decals) and its lights, seen from `eye`.
   void prepare_scene_data(const Scene& scene, const Environment& env, Vec3 eye, SceneLights lights);
   // The frame's passes, each timed by gpu_timers: prepare_frame, draw_lit_scene, post_process.
