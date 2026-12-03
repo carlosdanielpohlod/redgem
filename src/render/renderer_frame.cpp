@@ -86,6 +86,11 @@ void Renderer::Impl::prepare_frame(const Scene& scene, const Camera3D& camera, c
   prepare_scene_data(scene, env, to_vec3(camera.position), std::move(lights));
   view_aspect = aspect;
   view_model_fov = view_model_fov_of(scene);
+  draw_frame_maps(camera, env, particles);
+}
+
+// The pictures the view reads: the sun's shadow map and this frame's face of the reflections.
+void Renderer::Impl::draw_frame_maps(const Camera3D& camera, const Environment& env, const ParticleSystem* particles) {
   gpu_timers.begin(GpuPass::Shadows);
   draw_shadow_map(camera, env, particles);
   gpu_timers.begin(GpuPass::Reflection);

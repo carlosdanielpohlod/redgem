@@ -113,16 +113,17 @@ int saturation(::Color c) { return static_cast<int>(c.b) - static_cast<int>(c.r)
 // A Radiance picture of an even grey sky, flat (not run-length encoded).
 constexpr int kSkyWide = 16;
 constexpr int kSkyHigh = 8;
-constexpr char kGrey = 64;          // of each color's 255, at the exponent below
-constexpr char kOneExponent = 128;  // Radiance's exponent for values under 1
+constexpr unsigned char kGrey = 64;          // of each color's 255, at the exponent below
+constexpr unsigned char kOneExponent = 128;  // Radiance's exponent for values under 1
 
 std::filesystem::path grey_sky() {
   const std::filesystem::path images = test::temp_root() / "redgem_air_sky";
   std::filesystem::create_directories(images);
   std::ofstream out(images / "grey.hdr", std::ios::binary);
   out << "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y " << kSkyHigh << " +X " << kSkyWide << "\n";
-  const char pixel[] = {kGrey, kGrey, kGrey, kOneExponent};
-  for (int texel = 0; texel < kSkyWide * kSkyHigh; ++texel) out.write(pixel, sizeof(pixel));
+  const unsigned char pixel[] = {kGrey, kGrey, kGrey, kOneExponent};
+  for (int texel = 0; texel < kSkyWide * kSkyHigh; ++texel)
+    out.write(reinterpret_cast<const char*>(pixel), sizeof(pixel));
   return images;
 }
 

@@ -375,9 +375,12 @@ TEST_CASE("a flood of tiny messages through a relay is passed on a poll's worth 
   REQUIRE(meeting.relay.wait(kLongWaitSeconds));  // the flood arrived
   meeting.relay.poll(kRoundSeconds);
   REQUIRE(Socket::wait({{&opener.socket, false}}, kLongWaitSeconds));  // and what was passed on
-  opener.listen();
+  // (The one poll's worth may reach the opener in pieces; the relay is not polled again meanwhile.)
   int passed_on = 0;
-  while (opener.heard.next()) ++passed_on;
+  do {
+    opener.listen();
+    while (opener.heard.next()) ++passed_on;
+  } while (passed_on < kMaxMessagesPerPoll && Socket::wait({{&opener.socket, false}}, kShortWaitSeconds));
   CHECK(passed_on == kMaxMessagesPerPoll);
   // The rest comes with the next polls: nothing is lost.
   REQUIRE(meeting.until([&] {
