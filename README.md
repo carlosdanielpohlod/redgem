@@ -19,14 +19,14 @@ import it from **Blender**, test your game with Play, and export a standalone bu
 > **Experimental.** Check the [known limitations](KNOWN_LIMITATIONS.md) before starting a project.
 
 <p align="center">
-  <a href="https://www.redgem-engine.org/#showcase"><img src="https://www.redgem-engine.org/assets/poster-0.5.jpg" alt="Watch the RedGem demo video" width="720"></a><br>
+  <a href="https://www.redgem-engine.org/#showcase"><img src="docs/images/water-coast.webp" alt="Real-time coastal water with foam over a rocky shore, rendered by RedGem" width="720"></a><br>
   <a href="https://www.redgem-engine.org/#showcase">Watch the demo</a> ·
   <a href="https://www.redgem-engine.org/">Site</a> ·
   <a href="https://www.redgem-engine.org/manual/">Manual</a>
 </p>
 
 <details>
-<summary>Assets in the demo video</summary>
+<summary>Assets in the demo video and the coast picture</summary>
 
 [Treasure Chest](https://polyhaven.com/a/treasure_chest) by Rico Cilliers,
 [Coast Rocks 01](https://polyhaven.com/a/coast_rocks_01) by Rico Cilliers and Rob Tuytel and the
