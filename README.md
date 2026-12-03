@@ -12,8 +12,8 @@ RedGem is a 3D game engine with an editor and **Ruby** scripting. Build a level 
 import it from **Blender**, test your game with Play, and export a standalone build.
 
 <p align="center">
-  <img src="docs/images/editor.webp" alt="The RedGem editor: a treasure chest on a scanned coast in the Scene view, with the Hierarchy, the Inspector and the Project panel" width="900"><br>
-  <sub>The editor. Scene: <a href="https://polyhaven.com/a/treasure_chest">Treasure Chest</a> by Rico Cilliers, the coast scan and the sky from <a href="https://polyhaven.com">Poly Haven</a> (CC0).</sub>
+  <img src="docs/images/editor-street.webp" alt="The RedGem editor: a parked car on a street at dusk in the Scene view, its Ruby scene script open beside it, and the Inspector" width="900"><br>
+  <sub>The editor on the showcase street. Assets: see <a href="showcase/CREDITS.md">showcase/CREDITS.md</a>.</sub>
 </p>
 
 > **Experimental.** Check the [known limitations](KNOWN_LIMITATIONS.md) before starting a project.
@@ -121,8 +121,19 @@ The engine itself is **C++17**, built with CMake. Demo assets come from
 | Linux (x86_64) | [redgem-linux-x86_64.tar.gz](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-linux-x86_64.tar.gz) | unpack, run `bin/redgem` |
 | Linux (x86_64), AppImage | [RedGem-x86_64.AppImage](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/RedGem-x86_64.AppImage) | `chmod +x` it, run it |
 | Windows (x86_64) | [redgem-windows-x86_64.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-windows-x86_64.zip) | unpack, run `redgem.exe` |
-| macOS (Apple Silicon) | [redgem-macos-arm64.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-macos-arm64.zip) | unpack, open `RedGem.app` (unsigned: see the README inside) |
-| macOS (Intel) | [redgem-macos-x86_64.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-macos-x86_64.zip) | unpack, open `RedGem.app` (unsigned: see the README inside) |
+| macOS (Apple Silicon) | [redgem-macos-arm64.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-macos-arm64.zip) | unpack, open `RedGem.app` (see the macOS note below) |
+| macOS (Intel) | [redgem-macos-x86_64.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-macos-x86_64.zip) | unpack, open `RedGem.app` (see the macOS note below) |
+
+> [!WARNING]
+> **macOS:** the app is not signed nor notarized by Apple yet, so macOS refuses to open it the
+> first time. In the unpacked folder, run:
+>
+> ```sh
+> xattr -dr com.apple.quarantine RedGem.app
+> ```
+>
+> Or right-click `RedGem.app` and choose *Open* (on macOS 15 and later: try once, then
+> *System Settings > Privacy & Security > Open Anyway*).
 
 In the project hub, choose **New game**, select **Platformer**, and create a project. Open it and
 press **Play**. Use WASD to move and Space to jump. See the [installation guide](docs/install.md)
