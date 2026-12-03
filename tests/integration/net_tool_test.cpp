@@ -84,7 +84,8 @@ TEST_CASE("game_net keeps a guest out of a game that is full") {
   CHECK(has(result, "guest 1: online as #2"));
   CHECK(has(result, "guest 2: not in the game: \"the game is full: no place is left of the 2 it has\""));
   // (Through a lagging link the refusal comes too, before the hang-up.)
-  const Json lagged = game.call({{"players", 2}, {"frames", kOneSecond}, {"latency_ms", 100}});
+  // (Two seconds: a slow machine needs more than one for the join and refusal to cross the lag.)
+  const Json lagged = game.call({{"players", 2}, {"frames", kOneSecond * 2}, {"latency_ms", 100}});
   CHECK(has(lagged, "guest 1: online as #2"));
   CHECK(has(lagged, "guest 2: not in the game: \"the game is full: no place is left of the 2 it has\""));
 }

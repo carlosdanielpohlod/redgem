@@ -347,10 +347,19 @@ voice::VoiceSetup fake_voice(const std::filesystem::path& folder) {
   return setup;
 }
 
+// The key the shortcut's Ctrl is: on a Mac the UI swaps Cmd and Ctrl, so a Mac's Ctrl is Cmd.
+#ifdef __APPLE__
+constexpr ImGuiKey kShortcutMod = ImGuiMod_Super;
+constexpr ImGuiKey kShortcutKey = ImGuiKey_LeftSuper;
+#else
+constexpr ImGuiKey kShortcutMod = ImGuiMod_Ctrl;
+constexpr ImGuiKey kShortcutKey = ImGuiKey_LeftCtrl;
+#endif
+
 void press_shortcut(EditorApp& app, bool down) {
   ImGuiIO& io = ImGui::GetIO();
-  io.AddKeyEvent(ImGuiMod_Ctrl, down);
-  io.AddKeyEvent(ImGuiKey_LeftCtrl, down);
+  io.AddKeyEvent(kShortcutMod, down);
+  io.AddKeyEvent(kShortcutKey, down);
   io.AddKeyEvent(ImGuiKey_Space, down);
   run(app, kClickFrames);
 }
