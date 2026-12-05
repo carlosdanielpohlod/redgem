@@ -103,6 +103,8 @@ class SettingsTest < RedGemTest::Case
     details = Settings.quality_details
     assert_equal [2, true], [details[:msaa], details[:antialias]]
     assert_in_delta 0.5, details[:bloom]
+    Settings.quality_details = { scene_resolution: 0.75 }
+    assert_in_delta 0.75, Settings.quality_details[:scene_resolution]
     assert_raises(ArgumentError) { Settings.quality_details = { ray_tracing: true } }
   end
 

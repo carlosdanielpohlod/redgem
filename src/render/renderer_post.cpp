@@ -196,7 +196,7 @@ void Renderer::Impl::tone_map(const Environment& env) {
   send_exposure(composite_shader, env.auto_exposure);
   SetShaderValueTexture(composite_shader, GetShaderLocation(composite_shader, shaders::kBloomTexture), bloom_a.texture);
   send_underwater();
-  draw_full(lit_picture(), hdr.texture.width, hdr.texture.height);
+  draw_full(lit_picture(), ldr.texture.width, ldr.texture.height);
   EndShaderMode();
   EndTextureMode();
 }
@@ -228,8 +228,8 @@ void Renderer::Impl::send_underwater() {
 // Smooths the edges of the tone mapped picture into `output` (the screen when null); smoothed with
 // the frames before, it is sharpened a little instead.
 void Renderer::Impl::antialias(const RenderTexture2D* output) {
-  const int width = hdr.texture.width;
-  const int height = hdr.texture.height;
+  const int width = ldr.texture.width;
+  const int height = ldr.texture.height;
   if (output != nullptr) BeginTextureMode(*output);
   begin_finish(width, height);
   draw_full(ldr, width, height);
@@ -250,9 +250,11 @@ const Shader& Renderer::Impl::begin_finish(int width, int height) {
   return finish;
 }
 
-// The scene's depth goes along, so overlays drawn into `output` afterwards are occluded by it.
+// The scene's depth goes along, so overlays drawn into `output` afterwards are occluded by it
+// (stretched to the output's size when the scene was drawn smaller).
 void Renderer::Impl::copy_depth_to(const RenderTexture2D& output) {
-  copy_buffer(hdr.id, output.id, hdr.texture.width, hdr.texture.height, Buffer::Depth);
+  const PictureSides from{hdr.texture.width, hdr.texture.height};
+  stretch_depth(hdr.id, output.id, from, {output.texture.width, output.texture.height});
   rlDisableFramebuffer();
 }
 

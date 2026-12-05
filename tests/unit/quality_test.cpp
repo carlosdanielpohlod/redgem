@@ -141,6 +141,19 @@ TEST_CASE("ultra draws made levels where they were made for, the presets below n
   CHECK(low.shadow_bias == doctest::Approx(2.0f));
 }
 
+TEST_CASE(
+    "ultra draws the scene at the output's size, high at two thirds to three quarters, the presets below smaller") {
+  CHECK(preset_caps(QualityPreset::Ultra).scene_resolution == doctest::Approx(1.0f));
+  const float high = preset_caps(QualityPreset::High).scene_resolution;
+  CHECK(high >= 0.67f);
+  CHECK(high <= 0.75f);
+  CHECK(preset_caps(QualityPreset::Medium).scene_resolution < high);
+  CHECK(preset_caps(QualityPreset::Low).scene_resolution <= preset_caps(QualityPreset::Medium).scene_resolution);
+  QualityCaps other = preset_caps(QualityPreset::High);
+  other.scene_resolution = 1.0f;
+  CHECK_FALSE(other == preset_caps(QualityPreset::High));  // (a share of its own makes another quality)
+}
+
 TEST_CASE("a custom level detail is held between the least and the most") {
   QualityCaps caps;
   caps.level_detail = 0.0f;

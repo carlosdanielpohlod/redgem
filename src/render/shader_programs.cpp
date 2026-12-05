@@ -261,6 +261,8 @@ TemporalUniforms find_temporal_uniforms(const Shader& temporal) {
   found.depth_projection = GetShaderLocation(temporal, shaders::kDepthProjection);
   found.current_jitter = GetShaderLocation(temporal, shaders::kCurrentJitter);
   found.previous_jitter = GetShaderLocation(temporal, shaders::kPreviousJitter);
+  found.input_texel = GetShaderLocation(temporal, shaders::kInputTexel);
+  found.upscaling = GetShaderLocation(temporal, shaders::kUpscaling);
   return found;
 }
 

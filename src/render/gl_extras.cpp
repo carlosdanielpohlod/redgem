@@ -23,6 +23,8 @@ constexpr bool kMobileContext = true;
 #else
 constexpr bool kMobileContext = false;
 #endif
+// GL_TEXTURE_LOD_BIAS, desktop OpenGL's alone (no OpenGL ES header names it).
+constexpr GLenum kLevelBias = 0x8501;
 constexpr GLenum kDepthFormat = GL_DEPTH_COMPONENT24;  // of every depth the scene's pictures share
 // The longest a frame is waited for: past it the card is taken to be stuck, and drawing goes on.
 constexpr int kLongestFenceWaitSeconds = 10;
@@ -281,6 +283,26 @@ void copy_buffer(unsigned int from, unsigned int to, int width, int height, Buff
   const int mask = which == Buffer::Color ? GL_COLOR_BUFFER_BIT : GL_DEPTH_BUFFER_BIT;
   rlBlitFramebuffer(0, 0, width, height, 0, 0, width, height, mask);
 }
+
+void stretch_depth(unsigned int from, unsigned int to, PictureSides from_sides, PictureSides to_sides) {
+  rlBindFramebuffer(RL_READ_FRAMEBUFFER, from);
+  rlBindFramebuffer(RL_DRAW_FRAMEBUFFER, to);
+  glBlitFramebuffer(0, 0, from_sides.width, from_sides.height, 0, 0, to_sides.width, to_sides.height,
+                    GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+}
+
+namespace {
+void bias_levels(GLenum target, unsigned int texture, float levels) {
+  if (kMobileContext || texture == 0) return;
+  glBindTexture(target, texture);
+  glTexParameterf(target, kLevelBias, levels);
+  glBindTexture(target, 0);
+}
+}  // namespace
+
+void bias_texture_levels(unsigned int texture, float levels) { bias_levels(GL_TEXTURE_2D, texture, levels); }
+
+void bias_array_levels(unsigned int texture, float levels) { bias_levels(GL_TEXTURE_2D_ARRAY, texture, levels); }
 
 void copy_depth_square(const DepthSquare& from, const DepthSquare& to, int size) {
   rlBindFramebuffer(RL_READ_FRAMEBUFFER, from.framebuffer);

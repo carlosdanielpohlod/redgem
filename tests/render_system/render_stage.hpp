@@ -47,6 +47,8 @@ class RenderStage {
   void set_clock(double seconds) { renderer_->set_clock(seconds); }
   void upload(const SceneDesc& desc) { renderer_->upload(desc); }
   void set_underwater(const UnderwaterView& view) { renderer_->set_underwater(view); }
+  // What the next draws allow (ultra's, everything, until set).
+  void set_quality(const QualityCaps& caps) { renderer_->set_quality(caps); }
   // Brings the uploaded scene up to date with what changed in `desc` since, as the editor does
   // every frame (new pictures and materials, and their values).
   void sync(const SceneDesc& desc) { renderer_->sync(desc); }

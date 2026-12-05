@@ -1151,15 +1151,16 @@ end
 Each change shows at once; `Settings.save` keeps them for the game's next runs. A quality caps
 what the level's environment asks for (samples a pixel, temporal anti-aliasing, shadow cascades
 and distance, scattered copies and how far they show, the sky picture's size, ambient occlusion,
-bloom, how far the levels of detail made as the game loads hold): `:ultra` draws the level as it
-was made, and nothing ever gets more than it asked for.
+bloom, how far the levels of detail made as the game loads hold, the share of the window the
+scene is drawn at before it is rebuilt at full size): `:ultra` draws the level as it was made, at
+the window's size, and nothing ever gets more than it asked for.
 `:high` allows 2 samples a pixel, 3 shadow cascades, three quarters of the shadows' reach and of
-the scattered copies (and of how far they show), 2 lights with shadows, and made levels of detail
-a little nearer than ultra's; `:medium` 2 samples, 2
+the scattered copies (and of how far they show), 2 lights with shadows, made levels of detail
+a little nearer than ultra's, and the scene drawn at three quarters of the window's sides; `:medium` 2 samples, 2
 cascades, half the shadows' reach and of the scattered copies (and of how far they show), a
-quarter of the sky picture's size, half the ambient occlusion, 1 light with shadows and made levels at a quarter of ultra's distance; `:low` no samples and no temporal smoothing, 1 cascade, 35% of the reach,
+quarter of the sky picture's size, half the ambient occlusion, 1 light with shadows, made levels at a quarter of ultra's distance and the scene at two thirds of the window's sides; `:low` no samples and no temporal smoothing, 1 cascade, 35% of the reach,
 a quarter of the copies, an eighth of the sky picture, no ambient occlusion, no bloom, no
-lights with shadows and made levels as medium's.
+lights with shadows, made levels as medium's and the scene at half the window's sides.
 Until the player (or `game.json`) chooses a quality, the game draws at the one picked for the
 graphics card (see [game.json](../shipping.md)), and `Settings.save` does not keep it: the next run
 picks again.
