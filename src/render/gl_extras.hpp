@@ -13,7 +13,9 @@ namespace redgem::render_detail {
 
 // A framebuffer of several samples per pixel: color (half floats, as the scene's picture) and
 // depth, as render buffers. Its framebuffer is 0 when the graphics card cannot make it (its size
-// and samples still say what was asked).
+// and samples still say what was asked). With motion, it also has a second color (where each
+// pixel moved from, half floats) and its depth and that color are textures a shader reads sample
+// by sample (see has_multisample_textures).
 struct Multisampled {
   unsigned int framebuffer = 0;
   unsigned int color = 0;
@@ -21,8 +23,26 @@ struct Multisampled {
   int width = 0;
   int height = 0;
   int samples = 0;
+  unsigned int motion = 0;
+  bool motion_asked = false;
 };
-Multisampled load_multisampled(int width, int height, int samples);
+Multisampled load_multisampled(int width, int height, int samples, bool with_motion = false);
+// Whether the card has textures of several samples a pixel a shader reads (desktop OpenGL; not
+// OpenGL ES 3.0).
+bool has_multisample_textures();
+// How many colors of the bound framebuffer are drawn into: the first, or the first two.
+void draw_colors(int count);
+inline constexpr int kOneColor = 1;
+inline constexpr int kWithMotion = 2;
+// Sets every texel of the bound framebuffer's second color to `rgba`.
+void clear_second_color(const float* rgba);
+// Makes `texture` the second color of `framebuffer` (0: takes it away).
+void attach_second_color(unsigned int framebuffer, unsigned int texture);
+// Binds a texture of several samples a pixel to `slot` (0: unbinds it).
+void bind_samples(int slot, unsigned int texture);
+// Draws one triangle over the whole bound framebuffer (its vertex shader places it), with the
+// depth it writes always kept.
+void draw_over_whole_target();
 void release(Multisampled& target);
 // Averages its samples into the color and depth of `framebuffer` (of the same size, its depth a
 // depth_texture). False when the graphics card would not.

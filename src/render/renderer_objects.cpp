@@ -124,7 +124,7 @@ void Renderer::Impl::cover_edges(bool cut_out) {
   send(shader, lit_uniforms.alpha_to_coverage, on ? kOn : kOff);
   if (!covering) return;
   set_alpha_to_coverage(on);
-  if (on) {
+  if (on || writing_motion) {
     rlDisableColorBlend();
   } else {
     rlEnableColorBlend();

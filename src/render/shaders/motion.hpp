@@ -63,8 +63,11 @@ uniform float covering;  // on: how much a see-through surface covers the pixel,
 out vec4 finalColor;
 )GLSL";
 
-inline constexpr const char* kMotionMain = R"GLSL(
-const float SWITCH_ON = 0.5;
+// Where a pixel moved from (see kMotionMain's output), as the motion pass and the lit pass both
+// work it out: from the vertex's place now and the last frame's (nowClip, beforeClip), with the
+// last frame's depth signed for copies drawn in a pattern of their pixels. Needs SWITCH_ON,
+// alphaDithered and fragCopy before it.
+inline constexpr const char* kMotionOf = R"GLSL(
 const float NDC_TO_TEXTURE = 0.5;   // normalized device coordinates span 2 across, a texture 1
 const float NOWHERE = 0.0001;       // a w this small was behind the last frame's camera
 const float INVALID_DEPTH = -1024.0;  // the surface was behind the previous camera
@@ -76,6 +79,17 @@ float previousDepth() {
   float depth = log2(1.0 + beforeClip.w);
   return stochasticCoverage() ? -depth : depth;
 }
+// What moved (rg), its previous depth (b) and whether it is water (a's 0: what the opaque write).
+vec4 movedFrom() {
+  vec2 now = nowClip.xy / nowClip.w;
+  vec2 before = beforeClip.w > NOWHERE ? beforeClip.xy / beforeClip.w : now;
+  return vec4((now - before) * NDC_TO_TEXTURE, previousDepth(), 0.0);
+}
+)GLSL";
+
+inline constexpr const char* kMotionSwitchOn = "const float SWITCH_ON = 0.5;  // switches arrive as floats\n";
+
+inline constexpr const char* kMotionMain = R"GLSL(
 bool leftOut(float alpha) {
   if (alpha >= alphaCeiling) return true;
   return alphaDithered > SWITCH_ON ? alpha <= pixelNoise() : alpha < alphaCutoff;
@@ -89,14 +103,60 @@ void main() {
     finalColor = vec4(0.0, 0.0, 0.0, alpha);
     return;
   }
-  vec2 now = nowClip.xy / nowClip.w;
-  vec2 before = beforeClip.w > NOWHERE ? beforeClip.xy / beforeClip.w : now;
-  finalColor = vec4((now - before) * NDC_TO_TEXTURE, previousDepth(), waterEnabled > SWITCH_ON ? 1.0 : 0.0);
+  vec4 moved = movedFrom();
+  finalColor = vec4(moved.rgb, waterEnabled > SWITCH_ON ? 1.0 : 0.0);
+}
+)GLSL";
+
+inline constexpr const char* kWritesMotion = "writesMotion";
+
+// The lit pass's own motion (see Renderer::Impl::draw_surfaces): while writesMotion is on, its
+// opaque surfaces write where each pixel moved from into a second color, as the motion pass would.
+inline constexpr const char* kLitMotionFragment = R"GLSL(
+in vec4 nowClip;
+in vec4 beforeClip;
+uniform float writesMotion;
+layout(location = 1) out vec4 motionColor;
+)GLSL";
+
+inline constexpr const char* kMotionSamples = "motionSamples";
+inline constexpr const char* kDepthSamples = "depthSamples";
+inline constexpr const char* kSampleCount = "sampleCount";
+
+// The lit pass's motion and depth, drawn with several samples a pixel, taken into the motion
+// target one sample a pixel: the nearest, so that a pixel's motion and depth are of one surface
+// (an average of two surfaces' motions or depths would be neither's), and of the one in front
+// where a cut-out edge covers only some of its samples. Drawn as one triangle over the whole
+// target.
+inline constexpr const char* kMotionResolveVertex = R"GLSL(
+#version 330
+const vec2 CORNERS[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));  // a triangle holding -1..1
+void main() { gl_Position = vec4(CORNERS[gl_VertexID], 0.0, 1.0); }
+)GLSL";
+
+inline constexpr const char* kMotionResolveFragment = R"GLSL(
+#version 330
+uniform sampler2DMS motionSamples;
+uniform sampler2DMS depthSamples;
+uniform int sampleCount;
+out vec4 finalColor;
+void main() {
+  ivec2 at = ivec2(gl_FragCoord.xy);
+  int nearest = 0;
+  float depth = texelFetch(depthSamples, at, 0).r;
+  for (int i = 1; i < sampleCount; ++i) {
+    float d = texelFetch(depthSamples, at, i).r;
+    if (d < depth) { depth = d; nearest = i; }
+  }
+  finalColor = texelFetch(motionSamples, at, nearest);
+  gl_FragDepth = depth;
 }
 )GLSL";
 
 // The motion pass's fragment shader, whole: its fading copies as the lit pass's (copy_fade.hpp).
-inline std::string motion_fragment() { return std::string(kMotionHead) + kCopyFade + kMotionMain; }
+inline std::string motion_fragment() {
+  return std::string(kMotionHead) + kCopyFade + kMotionSwitchOn + kMotionOf + kMotionMain;
+}
 
 // The motion pass's vertex shader, whole: the lit pass's placement, done twice.
 inline std::string motion_vertex() {

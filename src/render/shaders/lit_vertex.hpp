@@ -157,6 +157,27 @@ vec2 keptOf(vec4 copy, float distance) {
 }
 )GLSL";
 
+// The lit pass's own motion (see Renderer::Impl::draw_surfaces): while writesMotion is on, its
+// opaque surfaces write where each pixel moved from into a second color, as the motion pass would
+// (motion.hpp).
+inline constexpr const char* kLitMotionVertex = R"GLSL(
+uniform sampler2D previousTexels;
+uniform float previousTime;
+uniform mat4 viewProjection;           // this frame's camera, without the jitter
+uniform mat4 previousViewProjection;   // the last frame's
+uniform float writesMotion;
+out vec4 nowClip;
+out vec4 beforeClip;
+
+// Where the vertex (at `world` now, of the copy whose record starts at `record`) is seen now and
+// was the frame before, when the pass writes motion.
+void noteMotion(vec4 world, int record) {
+  nowClip = viewProjection * world;
+  beforeClip = nowClip;
+  if (writesMotion > SWITCH_ON) beforeClip = previousViewProjection * placed(previousTexels, record, previousTime, true);
+}
+)GLSL";
+
 inline constexpr const char* kLitVertexMain = R"GLSL(
 out vec3 fragPosition;
 out vec2 fragTexCoord;
@@ -190,6 +211,7 @@ void main() {
   fragColor = vertexColor;
   fragNormal = normalize(normalToWorld * shaped(vertexNormal, frameTexels, shapes, NORMAL_DELTA));
   fragTint = look.rgb;
+  noteMotion(world, record);
   gl_Position = matProjection * matView * world;
 }
 )GLSL";
@@ -210,7 +232,7 @@ inline std::string shape_key_limits() {
 
 // The lit (and depth) pass's vertex shader, whole.
 inline std::string lit_vertex() {
-  return std::string(kVertexHead) + kWaterWaves + shape_key_limits() + kVertexPlacement + kLitVertexMain;
+  return std::string(kVertexHead) + kWaterWaves + shape_key_limits() + kVertexPlacement + kLitMotionVertex + kLitVertexMain;
 }
 
 }  // namespace redgem::shaders

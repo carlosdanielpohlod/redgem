@@ -86,6 +86,7 @@ void main() {
   color = throughAir(color, fragPosition);
   bool shown = covering || alphaMixed > SWITCH_ON;  // its alpha says how much of the pixel it covers
   finalColor = vec4(color, shown ? min(alpha, 1.0) : 1.0);
+  motionColor = writesMotion > SWITCH_ON ? movedFrom() : vec4(0.0);
 }
 )GLSL";
 

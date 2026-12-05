@@ -144,13 +144,19 @@ void Renderer::Impl::draw_lit_scene(const Camera3D& camera, const ParticleSystem
   if (sampled) resolve_samples();
 }
 
+// Where the opaque surfaces moved from is written by the lit pass itself where it can, else drawn
+// again by the motion pass.
 void Renderer::Impl::draw_surfaces(Vec3 viewer, bool sampled) {
   covering = sampled;
+  const bool own_motion = motion_in_lit();
+  if (own_motion) begin_lit_motion();
   const std::size_t first = draw_objects(false, viewer);
+  if (own_motion) end_lit_motion();
   covering = false;
   draw_decals();
   gpu_timers.begin(GpuPass::Motion);
-  if (temporal.on) draw_motion(first, viewer);
+  if (own_motion) resolve_lit_motion();
+  if (temporal.on && !own_motion) draw_motion(first, viewer);
   gpu_timers.begin(GpuPass::SeeThrough);
   if (lit_features.water) capture_water_background();
   draw_see_through(first, viewer);

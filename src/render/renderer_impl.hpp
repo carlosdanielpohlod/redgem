@@ -100,6 +100,10 @@ inline constexpr int kSkyViewSlot = 22;
 inline constexpr int kTransmittanceSlot = 23;
 inline constexpr int kMultipleSlot = 24;
 inline constexpr int kHighestAirSlot = kMultipleSlot;  // the card needs one texture unit more
+// Where the motion resolve reads the lit pass's motion and depth of several samples a pixel (no
+// other texture is read then).
+inline constexpr int kMotionSamplesSlot = 0;
+inline constexpr int kDepthSamplesSlot = 1;
 
 // raylib numbers what is on the graphics card; zero is what was never loaded (or is released).
 inline bool loaded(const Texture2D& texture) { return texture.id != 0; }
@@ -327,6 +331,13 @@ struct Renderer::Impl {
   Shader antialias_shader{};
   Shader motion_shader{};  // temporal anti-aliasing: where things were, mixing the frames, sharpening
   render_detail::MotionUniforms motion_uniforms;
+  // The lit pass writes its own motion where it can (see motion_in_lit): where it takes the last
+  // frame's view, records and time, and whether it writes it.
+  render_detail::MotionUniforms lit_motion;
+  int lit_writes_motion = render_detail::kNoLocation;
+  // Takes the lit pass's motion and depth of several samples a pixel into the motion target.
+  Shader motion_resolve_shader{};
+  bool writing_motion = false;  // the lit pass is writing motion: its blending stays off
   int motion_instance_slot = render_detail::kNoLocation;
   Shader temporal_shader{};
   render_detail::TemporalUniforms temporal_uniforms;
@@ -496,6 +507,7 @@ struct Renderer::Impl {
   // The lit shader with these features (compiled again only when they change: the sky picture or
   // soft shadows switched on or off).
   void compile_lit(const shaders::LitFeatures& features);
+  void load_motion_resolve();
   void use_lit_features(const shaders::LitFeatures& features);
   void load_sky();
   void release();
@@ -509,7 +521,8 @@ struct Renderer::Impl {
   void load_fixed_targets();
   // The post-processing targets, made again when the output changes size, and the scene's picture
   // of `samples` a pixel (none for 0).
-  void ensure_targets(int width, int height, int samples);
+  // `motion`: the lit pass may write its motion (temporal anti-aliasing is asked for).
+  void ensure_targets(int width, int height, int samples, bool motion);
   void make_targets(int width, int height);
   // Copies the picture of several samples a pixel into hdr; when the card cannot, says so once and
   // draws one sample a pixel from then on.
@@ -865,6 +878,17 @@ struct Renderer::Impl {
   // from, into `motion`; drawing goes on where it was.
   void draw_motion(std::size_t first, Vec3 viewer);
   void send_motion_frame(Vec3 viewer);
+  // The last frame's view, records and time, to a pass that works out where things moved from.
+  void send_motion_view(const Shader& program, const render_detail::MotionUniforms& at);
+  // Whether the lit pass writes where its opaque surfaces moved from, in place of the motion pass:
+  // into the picture's second color (several samples a pixel only where the card has textures of
+  // them; elsewhere the motion pass draws it).
+  bool motion_in_lit() const;
+  void begin_lit_motion();
+  void end_lit_motion();
+  // The lit pass's motion and depth into the motion target, one sample a pixel; drawing goes on
+  // where it was.
+  void resolve_lit_motion();
   // Where this frame's particles and see-through surfaces (which write no motion: what is behind
   // them shows through) cover the picture, into the motion target's alpha.
   void mark_particle_cover();

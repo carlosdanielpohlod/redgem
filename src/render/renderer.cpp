@@ -132,7 +132,8 @@ void Renderer::draw_plain(const Scene& scene, const Camera3D& camera, const Rend
   impl_->prepare_water_ripples(scene, water_ripples);
   Environment env = within_quality(scene_environment(scene), impl_->quality, impl_->gpu);
   env.auto_exposure = with_overrides(env.auto_exposure, impl_->exposure_overrides);
-  impl_->ensure_targets(width, height, env.msaa);
+  const bool temporal = env.temporal_antialias && impl_->temporal_allowed && impl_->gpu.temporal;
+  impl_->ensure_targets(width, height, env.msaa, temporal);
   impl_->temporal.viewer = viewer_of(scene);
   const float aspect = static_cast<float>(width) / static_cast<float>(height);
   impl_->draw_timed_passes(scene, camera, env, aspect, particles, output);

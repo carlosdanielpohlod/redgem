@@ -133,9 +133,11 @@ bool fits(const RenderTexture2D& target, int width, int height) {
   return loaded(target) && target.texture.width == width && target.texture.height == height;
 }
 
-// Whether the picture of several samples was already asked for at this size (made or not).
-bool asked_before(const Multisampled& target, int width, int height, int samples) {
-  return target.samples == samples && target.width == width && target.height == height;
+// Whether the picture of several samples was already asked for at this size (made or not), with
+// its motion or without.
+bool asked_before(const Multisampled& target, int width, int height, int samples, bool motion) {
+  return target.samples == samples && target.width == width && target.height == height &&
+         target.motion_asked == motion;
 }
 
 // Whether several samples a pixel were asked for and the graphics card could not make them.
@@ -157,12 +159,13 @@ void Renderer::Impl::load_fixed_targets() {
   }
 }
 
-void Renderer::Impl::ensure_targets(int width, int height, int asked) {
+void Renderer::Impl::ensure_targets(int width, int height, int asked, bool motion) {
   if (!fits(hdr, width, height)) make_targets(width, height);
   const int samples = asked;  // (the environment's, which the card's abilities already held it to)
-  if (asked_before(scene_samples, width, height, samples)) return;
+  if (asked_before(scene_samples, width, height, samples, motion)) return;
   render_detail::release(scene_samples);
-  scene_samples = samples > 0 ? load_multisampled(width, height, samples) : Multisampled{0, 0, 0, width, height, 0};
+  scene_samples = samples > 0 ? load_multisampled(width, height, samples, motion)
+                              : Multisampled{0, 0, 0, width, height, 0, 0, motion};
   if (refused(scene_samples)) {
     log::warning("the graphics card cannot draw " + std::to_string(samples) + " samples a pixel: drawing one");
   }
@@ -225,9 +228,11 @@ void Renderer::Impl::ensure_temporal_targets() {
   SetTextureWrap(motion.depth, TEXTURE_WRAP_CLAMP);        // read around each pixel, at the edges too
   for (RenderTexture2D& history : histories) history = load_target(width, height, kHdrFormat, false);
   for (const RenderTexture2D* target : {&motion, &histories[0], &histories[1]}) clear(*target);
+  attach_second_color(hdr.id, motion.texture.id);  // (where the lit pass writes its motion without samples)
 }
 
 void Renderer::Impl::release_temporal_targets() {
+  if (loaded(hdr) && loaded(motion)) attach_second_color(hdr.id, 0);
   for (RenderTexture2D* target : {&motion, &histories[0], &histories[1]}) unload(*target);
 }
 

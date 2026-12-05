@@ -17,6 +17,7 @@
 #include "render/shaders/lit_clearcoat.hpp"
 #include "render/shaders/lit_foliage.hpp"
 #include "render/shaders/lit_main.hpp"
+#include "render/shaders/motion.hpp"
 #include "render/shaders/lit_terrain.hpp"
 #include "render/shaders/lit_water.hpp"
 #include "render/shaders/water_waves.hpp"
@@ -70,7 +71,7 @@ uniform vec3 pointLightColors[MAX_POINT_LIGHTS];
 uniform float pointLightRanges[MAX_POINT_LIGHTS];
 uniform vec4 pointLightSpots[MAX_POINT_LIGHTS];  // a spot's axis times its cone's scale, and its offset (0, 0, 0, 1: a point light)
 
-out vec4 finalColor;
+layout(location = 0) out vec4 finalColor;
 
 const float PI = 3.14159265;
 const float TWO_PI = 6.28318531;
@@ -214,7 +215,7 @@ inline std::string lit_switches(const LitFeatures& features) {
 inline std::string lit_fragment(const LitFeatures& features = {}) {
   const std::string switches = lit_switches(features);
   std::string source =
-      std::string(kLitHead) + kCopyFade + kLitAlpha + kLitShadows + kLitLocalShadows + kLitFoliage + kLitSky;
+      std::string(kLitHead) + kCopyFade + kLitAlpha + kLitMotionFragment + kMotionOf + kLitShadows + kLitLocalShadows + kLitFoliage + kLitSky;
   if (features.atmosphere) source += std::string(kAtmosphereCommon) + kAtmosphereReading + kCloudLayer;
   source += std::string(kLitAir) + kLitClearcoat;
   if (features.water) source += std::string(kWaterWaves) + kWaterFilter + kLitWater;

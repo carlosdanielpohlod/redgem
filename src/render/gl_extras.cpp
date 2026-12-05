@@ -32,6 +32,9 @@ constexpr GLenum kNvxAvailableKilobytes = 0x9049;
 constexpr GLenum kAtiTextureFreeKilobytes = 0x87FC;
 constexpr std::size_t kAtiMeminfoValues = 4;  // free, largest free block, and the same for shared memory
 
+// Makes a picture's depth and its second color (where each pixel moved from) textures of its samples.
+void attach_motion_samples(Multisampled& target);
+
 // Whether the card has said it ran out of memory: remembered from the first time, for good.
 bool& out_of_memory_seen() {
   static bool seen = false;
@@ -144,19 +147,24 @@ int largest_target_side() {
   return std::min(texture, buffer);
 }
 
-Multisampled load_multisampled(int width, int height, int samples) {
-  Multisampled target{rlLoadFramebuffer(), 0, 0, width, height, samples};
+Multisampled load_multisampled(int width, int height, int samples, bool with_motion) {
+  Multisampled target{rlLoadFramebuffer(), 0, 0, width, height, samples, 0, with_motion};
   target.color = render_buffer(width, height, samples, GL_RGBA16F);
-  target.depth = render_buffer(width, height, samples, kDepthFormat);
   rlFramebufferAttach(target.framebuffer, target.color, RL_ATTACHMENT_COLOR_CHANNEL0, RL_ATTACHMENT_RENDERBUFFER, 0);
-  rlFramebufferAttach(target.framebuffer, target.depth, RL_ATTACHMENT_DEPTH, RL_ATTACHMENT_RENDERBUFFER, 0);
+  if (with_motion && has_multisample_textures()) {
+    attach_motion_samples(target);
+  } else {
+    target.depth = render_buffer(width, height, samples, kDepthFormat);
+    rlFramebufferAttach(target.framebuffer, target.depth, RL_ATTACHMENT_DEPTH, RL_ATTACHMENT_RENDERBUFFER, 0);
+  }
   if (rlFramebufferComplete(target.framebuffer)) return target;
   release(target);
-  return Multisampled{0, 0, 0, width, height, samples};  // what was asked, so that it is not asked again
+  return Multisampled{0, 0, 0, width, height, samples, 0, with_motion};  // what was asked, so that it is not asked again
 }
 
 void release(Multisampled& target) {
   glDeleteRenderbuffers(1, &target.color);
+  if (target.motion != 0) glDeleteTextures(1, &target.motion);
   // (rlgl lets the depth buffer go with its framebuffer.)
   if (target.framebuffer != 0) rlUnloadFramebuffer(target.framebuffer);
   target = Multisampled{};
@@ -170,6 +178,35 @@ bool resolve(const Multisampled& target, unsigned int framebuffer) {
                     GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
   rlDisableFramebuffer();
   return no_new_error();
+}
+
+void draw_colors(int count) {
+  constexpr std::array<GLenum, kWithMotion> kColors{GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+  glDrawBuffers(count, kColors.data());
+}
+
+void clear_second_color(const float* rgba) {
+  constexpr GLint kSecondColor = 1;
+  glClearBufferfv(GL_COLOR, kSecondColor, rgba);
+}
+
+void attach_second_color(unsigned int framebuffer, unsigned int texture) {
+  glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+  glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, texture, 0);
+  glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
+void draw_over_whole_target() {
+  constexpr GLsizei kTriangleCorners = 3;
+  static GLuint no_vertices = 0;  // a vertex array is needed to draw, even of no vertices
+  if (no_vertices == 0) glGenVertexArrays(1, &no_vertices);
+  glEnable(GL_DEPTH_TEST);
+  glDepthFunc(GL_ALWAYS);
+  glDepthMask(GL_TRUE);
+  glBindVertexArray(no_vertices);
+  glDrawArrays(GL_TRIANGLES, 0, kTriangleCorners);
+  glBindVertexArray(0);
+  glDepthFunc(GL_LEQUAL);  // (rlgl's)
 }
 
 unsigned int depth_texture(int width, int height) {
@@ -283,6 +320,49 @@ void filter_cube_maps_across_seams() {
   glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
 #endif
 }
+
+#if defined(GRAPHICS_API_OPENGL_ES3)
+
+bool has_multisample_textures() { return false; }
+void bind_samples(int, unsigned int) {}
+namespace {
+void attach_motion_samples(Multisampled&) {}
+}  // namespace
+
+#else
+
+bool has_multisample_textures() { return true; }
+
+void bind_samples(int slot, unsigned int texture) {
+  glActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + slot));
+  glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, texture);
+  glActiveTexture(GL_TEXTURE0);
+}
+
+namespace {
+
+unsigned int sample_texture(const Multisampled& target, GLenum format) {
+  unsigned int texture = 0;
+  glGenTextures(1, &texture);
+  glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, texture);
+  glTexImage2DMultisample(GL_TEXTURE_2D_MULTISAMPLE, target.samples, format, target.width, target.height, GL_TRUE);
+  glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, 0);
+  return texture;
+}
+
+// (rlgl lets the depth texture go with the framebuffer, as it does a depth render buffer.)
+void attach_motion_samples(Multisampled& target) {
+  target.motion = sample_texture(target, GL_RGBA16F);
+  target.depth = sample_texture(target, kDepthFormat);
+  glBindFramebuffer(GL_FRAMEBUFFER, target.framebuffer);
+  glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D_MULTISAMPLE, target.motion, 0);
+  glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D_MULTISAMPLE, target.depth, 0);
+  glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
+}  // namespace
+
+#endif
 
 #if defined(GRAPHICS_API_OPENGL_ES3)
 

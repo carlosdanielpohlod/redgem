@@ -52,6 +52,7 @@ void Renderer::Impl::load_pipeline() {
   motion_uniforms = find_motion_uniforms(motion_shader);
   motion_instance_slot = find_instance_slot(motion_shader);
   temporal_uniforms = find_temporal_uniforms(temporal_shader);
+  load_motion_resolve();
   filter_cube_maps_across_seams();
   particle_buffer = load_particle_buffer(particle_uniforms.look);
   load_fixed_targets();
@@ -86,6 +87,17 @@ void Renderer::Impl::compile_post_shaders() {
   adapt_shader = compile_shader(nullptr, shaders::kAdaptFragment, "exposure adaptation");
 }
 
+// Only where the card has textures of several samples a pixel (see Renderer::Impl::motion_in_lit).
+void Renderer::Impl::load_motion_resolve() {
+  if (!has_multisample_textures()) return;
+  motion_resolve_shader =
+      compile_shader(shaders::kMotionResolveVertex, shaders::kMotionResolveFragment, "motion resolve");
+  assign_slot(motion_resolve_shader, GetShaderLocation(motion_resolve_shader, shaders::kMotionSamples),
+              kMotionSamplesSlot);
+  assign_slot(motion_resolve_shader, GetShaderLocation(motion_resolve_shader, shaders::kDepthSamples),
+              kDepthSamplesSlot);
+}
+
 void Renderer::Impl::compile_lit(const shaders::LitFeatures& features) {
   if (loaded(shader)) UnloadShader(shader);
   shader = compile_shader(shaders::lit_vertex().c_str(), shaders::lit_fragment(features).c_str(), "lit");
@@ -94,6 +106,8 @@ void Renderer::Impl::compile_lit(const shaders::LitFeatures& features) {
   depth_water = find_water_uniforms(depth_shader);
   motion_water = find_water_uniforms(motion_shader);
   lit_instance_slot = find_instance_slot(shader);
+  lit_motion = find_motion_uniforms(shader);
+  lit_writes_motion = GetShaderLocation(shader, shaders::kWritesMotion);
   assign_lit_slots(features);
   for (Material& material : materials) material.shader = shader;
   fallback_material.shader = shader;
@@ -162,7 +176,8 @@ void Renderer::Impl::release_shaders() {
   for (Shader* program :
        {&shader, &depth_shader, &panorama_shader, &occlusion_shader, &sky_shader, &particle_shader, &glow_limit_shader,
         &bright_shader, &blur_shader, &composite_shader, &antialias_shader, &motion_shader, &temporal_shader,
-        &sharpen_shader, &particle_shadow_shader, &luminance_shader, &adapt_shader, &decal_shader}) {
+        &sharpen_shader, &particle_shadow_shader, &luminance_shader, &adapt_shader, &decal_shader,
+        &motion_resolve_shader}) {
     if (loaded(*program)) UnloadShader(*program);
     *program = Shader{};
   }
