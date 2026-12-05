@@ -67,3 +67,23 @@ TEST_CASE("the triangles of a run are the mean each pass drew a frame") {
 TEST_CASE("a frame at sixty a second has a sixtieth of a second") {
   CHECK(kSixtyFramesMilliseconds * 60.0 == doctest::Approx(1000.0));
 }
+
+TEST_CASE("a frame's rate is set by the slower of the card and the program") {
+  FrameCost frame;
+  frame.measured = true;
+  frame.gpu_ms[kShadows] = 10.0;
+  frame.gpu_ms[kSurfaces] = 10.0;
+  frame.cpu_ms[kSurfaces] = 5.0;
+  CHECK(frames_per_second(frame) == doctest::Approx(50.0));
+  frame.cpu_ms[kSurfaces] = 40.0;
+  CHECK(frames_per_second(frame) == doctest::Approx(25.0));
+}
+
+TEST_CASE("a frame not measured has no rate") {
+  FrameCost frame;
+  frame.gpu_ms[kSurfaces] = 10.0;
+  CHECK(frames_per_second(frame) == 0.0);
+  frame.measured = true;
+  frame.gpu_ms[kSurfaces] = 0.0;
+  CHECK(frames_per_second(frame) == 0.0);
+}

@@ -1,5 +1,6 @@
 #include "render/frame_costs.hpp"
 
+#include <algorithm>
 #include <numeric>
 
 namespace redgem {
@@ -70,5 +71,12 @@ FrameCost mean_frame(const FrameCostTotals& from, const FrameCostTotals& to) {
 }
 
 double sum_of(const PassMilliseconds& passes) { return std::accumulate(passes.begin(), passes.end(), 0.0); }
+
+double frames_per_second(const FrameCost& frame) {
+  const double slowest = std::max(sum_of(frame.gpu_ms), sum_of(frame.cpu_ms));
+  if (!frame.measured || slowest <= 0.0) return 0.0;
+  constexpr double kSecond = 1000.0;  // in milliseconds
+  return kSecond / slowest;
+}
 
 }  // namespace redgem

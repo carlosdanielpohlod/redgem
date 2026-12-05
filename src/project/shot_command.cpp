@@ -29,6 +29,7 @@
 #include "render/frame_pacer.hpp"
 #include "render/texture_loading.hpp"
 #include "render/picture_check.hpp"
+#include "render/quality.hpp"
 #include "render/renderer.hpp"
 #include "render/window.hpp"
 
@@ -40,10 +41,12 @@ constexpr const char* kSizeOption = "--size";
 constexpr const char* kCameraOption = "--camera";
 constexpr const char* kFromOption = "--from";
 constexpr const char* kLookAtOption = "--look-at";
+constexpr const char* kQualityOption = "--quality";
 // What the command takes after its name.
 ToolGrammar grammar() {
-  return {{kSceneOption, kAtOption, kFramesOption, kSizeOption, kCameraOption, kFromOption, kLookAtOption},
-          {command_line::kHelpOption}};
+  return {
+      {kSceneOption, kAtOption, kFramesOption, kSizeOption, kCameraOption, kFromOption, kLookAtOption, kQualityOption},
+      {command_line::kHelpOption}};
 }
 constexpr char kSideSeparator = ',';
 constexpr std::size_t kSides = 3;
@@ -65,6 +68,7 @@ constexpr int kCostDecimals = 1;
 constexpr const char* kPassSeparator = ", ";
 constexpr double kTrianglesPerMillion = 1.0e6;
 constexpr int kMillionsDecimals = 2;
+constexpr int kRateDecimals = 1;
 constexpr double kTen = 10.0;
 constexpr double kRoundingHalf = 0.5;  // an amount rounds up from half its last decimal
 
@@ -90,15 +94,20 @@ std::size_t too_many_see_through(const Image& image) {
 class ShotPresenter final : public Presenter {
  public:
   // `step_seconds`: the game's fixed step, what each frame counts as.
-  ShotPresenter(FrameSize size, long long frame, std::filesystem::path file, float step_seconds)
+  // `display`: the game's, at the quality to draw with; `held`: --quality set it, so what the
+  // game's scripts ask for later does not change it.
+  ShotPresenter(FrameSize size, long long frame, std::filesystem::path file, float step_seconds,
+                const DisplaySettings& display, bool held)
       : window_(hidden_window(size)),
         renderer_(window_),
         painter_(renderer_),
         picture_(LoadRenderTexture(size.width, size.height)),
         frame_(frame),
         file_(std::move(file)),
-        step_seconds_(step_seconds) {
+        step_seconds_(step_seconds),
+        quality_held_(held) {
     renderer_.set_gpu_timing(true);
+    draw_at(display);
   }
   ~ShotPresenter() override { UnloadRenderTexture(picture_); }
   ShotPresenter(const ShotPresenter&) = delete;
@@ -109,6 +118,10 @@ class ShotPresenter final : public Presenter {
   void capture_cursor(bool) override {}
   bool open() const override { return !taken_; }
   float frame_seconds() const override { return step_seconds_; }
+  // A game's scripts may set its quality (a settings menu restoring a choice), as in its window.
+  void apply_display(const DisplaySettings& display) override {
+    if (!quality_held_) draw_at(display);
+  }
 
   // Every frame is drawn, so that what builds up over frames (smoothed edges, trails) is there.
   // No swap holds the frames back: the pacer keeps them from piling up ahead of the card.
@@ -132,8 +145,13 @@ class ShotPresenter final : public Presenter {
   const CardMemory& memory() const { return memory_; }
   // The mean frame of the ones before the picture (the card's answers lag a few frames behind).
   const FrameCost& cost() const { return cost_; }
+  QualityPreset quality() const { return quality_; }
 
  private:
+  void draw_at(const DisplaySettings& display) {
+    quality_ = display.quality;
+    renderer_.set_quality(quality_caps(display));
+  }
   long long first_costed_frame() const { return frame_ > kCostedFrames ? frame_ - kCostedFrames : 0; }
   void take() {
     Image image = LoadImageFromTexture(picture_.texture);
@@ -155,6 +173,8 @@ class ShotPresenter final : public Presenter {
   long long frame_;
   std::filesystem::path file_;
   float step_seconds_;
+  bool quality_held_;
+  QualityPreset quality_ = QualityPreset::Ultra;
   long long steps_ = 0;
   bool taken_ = false;
   bool saved_ = false;
@@ -170,6 +190,7 @@ struct ShotRequest {
   std::filesystem::path file;
   FrameSize size = kDefaultSize;
   long long frame = 0;
+  std::optional<QualityPreset> quality;  // --quality; the game's own when not given
 };
 
 ToolResult usage_failure(const std::string& problem) {
@@ -209,6 +230,20 @@ std::string cost_said(const FrameCost& cost) {
                                         {"triangles", triangles_said(cost)}});
 }
 
+// "frame rate: 61.3 frames a second (...)"; nothing for a frame not timed.
+std::string rate_said(const FrameCost& cost) {
+  const double rate = frames_per_second(cost);
+  if (rate <= 0.0) return "";
+  return tr("project.shot.frame_rate", {{"rate", number_text(rate, kRateDecimals)}}) + "\n";
+}
+
+// The display the shot draws with: the game's, at the quality the line asks for.
+DisplaySettings shot_display(const ShotRequest& request) {
+  DisplaySettings display = read_game_settings(request.play.game_dir).display;
+  if (request.quality) display.quality = *request.quality;
+  return display;
+}
+
 std::string said(const ShotRequest& request, const MessageCollector& messages, const ShotPresenter& shot) {
   const double seconds = static_cast<double>(request.frame) / steps_per_second(request.play.game_dir);
   return messages.lines() +
@@ -216,8 +251,9 @@ std::string said(const ShotRequest& request, const MessageCollector& messages, c
                                    {"width", std::to_string(request.size.width)},
                                    {"height", std::to_string(request.size.height)},
                                    {"scene", request.play.scene},
-                                   {"seconds", number_text(seconds, kSecondsDecimals)}}) +
-         "\n" + card_memory_said(shot.memory()) + "\n" + cost_said(shot.cost()) + "\n";
+                                   {"seconds", number_text(seconds, kSecondsDecimals)},
+                                   {"quality", quality_name(shot.quality())}}) +
+         "\n" + card_memory_said(shot.memory()) + "\n" + cost_said(shot.cost()) + "\n" + rate_said(shot.cost());
 }
 
 // What is wrong with a picture that was taken and saved: the card ran out of memory, or did not
@@ -256,7 +292,8 @@ ToolResult shoot(const ShotRequest& request) {
   ScratchFolder scratch;
   MessageCollector messages(request.play.game_dir);
   const auto step_seconds = static_cast<float>(1.0 / steps_per_second(request.play.game_dir));
-  ShotPresenter shot(request.size, request.frame, request.file, step_seconds);
+  ShotPresenter shot(request.size, request.frame, request.file, step_seconds, shot_display(request),
+                     request.quality.has_value());
   auto created = engine_for(request.play, &shot, scratch);
   if (auto* problem = std::get_if<std::string>(&created)) return failed(messages.lines() + *problem);
   play_to_picture(*std::get<std::unique_ptr<Engine>>(created), shot);
@@ -273,6 +310,15 @@ bool read_timing(const ToolLine& line, ShotRequest& request) {
   request.size = *size;
   request.frame = *frame;
   return true;
+}
+
+// The quality --quality names, into `request` (the game's own when not given). False for a name
+// that is no quality.
+bool read_quality(const ToolLine& line, ShotRequest& request) {
+  const auto name = line.value(kQualityOption);
+  if (!name) return true;
+  request.quality = quality_from_name(*name);
+  return request.quality.has_value();
 }
 
 // A side of "x,y,z": a number no farther than the tools reach.
@@ -326,6 +372,15 @@ std::string pose_problem() {
   return tr("project.shot.needs_pose", {{"largest", number_text(config::kLargestCoordinate, kLargestDecimals)}});
 }
 
+// The line's options, into `request`; what is wrong with them, if anything.
+std::optional<std::string> options_problem(const ToolLine& line, ShotRequest& request) {
+  if (!read_timing(line, request)) return tr("project.shot.needs_size_and_time");
+  if (!read_quality(line, request)) return tr("project.shot.needs_quality");
+  if (names_two_cameras(line)) return tr("project.shot.pose_or_camera");
+  if (!read_pose(line, request)) return pose_problem();
+  return std::nullopt;
+}
+
 // The shot a line asks for; what is wrong with the line otherwise.
 std::variant<ShotRequest, std::string> request_of(const ToolLine& line) {
   ShotRequest request;
@@ -334,9 +389,7 @@ std::variant<ShotRequest, std::string> request_of(const ToolLine& line) {
                   line.value(kCameraOption)};
   request.file = line.words[kPictureWord];
   if (request.file.extension() != kPictureExtension) return tr("project.shot.needs_png");
-  if (!read_timing(line, request)) return tr("project.shot.needs_size_and_time");
-  if (names_two_cameras(line)) return tr("project.shot.pose_or_camera");
-  if (!read_pose(line, request)) return pose_problem();
+  if (auto problem = options_problem(line, request)) return *problem;
   return request;
 }
 
