@@ -59,6 +59,13 @@ enum class Buffer { Color, Depth };
 // filtering: float texels come out the same; several samples a pixel are resolved). The
 // framebuffers stay bound.
 void copy_buffer(unsigned int from, unsigned int to, int width, int height, Buffer which);
+// A square of depth `size` texels across, from one framebuffer's corner `x`, `y` to another's.
+struct DepthSquare {
+  unsigned int framebuffer = 0;
+  int x = 0;
+  int y = 0;
+};
+void copy_depth_square(const DepthSquare& from, const DepthSquare& to, int size);
 
 // While on, a fragment's alpha says how many of its pixel's samples it covers.
 void set_alpha_to_coverage(bool on);

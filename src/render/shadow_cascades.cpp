@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "render/render_math.hpp"
+
 namespace redgem::render_math {
 namespace {
 
@@ -57,16 +59,7 @@ bool same_length(float a, float b) { return std::fabs(a - b) <= kSameLength * st
 
 bool drifted(Vector3 from, Vector3 to) { return Vector3Distance(from, to) > kKeptCascadeDrift; }
 
-// Whether it is cascade `index`'s turn to be drawn on `frame` (the far ones take turns).
-bool its_turn(int index, std::uint64_t frame) {
-  return (frame + static_cast<std::uint64_t>(index)) % kFarCascadeRate == 0;
-}
-
-bool drawn_just_before(const KeptCascade& kept, std::uint64_t frame) {
-  return kept.frame != 0 && kept.frame + 1 == frame;
-}
-
-// Whether the map is still cut as it was, and the sun looks the same way.
+// Whether the map is still cut as it was and the sun looks the same way.
 bool same_setting(const KeptCascade& kept, const Cascades& used, int index, Vec3 to_sun) {
   const Cascade& fitted = used.cascades[static_cast<std::size_t>(index)];
   return kept.count == used.count && same_length(kept.sun_distance, used.sun_distance) &&
@@ -87,15 +80,38 @@ bool nearer_changed(const KeptCascade& kept, const Cascades& used, int index) {
   return false;
 }
 
-bool may_wait(const KeptCascade& kept, int index, std::uint64_t frame) {
-  return leaves_out_nearer(index) && !its_turn(index, frame) && drawn_just_before(kept, frame);
+// How far a sphere lies from a cascade's view, across it (each way) and along it (from its sun).
+struct SunViewPlace {
+  float right = 0.0f;
+  float up = 0.0f;
+  float depth = 0.0f;
+};
+
+SunViewPlace place_in(const SunView& view, Vec3 point) {
+  const Vector3 axis = Vector3Normalize(Vector3Subtract(view.position, view.target));
+  const Vector3 right = Vector3Normalize(Vector3CrossProduct(view.up, axis));
+  const Vector3 up = Vector3CrossProduct(axis, right);
+  const Vector3 from_target = Vector3Subtract(to_raylib(point), view.target);
+  return {Vector3DotProduct(from_target, right), Vector3DotProduct(from_target, up),
+          Vector3DotProduct(Vector3Subtract(view.position, to_raylib(point)), axis)};
+}
+
+// Whether a place lies within `half` of a view's middle, both ways across it.
+bool across_within(const SunViewPlace& place, float half) {
+  return std::fabs(place.right) <= half && std::fabs(place.up) <= half;
+}
+
+// Whether a sphere `radius` across at a place reaches into the depth a cascade's sun view holds:
+// from its near plane to twice `sun_distance` (Cascades::sun_distance).
+bool along_within(const SunViewPlace& place, float radius, float sun_distance) {
+  const float far = kTwo * sun_distance;
+  return place.depth + radius >= static_cast<float>(kShadowNearPlane) && place.depth - radius <= far;
 }
 
 }  // namespace
 
-KeptCascade kept_cascade(const Cascades& used, int index, Vec3 to_sun, std::uint64_t frame) {
-  KeptCascade kept{
-      used.cascades[static_cast<std::size_t>(index)], {}, {}, to_sun, used.sun_distance, used.count, frame};
+KeptCascade kept_cascade(const Cascades& used, int index, Vec3 to_sun) {
+  KeptCascade kept{used.cascades[static_cast<std::size_t>(index)], {}, {}, to_sun, used.sun_distance, used.count, true};
   for (int i = 0; i < std::min(index, kMaxNearerCascades); ++i) {
     const Cascade& nearer = used.cascades[static_cast<std::size_t>(i)];
     kept.nearer[static_cast<std::size_t>(i)] = nearer.view.target;
@@ -104,10 +120,31 @@ KeptCascade kept_cascade(const Cascades& used, int index, Vec3 to_sun, std::uint
   return kept;
 }
 
-bool keeps_cascade(const KeptCascade& kept, const Cascades& used, int index, Vec3 to_sun, std::uint64_t frame) {
-  if (!may_wait(kept, index, frame) || !same_setting(kept, used, index, to_sun)) return false;
+bool keeps_cascade(const KeptCascade& kept, const Cascades& used, int index, Vec3 to_sun, float wind) {
+  if (!kept.drawn || !keepable(used, index, wind) || !same_setting(kept, used, index, to_sun)) return false;
   const Vector3 fitted = used.cascades[static_cast<std::size_t>(index)].view.target;
   return !drifted(kept.cascade.view.target, fitted) && !nearer_changed(kept, used, index);
+}
+
+bool holds_sway(const Cascade& cascade, int count, float wind) {
+  const float texel = cascade.extent / static_cast<float>(cascade_texels(count));
+  return kSwayPerWind * wind < kHeldSwayTexels * texel;
+}
+
+bool keepable(const Cascades& used, int index, float wind) {
+  return leaves_out_nearer(index) && holds_sway(used.cascades[static_cast<std::size_t>(index)], used.count, wind);
+}
+
+bool in_cascade(const Cascade& cascade, float sun_distance, const BoundingSphere& sphere) {
+  const SunViewPlace place = place_in(cascade.view, sphere.center);
+  return across_within(place, cascade.extent * kHalf + sphere.radius) &&
+         along_within(place, sphere.radius, sun_distance);
+}
+
+bool held_changed(const KeptCascade& kept, const std::vector<BoundingSphere>& changes) {
+  return std::any_of(changes.begin(), changes.end(), [&kept](const BoundingSphere& sphere) {
+    return in_cascade(kept.cascade, kept.sun_distance, sphere);
+  });
 }
 
 CascadeEnds cascade_ends(int count, float near, float distance) {

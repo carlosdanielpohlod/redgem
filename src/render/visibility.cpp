@@ -90,6 +90,11 @@ bool shadowed_nearer(const View& view, const BoundingSphere& sphere) {
   return false;
 }
 
+bool draws_caster(const View& view, bool moving) {
+  if (view.casters == Casters::All) return true;
+  return moving == (view.casters == Casters::Moving);
+}
+
 Sight sight_of(const Bounds& bounds, const Transform& world) {
   if (!bounds.valid) return {{world.position, 0.0f}, false};
   return {world_sphere(bounds, world), true};

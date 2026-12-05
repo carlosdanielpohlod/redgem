@@ -282,6 +282,14 @@ void copy_buffer(unsigned int from, unsigned int to, int width, int height, Buff
   rlBlitFramebuffer(0, 0, width, height, 0, 0, width, height, mask);
 }
 
+void copy_depth_square(const DepthSquare& from, const DepthSquare& to, int size) {
+  rlBindFramebuffer(RL_READ_FRAMEBUFFER, from.framebuffer);
+  rlBindFramebuffer(RL_DRAW_FRAMEBUFFER, to.framebuffer);
+  // (raylib hands the card corners: the far one is the near one plus the size)
+  rlBlitFramebuffer(from.x, from.y, from.x + size, from.y + size, to.x, to.y, to.x + size, to.y + size,
+                    GL_DEPTH_BUFFER_BIT);
+}
+
 void set_alpha_to_coverage(bool on) {
   if (on) {
     glEnable(GL_SAMPLE_ALPHA_TO_COVERAGE);

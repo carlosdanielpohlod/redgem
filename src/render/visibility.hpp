@@ -56,15 +56,23 @@ struct NearerCascade {
 inline constexpr int kMaxNearerCascades = 3;  // the cascades before the last (kMaxShadowCascades - 1)
 using NearerCascades = std::array<NearerCascade, kMaxNearerCascades>;
 
+// Which casters a pass of a kept shadow cascade draws (see shadow_cascades.hpp): all of them, those
+// it holds (what stands still), or those drawn over it every frame (what moves).
+enum class Casters { All, Held, Moving };
+
 // One view of the scene: what it can see and who judges how big things look. A cascade of the
-// sun's shadows also knows the cascades before it (`nearer`, the first `nearer_count`).
+// sun's shadows also knows the cascades before it (`nearer`, the first `nearer_count`) and which
+// of its casters it draws.
 struct View {
   Frustum frustum;
   Vec3 viewer;
   float min_angle = 0.0f;
   NearerCascades nearer{};
   int nearer_count = 0;
+  Casters casters = Casters::All;
 };
+// Whether a view draws a caster that is `moving` (see still_casters.hpp) or stands still.
+bool draws_caster(const View& view, bool moving);
 // True when the sphere is in the view, looks big enough and is within [from, to) meters.
 bool worth_drawing(const View& view, const BoundingSphere& sphere, float from, float to);
 // Whether every shadow a caster in `sphere` casts falls well inside a nearer cascade, which holds the

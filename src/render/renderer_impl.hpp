@@ -62,6 +62,7 @@
 #include "render/shader_programs.hpp"
 #include "render/shaders/lit_fragment.hpp"
 #include "render/shadow_cascades.hpp"
+#include "render/still_casters.hpp"
 #include "render/sky_harmonics.hpp"
 #include "render/sky_light.hpp"
 #include "render/temporal.hpp"
@@ -142,6 +143,7 @@ struct ObjectSight {
   bool cast_shadow = true;
   bool mirrored = false;    // its placement mirrors it (see `mirrors` in scene/transform.hpp)
   bool view_model = false;  // drawn in the view model's pass alone (see renderer_view_model.cpp)
+  bool moving = false;      // drawn over the kept shadow cascades, not held in them (see still_casters.hpp)
 };
 
 // The sun and the sky's light a frame is lit with, as the lit shader takes them: what the view
@@ -475,14 +477,23 @@ struct Renderer::Impl {
   render_detail::FrameSun frame_sun;  // the frame's sun and sky light
   float view_model_fov = 0.0f;        // degrees: the view model's field of view this frame
   std::array<Matrix, render_math::kMaxShadowCascades> light_matrices{};  // into each cascade's view
-  // What the shadow map holds of each cascade, for the far ones to be kept a frame (see
-  // render_math::keeps_cascade), and the count of the frames the sun's shadows were drawn on.
+  // What the shadow map holds of each cascade, for the far ones to be kept (see
+  // render_math::keeps_cascade), and the count of the frames drawn.
   std::array<render_math::KeptCascade, render_math::kMaxShadowCascades> kept_cascades{};
   std::uint64_t shadow_frame = 0;
+  // The far cascades' tiles as drawn with what stands still, side by side: what moves is drawn over
+  // a copy of them every frame.
+  RenderTexture2D held_shadow{};
+  // Which objects stand still, by slot, where a held one changed this frame (see still_casters.hpp),
+  // and whether any moves.
+  std::vector<render_math::CasterState> caster_states;
+  std::vector<render_math::BoundingSphere> caster_changes;
+  bool moving_casters = false;
   // While a cascade is drawn, the nearer ones whose shadows it may leave out (see
-  // render_math::shadowed_nearer); none in every other pass.
+  // render_math::shadowed_nearer) and which of its casters it draws; none and all in every other pass.
   render_math::NearerCascades shadow_nearer{};
   int shadow_nearer_count = 0;
+  render_math::Casters shadow_casters = render_math::Casters::All;
   // The frame's point and spot lights as the lit shader takes them (those casting shadows first),
   // and the shadows they cast.
   std::vector<PointLight> frame_lights;
@@ -674,6 +685,14 @@ struct Renderer::Impl {
   // One object's record and sight, and its bones and shape keys from texel `next_bone` on.
   // Returns where the next object's go.
   std::size_t sight_object(const Scene& scene, const GameObject& object, std::size_t next_bone);
+  // Which objects stand still, for the kept shadow cascades (renderer_still_casters.cpp): the frame
+  // starts with `count` slots, a slot draws nothing, an object was sighted (`animated`: posed by
+  // bones or shape keys).
+  void start_caster_notes(std::size_t count);
+  // The frame's slots for `count` objects, before any is sighted.
+  void start_slots(std::size_t count);
+  void leave_slot(std::size_t slot);
+  void note_caster(const Scene& scene, const GameObject& object, bool animated);
   // Where the object is seen to reach: its mesh's bounds placed by it (or by its skeleton's pose),
   // with room for the waves and ripples that move its vertices.
   render_math::Sight reach_of(const Scene& scene, const GameObject& object,
@@ -787,6 +806,8 @@ struct Renderer::Impl {
   // part. `viewer` is the game camera in both passes: detail is judged by how big things look to
   // the player, not to the sun. Returns where the pass's record numbers start in `slots`.
   std::size_t draw_objects(bool depth_pass, Vec3 viewer, float detail_angle = 0.0f);
+  // What the pass being set up sees (in the shadow map's, the nearer cascades and which casters).
+  render_math::View view_of(bool depth_pass, Vec3 viewer, float detail_angle) const;
   void draw_batches(std::size_t first, ObjectPass& pass);
   // The pass's batches; when `cut_first`, in the camera's opaque stages (see depth_first).
   void draw_staged(std::size_t first, ObjectPass& pass, bool cut_first);
@@ -967,15 +988,29 @@ struct Renderer::Impl {
 
   // Renders the scene's depth from the sun and hands the result to the lit shader.
   void draw_shadow_map(const Camera3D& camera, const Environment& env, const ParticleSystem* particles);
+  // held_shadow made as wide as `cascades` needs (none for one alone or near ones only): false when
+  // the card cannot make it, and the far cascades are drawn every frame.
+  bool ensure_held_shadow(int cascades);
+  bool holds_far_cascades(int cascades) const;  // whether held_shadow is as wide as `cascades` needs
+  void prepare_held_shadow(const render_math::Cascades& cascades);
   void draw_sun_depth(const Camera3D& camera, Vec3 to_sun, const Environment& env, const ParticleSystem* particles);
-  // Each cascade into its tile of the map, its matrix into light_matrices; a far one kept from the
-  // frame before instead when it may be (`cascades` then holds it as it was drawn).
+  // Each cascade into its tile of the map, its matrix into light_matrices; a far one kept as it was
+  // drawn instead when it may be (`cascades` then holds it as it was drawn), what moves drawn over it.
   void draw_cascades(render_math::Cascades& cascades, Vec3 viewer, Vec3 to_sun);
   void draw_or_keep_cascade(render_math::Cascades& cascades, int cascade, Vec3 viewer, Vec3 to_sun);
-  void draw_cascade(const render_math::Cascades& cascades, int cascade, Vec3 viewer);
+  bool may_keep(const render_math::Cascades& cascades, int cascade) const;
+  bool stays_kept(const render_math::Cascades& cascades, int cascade, Vec3 to_sun) const;
+  void draw_kept_cascade(const render_math::Cascades& cascades, int cascade, Vec3 viewer, Vec3 to_sun);
+  void draw_over_kept(const render_math::Cascades& cascades, int cascade, Vec3 viewer);
+  bool draws_over() const;
+  // Cascade `cascade` into its tile: cleared first when all or what is held of it is drawn.
+  void draw_cascade(const render_math::Cascades& cascades, int cascade, Vec3 viewer, render_math::Casters casters);
+  void aim_at_tile(const render_math::Cascade& cascade);
   void note_nearer_cascades(const render_math::Cascades& cascades, int cascade);
-  // Draws the depth from the sun's point of view into the viewport set. Returns the matrix that
-  // leads into that view.
+  // A far cascade's tile copied into its place in held_shadow (`to_held`) or back.
+  void copy_held_tile(const render_math::Cascade& cascade, int index, bool to_held);
+  // Draws the depth from the sun's point of view into the viewport set (particles too, unless only
+  // what is held is drawn). Returns the matrix that leads into that view.
   Matrix draw_depth_from(const Camera3D& sun_view, Vec3 viewer);
   void send_cascades(const render_math::Cascades& cascades, float sun_size);
 

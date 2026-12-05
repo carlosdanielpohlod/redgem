@@ -566,6 +566,7 @@ redgem_add_library(redgem_runtime
   render/cloud_noise.cpp
   render/renderer_atmosphere.cpp
   render/shadow_cascades.cpp
+  render/still_casters.cpp
   render/temporal.cpp
   render/gl_extras.cpp
   render/gpu_tier.cpp
@@ -608,6 +609,7 @@ redgem_add_library(redgem_runtime
   render/renderer_decals.cpp
   render/renderer_particle_glow.cpp
   render/renderer_shadows.cpp
+  render/renderer_still_casters.cpp
   render/renderer_reflections.cpp
   render/renderer_post.cpp
   render/renderer_overlay.cpp

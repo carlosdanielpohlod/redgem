@@ -180,9 +180,10 @@ smaller copy when the scene is loaded (a fraction of a second).
 meters, sharp up close and coarser far away; `shadow_softness = 1.5` widens their edges with the
 distance to what casts them (a tree's shadow is sharp at its trunk and soft at its crown). Each
 cascade draws the scene's casters once more: a forest of tens of thousands of copies costs more
-with four than with one. The cascades after the second take turns, each drawn every other frame,
-while the view and the sun stay about where they were; a camera that jumps or turns fast draws
-all of them that frame. `msaa = 4` smooths edges with four samples a pixel; cut-out materials
+with four than with one. The cascades after the second are kept as they were drawn
+while the view, the sun and what stands still in them stay where they were. What moves is drawn
+over a copy of them every frame; a camera that moves more than half a meter, a turning sun, or a
+still object that moves, goes or comes to rest draws them again. `msaa = 4` smooths edges with four samples a pixel; cut-out materials
 (grass, leaves) then let those samples smooth their edges too, which keeps a meadow from
 shimmering as the camera moves. Without it, cut-out edges are smoothed afterwards with the rest of
 the picture. With `msaa`, the camera's view draws the depth of its cut-out surfaces first, with

@@ -184,3 +184,16 @@ TEST_CASE("a skinned object is judged where its first bone is; without bounds, w
   CHECK_FALSE(unbounded.bounded);
   CHECK(approx_equal(unbounded.sphere.center, kPlace, kTolerance));
 }
+
+TEST_CASE("a kept shadow cascade's passes split its casters: what stands still is held, what moves drawn over it") {
+  View all;
+  View held;
+  held.casters = Casters::Held;
+  View over;
+  over.casters = Casters::Moving;
+  for (const bool moving : {false, true}) CHECK(draws_caster(all, moving));
+  CHECK(draws_caster(held, false));
+  CHECK_FALSE(draws_caster(held, true));
+  CHECK(draws_caster(over, true));
+  CHECK_FALSE(draws_caster(over, false));
+}

@@ -215,6 +215,27 @@ bool Renderer::Impl::ensure_local_shadow_atlas() {
   return loaded(local_shadow);
 }
 
+bool Renderer::Impl::holds_far_cascades(int cascades) const {
+  const int tile = render_math::cascade_texels(cascades);
+  return fits(held_shadow, (cascades - render_math::kSoftShadowCascades) * tile, tile);
+}
+
+bool Renderer::Impl::ensure_held_shadow(int cascades) {
+  if (holds_far_cascades(cascades)) return true;
+  if (!gpu.kept_shadows) return false;
+  const int tile = render_math::cascade_texels(cascades);
+  const int width = (cascades - render_math::kSoftShadowCascades) * tile;
+  unload_depth_target(held_shadow);
+  kept_cascades = {};  // (what was held is gone)
+  try {
+    held_shadow = load_depth_target(width, tile);
+  } catch (const std::runtime_error&) {
+    gpu.kept_shadows = false;
+    log::warning("the graphics card cannot keep the far shadows: they are drawn every frame");
+  }
+  return loaded(held_shadow);
+}
+
 void Renderer::Impl::ensure_scene_depth_target() {
   if (!loaded(scene_depth)) scene_depth = load_depth_target(hdr.texture.width, hdr.texture.height);
 }
@@ -247,6 +268,8 @@ void Renderer::Impl::release_targets() {
 
 void Renderer::Impl::release_fixed_targets() {
   unload_depth_target(shadow);
+  unload_depth_target(held_shadow);
+  kept_cascades = {};  // (what they held is gone)
   unload_depth_target(local_shadow);
   for (RenderTexture2D* target : {&reflection_face, &panorama, &debug_output, &luminance}) unload(*target);
   for (RenderTexture2D& exposure : exposures) unload(exposure);
