@@ -1,5 +1,6 @@
 #include "render/temporal.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace redgem::render_math {
@@ -11,6 +12,8 @@ constexpr int kDownBase = 3;    // ... and down
 // back to no value soon, and spread evenly over 0..1.
 constexpr double kGoldenFraction = 0.6180339887498949;
 constexpr float kNdcAcross = 2.0f;  // normalized device coordinates span 2 across a picture (and down)
+// Taken off before rounding the phases up: a float's rounding never adds one more.
+constexpr float kPhaseSlack = 0.001f;
 
 double fraction(double value) { return value - std::floor(value); }
 
@@ -29,10 +32,32 @@ float halton(int index, int base) {
   return result;
 }
 
-Vector2 jitter_of(std::uint64_t frame) {
-  const int index = static_cast<int>(frame % kJitterPhases) + 1;  // (the sequence's 0th is 0: no jitter at all)
+Vector2 jitter_of(std::uint64_t frame) { return jitter_of(frame, kJitterPhases); }
+
+Vector2 jitter_of(std::uint64_t frame, int phases) {
+  const auto count = static_cast<std::uint64_t>(std::max(phases, 1));
+  const int index = static_cast<int>(frame % count) + 1;  // (the sequence's 0th is 0: no jitter at all)
   return {halton(index, kAcrossBase) - kHalf, halton(index, kDownBase) - kHalf};
 }
+
+// (Not a number reads as full size.)
+float held_scene_resolution(float resolution) {
+  if (!std::isfinite(resolution)) return kFullSceneResolution;
+  return std::clamp(resolution, kLeastSceneResolution, kFullSceneResolution);
+}
+
+int scene_side(int side, float resolution) {
+  const float scaled = static_cast<float>(side) * held_scene_resolution(resolution);
+  return std::max(1, static_cast<int>(std::lround(scaled)));
+}
+
+int jitter_phases(float resolution) {
+  const float held = held_scene_resolution(resolution);
+  const auto phases = static_cast<int>(std::ceil(static_cast<float>(kJitterPhases) / (held * held) - kPhaseSlack));
+  return std::min(phases, kMostJitterPhases);
+}
+
+float texture_level_bias(float resolution) { return std::log2(held_scene_resolution(resolution)); }
 
 // Clip coordinates across (and down) gain the depth row times the shift: after the division by
 // w, every point lands the same share of the picture farther, whatever its distance.

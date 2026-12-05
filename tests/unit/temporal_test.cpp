@@ -62,6 +62,51 @@ TEST_CASE("the jitter moves the view by less than a pixel, to a different place 
   CHECK(jitter_of(0).x == doctest::Approx(0.0f));       // halton(1, 2) is a half: the pixel's middle
 }
 
+TEST_CASE("a scene drawn smaller takes its sides' share of the output, rounded, one pixel at least") {
+  CHECK(scene_side(1920, 1.0f) == 1920);
+  CHECK(scene_side(1920, 0.67f) == 1286);  // 1286.4
+  CHECK(scene_side(1080, 0.67f) == 724);   // 723.6
+  CHECK(scene_side(1080, 0.75f) == 810);
+  CHECK(scene_side(1, 0.5f) == 1);
+  CHECK(scene_side(1920, 0.1f) == 960);  // held to the least share
+  CHECK(scene_side(1920, 3.0f) == 1920);
+  CHECK(scene_side(1920, std::nanf("")) == 1920);
+}
+
+TEST_CASE("a scene drawn smaller is moved to more places, so each output pixel is sampled as often") {
+  CHECK(jitter_phases(1.0f) == kJitterPhases);
+  CHECK(jitter_phases(0.75f) == 15);  // 8 / 0.5625 = 14.2
+  CHECK(jitter_phases(0.67f) == 18);  // 8 / 0.4489 = 17.8
+  CHECK(jitter_phases(0.5f) == kMostJitterPhases);
+  CHECK(jitter_phases(0.1f) == kMostJitterPhases);
+  for (float resolution = 0.5f; resolution < 1.0f; resolution += 0.05f) {
+    CHECK(static_cast<float>(jitter_phases(resolution)) * resolution * resolution >=
+          doctest::Approx(static_cast<float>(kJitterPhases)).epsilon(0.001));
+  }
+}
+
+TEST_CASE("the jitter of more phases comes around after them, each place a different one") {
+  const int phases = jitter_phases(0.67f);
+  std::set<std::pair<float, float>> places;
+  for (int frame = 0; frame < phases; ++frame) {
+    const Vector2 offset = jitter_of(static_cast<std::uint64_t>(frame), phases);
+    CHECK(std::fabs(offset.x) < kHalf);
+    CHECK(std::fabs(offset.y) < kHalf);
+    places.insert({offset.x, offset.y});
+  }
+  CHECK(places.size() == static_cast<std::size_t>(phases));
+  CHECK(jitter_of(static_cast<std::uint64_t>(phases), phases).y == jitter_of(0, phases).y);
+  CHECK(jitter_of(5, kJitterPhases).x == jitter_of(5).x);  // the usual cycle is kJitterPhases'
+}
+
+TEST_CASE("a scene drawn smaller reads its textures sharper, as the output's pixels would pick them") {
+  CHECK(texture_level_bias(1.0f) == doctest::Approx(0.0f));
+  CHECK(texture_level_bias(0.5f) == doctest::Approx(-1.0f));
+  CHECK(texture_level_bias(0.67f) == doctest::Approx(-0.578f).epsilon(0.01));
+  CHECK(texture_level_bias(0.2f) == doctest::Approx(-1.0f));  // held to the least share
+  CHECK(held_scene_resolution(std::nanf("")) == kFullSceneResolution);
+}
+
 TEST_CASE("a jittered projection moves whatever it shows by the jitter, near or far") {
   const Matrix still = perspective();
   const Matrix moved = jittered(still, kShift, kWidth, kHeight);

@@ -168,6 +168,16 @@ TEST_CASE("a custom quality's level detail is kept as a share") {
   CHECK(display_json(read)["custom_quality"]["level_detail"].get<float>() == doctest::Approx(0.5f));
 }
 
+TEST_CASE("a custom quality's scene resolution is kept as a share") {
+  const DisplaySettings read =
+      display_from_json({{"quality", "custom"}, {"custom_quality", {{"scene_resolution", 0.7}}}}, DisplaySettings{});
+  CHECK(quality_caps(read).scene_resolution == doctest::Approx(0.7f));
+  CHECK(display_json(read)["custom_quality"]["scene_resolution"].get<float>() == doctest::Approx(0.7f));
+  const DisplaySettings past =
+      display_from_json({{"quality", "custom"}, {"custom_quality", {{"scene_resolution", 4.0}}}}, DisplaySettings{});
+  CHECK(quality_caps(past).scene_resolution == doctest::Approx(1.0f));
+}
+
 TEST_CASE("the window sizes offered are the usual ones that fit the monitor, and the monitor's own") {
   const std::vector<SurfaceSize> sizes = window_sizes_for({1920, 1080});
   REQUIRE_FALSE(sizes.empty());

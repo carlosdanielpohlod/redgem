@@ -14,6 +14,8 @@ inline constexpr const char* kSharpness = "sharpness";
 inline constexpr const char* kDepthProjection = "depthProjection";
 inline constexpr const char* kCurrentJitter = "currentJitter";
 inline constexpr const char* kPreviousJitter = "previousJitter";
+inline constexpr const char* kInputTexel = "inputTexel";
+inline constexpr const char* kUpscaling = "upscaling";
 
 // The lit picture (texture0, linear light, its view jittered) mixed with the frames before it
 // (historyTexture), read where each pixel was then: what the motion pass drew there, or for what
@@ -23,6 +25,12 @@ inline constexpr const char* kPreviousJitter = "previousJitter";
 // particles cover the pixel (the motion pass's alpha) the frames before count for less: particles
 // write no motion. Bright colors are compressed while they are mixed, so that a single bright
 // pixel does not flicker on and off.
+// Drawn smaller than the output (temporal upscaling, QualityCaps::scene_resolution), the lit
+// picture and its motion are `inputTexel` a texel, the frames before and the result the output's
+// `texelSize`. Each output pixel then rebuilds this frame from the lit texels around it, each
+// weighed by how near the spot it sampled (its middle, less this frame's jitter) is to the pixel's
+// middle; the nearer the nearest one, the more this frame counts. Over the jitter's phases every
+// output pixel is sampled near its middle, and the frames before keep what each sample saw.
 inline constexpr const char* kTemporalFragment = R"GLSL(
 #version 330
 in vec2 fragTexCoord;
@@ -36,6 +44,8 @@ uniform vec2 depthProjection;       // projection's z scale and translation, for
 uniform vec2 currentJitter;         // this frame's shift in texture coordinates
 uniform vec2 previousJitter;
 uniform float historyValid;
+uniform vec2 inputTexel;            // the lit picture's and the motion's texel (texelSize but when upscaling)
+uniform float upscaling;            // 1: the lit picture is drawn smaller than the output, rebuilt here
 out vec4 finalColor;
 const float HISTORY_WEIGHT = 0.9;            // of the frames before, where nothing changed
 const float COVERED_HISTORY_WEIGHT = 0.5;    // where particles cover the pixel
@@ -69,13 +79,19 @@ const float MOST_COMPRESSED = 0.999;         // a compressed color this bright i
 const vec3 LUMA = vec3(0.25, 0.5, 0.25);     // YCoCg's rows
 const vec3 ORANGE = vec3(0.5, 0.0, -0.5);
 const vec3 GREEN = vec3(-0.25, 0.5, -0.25);
+// Upscaling: a lit texel's weight is exp(-SAMPLE_FALLOFF * d * d) at d output pixels from the
+// pixel's middle (about the Blackman-Harris window): the nearest sample makes most of it, so that
+// the frames before add up sharp samples, not blurred ones. This frame counts at least LEAST_SURE
+// of what it would were a sample right on the pixel's middle.
+const float SAMPLE_FALLOFF = 2.29;
+const float LEAST_SURE = 0.25;
 
 vec3 toYCoCg(vec3 c) { return vec3(dot(c, LUMA), dot(c, ORANGE), dot(c, GREEN)); }
 vec3 fromYCoCg(vec3 c) { return vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
 vec3 compress(vec3 c) { return c / (1.0 + max(c.r, max(c.g, c.b))); }
 vec3 expand(vec3 c) { return c / max(1.0 - max(c.r, max(c.g, c.b)), NOWHERE); }
 // `uv` held inside the picture's outermost texels: nothing is read past its edges.
-vec2 inside(vec2 uv) { return clamp(uv, texelSize * 0.5, 1.0 - texelSize * 0.5); }
+vec2 inside(vec2 uv) { return clamp(uv, inputTexel * 0.5, 1.0 - inputTexel * 0.5); }
 vec3 colorAt(vec2 uv) { return toYCoCg(compress(texture(texture0, inside(uv)).rgb)); }
 
 
@@ -97,7 +113,7 @@ vec3 nearestSurface(vec2 uv) {
   vec3 nearest = vec3(uv, FARTHEST + 1.0);
   for (int y = -1; y <= 1; ++y) {
     for (int x = -1; x <= 1; ++x) {
-      vec2 at = inside(uv + vec2(x, y) * texelSize);
+      vec2 at = inside(uv + vec2(x, y) * inputTexel);
       float d = texture(motionDepth, at).r;
       if (d < nearest.z) nearest = vec3(at, d);
     }
@@ -287,7 +303,7 @@ vec3 heldHistory(vec2 uv, float speed, DepthMatch match, float split) {
   vec3 high = vec3(-FARTHEST);
   for (int y = -1; y <= 1; ++y) {
     for (int x = -1; x <= 1; ++x) {
-      vec3 c = colorAt(fragTexCoord + vec2(x, y) * texelSize);
+      vec3 c = colorAt(fragTexCoord + vec2(x, y) * inputTexel);
       sum += c;
       squares += c * c;
       low = min(low, c);
@@ -337,7 +353,47 @@ bool missingHistory(vec2 before) { return historyValid < SWITCH_ON || outside(be
 // follows the nearest surface instead, which is another surface).
 vec2 previousDepthAt(Motion motion) { return fragTexCoord - motion.own + previousJitter - currentJitter; }
 
-vec3 resolveColor(vec3 current, Motion motion, float slope) {
+// The frames' weight once this frame's sample lies away from the pixel's middle (`sure`: the
+// nearest lit texel's weight): where the frames before count fully (HISTORY_WEIGHT) this frame's
+// share shrinks with `sure`, where they count for nothing it stays whole.
+float upscaledWeight(float weight, float sure) {
+  float current = (1.0 - weight) * mix(max(sure, LEAST_SURE), 1.0, 1.0 - weight / HISTORY_WEIGHT);
+  return 1.0 - current;
+}
+
+// This frame at the pixel, rebuilt from the lit texels around the spot it lies on (rgb), and how
+// near the nearest of them sampled the pixel's middle (a: its weight, 1 right on it).
+vec4 rebuilt(vec2 uv) {
+  vec2 spot = (uv + currentJitter) / inputTexel;
+  vec2 first = floor(spot);
+  vec3 sum = vec3(0.0);
+  float total = 0.0;
+  float sure = 0.0;
+  for (int y = -1; y <= 1; ++y) {
+    for (int x = -1; x <= 1; ++x) {
+      vec2 texel = first + vec2(x, y);
+      vec2 away = (texel + 0.5 - spot) * inputTexel / texelSize;
+      float w = exp(-SAMPLE_FALLOFF * dot(away, away));
+      sum += compress(texture(texture0, inside((texel + 0.5) * inputTexel)).rgb) * w;
+      total += w;
+      sure = max(sure, w);
+    }
+  }
+  return vec4(expand(min(sum / total, vec3(MOST_COMPRESSED))), sure);
+}
+
+// How fast the pixel's previous depth changes across output pixels: from the lit texels next to it
+// when upscaling (neighbouring output pixels often read the same one), from the pixels next to it
+// otherwise.
+float depthSlope(vec2 uv, float center) {
+  if (upscaling < SWITCH_ON) return abs(dFdx(abs(center))) + abs(dFdy(abs(center)));
+  float across = abs(texture(motionTexture, inside(uv + vec2(inputTexel.x, 0.0))).b);
+  float down = abs(texture(motionTexture, inside(uv + vec2(0.0, inputTexel.y))).b);
+  return (abs(across - abs(center)) + abs(down - abs(center))) * texelSize.x / inputTexel.x;
+}
+
+vec3 resolveColor(vec4 now, Motion motion, float slope) {
+  vec3 current = now.rgb;
   vec2 before = fragTexCoord - motion.nearest;
   if (missingHistory(before)) return current;
   DepthMatch match = matchingDepths(previousDepthAt(motion), motion, slope);
@@ -345,6 +401,7 @@ vec3 resolveColor(vec3 current, Motion motion, float slope) {
   float split = splitOf(motion);
   float weight = historyWeight(motion.nearest, split, motion.covered);
   if (weight <= 0.0) return current;
+  if (upscaling >= SWITCH_ON) weight = upscaledWeight(weight, now.a);
   vec3 held = heldHistory(before, length(motion.nearest / texelSize), match, split);
   vec3 mixed = broken(held) ? toYCoCg(compress(current)) : mix(toYCoCg(compress(current)), held, weight);
   return expand(clamp(fromYCoCg(mixed), 0.0, MOST_COMPRESSED));
@@ -352,9 +409,9 @@ vec3 resolveColor(vec3 current, Motion motion, float slope) {
 
 void main() {
   Motion motion = motionAt(fragTexCoord);
-  float slope = abs(dFdx(abs(motion.center))) + abs(dFdy(abs(motion.center)));
-  vec3 current = texture(texture0, fragTexCoord).rgb;
-  finalColor = vec4(resolveColor(current, motion, slope), currentDepth(motion));
+  float slope = depthSlope(fragTexCoord, motion.center);
+  vec4 now = upscaling >= SWITCH_ON ? rebuilt(fragTexCoord) : vec4(texture(texture0, fragTexCoord).rgb, 1.0);
+  finalColor = vec4(resolveColor(now, motion, slope), currentDepth(motion));
 }
 )GLSL";
 

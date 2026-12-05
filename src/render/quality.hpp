@@ -27,6 +27,9 @@ struct QualityCaps {
   float bloom = 1.0f;                             // share of the glow around bright things
   float level_detail = 1.0f;                      // share of how far levels of detail made as the game
                                                   // loaded hold before a lighter one (see LevelDetail)
+  float scene_resolution = 1.0f;                  // share of the output's width and height the 3D scene
+                                                  // is drawn at, then rebuilt at full size from the
+                                                  // frames before (0.5 to 1; see temporal.hpp)
 };
 
 // How a quality's level detail draws the levels of detail made as the game loaded: they take over

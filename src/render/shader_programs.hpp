@@ -184,6 +184,8 @@ struct TemporalUniforms {
   int depth_projection = kNoLocation;
   int current_jitter = kNoLocation;
   int previous_jitter = kNoLocation;
+  int input_texel = kNoLocation;
+  int upscaling = kNoLocation;
 };
 
 // Where the particle shader takes its values: per batch, and once per frame (what soft ones fade

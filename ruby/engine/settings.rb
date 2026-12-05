@@ -21,7 +21,8 @@ module Settings
   NO_CAP = 0
   # What a custom quality may say (see Settings.quality_details).
   QUALITY_DETAILS = %i[msaa antialias shadow_cascades shadow_distance local_shadows scatter_density
-                       scatter_distance sky_detail ambient_occlusion bloom].freeze
+                       scatter_distance sky_detail ambient_occlusion bloom level_detail
+                       scene_resolution].freeze
 
   # :windowed, :fullscreen (the monitor switched to the window's size) or :borderless (a window as
   # big as the monitor).
@@ -89,7 +90,9 @@ module Settings
   end
 
   # What the custom quality allows: { msaa: 8, antialias: true, shadow_cascades: 4,
-  # shadow_distance: 1.0, ... } (shares of what the level asks for are 0 to 1).
+  # shadow_distance: 1.0, ..., scene_resolution: 1.0 } (shares of what the level asks for are 0
+  # to 1; scene_resolution, the share of the window's width and height the scene is drawn at
+  # before it is rebuilt at full size, 0.5 to 1).
   def self.quality_details = read("custom_quality").transform_keys(&:to_sym)
 
   # Changes some of them, and makes the quality :custom.

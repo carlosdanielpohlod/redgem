@@ -41,6 +41,10 @@ bool moved_in_texels(const RecordSource& last, const render_math::InstanceLook& 
 
 bool shows_morphs(const render_math::InstanceLook& look) { return look.first_morph >= 0.0f; }
 
+bool same_size(const RenderTexture2D& a, const RenderTexture2D& b) {
+  return a.texture.width == b.texture.width && a.texture.height == b.texture.height;
+}
+
 }  // namespace
 
 void render_detail::blend_cover() {
@@ -76,7 +80,7 @@ void Renderer::Impl::jitter_view() {
   const Matrix projection = rlGetMatrixProjection();
   temporal.view_projection = MatrixMultiply(rlGetMatrixModelview(), projection);
   temporal.depth_projection = {projection.m10, projection.m14};
-  const Vector2 offset = render_math::jitter_of(temporal.frame);
+  const Vector2 offset = frame_jitter();
   temporal.current_jitter = {offset.x / static_cast<float>(hdr.texture.width),
                              offset.y / static_cast<float>(hdr.texture.height)};
   if (!temporal.history_valid) {
@@ -279,13 +283,18 @@ void Renderer::Impl::release_previous_texels() {
 
 // --- Mixing the frames ------------------------------------------------------------------------
 
+Vector2 Renderer::Impl::frame_jitter() const {
+  return render_math::jitter_of(temporal.frame, render_math::jitter_phases(scene_resolution));
+}
+
+// (Into the output's size: drawn smaller, the lit picture is rebuilt there.)
 void Renderer::Impl::resolve_temporal() {
   const std::size_t written = 1 - temporal.latest;
   const RenderTexture2D& before = histories[temporal.latest];
   BeginTextureMode(histories[written]);
   BeginShaderMode(temporal_shader);
   send_temporal_inputs(before);
-  draw_full(hdr, hdr.texture.width, hdr.texture.height);
+  draw_full(hdr, before.texture.width, before.texture.height);
   EndShaderMode();
   EndTextureMode();
   temporal.latest = written;
@@ -296,8 +305,11 @@ void Renderer::Impl::send_temporal_inputs(const RenderTexture2D& before) {
   SetShaderValueTexture(temporal_shader, temporal_uniforms.motion, motion.texture);
   SetShaderValueTexture(temporal_shader, temporal_uniforms.motion_depth, motion.depth);
   send_temporal_view();
-  const Vector2 texel{texel_of(hdr.texture.width), texel_of(hdr.texture.height)};
+  const Vector2 texel{texel_of(before.texture.width), texel_of(before.texture.height)};
   send(temporal_shader, temporal_uniforms.texel_size, texel);
+  send(temporal_shader, temporal_uniforms.input_texel,
+       Vector2{texel_of(hdr.texture.width), texel_of(hdr.texture.height)});
+  send(temporal_shader, temporal_uniforms.upscaling, upscaling() ? render_math::kOn : render_math::kOff);
   send(temporal_shader, temporal_uniforms.history_valid, motion_needed() ? render_math::kOn : render_math::kOff);
 }
 
@@ -316,6 +328,8 @@ void Renderer::Impl::end_temporal() {
   temporal.previous_jitter = temporal.current_jitter;
   ++temporal.frame;
 }
+
+bool Renderer::Impl::upscaling() const { return !same_size(hdr, ldr); }
 
 const RenderTexture2D& Renderer::Impl::lit_picture() const { return temporal.on ? histories[temporal.latest] : hdr; }
 

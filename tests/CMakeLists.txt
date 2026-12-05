@@ -819,6 +819,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/view_model_render_test.cpp
                render_system/decals_render_test.cpp
                render_system/temporal_depth_render_test.cpp
+               render_system/upscale_render_test.cpp
                render_system/webp_render_test.cpp
                render_system/ktx2_render_test.cpp
                render_system/material_pictures_render_test.cpp
