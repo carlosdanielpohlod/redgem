@@ -52,6 +52,10 @@ struct ScatterSet {
   // zero) instead of popping; 0: they do not fade.
   float fade = 0.0f;
   float normals_up = 0.0f;  // 0..1: how far the copies' normals are bent toward their own up (grass lit as a meadow)
+  // The ground layer the copies grow on, which takes their color where they end (Scatter.place's
+  // cover_from:): its terrain's node and the layer's number. kNoIndex for none.
+  int cover_node = kNoIndex;
+  int cover_layer = kNoIndex;
 };
 
 // Drawing ranges for the base mesh and its lighter replacements. Adjacent levels overlap

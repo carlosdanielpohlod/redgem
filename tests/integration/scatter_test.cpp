@@ -272,3 +272,39 @@ TEST_CASE("Scatter.place refuses a layer it cannot find, a ground without layers
   CHECK(fails(*engine, call + "ground: Scene.find('Ground'), least: 0.5)"));  // least: without a layer:
   CHECK(engine->scene().scattered().sets().empty());
 }
+
+TEST_CASE("Scatter.place's cover_from: ends the copies there and hands over to their ground layer") {
+  constexpr float kCoverFrom = 30.0f;
+  const SceneDesc scene = meadow_with_road();
+  auto engine = engine_for(scene);
+  ruby(*engine,
+       "Scatter.place('Tuft', count: 50, area: [Vector3[-10, 0, -10], Vector3[0, 0, 10]], "
+       "ground: Scene.find('Ground'), layer: 'grass', fade: 4.0, cover_from: 30.0)");
+  const auto& sets = engine->scene().scattered().sets();
+  REQUIRE(sets.size() == 1);
+  CHECK(sets.front().visible_to == doctest::Approx(kCoverFrom));
+  CHECK(sets.front().cover_node == static_cast<int>(kGroundNode));
+  CHECK(sets.front().cover_layer == kGrass);
+}
+
+TEST_CASE("Scatter.place without cover_from: hands over to no layer") {
+  const SceneDesc scene = meadow_with_road();
+  auto engine = engine_for(scene);
+  ruby(*engine,
+       "Scatter.place('Tuft', count: 5, area: [Vector3[-10, 0, -10], Vector3[0, 0, 10]], "
+       "ground: Scene.find('Ground'), layer: 'grass')");
+  REQUIRE(engine->scene().scattered().sets().size() == 1);
+  CHECK(engine->scene().scattered().sets().front().cover_node == kNoIndex);
+}
+
+TEST_CASE("Scatter.place refuses cover_from: without a layer, too near, or short of its LODs") {
+  const SceneDesc scene = meadow_with_road();
+  auto engine = engine_for(scene);
+  const std::string call =
+      "Scatter.place('Tuft', count: 1, area: [Vector3[-1, 0, -1], Vector3[1, 0, 1]], ground: Scene.find('Ground'), ";
+  CHECK(fails(*engine, call + "cover_from: 30.0)"));
+  CHECK(fails(*engine, call + "layer: 'grass', fade: 4.0, cover_from: 2.0)"));
+  CHECK(fails(*engine, call + "layer: 'grass', cover_from: 0.0)"));
+  CHECK(fails(*engine, call + "layer: 'grass', fade: 4.0, cover_from: 30.0, lods: [['Ground', 28.0]])"));
+  CHECK(engine->scene().scattered().sets().empty());
+}

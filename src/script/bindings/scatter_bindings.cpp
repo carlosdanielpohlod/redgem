@@ -36,9 +36,10 @@ constexpr mrb_float kAsModelled = 0.0;  // normals as the mesh has them
 constexpr mrb_float kStraightUp = 1.0;
 constexpr mrb_float kNoShare = 0.0;
 constexpr mrb_float kWholeSpot = 1.0;
-constexpr int kPlaceArgs = 16;
-constexpr int kLodParts = 2;  // a template and the distance where it starts taking over
-constexpr int kMostLods = 3;  // base plus three replacements keeps record memory bounded
+constexpr int kPlaceArgs = 17;
+constexpr mrb_float kNoCover = -1.0;  // cover_from: not given (Scatter::NO_COVER)
+constexpr int kLodParts = 2;         // a template and the distance where it starts taking over
+constexpr int kMostLods = 3;         // base plus three replacements keeps record memory bounded
 constexpr auto kMostTints = static_cast<int>(kMaxScatterTints);
 constexpr int kAnswerParts = 2;  // what Scatter.__place answers: an id and a count
 constexpr auto kMostCopies = static_cast<int>(kMaxScatteredCopies);
@@ -135,6 +136,7 @@ struct PlaceArgs {
   mrb_value lods;
   mrb_value layer;
   mrb_float least = 0.0;
+  mrb_float cover_from = kNoCover;
   ScatterRequest request;
   ScatterLooks looks;
   float fade = 0.0f;
@@ -183,15 +185,15 @@ void set_request(mrb_state* mrb, ScatterRequest& request, const PlaceNumbers& nu
 }
 
 // Scatter.__place(template, count, corner, corner, ground, seed, smallest, largest, align, layer,
-//                 least, tints, tint_variation, fade, normals_up, lods)
+//                 least, tints, tint_variation, fade, normals_up, lods, cover_from)
 PlaceArgs place_args(mrb_state* mrb) {
   PlaceArgs args{};
   mrb_value first, second, tints;
   PlaceNumbers numbers;
   mrb_float variation = 0.0, fade = 0.0, normals_up = 0.0;
-  mrb_get_args(mrb, "ofooofffbofofffo", &args.source, &numbers.count, &first, &second, &args.ground, &numbers.seed,
+  mrb_get_args(mrb, "ofooofffbofofffof", &args.source, &numbers.count, &first, &second, &args.ground, &numbers.seed,
                &numbers.smallest, &numbers.largest, &numbers.align, &args.layer, &args.least, &tints, &variation, &fade,
-               &normals_up, &args.lods);
+               &normals_up, &args.lods, &args.cover_from);
   set_looks(mrb, args, tints, variation, fade, normals_up);
   set_request(mrb, args.request, numbers);
   args.least = from_to(mrb, args.least, kNoShare, kWholeSpot, "least");
@@ -209,27 +211,39 @@ ScatterLod lod_arg(mrb_state* mrb, mrb_value pair, float previous, float end, fl
   return {template_arg(mrb, mrb_ary_ref(mrb, pair, 0)).mesh, from};
 }
 
+bool covers(const PlaceArgs& args) { return args.cover_from != kNoCover; }
+
+// How far the copies are drawn: to the template's visible_to, or to cover_from when it is nearer
+// (where the ground's layer takes over).
+float drawn_to(mrb_state* mrb, const PlaceArgs& args, const GameObject& object) {
+  if (!covers(args)) return object.visible_to;
+  const auto cover = static_cast<float>(more_than(mrb, args.cover_from, object.visible_from + args.fade, "cover_from"));
+  return std::min(object.visible_to, cover);
+}
+
 // Validates the whole chain before placing any copies, so errors change no scene.
-std::vector<ScatterLod> lods_arg(mrb_state* mrb, const PlaceArgs& args, const GameObject& object) {
+std::vector<ScatterLod> lods_arg(mrb_state* mrb, const PlaceArgs& args, const GameObject& object, float end) {
   std::vector<ScatterLod> lods;
   if (mrb_nil_p(args.lods)) return lods;
   if (!is_list(args.lods)) mrb_raise(mrb, E_ARGUMENT_ERROR, "lods must be a list of [template, distance] pairs");
   if (RARRAY_LEN(args.lods) > kMostLods) mrb_raise(mrb, E_ARGUMENT_ERROR, "lods holds at most three replacements");
   float previous = object.visible_from;
   for (mrb_int i = 0; i < RARRAY_LEN(args.lods); ++i) {
-    lods.push_back(lod_arg(mrb, mrb_ary_ref(mrb, args.lods, i), previous, object.visible_to, args.fade));
+    lods.push_back(lod_arg(mrb, mrb_ary_ref(mrb, args.lods, i), previous, end, args.fade));
     previous = lods.back().from;
   }
   return lods;
 }
 
-// The set of copies of `object`: its mesh and look, at `places` scaled by its own scale.
-ScatterSet set_of(mrb_state* mrb, const GameObject& object, const PlaceArgs& args, std::vector<Transform> places) {
+// The set of copies of `object`: its mesh and look, at `places` scaled by its own scale, drawn up
+// to `end` meters away.
+ScatterSet set_of(mrb_state* mrb, const GameObject& object, const PlaceArgs& args, std::vector<Transform> places,
+                  float end) {
   ScatterSet set;
   set.mesh = object.mesh;
   set.tint = object.tint;
   set.visible_from = object.visible_from;
-  set.visible_to = object.visible_to;
+  set.visible_to = end;
   set.cast_shadow = object.cast_shadow;
   set.sways = object.sways;
   scale_places(places, scene(mrb).world_transform(object.id).scale);
@@ -247,17 +261,31 @@ GroundProbe probe_of(mrb_state* mrb, const PlaceArgs& args) {
   return on_layer(ground_of(mrb, args.ground), filter);
 }
 
+// The ground layer that takes the copies' color past where they end (cover_from:), when asked.
+void set_cover(mrb_state* mrb, const PlaceArgs& args, ScatterSet& set) {
+  if (!covers(args)) return;
+  const LayerFilter filter = layer_filter(mrb, args.ground, args.layer, args.least);
+  set.cover_node = filter.layers->node;
+  set.cover_layer = static_cast<int>(filter.layer);
+}
+
+// The copies Scatter.place asks for, placed, with their looks, replacements and cover.
+ScatterSet placed_set(mrb_state* mrb, const PlaceArgs& args) {
+  const GameObject& object = template_arg(mrb, args.source);
+  const float end = drawn_to(mrb, args, object);
+  const auto lods = lods_arg(mrb, args, object, end);
+  ScatterSet set = set_of(mrb, object, args, scatter_places(args.request, probe_of(mrb, args)), end);
+  set.lods = lods;
+  set_cover(mrb, args, set);
+  return set;
+}
+
 // -> [the set's id, how many copies were placed].
 mrb_value scatter_place(mrb_state* mrb, mrb_value) {
   // (Placing thousands of copies is the engine's time, not the script's.)
   const BudgetPause pause(script_budget(mrb));
-  const PlaceArgs args = place_args(mrb);
-  const GameObject& object = template_arg(mrb, args.source);
-  const auto lods = lods_arg(mrb, args, object);
-  std::vector<Transform> places = scatter_places(args.request, probe_of(mrb, args));
-  const auto placed = static_cast<mrb_int>(places.size());
-  ScatterSet set = set_of(mrb, object, args, std::move(places));
-  set.lods = lods;
+  ScatterSet set = placed_set(mrb, place_args(mrb));
+  const auto placed = static_cast<mrb_int>(set.places.size());
   const int id = scene(mrb).scattered().add(std::move(set));
   if (id == 0)
     mrb_raisef(mrb, E_ARGUMENT_ERROR, "a scene holds at most %d scatter drawing records, including LODs", kMostCopies);

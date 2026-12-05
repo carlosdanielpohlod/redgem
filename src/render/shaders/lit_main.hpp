@@ -46,7 +46,7 @@ void main() {
   float groundOcclusion = 1.0;
   if (terrainLayers > 0) {
     Ground ground = groundAt(flatNormal);
-    albedo = ground.albedo * fragColor.rgb * fragTint;
+    albedo = ground.albedo * mix(fragColor.rgb * fragTint, vec3(1.0), ground.covered);
     rough = clamp(ground.roughness, MIN_ROUGHNESS, 1.0);
     metal = 0.0;
     n = ground.normal;

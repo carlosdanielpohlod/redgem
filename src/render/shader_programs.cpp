@@ -39,6 +39,8 @@ constexpr std::pair<int TerrainUniforms::*, const char*> kTerrainUniforms[] = {
     {&TerrainUniforms::colors, shaders::kTerrainColors},
     {&TerrainUniforms::surfaces, shaders::kTerrainSurfaces},
     {&TerrainUniforms::splat, shaders::kTerrainSplat},
+    {&TerrainUniforms::cover, shaders::kTerrainCover},
+    {&TerrainUniforms::cover_range, shaders::kTerrainCoverRange},
 };
 
 constexpr std::pair<int ShadowUniforms::*, const char*> kShadowUniforms[] = {

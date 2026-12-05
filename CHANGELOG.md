@@ -19,6 +19,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 - `redgem shot` tells how many triangles a frame drew, in all and pass by pass, after its mesh
   draws.
+- `Scatter.place(..., layer: "grass", cover_from: 40.0)` ends the copies 40 meters away and
+  hands over to their ground layer there: past it the layer takes the copies' mean color, measured
+  from their mesh as it is seen from afar, and blended in step with their fade. A meadow stays
+  green to the horizon instead of ending in bare ground, and the far grass is not drawn.
 
 ### Changed
 

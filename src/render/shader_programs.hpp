@@ -118,6 +118,8 @@ struct TerrainUniforms {
   int colors = kNoLocation;
   int surfaces = kNoLocation;
   int splat = kNoLocation;
+  int cover = kNoLocation;
+  int cover_range = kNoLocation;
 };
 
 // Where the shadow map's depth shader takes its values.

@@ -44,6 +44,7 @@
 #include "render/environment.hpp"
 #include "render/gl_extras.hpp"
 #include "render/gpu_timers.hpp"
+#include "render/ground_cover.hpp"
 #include "render/instance_batches.hpp"
 #include "render/underwater.hpp"
 #include "render/water_ripple_packet.hpp"
@@ -302,6 +303,12 @@ struct Renderer::Impl {
   render_detail::WaterUniforms depth_water;
   render_detail::TerrainUniforms terrain_uniforms;
   std::vector<render_detail::GpuTerrain> terrains;  // per SceneDesc terrain
+  // The far meadows the scattered sets ask for (Scatter.place's cover_from:), a terrain each,
+  // worked out whenever the sets are laid out; and the meshes' mean colors they were worked out from.
+  std::vector<render_math::GroundCover> ground_covers;
+  std::unordered_map<int, Vec3> mesh_colors;
+  Shader mean_shader{};
+  RenderTexture2D mean_target{};
   WaterRippleSnapshot water_ripples;
   WaterRippleSnapshot previous_water_ripples;
   std::unordered_map<ObjectId, ObjectHandle> water_handles;
@@ -595,6 +602,17 @@ struct Renderer::Impl {
   void end_terrains(ObjectPass& pass);
   void send_terrain_layers(int layers) const;
   void send_terrain_look(const render_math::TerrainLook& look) const;
+  void send_ground_cover(int node) const;
+  // The far meadows of the sets laid out (see ground_covers).
+  void lay_out_ground_covers(const Scattered& scattered);
+  void add_cover_share(const ScatterSet& set, std::vector<std::vector<render_math::CoverShare>>& shares,
+                       std::vector<int>& nodes);
+  // A mesh's mean linear color as a meadow of it shows from afar (cached).
+  Vec3 mean_color(int mesh);
+  Vec3 measure_mesh_color(int mesh);
+  void draw_mesh_mean(int mesh, int side);
+  void load_mean_pass();
+  void release_mean_pass();
   // A scene image as a texture: from its decoded pixels when it has them.
   static Texture2D scene_picture(const SceneDesc& desc, std::size_t image);
   // Stages the next image or mesh of `desc` (see staged); returns roughly how many bytes it sent.

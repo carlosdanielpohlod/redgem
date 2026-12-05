@@ -118,6 +118,7 @@ void Renderer::Impl::use_terrain(int terrain, ObjectPass& pass) {
   const GpuTerrain& drawn = terrains[static_cast<std::size_t>(terrain)];
   bind_terrain_textures(drawn.textures, kTerrainTextureSlot);
   send_terrain_look(drawn.look);
+  send_ground_cover(drawn.node);
 }
 
 // Every pass that told the lit shader of a terrain tells it of none when it ends: what is drawn

@@ -385,3 +385,61 @@ TEST_CASE("weights a script painted reach the drawn terrain on the next frame") 
   stage.follow_terrain_weights(desc);
   CHECK(bluish(stage.draw(Scene::from_desc(desc), "terrain_layers_painted").at(kCenter, kGroundRow)));
 }
+
+namespace {
+
+constexpr int kCopyMesh = 1;
+constexpr int kCopyMaterial = 1;
+constexpr int kFirstLayer = 0;
+constexpr redgem::Color kGreenCopies{0.1f, 0.8f, 0.1f, 1.0f};
+constexpr float kCoverFade = 2.0f;
+constexpr float kCoversNear = 8.0f;              // meters: the copies end well short of the ground seen
+constexpr float kCoversFar = 60.0f;              // meters: past all of the ground seen
+constexpr Vec3 kOutOfSight{0.0f, -50.0f, 0.0f};  // under the ground: only the cover shows
+// Levels green must be over red and blue by: lit and through the air, the copies' color is paler
+// than the layers' pure ones.
+constexpr int kClearly = 48;
+
+bool green_over(::Color c) { return c.g > c.r + kClearly && c.g > c.b + kClearly; }
+
+// A red layer, and a green mesh to grow copies of on it.
+SceneDesc covered_terrain() {
+  SceneDesc desc = layered_terrain(layers_of({kRed}));
+  MaterialDesc copies;
+  copies.name = "Copies";
+  copies.base_color = kGreenCopies;
+  desc.materials.push_back(copies);
+  desc.meshes.push_back(test::cube_mesh(kCopyMaterial));
+  return desc;
+}
+
+// One copy, out of sight, that ends `drawn_to` meters off and hands over to the red layer there.
+ScatterSet covering_set(float drawn_to) {
+  ScatterSet set;
+  set.mesh = kCopyMesh;
+  set.fade = kCoverFade;
+  set.visible_to = drawn_to;
+  set.cover_node = kTerrainNode;
+  set.cover_layer = kFirstLayer;
+  set.places = {redgem::Transform{kOutOfSight, {}, Vec3::one()}};
+  return set;
+}
+
+Picture draw_covered(float drawn_to, const std::string& name) {
+  RenderStage stage;
+  const SceneDesc desc = covered_terrain();
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  scene.scattered().add(covering_set(drawn_to));
+  return stage.draw(scene, name);
+}
+
+}  // namespace
+
+TEST_CASE("past where its copies end, a ground layer takes their color") {
+  CHECK(green_over(draw_covered(kCoversNear, "terrain_cover_far").at(kCenter, kGroundRow)));
+}
+
+TEST_CASE("where its copies are still drawn, a ground layer keeps its own color") {
+  CHECK(reddish(draw_covered(kCoversFar, "terrain_cover_near").at(kCenter, kGroundRow)));
+}

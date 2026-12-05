@@ -25,6 +25,7 @@ void Renderer::Impl::lay_out_scattered(const Scattered& scattered) {
   std::size_t next = 0;
   for (const ScatterSet& set : scattered.sets()) next = lay_out_set(set, next);
   scattered_records = next;
+  lay_out_ground_covers(scattered);
 }
 
 std::size_t Renderer::Impl::lay_out_set(const ScatterSet& authored, std::size_t first) {

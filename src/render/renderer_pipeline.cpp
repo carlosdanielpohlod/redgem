@@ -155,6 +155,7 @@ void Renderer::Impl::release() {
   ui_fonts.clear();
   release_fixed_targets();
   release_shaders();
+  release_mean_pass();
 }
 
 void Renderer::Impl::release_frame_buffers() {

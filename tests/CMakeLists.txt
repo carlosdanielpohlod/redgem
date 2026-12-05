@@ -37,6 +37,7 @@ unit/temp_dirs_test.cpp
   unit/ground_rules_test.cpp
   unit/ground_brush_test.cpp
   unit/terrain_look_test.cpp
+  unit/ground_cover_test.cpp
   unit/terrain_layers_file_test.cpp
   unit/translation_keys_test.cpp
   unit/embed_test.cpp
