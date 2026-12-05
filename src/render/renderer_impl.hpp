@@ -461,6 +461,10 @@ struct Renderer::Impl {
   render_detail::FrameSun frame_sun;  // the frame's sun and sky light
   float view_model_fov = 0.0f;        // degrees: the view model's field of view this frame
   std::array<Matrix, render_math::kMaxShadowCascades> light_matrices{};  // into each cascade's view
+  // What the shadow map holds of each cascade, for the far ones to be kept a frame (see
+  // render_math::keeps_cascade), and the count of the frames the sun's shadows were drawn on.
+  std::array<render_math::KeptCascade, render_math::kMaxShadowCascades> kept_cascades{};
+  std::uint64_t shadow_frame = 0;
   // While a cascade is drawn, the nearer ones whose shadows it may leave out (see
   // render_math::shadowed_nearer); none in every other pass.
   render_math::NearerCascades shadow_nearer{};
@@ -923,8 +927,11 @@ struct Renderer::Impl {
   // Renders the scene's depth from the sun and hands the result to the lit shader.
   void draw_shadow_map(const Camera3D& camera, const Environment& env, const ParticleSystem* particles);
   void draw_sun_depth(const Camera3D& camera, Vec3 to_sun, const Environment& env, const ParticleSystem* particles);
-  // Each cascade into its tile of the map, its matrix into light_matrices.
-  void draw_cascades(const render_math::Cascades& cascades, Vec3 viewer);
+  // Each cascade into its tile of the map, its matrix into light_matrices; a far one kept from the
+  // frame before instead when it may be (`cascades` then holds it as it was drawn).
+  void draw_cascades(render_math::Cascades& cascades, Vec3 viewer, Vec3 to_sun);
+  void draw_or_keep_cascade(render_math::Cascades& cascades, int cascade, Vec3 viewer, Vec3 to_sun);
+  void draw_cascade(const render_math::Cascades& cascades, int cascade, Vec3 viewer);
   void note_nearer_cascades(const render_math::Cascades& cascades, int cascade);
   // Draws the depth from the sun's point of view into the viewport set. Returns the matrix that
   // leads into that view.

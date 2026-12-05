@@ -93,6 +93,7 @@ void send_shadow_cascades(const Shader& program, const ShadowUniforms& at, const
 void Renderer::Impl::draw_shadow_map(const Camera3D& camera, const Environment& env, const ParticleSystem* particles) {
   const Vec3 to_sun = normalize(Vec3{-sun_travel.x, -sun_travel.y, -sun_travel.z});
   const float strength = render_math::sun_shadow_strength(to_sun, env.shadows);
+  ++shadow_frame;  // (a frame without shadows, too: a far cascade is kept only from the frame just before)
   if (strength > 0.0f) draw_sun_depth(camera, to_sun, env, particles);
   send_shadow_strength(shader, lit_uniforms.shadows, strength);
   send_shadow_strength(particle_shader, particle_uniforms.shadows, strength);
@@ -103,31 +104,50 @@ void Renderer::Impl::draw_shadow_map(const Camera3D& camera, const Environment& 
 // The scene's depth as the sun sees it, and the matrices that lead the lit shader into that view.
 void Renderer::Impl::draw_sun_depth(const Camera3D& camera, Vec3 to_sun, const Environment& env,
                                     const ParticleSystem* particles) {
-  const Cascades cascades = render_math::fit_cascades(cascade_camera(camera, view_tan_half_fov, view_aspect), to_sun,
-                                                      env.shadow_cascades, env.shadow_distance);
+  Cascades cascades = render_math::fit_cascades(cascade_camera(camera, view_tan_half_fov, view_aspect), to_sun,
+                                                env.shadow_cascades, env.shadow_distance);
   send(depth_shader, depth_uniforms.time, now());
   send(depth_shader, depth_uniforms.view_position, camera.position);
   const double game_near = rlGetCullDistanceNear();
   const double game_far = rlGetCullDistanceFar();
   rlSetClipPlanes(kShadowNearPlane, shadow_far_plane(cascades));
   prepare_particle_shadows(particles, sun_camera(cascades.cascades.front()));
-  draw_cascades(cascades, to_vec3(camera.position));
+  draw_cascades(cascades, to_vec3(camera.position), to_sun);
   rlSetClipPlanes(game_near, game_far);
   send_cascades(cascades, sun_size_of(env));
 }
 
-void Renderer::Impl::draw_cascades(const Cascades& cascades, Vec3 viewer) {
+void Renderer::Impl::draw_cascades(Cascades& cascades, Vec3 viewer, Vec3 to_sun) {
   BeginTextureMode(shadow);
-  ClearBackground(kWhite);
-  for (int i = 0; i < cascades.count; ++i) {
-    const Cascade& cascade = cascades.cascades[static_cast<std::size_t>(i)];
-    rlViewport(pixels_of(cascade.corner.x), pixels_of(cascade.corner.y), pixels_of(cascade.size),
-               pixels_of(cascade.size));
-    note_nearer_cascades(cascades, i);
-    light_matrices[static_cast<std::size_t>(i)] = draw_depth_from(sun_camera(cascade), viewer);
-  }
+  rlEnableScissorTest();  // (each cascade clears its own tile: a kept one stays)
+  for (int i = 0; i < cascades.count; ++i) draw_or_keep_cascade(cascades, i, viewer, to_sun);
+  rlDisableScissorTest();
   shadow_nearer_count = 0;
   EndTextureMode();
+}
+
+void Renderer::Impl::draw_or_keep_cascade(Cascades& cascades, int cascade, Vec3 viewer, Vec3 to_sun) {
+  const auto at = static_cast<std::size_t>(cascade);
+  render_math::KeptCascade& kept = kept_cascades[at];
+  if (render_math::keeps_cascade(kept, cascades, cascade, to_sun, shadow_frame)) {
+    cascades.cascades[at] = kept.cascade;
+    return;
+  }
+  draw_cascade(cascades, cascade, viewer);
+  kept = render_math::kept_cascade(cascades, cascade, to_sun, shadow_frame);
+}
+
+// Cascade `cascade` into its tile, cleared first, and its matrix into light_matrices.
+void Renderer::Impl::draw_cascade(const Cascades& cascades, int cascade, Vec3 viewer) {
+  const Cascade& fitted = cascades.cascades[static_cast<std::size_t>(cascade)];
+  const int x = pixels_of(fitted.corner.x);
+  const int y = pixels_of(fitted.corner.y);
+  const int size = pixels_of(fitted.size);
+  rlViewport(x, y, size, size);
+  rlScissor(x, y, size, size);
+  ClearBackground(kWhite);
+  note_nearer_cascades(cascades, cascade);
+  light_matrices[static_cast<std::size_t>(cascade)] = draw_depth_from(sun_camera(fitted), viewer);
 }
 
 // The casters cascade `cascade` may leave out: those whose shadows fall only where a nearer one

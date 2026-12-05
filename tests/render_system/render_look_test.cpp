@@ -200,6 +200,21 @@ TEST_CASE("cascaded shadows of a sun as wide as asked have softer edges than a s
         static_cast<float>(sharp.find(on_an_edge).count) * kWiderEdges);
 }
 
+TEST_CASE("a still view's far shadow cascades, drawn every other frame in turn, cast the same shadow every frame") {
+  constexpr double kShortShadows = 30.0;  // meters: the pole's shadow, 12 away, falls in a far cascade
+  constexpr int kFrames = 4;
+  RenderStage stage;
+  const SceneDesc desc =
+      pole_in_the_sun({{"shadow_cascades", kCascades}, {"shadow_distance", kShortShadows}, {"atmosphere", false}});
+  stage.upload(desc);
+  const Scene scene = Scene::from_desc(desc);
+  const std::size_t first = stage.draw(scene, "shadow_far_first").find(in_shadow).count;
+  REQUIRE(first > kSomeShadow);
+  for (int frame = 1; frame < kFrames; ++frame) {
+    CHECK(stage.draw(scene, "shadow_far_kept").find(in_shadow).count == first);
+  }
+}
+
 namespace {
 
 constexpr float kCoatRoughness = 0.12f;  // a polished coating over a rough red base

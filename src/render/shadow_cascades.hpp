@@ -9,6 +9,7 @@
 #include <raylib.h>
 
 #include <array>
+#include <cstdint>
 
 #include "core/math.hpp"
 #include "render/capture_views.hpp"
@@ -96,5 +97,31 @@ double shadow_far_plane(const Cascades& cascades);
 // around a point.
 NearerCascade nearer_cascade(const Cascades& cascades, int nearer, const Matrix& view_projection, int farther,
                              float wind);
+
+// The cascades that leave out nearer ones' casters (the far ones) are drawn every other frame, in
+// turn. In between, the lit shader reads what was drawn the frame before, through that frame's
+// matrix. A kept cascade's casters were left out against where the nearer cascades were then, so
+// they may have moved since by kKeptCascadeDrift at most: nearer_cascade keeps that much more border.
+inline constexpr std::uint64_t kFarCascadeRate = 2;  // frames from one drawing of a far cascade to the next
+inline constexpr float kKeptCascadeDrift = 0.5f;     // meters
+inline constexpr float kSameSunCosine = 0.99999f;    // a sun turned farther draws every cascade again
+
+// What was drawn of a cascade: as it was fitted, and where the nearer ones were.
+struct KeptCascade {
+  Cascade cascade;
+  std::array<Vector3, kMaxNearerCascades> nearer{};  // their views' targets
+  Vec3 to_sun{};
+  float sun_distance = 0.0f;
+  int count = 0;
+  std::uint64_t frame = 0;  // the shadow frame it was drawn on (0: never)
+};
+
+// What to keep of cascade `index` once it is drawn on `frame` (`used`: the frame's cascades).
+KeptCascade kept_cascade(const Cascades& used, int index, Vec3 to_sun, std::uint64_t frame);
+
+// Whether cascade `index` may stay as it was drawn (`kept`) on `frame` instead of being drawn again:
+// a far one, drawn the frame before, not its turn, with the sun and the cascades (`used`: the
+// nearer ones as this frame reads them, this one as fitted) where they were.
+bool keeps_cascade(const KeptCascade& kept, const Cascades& used, int index, Vec3 to_sun, std::uint64_t frame);
 
 }  // namespace redgem::render_math

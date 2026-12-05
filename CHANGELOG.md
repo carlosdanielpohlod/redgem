@@ -22,6 +22,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- With four shadow cascades, the two farthest are drawn every other frame, in turn. In between,
+  the frame reads what was drawn the frame before. A dense forest scene draws a frame 4 to 7% faster,
+  with the same picture. A camera that moves more than half a meter, a turning sun or a new
+  setting draws every cascade that frame.
 - The sun's farther shadow cascades leave out the casters whose shadows fall only where a nearer
   cascade is looked up: the shadow pass draws about a quarter fewer triangles on a dense forest
   scene, with the same picture.

@@ -2,7 +2,9 @@
 // their tiles move in whole texels only.
 #include <doctest/doctest.h>
 
+#include <array>
 #include <cmath>
+#include <cstdint>
 #include <string>
 
 #include "render/render_math.hpp"
@@ -177,4 +179,74 @@ TEST_CASE("what the culling of casters knows of the lit shader's shadows is what
   const float lift = glsl_constant(placement, "WIND_LIFT");
   const float sway = glsl_constant(placement, "WIND_REACH") * std::sqrt(gust * gust + 1.0f + gust * gust * lift * lift);
   CHECK(sway <= kSwayPerWind);
+}
+
+namespace {
+
+constexpr std::uint64_t kFirstFrame = 7;
+constexpr float kFarMove = 2.0f;  // meters: more than a kept cascade's nearer ones may drift
+constexpr int kFirstFar = kSoftShadowCascades;
+
+Cascades cascades_from(Vector3 position, Vec3 to_sun = kSlantedSun, int count = kFour) {
+  return fit_cascades(camera_at(position, {0.0f, 0.0f, -1.0f}), normalize(to_sun), count, kDistance);
+}
+
+// Every cascade as drawn on `frame`.
+std::array<KeptCascade, kMaxShadowCascades> all_drawn(const Cascades& cascades, std::uint64_t frame) {
+  std::array<KeptCascade, kMaxShadowCascades> kept{};
+  for (int i = 0; i < cascades.count; ++i)
+    kept[static_cast<std::size_t>(i)] = kept_cascade(cascades, i, normalize(kSlantedSun), frame);
+  return kept;
+}
+
+// The far cascade that may be kept on `frame` when every one was drawn the frame before.
+int kept_on(const Cascades& cascades, std::uint64_t frame) {
+  const auto kept = all_drawn(cascades, frame - 1);
+  for (int i = 0; i < cascades.count; ++i) {
+    if (keeps_cascade(kept[static_cast<std::size_t>(i)], cascades, i, normalize(kSlantedSun), frame)) return i;
+  }
+  return -1;
+}
+
+}  // namespace
+
+TEST_CASE("a still view keeps one far cascade a frame, in turn, and draws the near ones every frame") {
+  const Cascades cascades = cascades_from({0.0f, 2.0f, 0.0f});
+  const int first = kept_on(cascades, kFirstFrame);
+  const int next = kept_on(cascades, kFirstFrame + 1);
+  CHECK(first >= kFirstFar);
+  CHECK(next >= kFirstFar);
+  CHECK(first != next);
+  // Kept once, a cascade is drawn again the frame after: it is never two frames old.
+  const auto kept = all_drawn(cascades, kFirstFrame - 1);
+  CHECK_FALSE(
+      keeps_cascade(kept[static_cast<std::size_t>(first)], cascades, first, normalize(kSlantedSun), kFirstFrame + 1));
+  // One cascade alone is the whole map: always drawn.
+  const Cascades single = cascades_from({0.0f, 2.0f, 0.0f}, kSlantedSun, 1);
+  CHECK(kept_on(single, kFirstFrame) < 0);
+  CHECK(kept_on(single, kFirstFrame + 1) < 0);
+}
+
+TEST_CASE("a kept cascade is drawn again when the sun turns, the view moves away or the map is cut otherwise") {
+  const Cascades still = cascades_from({0.0f, 2.0f, 0.0f});
+  const int far = kept_on(still, kFirstFrame);
+  REQUIRE(far >= kFirstFar);
+  const KeptCascade kept = kept_cascade(still, far, normalize(kSlantedSun), kFirstFrame - 1);
+  const Cascades nudged = cascades_from({kNudge, 2.0f, 0.0f});
+  CHECK(keeps_cascade(kept, nudged, far, normalize(kSlantedSun), kFirstFrame));
+  const Cascades moved = cascades_from({kFarMove, 2.0f, 0.0f});
+  CHECK_FALSE(keeps_cascade(kept, moved, far, normalize(kSlantedSun), kFirstFrame));
+  const Vec3 turned_sun = normalize(Vec3{0.8f, 0.6f, 0.0f});
+  CHECK_FALSE(keeps_cascade(kept, cascades_from({0.0f, 2.0f, 0.0f}, turned_sun), far, turned_sun, kFirstFrame));
+  const Cascades three = cascades_from({0.0f, 2.0f, 0.0f}, kSlantedSun, kFour - 1);
+  CHECK_FALSE(keeps_cascade(kept, three, far, normalize(kSlantedSun), kFirstFrame));
+  // Never drawn (or drawn longer ago than the frame before): drawn.
+  CHECK_FALSE(keeps_cascade(KeptCascade{}, still, far, normalize(kSlantedSun), kFirstFrame));
+  CHECK_FALSE(keeps_cascade(kept, still, far, normalize(kSlantedSun), kFirstFrame + kFarCascadeRate));
+}
+
+TEST_CASE("a farther cascade's casters left out keep a border as wide as a kept cascade's drift") {
+  const Cascades cascades = cascades_from({0.0f, 2.0f, 0.0f});
+  const float per_meter = kTwo / cascades.cascades[0].extent;
+  CHECK(last_cascade_view(cascades, 0.0f).nearer[0].inner <= 1.0f - kTwo * kShadowFade - kKeptCascadeDrift * per_meter);
 }
