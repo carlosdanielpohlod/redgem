@@ -140,6 +140,17 @@ TEST_CASE("the motion pass places each vertex as the lit pass does, from this fr
   CHECK(contains(motion, std::string("uniform sampler2D ") + shaders::kPreviousTexels));
 }
 
+TEST_CASE("both passes place a still copy where it was from this frame's own record, and others from the last one's") {
+  const std::string placement = shaders::kVertexPlacement;
+  CHECK(contains(placement, std::string("uniform float ") + shaders::kStillTexels));
+  CHECK(contains(placement, "placedBy(toWorld, position, ground, frameTexels, record, clock, true)"));
+  CHECK(contains(placement, "placed(previousTexels, record, clock, true)"));
+  for (const std::string& vertex : {shaders::motion_vertex(), shaders::lit_vertex()}) {
+    CHECK(contains(vertex, "placedBefore("));
+    CHECK_FALSE(contains(vertex, "* placed(previousTexels"));
+  }
+}
+
 TEST_CASE("the lit pass writes where its pixels moved from as the motion pass does, into a second color") {
   const std::string fragment = shaders::lit_fragment();
   CHECK(contains(fragment, shaders::kMotionOf));

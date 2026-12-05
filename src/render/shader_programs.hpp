@@ -152,6 +152,7 @@ struct MotionUniforms {
   int previous_texels = kNoLocation;
   int view_projection = kNoLocation;
   int previous_view_projection = kNoLocation;
+  int still_texels = kNoLocation;
 };
 
 // Where the pass that mixes a frame with the ones before takes its values (see shaders/temporal.hpp).

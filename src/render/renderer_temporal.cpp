@@ -113,6 +113,8 @@ void Renderer::Impl::send_motion_frame(Vec3 viewer) {
 
 void Renderer::Impl::send_motion_view(const Shader& program, const MotionUniforms& at) {
   send(program, at.previous_time, temporal.previous_time);
+  // (Scattered copies' records come first, written once: see renderer_scatter.cpp.)
+  send(program, at.still_texels, static_cast<float>(render_math::record_texel(scattered_records)));
   send_matrix(program, at.view_projection, temporal.view_projection);
   send_matrix(program, at.previous_view_projection, temporal.previous_view_projection);
   bind_for_the_frame(program, at.previous_texels, kPreviousTexelSlot, previous_texels.texture);

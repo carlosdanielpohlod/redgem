@@ -19,8 +19,9 @@ inline constexpr const char* kViewProjection = "viewProjection";
 inline constexpr const char* kCovering = "covering";
 inline constexpr const char* kPreviousViewProjection = "previousViewProjection";
 
+inline constexpr const char* kStillTexels = "stillTexels";
+
 inline constexpr const char* kMotionVertexMain = R"GLSL(
-uniform sampler2D previousTexels;
 uniform float previousTime;
 uniform mat4 viewProjection;           // this frame's camera, without the jitter
 uniform mat4 previousViewProjection;   // the last frame's
@@ -36,9 +37,13 @@ void main() {
   fragCopy = vec4(keptOf(texelOf(frameTexels, record + COPY_TEXEL), length(toWorld[3].xyz - viewPos)), 0.0, 0.0);
   fragTexCoord = vertexTexCoord;
   fragColor = vertexColor;
-  vec4 world = placed(frameTexels, record, time, false);
+  vec4 look = texelOf(frameTexels, record + LOOK_TEXEL);
+  float ground = toWorld[3].y;
+  if (posed(look)) toWorld = skeletonPose(frameTexels, int(look.a));
+  vec3 position = shaped(vertexPosition, frameTexels, shapeKeysOf(frameTexels, record), POSITION_DELTA);
+  vec4 world = placedBy(toWorld, position, ground, frameTexels, record, time, false);
   nowClip = viewProjection * world;
-  beforeClip = previousViewProjection * placed(previousTexels, record, previousTime, true);
+  beforeClip = previousViewProjection * placedBefore(toWorld, position, ground, record, previousTime);
   gl_Position = matProjection * matView * world;
 }
 )GLSL";

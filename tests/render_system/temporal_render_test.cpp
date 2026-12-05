@@ -208,14 +208,27 @@ ScatterSet grass_cards() {
   return set;
 }
 
+// The same cards as objects of the scene, each its own record.
+void add_cards_as_objects(SceneDesc& desc) {
+  int card = 0;
+  for (const redgem::Transform& place : grass_cards().places) {
+    NodeDesc node;
+    node.name = "Card" + std::to_string(card++);
+    node.mesh = 0;
+    node.local = place;
+    desc.nodes.push_back(node);
+  }
+}
+
 // The field as the camera sees it at the end of its pass, with `environment`, after `pass_frames`
-// frames on its way there, `pass` meters across.
+// frames on its way there, `pass` meters across; its cards scattered, or objects of the scene.
 Picture over_the_grass(RenderStage& stage, PropertyMap environment, float pass, int pass_frames,
-                       const std::string& name) {
-  const SceneDesc desc = grass_field(std::move(environment));
+                       const std::string& name, bool cards_as_objects = false) {
+  SceneDesc desc = grass_field(std::move(environment));
+  if (cards_as_objects) add_cards_as_objects(desc);
   stage.upload(desc);
   Scene scene = Scene::from_desc(desc);
-  scene.scattered().add(grass_cards());
+  if (!cards_as_objects) scene.scattered().add(grass_cards());
   const ObjectId camera = scene.find("Camera");
   Picture picture;
   for (int frame = pass_frames; frame >= 0; --frame) {
@@ -269,6 +282,73 @@ TEST_CASE("smoothed with the frames before, a cube that jumps or moves leaves no
       moving = stage.draw(scene, "temporal_cube_moving");
     }
     CHECK(green_columns(moving) <= still_width + kLooseColumns);
+  }
+}
+
+namespace {
+
+constexpr int kHiddenCopies = 8;  // behind the camera: only their records count, before the cube's
+constexpr float kBehind = 5.0f;   // meters behind the camera
+
+// The cube moving across, smoothed with the frames before; with scattered copies out of sight
+// (`hidden`) or without.
+Picture cube_moving(double samples, bool hidden, const std::string& name) {
+  RenderStage stage;
+  const SceneDesc desc = glowing_cube(temporal({{"msaa", samples}}));
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  ScatterSet copies;
+  copies.mesh = 0;
+  for (int i = 0; hidden && i < kHiddenCopies; ++i) {
+    copies.places.push_back(redgem::Transform{{static_cast<float>(i), 0.0f, kCameraAt.z + kBehind}, {}, Vec3::one()});
+  }
+  if (hidden) scene.scattered().add(copies);
+  const ObjectId cube = scene.find("Cube");
+  settle(stage, scene, name);
+  Picture moving;
+  for (int frame = 1; frame <= kMovingFrames; ++frame) {
+    scene.set_world_position(cube, {kLeft + kStride * static_cast<float>(frame), 0.0f, 0.0f});
+    moving = stage.draw(scene, name);
+  }
+  return moving;
+}
+
+}  // namespace
+
+// (A scattered copy's record stays put, so where it was is read from this frame's records; the
+// cube's record comes after theirs, and is read from the last frame's as before.)
+TEST_CASE("smoothed with the frames before, a cube moving after scattered copies' records looks as it does alone") {
+  for (const double samples : {0.0, kSamples}) {
+    const Picture alone = cube_moving(samples, false, "temporal_cube_alone");
+    const Picture after_copies = cube_moving(samples, true, "temporal_cube_after_copies");
+    REQUIRE(green_columns(alone) > 0);
+    CHECK(distance_between(alone, after_copies) == doctest::Approx(0.0f));
+  }
+}
+
+namespace {
+
+// How far the grass of scattered copies may be from the grass of objects, its channels'
+// differences summed: drawn in another order, their edges differ by about 17000. Placed half a
+// second off the frame before, the scattered copies are more than 40000 away.
+constexpr float kScatteredFromObjects = 25000.0f;
+
+// The grass passed over, on a stage of its own (one window at a time).
+Picture grass_passed_over(double samples, bool cards_as_objects, const std::string& name) {
+  RenderStage stage;
+  return over_the_grass(stage, temporal({{"msaa", samples}}), kPass, kPassFrames, name, cards_as_objects);
+}
+
+}  // namespace
+
+// (A scattered copy's place the frame before is worked out from this frame's record; an object's
+// from the last frame's.)
+TEST_CASE("smoothed with the frames before, swaying scattered grass passed over looks as the same grass of objects") {
+  for (const double samples : {0.0, kSamples}) {
+    const Picture scattered = grass_passed_over(samples, false, "temporal_grass_scattered");
+    const Picture objects = grass_passed_over(samples, true, "temporal_grass_objects");
+    REQUIRE(total_greenness(scattered) > 0.0f);
+    CHECK(distance_between(scattered, objects) < kScatteredFromObjects);
   }
 }
 
