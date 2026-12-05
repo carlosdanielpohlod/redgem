@@ -4,6 +4,7 @@
 #include <string>
 #include <utility>
 
+#include "render/frame_hitches.hpp"
 #include "render/shader_source.hpp"
 #include "render/mesh_pass.hpp"
 #include "render/shaders/motion.hpp"
@@ -179,6 +180,7 @@ constexpr std::pair<int MotionUniforms::*, const char*> kMotionUniforms[] = {
 Shader compile_shader(const char* vertex, const char* fragment, const char* name) {
   const std::string vertex_text = vertex != nullptr ? shaders::for_this_gpu(vertex) : std::string();
   const std::string fragment_text = shaders::for_this_gpu(fragment);
+  count_frame_event(FrameEvent::ShaderCompile);
   const Shader compiled =
       LoadShaderFromMemory(vertex != nullptr ? vertex_text.c_str() : nullptr, fragment_text.c_str());
   if (!IsShaderValid(compiled)) throw std::runtime_error(std::string("failed to compile the ") + name + " shader");

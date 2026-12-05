@@ -29,6 +29,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   nothing. The tier is the ground for drawing work the card can take over; for now both tiers
   draw the same. The log and `redgem shot` say what draws the frame ("drawn with OpenGL 4.6
   (...), compute tier"). `REDGEM_GPU_TIER=basic` holds a card to the basic tier.
+- `redgem shot --from A --look-at B --to C` moves the camera from A to C by the picture, looking
+  the same way all along, and says how smooth the frames of that walk or flight were. It gives
+  their mean, 99th percentile and worst time, and counts the stalls (frames over twice the mean).
+  The slowest are listed with what likely held them up: a shader compiled, a scene streamed in, or
+  a texture or a mesh sent to the graphics card.
 - `redgem shot --quality low` (or `medium`, `high`, `ultra`, `custom`) draws the picture at that
   quality instead of the game's own, and a shot says how many frames a second its frames fit.
 - `redgem shot` tells how many triangles a frame drew, in all and pass by pass, after its mesh

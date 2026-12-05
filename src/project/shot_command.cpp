@@ -3,6 +3,8 @@
 #include <raylib.h>
 #include <rlgl.h>
 
+#include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -28,6 +30,7 @@
 #include "render/device_quality.hpp"
 #include "render/gpu_tier.hpp"
 #include "render/frame_costs.hpp"
+#include "render/frame_hitches.hpp"
 #include "render/frame_pacer.hpp"
 #include "render/texture_loading.hpp"
 #include "render/picture_check.hpp"
@@ -44,11 +47,12 @@ constexpr const char* kCameraOption = "--camera";
 constexpr const char* kFromOption = "--from";
 constexpr const char* kLookAtOption = "--look-at";
 constexpr const char* kQualityOption = "--quality";
+constexpr const char* kToOption = "--to";
 // What the command takes after its name.
 ToolGrammar grammar() {
-  return {
-      {kSceneOption, kAtOption, kFramesOption, kSizeOption, kCameraOption, kFromOption, kLookAtOption, kQualityOption},
-      {command_line::kHelpOption}};
+  return {{kSceneOption, kAtOption, kFramesOption, kSizeOption, kCameraOption, kFromOption, kLookAtOption,
+           kQualityOption, kToOption},
+          {command_line::kHelpOption}};
 }
 constexpr char kSideSeparator = ',';
 constexpr std::size_t kSides = 3;
@@ -72,7 +76,11 @@ constexpr double kTrianglesPerMillion = 1.0e6;
 constexpr int kMillionsDecimals = 2;
 constexpr int kRateDecimals = 1;
 constexpr double kTen = 10.0;
-constexpr double kRoundingHalf = 0.5;  // an amount rounds up from half its last decimal
+constexpr double kRoundingHalf = 0.5;        // an amount rounds up from half its last decimal
+constexpr std::size_t kMostStallsTold = 10;  // of a walk's stalls, the slowest
+constexpr const char* kCauseSeparator = ", ";
+using FrameClock = std::chrono::steady_clock;
+using Milliseconds = std::chrono::duration<double, std::milli>;
 
 // The window a shot is drawn with: hidden, nobody needs to see it.
 WindowSettings hidden_window(FrameSize size) {
@@ -132,11 +140,13 @@ class ShotPresenter final : public Presenter {
   // Every frame is drawn, so that what builds up over frames (smoothed edges, trails) is there.
   // No swap holds the frames back: the pacer keeps them from piling up ahead of the card.
   void present(const FrameView& view) override {
+    drawing_from_ = FrameClock::now();
     if (steps_ == first_costed_frame()) costs_before_ = renderer_.gpu_timings().totals;
     renderer_.set_clock(static_cast<double>(steps_) * step_seconds_);
     painter_.paint(view, &picture_);
     rlDrawRenderBatchActive();
     pacer_.frame_drawn();
+    time_frame();
     if (steps_ == frame_) take();
   }
 
@@ -153,8 +163,30 @@ class ShotPresenter final : public Presenter {
   // The mean frame of the ones before the picture (the card's answers lag a few frames behind).
   const FrameCost& cost() const { return cost_; }
   QualityPreset quality() const { return quality_; }
+  // How long each frame after the first (the scene's upload) took, from the end of the one before
+  // to its own (its step, its drawing and the wait for the card), and what happened in it.
+  const std::vector<TimedFrame>& timed_frames() const { return timed_; }
+  // Frames are timed, and what happens in them counted, from now until stop_timing (a walk).
+  void start_timing() {
+    timing_ = true;
+    collect_frame_events(true);
+  }
+  void stop_timing() {
+    timing_ = false;
+    collect_frame_events(false);
+  }
 
  private:
+  void time_frame() {
+    if (!timing_) return;
+    const FrameClock::time_point now = FrameClock::now();
+    const FrameEvents events = take_frame_events();
+    if (last_frame_end_) {
+      const double step_ms = Milliseconds(drawing_from_ - *last_frame_end_).count();
+      timed_.push_back({steps_, Milliseconds(now - *last_frame_end_).count(), events, step_ms});
+    }
+    last_frame_end_ = now;
+  }
   void draw_at(const DisplaySettings& display) {
     quality_ = display.quality;
     renderer_.set_quality(quality_caps(display));
@@ -193,6 +225,10 @@ class ShotPresenter final : public Presenter {
   std::string graphics_;
   FrameCostTotals costs_before_;
   FrameCost cost_;
+  std::optional<FrameClock::time_point> last_frame_end_;
+  FrameClock::time_point drawing_from_;
+  std::vector<TimedFrame> timed_;
+  bool timing_ = false;
 };
 
 struct ShotRequest {
@@ -201,6 +237,7 @@ struct ShotRequest {
   FrameSize size = kDefaultSize;
   long long frame = 0;
   std::optional<QualityPreset> quality;  // --quality; the game's own when not given
+  std::optional<Vec3> to;                // --to: the camera of --from moves there by the picture
 };
 
 ToolResult usage_failure(const std::string& problem) {
@@ -247,6 +284,68 @@ std::string rate_said(const FrameCost& cost) {
   return tr("project.shot.frame_rate", {{"rate", number_text(rate, kRateDecimals)}}) + "\n";
 }
 
+// "step 212: 48.3 ms, shader compile".
+// What each cause is called, in the language in use (by FrameEvent).
+constexpr const char* kCauseKeys[kFrameEventCount] = {
+    "project.shot.cause_shader_compile", "project.shot.cause_streaming", "project.shot.cause_texture_upload",
+    "project.shot.cause_mesh_upload"};
+
+std::string cause_name(const std::optional<FrameEvent>& cause) {
+  return tr(cause ? kCauseKeys[static_cast<std::size_t>(*cause)] : "project.shot.cause_unknown");
+}
+
+std::string stall_said(const Stall& stall) {
+  const std::string cause = cause_name(stall.cause);
+  return tr("project.shot.stall", {{"step", std::to_string(stall.step)},
+                                   {"ms", number_text(stall.ms, kCostDecimals)},
+                                   {"step_ms", number_text(stall.step_ms, kCostDecimals)},
+                                   {"cause", cause}});
+}
+
+// "shader compile 2, texture upload 5, nothing counted 1": the causes that held up any.
+std::string causes_said(const StallTally& tally) {
+  std::vector<std::string> parts;
+  for (std::size_t event = 0; event < kFrameEventCount; ++event) {
+    if (tally.by_cause[event] == 0) continue;
+    parts.push_back(cause_name(static_cast<FrameEvent>(event)) + " " + std::to_string(tally.by_cause[event]));
+  }
+  if (tally.unknown > 0) parts.push_back(cause_name(std::nullopt) + " " + std::to_string(tally.unknown));
+  std::string text;
+  for (const std::string& part : parts) text += (text.empty() ? "" : kCauseSeparator) + part;
+  return text;
+}
+
+// The slowest of the stalls, slowest first.
+std::vector<Stall> slowest(std::vector<Stall> stalls) {
+  const auto told = std::min(stalls.size(), kMostStallsTold);
+  std::partial_sort(stalls.begin(), stalls.begin() + static_cast<std::ptrdiff_t>(told), stalls.end(),
+                    [](const Stall& a, const Stall& b) { return a.ms > b.ms; });
+  stalls.resize(told);
+  return stalls;
+}
+
+std::string hitches_said(const HitchReport& report) {
+  std::string text = tr("project.shot.walk", {{"frames", std::to_string(report.frames)},
+                                              {"mean", number_text(report.mean_ms, kCostDecimals)},
+                                              {"p99", number_text(report.p99_ms, kCostDecimals)},
+                                              {"max", number_text(report.max_ms, kCostDecimals)},
+                                              {"stalls", std::to_string(report.stalls.size())},
+                                              {"over", number_text(kStallTimesMean * report.mean_ms, kCostDecimals)}});
+  if (!report.stalls.empty()) text += " (" + causes_said(tally_stalls(report.stalls)) + ")";
+  text += "\n";
+  for (const Stall& stall : slowest(report.stalls)) text += stall_said(stall) + "\n";
+  return text;
+}
+
+// What a shot that moved its camera tells of its frames; nothing for one that did not.
+std::string walk_said(const ShotRequest& request, const ShotPresenter& shot) {
+  if (!request.to) return "";
+  const std::vector<TimedFrame>& frames = shot.timed_frames();
+  std::string text = hitches_said(hitch_report(frames, kFramesAhead));
+  if (frames.size() < static_cast<std::size_t>(request.frame)) text += std::string(tr("project.shot.walk_cut")) + "\n";
+  return text;
+}
+
 // The display the shot draws with: the game's, at the quality the line asks for.
 DisplaySettings shot_display(const ShotRequest& request) {
   DisplaySettings display = read_game_settings(request.play.game_dir).display;
@@ -266,7 +365,7 @@ std::string said(const ShotRequest& request, const MessageCollector& messages, c
                                    {"seconds", number_text(seconds, kSecondsDecimals)},
                                    {"quality", quality_name(shot.quality())}}) +
          "\n" + tr("project.shot.graphics", {{"graphics", shot.graphics()}}) + "\n" + card_memory_said(shot.memory()) +
-         "\n" + cost_said(shot.cost()) + "\n" + rate_said(shot.cost());
+         "\n" + cost_said(shot.cost()) + "\n" + rate_said(shot.cost()) + walk_said(request, shot);
 }
 
 // What is wrong with a picture that was taken and saved: the card ran out of memory, or did not
@@ -279,16 +378,39 @@ std::optional<std::string> picture_problem(const ShotRequest& request, const Sho
   return tr("project.shot.unfinished", {{"count", std::to_string(shot.unfinished_pixels())}, {"file", file}});
 }
 
+// Whether the line asks for a walk: where it starts (--from, --look-at) and where it ends (--to).
+bool asks_walk(const ShotRequest& request) { return request.play.pose.has_value() && request.to.has_value(); }
+
+// The camera of --from, `step` steps into its way to --to (there by the picture's step).
+// False once the camera is gone (the game loaded another scene).
+bool move_along(Engine& engine, const ShotRequest& request, long long step) {
+  if (!asks_walk(request)) return false;
+  const float share = static_cast<float>(step) / static_cast<float>(std::max(request.frame, 1LL));
+  const CameraPose start = request.play.pose.value_or(CameraPose{});  // (both given: asks_walk)
+  return move_placed_camera(engine.scene(), pose_along(start, request.to.value_or(start.from), share));
+}
+
+// Whether the walk goes on this step: it was asked for, and its camera is still there.
+bool walks_on(Engine& engine, const ShotRequest& request, long long step, bool& walking) {
+  walking = walking && move_along(engine, request, step);
+  return walking;
+}
+
 // Shows the game as it starts, then plays until the picture is taken, or the game ends first.
 // (Each frame runs its step before it is shown: the frame of step N shows the game N steps in.)
-void play_to_picture(Engine& engine, ShotPresenter& shot) {
+// With --to, the camera is moved its share of the way before each step.
+void play_to_picture(Engine& engine, ShotPresenter& shot, const ShotRequest& request) {
+  bool walking = request.to.has_value();
+  if (walking) shot.start_timing();
   long long steps = 0;
   shot.at_step(steps);
   engine.present();
   while (!shot.taken() && !engine.finished()) {
     shot.at_step(++steps);
+    if (!walks_on(engine, request, steps, walking)) shot.stop_timing();
     engine.frame(engine.fixed_delta());
   }
+  shot.stop_timing();  // (nothing counts frame events once the walk is over)
 }
 
 // What a shot that was played to its moment says: that it saved the picture, or why not, or what is
@@ -309,7 +431,7 @@ ToolResult shoot(const ShotRequest& request) {
                      request.quality.has_value());
   auto created = engine_for(request.play, &shot, scratch);
   if (auto* problem = std::get_if<std::string>(&created)) return failed(messages.lines() + *problem);
-  play_to_picture(*std::get<std::unique_ptr<Engine>>(created), shot);
+  play_to_picture(*std::get<std::unique_ptr<Engine>>(created), shot, request);
   return outcome(request, shot, messages);
 }
 
@@ -378,6 +500,14 @@ bool read_pose(const ToolLine& line, ShotRequest& request) {
   return request.play.pose.has_value();
 }
 
+// The point --to gives, into `request` (none when not given). False when it is no point, or the line
+// gives no --from and --look-at to start from.
+bool read_way(const ToolLine& line, ShotRequest& request) {
+  if (!line.value(kToOption)) return true;
+  request.to = point_option(line, kToOption);
+  return request.to.has_value() && request.play.pose.has_value() && request.frame > 0;
+}
+
 // Whether the line asks for a pose and a camera of the scene at once.
 bool names_two_cameras(const ToolLine& line) { return asks_pose(line) && line.value(kCameraOption).has_value(); }
 
@@ -391,6 +521,7 @@ std::optional<std::string> options_problem(const ToolLine& line, ShotRequest& re
   if (!read_quality(line, request)) return tr("project.shot.needs_quality");
   if (names_two_cameras(line)) return tr("project.shot.pose_or_camera");
   if (!read_pose(line, request)) return pose_problem();
+  if (!read_way(line, request)) return tr("project.shot.needs_way");
   return std::nullopt;
 }
 

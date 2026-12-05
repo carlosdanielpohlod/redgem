@@ -122,6 +122,22 @@ void place_camera(SceneDesc& scene, const CameraPose& pose) {
   scene.nodes.push_back(std::move(camera));
 }
 
+CameraPose pose_along(const CameraPose& start, Vec3 to, float share) {
+  const float held = std::clamp(share, 0.0f, 1.0f);
+  const Vec3 from = start.from + (to - start.from) * held;
+  return {from, from + (start.look_at - start.from)};
+}
+
+bool move_placed_camera(Scene& scene, const CameraPose& pose) {
+  const ObjectId camera = scene.find(kPoseCameraName);
+  if (camera == kNoObject) return false;
+  Transform seat;
+  seat.position = pose.from;
+  seat.rotation = quat_look_rotation(pose.look_at - pose.from, Vec3::up());
+  scene.set_world_transform(camera, seat);
+  return true;
+}
+
 std::optional<long long> frames_asked(const ToolLine& line, double otherwise, double steps_per_second) {
   return steps_asked(line, kSecondsOption, otherwise, steps_per_second, 1);
 }
