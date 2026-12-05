@@ -13,6 +13,7 @@
 #include "render/debug_draw.hpp"
 #include "render/render_config.hpp"
 #include "render/renderer_impl.hpp"
+#include "render/gpu_tier.hpp"
 #include "scene/scene_config.hpp"
 
 namespace redgem {
@@ -56,6 +57,7 @@ std::uint64_t viewer_of(const Scene& scene) {
 }  // namespace
 
 Renderer::Renderer(const Window&) : impl_(std::make_unique<Impl>()) {
+  render_detail::find_gpu_tier();
   impl_->load_pipeline();
   impl_->load_ui_font();
 }

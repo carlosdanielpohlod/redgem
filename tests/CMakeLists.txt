@@ -12,6 +12,7 @@ add_executable(redgem_tests
   unit/script_profile_test.cpp
   unit/profile_overlay_test.cpp
   unit/frame_costs_test.cpp
+  unit/gpu_tier_test.cpp
   unit/gpu_timers_test.cpp
   unit/frame_pacer_test.cpp
   unit/texture_limits_test.cpp
@@ -540,6 +541,13 @@ add_test(NAME system.tools.shot_at_a_quality
                  --at 0 --size 64x36 --quality low)
 set_tests_properties(system.tools.shot_at_a_quality PROPERTIES LABELS system RUN_SERIAL TRUE
   PASS_REGULAR_EXPRESSION "saved [^\n]*tools_shot_low.png \\(64x36, scene main at 0 s, quality low\\)")
+# The basic tier, held on a card that has more: the path a Mac or a phone draws with stays covered.
+add_test(NAME system.tools.shot_at_the_basic_tier
+         COMMAND redgem shot ${CMAKE_SOURCE_DIR}/games/platformer ${CMAKE_CURRENT_BINARY_DIR}/tools_shot_basic.png
+                 --at 0 --size 64x36)
+set_tests_properties(system.tools.shot_at_the_basic_tier PROPERTIES LABELS system RUN_SERIAL TRUE
+  ENVIRONMENT "REDGEM_GPU_TIER=basic"
+  PASS_REGULAR_EXPRESSION "drawn with OpenGL[^\n]*, basic tier")
 # (The fixture's tests: a system test that passes and unit tests that fail.)
 add_test(NAME system.tools.check_runs_the_tests
          COMMAND redgem check ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/games/checked --run-tests)

@@ -21,7 +21,8 @@ Pick one of the ways below.
 Unpack it anywhere and run `bin/redgem` (Linux), `redgem.exe` (Windows) or open `RedGem.app`
 (macOS). Nothing is installed: delete the folder to remove it. The demos are in its `games/` folder.
 
-- **Linux** needs a desktop with OpenGL 3.3, a processor with AVX2 and glibc 2.35 or newer
+- **Linux** needs a desktop with OpenGL 3.3 (with 4.3 or later the card is the compute tier), a
+  processor with AVX2 and glibc 2.35 or newer
   (Ubuntu 22.04, Debian 12, Fedora 36 and later). It builds games for Linux, Windows and Android,
   which run on the same systems (see [Building and sharing](shipping.md#for-linux)).
 - **The AppImage** is the same editor, tools, players and demos in one file that runs as it is:

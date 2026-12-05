@@ -568,6 +568,7 @@ redgem_add_library(redgem_runtime
   render/shadow_cascades.cpp
   render/temporal.cpp
   render/gl_extras.cpp
+  render/gpu_tier.cpp
   render/card_memory.cpp
   render/device_quality.cpp
   render/frame_costs.cpp

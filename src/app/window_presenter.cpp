@@ -17,6 +17,7 @@
 #include "core/log.hpp"
 #include "render/card_memory.hpp"
 #include "render/device_quality.hpp"
+#include "render/gpu_tier.hpp"
 #include "render/texture_loading.hpp"
 
 namespace redgem {
@@ -71,6 +72,7 @@ WindowPresenter::WindowPresenter(GameWindowOptions options)
       painter_(renderer_) {
   pick_device_quality();
   renderer_.set_quality(quality_caps(shown_));
+  log::info(render_detail::graphics_said());
   render_detail::set_scene_texture_limits(game_.textures);
   render_scale_ = held_render_scale(shown_.render_scale);
   if (options_.record) start_recording(*options_.record);
