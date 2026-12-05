@@ -93,6 +93,8 @@ class RenderStage {
 NodeDesc camera_at(Vec3 position);
 // A cube a meter across, drawn with `material`.
 MeshDesc cube_mesh(int material);
+// A one-texel PNG picture of `color`, as a scene's image.
+ImageData solid_picture(::Color color);
 // A material that shines with its own color, `glow` times over: lit the same whatever the light.
 MaterialDesc glowing_material(Color color, float glow);
 

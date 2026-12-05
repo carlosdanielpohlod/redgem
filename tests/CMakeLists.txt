@@ -805,6 +805,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/profile_overlay_render_test.cpp
                render_system/async_scene_render_test.cpp
                render_system/staged_upload_render_test.cpp
+               render_system/normal_map_render_test.cpp
                render_system/specular_brdf_render_test.cpp
                render_system/texture_limits_render_test.cpp
                render_system/height_fog_render_test.cpp
