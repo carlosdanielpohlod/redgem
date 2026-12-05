@@ -92,10 +92,13 @@ const float SPECULAR_DIVISOR = 4.0;      // Cook-Torrance: D G F / (4 nv nl)
 // Below the smallest GGX denominator MIN_ROUGHNESS allows (about 4e-6, at the lobe's peak): it
 // changes no lobe callers can ask for and keeps a zero roughness from dividing zero by zero.
 const float GGX_DENOMINATOR_FLOOR = 1e-7;
-// Below the squared length of any tangent frame built from a pixel's derivatives (their product
-// is often under 1e-12): it only keeps a frame of no length (no change of UV across a pixel) from
-// dividing by zero. A larger floor shrinks the frame and flattens the normal map to the surface's.
-const float TANGENT_FLOOR = 1e-36;
+// A change of UV across a pixel below this is none: a picture would need ten million texels across
+// for it to step one. There the normal map shows one texel and has no frame to bend the normal in.
+const float UV_STILL = 1e-7;
+// Keeps a pixel's step in place from dividing by zero (a surface seen exactly edge-on).
+const float STEP_FLOOR = 1e-30;
+// Below this, the tangent frame, built from steps brought to unit length, has no length either.
+const float FRAME_FLOOR = 1e-12;
 
 float distributionGGX(float nh, float a) {
   float a2 = a * a;
@@ -124,45 +127,43 @@ vec3 shade(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 albedo, vec3 f0, float ro
   return (diffuse + specular) * radiance * nl;
 }
 
-// Bends the surface normal by a tangent-space normal map, building the tangent frame from the
-// screen-space derivatives of position and UV.
+// Bends the surface normal by a tangent-space normal map's `detail`, building the tangent frame
+// from the screen-space derivatives of position and UV. Each is first brought to unit length: as
+// they are, the frame's squared length is often under 1e-12, too small for a floor to tell from none.
+vec3 bentNormal(vec3 n, vec3 position, vec2 uv, vec3 detail) {
+  vec2 duv1 = dFdx(uv);
+  vec2 duv2 = dFdy(uv);
+  vec3 dp1 = dFdx(position);  // (every derivative before the first return: they need the whole quad)
+  vec3 dp2 = dFdy(position);
+  float uvStep = max(length(duv1), length(duv2));
+  if (uvStep < UV_STILL) return n;
+  float placeStep = max(max(length(dp1), length(dp2)), STEP_FLOOR);
+  duv1 /= uvStep;
+  duv2 /= uvStep;
+  vec3 dp2perp = cross(dp2 / placeStep, n);
+  vec3 dp1perp = cross(n, dp1 / placeStep);
+  vec3 tangent = dp2perp * duv1.x + dp1perp * duv2.x;
+  vec3 bitangent = dp2perp * duv1.y + dp1perp * duv2.y;
+  float frame = max(dot(tangent, tangent), dot(bitangent, bitangent));
+  if (frame < FRAME_FLOOR) return n;
+  float scale = inversesqrt(frame);
+  return normalize(mat3(tangent * scale, bitangent * scale, n) * detail);
+}
+
+vec3 mapDetail(sampler2D normalTexture, vec2 uv, float strength) {
+  vec3 detail = texture(normalTexture, uv).xyz * NORMAL_MAP_RANGE - 1.0;
+  return vec3(detail.xy * strength, detail.z);
+}
+
 #ifdef CLEARCOAT
 vec3 mappedNormal(vec3 n, vec3 position, vec2 uv, sampler2D normalTexture, float strength) {
-  vec3 detail = texture(normalTexture, uv).xyz * NORMAL_MAP_RANGE - 1.0;
-  detail.xy *= strength;
-  vec3 dp1 = dFdx(position);
-  vec3 dp2 = dFdy(position);
-  vec2 duv1 = dFdx(uv);
-  vec2 duv2 = dFdy(uv);
-  vec3 dp2perp = cross(dp2, n);
-  vec3 dp1perp = cross(n, dp1);
-  vec3 tangent = dp2perp * duv1.x + dp1perp * duv2.x;
-  vec3 bitangent = dp2perp * duv1.y + dp1perp * duv2.y;
-  float scale = inversesqrt(max(max(dot(tangent, tangent), dot(bitangent, bitangent)), TANGENT_FLOOR));
-  return normalize(mat3(tangent * scale, bitangent * scale, n) * detail);
+  return bentNormal(n, position, uv, mapDetail(normalTexture, uv, strength));
 }
-
-vec3 mappedNormal(vec3 n, vec3 position, vec2 uv) {
-  return mappedNormal(n, position, uv, normalMap, normalScale);
-}
-
-#else
-vec3 mappedNormal(vec3 n, vec3 position, vec2 uv) {
-  vec3 detail = texture(normalMap, uv).xyz * NORMAL_MAP_RANGE - 1.0;
-  detail.xy *= normalScale;
-  vec3 dp1 = dFdx(position);
-  vec3 dp2 = dFdy(position);
-  vec2 duv1 = dFdx(uv);
-  vec2 duv2 = dFdy(uv);
-  vec3 dp2perp = cross(dp2, n);
-  vec3 dp1perp = cross(n, dp1);
-  vec3 tangent = dp2perp * duv1.x + dp1perp * duv2.x;
-  vec3 bitangent = dp2perp * duv1.y + dp1perp * duv2.y;
-  float scale = inversesqrt(max(max(dot(tangent, tangent), dot(bitangent, bitangent)), TANGENT_FLOOR));
-  return normalize(mat3(tangent * scale, bitangent * scale, n) * detail);
-}
-
 #endif
+
+vec3 mappedNormal(vec3 n, vec3 position, vec2 uv) {
+  return bentNormal(n, position, uv, mapDetail(normalMap, uv, normalScale));
+}
 
 )GLSL";
 

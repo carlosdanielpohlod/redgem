@@ -2,6 +2,7 @@
 // frame built from a pixel's derivatives is tiny, drawn in a real window.
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdlib>
 #include <string>
@@ -20,16 +21,19 @@ constexpr std::size_t kCoordinates = 3;       // floats a position takes
 constexpr float kSunStrength = 1.0f;
 constexpr Vec3 kSunFromTheSide{-10.0f, 70.0f, 0.0f};  // degrees
 constexpr float kMatte = 0.6f;
-constexpr const char* kPng = ".png";
 // A normal map's texel leaning about 18 degrees off the surface's own normal, mostly along it: as
 // its bumps do.
 constexpr ::Color kLeaningNormal{160, 128, 230, 255};
+// A texel whose normal points into the surface: shown only where a frame bends it out.
+constexpr ::Color kInwardNormal{128, 128, 100, 255};
 constexpr int kTurned = 6;                // a pixel's channels add up to change this much, at least
 constexpr std::size_t kSomeTurned = 500;  // pixels the leaning normal turns, at least
+constexpr float kMidUv = 0.5f;
 
-MeshDesc ball_mesh() {
+MeshDesc ball_mesh(bool still_uv) {
   MeshDesc mesh{"Ball", {make_primitive(PrimitiveShape::Sphere)}, {}, {}, {}};
   mesh.primitives[0].material = 0;
+  if (still_uv) std::fill(mesh.primitives[0].texcoords.begin(), mesh.primitives[0].texcoords.end(), kMidUv);
   for (std::size_t i = 0; i < mesh.primitives[0].positions.size(); i += kCoordinates) {
     mesh.bounds.include(vec3_from(&mesh.primitives[0].positions[i]));
   }
@@ -55,24 +59,14 @@ NodeDesc sun() {
   return light;
 }
 
-ImageData solid_picture(::Color color) {
-  Image image = GenImageColor(1, 1, color);
-  int count = 0;
-  unsigned char* bytes = ExportImageToMemory(image, kPng, &count);
-  ImageData data{{bytes, bytes + count}, kPng};
-  MemFree(bytes);
-  UnloadImage(image);
-  return data;
-}
-
 // A matte white ball, lit by the sun alone, from the side; with a coating of `coat`.
-SceneDesc ball(float coat) {
+SceneDesc ball(float coat, bool still_uv = false) {
   SceneDesc desc;
   MaterialDesc material;
   material.roughness = kMatte;
   material.clearcoat.factor = coat;
   desc.materials = {material};
-  desc.meshes = {ball_mesh()};
+  desc.meshes = {ball_mesh(still_uv)};
   NodeDesc node;
   node.name = "Ball";
   node.mesh = 0;
@@ -104,8 +98,21 @@ TEST_CASE("a normal map leaning a little turns the light on a surface seen at it
     SceneDesc desc = ball(coat);
     const Picture flat = drawn(stage, desc, "normal_map_flat");
     desc.materials[0].normal_image = 0;
-    desc.images = {solid_picture(kLeaningNormal)};
+    desc.images = {test::solid_picture(kLeaningNormal)};
     const Picture leaning = drawn(stage, desc, "normal_map_leaning");
     CHECK(turned_pixels(flat, leaning) > kSomeTurned);
+  }
+}
+
+TEST_CASE("a normal map on a surface whose UV never changes leaves its normal as it is") {
+  RenderStage stage;
+  for (const float coat : {0.0f, 1.0f}) {
+    INFO("coat: ", coat);
+    SceneDesc desc = ball(coat, true);
+    const Picture plain = drawn(stage, desc, "normal_map_still_plain");
+    desc.materials[0].normal_image = 0;
+    desc.images = {test::solid_picture(kInwardNormal)};
+    const Picture mapped = drawn(stage, desc, "normal_map_still_mapped");
+    CHECK(turned_pixels(plain, mapped) == 0);
   }
 }

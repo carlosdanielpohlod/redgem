@@ -127,6 +127,17 @@ MeshDesc cube_mesh(int material) {
   return mesh;
 }
 
+ImageData solid_picture(::Color color) {
+  constexpr const char* kPng = ".png";
+  Image image = GenImageColor(1, 1, color);
+  int count = 0;
+  unsigned char* bytes = ExportImageToMemory(image, kPng, &count);
+  ImageData data{{bytes, bytes + count}, kPng};
+  MemFree(bytes);
+  UnloadImage(image);
+  return data;
+}
+
 MaterialDesc glowing_material(Color color, float glow) {
   MaterialDesc material;
   material.base_color = color;
