@@ -49,6 +49,10 @@ the same pull request.
   camera. See-through surfaces, particles and the view model are not shaded by either; a scene
   with `ambient_occlusion` at 0 has no contact shadows. On graphics with fewer than 26 texture units
   (OpenGL ES phones) neither is drawn.
+- Skin (`shading = "skin"`) wraps the light and reddens shadow edges; it does not scatter light
+  inside the flesh. Light does not come through thin parts (ears, fingers against the sun), and the
+  normal map's fine detail is not softened as real skin softens it. A whole material is skin or
+  not: there is no mask picture to make part of it skin.
 - Water hides what is drawn after it below its surface: see-through objects (blended glass, leaves)
   and particles under clear water are not seen through it, as the bottom is. Seen from under the
   water, they show.

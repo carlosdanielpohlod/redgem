@@ -231,13 +231,23 @@ float localVisibility(int slot, vec3 position, vec3 n, vec3 lightPosition, vec3 
   return localFiltered(uv, corner, along - bias, view.z, view.w);
 }
 
+// The share of point or spot light `i` its cone sends toward `position` (all of it for a point light).
+float localCone(int i, vec3 position) {
+  vec3 fromLight = position - pointLightPositions[i];
+  return spotCone(pointLightSpots[i], fromLight / max(length(fromLight), EPSILON));
+}
+
+// The share of light `i` its shadow lets reach `position` (all of it for a light with no shadow).
+float localShadow(int i, vec3 position, vec3 n) {
+  if (i >= localShadowCount) return 1.0;
+  return localVisibility(i, position, n, pointLightPositions[i], pointLightSpots[i].xyz);
+}
+
 // How much of point or spot light `i` reaches a point facing `n`: its cone, then its shadow (the
 // first lights cast the shadows, in order).
 float localReach(int i, vec3 position, vec3 n) {
-  vec3 fromLight = position - pointLightPositions[i];
-  float cone = spotCone(pointLightSpots[i], fromLight / max(length(fromLight), EPSILON));
-  if (i >= localShadowCount || cone <= 0.0) return cone;
-  return cone * localVisibility(i, position, n, pointLightPositions[i], pointLightSpots[i].xyz);
+  float cone = localCone(i, position);
+  return cone <= 0.0 ? cone : cone * localShadow(i, position, n);
 }
 )GLSL";
 

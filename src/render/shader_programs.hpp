@@ -86,6 +86,7 @@ struct LitUniforms {
   int screen_shade = kNoLocation;
   int screen_shade_amount = kNoLocation;
   int screen_shade_texel = kNoLocation;
+  int skin = kNoLocation;
   // Once per frame: the frame's matrices, lights, shadows, reflections and the sky.
   int frame_texels = kNoLocation;
   int morph_texels = kNoLocation;

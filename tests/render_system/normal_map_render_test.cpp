@@ -17,7 +17,6 @@ using redgem::test::RenderStage;
 namespace {
 
 constexpr Vec3 kCameraAt{0.0f, 0.0f, -3.0f};  // a ball a meter across fills about a third of the picture
-constexpr std::size_t kCoordinates = 3;       // floats a position takes
 constexpr float kSunStrength = 1.0f;
 constexpr Vec3 kSunFromTheSide{-10.0f, 70.0f, 0.0f};  // degrees
 constexpr float kMatte = 0.6f;
@@ -31,12 +30,9 @@ constexpr std::size_t kSomeTurned = 500;  // pixels the leaning normal turns, at
 constexpr float kMidUv = 0.5f;
 
 MeshDesc ball_mesh(bool still_uv) {
-  MeshDesc mesh{"Ball", {make_primitive(PrimitiveShape::Sphere)}, {}, {}, {}};
-  mesh.primitives[0].material = 0;
-  if (still_uv) std::fill(mesh.primitives[0].texcoords.begin(), mesh.primitives[0].texcoords.end(), kMidUv);
-  for (std::size_t i = 0; i < mesh.primitives[0].positions.size(); i += kCoordinates) {
-    mesh.bounds.include(vec3_from(&mesh.primitives[0].positions[i]));
-  }
+  MeshDesc mesh = test::shape_mesh(PrimitiveShape::Sphere, 0);
+  auto& uv = mesh.primitives[0].texcoords;
+  if (still_uv) std::fill(uv.begin(), uv.end(), kMidUv);
   return mesh;
 }
 

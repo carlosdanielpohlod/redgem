@@ -122,6 +122,15 @@ Properties → Custom Properties, exported when the exporter's *Custom Propertie
 are then left out in a fine pattern that thins with their alpha, which needs no sorting at all,
 at the price of a slight grain.
 
+**Skin.** A material with the custom property `shading = "skin"` is lit as skin. Light wraps a
+little past its shadow edge, red the farthest, and the edge of a shadow on it turns red before
+it goes dark, as light that went into the flesh comes back out. It shines with two soft
+highlights of its own, weaker head-on than other surfaces (0.028 of the light, not 0.04), and its
+roughness is kept between 0.3 and 0.7 whatever the material says. Metalness is ignored; a
+clearcoat (oiled or sweaty skin) still lies over it. Give
+skin a material of its own: a model whose one material covers sleeves, gloves and hands lights
+them all as skin.
+
 **Wind.** Textured cut-out and blended materials are foliage: drawn on both sides, and swaying
 with the environment's `wind`. An object whose foliage must stay still gives itself `sway =
 false`; objects moved by a skeleton (characters, and so their hair) do not sway unless they say

@@ -118,10 +118,13 @@ NodeDesc camera_at(Vec3 position) {
   return camera;
 }
 
-MeshDesc cube_mesh(int material) {
-  MeshDesc mesh{"Cube", {make_primitive(PrimitiveShape::Cube)}, {}, {}, {}};
+MeshDesc cube_mesh(int material) { return shape_mesh(PrimitiveShape::Cube, material); }
+
+MeshDesc shape_mesh(PrimitiveShape shape, int material) {
+  constexpr std::size_t kCoordinates = 3;  // floats a position takes
+  MeshDesc mesh{primitive_name(shape), {make_primitive(shape)}, {}, {}, {}};
   mesh.primitives[0].material = material;
-  for (std::size_t i = 0; i < mesh.primitives[0].positions.size(); i += 3) {
+  for (std::size_t i = 0; i < mesh.primitives[0].positions.size(); i += kCoordinates) {
     mesh.bounds.include(vec3_from(&mesh.primitives[0].positions[i]));
   }
   return mesh;

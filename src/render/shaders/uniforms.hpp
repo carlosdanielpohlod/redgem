@@ -149,6 +149,8 @@ inline constexpr const char* kAutoExposure = "autoExposure";
 inline constexpr const char* kExposureCompensation = "exposureCompensation";
 // Sunlight through leaves lit from behind (lit_foliage.hpp).
 inline constexpr const char* kFoliageTranslucency = "foliageTranslucency";
+// Materials lit as skin (lit_skin.hpp).
+inline constexpr const char* kSkin = "skin";
 inline constexpr const char* kUnderwater = "underwater";
 inline constexpr const char* kUnderwaterAbsorption = "underwaterAbsorption";
 inline constexpr const char* kDepthTexture = "depthTexture";
