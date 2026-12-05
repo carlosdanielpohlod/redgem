@@ -33,18 +33,19 @@ bool pick_game(std::filesystem::path& game, std::string& hub_message, GpuChoice 
   return chosen.has_value();
 }
 
-EditorOptions options_with_agents(GpuChoice gpu, std::unique_ptr<tools::EditorBridge>& bridge, bool ruby_eval) {
+EditorOptions options_with_agents(GpuChoice gpu, std::unique_ptr<tools::EditorBridge>& bridge,
+                                  const EditorTooling& tooling) {
   EditorOptions options = editor_options(gpu);
-  options.agent = agent_hooks(bridge, ruby_eval);
+  options.agent = agent_hooks(bridge, tooling.ruby_eval, tooling.bridge_address);
   return options;
 }
 
 // One game in the editor, until the editor is left. The exit code, or nullopt to go (back) to the
 // hub: a broken game from the command line exits; from the hub it returns there.
 std::optional<int> edit_game(const std::filesystem::path& game, bool from_command_line, std::string& hub_message,
-                             GpuChoice gpu, EditorTooling tooling) {
+                             GpuChoice gpu, const EditorTooling& tooling) {
   std::unique_ptr<tools::EditorBridge> bridge;  // (outlives the editor, whose agents' tools reach it)
-  auto created = EditorApp::create(game, options_with_agents(gpu, bridge, tooling.ruby_eval));
+  auto created = EditorApp::create(game, options_with_agents(gpu, bridge, tooling));
   if (auto* error = std::get_if<std::string>(&created)) {
     log::error(*error);
     if (from_command_line) return kExitFailure;
@@ -53,7 +54,7 @@ std::optional<int> edit_game(const std::filesystem::path& game, bool from_comman
   }
   EditorApp& app = *std::get<std::unique_ptr<EditorApp>>(created);
   // (One bridge for the editor: an agent's session may have enabled it already.)
-  if (tooling.bridge && !bridge) bridge = enable_editor_bridge(app, {}, tooling.ruby_eval);
+  if (tooling.bridge && !bridge) bridge = enable_editor_bridge(app, {}, tooling.ruby_eval, tooling.bridge_address);
   const int code = app.run();
   if (app.exit_action() != EditorExit::OpenHub) return code;
   return std::nullopt;
@@ -61,7 +62,7 @@ std::optional<int> edit_game(const std::filesystem::path& game, bool from_comman
 
 }  // namespace
 
-int run_editor(const std::filesystem::path& given, GpuChoice gpu, EditorTooling tooling) {
+int run_editor(const std::filesystem::path& given, GpuChoice gpu, const EditorTooling& tooling) {
   std::filesystem::path game = given;
   bool from_command_line = !game.empty();
   std::string hub_message;  // why the last game did not open, shown in the hub

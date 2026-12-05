@@ -9,6 +9,7 @@
 #include "core/command_line.hpp"
 #include "core/translations.hpp"
 #include "project/cli_reading.hpp"
+#include "project/editor_bridge.hpp"
 #include "project/game_build.hpp"
 #include "render/gpu_select.hpp"
 
@@ -18,6 +19,7 @@ namespace {
 constexpr const char* kVersionOption = "--version";
 constexpr const char* kPlayOption = "--play";
 constexpr const char* kEditorBridgeOption = "--editor-bridge";
+constexpr const char* kEditorBridgeAddressOption = "--editor-bridge-address";
 #if defined(REDGEM_RUBY_EVAL)
 constexpr const char* kRubyEvalOption = "--ruby-eval";
 #endif
@@ -47,6 +49,18 @@ void read_play(Reading& reading) { choose(reading, RunMode::Game); }
 void read_editor_bridge(Reading& reading) {
   choose(reading, RunMode::Editor);
   reading.result.options.editor_bridge = true;
+}
+
+// The bridge, listening at an address of this machine's own networks: for an agent in a container
+// or a virtual machine.
+void read_editor_bridge_address(Reading& reading) {
+  const std::string address = value(reading).value_or("");
+  if (!tools::bridge_address_allowed(address)) {
+    fail(reading, tr("project.cli.editor_bridge_address_needs_private"));
+    return;
+  }
+  read_editor_bridge(reading);
+  reading.result.options.editor_bridge_address = address;
 }
 
 #if defined(REDGEM_RUBY_EVAL)
@@ -149,6 +163,7 @@ constexpr Option kOptions[] = {
     {kVersionOption, read_version},
     {kPlayOption, read_play},
     {kEditorBridgeOption, read_editor_bridge},
+    {kEditorBridgeAddressOption, read_editor_bridge_address},
 #if defined(REDGEM_RUBY_EVAL)
     {kRubyEvalOption, read_ruby_eval},
 #endif

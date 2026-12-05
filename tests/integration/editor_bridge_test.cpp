@@ -73,6 +73,22 @@ Json exchange(Game& game, EditorBridge& server, const std::string& name, const J
   }
   return future.get();
 }
+
+// What a bridge's connection file says.
+Json descriptor_of(const EditorBridge& server) {
+  std::string error;
+  const auto text = read_text_file(server.connection_file(), error);
+  REQUIRE(text);
+  return Json::parse(*text);
+}
+
+// `descriptor` in a file of the test's own, for a client to read.
+fs::path written(const Game& game, const std::string& name, const Json& descriptor) {
+  const auto file = game.root / name;
+  std::string error;
+  REQUIRE(write_text_file(file, descriptor.dump(), error));
+  return file;
+}
 }  // namespace
 
 TEST_CASE("live editor node edits are one undo step, update the preview and leave the file alone") {
@@ -264,6 +280,62 @@ TEST_CASE("the editor bridge is opt-in and cannot be enabled for a player or bui
   CHECK(opened.options.editor_bridge);
   CHECK_FALSE(parse_cli({"games/demo", "--editor-bridge", "--play"}).ok);
   CHECK_FALSE(parse_cli({"build", "games/demo", "out", "--editor-bridge"}).ok);
+}
+
+TEST_CASE("the editor bridge listens only at addresses of this machine or its own networks") {
+  for (const char* address : {"127.0.0.1", "172.17.0.1", "10.0.2.2", "192.168.1.20"})
+    CHECK(bridge_address_allowed(address));
+  for (const char* address : {"", "0.0.0.0", "8.8.8.8", "localhost", "::1", "172.32.0.1"})
+    CHECK_FALSE(bridge_address_allowed(address));
+  Game game;
+  CHECK_THROWS(EditorBridge(game.path, game.root / "private", {}, "8.8.8.8"));
+  CHECK_THROWS(EditorBridge(game.path, game.root / "private", {}, "0.0.0.0"));
+}
+
+TEST_CASE("--editor-bridge-address enables the bridge at a private address, for the editor only") {
+  const auto opened = parse_cli({"games/demo", "--editor-bridge-address", "172.17.0.1"});
+  REQUIRE(opened.ok);
+  CHECK(opened.options.editor_bridge);
+  CHECK(opened.options.editor_bridge_address == "172.17.0.1");
+  CHECK(parse_cli({"games/demo", "--editor-bridge"}).options.editor_bridge_address.empty());
+  CHECK_FALSE(parse_cli({"games/demo", "--editor-bridge-address", "0.0.0.0"}).ok);
+  CHECK_FALSE(parse_cli({"games/demo", "--editor-bridge-address"}).ok);
+  CHECK_FALSE(parse_cli({"games/demo", "--editor-bridge-address", "127.0.0.1", "--play"}).ok);
+}
+
+TEST_CASE("the connection file names where the editor listens, loopback unless asked") {
+  Game game;
+  EditorBridge server(game.path, game.root / "private");
+  CHECK(descriptor_of(server)["host"] == "127.0.0.1");
+}
+
+#ifdef __linux__  // (every 127.x address is this machine's there, with no setup)
+TEST_CASE("a bridge at another address is reached there through its connection file") {
+  Game game;
+  EditorBridge server(game.path, game.root / "private", {}, "127.0.0.2");
+  CHECK(descriptor_of(server)["host"] == "127.0.0.2");
+  CHECK(ok(exchange(game, server, "editor", {{"action", "status"}})));
+}
+#endif
+
+TEST_CASE("a descriptor without a host is an older editor's, which listens on loopback") {
+  Game game;
+  EditorBridge server(game.path, game.root / "private");
+  Json descriptor = descriptor_of(server);
+  descriptor.erase("host");
+  const auto older = written(game, "older.json", descriptor);
+  CHECK(ok(exchange(game, server, "editor", {{"action", "status"}}, older)));
+}
+
+TEST_CASE("a descriptor naming a host of the internet is refused without leaking its credential") {
+  Game game;
+  EditorBridge server(game.path, game.root / "private");
+  Json descriptor = descriptor_of(server);
+  descriptor["host"] = "8.8.8.8";
+  const auto refused =
+      call_editor(game.path, written(game, "public.json", descriptor), "editor", {{"action", "status"}});
+  CHECK_FALSE(ok(refused));
+  CHECK(refused.dump().find(descriptor["token"].get<std::string>()) == std::string::npos);
 }
 
 TEST_CASE("the editor checks the actual game even when a descriptor claims another root") {

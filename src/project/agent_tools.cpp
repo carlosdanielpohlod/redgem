@@ -25,14 +25,16 @@ agent::McpServer live_server(EditorApp& editor, const tools::EditorBridge& bridg
 
 }  // namespace
 
-AgentHooks agent_hooks(std::unique_ptr<tools::EditorBridge>& bridge, bool ruby_eval) {
+AgentHooks agent_hooks(std::unique_ptr<tools::EditorBridge>& bridge, bool ruby_eval,
+                       const std::string& bridge_address) {
   AgentHooks hooks;
   hooks.client_version = REDGEM_VERSION;
   hooks.sessions_file = agent::sessions_file();
   hooks.reopen_last_session = true;
   hooks.voice = voice::standard_voice();
-  hooks.tool_servers = [&bridge, ruby_eval](EditorApp& editor, std::string& error) -> std::vector<agent::McpServer> {
-    if (!bridge) bridge = enable_editor_bridge(editor, {}, ruby_eval);
+  hooks.tool_servers = [&bridge, ruby_eval, bridge_address](EditorApp& editor,
+                                                            std::string& error) -> std::vector<agent::McpServer> {
+    if (!bridge) bridge = enable_editor_bridge(editor, {}, ruby_eval, bridge_address);
     if (bridge) return {live_server(editor, *bridge)};
     error = tr("project.agent.no_bridge");
     return {};

@@ -24,7 +24,7 @@ constexpr const char* kUnproven =
 
 net::Socket connect(const Address& address) {
   std::string error;
-  auto socket = net::Socket::connect_to(net::kThisMachine, address.port, error);
+  auto socket = net::Socket::connect_to(address.host, address.port, error);
   if (!socket.valid()) throw Missed(EditorMiss::Refused, kNotRunning);
   return socket;
 }

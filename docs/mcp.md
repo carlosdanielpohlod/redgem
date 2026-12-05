@@ -480,6 +480,21 @@ redgem mcp /path/to/game --editor /path/to/connection.json
 
 If that editor exits, calls fail with an error that says how to restart it.
 
+The bridge listens on loopback (`127.0.0.1`). An MCP client in a container or a virtual machine
+cannot reach that, so give the editor an address of the machine's own networks instead, such as
+the Docker bridge's:
+
+```sh
+redgem /path/to/game --editor-bridge-address 172.17.0.1
+```
+
+It enables the bridge as `--editor-bridge` does, listening at that address only, and the
+connection file names it, so clients dial it. Only loopback and private IPv4 addresses in
+numbers are accepted (`127.x`, `10.x`, `172.16.x` to `172.31.x`, `192.168.x`, `169.254.x`):
+never `0.0.0.0` or an address of the internet. Anyone who can reach that address can try the
+port, so the credential and the handshake below are all that guard it: pick the address of the
+network the client is on, not a shared one.
+
 With `auto`, an `events` cursor belongs to whichever process answered: the editor, or this server
 when no editor is open. After an editor opens or closes, start again from `since: 0`.
 
@@ -523,7 +538,8 @@ files, which may differ from the open document. `api`, `game_run`, `game_check` 
 `game_shot` remain ordinary CLI tools: they read saved files rather than the unsaved editor scene.
 Evaluating Ruby in the playing game is a separate opt-in (below).
 
-The bridge binds only to IPv4 loopback and requires a random credential on every request, with
+The bridge binds to IPv4 loopback, or to the private address `--editor-bridge-address` names
+(above), and requires a random credential on every request, with
 the game directory checked at both ends. Its connection file stays outside the repository and
 is removed on clean shutdown. On POSIX it is owner-only inside an owner-only directory; on
 Windows it inherits the user's profile access controls. Treat the file as a credential granting
@@ -571,7 +587,8 @@ call would. The result's `inspect` runs within the same budget. Code is limited 
 It is refused, without running anything, when the token is missing or wrong, when the editor was
 not started with `--ruby-eval` (the error says how to start it), and while the editor is editing
 rather than playing (start the game with `editor` `action=play`). Read-only mode leaves the tool
-out. The bridge's protections apply as well: IPv4 loopback only, and the connection's credential.
+out. The bridge's protections apply as well: its address (loopback unless
+`--editor-bridge-address` names another), and the connection's credential.
 
 ## Bounded results
 
