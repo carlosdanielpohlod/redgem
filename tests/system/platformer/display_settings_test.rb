@@ -1,9 +1,10 @@
-# The player's display settings and controls, changed while the game runs: the window takes the
-# size asked for (and keeps it with the world drawn at half of it), the settings screen is reached
-# and worked with a gamepad alone, the focus moving with the D-pad (the interface made a quarter
-# bigger on the way), and its controls page rebinds
-# jump to K (a key, after the gamepad's A picked the cell) and to Y (a button, after a click on the
-# cell). Starting the game again keeps all of it: tests/system_restarts/platformer/display_settings_restarted_test.rb.
+# The player's display settings and controls, changed while the game runs (from ultra, so that
+# the quality the graphics card picks plays no part): the window takes the size asked for (and
+# keeps it with the world drawn at half of it), the settings screen is reached and worked with a
+# gamepad alone, the focus moving with the D-pad (the interface made a quarter bigger on the way),
+# and its controls page rebinds jump to K (a key, after the gamepad's A picked the cell) and to Y
+# (a button, after a click on the cell). Starting the game again keeps all of it:
+# tests/system_restarts/platformer/display_settings_restarted_test.rb.
 SETTLE_FRAMES = 30
 RESIZE_FRAMES = 60          # the most the window may take to come to its new size
 APEX_FRAMES = 20
@@ -30,6 +31,7 @@ SystemTest.define do |t|
     end
   end
   t.wait(SETTLE_FRAMES)
+  Settings.quality = :ultra # (whatever this graphics card would have picked)
   t.assert("the window is the size the game asks for") { Settings.resolution == [UI.pixel_width, UI.pixel_height] }
   t.assert("its monitor's sizes are offered") { Settings.resolutions.any? }
 
