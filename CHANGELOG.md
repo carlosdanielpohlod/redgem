@@ -40,6 +40,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   its far side that look too small to see from there, as single objects are left out. The
   reflections draw about a sixth fewer triangles on a dense forest scene, and a frame is 2 to 3%
   faster, with the same picture.
+- The lit shader finds where a direction falls on the surroundings' picture with short
+  polynomials in place of the built-in arc tangent and arc sine (off by less than a sixtieth of a
+  degree): a dense forest scene draws a frame 2 to 3% faster, with the same picture.
 
 ## [0.8.0] - 2026-12-03
 
