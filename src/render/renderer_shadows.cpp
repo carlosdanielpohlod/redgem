@@ -146,28 +146,27 @@ void Renderer::Impl::draw_or_keep_cascade(Cascades& cascades, int cascade, Vec3 
   }
 }
 
-// held_shadow made to hold the far cascades, when any of them may be kept (the last, its texels the
-// largest, holds the sway first).
+// held_shadow made to hold the far cascades, when there are any.
 void Renderer::Impl::prepare_held_shadow(const Cascades& cascades) {
-  if (render_math::keepable(cascades, cascades.count - 1, wind)) ensure_held_shadow(cascades.count);
+  if (render_math::keepable(cascades, cascades.count - 1)) ensure_held_shadow(cascades.count);
 }
 
 // Whether cascade `cascade` may be kept once drawn: a keepable one, with held_shadow made for it.
 bool Renderer::Impl::may_keep(const Cascades& cascades, int cascade) const {
-  return render_math::keepable(cascades, cascade, wind) && holds_far_cascades(cascades.count);
+  return render_math::keepable(cascades, cascade) && holds_far_cascades(cascades.count);
 }
 
 // Whether a far cascade stays as it was drawn: nothing it shows moved, and none of what it holds.
 bool Renderer::Impl::stays_kept(const Cascades& cascades, int cascade, Vec3 to_sun) const {
   const render_math::KeptCascade& kept = kept_cascades[static_cast<std::size_t>(cascade)];
-  return loaded(held_shadow) && render_math::keeps_cascade(kept, cascades, cascade, to_sun, wind) &&
+  return loaded(held_shadow) && render_math::keeps_cascade(kept, cascades, cascade, {to_sun, wind, shadow_frame}) &&
          !render_math::held_changed(kept, caster_changes);
 }
 
 // A far cascade drawn to be kept: what stands still, a copy of that in held_shadow, what moves over it.
 void Renderer::Impl::draw_kept_cascade(const Cascades& cascades, int cascade, Vec3 viewer, Vec3 to_sun) {
   render_math::KeptCascade& kept = kept_cascades[static_cast<std::size_t>(cascade)];
-  kept = render_math::kept_cascade(cascades, cascade, to_sun);
+  kept = render_math::kept_cascade(cascades, cascade, to_sun, shadow_frame);
   draw_cascade(cascades, cascade, viewer, Casters::Held);
   copy_held_tile(kept.cascade, cascade, true);
   kept.overlaid = draws_over();

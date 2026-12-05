@@ -76,7 +76,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   as long as the camera, the sun and what stands still in them stay where they were: a still view
   draws them once. What moves (a character, a car, particles) is drawn over a copy of them every
   frame, so its shadow is never late. Foliage keeps the sway it had when they were drawn: they
-  are kept only while the wind sways it by less than two of their texels. An object is held in them once it has stood still for 30 frames. A camera that moves
+  are kept for good only while the wind sways it by less than two of their texels, and otherwise
+  take turns, each kept one frame. An object is held in them once it has stood still for 30 frames. A camera that moves
   more than half a meter, a turning sun, a new setting or scene, and an object they hold that
   moves, goes or comes to rest draw them again. The copy takes 16 MB of graphics memory with
   three cascades, 32 MB with four.

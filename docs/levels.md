@@ -183,7 +183,8 @@ cascade draws the scene's casters once more: a forest of tens of thousands of co
 with four than with one. The cascades after the second are kept as they were drawn
 while the view, the sun and what stands still in them stay where they were. What moves is drawn
 over a copy of them every frame; a camera that moves more than half a meter, a turning sun, or a
-still object that moves, goes or comes to rest draws them again. `msaa = 4` smooths edges with four samples a pixel; cut-out materials
+still object that moves, goes or comes to rest draws them again. In a wind that sways foliage by
+more than two of their texels they are kept one frame only, taking turns. `msaa = 4` smooths edges with four samples a pixel; cut-out materials
 (grass, leaves) then let those samples smooth their edges too, which keeps a meadow from
 shimmering as the camera moves. Without it, cut-out edges are smoothed afterwards with the rest of
 the picture. With `msaa`, the camera's view draws the depth of its cut-out surfaces first, with

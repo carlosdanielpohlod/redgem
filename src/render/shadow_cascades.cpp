@@ -108,10 +108,24 @@ bool along_within(const SunViewPlace& place, float radius, float sun_distance) {
   return place.depth + radius >= static_cast<float>(kShadowNearPlane) && place.depth - radius <= far;
 }
 
+// Whether cascade `index` is drawn afresh on `frame` when it cannot hold the sway: the far
+// cascades take turns.
+bool its_turn(int index, std::uint64_t frame) {
+  return (frame + static_cast<std::uint64_t>(index)) % kFarCascadeRate == 0;
+}
+
+// Whether a kept cascade may show the sway as it was when drawn: it holds the sway in the wind, or
+// was drawn the frame before and it is not its turn.
+bool sway_kept(const KeptCascade& kept, int index, const KeepMoment& now) {
+  if (holds_sway(kept.cascade, kept.count, now.wind)) return true;
+  return kept.frame + 1 == now.frame && !its_turn(index, now.frame);
+}
+
 }  // namespace
 
-KeptCascade kept_cascade(const Cascades& used, int index, Vec3 to_sun) {
-  KeptCascade kept{used.cascades[static_cast<std::size_t>(index)], {}, {}, to_sun, used.sun_distance, used.count, true};
+KeptCascade kept_cascade(const Cascades& used, int index, Vec3 to_sun, std::uint64_t frame) {
+  KeptCascade kept{
+      used.cascades[static_cast<std::size_t>(index)], {}, {}, to_sun, used.sun_distance, used.count, frame, true};
   for (int i = 0; i < std::min(index, kMaxNearerCascades); ++i) {
     const Cascade& nearer = used.cascades[static_cast<std::size_t>(i)];
     kept.nearer[static_cast<std::size_t>(i)] = nearer.view.target;
@@ -120,8 +134,9 @@ KeptCascade kept_cascade(const Cascades& used, int index, Vec3 to_sun) {
   return kept;
 }
 
-bool keeps_cascade(const KeptCascade& kept, const Cascades& used, int index, Vec3 to_sun, float wind) {
-  if (!kept.drawn || !keepable(used, index, wind) || !same_setting(kept, used, index, to_sun)) return false;
+bool keeps_cascade(const KeptCascade& kept, const Cascades& used, int index, const KeepMoment& now) {
+  if (!kept.drawn || !keepable(used, index) || !same_setting(kept, used, index, now.to_sun)) return false;
+  if (!sway_kept(kept, index, now)) return false;
   const Vector3 fitted = used.cascades[static_cast<std::size_t>(index)].view.target;
   return !drifted(kept.cascade.view.target, fitted) && !nearer_changed(kept, used, index);
 }
@@ -131,9 +146,7 @@ bool holds_sway(const Cascade& cascade, int count, float wind) {
   return kSwayPerWind * wind < kHeldSwayTexels * texel;
 }
 
-bool keepable(const Cascades& used, int index, float wind) {
-  return leaves_out_nearer(index) && holds_sway(used.cascades[static_cast<std::size_t>(index)], used.count, wind);
-}
+bool keepable(const Cascades& used, int index) { return used.count > index && leaves_out_nearer(index); }
 
 bool in_cascade(const Cascade& cascade, float sun_distance, const BoundingSphere& sphere) {
   const SunViewPlace place = place_in(cascade.view, sphere.center);
