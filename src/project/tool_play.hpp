@@ -68,6 +68,13 @@ std::optional<std::string> keep_camera(SceneDesc& scene, const std::string& name
 // scene from there.
 void place_camera(SceneDesc& scene, const CameraPose& pose);
 
+// The pose `share` (0 to 1) of the way from `start` to `to`, looking the same way all along: a walk
+// or a flight along a straight line.
+CameraPose pose_along(const CameraPose& start, Vec3 to, float share);
+// Moves the camera place_camera placed to `pose`; false when the scene has none (another scene was
+// loaded since).
+bool move_placed_camera(Scene& scene, const CameraPose& pose);
+
 // The most a tool plays a game for, in fixed steps: an hour of a game at the fastest tick (so an
 // hour of any game, which `--seconds` turns into its own steps).
 inline constexpr long long kSecondsPerHour = 60LL * 60LL;

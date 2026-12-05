@@ -249,9 +249,31 @@ it says so instead.
 
 The last line is how many such frames fit in a second: 1000 over the slower of the card's time and
 the program's. It counts drawing only, not the game's scripts and physics, and leaves out waiting
-for the screen. A shot draws at the game's own quality (`display.quality` in `game.json`, ultra
-unless set, or what the game's scripts set it to); the first line names it. `--quality low` (or `medium`, `high`, `ultra`, or `custom` for the game's own custom
-settings) draws it at another one instead, to see what each preset costs on this card.
+for the screen. A shot draws at the game's own quality (`display.quality` in `game.json`, else the
+one picked for the card, or what the game's scripts set it to); the first line names it.
+`--quality low` (or `medium`, `high`, `ultra`, or `custom` for the game's own custom settings)
+draws it at another one instead, to see what each preset costs on this card.
+
+### Moving: how smooth a walk or a flight is
+
+```console
+$ redgem shot games/my_game walk.png --at 6 --from 0,2,40 --look-at 0,2,0 --to 0,2,5
+...
+moving: 360 frames, 14.2 ms a frame on average, 41.8 ms at the 99th percentile, 96.3 ms at worst; 5 stalls (frames over 28.4 ms, twice the mean) (shader compile 1, texture upload 3, nothing counted 1)
+  step 12: 96.3 ms (2.1 of them the game's step, the rest drawing), shader compile
+  step 140: 44.0 ms (1.8 of them the game's step, the rest drawing), texture upload
+```
+
+`--to x,y,z` moves the camera of `--from` and `--look-at` in a straight line to that point by the
+picture's moment, looking the same way all along, and then says how smooth its frames were. A
+frame's time runs from the end of the frame before to its own end: its step (scripts, physics),
+its drawing and the wait for the graphics card, which is let run at most two frames behind. The
+first frame, which sends the scene to the card, is left out. A stall is a frame over twice the
+mean. The 10 slowest are listed, each with what most likely held it up, looked for in that frame
+and the two before it (the card may still have been on their work): a shader compiled, a scene
+streamed in (readied while another was shown, or taken whole), or a texture or a mesh sent to the
+card. "Nothing counted" means none of these: the driver, the scripts, physics or another program.
+How much of the frame was the game's step (scripts, physics) tells those apart.
 
 ## `redgem check`: look a game over
 

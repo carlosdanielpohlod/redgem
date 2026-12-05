@@ -14,6 +14,7 @@
 #include "core/safe_path.hpp"
 #include "core/webp_image.hpp"
 #include "render/compressed_textures.hpp"
+#include "render/frame_hitches.hpp"
 
 namespace redgem::render_detail {
 namespace {
@@ -157,17 +158,19 @@ Image decode_picture(const std::vector<std::uint8_t>& encoded) {
 }
 
 Texture2D load_scene_texture(const ImageData& image) {
+  count_frame_event(FrameEvent::TextureUpload);
   Texture2D texture = compressed_scene_texture(image.encoded);
   if (texture.id == 0) texture = decoded_scene_texture(image);
   return filtered(texture);
 }
 
 Texture2D load_scene_texture(const ImageData& image, const DecodedPicture& decoded) {
+  if (decoded.empty() && !decoded.unreadable) return load_scene_texture(image);
+  count_frame_event(FrameEvent::TextureUpload);
   if (decoded.unreadable) {
     log::warning("scene picture is unreadable; using a checkerboard");
     return with_smaller_copies(missing_picture_texture());
   }
-  if (decoded.empty()) return load_scene_texture(image);
   // (raylib only reads the pixels of an image it uploads.)
   const Image rows{const_cast<std::uint8_t*>(decoded.pixels.data()), decoded.width, decoded.height, 1, decoded.format};
   return card_texture(rows);

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "core/log.hpp"
+#include "render/frame_hitches.hpp"
 #include "render/mesh_builder.hpp"
 #include "render/mesh_pieces.hpp"
 #include "render/morph_shapes.hpp"
@@ -73,6 +74,7 @@ std::optional<GpuPrimitive> upload_piece(const PrimitiveDesc& piece, std::size_t
     return std::nullopt;
   }
   UploadMesh(&*mesh, false);
+  count_frame_event(FrameEvent::MeshUpload);
   const std::vector<std::uint16_t> joints = skin_joints(piece);
   if (!joints.empty()) upload_joints(*mesh, joints);
   GpuPrimitive part{*mesh, piece.material, number, !joints.empty()};

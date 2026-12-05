@@ -13,6 +13,8 @@ add_executable(redgem_tests
   unit/profile_overlay_test.cpp
   unit/frame_costs_test.cpp
   unit/gpu_tier_test.cpp
+  unit/frame_hitches_test.cpp
+  unit/tool_pose_test.cpp
   unit/gpu_timers_test.cpp
   unit/frame_pacer_test.cpp
   unit/texture_limits_test.cpp
@@ -548,6 +550,17 @@ add_test(NAME system.tools.shot_at_the_basic_tier
 set_tests_properties(system.tools.shot_at_the_basic_tier PROPERTIES LABELS system RUN_SERIAL TRUE
   ENVIRONMENT "REDGEM_GPU_TIER=basic"
   PASS_REGULAR_EXPRESSION "drawn with OpenGL[^\n]*, basic tier")
+# (--to: the camera of --from moves there, and the shot says how smooth its frames were.)
+add_test(NAME system.tools.shot_moving
+         COMMAND redgem shot ${CMAKE_SOURCE_DIR}/games/platformer ${CMAKE_CURRENT_BINARY_DIR}/tools_shot_moving.png
+                 --at 1 --size 64x36 --from 0,3,10 --look-at 0,1,0 --to 6,3,10)
+set_tests_properties(system.tools.shot_moving PROPERTIES LABELS system RUN_SERIAL TRUE
+  PASS_REGULAR_EXPRESSION "moving: [0-9]+ frames, [0-9.]+ ms a frame on average, [0-9.]+ ms at the 99th percentile")
+add_test(NAME system.tools.shot_moving_needs_a_start
+         COMMAND redgem shot ${CMAKE_SOURCE_DIR}/games/platformer ${CMAKE_CURRENT_BINARY_DIR}/tools_shot_nowhere.png
+                 --to 6,3,10)
+set_tests_properties(system.tools.shot_moving_needs_a_start PROPERTIES LABELS system
+  PASS_REGULAR_EXPRESSION "--to x,y,z \\(meters\\) moves the camera of --from and --look-at there")
 # (The fixture's tests: a system test that passes and unit tests that fail.)
 add_test(NAME system.tools.check_runs_the_tests
          COMMAND redgem check ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/games/checked --run-tests)

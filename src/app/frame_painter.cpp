@@ -1,17 +1,20 @@
 #include "app/frame_painter.hpp"
 
 #include "app/scene_water.hpp"
+#include "render/frame_hitches.hpp"
 #include "render/render_math.hpp"
 
 namespace redgem {
 
 bool FramePainter::prepare(const SceneDesc& desc, int generation, std::size_t bytes, const FrameBudget& budget) {
+  count_frame_event(FrameEvent::Streaming);
   return renderer_.stage(desc, generation, bytes, budget);
 }
 
 void FramePainter::drop_prepared() { renderer_.drop_staged(); }
 
 void FramePainter::take_scene(const FrameView& view) {
+  count_frame_event(FrameEvent::Streaming);
   renderer_.upload(view.scene_desc, view.scene_generation);  // (with what was readied for it)
   uploaded_generation_ = view.scene_generation;
 }
