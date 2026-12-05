@@ -37,9 +37,8 @@ constexpr mrb_float kStraightUp = 1.0;
 constexpr mrb_float kNoShare = 0.0;
 constexpr mrb_float kWholeSpot = 1.0;
 constexpr int kPlaceArgs = 17;
-constexpr mrb_float kNoCover = -1.0;  // cover_from: not given (Scatter::NO_COVER)
-constexpr int kLodParts = 2;         // a template and the distance where it starts taking over
-constexpr int kMostLods = 3;         // base plus three replacements keeps record memory bounded
+constexpr int kLodParts = 2;  // a template and the distance where it starts taking over
+constexpr int kMostLods = 3;  // base plus three replacements keeps record memory bounded
 constexpr auto kMostTints = static_cast<int>(kMaxScatterTints);
 constexpr int kAnswerParts = 2;  // what Scatter.__place answers: an id and a count
 constexpr auto kMostCopies = static_cast<int>(kMaxScatteredCopies);
@@ -136,7 +135,7 @@ struct PlaceArgs {
   mrb_value lods;
   mrb_value layer;
   mrb_float least = 0.0;
-  mrb_float cover_from = kNoCover;
+  mrb_value cover_from{};  // nil: not given
   ScatterRequest request;
   ScatterLooks looks;
   float fade = 0.0f;
@@ -191,7 +190,7 @@ PlaceArgs place_args(mrb_state* mrb) {
   mrb_value first, second, tints;
   PlaceNumbers numbers;
   mrb_float variation = 0.0, fade = 0.0, normals_up = 0.0;
-  mrb_get_args(mrb, "ofooofffbofofffof", &args.source, &numbers.count, &first, &second, &args.ground, &numbers.seed,
+  mrb_get_args(mrb, "ofooofffbofofffoo", &args.source, &numbers.count, &first, &second, &args.ground, &numbers.seed,
                &numbers.smallest, &numbers.largest, &numbers.align, &args.layer, &args.least, &tints, &variation, &fade,
                &normals_up, &args.lods, &args.cover_from);
   set_looks(mrb, args, tints, variation, fade, normals_up);
@@ -211,13 +210,14 @@ ScatterLod lod_arg(mrb_state* mrb, mrb_value pair, float previous, float end, fl
   return {template_arg(mrb, mrb_ary_ref(mrb, pair, 0)).mesh, from};
 }
 
-bool covers(const PlaceArgs& args) { return args.cover_from != kNoCover; }
+bool covers(const PlaceArgs& args) { return !mrb_nil_p(args.cover_from); }
 
 // How far the copies are drawn: to the template's visible_to, or to cover_from when it is nearer
 // (where the ground's layer takes over).
 float drawn_to(mrb_state* mrb, const PlaceArgs& args, const GameObject& object) {
   if (!covers(args)) return object.visible_to;
-  const auto cover = static_cast<float>(more_than(mrb, args.cover_from, object.visible_from + args.fade, "cover_from"));
+  const mrb_float asked = mrb_as_float(mrb, args.cover_from);
+  const auto cover = static_cast<float>(more_than(mrb, asked, object.visible_from + args.fade, "cover_from"));
   return std::min(object.visible_to, cover);
 }
 

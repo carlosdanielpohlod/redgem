@@ -17,19 +17,25 @@ Vec3 copy_tint(const ScatterSet& set, std::size_t copy) {
 
 void Renderer::Impl::lay_out_scattered(const Scattered& scattered) {
   const render_detail::ScatterQuality wanted{quality.scatter_density, quality.scatter_distance};
-  if (laid_out_as(scattered.version(), wanted)) return;
+  if (!laid_out_as(scattered.version(), wanted)) lay_out_sets(scattered, wanted);
+  if (covers_stale) lay_out_ground_covers();
+}
+
+void Renderer::Impl::lay_out_sets(const Scattered& scattered, const render_detail::ScatterQuality& wanted) {
   scatter_version = scattered.version();
   scatter_quality = wanted;
   temporal.history_valid = false;  // every object's record moves: none would find its last frame's
   scatter_layouts.clear();
+  cover_sources.clear();
+  covers_stale = true;
   std::size_t next = 0;
   for (const ScatterSet& set : scattered.sets()) next = lay_out_set(set, next);
   scattered_records = next;
-  lay_out_ground_covers(scattered);
 }
 
 std::size_t Renderer::Impl::lay_out_set(const ScatterSet& authored, std::size_t first) {
   const ScatterSet set = render_math::thinned_set(authored, scatter_quality.density, scatter_quality.reach);
+  add_cover_source(set);
   for (const ScatterLevel& level : scatter_levels(set)) first = lay_out_level(set, level, first);
   return first;
 }

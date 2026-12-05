@@ -39,6 +39,17 @@ struct GroundCover {
 };
 GroundCover ground_cover(int node, const std::vector<CoverShare>& shares);
 
+// A set's share before its mesh's color is known: the terrain and mesh, and the share with the
+// set's mean tint for its color (the mesh's color multiplies it once measured).
+struct CoverSource {
+  int node = kNoIndex;
+  int mesh = kNoIndex;
+  CoverShare share;
+};
+// The source of a thinned set that hands over to its layer (it has cover_node and cover_layer),
+// its color taken from `mesh` (its farthest level's), of `bounds`.
+CoverSource cover_source(const ScatterSet& set, int mesh, const Bounds& bounds);
+
 // How much ground a set's copies cover: as many as there are, each the size of the mesh's
 // footprint (its bounds seen from above) times its own scale.
 float covered_ground(const ScatterSet& set, const Bounds& bounds);

@@ -12,7 +12,6 @@
 #   meadow.remove
 class Scatter
   LEAST_OF_LAYER = 0.5 # the share of a spot layer: needs when least: is not given
-  NO_COVER = -1.0      # cover_from: not given: copies end where their template says
 
   attr_reader :count
 
@@ -56,7 +55,7 @@ class Scatter
 
   # The look options in the order Scatter.__place takes them.
   def self.look_options(tints: nil, tint_variation: 0.0, fade: 0.0, normals_up: 0.0, lods: nil, cover_from: nil)
-    [tints, tint_variation.to_f, fade.to_f, normals_up.to_f, lods, cover_from.nil? ? NO_COVER : cover_from.to_f]
+    [tints, tint_variation.to_f, fade.to_f, normals_up.to_f, lods, cover_from&.to_f]
   end
 
   def initialize(id, count)

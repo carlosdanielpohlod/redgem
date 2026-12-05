@@ -75,3 +75,25 @@ TEST_CASE("a set's tint is its own times its copies' mean one") {
   CHECK(tint.y == doctest::Approx(0.5f));
   CHECK(tint.z == doctest::Approx(1.0f));
 }
+
+TEST_CASE("a set's cover source: its terrain and layer, its tint, its ground and where it fades out") {
+  constexpr int kMesh = 7;
+  ScatterSet set;
+  set.cover_node = kNode;
+  set.cover_layer = kGrass;
+  set.tint = {0.5f, 1.0f, 0.25f};
+  set.visible_to = 30.0f;
+  set.fade = 6.0f;
+  set.places = {Transform{}};
+  Bounds bounds;
+  bounds.include({-1.0f, 0.0f, -1.0f});
+  bounds.include({1.0f, 1.0f, 1.0f});
+  const CoverSource source = cover_source(set, kMesh, bounds);
+  CHECK(source.node == kNode);
+  CHECK(source.mesh == kMesh);
+  CHECK(source.share.layer == kGrass);
+  CHECK(source.share.color.y == doctest::Approx(1.0f));
+  CHECK(source.share.weight == doctest::Approx(4.0f));
+  CHECK(source.share.from == doctest::Approx(24.0f));
+  CHECK(source.share.to == doctest::Approx(30.0f));
+}

@@ -64,6 +64,15 @@ float covered_ground(const ScatterSet& set, const Bounds& bounds) {
   return total;
 }
 
+CoverSource cover_source(const ScatterSet& set, int mesh, const Bounds& bounds) {
+  CoverSource source;
+  source.node = set.cover_node;
+  source.mesh = mesh;
+  source.share = {set.cover_layer, mean_tint(set), covered_ground(set, bounds), set.visible_to - set.fade,
+                  set.visible_to};
+  return source;
+}
+
 Vec3 mean_tint(const ScatterSet& set) {
   if (set.tints.empty()) return set.tint;
   Vec3 sum;

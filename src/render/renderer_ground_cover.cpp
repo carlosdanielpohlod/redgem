@@ -56,6 +56,13 @@ Camera3D grazing_camera(const Bounds& bounds, int side) {
   return camera;
 }
 
+// Below what alpha a material's texel is not drawn: none for an opaque one, its cutoff for a
+// cut-out, and half for a blended one (where it hides more than it shows).
+float drawn_cutoff(const MaterialDesc& material) {
+  if (material.alpha_mode == AlphaMode::Opaque) return 0.0f;
+  return material.alpha_mode == AlphaMode::Mask ? material.alpha_cutoff : kDefaultAlphaCutoff;
+}
+
 // The shares of the terrain at `node`, added when it has none yet.
 std::vector<render_math::CoverShare>& shares_of(int node, std::vector<std::vector<render_math::CoverShare>>& shares,
                                                 std::vector<int>& nodes) {
@@ -93,6 +100,7 @@ void Renderer::Impl::draw_mesh_mean(int mesh, int side) {
     if (!is_index_of(part.material, materials.size())) continue;
     Material seen = materials[static_cast<std::size_t>(part.material)];
     seen.shader = mean_shader;
+    send(mean_shader, shaders::kMeanCutoff, drawn_cutoff(factors_of(part.material)));
     DrawMesh(part.mesh, seen, MatrixIdentity());
   }
   rlEnableBackfaceCulling();
@@ -100,50 +108,66 @@ void Renderer::Impl::draw_mesh_mean(int mesh, int side) {
   EndTextureMode();
 }
 
-// The mean linear color a mesh shows seen low from around it, where it is opaque.
-Vec3 Renderer::Impl::measure_mesh_color(int mesh) {
+// The mean linear color a mesh shows seen low from around it, where it is opaque; none when
+// nothing of it shows.
+std::optional<Vec3> Renderer::Impl::measure_mesh_color(int mesh) {
   if (!loaded(mean_target)) load_mean_pass();
   std::array<float, kFloatsPerTexel> sum{};
   for (int side = 0; side < kSides; ++side) {
     draw_mesh_mean(mesh, side);
     add_up(read_float_pixels(mean_target.id, kMeanSide, kMeanSide), sum);
   }
-  if (sum[kCovered] <= kNothingSeen) return Vec3{};
+  if (sum[kCovered] <= kNothingSeen) return std::nullopt;
   return Vec3{sum[kRed], sum[kGreen], sum[kBlue]} * (1.0f / sum[kCovered]);
 }
 
-Vec3 Renderer::Impl::mean_color(int mesh) {
+std::optional<Vec3> Renderer::Impl::mean_color(int mesh) {
   const auto found = mesh_colors.find(mesh);
   if (found != mesh_colors.end()) return found->second;
-  const Vec3 color = measure_mesh_color(mesh);
+  const std::optional<Vec3> color = measure_mesh_color(mesh);
   mesh_colors.emplace(mesh, color);
   return color;
 }
 
-void Renderer::Impl::lay_out_ground_covers(const Scattered& scattered) {
-  ground_covers.clear();
+void Renderer::Impl::forget_mesh_colors() {
   mesh_colors.clear();
+  covers_stale = true;
+}
+
+// Only where terrains' ground layers are drawn: elsewhere there is nothing to measure for.
+bool Renderer::Impl::draws_ground_covers() const { return lit_features.terrain && has_terrains(); }
+
+void Renderer::Impl::lay_out_ground_covers() {
+  covers_stale = false;
+  ground_covers.clear();
+  if (!draws_ground_covers()) return;
   std::vector<std::vector<render_math::CoverShare>> shares;
   std::vector<int> nodes;
-  for (const ScatterSet& authored : scattered.sets()) {
-    if (!covers_ground(authored)) continue;
-    add_cover_share(render_math::thinned_set(authored, scatter_quality.density, scatter_quality.reach), shares, nodes);
+  for (const render_math::CoverSource& source : cover_sources) {
+    const std::optional<render_math::CoverShare> share = measured_share(source);
+    if (share) shares_of(source.node, shares, nodes).push_back(*share);
   }
   for (std::size_t at = 0; at < nodes.size(); ++at)
     ground_covers.push_back(render_math::ground_cover(nodes[at], shares[at]));
 }
 
-// What a set brings to its layer: the color of the copies seen last (its farthest level).
-void Renderer::Impl::add_cover_share(const ScatterSet& set, std::vector<std::vector<render_math::CoverShare>>& shares,
-                                     std::vector<int>& nodes) {
+// A source's share with its mesh's color; none when nothing of the mesh is seen.
+std::optional<render_math::CoverShare> Renderer::Impl::measured_share(const render_math::CoverSource& source) {
+  const std::optional<Vec3> color = mean_color(source.mesh);
+  if (!color) return std::nullopt;
+  render_math::CoverShare share = source.share;
+  share.color = hadamard(*color, share.color);
+  return share;
+}
+
+// What a set brings to its layer, when it hands over to one: the copies seen last (its farthest
+// level's mesh).
+void Renderer::Impl::add_cover_source(const ScatterSet& set) {
+  if (!covers_ground(set)) return;
   const std::vector<ScatterLevel> levels = scatter_levels(set);
   if (levels.empty() || !is_index_of(levels.back().mesh, meshes.size())) return;
   const int mesh = levels.back().mesh;
-  const Bounds& bounds = mesh_bounds[static_cast<std::size_t>(mesh)];
-  const render_math::CoverShare share{set.cover_layer, hadamard(mean_color(mesh), render_math::mean_tint(set)),
-                                      render_math::covered_ground(set, bounds), set.visible_to - set.fade,
-                                      set.visible_to};
-  shares_of(set.cover_node, shares, nodes).push_back(share);
+  cover_sources.push_back(render_math::cover_source(set, mesh, mesh_bounds[static_cast<std::size_t>(mesh)]));
 }
 
 // The cover of the terrain at `node`, or none.

@@ -195,19 +195,21 @@ vec3 groundCoverColor(int layer, vec3 texel, vec2 uv) {
   return terrainCover[layer].rgb * clamp(detail, GROUND_COVER_DETAIL.x, GROUND_COVER_DETAIL.y);
 }
 
-GroundSample groundLayer(int layer, vec3 n, vec3 dpx, vec3 dpy) {
-  GroundSample ground = terrainTriplanar[layer] > SWITCH_ON ? groundTriplanar(layer, n, dpx, dpy)
-                                                            : groundFromAbove(layer, n, dpx, dpy);
-  ground.color.rgb = groundVaried(layer, pow(ground.color.rgb, vec3(GAMMA)));
-  return ground;
-}
-
-// A layer `covered` by its copies' color, lit as the meadow is (its copies' normals turn up).
-GroundSample groundCovering(int layer, GroundSample ground, vec3 n, float covered) {
-  vec3 cover = groundCoverColor(layer, ground.color.rgb, fragPosition.xz * terrainTiling[layer]);
+// A layer `covered` by its copies' color, the grain of its own `texel` (before its patches) on it,
+// lit as the meadow is (its copies' normals turn up).
+GroundSample groundCovering(int layer, GroundSample ground, vec3 texel, vec3 n, float covered) {
+  vec3 cover = groundCoverColor(layer, texel, fragPosition.xz * terrainTiling[layer]);
   ground.color.rgb = mix(ground.color.rgb, cover, covered);
   ground.normal = mix(ground.normal, n, covered);
   return ground;
+}
+
+GroundSample groundLayer(int layer, vec3 n, vec3 dpx, vec3 dpy, float covered) {
+  GroundSample ground = terrainTriplanar[layer] > SWITCH_ON ? groundTriplanar(layer, n, dpx, dpy)
+                                                            : groundFromAbove(layer, n, dpx, dpy);
+  vec3 texel = pow(ground.color.rgb, vec3(GAMMA));
+  ground.color.rgb = groundVaried(layer, texel);
+  return covered > 0.0 ? groundCovering(layer, ground, texel, n, covered) : ground;
 }
 
 // What the splat map says of each layer here.
@@ -244,9 +246,8 @@ Ground groundAt(vec3 n) {
   float top = -1.0;
   for (int i = 0; i < terrainLayers; ++i) {
     if (weights[i] < GROUND_WEIGHT_FLOOR) continue;
-    samples[i] = groundLayer(i, n, dpx, dpy);
     covered[i] = groundCovered(i);
-    if (covered[i] > 0.0) samples[i] = groundCovering(i, samples[i], n, covered[i]);
+    samples[i] = groundLayer(i, n, dpx, dpy, covered[i]);
     top = max(top, weights[i] + samples[i].color.a);
   }
   Ground ground = Ground(vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0);

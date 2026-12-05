@@ -38,6 +38,25 @@ void upload_joints(Mesh& mesh, const std::vector<std::uint16_t>& joints) {
   rlDisableVertexArray();
 }
 
+bool same_color(const redgem::Color& a, const redgem::Color& b) {
+  return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
+}
+
+// Whether a material shows the same color as before: its base color, picture and cutoff.
+bool same_look(const MaterialDesc& was, const MaterialDesc& now) {
+  return same_color(was.base_color, now.base_color) && was.base_color_image == now.base_color_image &&
+         was.alpha_mode == now.alpha_mode && was.alpha_cutoff == now.alpha_cutoff;
+}
+
+// Whether any material's color changed, or materials came or went.
+bool looks_changed(const std::vector<MaterialDesc>& was, const std::vector<MaterialDesc>& now) {
+  if (was.size() != now.size()) return true;
+  for (std::size_t i = 0; i < now.size(); ++i) {
+    if (!same_look(was[i], now[i])) return true;
+  }
+  return false;
+}
+
 // Whether a piece has shape keys the morph texels had no room for.
 bool lost_shape_keys(const PrimitiveDesc& piece, const GpuPrimitive& part) {
   return !piece.targets.empty() && part.morph_first < 0.0f;
@@ -233,6 +252,7 @@ void Renderer::Impl::refresh_material_values(const SceneDesc& desc) {
     materials[i].maps[MATERIAL_MAP_ALBEDO].color = to_raylib(desc.materials[i].base_color);
     bind_textures(materials[i], desc.materials[i]);
   }
+  if (looks_changed(loaded_factors, desc.materials)) forget_mesh_colors();
   loaded_factors = desc.materials;
   material_factors = with_emission(loaded_factors, emission_overrides);
   skins = desc.skins;
@@ -286,6 +306,7 @@ void Renderer::Impl::release_meshes() {
   morph_texture_floats = 0;
   see_through_meshes.clear();
   any_see_through = false;
+  forget_mesh_colors();
 }
 
 }  // namespace redgem

@@ -124,9 +124,10 @@ the same pull request.
   automatically. Beyond the final range the ground is still its texture alone, unless the copies
   grow on a ground layer and hand over to it (`cover_from:`).
 - A far meadow (`Scatter.place`'s `cover_from:`) is the copies' mean color laid on their ground
-  layer: it has no height, no blades against the sky, and no wind. Its color is measured once,
-  when the copies are laid out; a material changed in the editor after that is not seen in it
-  until the copies are laid out again. Copies on ground whose terrain has no ground layers drawn
+  layer: it has no height, no blades against the sky, and no wind. Its color is measured from the
+  copies' mesh and material (base color, picture, cutoff), not from how the sun lights the blades
+  among each other. A picture changed in place, under the same image, is not measured again.
+  Copies on ground whose terrain has no ground layers drawn
   (phones without the texture units for them) end at `cover_from:` with no meadow beyond.
 - Temporal anti-aliasing (`antialias = "temporal"`) smears detail when the camera moves fast,
   such as a chase camera behind a fast car. Local high-motion and opening-edge rejection reduces
