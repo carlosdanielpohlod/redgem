@@ -13,6 +13,7 @@
 #include "render/shaders/atmosphere.hpp"
 #include "render/shaders/clouds.hpp"
 #include "render/shaders/copy_fade.hpp"
+#include "render/shaders/fast_trig.hpp"
 #include "render/shaders/lit_air.hpp"
 #include "render/shaders/lit_clearcoat.hpp"
 #include "render/shaders/lit_foliage.hpp"

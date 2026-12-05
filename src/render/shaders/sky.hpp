@@ -126,8 +126,7 @@ void main() {
 
 // The dome's fragment shader, and the pass that draws the air's sky as a picture.
 inline std::string sky_fragment(const char* main) {
-  return std::string("#version 330\n") + fast_trig() + kAtmosphereCommon + kAtmosphereReading + kCloudLayer +
-         kSkyLooks + main;
+  return std::string("#version 330\n") + kAtmosphereCommon + kAtmosphereReading + kCloudLayer + kSkyLooks + main;
 }
 inline std::string sky_fragment() { return sky_fragment(kSkyMain); }
 inline std::string sky_picture_fragment() { return sky_fragment(kSkyPictureMain); }

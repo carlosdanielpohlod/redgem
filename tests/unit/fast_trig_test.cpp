@@ -9,13 +9,12 @@
 
 #include "render/shaders/atmosphere.hpp"
 #include "render/shaders/lit_fragment.hpp"
-#include "render/shaders/sky.hpp"
 
 using namespace redgem;
 
 namespace {
 
-constexpr float kMostError = 3e-4f;  // radians: a sixtieth of a degree
+constexpr float kMostError = 2.9e-4f;  // radians: a sixtieth of a degree
 constexpr int kSteps = 2000;
 constexpr float kFullTurn = 6.28318531f;
 
@@ -49,8 +48,9 @@ TEST_CASE(
   const std::string trig = shaders::fast_trig();
   CHECK(trig.find("float fastAtan2(") != std::string::npos);
   CHECK(trig.find("float fastAsin(") != std::string::npos);
-  for (const float number : {shaders::kAtanC3, shaders::kAtanC5, shaders::kAtanC7, shaders::kAcosC0, shaders::kAcosC1,
-                             shaders::kAcosC2, shaders::kAcosC3}) {
+  for (const float number :
+       {shaders::kAtanC1, shaders::kAtanC3, shaders::kAtanC5, shaders::kAtanC7, shaders::kAtanC9, shaders::kAtanC11,
+        shaders::kAcosC0, shaders::kAcosC1, shaders::kAcosC2, shaders::kAcosC3}) {
     std::ostringstream written;
     written << std::setprecision(shaders::kGlslDigits) << number;
     CHECK(trig.find(written.str()) != std::string::npos);
@@ -60,6 +60,14 @@ TEST_CASE(
     features.atmosphere = air;
     CHECK(count_of(shaders::lit_fragment(features), "float fastAtan2(") == 1);
   }
-  CHECK(count_of(shaders::atmosphere_pass(shaders::kSkyViewMain), "float fastAsin(") == 1);
-  CHECK(count_of(shaders::sky_fragment(), "float fastAsin(") == 1);
+  CHECK(count_of(shaders::atmosphere_pass(shaders::kSkyViewMain), "fastAsin") ==
+        0);  // the air's tables keep the exact ones
+}
+
+TEST_CASE("the short arcs have no step: at the horizon, and on the octants' diagonals") {
+  CHECK(shaders::fast_asin(0.0f) == 0.0f);
+  constexpr float kNudge = 1e-6f;
+  const float below = shaders::fast_atan2(1.0f - kNudge, 1.0f);
+  const float above = shaders::fast_atan2(1.0f, 1.0f - kNudge);
+  CHECK(std::fabs(above - below) < 5e-5f);
 }
