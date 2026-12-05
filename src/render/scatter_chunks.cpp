@@ -53,16 +53,35 @@ bool inside_range(float distance, float radius, float from, float to) {
   return distance - radius >= from && distance + radius < to;
 }
 
-// The copies of one cell the view draws (see gather_set).
+// Whether the copies at a cell's far side may look too small to draw (see chunk_worth_drawing).
+bool partly_too_small(const View& view, const ScatterChunk& chunk) {
+  const float farthest = length(chunk.sphere.center - view.viewer) + chunk.sphere.radius;
+  return chunk.largest_copy < view.min_angle * farthest;
+}
+
+// Whether every copy of a cell is drawn: all in range, and big enough to see from its far side.
+bool drawn_whole(const View& view, const ScatterChunk& chunk, Reach reach) {
+  return reach == Reach::All && !partly_too_small(view, chunk);
+}
+
+// Whether the copy at `center` (its place: for a set with levels of detail, its pivot) is in the
+// set's range and, as large as the cell's largest copy, big enough to see.
+bool copy_drawn(const View& view, const ScatterLayout& layout, const ScatterChunk& chunk, Vec3 center) {
+  if (outside_distance_range(center, view.viewer, layout.visible_from, layout.visible_to)) return false;
+  return !too_small_to_see(center, chunk.largest_copy, view.viewer, view.min_angle);
+}
+
+// The copies of one cell the view draws (see gather_set): all of them at once when all are in
+// range and big enough, else one by one.
 void gather_cell(InstanceBatches& batches, const View& view, const ScatterLayout& layout, const ScatterChunk& chunk) {
   const Reach reach = reach_of(view, chunk, layout.visible_from, layout.visible_to);
-  if (reach == Reach::All) batches.add_run(layout.mesh, chunk.first, chunk.count);
-  if (reach != Reach::Some) return;
+  if (reach == Reach::None) return;
+  if (drawn_whole(view, chunk, reach)) {
+    batches.add_run(layout.mesh, chunk.first, chunk.count);
+    return;
+  }
   for (std::size_t record = chunk.first; record < chunk.first + chunk.count; ++record) {
-    const Vec3 center = layout.centers[record - layout.first];
-    if (!outside_distance_range(center, view.viewer, layout.visible_from, layout.visible_to)) {
-      batches.add(layout.mesh, record);
-    }
+    if (copy_drawn(view, layout, chunk, layout.centers[record - layout.first])) batches.add(layout.mesh, record);
   }
 }
 

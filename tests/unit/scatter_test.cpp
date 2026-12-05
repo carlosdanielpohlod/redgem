@@ -220,6 +220,37 @@ TEST_CASE("two levels of detail meeting across a cell draw each copy once, by wh
   CHECK(batches.slots() == std::vector<float>{0.0f, 1.0f});  // the near copy by the near set, the far by the far
 }
 
+TEST_CASE("a cell drawn whole leaves out the copies on its far side that look too small from there") {
+  constexpr float kTinyCopy = 0.03f;              // meters: big enough to see at 3 m, not at 7 (kMinAngle)
+  constexpr Vec3 kCellMiddle{0.0f, 0.0f, -2.0f};  // 5 m from the near viewer
+  constexpr float kCellRadius = 3.0f;
+  constexpr Vec3 kSeenCopy{0.0f, 0.0f, 0.5f};     // 2.5 m away
+  constexpr Vec3 kTooFarCopy{0.0f, 0.0f, -4.0f};  // 7 m away
+  const ScatterChunk cell{0, 2, {kCellMiddle, kCellRadius}, kTinyCopy};
+  const ScatterLayout set{kNearMesh, 0.0f, kForever, true, 0, {cell}, {kSeenCopy, kTooFarCopy}};
+  InstanceBatches batches;
+  batches.start();
+  gather_set(batches, identity_view(kNearViewer), set);
+  CHECK(batches.slots() == std::vector<float>{0.0f});
+}
+
+TEST_CASE("a cell across its set's distances keeps only the copies in range and big enough to see") {
+  constexpr float kTinyCopy = 0.03f;
+  constexpr Vec3 kCellMiddle{0.0f, 0.0f, -2.0f};
+  constexpr float kCellRadius = 3.0f;
+  constexpr float kSetEnd = 6.0f;                   // meters: the cell reaches past it
+  constexpr Vec3 kSeenCopy{0.0f, 0.0f, 0.5f};       // 2.5 m away
+  constexpr Vec3 kSmallInRange{0.0f, 0.0f, -2.5f};  // 5.5 m: in range, too small
+  constexpr Vec3 kOutOfRange{0.0f, 0.0f, -4.0f};    // 7 m
+  const ScatterChunk cell{0, 3, {kCellMiddle, kCellRadius}, kTinyCopy};
+  const ScatterLayout set{kNearMesh, 0.0f, kSetEnd, true, 0, {cell}, {kSeenCopy, kSmallInRange, kOutOfRange}};
+  REQUIRE(reach_of(identity_view(kNearViewer), cell, 0.0f, kSetEnd) == Reach::Some);
+  InstanceBatches batches;
+  batches.start();
+  gather_set(batches, identity_view(kNearViewer), set);
+  CHECK(batches.slots() == std::vector<float>{0.0f});
+}
+
 TEST_CASE("copies take tints along the list asked for, the same for the same seed") {
   ScatterLooks looks;
   looks.tints = {Vec3{1.0f, 0.0f, 0.0f}, Vec3{0.0f, 0.0f, 1.0f}};
