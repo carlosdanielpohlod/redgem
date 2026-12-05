@@ -174,6 +174,7 @@ unit/temp_dirs_test.cpp
   unit/triangle_index_test.cpp
   unit/capture_views_test.cpp
   unit/shadow_cascades_test.cpp
+  unit/still_casters_test.cpp
   unit/fast_trig_test.cpp
   unit/temporal_test.cpp
   unit/water_interactions_test.cpp

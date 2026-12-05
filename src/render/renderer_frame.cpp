@@ -81,6 +81,7 @@ void Renderer::Impl::prepare_frame(const Scene& scene, const Camera3D& camera, c
   // Where every object is, worked out once: each of the frame's passes (shadows, reflections, the
   // view) would otherwise walk every object's chain of parents again. So are its bones.
   render_math::world_transforms(scene, worlds);
+  ++shadow_frame;  // (counted before the objects: which stand still is told by it)
   slots.used = 0;  // the frame's passes start over in the buffer of what they see
   view_tan_half_fov = std::tan(camera.fovy * DEG2RAD * kHalf);  // (levels of detail are chosen by it)
   prepare_scene_data(scene, env, to_vec3(camera.position), std::move(lights));

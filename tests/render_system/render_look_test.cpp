@@ -8,7 +8,10 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <vector>
 
+#include "render/render_config.hpp"
+#include "render/still_casters.hpp"
 #include "render_system/render_stage.hpp"
 #include "scene/shapes/primitives.hpp"
 #include "temp_dirs.hpp"
@@ -200,9 +203,10 @@ TEST_CASE("cascaded shadows of a sun as wide as asked have softer edges than a s
         static_cast<float>(sharp.find(on_an_edge).count) * kWiderEdges);
 }
 
-TEST_CASE("a still view's far shadow cascades, drawn every other frame in turn, cast the same shadow every frame") {
+TEST_CASE("a still view's far shadow cascades, kept from frame to frame, cast the same shadow every frame") {
   constexpr double kShortShadows = 30.0;  // meters: the pole's shadow, 12 away, falls in a far cascade
-  constexpr int kFrames = 4;
+  // Until the pole has stood still long enough to be held in them, then after.
+  constexpr int kFrames = static_cast<int>(render_math::kSettleFrames) + 4;
   RenderStage stage;
   const SceneDesc desc =
       pole_in_the_sun({{"shadow_cascades", kCascades}, {"shadow_distance", kShortShadows}, {"atmosphere", false}});
@@ -217,7 +221,7 @@ TEST_CASE("a still view's far shadow cascades, drawn every other frame in turn, 
 
 TEST_CASE("a new scene draws every shadow cascade again: none of the last one's far shadows are kept") {
   constexpr double kShortShadows = 30.0;
-  constexpr int kMostFramesBefore = 3;  // one of the far cascades waits its turn after an even count, one after odd
+  constexpr int kMostFramesBefore = 3;  // the far cascades are kept from the second frame on
   const PropertyMap environment{
       {"shadow_cascades", kCascades}, {"shadow_distance", kShortShadows}, {"atmosphere", false}};
   for (int before = 1; before <= kMostFramesBefore; ++before) {
@@ -232,6 +236,141 @@ TEST_CASE("a new scene draws every shadow cascade again: none of the last one's 
     stage.upload(without_pole);
     CHECK(stage.draw(Scene::from_desc(without_pole), "shadow_scene_after").find(in_shadow).count < kSomeShadow);
   }
+}
+
+namespace {
+
+constexpr double kFarShadows = 30.0;  // meters: the pole's shadow, 12 away, falls in a far cascade
+constexpr int kHeldFrames = static_cast<int>(render_math::kSettleFrames) + 2;  // the pole is held from then on
+constexpr int kMovingFrames = 6;
+constexpr float kPoleStep = 0.25f;             // meters the pole moves a frame
+constexpr float kSameCount = 0.03f;            // share of the shadow's pixels a frame may differ by from a fresh one
+constexpr float kSameSpot = 0.005f;            // and of the picture across its middle may lie
+constexpr Vec3 kSunTilt{-60.0f, 30.0f, 0.0f};  // degrees: the sun's light comes down slanted ...
+constexpr float kSunTurn = 2.0f;               // ... and turns this much a frame
+constexpr int kTurningFrames = 4;
+constexpr float kCameraStep = 0.2f;  // meters the camera glides a frame: past where the far cascades'
+constexpr int kGlidingFrames = 12;   // next are drawn aside, and on past where they are drawn whole
+
+// The pole in the sun, its shadow in a far cascade, lit by a sun object turned `tilt`.
+SceneDesc pole_under(Vec3 tilt) {
+  SceneDesc desc =
+      pole_in_the_sun({{"shadow_cascades", kCascades}, {"shadow_distance", kFarShadows}, {"atmosphere", false}});
+  NodeDesc sun;
+  sun.name = "Sun";
+  sun.light = LightDesc{};
+  sun.light->intensity = config::kDefaultSunIntensity / config::kSunStrengthScale;  // as bright as the default sun
+  sun.local.rotation = quat_from_euler_degrees(tilt);
+  desc.nodes.push_back(sun);
+  return desc;
+}
+
+// A frame of a stage that keeps its far cascades: the scene as it was then, and its shadow.
+struct Moment {
+  SceneDesc desc;
+  Picture::Found shadow;
+};
+
+// Whether a frame's shadow is the one drawn afresh: as large, in the same place.
+bool same_shadow(const Picture::Found& kept, const Picture::Found& fresh) {
+  const auto apart = std::fabs(static_cast<float>(kept.count) - static_cast<float>(fresh.count));
+  return apart <= kSameCount * static_cast<float>(fresh.count) && std::fabs(kept.across - fresh.across) <= kSameSpot;
+}
+
+// Whether the moment's scene drawn afresh (uploaded again: nothing kept from the frames before)
+// casts the shadow the kept frame did.
+bool drawn_afresh_alike(RenderStage& fresh, const Moment& moment, const std::string& name) {
+  fresh.upload(moment.desc);
+  return same_shadow(moment.shadow, fresh.draw(Scene::from_desc(moment.desc), name).find(in_shadow));
+}
+
+// Each moment against its scene drawn afresh. (One window at a time: after the kept stage is gone.)
+void check_against_fresh(const std::vector<Moment>& moments, const std::string& name) {
+  RenderStage fresh;
+  for (const Moment& moment : moments) CHECK(drawn_afresh_alike(fresh, moment, name));
+}
+
+// The same frame drawn long enough for the kept far cascades to hold all of it.
+void hold(RenderStage& stage, const Scene& scene, const std::string& name) {
+  for (int frame = 0; frame < kHeldFrames; ++frame) stage.draw(scene, name);
+}
+
+// The scene's node `id` given the scene's transform in the description too, then drawn.
+Moment drawn_moved(RenderStage& stage, const Scene& scene, SceneDesc& desc, ObjectId id, const std::string& name) {
+  desc.nodes[static_cast<std::size_t>(id)].local = scene.at(id).local;
+  return {desc, stage.draw(scene, name).find(in_shadow)};
+}
+
+// The pole held in the far cascades, then moving a step a frame, then still until held again.
+std::vector<Moment> moving_pole() {
+  RenderStage stage;
+  SceneDesc desc = pole_under(kSunTilt);
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  hold(stage, scene, "shadow_pole_held");
+  const ObjectId pole = scene.find("Pole");
+  std::vector<Moment> moments;
+  for (int frame = 0; frame < kMovingFrames; ++frame) {
+    scene.at(pole).local.position.x += kPoleStep;
+    moments.push_back(drawn_moved(stage, scene, desc, pole, "shadow_pole_moving"));
+  }
+  hold(stage, scene, "shadow_pole_settling");
+  moments.push_back(drawn_moved(stage, scene, desc, pole, "shadow_pole_settled"));
+  return moments;
+}
+
+// The pole held in the far cascades, then the sun turning a step a frame.
+std::vector<Moment> turning_sun() {
+  RenderStage stage;
+  SceneDesc desc = pole_under(kSunTilt);
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  hold(stage, scene, "shadow_sun_held");
+  const ObjectId sun = scene.find("Sun");
+  std::vector<Moment> moments;
+  for (int frame = 1; frame <= kTurningFrames; ++frame) {
+    const Vec3 tilt{kSunTilt.x, kSunTilt.y + kSunTurn * static_cast<float>(frame), kSunTilt.z};
+    scene.at(sun).local.rotation = quat_from_euler_degrees(tilt);
+    moments.push_back(drawn_moved(stage, scene, desc, sun, "shadow_sun_turning"));
+  }
+  return moments;
+}
+
+// The pole held in the far cascades, then the camera gliding sideways a step a frame.
+std::vector<Moment> gliding_camera() {
+  RenderStage stage;
+  SceneDesc desc = pole_under(kSunTilt);
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  hold(stage, scene, "shadow_glide_held");
+  const ObjectId camera = scene.find("Camera");
+  std::vector<Moment> moments;
+  for (int frame = 0; frame < kGlidingFrames; ++frame) {
+    scene.at(camera).local.position.x += kCameraStep;
+    moments.push_back(drawn_moved(stage, scene, desc, camera, "shadow_glide_moving"));
+  }
+  return moments;
+}
+
+}  // namespace
+
+TEST_CASE("as the camera glides, the kept far cascades' next are drawn aside in parts: the shadow stays right") {
+  const std::vector<Moment> moments = gliding_camera();
+  for (const Moment& moment : moments) REQUIRE(moment.shadow.count > kSomeShadow);
+  check_against_fresh(moments, "shadow_glide_fresh");
+}
+
+TEST_CASE("a pole held in the kept far cascades casts its shadow where it is every frame once it moves") {
+  const std::vector<Moment> moments = moving_pole();
+  for (const Moment& moment : moments) REQUIRE(moment.shadow.count > kSomeShadow);
+  CHECK(moments.front().shadow.across != doctest::Approx(moments.back().shadow.across));  // it did move
+  check_against_fresh(moments, "shadow_pole_fresh");
+}
+
+TEST_CASE("the kept far cascades are drawn again as the sun turns: the shadow follows it every frame") {
+  const std::vector<Moment> moments = turning_sun();
+  for (const Moment& moment : moments) REQUIRE(moment.shadow.count > kSomeShadow);
+  check_against_fresh(moments, "shadow_sun_fresh");
 }
 
 namespace {

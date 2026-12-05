@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cstdint>
+#include <vector>
 
 #include "core/math.hpp"
 #include "render/capture_views.hpp"
@@ -98,15 +99,29 @@ double shadow_far_plane(const Cascades& cascades);
 NearerCascade nearer_cascade(const Cascades& cascades, int nearer, const Matrix& view_projection, int farther,
                              float wind);
 
-// The cascades that leave out nearer ones' casters (the far ones) are drawn every other frame, in
-// turn. In between, the lit shader reads what was drawn the frame before, through that frame's
-// matrix. A kept cascade's casters were left out against where the nearer cascades were then, so
-// they may have moved since by kKeptCascadeDrift at most: nearer_cascade keeps that much more border.
-inline constexpr std::uint64_t kFarCascadeRate = 2;  // frames from one drawing of a far cascade to the next
-inline constexpr float kKeptCascadeDrift = 0.5f;     // meters
-inline constexpr float kSameSunCosine = 0.99999f;    // a sun turned farther draws every cascade again
+// The cascades that leave out nearer ones' casters (the far ones) are kept as drawn for as long as
+// what they show is where it was: the lit shader reads them through the matrix they were drawn with.
+// Their casters were left out against where the nearer cascades were then, so those may have moved
+// since by kKeptCascadeDrift at most: nearer_cascade keeps that much more border. What stands still
+// is held in them (still_casters.hpp); what moves is drawn over a copy of that every frame.
+//
+// Once one has drifted kRebuildDrift, its next one is drawn aside a part a frame (a share of the
+// casters each, as the cascades stood when it began) while the kept one is still shown, and takes
+// its place when whole: a moving view spreads the cascade's cost over frames instead of drawing it
+// whole every few.
+inline constexpr float kKeptCascadeDrift = 1.5f;  // meters
+inline constexpr float kRebuildDrift = 0.25f;     // meters
+inline constexpr int kBuildParts = 4;
+inline constexpr float kSameSunCosine = 0.99999f;  // a sun turned farther draws every cascade again
+// A kept cascade holds swaying foliage as it swayed when drawn, so it is kept for good only while
+// the wind moves foliage less than this many of its texels: no farther than the lit shader's filter
+// reads around a point, which blurs a shadow's edge that wide. In stronger wind it is drawn again
+// all the time, in kSwayBuildParts parts, its foliage's shadow a few frames late.
+inline constexpr float kHeldSwayTexels = kShadowFilterTexels;
+inline constexpr int kSwayBuildParts = 2;
 
-// What was drawn of a cascade: as it was fitted, and where the nearer ones were.
+// What was drawn of a cascade: as it was fitted, where the nearer ones were, and the matrix the
+// lit shader reads it through.
 struct KeptCascade {
   Cascade cascade;
   std::array<Vector3, kMaxNearerCascades> nearer{};  // their views' targets
@@ -114,15 +129,48 @@ struct KeptCascade {
   Vec3 to_sun{};
   float sun_distance = 0.0f;
   int count = 0;
-  std::uint64_t frame = 0;  // the shadow frame it was drawn on (0: never)
+  std::uint64_t frame = 0;  // the frame its drawing began on
+  bool drawn = false;
+  bool overlaid = false;  // what moves was drawn over it
+  Matrix light{};
 };
 
-// What to keep of cascade `index` once it is drawn on `frame` (`used`: the frame's cascades).
+// Whether cascade `cascade` (of `count`) holds swaying foliage in `wind` (see kHeldSwayTexels).
+bool holds_sway(const Cascade& cascade, int count, float wind);
+
+// Whether cascade `index` of `used` may be kept once drawn: a far one.
+bool keepable(const Cascades& used, int index);
+
+// What to keep of cascade `index` once it is drawn, its drawing begun on `frame` (`used`: the
+// frame's cascades).
 KeptCascade kept_cascade(const Cascades& used, int index, Vec3 to_sun, std::uint64_t frame);
 
-// Whether cascade `index` may stay as it was drawn (`kept`) on `frame` instead of being drawn again:
-// a far one, drawn the frame before, not its turn, with the sun and the cascades (`used`: the
-// nearer ones as this frame reads them, this one as fitted) where they were.
-bool keeps_cascade(const KeptCascade& kept, const Cascades& used, int index, Vec3 to_sun, std::uint64_t frame);
+// What may stay as drawn on `frame`, and from when.
+struct KeepMoment {
+  Vec3 to_sun{};
+  float wind = 0.0f;
+  std::uint64_t frame = 0;
+};
+
+// Whether cascade `index` may stay as it was drawn (`kept`) instead of being drawn again: a
+// keepable one, with the sun and the cascades (`used`: the nearer ones as this frame reads them,
+// this one as fitted) where they were, and the foliage's sway held (or drawn recently enough, in a
+// wind it cannot hold: see kSwayBuildParts).
+bool keeps_cascade(const KeptCascade& kept, const Cascades& used, int index, const KeepMoment& now);
+
+// Whether the next of a kept cascade is to be drawn aside: it or a nearer one drifted kRebuildDrift,
+// or it cannot hold the sway in `wind`.
+bool wants_rebuild(const KeptCascade& kept, const Cascades& used, int index, float wind);
+
+// In how many parts the next of a kept cascade is drawn aside (see kBuildParts, kSwayBuildParts):
+// fewer the faster the cascade moves (`step`, meters the frame before), for the next to be whole,
+// and the one after begun from it, before either drifts past kKeptCascadeDrift.
+int build_parts(const KeptCascade& kept, float wind, float step);
+
+// Whether what is in `sphere` lies in a cascade's view, `sun_distance` (Cascades::sun_distance) back.
+bool in_cascade(const Cascade& cascade, float sun_distance, const BoundingSphere& sphere);
+
+// Whether a held caster moved, went or settled (`changes`: where) in a kept cascade.
+bool held_changed(const KeptCascade& kept, const std::vector<BoundingSphere>& changes);
 
 }  // namespace redgem::render_math

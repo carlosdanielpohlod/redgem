@@ -74,9 +74,10 @@ void Renderer::upload(const SceneDesc& desc, int scene) {
   if (impl_->staged.scene != scene) impl_->release_staged();
   impl_->release_assets();
   impl_->reset_water_ripples();
-  impl_->faces_captured = 0;  // do not reflect the previous scene while the new one is captured
-  ++impl_->scene_uploads;     // nor mix its frames into the new one's
-  impl_->kept_cascades = {};  // nor keep its far shadows
+  impl_->faces_captured = 0;      // do not reflect the previous scene while the new one is captured
+  ++impl_->scene_uploads;         // nor mix its frames into the new one's
+  impl_->forget_kept_cascades();  // nor keep its far shadows
+  impl_->caster_states.clear();
   impl_->adopt_staged(desc);
   sync(desc);
 }
@@ -116,6 +117,7 @@ void Renderer::refresh_mesh(const SceneDesc& desc, int mesh) {
   const bool uploaded = is_index_of(mesh, impl_->meshes.size()) && is_index_of(mesh, desc.meshes.size());
   if (!uploaded) return;
   const auto index = static_cast<std::size_t>(mesh);
+  impl_->forget_kept_cascades();  // (they hold its old shape)
   const MeshDesc& source = desc.meshes[index];
   // The mesh is cut as it was when it was uploaded: each part gets the piece it was made from.
   const std::vector<PrimitiveDesc> pieces = mesh_pieces(source, config::kMaxVerticesPerMesh);

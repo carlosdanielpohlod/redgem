@@ -72,6 +72,15 @@ render_math::InstanceLook look_of(const GameObject& object, float first_bone, co
   return look;
 }
 
+// Whether an object is posed by bones or shape keys: it may change every frame without moving.
+bool posed(const std::optional<SkeletonPose>& pose, const render_math::InstanceLook& look) {
+  return pose.has_value() || look.first_morph != render_math::kNoMorphs;
+}
+
+// Whether an object is drawn mirrored. A skinned mesh is placed by its bones alone: it is never taken
+// as mirrored (KNOWN_LIMITATIONS).
+bool drawn_mirrored(const std::optional<SkeletonPose>& pose, const Transform& world) { return !pose && mirrors(world); }
+
 }  // namespace
 
 bool Renderer::Impl::drawn_apart(const Scene& scene, const GameObject& object) const {
@@ -81,18 +90,23 @@ bool Renderer::Impl::drawn_apart(const Scene& scene, const GameObject& object) c
 void Renderer::Impl::write_frame_texels(const Scene& scene) {
   lay_out_scattered(scene.scattered());
   const std::size_t count = std::min(scene.size(), worlds.size());
-  sights.assign(count, ObjectSight{});
-  record_sources.resize(count);  // (a slot past the end that comes back is written anew)
-  record_owners.resize(count);
+  start_slots(count);
   std::size_t next_bone = render_math::record_texel(scattered_records + count);  // after every record
   for (std::size_t slot = 0; slot < count; ++slot) {
     const GameObject& object = scene.at(static_cast<ObjectId>(slot));
     if (!render_math::has_something_to_draw(object, show_prefabs, meshes.size())) {
-      record_owners[slot] = kNoHandle;
+      leave_slot(slot);
       continue;
     }
     next_bone = sight_object(scene, object, next_bone);
   }
+}
+
+void Renderer::Impl::start_slots(std::size_t count) {
+  sights.assign(count, ObjectSight{});
+  record_sources.resize(count);  // (a slot past the end that comes back is written anew)
+  record_owners.resize(count);
+  start_caster_notes(count);
 }
 
 std::size_t Renderer::Impl::sight_object(const Scene& scene, const GameObject& object, std::size_t next_bone) {
@@ -103,12 +117,12 @@ std::size_t Renderer::Impl::sight_object(const Scene& scene, const GameObject& o
   const std::size_t next = write_morphs(object, pose ? next_bone + pose->bones * kTexelsPerMatrix : next_bone, look);
   if (temporal.on) note_fresh_record(scene, object, look, pose ? pose->bones : 0);
   const render_math::Sight seen = reach_of(scene, object, pose);
-  // A skinned mesh is placed by its bones alone: it is never taken as mirrored (KNOWN_LIMITATIONS).
-  const bool mirrored = !pose && mirrors(worlds[slot]);
   const render_math::DrawnRange judged = judged_range(range, seen, worlds[slot].position);
-  sights[slot] = ObjectSight{
-      write_record(slot, look, range), seen, object.mesh, judged.from, judged.to, object.cast_shadow, mirrored};
+  sights[slot] =
+      ObjectSight{write_record(slot, look, range),   seen, object.mesh, judged.from, judged.to, object.cast_shadow,
+                  drawn_mirrored(pose, worlds[slot])};
   sights[slot].view_model = drawn_apart(scene, object);
+  note_caster(scene, object, posed(pose, look));
   return next;
 }
 

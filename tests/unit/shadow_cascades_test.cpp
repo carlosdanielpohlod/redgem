@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "render/render_math.hpp"
 #include "render/shaders/lit_shadows.hpp"
@@ -183,74 +184,130 @@ TEST_CASE("what the culling of casters knows of the lit shader's shadows is what
 
 namespace {
 
-constexpr std::uint64_t kFirstFrame = 7;
-constexpr float kFarMove = 2.0f;  // meters: more than a kept cascade's nearer ones may drift
+constexpr float kEyeHeight = 2.0f;  // meters
+constexpr float kFarMove = 2.0f;    // meters: more than a kept cascade's nearer ones may drift
 constexpr int kFirstFar = kSoftShadowCascades;
+constexpr int kLastOfFour = kFour - 1;
+constexpr float kCalm = 0.0f;
+constexpr float kGale = 10.0f;              // a wind whose sway any cascade's texels resolve
+constexpr float kSmallCaster = 0.5f;        // meters across a held caster's sphere
+constexpr std::uint64_t kDrawnOn = 100;     // the frame a cascade was drawn on
+constexpr std::uint64_t kLongAfter = 1000;  // a frame long after it
+constexpr float kRebuildMove = 0.75f;       // meters: past kRebuildDrift, within kKeptCascadeDrift
+constexpr std::uint64_t kFastFrames = 3;    // frames a fast view takes to move kRebuildMove
 
 Cascades cascades_from(Vector3 position, Vec3 to_sun = kSlantedSun, int count = kFour) {
   return fit_cascades(camera_at(position, {0.0f, 0.0f, -1.0f}), normalize(to_sun), count, kDistance);
 }
 
-// Every cascade as drawn on `frame`.
-std::array<KeptCascade, kMaxShadowCascades> all_drawn(const Cascades& cascades, std::uint64_t frame) {
-  std::array<KeptCascade, kMaxShadowCascades> kept{};
-  for (int i = 0; i < cascades.count; ++i)
-    kept[static_cast<std::size_t>(i)] = kept_cascade(cascades, i, normalize(kSlantedSun), frame);
-  return kept;
+KeptCascade drawn(const Cascades& cascades, int cascade, std::uint64_t frame = kDrawnOn) {
+  return kept_cascade(cascades, cascade, normalize(kSlantedSun), frame);
 }
 
-// The far cascade that may be kept on `frame` when every one was drawn the frame before.
-int kept_on(const Cascades& cascades, std::uint64_t frame) {
-  const auto kept = all_drawn(cascades, frame - 1);
-  for (int i = 0; i < cascades.count; ++i) {
-    if (keeps_cascade(kept[static_cast<std::size_t>(i)], cascades, i, normalize(kSlantedSun), frame)) return i;
-  }
-  return -1;
+bool kept(const KeptCascade& kept, const Cascades& now, int cascade, float wind = kCalm,
+          std::uint64_t frame = kLongAfter) {
+  return keeps_cascade(kept, now, cascade, {normalize(kSlantedSun), wind, frame});
 }
 
 }  // namespace
 
-TEST_CASE("a still view keeps one far cascade a frame, in turn, and draws the near ones every frame") {
-  const Cascades cascades = cascades_from({0.0f, 2.0f, 0.0f});
-  const int first = kept_on(cascades, kFirstFrame);
-  const int next = kept_on(cascades, kFirstFrame + 1);
-  CHECK(first >= kFirstFar);
-  CHECK(next >= kFirstFar);
-  CHECK(first != next);
-  // Kept once, a cascade is drawn again the frame after: it is never two frames old.
-  const auto kept = all_drawn(cascades, kFirstFrame - 1);
-  CHECK_FALSE(
-      keeps_cascade(kept[static_cast<std::size_t>(first)], cascades, first, normalize(kSlantedSun), kFirstFrame + 1));
+TEST_CASE("a still view keeps its far cascades for as long as it stands still, and draws the near ones every frame") {
+  const Cascades cascades = cascades_from({0.0f, kEyeHeight, 0.0f});
+  for (int i = 0; i < cascades.count; ++i) CHECK(kept(drawn(cascades, i), cascades, i) == (i >= kFirstFar));
+  // Never drawn: drawn.
+  CHECK_FALSE(kept(KeptCascade{}, cascades, kFirstFar));
   // One cascade alone is the whole map: always drawn.
-  const Cascades single = cascades_from({0.0f, 2.0f, 0.0f}, kSlantedSun, 1);
-  CHECK(kept_on(single, kFirstFrame) < 0);
-  CHECK(kept_on(single, kFirstFrame + 1) < 0);
+  const Cascades single = cascades_from({0.0f, kEyeHeight, 0.0f}, kSlantedSun, 1);
+  CHECK_FALSE(kept(drawn(single, 0), single, 0));
 }
 
 TEST_CASE("a kept cascade is drawn again when the sun turns, the view moves away or the map is cut otherwise") {
-  const Cascades still = cascades_from({0.0f, 2.0f, 0.0f});
-  const int far = kept_on(still, kFirstFrame);
-  REQUIRE(far >= kFirstFar);
-  const KeptCascade kept = kept_cascade(still, far, normalize(kSlantedSun), kFirstFrame - 1);
-  const Cascades nudged = cascades_from({kNudge, 2.0f, 0.0f});
-  CHECK(keeps_cascade(kept, nudged, far, normalize(kSlantedSun), kFirstFrame));
-  const Cascades moved = cascades_from({kFarMove, 2.0f, 0.0f});
-  CHECK_FALSE(keeps_cascade(kept, moved, far, normalize(kSlantedSun), kFirstFrame));
+  const Cascades still = cascades_from({0.0f, kEyeHeight, 0.0f});
+  const KeptCascade far = drawn(still, kFirstFar);
+  CHECK(kept(far, cascades_from({kNudge, kEyeHeight, 0.0f}), kFirstFar));
+  CHECK_FALSE(kept(far, cascades_from({kFarMove, kEyeHeight, 0.0f}), kFirstFar));
   const Vec3 turned_sun = normalize(Vec3{0.8f, 0.6f, 0.0f});
-  CHECK_FALSE(keeps_cascade(kept, cascades_from({0.0f, 2.0f, 0.0f}, turned_sun), far, turned_sun, kFirstFrame));
-  const Cascades three = cascades_from({0.0f, 2.0f, 0.0f}, kSlantedSun, kFour - 1);
-  CHECK_FALSE(keeps_cascade(kept, three, far, normalize(kSlantedSun), kFirstFrame));
+  CHECK_FALSE(keeps_cascade(far, cascades_from({0.0f, kEyeHeight, 0.0f}, turned_sun), kFirstFar,
+                            {turned_sun, kCalm, kLongAfter}));
+  CHECK_FALSE(kept(far, cascades_from({0.0f, kEyeHeight, 0.0f}, kSlantedSun, kFour - 1), kFirstFar));
   // A nearer cascade cut otherwise (its casters were left out against its old size): drawn.
-  KeptCascade resized = kept;
+  KeptCascade resized = far;
   resized.nearer_extents[0] *= kTwo;
-  CHECK_FALSE(keeps_cascade(resized, still, far, normalize(kSlantedSun), kFirstFrame));
-  // Never drawn (or drawn longer ago than the frame before): drawn.
-  CHECK_FALSE(keeps_cascade(KeptCascade{}, still, far, normalize(kSlantedSun), kFirstFrame));
-  CHECK_FALSE(keeps_cascade(kept, still, far, normalize(kSlantedSun), kFirstFrame + kFarCascadeRate));
+  CHECK_FALSE(kept(resized, still, kFirstFar));
+}
+
+TEST_CASE(
+    "a far cascade is kept for good only while the wind sways foliage by less than the filter's reach in its texels") {
+  const Cascades cascades = cascades_from({0.0f, kEyeHeight, 0.0f});
+  const Cascade& far = cascades.cascades[kLastOfFour];
+  const float texel = far.extent / static_cast<float>(cascade_texels(kFour));
+  const float held_wind = kHeldSwayTexels * texel / kSwayPerWind;  // the strongest wind it holds
+  CHECK(holds_sway(far, kFour, kCalm));
+  CHECK(holds_sway(far, kFour, held_wind * kHalf));
+  CHECK_FALSE(holds_sway(far, kFour, held_wind * kTwo));
+  // The nearer far cascade, its texels smaller, lets go of the sway at a weaker wind.
+  const Cascade& nearer = cascades.cascades[kFirstFar];
+  const float nearer_texel = nearer.extent / static_cast<float>(cascade_texels(kFour));
+  const float between = kHeldSwayTexels * (texel + nearer_texel) * kHalf / kSwayPerWind;
+  CHECK(kept(drawn(cascades, kLastOfFour), cascades, kLastOfFour, between));
+  CHECK_FALSE(kept(drawn(cascades, kFirstFar), cascades, kFirstFar, between));
+  CHECK(keepable(cascades, kFirstFar));
+  CHECK_FALSE(keepable(cascades, 0));  // a near one never
+  // Kept in a calm, the wind rising past what it holds draws it again.
+  CHECK(kept(drawn(cascades, kLastOfFour), cascades, kLastOfFour));
+  CHECK_FALSE(kept(drawn(cascades, kLastOfFour), cascades, kLastOfFour, kGale));
+}
+
+TEST_CASE("a moving view draws a kept cascade's next aside once it drifts, and shows the kept one meanwhile") {
+  const Cascades still = cascades_from({0.0f, kEyeHeight, 0.0f});
+  const KeptCascade far = drawn(still, kFirstFar);
+  CHECK_FALSE(wants_rebuild(far, still, kFirstFar, kCalm));
+  CHECK_FALSE(wants_rebuild(far, cascades_from({kNudge, kEyeHeight, 0.0f}), kFirstFar, kCalm));
+  const Cascades moved = cascades_from({kRebuildMove, kEyeHeight, 0.0f});
+  CHECK(wants_rebuild(far, moved, kFirstFar, kCalm));
+  CHECK(kept(far, moved, kFirstFar));
+  CHECK(build_parts(far, kCalm, kNudge) == kBuildParts);
+  // A fast view (as far in a few frames): fewer parts, for the next to be whole in time.
+  const int fast = build_parts(far, kCalm, kRebuildMove / static_cast<float>(kFastFrames));
+  CHECK(fast >= 1);
+  CHECK(fast < kBuildParts);
+  // A nearer cascade that drifted as far asks for the next too.
+  KeptCascade nearer_moved = far;
+  nearer_moved.nearer[0].x -= kRebuildMove;
+  CHECK(wants_rebuild(nearer_moved, still, kFirstFar, kCalm));
+}
+
+TEST_CASE("in a wind they cannot hold, the far cascades are drawn aside all the time, a few frames each") {
+  const Cascades cascades = cascades_from({0.0f, kEyeHeight, 0.0f});
+  const KeptCascade far = drawn(cascades, kFirstFar);
+  CHECK(wants_rebuild(far, cascades, kFirstFar, kGale));
+  CHECK(build_parts(far, kGale, 0.0f) == kSwayBuildParts);
+  // Shown while the next is drawn, then one more: no longer.
+  const auto shown_for = static_cast<std::uint64_t>(kTwo * kSwayBuildParts);
+  CHECK(kept(far, cascades, kFirstFar, kGale, kDrawnOn + shown_for));
+  CHECK_FALSE(kept(far, cascades, kFirstFar, kGale, kDrawnOn + shown_for + 1));
+}
+
+TEST_CASE("a kept cascade is drawn again when a caster it holds changes in its view, and not for one outside it") {
+  const Cascades cascades = cascades_from({0.0f, kEyeHeight, 0.0f});
+  const KeptCascade far = drawn(cascades, kFirstFar);
+  const Vec3 inside = to_vec3(far.cascade.view.target);
+  CHECK(held_changed(far, {{inside, kSmallCaster}}));
+  CHECK_FALSE(held_changed(far, {}));
+  // Beside the cascade's square, a sphere reaches in by its radius.
+  const Vector3 axis = Vector3Normalize(Vector3Subtract(far.cascade.view.position, far.cascade.view.target));
+  const Vector3 right = Vector3Normalize(Vector3CrossProduct(far.cascade.view.up, axis));
+  const float beyond = far.cascade.extent * kHalf + kSmallCaster * kTwo;
+  const Vec3 beside = inside + to_vec3(right) * beyond;
+  CHECK_FALSE(held_changed(far, {{beside, kSmallCaster}}));
+  CHECK(held_changed(far, {{beside, kSmallCaster * kTwo * kTwo}}));
+  // Behind the sun's near plane, or past its far one, nothing is drawn into the cascade.
+  CHECK_FALSE(held_changed(far, {{inside + to_vec3(axis) * (far.sun_distance + kFarMove), kSmallCaster}}));
+  CHECK_FALSE(held_changed(far, {{inside - to_vec3(axis) * (far.sun_distance * kTwo), kSmallCaster}}));
 }
 
 TEST_CASE("a farther cascade's casters left out keep a border as wide as a kept cascade's drift") {
-  const Cascades cascades = cascades_from({0.0f, 2.0f, 0.0f});
+  const Cascades cascades = cascades_from({0.0f, kEyeHeight, 0.0f});
   const float per_meter = kTwo / cascades.cascades[0].extent;
   CHECK(last_cascade_view(cascades, 0.0f).nearer[0].inner <= 1.0f - kTwo * kShadowFade - kKeptCascadeDrift * per_meter);
 }

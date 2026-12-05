@@ -146,7 +146,7 @@ bool refused(const Multisampled& target) { return target.samples > 0 && target.f
 
 void Renderer::Impl::load_fixed_targets() {
   shadow = load_depth_target(render_math::kShadowMapSize, render_math::kShadowMapSize);
-  kept_cascades = {};  // (a new map holds none of them)
+  forget_kept_cascades();  // (a new map holds none of them)
   reflection_face = load_target(kReflectionFaceSize, kReflectionFaceSize, kHdrFormat, true);
   panorama = load_target(kPanoramaWidth, kPanoramaHeight, kHdrFormat, false);
   // Around the horizon the panorama wraps; at the poles it must not (up would blend with down).
@@ -215,6 +215,40 @@ bool Renderer::Impl::ensure_local_shadow_atlas() {
   return loaded(local_shadow);
 }
 
+bool Renderer::Impl::holds_far_cascades(int cascades) const {
+  const int tile = render_math::cascade_texels(cascades);
+  const int width = (cascades - render_math::kSoftShadowCascades) * tile;
+  return fits(held_shadow, width, tile) && fits(build_shadow, width, tile);
+}
+
+bool Renderer::Impl::ensure_held_shadow(int cascades) {
+  if (holds_far_cascades(cascades)) return true;
+  if (!gpu.kept_shadows) return false;
+  const int tile = render_math::cascade_texels(cascades);
+  const int width = (cascades - render_math::kSoftShadowCascades) * tile;
+  release_far_targets();
+  try {
+    held_shadow = load_depth_target(width, tile);
+    build_shadow = load_depth_target(width, tile);
+  } catch (const std::runtime_error&) {
+    release_far_targets();
+    gpu.kept_shadows = false;
+    log::warning("the graphics card cannot keep the far shadows: they are drawn every frame");
+  }
+  return holds_far_cascades(cascades);
+}
+
+void Renderer::Impl::release_far_targets() {
+  unload_depth_target(held_shadow);
+  unload_depth_target(build_shadow);
+  forget_kept_cascades();  // (what they held is gone)
+}
+
+void Renderer::Impl::forget_kept_cascades() {
+  kept_cascades = {};
+  cascade_builds = {};
+}
+
 void Renderer::Impl::ensure_scene_depth_target() {
   if (!loaded(scene_depth)) scene_depth = load_depth_target(hdr.texture.width, hdr.texture.height);
 }
@@ -247,6 +281,7 @@ void Renderer::Impl::release_targets() {
 
 void Renderer::Impl::release_fixed_targets() {
   unload_depth_target(shadow);
+  release_far_targets();
   unload_depth_target(local_shadow);
   for (RenderTexture2D* target : {&reflection_face, &panorama, &debug_output, &luminance}) unload(*target);
   for (RenderTexture2D& exposure : exposures) unload(exposure);

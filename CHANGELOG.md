@@ -72,10 +72,18 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - With temporal anti-aliasing, a scattered copy's place the frame before is read from this frame's
   own record (scattered copies stay put), not worked out again from the last frame's. A dense
   forest scene draws a frame 1 to 2% faster, with the same picture.
-- With three or four shadow cascades, the ones after the second are drawn every other frame, in
-  turn. In between, the frame reads what was drawn the frame before. A dense forest scene draws a frame 4 to 7% faster,
-  with the same picture. A camera that moves more than half a meter, a turning sun, a new
-  setting or a new scene draws every cascade that frame.
+- With three or four shadow cascades, the ones after the second are kept as they were drawn for
+  as long as the camera, the sun and what stands still in them stay where they were: a still view
+  draws them once. What moves (a character, a car, particles) is drawn over a copy of them every
+  frame, so its shadow is never late. An object is held in them once it has stood still for 30
+  frames. Once the camera has moved a quarter of a meter, the next of each is drawn aside a
+  quarter of its casters a frame while the kept one is still shown, and takes its place when
+  whole: a moving camera no longer makes every other frame slow. Foliage keeps the sway it had
+  when they were drawn; in a wind that sways it by two of their texels or more, their next is
+  drawn aside all the time, in halves. A turning sun, a new setting or scene, a camera that jumps
+  more than a meter and a half, and an object they hold that moves, goes or comes to rest draw
+  them again at once. The copies take 32 MB of graphics memory with three cascades, 64 MB with
+  four.
 - The sun's farther shadow cascades leave out the casters whose shadows fall only where a nearer
   cascade is looked up: the shadow pass draws about a quarter fewer triangles on a dense forest
   scene, with the same picture.

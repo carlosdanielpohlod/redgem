@@ -254,7 +254,10 @@ void Renderer::Impl::refresh_material_values(const SceneDesc& desc) {
     materials[i].maps[MATERIAL_MAP_ALBEDO].color = to_raylib(desc.materials[i].base_color);
     bind_textures(materials[i], desc.materials[i]);
   }
-  if (looks_changed(loaded_factors, desc.materials)) forget_mesh_colors();
+  if (looks_changed(loaded_factors, desc.materials)) {
+    forget_mesh_colors();
+    forget_kept_cascades();  // (they cast their shadows by the old ones)
+  }
   loaded_factors = desc.materials;
   material_factors = with_emission(loaded_factors, emission_overrides);
   skins = desc.skins;

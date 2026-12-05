@@ -22,16 +22,20 @@ using render_math::to_raylib;
 float on_with(int image) { return image != kNoIndex ? kOn : kOff; }
 
 // Whether a view of the world draws an object: one the frame has a record of, not the view
-// model's (drawn apart), that casts a shadow when the pass is the shadow map's, in the view, big
-// enough in it, and at the distance its level of detail is for.
+// model's (drawn apart), that casts a shadow when the pass is the shadow map's (and is among the
+// casters a kept cascade's pass draws), in the view, big enough in it, and at the distance its
+// level of detail is for.
 bool seen(const ObjectSight& sight, const render_math::View& view, bool depth_pass) {
   return sight.drawn && !sight.view_model && casts_into(sight.cast_shadow, depth_pass) &&
+         render_math::draws_caster(view, sight.moving) &&
          render_math::sighted(view, sight.sight, sight.visible_from, sight.visible_to);
 }
 
-// Whether a view draws an object (see `seen`) and its winding is the one asked for.
-bool seen_wound(const ObjectSight& sight, const render_math::View& view, bool depth_pass, bool mirrored) {
-  return sight.mirrored == mirrored && seen(sight, view, depth_pass);
+// Whether a view draws the object in `slot` (see `seen`, and in its share of the casters) and its
+// winding is the one asked for.
+bool seen_wound(const ObjectSight& sight, std::size_t slot, const render_math::View& view, bool depth_pass,
+                bool mirrored) {
+  return sight.mirrored == mirrored && render_math::in_share(view, slot) && seen(sight, view, depth_pass);
 }
 
 // Whether the picture's samples smooth a material's cut-out edges (alpha to coverage): one cut out
@@ -148,10 +152,7 @@ void Renderer::Impl::use_material(int material, ObjectPass& pass) {
 // --- Objects ----------------------------------------------------------------------------------
 
 std::size_t Renderer::Impl::draw_objects(bool depth_pass, Vec3 viewer, float detail_angle) {
-  const Matrix view_projection = MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection());
-  const render_math::View view{frustum_from_matrix(MatrixToFloatV(view_projection).v), viewer,
-                               render_math::smallest_angle_drawn(detail_angle, depth_pass), shadow_nearer,
-                               depth_pass ? shadow_nearer_count : 0};
+  const render_math::View view = view_of(depth_pass, viewer, detail_angle);
   gather_copies(view, depth_pass);
   const std::size_t first = append_slots(slots, batches.slots());
   ObjectPass objects = object_pass(depth_pass, view);
@@ -160,6 +161,17 @@ std::size_t Renderer::Impl::draw_objects(bool depth_pass, Vec3 viewer, float det
   if (covering) cover_edges(false);
   end_mesh_pass();
   return first;
+}
+
+render_math::View Renderer::Impl::view_of(bool depth_pass, Vec3 viewer, float detail_angle) const {
+  const Matrix view_projection = MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection());
+  return {frustum_from_matrix(MatrixToFloatV(view_projection).v),
+          viewer,
+          render_math::smallest_angle_drawn(detail_angle, depth_pass),
+          shadow_nearer,
+          depth_pass ? shadow_nearer_count : 0,
+          depth_pass ? shadow_casters : render_math::Casters::All,
+          depth_pass ? shadow_share : render_math::CasterShare{}};
 }
 
 void Renderer::Impl::draw_batches(std::size_t first, ObjectPass& pass) {
@@ -221,7 +233,8 @@ void Renderer::Impl::gather_copies(const render_math::View& view, bool depth_pas
 void Renderer::Impl::gather_wound(const render_math::View& view, bool depth_pass, bool mirrored) {
   for (std::size_t slot = 0; slot < sights.size(); ++slot) {
     const ObjectSight& sight = sights[slot];
-    if (seen_wound(sight, view, depth_pass, mirrored)) batches.add(sight.mesh, scattered_records + slot, mirrored);
+    if (seen_wound(sight, slot, view, depth_pass, mirrored))
+      batches.add(sight.mesh, scattered_records + slot, mirrored);
   }
 }
 

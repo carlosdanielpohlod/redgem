@@ -90,6 +90,15 @@ bool shadowed_nearer(const View& view, const BoundingSphere& sphere) {
   return false;
 }
 
+bool in_share(const View& view, std::size_t key) {
+  return key % static_cast<std::size_t>(view.share.parts) == static_cast<std::size_t>(view.share.part);
+}
+
+bool draws_caster(const View& view, bool moving) {
+  if (view.casters == Casters::All) return true;
+  return moving == (view.casters == Casters::Moving);
+}
+
 Sight sight_of(const Bounds& bounds, const Transform& world) {
   if (!bounds.valid) return {{world.position, 0.0f}, false};
   return {world_sphere(bounds, world), true};

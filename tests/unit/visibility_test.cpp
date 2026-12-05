@@ -184,3 +184,32 @@ TEST_CASE("a skinned object is judged where its first bone is; without bounds, w
   CHECK_FALSE(unbounded.bounded);
   CHECK(approx_equal(unbounded.sphere.center, kPlace, kTolerance));
 }
+
+TEST_CASE("a kept shadow cascade's passes split its casters: what stands still is held, what moves drawn over it") {
+  View all;
+  View held;
+  held.casters = Casters::Held;
+  View over;
+  over.casters = Casters::Moving;
+  for (const bool moving : {false, true}) CHECK(draws_caster(all, moving));
+  CHECK(draws_caster(held, false));
+  CHECK_FALSE(draws_caster(held, true));
+  CHECK(draws_caster(over, true));
+  CHECK_FALSE(draws_caster(over, false));
+}
+
+TEST_CASE("a cascade drawn in parts draws each caster in exactly one of them") {
+  constexpr int kParts = 3;
+  constexpr std::size_t kKeys = 10;
+  View whole;
+  for (std::size_t key = 0; key < kKeys; ++key) CHECK(in_share(whole, key));
+  for (std::size_t key = 0; key < kKeys; ++key) {
+    int drawn_in = 0;
+    for (int part = 0; part < kParts; ++part) {
+      View share;
+      share.share = {part, kParts};
+      if (in_share(share, key)) ++drawn_in;
+    }
+    CHECK(drawn_in == 1);
+  }
+}

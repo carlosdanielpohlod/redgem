@@ -117,6 +117,7 @@ struct GpuAbilities {
   bool multisampling = true;  // drawing several samples a pixel, and copying them into one
   bool temporal = true;       // copying the frame's depth and colors for the frames after it
   bool local_shadows = true;  // a depth atlas for the shadows of point and spot lights
+  bool kept_shadows = true;   // a copy of the far shadow cascades, kept from frame to frame
 };
 
 // What a level's environment gets of what it asks for under a quality and on a card: never more

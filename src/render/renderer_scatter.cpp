@@ -13,6 +13,12 @@ Vec3 copy_tint(const ScatterSet& set, std::size_t copy) {
   return copy < set.tints.size() ? hadamard(set.tint, set.tints[copy]) : set.tint;
 }
 
+// Whether a pass draws a set's copies: it casts a shadow when the pass is the shadow map's, and is
+// among the casters a kept cascade's pass draws (scattered copies stand still).
+bool set_seen(const render_math::ScatterLayout& layout, const render_math::View& view, bool depth_pass) {
+  return render_detail::casts_into(layout.cast_shadow, depth_pass) && render_math::draws_caster(view, false);
+}
+
 }  // namespace
 
 void Renderer::Impl::lay_out_scattered(const Scattered& scattered) {
@@ -25,6 +31,7 @@ void Renderer::Impl::lay_out_sets(const Scattered& scattered, const render_detai
   scatter_version = scattered.version();
   scatter_quality = wanted;
   temporal.history_valid = false;  // every object's record moves: none would find its last frame's
+  forget_kept_cascades();          // nor would the shadows they held
   scatter_layouts.clear();
   cover_sources.clear();
   covers_stale = true;
@@ -61,7 +68,7 @@ std::size_t Renderer::Impl::lay_out_level(const ScatterSet& set, const ScatterLe
 
 void Renderer::Impl::gather_scattered(const render_math::View& view, bool depth_pass) {
   for (const render_math::ScatterLayout& layout : scatter_layouts) {
-    if (render_detail::casts_into(layout.cast_shadow, depth_pass)) render_math::gather_set(batches, view, layout);
+    if (set_seen(layout, view, depth_pass)) render_math::gather_set(batches, view, layout);
   }
 }
 
