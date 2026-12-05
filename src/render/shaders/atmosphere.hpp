@@ -18,6 +18,8 @@
 
 #include <string>
 
+#include "render/shaders/fast_trig.hpp"
+
 namespace redgem::shaders {
 
 // The names of the uniforms above, as the renderer sends them.
@@ -196,9 +198,9 @@ vec3 tableDirection(vec2 uv) {
 }
 
 vec2 tableUv(vec3 direction) {
-  float elevation = asin(clamp(direction.y, -1.0, 1.0));
+  float elevation = fastAsin(clamp(direction.y, -1.0, 1.0));
   float v = AIR_HALF + AIR_HALF * sign(elevation) * sqrt(abs(elevation) / AIR_HALF_PI);
-  return vec2(AIR_HALF + atan(direction.z, direction.x) / AIR_TWO_PI, v);
+  return vec2(AIR_HALF + fastAtan2(direction.z, direction.x) / AIR_TWO_PI, v);
 }
 )GLSL";
 
@@ -352,7 +354,7 @@ vec4 aerialAt(vec3 direction, float meters) {
 
 // One of the table passes above, whole: its version line, the common part and its main.
 inline std::string atmosphere_pass(const char* main) {
-  return std::string("#version 330\n") + kAtmosphereCommon + main;
+  return std::string("#version 330\n") + fast_trig() + kAtmosphereCommon + main;
 }
 
 }  // namespace redgem::shaders

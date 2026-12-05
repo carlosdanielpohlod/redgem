@@ -40,7 +40,7 @@ uniform float skyIntensity;
 
 // Where a direction falls on the panorama. Must match the capture (kPanoramaFragment).
 vec2 panoramaUv(vec3 d) {
-  return vec2(atan(d.x, -d.z) / TWO_PI + HALF, asin(clamp(d.y, -1.0, 1.0)) / PI + HALF);
+  return vec2(fastAtan2(d.x, -d.z) / TWO_PI + HALF, fastAsin(clamp(d.y, -1.0, 1.0)) / PI + HALF);
 }
 
 vec3 surroundings(vec3 direction, float lod) {

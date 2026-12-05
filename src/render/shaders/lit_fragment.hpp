@@ -215,7 +215,7 @@ inline std::string lit_switches(const LitFeatures& features) {
 inline std::string lit_fragment(const LitFeatures& features = {}) {
   const std::string switches = lit_switches(features);
   std::string source = std::string(kLitHead) + kCopyFade + kLitAlpha + kLitMotionFragment + kMotionOf + kLitShadows +
-                       kLitLocalShadows + kLitFoliage + kLitSky;
+                       kLitLocalShadows + kLitFoliage + fast_trig() + kLitSky;
   if (features.atmosphere) source += std::string(kAtmosphereCommon) + kAtmosphereReading + kCloudLayer;
   source += std::string(kLitAir) + kLitClearcoat;
   if (features.water) source += std::string(kWaterWaves) + kWaterFilter + kLitWater;
