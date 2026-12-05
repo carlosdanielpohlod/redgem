@@ -231,3 +231,41 @@ TEST_CASE("a corner joins a welded one when it faces close to its mean, not only
   weld(spread, false);
   CHECK(vertices_of(spread) == 5);
 }
+
+TEST_CASE("the mean cannot drift corner by corner across a harder edge than the angle") {
+  constexpr float kAngle = mesh_welding::kSameNormalDegrees;
+  PrimitiveDesc fan = square_soup();
+  for (std::uint32_t corner = 0; corner < 2; ++corner) {  // two more corners at the first's place
+    fan.positions.insert(fan.positions.end(), {0, 0, 0});
+    fan.normals.insert(fan.normals.end(), kUp.begin(), kUp.end());
+    fan.texcoords.insert(fan.texcoords.end(), {0, 0});
+    fan.indices.insert(fan.indices.end(), {6 + corner, 1, 2});
+  }
+  // Each within the angle of the mean of those before, the last two beyond it of the first.
+  turn_normal(fan, 3, kAngle * 0.9f);
+  turn_normal(fan, 6, kAngle * 1.4f);
+  turn_normal(fan, 7, kAngle * 1.7f);
+  weld(fan, false);
+  CHECK(vertices_of(fan) == 5);  // the square's four corners, and one more where the fan turns
+}
+
+TEST_CASE("water keeps its triangles in the file's order") {
+  SceneDesc scene;
+  scene.materials.resize(1);
+  scene.materials[0].water.enabled = true;
+  MeshDesc mesh;
+  mesh.primitives = {square_soup()};
+  mesh.primitives[0].material = 0;
+  const std::vector<Triangle> order = triangles_of(mesh.primitives[0]);
+  scene.meshes.push_back(mesh);
+  mesh_welding::weld_meshes(scene);
+  CHECK(vertices_of(scene.meshes[0].primitives[0]) == 4);
+  CHECK(triangles_of(scene.meshes[0].primitives[0]) == order);
+}
+
+TEST_CASE("a primitive without triangles keeps its vertices") {
+  PrimitiveDesc square = square_soup();
+  square.indices.clear();
+  weld(square, false);
+  CHECK(vertices_of(square) == 6);
+}

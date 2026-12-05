@@ -11,7 +11,8 @@
 namespace redgem::mesh_welding {
 
 // Corners at the same place, with the same texture coordinates, color, skin and shape keys, whose
-// normals turn less than this from their mean, become one corner with that mean normal. Hard
+// normals turn less than this from their mean and from the first of them, become one corner with
+// that mean normal. Hard
 // edges (between faces that turn more) stay sharp.
 inline constexpr float kSameNormalDegrees = 15.0f;
 
@@ -29,7 +30,7 @@ struct Welded {
 Welded weld(PrimitiveDesc& primitive, bool keep_triangle_order);
 
 // Welds every mesh of a scene that is played (not one the editor writes back to its file, whose
-// vertices must stay the file's), keeping the triangle order of blended materials. What all its
+// vertices must stay the file's), keeping the triangle order of blended and water materials. What all its
 // primitives had and have.
 Welded weld_meshes(SceneDesc& scene);
 

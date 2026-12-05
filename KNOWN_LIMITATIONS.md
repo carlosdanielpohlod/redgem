@@ -187,7 +187,7 @@ the same pull request.
   degrees from their mean share that normal. A model meant to look faceted at finer angles than
   that is drawn smoothed there; nothing turns the welding off yet. It happens on every load (no
   cache of welded meshes). The editor keeps the file's vertices (it writes them back), so its
-  views draw unwelded meshes, more slowly. A material changed to `blend` while the game runs
+  views, and the first scene of a Play run from the editor, draw unwelded meshes, more slowly. A material changed to `blend` while the game runs
   keeps the triangle order welding gave it, not the file's.
 - Of glTF's material extensions the engine reads clearcoat, emissive strength and WebP textures.
   Transmission, sheen, specular, IOR, anisotropy, volume and texture transforms are ignored.

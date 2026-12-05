@@ -31,8 +31,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   motion of its nearest sample. OpenGL ES with `msaa` keeps the second draw.
 - A played scene's meshes are welded as it loads: corners at the same place, with the same
   texture coordinates, color, skin and shape keys, whose normals turn less than 15 degrees from
-  their mean become one, with that mean normal (hard edges stay sharp). The triangles are then ordered so that the
-  graphics card reuses the corners it just shaded (blended surfaces keep their order). A file that
+  their mean and the first of them become one, with that mean normal (hard edges stay sharp). The triangles are then ordered so that the
+  graphics card reuses the corners it just shaded (blended and water surfaces keep their order). A file that
   gives each triangle its own corners, as many grass and plant models do, is shaded about three
   times fewer corners: a dense forest scene draws a frame about a fifth faster, with the same
   picture.

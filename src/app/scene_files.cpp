@@ -28,7 +28,7 @@ std::variant<SceneDesc, std::string> read_scene_file(const std::filesystem::path
   try {
     SceneDesc scene = prefabs::resolve(std::move(loaded.scene), game_dir, read_prefab_limits(game_dir));
     attach_terrain_layers(scene, game_dir, reading);
-    if (reading == TerrainReading::WeightsAndPictures) mesh_welding::weld_meshes(scene);  // (it is drawn)
+    mesh_welding::weld_meshes(scene);  // (drawn or not: its colliders are the same everywhere)
     return scene;
   } catch (const std::exception& error) {
     return std::string(error.what());

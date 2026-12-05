@@ -41,7 +41,7 @@ LoadResult read_and_decode(const SceneLoader::Reader& reader, const std::filesys
   attach_terrain_layers(loaded.scene, game,
                         decode_pictures ? TerrainReading::WeightsAndPictures : TerrainReading::Weights);
   if (decode_pictures) decode_scene_pictures(loaded.scene);
-  if (decode_pictures) mesh_welding::weld_meshes(loaded.scene);  // (it is drawn)
+  mesh_welding::weld_meshes(loaded.scene);  // (drawn or not: its colliders are the same everywhere)
   return loaded;
 }
 

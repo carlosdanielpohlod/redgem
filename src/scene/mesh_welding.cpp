@@ -38,7 +38,7 @@ bool targets_fit(const PrimitiveDesc& primitive) {
 // Whether every attribute has a value for each vertex: only then can its vertices be welded.
 bool weldable(const PrimitiveDesc& primitive) {
   const std::size_t vertices = vertex_count_of(primitive);
-  return primitive_shape_problem(primitive).empty() && targets_fit(primitive) &&
+  return !primitive.indices.empty() && primitive_shape_problem(primitive).empty() && targets_fit(primitive) &&
          whole_or_absent(primitive.texcoords, config::kFloatsPerTexcoord, vertices) &&
          whole_or_absent(primitive.colors, config::kChannelsPerColor, vertices) &&
          whole_or_absent(primitive.joints, config::kJointsPerVertex, vertices) &&
@@ -83,6 +83,7 @@ constexpr std::size_t kMostOfAKind = 16;
 struct Welding {
   Remap to;
   std::vector<float> normal_sums;
+  std::vector<float> first_normals;  // of the first vertex of each welded one
   std::vector<std::vector<std::uint32_t>> of_kind;
 
   std::size_t count() const { return normal_sums.size() / kFloatsPerNormal; }
@@ -92,9 +93,17 @@ const float* normal_of(const PrimitiveDesc& primitive, std::size_t vertex) {
   return &primitive.normals[vertex * kFloatsPerNormal];
 }
 
+// Whether a normal faces close to both the mean and the first normal of a welded vertex (so that
+// the mean cannot drift, vertex by vertex, across a harder edge).
+bool close_to(const Welding& welding, std::uint32_t welded, const float* normal) {
+  const std::size_t at = welded * kFloatsPerNormal;
+  return same_normal(&welding.normal_sums[at], normal) && same_normal(&welding.first_normals[at], normal);
+}
+
 unsigned int new_welded(Welding& welding, const float* normal, unsigned int kind) {
   const auto welded = static_cast<std::uint32_t>(welding.count());
   welding.normal_sums.insert(welding.normal_sums.end(), normal, normal + kFloatsPerNormal);
+  welding.first_normals.insert(welding.first_normals.end(), normal, normal + kFloatsPerNormal);
   welding.of_kind[kind].push_back(welded);
   return welded;
 }
@@ -105,7 +114,7 @@ unsigned int join(Welding& welding, const float* normal, unsigned int kind) {
   const std::vector<std::uint32_t>& alike = welding.of_kind[kind];
   for (std::size_t at = 0; at < std::min(alike.size(), kMostOfAKind); ++at) {
     float* sum = &welding.normal_sums[alike[at] * kFloatsPerNormal];
-    if (!same_normal(sum, normal)) continue;
+    if (!close_to(welding, alike[at], normal)) continue;
     for (std::size_t axis = 0; axis < kFloatsPerNormal; ++axis) sum[axis] += normal[axis];
     return alike[at];
   }
@@ -114,7 +123,7 @@ unsigned int join(Welding& welding, const float* normal, unsigned int kind) {
 
 Welding welding_of(const PrimitiveDesc& primitive) {
   const Remap kinds = kinds_of(primitive);
-  Welding welding{Remap(kinds.size()), {}, std::vector<std::vector<std::uint32_t>>(kinds.size())};
+  Welding welding{Remap(kinds.size()), {}, {}, std::vector<std::vector<std::uint32_t>>(kinds.size())};
   for (std::uint32_t vertex = 0; vertex < kinds.size(); ++vertex) {
     welding.to[vertex] = join(welding, normal_of(primitive, vertex), kinds[vertex]);
   }
@@ -168,10 +177,14 @@ bool weld_alike(PrimitiveDesc& primitive) {
   return true;
 }
 
-bool blended(const SceneDesc& scene, const PrimitiveDesc& primitive) {
+// Whether a primitive is drawn over what is behind it (blended, or water), its triangles in the
+// file's order.
+bool see_through(const SceneDesc& scene, const PrimitiveDesc& primitive) {
   const bool has_material =
       primitive.material >= 0 && static_cast<std::size_t>(primitive.material) < scene.materials.size();
-  return has_material && scene.materials[primitive.material].alpha_mode == AlphaMode::Blend;
+  if (!has_material) return false;
+  const MaterialDesc& material = scene.materials[primitive.material];
+  return material.alpha_mode == AlphaMode::Blend || material.water.enabled;
 }
 
 // Vertices in the order the triangles first use them (those none uses left out).
@@ -205,7 +218,7 @@ Welded weld_meshes(SceneDesc& scene) {
   Welded total;
   for (MeshDesc& mesh : scene.meshes) {
     for (PrimitiveDesc& primitive : mesh.primitives) {
-      const Welded welded = weld(primitive, blended(scene, primitive));
+      const Welded welded = weld(primitive, see_through(scene, primitive));
       total.before += welded.before;
       total.after += welded.after;
     }
