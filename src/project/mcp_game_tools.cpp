@@ -127,7 +127,7 @@ int play_frames(Engine& engine, int frames) {
 // to another one (whose objects are then named by name alone, as spawned ones are).
 SceneDesc runtime_scene(const Engine& engine, const PlayRequest& request) {
   if (engine.scene_name() != request.scene) return {};
-  auto scene = read_scene(request.game_dir, request.scene);
+  auto scene = read_scene(request.game_dir, request.scene, TerrainReading::Weights);  // (ids alone)
   return scene ? std::move(*scene) : SceneDesc{};
 }
 

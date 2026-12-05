@@ -12,6 +12,10 @@
 namespace redgem::render_math {
 namespace {
 
+// Whether a set's copies switch between levels (its own or made ones): they are then judged by
+// their origins, as the shader's cross-fade is.
+bool switches_levels(const ScatterSet& set) { return !set.lods.empty() || !set.details.empty(); }
+
 using Cell = std::pair<int, int>;  // which cell, along x and along z
 
 constexpr float kBehindEverything = std::numeric_limits<float>::max();  // a copy of no known cell
@@ -65,23 +69,25 @@ bool drawn_whole(const View& view, const ScatterChunk& chunk, Reach reach) {
 }
 
 // Whether the copy at `center` (its place: for a set with levels of detail, its pivot) is in the
-// set's range and, as large as the cell's largest copy, big enough to see.
-bool copy_drawn(const View& view, const ScatterLayout& layout, const ScatterChunk& chunk, Vec3 center) {
-  if (outside_distance_range(center, view.viewer, layout.visible_from, layout.visible_to)) return false;
+// set's range (`span`, as the view judges it) and, as large as the cell's largest copy, big enough to see.
+bool copy_drawn(const View& view, const LevelSpan& span, const ScatterChunk& chunk, Vec3 center) {
+  if (outside_distance_range(center, view.viewer, span.from, span.to)) return false;
   return !too_small_to_see(center, chunk.largest_copy, view.viewer, copy_angle(view));
 }
 
 // The copies of one cell the view draws (see gather_set): all of them at once when all are in
 // range and big enough, else one by one.
-void gather_cell(InstanceBatches& batches, const View& view, const ScatterLayout& layout, const ScatterChunk& chunk) {
-  const Reach reach = reach_of(view, chunk, layout.visible_from, layout.visible_to);
+void gather_cell(InstanceBatches& batches, const View& view, const ScatterLayout& layout, const ScatterChunk& chunk,
+                 const LevelSpan& span) {
+  const Reach reach = reach_of(view, chunk, span.from, span.to);
   if (reach == Reach::None) return;
   if (drawn_whole(view, chunk, reach)) {
-    batches.add_run(layout.mesh, chunk.first, chunk.count);
+    batches.add_run(layout.mesh, chunk.first, chunk.count, layout.range);
     return;
   }
   for (std::size_t record = chunk.first; record < chunk.first + chunk.count; ++record) {
-    if (copy_drawn(view, layout, chunk, layout.centers[record - layout.first])) batches.add(layout.mesh, record);
+    const Vec3 center = layout.centers[record - layout.first];
+    if (copy_drawn(view, span, chunk, center)) batches.add_scattered(layout.mesh, record, layout.range);
   }
 }
 
@@ -188,14 +194,14 @@ ScatterLayout lay_out_copies(const ScatterSet& set, const Bounds& bounds, std::s
 
 ScatterLayout lay_out_level(const ScatterSet& set, const ScatterLevel& level, const Bounds& bounds, std::size_t first,
                             std::vector<std::size_t>& order) {
+  const bool by_origin = switches_levels(set);
   Bounds coverage = bounds;
-  if (!set.lods.empty()) coverage.include(Vec3::zero());  // range tests must also enclose the shader's origin
+  if (by_origin) coverage.include(Vec3::zero());  // range tests must also enclose the shader's origin
   ScatterLayout layout{
       level.mesh, level.from, level.to, set.cast_shadow, first, chunk_copies(set.places, coverage, order), {}};
   for (ScatterChunk& chunk : layout.chunks) chunk.first += first;
   for (const std::size_t copy : order) {
-    layout.centers.push_back(set.lods.empty() ? world_sphere(bounds, set.places[copy]).center
-                                              : set.places[copy].position);
+    layout.centers.push_back(by_origin ? set.places[copy].position : world_sphere(bounds, set.places[copy]).center);
   }
   return layout;
 }
@@ -209,10 +215,15 @@ bool cell_drawn(const View& view, std::size_t key, const ScatterChunk& chunk) {
 
 }  // namespace
 
+LevelSpan span_of(const ScatterLayout& layout) {
+  return {layout.visible_from, layout.visible_to, layout.switch_in, layout.switch_out};
+}
+
 void gather_set(InstanceBatches& batches, const View& view, const ScatterLayout& layout) {
+  const LevelSpan span = scaled(span_of(layout), view.level_scale);
   for (std::size_t cell = 0; cell < layout.chunks.size(); ++cell) {
     const ScatterChunk& chunk = layout.chunks[cell];
-    if (cell_drawn(view, layout.first + cell, chunk)) gather_cell(batches, view, layout, chunk);
+    if (cell_drawn(view, layout.first + cell, chunk)) gather_cell(batches, view, layout, chunk, span);
   }
 }
 

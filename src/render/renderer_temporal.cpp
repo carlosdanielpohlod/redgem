@@ -96,7 +96,7 @@ void Renderer::Impl::draw_motion(std::size_t first, Vec3 viewer) {
   ObjectPass objects{begin_mesh_pass(motion_shader, motion_instance_slot), motion_uniforms.skinned,
                      motion_morph_locations(), render_math::AlphaPass::Motion, render_math::View{}};
   send_motion_frame(viewer);
-  for (const render_math::InstanceBatch& batch : batches.batches()) draw_batch(batch, first, objects);
+  draw_batches(first, objects);
   face_forward(objects);
   end_mesh_pass();
   rlEnableColorBlend();
@@ -105,6 +105,7 @@ void Renderer::Impl::draw_motion(std::size_t first, Vec3 viewer) {
 
 void Renderer::Impl::send_motion_frame(Vec3 viewer) {
   send(motion_shader, motion_uniforms.view_position, render_math::to_raylib(viewer));
+  send_level_scale(motion_shader, motion_uniforms.levels, render_math::kNoLevelBias);
   send(motion_shader, motion_uniforms.time, temporal.time);
   send(motion_shader, motion_uniforms.noise_shift, render_math::noise_shift(temporal.frame));
   bind_for_the_frame(motion_shader, motion_uniforms.frame_texels, kFrameTexelSlot, texel_texture);

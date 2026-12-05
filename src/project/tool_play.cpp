@@ -37,10 +37,14 @@ std::optional<std::string> choose_camera(SceneDesc& scene, const PlayRequest& re
   return keep_camera(scene, *request.camera);
 }
 
-std::variant<SceneDesc, std::string> scene_of(const PlayRequest& request) {
+// The scene a request plays: its pictures (terrain layers, levels of detail) only when it is drawn,
+// by a presenter (a shot); a run without one reads what plays alone.
+std::variant<SceneDesc, std::string> scene_of(const PlayRequest& request, const Presenter* presenter) {
   std::string error;
   if (!named_scene_file(request.game_dir, request.scene, error)) return error;
-  std::optional<SceneDesc> scene = read_scene(request.game_dir, request.scene);
+  const bool drawn = presenter != nullptr;
+  const auto reading = drawn ? TerrainReading::WeightsAndPictures : TerrainReading::Weights;
+  std::optional<SceneDesc> scene = read_scene(request.game_dir, request.scene, reading);
   if (!scene) return tr("project.run.scene_unreadable", {{"scene", request.scene}});
   if (const auto problem = choose_camera(*scene, request)) return *problem;
   return std::move(*scene);
@@ -88,7 +92,7 @@ ScratchFolder::~ScratchFolder() {
 
 std::variant<std::unique_ptr<Engine>, std::string> engine_for(const PlayRequest& request, Presenter* presenter,
                                                               const ScratchFolder& scratch) {
-  auto scene = scene_of(request);
+  auto scene = scene_of(request, presenter);
   if (auto* problem = std::get_if<std::string>(&scene)) return *problem;
   EngineOptions options;
   options.game_dir = request.game_dir;

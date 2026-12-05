@@ -1,5 +1,6 @@
 #include "render/quality.hpp"
 
+#include <algorithm>
 #include <tuple>
 #include <utility>
 
@@ -32,6 +33,25 @@ constexpr int kMediumLocalShadows = 1;
 constexpr float kLowReach = 0.35f;
 constexpr float kLowDensity = 0.25f;
 constexpr float kLowSky = 0.125f;  // 1024
+// How far made levels of detail hold: high a little nearer than ultra, medium and low at a quarter
+// of its distances (a pixel off where they take over; see detail_levels.hpp).
+constexpr float kHighLevelDetail = 0.7f;
+constexpr float kLeastLevelDetail = 0.25f;
+constexpr float kMostLevelDetail = 1.0f;
+
+// The passes' level biases at the least level detail and at the most, in between along the share.
+// The water shows the reflection sharp: from high's level detail up, it takes the picture's levels.
+constexpr float kLeastDetailShadowBias = 2.0f;
+constexpr float kMostDetailShadowBias = 1.0f;
+constexpr float kLeastDetailReflectionBias = 2.0f;
+constexpr float kSharpReflectionBias = 1.0f;
+
+// The value at `at` (kLeastLevelDetail to `full`, held there above) on the line from `least` to
+// `most`.
+float along_detail(float at, float full, float least, float most) {
+  const float share = (std::min(at, full) - kLeastLevelDetail) / (full - kLeastLevelDetail);
+  return least + (most - least) * share;
+}
 
 QualityCaps high_caps() {
   QualityCaps caps;
@@ -41,6 +61,7 @@ QualityCaps high_caps() {
   caps.local_shadows = kHighLocalShadows;
   caps.scatter_density = kHighDensity;
   caps.scatter_distance = kHighReach;
+  caps.level_detail = kHighLevelDetail;
   return caps;
 }
 
@@ -54,6 +75,7 @@ QualityCaps medium_caps() {
   caps.scatter_distance = kMediumReach;
   caps.sky_detail = kMediumSky;
   caps.ambient_occlusion = kMediumOcclusion;
+  caps.level_detail = kLeastLevelDetail;
   return caps;
 }
 
@@ -69,6 +91,7 @@ QualityCaps low_caps() {
   caps.sky_detail = kLowSky;
   caps.ambient_occlusion = 0.0f;
   caps.bloom = 0.0f;
+  caps.level_detail = kLeastLevelDetail;
   return caps;
 }
 
@@ -78,9 +101,15 @@ bool operator==(const QualityCaps& a, const QualityCaps& b) {
   const auto fields = [](const QualityCaps& caps) {
     return std::make_tuple(caps.msaa, caps.temporal_antialias, caps.shadow_cascades, caps.shadow_distance,
                            caps.local_shadows, caps.scatter_density, caps.scatter_distance, caps.sky_detail,
-                           caps.ambient_occlusion, caps.bloom);
+                           caps.ambient_occlusion, caps.bloom, caps.level_detail);
   };
   return fields(a) == fields(b);
+}
+
+LevelDetail level_detail_of(const QualityCaps& caps) {
+  const float at = std::clamp(caps.level_detail, kLeastLevelDetail, kMostLevelDetail);
+  return {at, along_detail(at, kMostLevelDetail, kLeastDetailShadowBias, kMostDetailShadowBias),
+          along_detail(at, kHighLevelDetail, kLeastDetailReflectionBias, kSharpReflectionBias)};
 }
 
 const char* quality_name(QualityPreset quality) {

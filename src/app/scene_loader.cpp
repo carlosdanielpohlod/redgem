@@ -13,7 +13,6 @@
 #include "core/safe_path.hpp"
 #include "core/short_text.hpp"
 #include "render/texture_loading.hpp"
-#include "scene/mesh_welding.hpp"
 
 namespace redgem {
 namespace {
@@ -41,7 +40,7 @@ LoadResult read_and_decode(const SceneLoader::Reader& reader, const std::filesys
   attach_terrain_layers(loaded.scene, game,
                         decode_pictures ? TerrainReading::WeightsAndPictures : TerrainReading::Weights);
   if (decode_pictures) decode_scene_pictures(loaded.scene);
-  mesh_welding::weld_meshes(loaded.scene);  // (drawn or not: its colliders are the same everywhere)
+  prepare_played_meshes(loaded.scene, decode_pictures);
   return loaded;
 }
 

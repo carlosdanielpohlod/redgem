@@ -47,6 +47,12 @@ uniform mat4 matView;
 uniform mat4 matProjection;
 uniform float windAmount;
 uniform float time;
+// Levels of detail (render/level_span.hpp): a distance where a copy hands over to another level
+// comes negative, and the pass judges a copy levelScale times as far as it is there (0: as far).
+// A level drawn from another level's records (levelRange.w on) is drawn over levelRange's
+// distances (from, to, faded over) instead of its record's.
+uniform float levelScale;
+uniform vec4 levelRange;
 )GLSL";
 
 // Where a copy's vertex is, read from a texture of records and bones (this frame's, or in
@@ -163,12 +169,23 @@ vec4 placedBefore(mat4 toWorld, vec3 position, float ground, int record, float c
   return placed(previousTexels, record, clock, true);
 }
 
+// How far a copy `distance` meters away is judged at an end its record says as `said`: a switch
+// between levels (negative) as the pass's level scale has it.
+float judgedAt(float said, float distance) { return said < 0.0 ? distance * (levelScale > 0.0 ? levelScale : 1.0) : distance; }
+
 // How much of a copy `distance` meters away is kept as it fades out at the far end of its
 // distances, and in at the near one (only when it has a near one).
 vec2 keptOf(vec4 copy, float distance) {
   if (copy.z <= 0.0) return vec2(1.0);
-  float fadingIn = copy.x > 0.0 ? clamp((distance - copy.x) / copy.z, 0.0, 1.0) : 1.0;
-  return vec2(clamp((copy.y - distance) / copy.z, 0.0, 1.0), fadingIn);
+  float from = abs(copy.x);
+  float fadingIn = from > 0.0 ? clamp((judgedAt(copy.x, distance) - from) / copy.z, 0.0, 1.0) : 1.0;
+  return vec2(clamp((abs(copy.y) - judgedAt(copy.y, distance)) / copy.z, 0.0, 1.0), fadingIn);
+}
+
+// How the copy whose record starts at `record` fades: its record's distances, or the level's it is drawn as.
+vec4 copyOf(int record) {
+  vec4 own = texelOf(frameTexels, record + COPY_TEXEL);
+  return levelRange.w > SWITCH_ON ? vec4(levelRange.xyz, own.w) : own;
 }
 )GLSL";
 
@@ -209,7 +226,7 @@ void main() {
   mat4 toWorld = matrixOf(frameTexels, record);
   mat3 normalToWorld = mat3(texelOf(frameTexels, record + NORMAL_TEXEL).xyz, texelOf(frameTexels, record + NORMAL_TEXEL + 1).xyz,
                             texelOf(frameTexels, record + NORMAL_TEXEL + 2).xyz);
-  vec4 copy = texelOf(frameTexels, record + COPY_TEXEL);
+  vec4 copy = copyOf(record);
   fragCopy = vec4(keptOf(copy, length(toWorld[3].xyz - viewPos)), copy.w, 0.0);
   fragUp = copy.w > 0.0 ? normalize(mat3(toWorld) * UP) : UP;  // (only grass asks for it)
   float ground = toWorld[3].y;

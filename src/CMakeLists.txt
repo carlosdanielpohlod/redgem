@@ -360,6 +360,9 @@ redgem_add_library(redgem_runtime
   scene/gltf/gltf_reader_materials.cpp
   scene/gltf/gltf_reader_meshes.cpp
   scene/mesh_welding.cpp
+  scene/detail_levels.cpp
+  scene/detail_level_cache.cpp
+  scene/auto_lods.cpp
   scene/gltf/gltf_reader_nodes.cpp
   scene/gltf/gltf_reader_skins.cpp
   scene/gltf/gltf_reader_animations.cpp
@@ -621,6 +624,8 @@ redgem_add_library(redgem_runtime
   render/particle_layout.cpp
   render/visibility.cpp
   render/screen_levels.cpp
+  render/level_span.cpp
+  render/scatter_details.cpp
   render/texel_rows.cpp
   render/instance_records.cpp
   render/instance_batches.cpp

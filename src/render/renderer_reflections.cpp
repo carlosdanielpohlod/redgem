@@ -57,7 +57,8 @@ void Renderer::Impl::draw_surroundings(const render_math::CubeFace& face, Vector
   ClearBackground(kBlack);
   BeginMode3D(view);
   draw_sky(view);
-  const std::size_t first = draw_objects(false, to_vec3(eye), kMinReflectedAngle, kMinReflectedCopyAngle);
+  const std::size_t first = draw_objects(false, to_vec3(eye), kMinReflectedAngle,
+                                         level_detail_of(quality).reflection_bias, kMinReflectedCopyAngle);
   draw_see_through(first, to_vec3(eye));
   EndMode3D();
   EndTextureMode();

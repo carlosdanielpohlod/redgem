@@ -22,6 +22,11 @@ constexpr const char* kLinuxLocalFolder = ".local";
 constexpr const char* kLinuxSharedDataFolder = "share";
 constexpr const char* kWindowsAppDataFolder = "AppData";
 constexpr const char* kWindowsRoamingFolder = "Roaming";
+// Where the desktops keep what programs can make again (caches).
+constexpr const char* kLinuxCacheFolder = ".cache";
+constexpr const char* kMacCachesFolder = "Caches";
+constexpr const char* kCacheFolder = "redgem";
+constexpr const char* kNamedCacheFolder = "RedGem";  // on Windows and the Mac
 // What opens a file with the desktop's application, on the desktops that are not Windows.
 constexpr const char* kLinuxOpener = "xdg-open ";
 constexpr const char* kMacOpener = "open ";
@@ -30,12 +35,15 @@ constexpr const char* kQuietInBackground = " >/dev/null 2>&1 &";  // detached, a
 #if defined(_WIN32)
 constexpr Desktop kDesktop = Desktop::Windows;
 constexpr const char* kProgramsDataVariable = "APPDATA";
+constexpr const char* kCacheVariable = "LOCALAPPDATA";
 #elif defined(__APPLE__)
 constexpr Desktop kDesktop = Desktop::Mac;
 constexpr const char* kProgramsDataVariable = nullptr;  // (the Mac's folder is always the same)
+constexpr const char* kCacheVariable = nullptr;
 #else
 constexpr Desktop kDesktop = Desktop::Linux;
 constexpr const char* kProgramsDataVariable = "XDG_DATA_HOME";
+constexpr const char* kCacheVariable = "XDG_CACHE_HOME";
 #endif
 
 // The folder set_user_data_dir gave; empty until it gives one.
@@ -95,6 +103,23 @@ std::filesystem::path programs_data_dir() {
   const std::filesystem::path named =
       kProgramsDataVariable == nullptr ? std::filesystem::path() : environment_path(kProgramsDataVariable);
   return programs_data_dir_on(kDesktop, home_dir(), named);
+}
+
+std::filesystem::path user_cache_dir_on(Desktop desktop, const std::filesystem::path& home,
+                                        const std::filesystem::path& named) {
+  if (desktop == Desktop::Windows) return named.is_absolute() ? named / kNamedCacheFolder : std::filesystem::path();
+  if (desktop == Desktop::Mac) {
+    return home.is_absolute() ? home / kMacLibraryFolder / kMacCachesFolder / kNamedCacheFolder
+                              : std::filesystem::path();
+  }
+  if (named.is_absolute()) return named / kCacheFolder;
+  return home.is_absolute() ? home / kLinuxCacheFolder / kCacheFolder : std::filesystem::path();
+}
+
+std::filesystem::path user_cache_dir() {
+  const std::filesystem::path named =
+      kCacheVariable == nullptr ? std::filesystem::path() : environment_path(kCacheVariable);
+  return user_cache_dir_on(kDesktop, home_dir(), named);
 }
 
 std::string posix_shell_word(const std::filesystem::path& text) { return quoted(text, '\'', "'\\''"); }

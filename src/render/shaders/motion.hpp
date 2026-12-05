@@ -34,7 +34,7 @@ out vec4 beforeClip;
 void main() {
   int record = int(instanceSlot) * TEXELS_PER_INSTANCE;
   mat4 toWorld = matrixOf(frameTexels, record);
-  fragCopy = vec4(keptOf(texelOf(frameTexels, record + COPY_TEXEL), length(toWorld[3].xyz - viewPos)), 0.0, 0.0);
+  fragCopy = vec4(keptOf(copyOf(record), length(toWorld[3].xyz - viewPos)), 0.0, 0.0);
   fragTexCoord = vertexTexCoord;
   fragColor = vertexColor;
   vec4 look = texelOf(frameTexels, record + LOOK_TEXEL);

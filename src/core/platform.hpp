@@ -33,6 +33,15 @@ std::filesystem::path programs_data_dir();
 std::filesystem::path programs_data_dir_on(Desktop desktop, const std::filesystem::path& home,
                                            const std::filesystem::path& named);
 
+// Where RedGem keeps what it can make again (caches) for this user: "redgem" in what
+// XDG_CACHE_HOME names, else in .cache at home, on Linux; "RedGem" in what LOCALAPPDATA names on
+// Windows; Library/Caches/RedGem at home on the Mac. Empty when the desktop names no such folder.
+std::filesystem::path user_cache_dir();
+// That folder on `desktop` for a user whose home folder is `home`, when the desktop's variable
+// (XDG_CACHE_HOME, LOCALAPPDATA) names `named`. Paths that are not absolute name nothing.
+std::filesystem::path user_cache_dir_on(Desktop desktop, const std::filesystem::path& home,
+                                        const std::filesystem::path& named);
+
 // Where this user's RedGem data lives on this machine (settings, saves, the list of recent games):
 // the folder given with set_user_data_dir, else where this desktop keeps it (user_data_dir_on).
 std::filesystem::path user_data_dir();

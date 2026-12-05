@@ -187,15 +187,14 @@ bool see_through(const SceneDesc& scene, const PrimitiveDesc& primitive) {
   return material.alpha_mode == AlphaMode::Blend || material.water.enabled;
 }
 
-// Vertices in the order the triangles first use them (those none uses left out).
-void order_vertices(PrimitiveDesc& primitive) {
+}  // namespace
+
+void keep_used_vertices(PrimitiveDesc& primitive) {
   Remap remap(vertex_count_of(primitive));
   const std::size_t count =
       meshopt_optimizeVertexFetchRemap(remap.data(), primitive.indices.data(), primitive.indices.size(), remap.size());
   remap_vertices(primitive, remap, count);
 }
-
-}  // namespace
 
 bool same_normal(const float* a, const float* b) {
   static const float kLeastCosine = std::cos(degrees_to_radians(kSameNormalDegrees));
@@ -210,7 +209,7 @@ Welded weld(PrimitiveDesc& primitive, bool keep_triangle_order) {
   if (!keep_triangle_order) {
     meshopt_optimizeVertexCache(indices.data(), indices.data(), indices.size(), vertex_count_of(primitive));
   }
-  order_vertices(primitive);
+  keep_used_vertices(primitive);
   return {before, vertex_count_of(primitive)};
 }
 

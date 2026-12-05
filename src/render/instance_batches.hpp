@@ -15,12 +15,18 @@
 
 namespace redgem::render_math {
 
+// A batch whose copies are drawn over the distances their records say (see `range` below).
+inline constexpr int kOwnRange = -1;
+
 // Copies of one mesh: `count` record numbers from `first` on in InstanceBatches::slots.
 struct InstanceBatch {
   int mesh = 0;
   std::size_t first = 0;
   std::size_t count = 0;
   bool mirrored = false;  // copies whose placement mirrors them: drawn with clockwise front faces
+  // A level of detail drawn from another level's records (see render/scatter_details.hpp): the
+  // number of the distances it is drawn over, which the pass hands its shader for the batch.
+  int range = kOwnRange;
 };
 
 class InstanceBatches {
@@ -30,8 +36,11 @@ class InstanceBatches {
   void start();
   // A copy of mesh `mesh`, whose record is number `record`; `mirrored` when its placement mirrors it.
   void add(int mesh, std::size_t record, bool mirrored = false);
-  // `count` copies of `mesh` whose records follow each other from number `first` on.
-  void add_run(int mesh, std::size_t first, std::size_t count);
+  // `count` copies of `mesh` whose records follow each other from number `first` on, drawn over
+  // the distances `range` numbers (kOwnRange: their records').
+  void add_run(int mesh, std::size_t first, std::size_t count, int range = kOwnRange);
+  // A scattered copy of `mesh` whose record is number `record`, drawn over the distances `range` numbers.
+  void add_scattered(int mesh, std::size_t record, int range);
 
   // Record numbers as the vertex shader takes them (floats hold every one there can be exactly).
   const std::vector<float>& slots() const { return slots_; }
@@ -40,7 +49,7 @@ class InstanceBatches {
  private:
   // The batch the next copy of `mesh` goes in: the last one when it is of that mesh and mirrored
   // alike, a new one otherwise.
-  InstanceBatch& batch_for(int mesh, bool mirrored);
+  InstanceBatch& batch_for(int mesh, bool mirrored, int range);
 
   std::vector<float> slots_;
   std::vector<InstanceBatch> batches_;
