@@ -218,6 +218,7 @@ $ redgem shot games/my_game shot.png --at 2
 saved shot.png (512x288, scene main at 2 s)
 graphics memory: 2310 of 6141 MB used
 graphics card: 9.4 ms a frame (prepare 0.2, shadows 2.1, reflection 0.6, surfaces 4.8, motion 0.1, temporal 0.3, occlusion 0.3, post 0.4); the program spent 1.2 ms sending it, in 214 mesh draws of 0.30 million triangles (shadows 0.15, reflection 0.03, surfaces 0.12) (the mean of up to 60 frames before the picture)
+frame rate: 106.4 frames a second at quality ultra (the slower of the graphics card and the program sets the pace)
 ```
 
 It plays the game to that moment (1 second unless `--at` says otherwise; `--frames N` counts fixed
@@ -245,6 +246,12 @@ on OpenGL ES with `msaa`, a second draw of the opaque objects), see-through surf
 the samples), temporal smoothing, ambient occlusion and the rest of post-processing. Where the card
 cannot time (OpenGL ES, or a driver without timer queries), or the shot ends before it answers,
 it says so instead.
+
+The last line is how many such frames fit in a second: 1000 over the slower of the card's time and
+the program's. It counts drawing only, not the game's scripts and physics, and leaves out waiting
+for the screen. A shot draws at the game's own quality (`display.quality` in `game.json`, ultra
+unless set). `--quality low` (or `medium`, `high`, `ultra`, or `custom` for the game's own custom
+settings) draws it at another one instead, to see what each preset costs on this card.
 
 ## `redgem check`: look a game over
 

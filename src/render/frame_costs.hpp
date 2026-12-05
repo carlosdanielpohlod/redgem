@@ -75,5 +75,8 @@ void add_cpu_frame(FrameCostTotals& totals, const SentFrame& frame);
 // The mean frame between two readings of the totals, `from` the earlier.
 FrameCost mean_frame(const FrameCostTotals& from, const FrameCostTotals& to);
 double sum_of(const PassMilliseconds& passes);
+// How many such frames a second fit: the slower of the card's time and the program's sending it
+// sets the pace (0 for a frame that was not measured or took no time).
+double frames_per_second(const FrameCost& frame);
 
 }  // namespace redgem

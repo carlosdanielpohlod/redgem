@@ -534,6 +534,11 @@ add_test(NAME system.tools.shot_through_a_camera
                  --at 0 --size 64x36 --camera Nowhere)
 set_tests_properties(system.tools.shot_through_a_camera PROPERTIES LABELS system RUN_SERIAL TRUE
   PASS_REGULAR_EXPRESSION "no camera called Nowhere; the cameras are: Camera")
+add_test(NAME system.tools.shot_at_a_quality
+         COMMAND redgem shot ${CMAKE_SOURCE_DIR}/games/platformer ${CMAKE_CURRENT_BINARY_DIR}/tools_shot_low.png
+                 --at 0 --size 64x36 --quality low)
+set_tests_properties(system.tools.shot_at_a_quality PROPERTIES LABELS system RUN_SERIAL TRUE
+  PASS_REGULAR_EXPRESSION "saved [^\n]*tools_shot_low.png \\(64x36, scene main at 0 s\\)")
 # (The fixture's tests: a system test that passes and unit tests that fail.)
 add_test(NAME system.tools.check_runs_the_tests
          COMMAND redgem check ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/games/checked --run-tests)

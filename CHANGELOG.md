@@ -17,6 +17,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `redgem shot --quality low` (or `medium`, `high`, `ultra`, `custom`) draws the picture at that
+  quality instead of the game's own, and a shot says how many frames a second its frames fit.
 - `redgem shot` tells how many triangles a frame drew, in all and pass by pass, after its mesh
   draws.
 - `Scatter.place(..., layer: "grass", cover_from: 40.0)` ends the copies 40 meters away and

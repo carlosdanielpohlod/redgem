@@ -150,6 +150,7 @@ TEST_CASE("what a run cannot take is refused with its usage") {
   CHECK(tool({"shot", kPlatformer.string(), "out.png", "--at", "1e300"}).exit_code == kExitUsage);
   CHECK(tool({"shot", kPlatformer.string(), "out.png", "--frames", "999999999"}).exit_code == kExitUsage);
   CHECK(tool({"shot", kPlatformer.string(), "out.png", "--at", "-1"}).exit_code == kExitUsage);
+  CHECK(tool({"shot", kPlatformer.string(), "out.png", "--quality", "best"}).exit_code == kExitUsage);
   CHECK(tool({"run", kPlatformer.string(), "--seconds", "1e300"}).exit_code == kExitUsage);
 }
 
