@@ -251,6 +251,55 @@ TEST_CASE("a cell across its set's distances keeps only the copies in range and 
   CHECK(batches.slots() == std::vector<float>{0.0f});
 }
 
+TEST_CASE("a view that draws copies only from a larger angle leaves out the small ones, and keeps the large") {
+  constexpr float kReflectedAngle = 0.1f;  // radians: as a reflection draws copies
+  constexpr float kTinyCopy = 0.03f;       // meters: 0.012 rad at 2.5 m, seen by the camera only
+  constexpr float kLargeCopy = 0.5f;       // 0.2 rad at 2.5 m: seen by both
+  constexpr Vec3 kCopy{0.0f, 0.0f, 0.5f};  // 2.5 m from the near viewer
+  View reflected = identity_view(kNearViewer);
+  reflected.copy_min_angle = kReflectedAngle;
+  CHECK(copy_angle(identity_view(kNearViewer)) == doctest::Approx(kMinAngle));
+  CHECK(copy_angle(reflected) == doctest::Approx(kReflectedAngle));
+  const ScatterChunk tiny{0, 1, {kCopy, kTinyCopy}, kTinyCopy};
+  CHECK(chunk_worth_drawing(identity_view(kNearViewer), tiny));
+  CHECK_FALSE(chunk_worth_drawing(reflected, tiny));
+  ScatterChunk large = tiny;
+  large.largest_copy = kLargeCopy;
+  CHECK(chunk_worth_drawing(reflected, large));
+  const ScatterLayout set{kNearMesh, 0.0f, kForever, true, 0, {large}, {kCopy}};
+  InstanceBatches batches;
+  batches.start();
+  gather_set(batches, reflected, set);
+  CHECK(batches.slots() == std::vector<float>{0.0f});
+}
+
+TEST_CASE("a cell that a larger angle for copies cuts across keeps only its near copies") {
+  constexpr float kReflectedAngle = 0.1f;
+  constexpr float kClump = 0.3f;                 // meters: seen up to 3 m at 0.1 rad
+  constexpr Vec3 kCellMiddle{0.0f, 0.0f, 1.0f};  // 2 m from the near viewer
+  constexpr float kCellRadius = 1.5f;            // reaches 0.5 m to 3.5 m from it
+  constexpr Vec3 kNearClump{0.0f, 0.0f, 2.0f};   // 1 m away
+  constexpr Vec3 kFarClump{0.0f, 0.0f, -0.4f};   // 3.4 m away: seen by the camera only
+  View reflected = identity_view(kNearViewer);
+  reflected.copy_min_angle = kReflectedAngle;
+  const ScatterChunk cell{0, 2, {kCellMiddle, kCellRadius}, kClump};
+  const ScatterLayout set{kNearMesh, 0.0f, kForever, true, 0, {cell}, {kNearClump, kFarClump}};
+  InstanceBatches batches;
+  batches.start();
+  gather_set(batches, reflected, set);
+  CHECK(batches.slots() == std::vector<float>{0.0f});
+  batches.start();
+  gather_set(batches, identity_view(kNearViewer), set);
+  CHECK(batches.slots() == std::vector<float>{0.0f, 1.0f});
+}
+
+TEST_CASE("a larger angle for copies never draws them smaller than the view's own angle") {
+  constexpr float kSmallerAngle = kMinAngle / 2.0f;
+  View view = identity_view(kNearViewer);
+  view.copy_min_angle = kSmallerAngle;
+  CHECK(copy_angle(view) == doctest::Approx(kMinAngle));
+}
+
 TEST_CASE("copies take tints along the list asked for, the same for the same seed") {
   ScatterLooks looks;
   looks.tints = {Vec3{1.0f, 0.0f, 0.0f}, Vec3{0.0f, 0.0f, 1.0f}};

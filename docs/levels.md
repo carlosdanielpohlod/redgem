@@ -140,7 +140,8 @@ new scene, starts settled. Scripts can change each setting for the game's camera
 `Camera.exposure_speed` (see the API reference).
 
 Glossy surfaces reflect their surroundings: the engine keeps capturing the scene around the camera
-(one cube face per frame) and uses it for reflections and ambient light.
+(one cube face per frame) and uses it for reflections and ambient light. Scattered copies that
+look small from the camera (grass past a few meters) are left out of it.
 
 **The air.** With `atmosphere` on, the engine works out how sunlight scatters in a planet's air
 (molecules turn the sky blue; aerosols, `atmosphere_haze`, whiten it and glow around the sun) and

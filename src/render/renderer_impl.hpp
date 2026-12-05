@@ -825,7 +825,8 @@ struct Renderer::Impl {
   // Draws what the current 3D view can see, copies of a mesh that come together in one call per
   // part. `viewer` is the game camera in both passes: detail is judged by how big things look to
   // the player, not to the sun. Returns where the pass's record numbers start in `slots`.
-  std::size_t draw_objects(bool depth_pass, Vec3 viewer, float detail_angle = 0.0f);
+  // `copy_angle`: the smallest a scattered copy is drawn at, when more than `detail_angle`.
+  std::size_t draw_objects(bool depth_pass, Vec3 viewer, float detail_angle = 0.0f, float copy_angle = 0.0f);
   // What the pass being set up sees (in the shadow map's, the nearer cascades and which casters).
   render_math::View view_of(bool depth_pass, Vec3 viewer, float detail_angle) const;
   void draw_batches(std::size_t first, ObjectPass& pass);
