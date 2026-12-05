@@ -455,23 +455,12 @@ TEST_CASE("clearcoat attenuates emission rather than adding energy over it") {
 
 namespace {
 
-constexpr const char* kPng = ".png";
 constexpr unsigned char kFullChannel = 255;
 constexpr unsigned char kRoughnessChannel = 64;
 constexpr ::Color kNoRed{0, kFullChannel, kFullChannel, kFullChannel};
 constexpr ::Color kOnlyGreen{0, kRoughnessChannel, 0, kFullChannel};
 constexpr ::Color kSidewaysNormal{kFullChannel, 128, 128, kFullChannel};
 constexpr float kMapRoughness = static_cast<float>(kRoughnessChannel) / kFullChannel;
-
-ImageData solid_picture(::Color color) {
-  Image image = GenImageColor(1, 1, color);
-  int count = 0;
-  unsigned char* bytes = ExportImageToMemory(image, kPng, &count);
-  ImageData data{{bytes, bytes + count}, kPng};
-  MemFree(bytes);
-  UnloadImage(image);
-  return data;
-}
 
 }  // namespace
 
@@ -481,7 +470,7 @@ TEST_CASE("the clearcoat factor uses the linear red channel and zero keeps every
   const auto plain = coat_picture(stage, desc, "coat_factor_plain");
   desc.materials[0].clearcoat.factor = 1.0f;
   desc.materials[0].clearcoat.factor_image = 0;
-  desc.images = {solid_picture(kNoRed)};
+  desc.images = {test::solid_picture(kNoRed)};
   const auto mapped = coat_picture(stage, desc, "coat_factor_red_zero");
   CHECK(same_pixels(plain, mapped));
 }
@@ -492,7 +481,7 @@ TEST_CASE("the clearcoat roughness uses its linear green channel") {
   const auto factor = coat_picture(stage, desc, "coat_roughness_factor");
   desc.materials[0].clearcoat.roughness = 1.0f;
   desc.materials[0].clearcoat.roughness_image = 0;
-  desc.images = {solid_picture(kOnlyGreen)};
+  desc.images = {test::solid_picture(kOnlyGreen)};
   const auto mapped = coat_picture(stage, desc, "coat_roughness_green");
   CHECK(same_pixels(factor, mapped));
 }
@@ -502,7 +491,7 @@ TEST_CASE("the coating normal can turn its highlight without changing the base n
   SceneDesc desc = coated_cube(1.0f);
   const auto geometric = coat_picture(stage, desc, "coat_normal_geometric");
   desc.materials[0].clearcoat.normal_image = 0;
-  desc.images = {solid_picture(kSidewaysNormal)};
+  desc.images = {test::solid_picture(kSidewaysNormal)};
   const auto sideways = coat_picture(stage, desc, "coat_normal_sideways");
   CHECK(sideways.at(kMiddle, kMiddle).g < geometric.at(kMiddle, kMiddle).g);
   desc.materials[0].clearcoat.factor = 0.0f;

@@ -17,6 +17,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Migrating
 
+- Normal maps now show (see Fixed). A game needs no change; one tuned against the flat look may
+  want to check its normal maps' strength (glTF `normalTexture.scale`).
 - A game whose `game.json` names no `"quality"` no longer starts at `ultra`: it starts at the
   quality picked for the player's graphics card (`high` on most cards of their own). To keep
   `ultra` as the game's start, add `"quality": "ultra"` to `game.json`.
@@ -130,6 +132,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - The lit shader finds where a direction falls on the surroundings' picture with short
   polynomials in place of the built-in arc tangent and arc sine (off by less than a sixtieth of a
   degree): a dense forest scene draws a frame 2 to 3% faster, with the same picture.
+
+### Fixed
+
+- Normal maps bend the light again. The tangent frame built from a pixel's derivatives was
+  floored far above its usual size, so almost every normal map lit its surface as a flat one.
+  Bumps, grooves, folds in cloth and grain in leather now show. A surface whose UV does not change
+  across a pixel keeps its own normal.
 
 ## [0.8.0] - 2026-12-03
 
