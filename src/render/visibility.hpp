@@ -6,6 +6,7 @@
 
 #include <raylib.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <vector>
@@ -77,7 +78,12 @@ struct View {
   int nearer_count = 0;
   Casters casters = Casters::All;
   CasterShare share{};
+  // The smallest a scattered copy is drawn, as an angle, when it is more than `min_angle`: a view
+  // that is drawn small and blurred (a reflection) leaves out the grass it could not show.
+  float copy_min_angle = 0.0f;
 };
+// The smallest angle a scattered copy is drawn at in `view`.
+inline float copy_angle(const View& view) { return std::max(view.min_angle, view.copy_min_angle); }
 // Whether a view draws a caster that is `moving` (see still_casters.hpp) or stands still.
 bool draws_caster(const View& view, bool moving);
 // Whether a caster known by `key` (an object's slot, a cell's number) is in the view's share.

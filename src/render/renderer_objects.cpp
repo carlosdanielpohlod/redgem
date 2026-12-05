@@ -151,8 +151,9 @@ void Renderer::Impl::use_material(int material, ObjectPass& pass) {
 
 // --- Objects ----------------------------------------------------------------------------------
 
-std::size_t Renderer::Impl::draw_objects(bool depth_pass, Vec3 viewer, float detail_angle) {
-  const render_math::View view = view_of(depth_pass, viewer, detail_angle);
+std::size_t Renderer::Impl::draw_objects(bool depth_pass, Vec3 viewer, float detail_angle, float copy_angle) {
+  render_math::View view = view_of(depth_pass, viewer, detail_angle);
+  view.copy_min_angle = copy_angle;
   gather_copies(view, depth_pass);
   const std::size_t first = append_slots(slots, batches.slots());
   ObjectPass objects = object_pass(depth_pass, view);

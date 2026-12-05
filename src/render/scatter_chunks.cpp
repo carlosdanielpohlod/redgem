@@ -56,7 +56,7 @@ bool inside_range(float distance, float radius, float from, float to) {
 // Whether the copies at a cell's far side may look too small to draw (see chunk_worth_drawing).
 bool partly_too_small(const View& view, const ScatterChunk& chunk) {
   const float farthest = length(chunk.sphere.center - view.viewer) + chunk.sphere.radius;
-  return chunk.largest_copy < view.min_angle * farthest;
+  return chunk.largest_copy < copy_angle(view) * farthest;
 }
 
 // Whether every copy of a cell is drawn: all in range, and big enough to see from its far side.
@@ -68,7 +68,7 @@ bool drawn_whole(const View& view, const ScatterChunk& chunk, Reach reach) {
 // set's range and, as large as the cell's largest copy, big enough to see.
 bool copy_drawn(const View& view, const ScatterLayout& layout, const ScatterChunk& chunk, Vec3 center) {
   if (outside_distance_range(center, view.viewer, layout.visible_from, layout.visible_to)) return false;
-  return !too_small_to_see(center, chunk.largest_copy, view.viewer, view.min_angle);
+  return !too_small_to_see(center, chunk.largest_copy, view.viewer, copy_angle(view));
 }
 
 // The copies of one cell the view draws (see gather_set): all of them at once when all are in
@@ -172,7 +172,7 @@ bool chunk_worth_drawing(const View& view, const ScatterChunk& chunk) {
   if (!sphere_in_frustum(view.frustum, chunk.sphere.center, chunk.sphere.radius)) return false;
   // Too small to see even from the nearest point of the cell (radius over distance, as for objects).
   const float nearest = std::max(length(chunk.sphere.center - view.viewer) - chunk.sphere.radius, 0.0f);
-  return chunk.largest_copy >= view.min_angle * nearest && !shadowed_nearer(view, chunk.sphere);
+  return chunk.largest_copy >= copy_angle(view) * nearest && !shadowed_nearer(view, chunk.sphere);
 }
 
 Reach reach_of(const View& view, const ScatterChunk& chunk, float from, float to) {

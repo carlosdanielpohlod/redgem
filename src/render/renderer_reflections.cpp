@@ -18,7 +18,12 @@ using render_math::to_vec3;
 
 constexpr float kRightAngle = 90.0f;         // degrees: the field of view of one cube face
 constexpr float kMinReflectedAngle = 0.03f;  // radians: only sizeable things are worth reflecting
-constexpr int kPanoramaMipsWanted = 1;       // rlGenTextureMipmaps answers how many levels it made
+// Scattered copies smaller than this (radians: radius over distance) are left out of reflections.
+// Grass is most of a reflection's triangles, and past a few meters it changes next to nothing in a
+// face 256 pixels across; trees and rocks, larger, stay in it farther out. Past 0.05 a pond ringed by
+// a meadow loses the green it reflects.
+constexpr float kMinReflectedCopyAngle = 0.05f;
+constexpr int kPanoramaMipsWanted = 1;  // rlGenTextureMipmaps answers how many levels it made
 
 // What `eye` sees in the direction of one cube face.
 Camera3D face_view(const render_math::CubeFace& face, Vector3 eye) {
@@ -52,7 +57,7 @@ void Renderer::Impl::draw_surroundings(const render_math::CubeFace& face, Vector
   ClearBackground(kBlack);
   BeginMode3D(view);
   draw_sky(view);
-  const std::size_t first = draw_objects(false, to_vec3(eye), kMinReflectedAngle);
+  const std::size_t first = draw_objects(false, to_vec3(eye), kMinReflectedAngle, kMinReflectedCopyAngle);
   draw_see_through(first, to_vec3(eye));
   EndMode3D();
   EndTextureMode();

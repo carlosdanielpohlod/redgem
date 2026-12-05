@@ -123,6 +123,11 @@ the same pull request.
   can be supplied with `lods`, but simplified models and impostor atlases are not generated
   automatically. Beyond the final range the ground is still its texture alone, unless the copies
   grow on a ground layer and hand over to it (`cover_from:`).
+- The capture of the surroundings (one cube face a frame, for reflections and ambient light) leaves
+  out a scattered copy whose radius is under a twentieth of its distance from the camera: a 0.3 m
+  clump of grass past 6 m, a 1 m rock past 20 m, a 5 m tree past 100 m. Past that, a reflection
+  shows the ground under the copies, up to where a far meadow (`cover_from:`) starts. The ambient
+  light of a dense meadow takes a little less of the grass's color.
 - A far meadow (`Scatter.place`'s `cover_from:`) is the copies' mean color laid on their ground
   layer: it has no height, no blades against the sky, and no wind. Its color is measured from the
   copies' mesh and material (base color, picture, cutoff), not from how the sun lights the blades

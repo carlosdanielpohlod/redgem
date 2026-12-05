@@ -45,6 +45,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- Reflections leave out scattered copies whose radius is under a twentieth of their distance: grass
+  past a few meters, small plants and rocks farther out. They were most of the reflection's
+  triangles and changed next to nothing in the 256-pixel capture. On the island test scene at
+  `high`, the reflection pass takes about 3 ms less a frame (11 ms to 7.7 ms where it is costliest).
 - The editor's Play draws the game at the quality its own window would use: the one picked for
   the graphics card, or the one `game.json` or the game's scripts (`Settings.quality`) name, with
   its smoothed edges. Before, Play drew everything the level asked for (`ultra`) without them, and a
