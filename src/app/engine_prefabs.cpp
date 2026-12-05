@@ -3,6 +3,7 @@
 #include <stdexcept>
 
 #include "core/safe_path.hpp"
+#include "scene/mesh_welding.hpp"
 #include "scene/props.hpp"
 
 namespace redgem {
@@ -43,6 +44,7 @@ prefabs::Source read_prefab(const std::string& file, const std::filesystem::path
   prefabs::Source prefab;
   prefab.scene = prefabs::resolve(prefab_reference(file), game_dir, limits);
   require_rigid_prefab(prefab.scene);
+  mesh_welding::weld_meshes(prefab.scene);
   for (auto& node : prefab.scene.nodes) node.props.erase(props::kPrefab);
   return prefab;
 }

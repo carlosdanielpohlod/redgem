@@ -183,6 +183,12 @@ the same pull request.
   not sent to the other machines of a network game, and a node's own `weights` are ignored for
   the mesh's. Animation keys with cubic-spline interpolation are skipped with a warning (export
   linear or step keys).
+- A played scene's meshes are welded: corners at one place whose normals turn less than 15
+  degrees from their mean share that normal. A model meant to look faceted at finer angles than
+  that is drawn smoothed there; nothing turns the welding off yet. It happens on every load (no
+  cache of welded meshes). The editor keeps the file's vertices (it writes them back), so its
+  views, and the first scene of a Play run from the editor, draw unwelded meshes, more slowly. A material changed to `blend` while the game runs
+  keeps the triangle order welding gave it, not the file's.
 - Of glTF's material extensions the engine reads clearcoat, emissive strength and WebP textures.
   Transmission, sheen, specular, IOR, anisotropy, volume and texture transforms are ignored.
 - Indirect light comes from the sky and one live capture around the camera: no lightmaps, light

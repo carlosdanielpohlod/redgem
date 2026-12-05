@@ -29,6 +29,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   second color: the opaque objects are no longer drawn a second time for their motion. A dense
   forest scene draws about a quarter fewer triangles a frame. With `msaa`, each pixel takes the
   motion of its nearest sample. OpenGL ES with `msaa` keeps the second draw.
+- A played scene's meshes are welded as it loads: corners at the same place, with the same
+  texture coordinates, color, skin and shape keys, whose normals turn less than 15 degrees from
+  their mean and the first of them become one, with that mean normal (hard edges stay sharp). The triangles are then ordered so that the
+  graphics card reuses the corners it just shaded (blended and water surfaces keep their order). A file that
+  gives each triangle its own corners, as many grass and plant models do, is shaded about three
+  times fewer corners: a dense forest scene draws a frame about a sixth faster, with the same
+  picture.
 
 ## [0.8.0] - 2026-12-03
 

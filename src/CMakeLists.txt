@@ -359,6 +359,7 @@ redgem_add_library(redgem_runtime
   scene/gltf/gltf_loader.cpp
   scene/gltf/gltf_reader_materials.cpp
   scene/gltf/gltf_reader_meshes.cpp
+  scene/mesh_welding.cpp
   scene/gltf/gltf_reader_nodes.cpp
   scene/gltf/gltf_reader_skins.cpp
   scene/gltf/gltf_reader_animations.cpp
@@ -689,7 +690,7 @@ redgem_embed_texts(redgem_runtime game)
 target_include_directories(redgem_runtime PRIVATE ${REDGEM_GENERATED_DIR}
   "${mruby_SOURCE_DIR}/mrbgems/mruby-compiler/core")
 target_link_libraries(redgem_runtime PUBLIC redgem_net raylib Jolt mruby_lib cgltf_headers nlohmann_json::nlohmann_json m)
-target_link_libraries(redgem_runtime PRIVATE freetype redgem_sheenbidi)
+target_link_libraries(redgem_runtime PRIVATE freetype redgem_sheenbidi meshoptimizer)
 target_link_libraries(redgem_runtime PRIVATE ${CMAKE_DL_LIBS})  # render/window.cpp keeps the OpenGL libraries loaded
 if(WIN32)
   # mruby's socket and time gems use Windows' own libraries.
