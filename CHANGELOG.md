@@ -42,7 +42,7 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   faster, with the same picture.
 - The lit shader finds where a direction falls on the surroundings' picture and the air's tables
   with short polynomials in place of the built-in arc tangent and arc sine (off by less than a
-  sixtieth of a degree): a dense forest scene draws a frame about 2% faster, with the same picture.
+  sixtieth of a degree): a dense forest scene draws a frame 3 to 4% faster, with the same picture.
 
 ## [0.8.0] - 2026-12-03
 
