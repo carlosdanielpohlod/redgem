@@ -34,9 +34,10 @@ struct GpuTimings {
 std::size_t gpu_write_set(std::uint64_t frame);
 std::size_t gpu_set_before(std::uint64_t frame, std::size_t age);
 
-// Every instanced draw of a mesh counts one (see mesh_pass.cpp).
-void count_draw_call();
+// Every instanced draw of a mesh counts one, and its triangles times its copies (see mesh_pass.cpp).
+void count_draw_call(std::uint64_t triangles);
 std::uint64_t draw_calls_so_far();
+std::uint64_t triangles_so_far();
 
 // Needs the window's graphics context for everything but timings(); off until enabled.
 class GpuTimers {
@@ -73,8 +74,9 @@ class GpuTimers {
   std::array<IssuedSet, kGpuTimerFrames> issued_{};
   std::optional<GpuPass> running_;
   Clock::time_point pass_started_{};
-  PassMilliseconds frame_cpu_ms_{};
+  SentFrame sent_;
   std::uint64_t draws_before_frame_ = 0;
+  std::uint64_t triangles_before_pass_ = 0;
   std::uint64_t frame_ = 0;
   GpuTimings timings_;
   bool in_frame_ = false;

@@ -15,6 +15,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+### Added
+
+- `redgem shot` tells how many triangles a frame drew, in all and pass by pass, after its mesh
+  draws.
+
 ## [0.8.0] - 2026-12-03
 
 ### Migrating

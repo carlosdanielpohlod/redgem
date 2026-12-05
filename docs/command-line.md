@@ -217,7 +217,7 @@ plays it: nothing is drawn, and nothing waits for the screen.
 $ redgem shot games/my_game shot.png --at 2
 saved shot.png (512x288, scene main at 2 s)
 graphics memory: 2310 of 6141 MB used
-graphics card: 9.4 ms a frame (prepare 0.2, shadows 2.1, reflection 0.6, surfaces 4.8, motion 0.7, temporal 0.3, occlusion 0.3, post 0.4); the program spent 1.2 ms sending it, in 214 mesh draws (the mean of up to 60 frames before the picture)
+graphics card: 9.4 ms a frame (prepare 0.2, shadows 2.1, reflection 0.6, surfaces 4.8, motion 0.7, temporal 0.3, occlusion 0.3, post 0.4); the program spent 1.2 ms sending it, in 214 mesh draws of 0.42 million triangles (shadows 0.15, reflection 0.03, surfaces 0.12, motion 0.12) (the mean of up to 60 frames before the picture)
 ```
 
 It plays the game to that moment (1 second unless `--at` says otherwise; `--frames N` counts fixed
@@ -236,7 +236,9 @@ textures are the usual cause: use fewer or smaller ones, or a smaller `--size`.
 The line after it is what a frame cost, the mean of up to 60 frames before the picture (all of them
 for an earlier picture, the first frames' loading included): the graphics card's time on each pass
 that took any (timer queries, answered a few frames late, so its frames end a few before the
-picture), the program's time sending them, and its instanced mesh draws. The passes are the frame's data and lights (prepare), the sun's shadow maps, the
+picture), the program's time sending them, its instanced mesh draws, and the triangles each pass
+drew (every copy of a mesh counts its own, so the shadow maps count a mesh once per cascade it
+falls in). The passes are the frame's data and lights (prepare), the sun's shadow maps, the
 reflection probe, the lit surfaces (sky, opaque and cut-out objects, terrain, decals), the motion
 vectors, see-through surfaces (water among them), particles (with the view model and the resolve of
 the samples), temporal smoothing, ambient occlusion and the rest of post-processing. Where the card

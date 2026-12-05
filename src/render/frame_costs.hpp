@@ -40,6 +40,15 @@ std::string_view gpu_pass_name(GpuPass pass);
 double gpu_milliseconds(std::uint64_t nanoseconds);
 
 using PassMilliseconds = std::array<double, kGpuPassCount>;
+using PassTriangles = std::array<std::uint64_t, kGpuPassCount>;
+
+// What the program sent the card in one frame: its time on each pass, its draw calls and the
+// triangles each pass drew (every copy of a mesh counts its own).
+struct SentFrame {
+  PassMilliseconds ms{};
+  std::uint64_t draw_calls = 0;
+  PassTriangles triangles{};
+};
 
 // Everything measured since timing began.
 struct FrameCostTotals {
@@ -48,6 +57,7 @@ struct FrameCostTotals {
   std::uint64_t cpu_frames = 0;
   PassMilliseconds cpu_ms{};
   std::uint64_t draw_calls = 0;
+  PassTriangles triangles{};
 };
 
 // The mean frame of a run of frames; measured is false when the run has none the card answered.
@@ -56,10 +66,11 @@ struct FrameCost {
   PassMilliseconds gpu_ms{};
   PassMilliseconds cpu_ms{};
   double draw_calls = 0.0;
+  PassMilliseconds triangles{};  // (a mean count per pass, not a time)
 };
 
 void add_gpu_frame(FrameCostTotals& totals, const PassMilliseconds& frame);
-void add_cpu_frame(FrameCostTotals& totals, const PassMilliseconds& frame, std::uint64_t draw_calls);
+void add_cpu_frame(FrameCostTotals& totals, const SentFrame& frame);
 // The mean frame between two readings of the totals, `from` the earlier.
 FrameCost mean_frame(const FrameCostTotals& from, const FrameCostTotals& to);
 double sum_of(const PassMilliseconds& passes);

@@ -20,6 +20,15 @@ PassMilliseconds mean_passes(const PassMilliseconds& from, const PassMillisecond
   return mean;
 }
 
+// The mean count of each pass over `frames` frames, as mean_passes.
+PassMilliseconds mean_counts(const PassTriangles& from, const PassTriangles& to, std::uint64_t frames) {
+  PassMilliseconds mean{};
+  if (frames == 0) return mean;
+  for (std::size_t pass = 0; pass < kGpuPassCount; ++pass)
+    mean[pass] = static_cast<double>(to[pass] - from[pass]) / static_cast<double>(frames);
+  return mean;
+}
+
 void add_to(PassMilliseconds& total, const PassMilliseconds& frame) {
   for (std::size_t pass = 0; pass < kGpuPassCount; ++pass) total[pass] += frame[pass];
 }
@@ -40,9 +49,10 @@ void add_gpu_frame(FrameCostTotals& totals, const PassMilliseconds& frame) {
   ++totals.gpu_frames;
 }
 
-void add_cpu_frame(FrameCostTotals& totals, const PassMilliseconds& frame, std::uint64_t draw_calls) {
-  add_to(totals.cpu_ms, frame);
-  totals.draw_calls += draw_calls;
+void add_cpu_frame(FrameCostTotals& totals, const SentFrame& frame) {
+  add_to(totals.cpu_ms, frame.ms);
+  totals.draw_calls += frame.draw_calls;
+  for (std::size_t pass = 0; pass < kGpuPassCount; ++pass) totals.triangles[pass] += frame.triangles[pass];
   ++totals.cpu_frames;
 }
 
@@ -53,6 +63,7 @@ FrameCost mean_frame(const FrameCostTotals& from, const FrameCostTotals& to) {
   cost.measured = gpu_frames > 0;
   cost.gpu_ms = mean_passes(from.gpu_ms, to.gpu_ms, gpu_frames);
   cost.cpu_ms = mean_passes(from.cpu_ms, to.cpu_ms, cpu_frames);
+  cost.triangles = mean_counts(from.triangles, to.triangles, cpu_frames);
   if (cpu_frames > 0)
     cost.draw_calls = static_cast<double>(to.draw_calls - from.draw_calls) / static_cast<double>(cpu_frames);
   return cost;
