@@ -168,6 +168,7 @@ constexpr std::pair<int MotionUniforms::*, const char*> kMotionUniforms[] = {
     {&MotionUniforms::previous_texels, shaders::kPreviousTexels},
     {&MotionUniforms::view_projection, shaders::kViewProjection},
     {&MotionUniforms::previous_view_projection, shaders::kPreviousViewProjection},
+    {&MotionUniforms::still_texels, shaders::kStillTexels},
 };
 
 }  // namespace

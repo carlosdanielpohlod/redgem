@@ -148,6 +148,21 @@ vec4 placed(sampler2D texels, int record, float clock, bool previous) {
   return placedBy(toWorld, position, ground, texels, record, clock, previous);
 }
 
+uniform sampler2D previousTexels;  // the last frame's records, bones and shape keys
+uniform float stillTexels;         // the records before this texel are where they were the frame before
+
+// Whether the copy whose record starts at `record` stays where it was from frame to frame (a
+// scattered copy: their records are written once).
+bool stillRecord(int record) { return float(record) < stillTexels; }
+
+// Where the vertex (at `position`, placed by `toWorld` over `ground`) of the copy whose record
+// starts at `record` was the frame before, at `clock`: a still copy's where it is now, swayed as it
+// was then; any other's as the last frame's records say.
+vec4 placedBefore(mat4 toWorld, vec3 position, float ground, int record, float clock) {
+  if (stillRecord(record)) return placedBy(toWorld, position, ground, frameTexels, record, clock, true);
+  return placed(previousTexels, record, clock, true);
+}
+
 // How much of a copy `distance` meters away is kept as it fades out at the far end of its
 // distances, and in at the near one (only when it has a near one).
 vec2 keptOf(vec4 copy, float distance) {
@@ -161,7 +176,6 @@ vec2 keptOf(vec4 copy, float distance) {
 // opaque surfaces write where each pixel moved from into a second color, as the motion pass would
 // (motion.hpp).
 inline constexpr const char* kLitMotionVertex = R"GLSL(
-uniform sampler2D previousTexels;
 uniform float previousTime;
 uniform mat4 viewProjection;           // this frame's camera, without the jitter
 uniform mat4 previousViewProjection;   // the last frame's
@@ -169,12 +183,13 @@ uniform float writesMotion;
 out vec4 nowClip;
 out vec4 beforeClip;
 
-// Where the vertex (at `world` now, of the copy whose record starts at `record`) is seen now and
-// was the frame before, when the pass writes motion.
-void noteMotion(vec4 world, int record) {
+// Where the vertex (at `world` now, of the copy whose record starts at `record`; at `position`,
+// placed by `toWorld` over `ground`) is seen now and was the frame before, when the pass writes motion.
+void noteMotion(vec4 world, int record, mat4 toWorld, vec3 position, float ground) {
   nowClip = viewProjection * world;
   beforeClip = nowClip;
-  if (writesMotion > SWITCH_ON) beforeClip = previousViewProjection * placed(previousTexels, record, previousTime, true);
+  if (writesMotion <= SWITCH_ON) return;
+  beforeClip = previousViewProjection * placedBefore(toWorld, position, ground, record, previousTime);
 }
 )GLSL";
 
@@ -211,7 +226,7 @@ void main() {
   fragColor = vertexColor;
   fragNormal = normalize(normalToWorld * shaped(vertexNormal, frameTexels, shapes, NORMAL_DELTA));
   fragTint = look.rgb;
-  noteMotion(world, record);
+  noteMotion(world, record, toWorld, position, ground);
   gl_Position = matProjection * matView * world;
 }
 )GLSL";

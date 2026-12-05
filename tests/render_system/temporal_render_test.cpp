@@ -272,6 +272,47 @@ TEST_CASE("smoothed with the frames before, a cube that jumps or moves leaves no
   }
 }
 
+namespace {
+
+constexpr int kHiddenCopies = 8;  // behind the camera: only their records count, before the cube's
+constexpr float kBehind = 5.0f;   // meters behind the camera
+
+// The cube moving across, smoothed with the frames before; with scattered copies out of sight
+// (`hidden`) or without.
+Picture cube_moving(double samples, bool hidden, const std::string& name) {
+  RenderStage stage;
+  const SceneDesc desc = glowing_cube(temporal({{"msaa", samples}}));
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  ScatterSet copies;
+  copies.mesh = 0;
+  for (int i = 0; hidden && i < kHiddenCopies; ++i) {
+    copies.places.push_back(redgem::Transform{{static_cast<float>(i), 0.0f, kCameraAt.z + kBehind}, {}, Vec3::one()});
+  }
+  if (hidden) scene.scattered().add(copies);
+  const ObjectId cube = scene.find("Cube");
+  settle(stage, scene, name);
+  Picture moving;
+  for (int frame = 1; frame <= kMovingFrames; ++frame) {
+    scene.set_world_position(cube, {kLeft + kStride * static_cast<float>(frame), 0.0f, 0.0f});
+    moving = stage.draw(scene, name);
+  }
+  return moving;
+}
+
+}  // namespace
+
+// (A scattered copy's record stays put, so where it was is read from this frame's records; the
+// cube's record comes after theirs, and is read from the last frame's as before.)
+TEST_CASE("smoothed with the frames before, a cube moving after scattered copies' records looks as it does alone") {
+  for (const double samples : {0.0, kSamples}) {
+    const Picture alone = cube_moving(samples, false, "temporal_cube_alone");
+    const Picture after_copies = cube_moving(samples, true, "temporal_cube_after_copies");
+    REQUIRE(green_columns(alone) > 0);
+    CHECK(distance_between(alone, after_copies) == doctest::Approx(0.0f));
+  }
+}
+
 TEST_CASE("smoothed with the frames before, the lit pass writes where its surfaces moved from: no motion pass") {
   constexpr std::size_t kMotion = static_cast<std::size_t>(GpuPass::Motion);
   constexpr std::size_t kSurfaces = static_cast<std::size_t>(GpuPass::Surfaces);

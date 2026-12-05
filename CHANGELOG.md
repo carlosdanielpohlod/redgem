@@ -22,6 +22,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- With temporal anti-aliasing, a scattered copy's place the frame before is read from this frame's
+  own record (scattered copies stay put), not worked out again from the last frame's. A dense
+  forest scene draws a frame 1 to 2% faster, with the same picture.
 - With three or four shadow cascades, the ones after the second are drawn every other frame, in
   turn. In between, the frame reads what was drawn the frame before. A dense forest scene draws a frame 4 to 7% faster,
   with the same picture. A camera that moves more than half a meter, a turning sun, a new
