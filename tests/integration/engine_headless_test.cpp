@@ -841,7 +841,7 @@ TEST_CASE("what the player sets is kept for the game's next run, and the player'
   testing::RecordingAudio recording;
   {
     auto engine = sandbox_keeping_settings(settings, recording);
-    CHECK(ruby(*engine, "Settings.quality") == "ultra");
+    CHECK(ruby(*engine, "Settings.quality") == "high");  // (no card to pick one for)
     ruby(*engine, "Settings.quality = :low; Settings.render_scale = 0.75; Settings.volume = 0.5");
     CHECK(recording.master_volume() == doctest::Approx(1.0f));  // the game's, as it was
     CHECK(recording.heard_master_volume() == doctest::Approx(0.5f));
@@ -925,7 +925,7 @@ TEST_CASE("an engine not given where to keep its player's settings keeps nothing
   const bool there = std::filesystem::exists(settings);
   const auto written = there ? std::filesystem::last_write_time(settings) : std::filesystem::file_time_type{};
   auto engine = sandbox();
-  CHECK(ruby(*engine, "Settings.quality") == "ultra");  // game.json's, whatever the player kept
+  CHECK(ruby(*engine, "Settings.quality") == "high");  // no card's, whatever the player kept
   ruby(*engine, "Settings.quality = :low");
   CHECK(ruby(*engine, "Settings.save") == "false");
   CHECK(ruby(*engine, "Settings.quality") == "low");  // (for this run)

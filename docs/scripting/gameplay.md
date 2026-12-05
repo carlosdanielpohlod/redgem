@@ -1152,6 +1152,9 @@ Each change shows at once; `Settings.save` keeps them for the game's next runs. 
 what the level's environment asks for (samples a pixel, temporal anti-aliasing, shadow cascades
 and distance, scattered copies and how far they show, the sky picture's size, ambient occlusion,
 bloom): `:ultra` draws the level as it was made, and nothing ever gets more than it asked for.
+Until the player (or `game.json`) chooses a quality, the game draws at the one picked for the
+graphics card (see [game.json](../shipping.md)), and `Settings.save` does not keep it: the next run
+picks again.
 What the graphics card cannot do is left out whatever the quality.
 
 ## Giving the menu your game's look

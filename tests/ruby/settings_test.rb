@@ -4,7 +4,7 @@ class SettingsTest < RedGemTest::Case
   # (Every test starts from what a player who chose nothing has.)
   def setup
     Settings.window_mode = :windowed
-    Settings.quality = :ultra
+    Settings.quality = :high
     Settings.render_scale = 1.0
     Settings.vsync = true
     Settings.fps_cap = 60
@@ -17,7 +17,7 @@ class SettingsTest < RedGemTest::Case
     assert_equal true, Settings.vsync
     assert_equal 60, Settings.fps_cap
     assert_in_delta 1.0, Settings.render_scale
-    assert_equal :ultra, Settings.quality
+    assert_equal :high, Settings.quality
   end
 
   def test_fullscreen_is_one_of_the_window_modes

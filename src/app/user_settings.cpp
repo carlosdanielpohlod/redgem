@@ -56,7 +56,7 @@ DisplaySettings read_game_display(const std::filesystem::path& file, const Displ
 bool write_game_display(const std::filesystem::path& file, const DisplaySettings& display, std::string& error) {
   std::optional<nlohmann::json> kept = read_json_for_update(file, error);
   if (!kept) return false;
-  (*kept)[kDisplayKey] = display_json(display);
+  (*kept)[kDisplayKey] = kept_display_json(display);
   return write_json_file(file, *kept, error);
 }
 

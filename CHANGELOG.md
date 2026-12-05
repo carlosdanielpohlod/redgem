@@ -15,6 +15,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+### Migrating
+
+- A game whose `game.json` names no `"quality"` no longer starts at `ultra`: it starts at the
+  quality picked for the player's graphics card (`high` on most cards of their own). To keep
+  `ultra` as the game's start, add `"quality": "ultra"` to `game.json`.
+
 ### Added
 
 - `redgem shot --quality low` (or `medium`, `high`, `ultra`, `custom`) draws the picture at that
@@ -27,6 +33,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   green to the horizon instead of ending in bare ground, and the far grass is not drawn.
 
 ### Changed
+
+- Until the player chooses a quality, and when `game.json` names none, a game draws at the one
+  picked for its graphics card from what the driver says of it (its name, its memory, its OpenGL
+  version): `low` or `medium` on a computer's own graphics chip or a phone, `low` on a driver
+  drawing without a card (a virtual machine's too); `medium` on a card of its own under 4 GB or
+  from before OpenGL 4.0; `high` on the others, and when nothing is known. Before, every game started at `ultra`: on a laptop's RTX 4050
+  (6 GB) a dense island scene opened at 6.7 frames a second. The log says what was picked, and
+  `Settings.save` keeps a quality only once it was chosen. `redgem shot` without `--quality` draws
+  at the card's quality too.
 
 - With `msaa`, the camera's view draws the depth of cut-out surfaces (grass, leaves, a blended
   material's core) first, then lights each pixel once, for the surface in front. Before, every

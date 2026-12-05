@@ -184,7 +184,7 @@ void Engine::open_audio() {
 }
 
 void Engine::open_display(const DisplaySettings& game_defaults) {
-  context_.display = options_.display.value_or(game_defaults);
+  context_.display = with_device_quality(options_.display.value_or(game_defaults), presenter_->device_quality());
   follow_players_volumes(context_.display);
 }
 

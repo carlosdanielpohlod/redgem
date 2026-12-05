@@ -151,7 +151,7 @@ class GameMenuTest < RedGemTest::Case
     y = opened.button_box(0)[1]
     assert_equal (UI.height * GameMenu::SettingsScreen::BUTTONS_SHARE).to_i, y, "the Back button sits under the rows"
     settings.draw(opened.button_box(0)) # (draws every row, as Settings has them)
-    assert_equal :ultra, Settings.quality, "drawing them changes nothing"
+    assert_equal :high, Settings.quality, "drawing them changes nothing (high: no card to pick for)"
   end
 
   def test_a_scene_with_no_menu_says_so

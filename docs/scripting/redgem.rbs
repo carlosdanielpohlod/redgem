@@ -1618,7 +1618,7 @@ module Settings
   # changes it
   %a{redgem:stable}
   def self.fps_cap=: (Integer | nil cap) -> (Integer | nil)
-  # :low, :medium, :high, :ultra or :custom
+  # :low, :medium, :high, :ultra or :custom; until one is chosen, the one picked for the graphics card
   %a{redgem:stable}
   def self.quality: () -> Symbol
   # the most a level's environment gets of what it asks for

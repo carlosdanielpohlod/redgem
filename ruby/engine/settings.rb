@@ -2,7 +2,8 @@
 # pace of its frames, how much the renderer does, the volumes. A change takes effect at once;
 # Settings.save keeps what is in use for the game's next runs. Until the player chooses, everything
 # is what the game's game.json says (window_width, window_height, fullscreen, vsync, fps_cap,
-# render_scale, quality), and the interface is as big as the game made it (ui_scale 1).
+# render_scale, quality), and the interface is as big as the game made it (ui_scale 1). A game
+# whose game.json names no quality starts at the one picked for the player's graphics card.
 #
 #   Settings.fullscreen = true
 #   Settings.resolution = [1920, 1080]      # one of Settings.resolutions
@@ -80,6 +81,7 @@ module Settings
   end
 
   # :low, :medium, :high, :ultra (everything the level asks for) or :custom (quality_details).
+  # Until it is chosen, the one picked for the graphics card (high when nothing is known of it).
   def self.quality = read("quality").to_sym
 
   def self.quality=(quality)

@@ -7,6 +7,7 @@
 // queries.
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace redgem::render_detail {
@@ -125,6 +126,17 @@ struct CardMemoryKilobytes {
   long long free = 0;
 };
 CardMemoryKilobytes card_memory_kilobytes();
+
+// What the driver calls the card (GL_RENDERER) and the version of the context it made: OpenGL,
+// or OpenGL ES (mobile). Empty and 0 where it tells nothing.
+struct DeviceDescription {
+  std::string renderer;
+  int major = 0;
+  int minor = 0;
+  bool mobile = false;
+  std::vector<std::string> extensions;  // GL_EXTENSIONS, by name
+};
+DeviceDescription device_description();
 
 // Queries of how long the graphics card took over what was sent between a begin and an end
 // (GL_TIME_ELAPSED, core in desktop OpenGL 3.3). OpenGL ES 3 has them only as an extension, which

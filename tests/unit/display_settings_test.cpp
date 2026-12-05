@@ -8,15 +8,41 @@
 
 using namespace redgem;
 
-TEST_CASE("a player who chose nothing gets a window at the engine's pace, with every quality a level asks for") {
+TEST_CASE("a player who chose nothing gets a window at the engine's pace, at high until the card is known") {
   const DisplaySettings display;
   CHECK(display.mode == WindowMode::Windowed);
   CHECK(display.vsync);
   CHECK(display.fps_cap == config::kTargetFps);
   CHECK(display.render_scale == kFullRenderScale);
-  CHECK(display.quality == QualityPreset::Ultra);
+  CHECK(display.quality == QualityPreset::High);
+  CHECK_FALSE(display.quality_chosen);
   CHECK(display.volume == doctest::Approx(1.0f));
-  CHECK(quality_caps(display) == QualityCaps{});
+  CHECK(quality_caps(display) == preset_caps(QualityPreset::High));
+}
+
+TEST_CASE("the device's quality is drawn at until a quality is chosen") {
+  const DisplaySettings unchosen;
+  CHECK(with_device_quality(unchosen, QualityPreset::Medium).quality == QualityPreset::Medium);
+  CHECK(with_device_quality(unchosen, std::nullopt).quality == QualityPreset::High);  // no card known
+  const DisplaySettings chosen = display_from_json({{"quality", "ultra"}}, unchosen);
+  CHECK(chosen.quality_chosen);
+  CHECK(with_device_quality(chosen, QualityPreset::Low).quality == QualityPreset::Ultra);
+}
+
+TEST_CASE("a quality is chosen only by its name") {
+  const DisplaySettings base;
+  CHECK_FALSE(display_from_json({{"quality", "best"}}, base).quality_chosen);
+  CHECK_FALSE(display_from_json({{"quality", 3}}, base).quality_chosen);
+  CHECK_FALSE(display_from_json({{"vsync", false}}, base).quality_chosen);
+  CHECK(display_from_json({{"quality", "high"}}, base).quality_chosen);  // the same as the device's, named
+}
+
+TEST_CASE("the settings file keeps a quality only when it was chosen, and scripts always see it") {
+  DisplaySettings display = with_device_quality(DisplaySettings{}, QualityPreset::Medium);
+  CHECK(display_json(display)["quality"] == "medium");
+  CHECK_FALSE(kept_display_json(display).contains("quality"));
+  display.quality_chosen = true;
+  CHECK(kept_display_json(display)["quality"] == "medium");
 }
 
 TEST_CASE("window modes and qualities go by their names, and nothing else is one") {
@@ -118,7 +144,8 @@ TEST_CASE("what is missing or not what it should be stays as it was, and what is
   CHECK(read.render_scale == kLargestRenderScale);
   CHECK(read.vsync);
   CHECK(read.fps_cap == kNoFrameCap);
-  CHECK(read.quality == QualityPreset::Ultra);
+  CHECK(read.quality == base.quality);
+  CHECK_FALSE(read.quality_chosen);
   CHECK(read.volume == doctest::Approx(1.0f));
   CHECK(read.custom_quality.msaa == config::kMostSamples);
   CHECK(display_from_json(nlohmann::json::array(), base).resolution == base.resolution);

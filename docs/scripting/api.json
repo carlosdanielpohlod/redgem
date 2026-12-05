@@ -5047,7 +5047,7 @@
           "static": true,
           "params": [],
           "returns": {"type": "Symbol"},
-          "about": ":low, :medium, :high, :ultra or :custom"
+          "about": ":low, :medium, :high, :ultra or :custom; until one is chosen, the one picked for the graphics card"
         },
         {
           "name": "quality=",

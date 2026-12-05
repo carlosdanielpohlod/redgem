@@ -349,8 +349,12 @@ Options: `--record-fps`, `--record-size`, `--record-scale`, `--record-seconds` a
 - `game.json` may also say how the game is shown until its player chooses otherwise:
   `"fullscreen": true`, `"vsync": false`, `"fps_cap": 144` (`0` for no cap), `"render_scale": 0.75`
   (the world drawn at 75% of the window's size) and `"quality": "medium"` (`low`, `medium`, `high`,
-  `ultra`). What the player chooses (see `Settings` in the [API reference](scripting/api.md)) is
-  kept in `settings.json` in the game's folder (see `studio` above). A built game also reads the
+  `ultra`). Without `"quality"`, the game starts at the one picked for the player's graphics card:
+  `low` or `medium` on a computer's own graphics chip or a phone, `low` on a driver drawing
+  without a card (a virtual machine's too), `medium` on a card of its own that is small (under 4 GB) or old, `high` on the others, and
+  `high` when nothing is known of it. `ultra` is never picked: the player or `game.json` chooses
+  it. The log says what was picked, and for which card. What the player chooses (see `Settings`
+  in the [API reference](scripting/api.md)) is kept in `settings.json` in the game's folder (see `studio` above). A built game also reads the
   graphics card (`"gpu"`) and the language (`"language"`) from that file, and never RedGem's own
   settings.
 - `"ui": {"reference": [1920, 1080], "match": "height"}` names the screen the game's interface is
