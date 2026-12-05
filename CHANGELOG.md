@@ -34,7 +34,7 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   their mean and the first of them become one, with that mean normal (hard edges stay sharp). The triangles are then ordered so that the
   graphics card reuses the corners it just shaded (blended and water surfaces keep their order). A file that
   gives each triangle its own corners, as many grass and plant models do, is shaded about three
-  times fewer corners: a dense forest scene draws a frame about a fifth faster, with the same
+  times fewer corners: a dense forest scene draws a frame about a sixth faster, with the same
   picture.
 
 ## [0.8.0] - 2026-12-03
