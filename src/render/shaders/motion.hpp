@@ -37,9 +37,13 @@ void main() {
   fragCopy = vec4(keptOf(texelOf(frameTexels, record + COPY_TEXEL), length(toWorld[3].xyz - viewPos)), 0.0, 0.0);
   fragTexCoord = vertexTexCoord;
   fragColor = vertexColor;
-  vec4 world = placed(frameTexels, record, time, false);
+  vec4 look = texelOf(frameTexels, record + LOOK_TEXEL);
+  float ground = toWorld[3].y;
+  if (posed(look)) toWorld = skeletonPose(frameTexels, int(look.a));
+  vec3 position = shaped(vertexPosition, frameTexels, shapeKeysOf(frameTexels, record), POSITION_DELTA);
+  vec4 world = placedBy(toWorld, position, ground, frameTexels, record, time, false);
   nowClip = viewProjection * world;
-  beforeClip = previousViewProjection * placedBefore(toWorld, vertexPosition, toWorld[3].y, record, previousTime);
+  beforeClip = previousViewProjection * placedBefore(toWorld, position, ground, record, previousTime);
   gl_Position = matProjection * matView * world;
 }
 )GLSL";
