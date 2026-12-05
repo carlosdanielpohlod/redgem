@@ -28,6 +28,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - Contact shadows: where something stands within about 0.6 m in the sun's way (a boot on the
   ground, grass at the foot of a rock), the sun is shadowed, as the shadow map is too coarse to
   show. They come with `ambient_occlusion` above 0.
+- Skin shading. A material with the custom property `shading = "skin"` lets light wrap past its
+  shadow edge, red the farthest, reddens the edges of shadows and creases on it, and shines with
+  two soft highlights as weak as skin's (a head-on reflectance of 0.028), its roughness kept
+  between 0.3 and 0.7. First-person hands and faces no longer look like plastic.
 - The engine finds the graphics card's tier when its window opens: a desktop card with OpenGL 4.3
   or later (compute shaders, and draws whose counts the card writes) is the compute tier; a Mac
   (OpenGL 4.1 at most), a phone (OpenGL ES 3) and older cards are the basic tier. Games choose

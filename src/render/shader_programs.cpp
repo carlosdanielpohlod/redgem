@@ -101,6 +101,7 @@ constexpr LitUniform kLitUniforms[] = {
     {&LitUniforms::screen_shade, shaders::kScreenShade},
     {&LitUniforms::screen_shade_amount, shaders::kScreenShadeAmount},
     {&LitUniforms::screen_shade_texel, shaders::kScreenShadeTexel},
+    {&LitUniforms::skin, shaders::kSkin},
     // Once per frame: the frame's matrices, lights, shadows, reflections and the sky.
     {&LitUniforms::frame_texels, shaders::kFrameTexels},
     {&LitUniforms::reflection_map, shaders::kReflectionMap},

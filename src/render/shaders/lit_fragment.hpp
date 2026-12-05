@@ -4,7 +4,7 @@
 // that share its uniforms and constants: this head (what it takes, how light meets a surface),
 // the shadows of the sun and of point and spot lights (lit_shadows.hpp), leaves lit from behind
 // (lit_foliage.hpp), the light from all around (lit_sky.hpp), the air on the way to the eye
-// (lit_air.hpp) and its main (lit_main.hpp). lit_fragment() puts them together in that order,
+// (lit_air.hpp), skin (lit_skin.hpp) and its main (lit_main.hpp). lit_fragment() puts them together in that order,
 // with copies fading by distance (copy_fade.hpp) and which texels are drawn after the head.
 
 #include <string>
@@ -25,6 +25,7 @@
 #include "render/shaders/water_waves.hpp"
 #include "render/shaders/water_filter.hpp"
 #include "render/shaders/lit_shadows.hpp"
+#include "render/shaders/lit_skin.hpp"
 #include "render/shaders/lit_sky.hpp"
 
 namespace redgem::shaders {
@@ -225,7 +226,7 @@ inline std::string lit_fragment(const LitFeatures& features = {}) {
   std::string source = std::string(kLitHead) + kCopyFade + kLitAlpha + kLitMotionFragment + kLitScreenShade +
                        kMotionOf + kLitShadows + kLitLocalShadows + kLitFoliage + fast_trig() + kLitSky;
   if (features.atmosphere) source += std::string(kAtmosphereCommon) + kAtmosphereReading + kCloudLayer;
-  source += std::string(kLitAir) + kLitClearcoat;
+  source += std::string(kLitAir) + kLitClearcoat + kLitSkin;
   if (features.water) source += std::string(kWaterWaves) + kWaterFilter + kLitWater;
   source += lit_terrain() + kLitMain;
   const std::size_t version = source.find(kVersionLine);

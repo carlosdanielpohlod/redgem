@@ -98,6 +98,9 @@ struct MaterialDesc {
   // instead of mixed with what is behind: nothing to sort, for many layers of hair cards or fur
   // (the material's custom property `transparency = "dithered"`).
   bool dithered = false;
+  // Lit as skin: light wraps past its shadow edge, reddened, as it does in the flesh under it, and it
+  // shines with two soft highlights of its own (the material's custom property `shading = "skin"`).
+  bool skin = false;
   ClearcoatDesc clearcoat;
   WaterDesc water;
 };

@@ -539,6 +539,20 @@ TEST_CASE("a material's custom property says whether it is dithered; any other i
   CHECK_FALSE(result.scene.materials[2].dithered);
 }
 
+TEST_CASE("a material's custom property says whether it is lit as skin") {
+  const Scratch scratch;
+  Gltf file = triangle();
+  file.doc["materials"] = json::array({{{"name", "Hands"}, {"extras", {{"shading", "skin"}}}},
+                                       {{"name", "Cloth"}, {"extras", {{"shading", "cloth"}}}},
+                                       {{"name", "Plain"}}});
+  const LoadResult result = load_gltf_scene(written(scratch, file));
+  REQUIRE_MESSAGE(result.ok, result.error);
+  REQUIRE(result.scene.materials.size() == 3);
+  CHECK(result.scene.materials[0].skin);
+  CHECK_FALSE(result.scene.materials[1].skin);
+  CHECK_FALSE(result.scene.materials[2].skin);
+}
+
 TEST_CASE("clearcoat imports its factors and three independent texture slots") {
   constexpr float kCoat = 0.8f;
   constexpr float kRoughness = 0.2f;

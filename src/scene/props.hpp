@@ -78,6 +78,9 @@ inline constexpr const char* kViewModel = "view_model";
 // default), or `kDithered` (see MaterialDesc::dithered).
 inline constexpr const char* kTransparency = "transparency";
 inline constexpr const char* kDithered = "dithered";
+// How a material answers light: as plain surfaces do (the default), or `kSkin` (see MaterialDesc::skin).
+inline constexpr const char* kShading = "shading";
+inline constexpr const char* kSkin = "skin";
 inline constexpr const char* kWater = "water";
 inline constexpr const char* kWaveHeight = "wave_height";
 inline constexpr const char* kWavelength = "wavelength";

@@ -79,6 +79,13 @@ bool dithered(const cgltf_material& material) {
   return get_string(parsed.properties, props::kTransparency).value_or("") == props::kDithered;
 }
 
+// What a material's custom properties say of whether it is lit as skin.
+bool skin(const cgltf_material& material) {
+  if (material.extras.data == nullptr) return false;
+  const ExtrasParseResult parsed = parse_extras(material.extras.data);
+  return get_string(parsed.properties, props::kShading).value_or("") == props::kSkin;
+}
+
 // Limits also keep malformed custom properties from creating invalid shader arithmetic.
 constexpr double kMaxWaveHeight = 10.0;
 constexpr double kMinWavelength = 0.05;
@@ -182,6 +189,7 @@ MaterialDesc GltfReader::load_material(const cgltf_material& material) const {
   out.alpha_cutoff = material.alpha_cutoff;
   out.double_sided = material.double_sided;
   out.dithered = dithered(material);
+  out.skin = skin(material);
   return out;
 }
 
