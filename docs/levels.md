@@ -210,10 +210,10 @@ holds still and its edges, against the sky or other surfaces, settle smooth: dep
 around where each pixel was, so a silhouette keeps its history. Thin cut-outs and very fast details can still
 shimmer as fewer temporal samples are retained.
 
-Below `ultra`, the qualities draw the scene smaller than the window and rebuild it at full size
-from the frames before (temporal upscaling): `high` at three quarters of the window's width and
-height (about 56% of its pixels), `medium` at two thirds, `low` at half. The view is moved to more
-places the smaller it is drawn (15 at three quarters, 32 at half), so that over a few frames each
+`medium` and `low` draw the scene smaller than the window and rebuild it at full size from the
+frames before (temporal upscaling): `medium` at two thirds of the window's width and height (about
+45% of its pixels), `low` at half; `ultra` and `high` draw the window's size. The view is moved to
+more places the smaller it is drawn (18 at two thirds, 32 at half), so that over a few frames each
 pixel of the window is sampled near its middle; each pixel takes this frame's nearest samples, and
 the frames before keep what the others saw. Textures are read as sharp as the window's pixels
 would read them. The interface is always drawn at the window's size. `low`, which has no temporal

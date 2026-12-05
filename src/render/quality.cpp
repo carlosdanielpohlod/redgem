@@ -39,10 +39,10 @@ constexpr float kHighLevelDetail = 0.7f;
 constexpr float kLeastLevelDetail = 0.25f;
 constexpr float kMostLevelDetail = 1.0f;
 // The share of the output's sides the scene is drawn at, rebuilt to full size from the frames
-// before: high about half the pixels (three quarters measured clearly sharper on swaying thin
-// branches than two thirds, for under a frame a second less), medium and low fewer (low, without
-// the frames before, is only stretched).
-constexpr float kHighSceneResolution = 0.75f;
+// before. High draws the window's size: at three quarters, dense swaying grass came out softer
+// than at full size, for about a tenth more frames on a scene its triangles cost most. Medium and
+// low draw fewer pixels (low, without the frames before, is only stretched).
+constexpr float kHighSceneResolution = 1.0f;
 constexpr float kMediumSceneResolution = 0.67f;
 constexpr float kLowSceneResolution = 0.5f;
 

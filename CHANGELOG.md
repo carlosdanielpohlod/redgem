@@ -57,13 +57,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   (`~/.cache/redgem/lods` on Linux), by the mesh's content, so a game loads them instead of making
   them again.
 
-- Temporal upscaling: below `ultra`, the 3D scene is drawn smaller than the window and rebuilt
-  at full size from the frames before, with the jittered views and the motion temporal
-  anti-aliasing already has. `high` draws three quarters of the window's sides, `medium` two
-  thirds, `low` half (stretched, as it has no temporal anti-aliasing); `ultra` draws the window's size, as
-  before. On the island test scene at 1080p on an RTX 4050, `high` gains 8% to 14% (Camera view
-  13.3 to 14.4 frames a second, EdgeView 23.9 to 27.3): its frames cost their triangles more than
-  their pixels. The interface stays at the window's size. A custom quality's `scene_resolution` (0.5 to
+- Temporal upscaling: at `medium` and `low`, the 3D scene is drawn smaller than the window and
+  rebuilt at full size from the frames before, with the jittered views and the motion temporal
+  anti-aliasing already has. `medium` draws two thirds of the window's sides, `low` half
+  (stretched, as it has no temporal anti-aliasing); `ultra` and `high` draw the window's size, as
+  before. (At three quarters, `high` ran 8% to 14% faster on the island test scene at 1080p on an
+  RTX 4050, but its swaying grass came out softer.) The interface stays at the window's size. A custom quality's `scene_resolution` (0.5 to
   1, also in `Settings.quality_details`) sets it. Textures are read as sharp as at full size.
 - `Settings.quality_details` takes `level_detail` too: it was kept in the settings file but
   refused by the script call.

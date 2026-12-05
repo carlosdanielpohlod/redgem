@@ -241,7 +241,7 @@ the same pull request.
   Their foliage keeps the sway it had when they were drawn, until they are drawn again: in a wind
   that sways it by two of their texels or more, that is every few frames, and its shadow there
   sways up to four frames late. A moving camera sees them drawn a few frames before.
-- Drawn smaller than the window (`high`, `medium` and `low`, see `scene_resolution`), the scene
+- Drawn smaller than the window (`medium` and `low`, see `scene_resolution`), the scene
   is rebuilt from the frames before: fine detail that moves (swaying grass and leaves, a moving
   camera) is a little softer than at `ultra`, and a surface newly revealed shows the smaller
   picture for a few frames. A scene that costs its triangles more than its pixels (a dense island)
