@@ -18,14 +18,29 @@
 
 namespace redgem {
 
+class Scene;
+struct GameObject;
+
 // The most drawing records a scene's sets may hold together, counting every LOD.
 inline constexpr std::size_t kMaxScatteredCopies = 262144;
+
+// A level of detail made for one of a set's meshes when it loaded (scene/auto_lods.hpp): its
+// mesh, drawn once a copy's bounding sphere (`radius` in the mesh's own space, times the copy's
+// scale) covers less than `below` of the view's height. One the editor made and saved holds its
+// switch; one made as the game loaded (`made`) moves it with the quality's level detail.
+struct ScatterDetail {
+  int mesh = kNoIndex;
+  float below = 0.0f;
+  float radius = 0.0f;
+  bool made = false;
+};
 
 // A lighter mesh taking over from this distance, in meters. It shares the base template's
 // transform and tint; models must use the same origin, size and orientation.
 struct ScatterLod {
   int mesh = kNoIndex;
   float from = 0.0f;
+  std::vector<ScatterDetail> details{};  // its own levels of detail, nearest first
 };
 
 // A representation's drawing range, including overlap for dithered transitions.
@@ -40,6 +55,7 @@ struct ScatterSet {
   int id = 0;
   std::vector<ScatterLod> lods;  // ordered by distance, after the base mesh
   int mesh = kNoIndex;
+  std::vector<ScatterDetail> details{};  // the base mesh's levels of detail, nearest first
   Vec3 tint = Vec3::one();
   // Drawn only while this far from the camera, in meters (see GameObject).
   float visible_from = 0.0f;
@@ -57,6 +73,10 @@ struct ScatterSet {
   int cover_node = kNoIndex;
   int cover_layer = kNoIndex;
 };
+
+// The levels of detail made for a template's mesh (its children drawn by their size on screen,
+// see scene/auto_lods.hpp), nearest first: what its copies are drawn with between its own levels.
+std::vector<ScatterDetail> scatter_details(const Scene& scene, const GameObject& object);
 
 // Drawing ranges for the base mesh and its lighter replacements. Adjacent levels overlap
 // for `fade` meters, keeping complementary pixels through the existing dither.

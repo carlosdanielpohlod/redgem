@@ -29,7 +29,12 @@ bool same(const Transform& a, const Transform& b) {
 }
 
 bool same(const render_math::DrawnRange& a, const render_math::DrawnRange& b) {
-  return a.from == b.from && a.to == b.to && a.fade == b.fade;
+  const bool same_ends = a.switch_in == b.switch_in && a.switch_out == b.switch_out;
+  return a.from == b.from && a.to == b.to && a.fade == b.fade && same_ends;
+}
+
+render_math::LevelSpan span_of(const render_math::DrawnRange& range) {
+  return {range.from, range.to, range.switch_in, range.switch_out};
 }
 
 // Whether a record would be written from the very same as last time.
@@ -41,19 +46,15 @@ bool same(const RecordSource& a, const RecordSource& b) {
 // Where a fading object's record says it fades (none for the rest, whose shader then works out no noise).
 void fade_in_look(const render_math::DrawnRange& range, render_math::InstanceLook& look) {
   if (range.fade <= 0.0f) return;
-  look.visible_from = range.from;
-  look.visible_to = range.to;
+  look.visible_from = render_math::said_from(span_of(range));
+  look.visible_to = render_math::said_to(span_of(range));
   look.fade = range.fade;
 }
 
-// The distances the frame judges a fading object by: the shader fades it by where its origin is,
-// the frame by its sphere's center, so these take in how far apart those two are.
-render_math::DrawnRange judged_range(render_math::DrawnRange range, const render_math::Sight& seen, Vec3 origin) {
-  if (range.fade <= 0.0f) return range;
-  const float apart = length(seen.sphere.center - origin);
-  range.from = std::max(0.0f, range.from - apart);
-  range.to += apart;
-  return range;
+// How much wider the distances the frame judges a fading object by are (see judged_span): the
+// shader fades it by where its origin is, the frame by its sphere's center.
+float apart_of(const render_math::DrawnRange& range, const render_math::Sight& seen, Vec3 origin) {
+  return range.fade > 0.0f ? length(seen.sphere.center - origin) : 0.0f;
 }
 
 // Whether an object is drawn as the view model: it, or an object it is under, says so.
@@ -117,9 +118,9 @@ std::size_t Renderer::Impl::sight_object(const Scene& scene, const GameObject& o
   const std::size_t next = write_morphs(object, pose ? next_bone + pose->bones * kTexelsPerMatrix : next_bone, look);
   if (temporal.on) note_fresh_record(scene, object, look, pose ? pose->bones : 0);
   const render_math::Sight seen = reach_of(scene, object, pose);
-  const render_math::DrawnRange judged = judged_range(range, seen, worlds[slot].position);
+  const float apart = apart_of(range, seen, worlds[slot].position);
   sights[slot] =
-      ObjectSight{write_record(slot, look, range),   seen, object.mesh, judged.from, judged.to, object.cast_shadow,
+      ObjectSight{write_record(slot, look, range),   seen, object.mesh, span_of(range), apart, object.cast_shadow,
                   drawn_mirrored(pose, worlds[slot])};
   sights[slot].view_model = drawn_apart(scene, object);
   note_caster(scene, object, posed(pose, look));
@@ -146,7 +147,8 @@ std::size_t Renderer::Impl::write_morphs(const GameObject& object, std::size_t f
 
 render_math::DrawnRange Renderer::Impl::drawn_range_of(const GameObject& object) const {
   const auto slot = static_cast<std::size_t>(object.id);
-  return render_math::drawn_range(object, render_math::longest_axis(worlds[slot].scale), view_tan_half_fov);
+  return render_math::drawn_range(object, render_math::longest_axis(worlds[slot].scale), view_tan_half_fov,
+                                  level_detail_of(quality).made_reach);
 }
 
 bool Renderer::Impl::write_record(std::size_t slot, const render_math::InstanceLook& look,

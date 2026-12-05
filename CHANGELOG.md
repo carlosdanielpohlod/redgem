@@ -42,6 +42,17 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   hands over to their ground layer there: past it the layer takes the copies' mean color, measured
   from their mesh as it is seen from afar, and blended in step with their fade. A meadow stays
   green to the horizon instead of ending in bare ground, and the far grass is not drawn.
+- Levels of detail made as a game loads: each opaque mesh of 128 triangles or more gets up to
+  three lighter copies (about a half, a quarter and a tenth of its triangles), cross-faded like
+  other levels. The quality sets where they switch: ultra once a copy looks no more than a
+  quarter of a pixel off at 1080p, with shadows and reflections drawing the picture's own levels;
+  high a little nearer, with shadows switching a little sooner; medium and low once it looks a pixel off, with shadows and reflections switching at half
+  the distance (`level_detail` in a custom quality). Plain objects and `Scatter.place` copies (and
+  their `lods`) both use them; levels a model already has are kept, and the made ones only fill
+  their gaps, except that a small plant's `lods` mesh keeping more than 60% of the triangles of the
+  one before gives way to the lighter made ones. The levels are kept in the user's cache folder
+  (`~/.cache/redgem/lods` on Linux), by the mesh's content, so a game loads them instead of making
+  them again.
 
 ### Changed
 

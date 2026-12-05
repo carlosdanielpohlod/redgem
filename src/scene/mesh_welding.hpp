@@ -34,6 +34,9 @@ Welded weld(PrimitiveDesc& primitive, bool keep_triangle_order);
 // primitives had and have.
 Welded weld_meshes(SceneDesc& scene);
 
+// Orders a primitive's vertices by when its triangles first use them, leaving out those none uses.
+void keep_used_vertices(PrimitiveDesc& primitive);
+
 // Whether two normals (of any length but zero) turn less than kSameNormalDegrees apart.
 bool same_normal(const float* a, const float* b);
 

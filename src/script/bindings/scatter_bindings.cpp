@@ -207,7 +207,8 @@ ScatterLod lod_arg(mrb_state* mrb, mrb_value pair, float previous, float end, fl
   const auto distance = static_cast<float>(mrb_as_float(mrb, mrb_ary_ref(mrb, pair, 1)));
   const auto from = static_cast<float>(more_than(mrb, distance, previous + fade, "lod distance"));
   if (from + fade >= end) mrb_raise(mrb, E_ARGUMENT_ERROR, "lod transition exceeds visible_to");
-  return {template_arg(mrb, mrb_ary_ref(mrb, pair, 0)).mesh, from};
+  const GameObject& level = template_arg(mrb, mrb_ary_ref(mrb, pair, 0));
+  return {level.mesh, from, scatter_details(scene(mrb), level)};
 }
 
 bool covers(const PlaceArgs& args) { return !mrb_nil_p(args.cover_from); }
@@ -275,6 +276,7 @@ ScatterSet placed_set(mrb_state* mrb, const PlaceArgs& args) {
   const float end = drawn_to(mrb, args, object);
   const auto lods = lods_arg(mrb, args, object, end);
   ScatterSet set = set_of(mrb, object, args, scatter_places(args.request, probe_of(mrb, args)), end);
+  set.details = scatter_details(scene(mrb), object);
   set.lods = lods;
   set_cover(mrb, args, set);
   return set;

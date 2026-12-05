@@ -36,6 +36,7 @@ constexpr const char* kScatterDistanceKey = "scatter_distance";
 constexpr const char* kSkyDetailKey = "sky_detail";
 constexpr const char* kOcclusionKey = "ambient_occlusion";
 constexpr const char* kBloomKey = "bloom";
+constexpr const char* kLevelDetailKey = "level_detail";
 
 constexpr float kHalfPixel = 0.5f;  // (rounding to the nearest pixel)
 
@@ -109,7 +110,8 @@ nlohmann::json caps_json(const QualityCaps& caps) {
           {kScatterDistanceKey, caps.scatter_distance},
           {kSkyDetailKey, caps.sky_detail},
           {kOcclusionKey, caps.ambient_occlusion},
-          {kBloomKey, caps.bloom}};
+          {kBloomKey, caps.bloom},
+          {kLevelDetailKey, caps.level_detail}};
 }
 
 void read_caps(const nlohmann::json& json, QualityCaps& caps) {
@@ -121,7 +123,8 @@ void read_caps(const nlohmann::json& json, QualityCaps& caps) {
   using Share = std::pair<const char*, float*>;
   const Share shares[] = {{kShadowDistanceKey, &caps.shadow_distance},   {kScatterDensityKey, &caps.scatter_density},
                           {kScatterDistanceKey, &caps.scatter_distance}, {kSkyDetailKey, &caps.sky_detail},
-                          {kOcclusionKey, &caps.ambient_occlusion},      {kBloomKey, &caps.bloom}};
+                          {kOcclusionKey, &caps.ambient_occlusion},      {kBloomKey, &caps.bloom},
+                          {kLevelDetailKey, &caps.level_detail}};
   for (const auto& [key, share] : shares) read_share(json, key, *share);
 }
 

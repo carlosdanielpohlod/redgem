@@ -26,9 +26,10 @@ float on_with(int image) { return image != kNoIndex ? kOn : kOff; }
 // casters a kept cascade's pass draws), in the view, big enough in it, and at the distance its
 // level of detail is for.
 bool seen(const ObjectSight& sight, const render_math::View& view, bool depth_pass) {
-  return sight.drawn && !sight.view_model && casts_into(sight.cast_shadow, depth_pass) &&
-         render_math::draws_caster(view, sight.moving) &&
-         render_math::sighted(view, sight.sight, sight.visible_from, sight.visible_to);
+  const bool in_pass = sight.drawn && !sight.view_model && casts_into(sight.cast_shadow, depth_pass) &&
+                       render_math::draws_caster(view, sight.moving);
+  const render_math::LevelSpan span = judged_span(sight, view.level_scale);
+  return in_pass && render_math::sighted(view, sight.sight, span.from, span.to);
 }
 
 // Whether a view draws the object in `slot` (see `seen`, and in its share of the casters) and its
@@ -151,9 +152,13 @@ void Renderer::Impl::use_material(int material, ObjectPass& pass) {
 
 // --- Objects ----------------------------------------------------------------------------------
 
-std::size_t Renderer::Impl::draw_objects(bool depth_pass, Vec3 viewer, float detail_angle, float copy_angle) {
+std::size_t Renderer::Impl::draw_objects(bool depth_pass, Vec3 viewer, float detail_angle, float level_bias,
+                                         float copy_angle) {
   render_math::View view = view_of(depth_pass, viewer, detail_angle);
   view.copy_min_angle = copy_angle;
+  view.level_scale = level_bias;
+  send_level_scale(depth_pass ? depth_shader : shader, depth_pass ? depth_uniforms.levels : lit_uniforms.levels,
+                   level_bias);
   gather_copies(view, depth_pass);
   const std::size_t first = append_slots(slots, batches.slots());
   ObjectPass objects = object_pass(depth_pass, view);
@@ -177,6 +182,7 @@ render_math::View Renderer::Impl::view_of(bool depth_pass, Vec3 viewer, float de
 
 void Renderer::Impl::draw_batches(std::size_t first, ObjectPass& pass) {
   for (const render_math::InstanceBatch& batch : batches.batches()) draw_batch(batch, first, pass);
+  use_level_range(render_math::kOwnRange, pass);  // (what draws after the pass reads its records')
 }
 
 void Renderer::Impl::draw_staged(std::size_t first, ObjectPass& pass, bool cut_first) {
@@ -242,6 +248,7 @@ void Renderer::Impl::gather_wound(const render_math::View& view, bool depth_pass
 void Renderer::Impl::draw_batch(const render_math::InstanceBatch& batch, std::size_t first, ObjectPass& pass) {
   const InstanceRun run{slots.id, first + batch.first, batch.count};
   face_by_winding(batch.mirrored, pass);
+  use_level_range(batch.range, pass);
   for (const GpuPrimitive& primitive : meshes[static_cast<std::size_t>(batch.mesh)])
     draw_primitive(primitive, run, pass);
 }

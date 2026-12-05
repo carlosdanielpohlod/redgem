@@ -11,6 +11,9 @@
 #include "core/log.hpp"
 #include "core/safe_path.hpp"
 #include "scene/gltf/gltf_loader.hpp"
+#include "core/stopwatch.hpp"
+#include "scene/auto_lods.hpp"
+#include "scene/detail_level_cache.hpp"
 #include "scene/mesh_welding.hpp"
 #include "scene/prefabs.hpp"
 
@@ -28,12 +31,14 @@ std::variant<SceneDesc, std::string> read_scene_file(const std::filesystem::path
   try {
     SceneDesc scene = prefabs::resolve(std::move(loaded.scene), game_dir, read_prefab_limits(game_dir));
     attach_terrain_layers(scene, game_dir, reading);
-    mesh_welding::weld_meshes(scene);  // (drawn or not: its colliders are the same everywhere)
+    prepare_played_meshes(scene, reading == TerrainReading::WeightsAndPictures);
     return scene;
   } catch (const std::exception& error) {
     return std::string(error.what());
   }
 }
+
+constexpr float kMillisecondsPerSecond = 1000.0f;
 
 // Where the scene a script calls `name` is in a game's folder.
 std::filesystem::path scene_in_game(const std::string& name) {
@@ -42,6 +47,19 @@ std::filesystem::path scene_in_game(const std::string& name) {
 }
 
 }  // namespace
+
+void prepare_played_meshes(SceneDesc& scene, bool levels) {
+  mesh_welding::weld_meshes(scene);  // (drawn or not: its colliders are the same everywhere)
+  if (levels) add_played_levels(scene);
+}
+
+void add_played_levels(SceneDesc& scene) {
+  Stopwatch watch;
+  const auto_lods::Added added = auto_lods::add_levels(scene, detail_level_cache::default_folder());
+  if (added.levels == 0) return;
+  const auto milliseconds = static_cast<int>(watch.lap() * kMillisecondsPerSecond);
+  log::info(auto_lods::summary(added) + " in " + std::to_string(milliseconds) + " ms");
+}
 
 bool is_game_folder(const std::filesystem::path& folder) {
   return game_files::is_file(folder / config::kSceneFileName);

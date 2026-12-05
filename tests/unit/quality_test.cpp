@@ -121,3 +121,30 @@ TEST_CASE("a quality draws a share of a scattered set's copies, spread over them
   CHECK(whole.places.size() == 100);
   CHECK(render_math::thinned_set(set, 0.0f, 1.0f).places.empty());
 }
+
+TEST_CASE("ultra draws made levels where they were made for, the presets below nearer and lighter") {
+  const LevelDetail ultra = level_detail_of(preset_caps(QualityPreset::Ultra));
+  CHECK(ultra.made_reach == doctest::Approx(1.0f));
+  CHECK(ultra.shadow_bias == doctest::Approx(1.0f));  // the sun's shadow drawn from the picture's levels
+  CHECK(ultra.reflection_bias == doctest::Approx(1.0f));
+  CHECK(level_detail_of(preset_caps(QualityPreset::High)).reflection_bias == doctest::Approx(1.0f));  // the water
+  const QualityPreset order[] = {QualityPreset::Low, QualityPreset::Medium, QualityPreset::High, QualityPreset::Ultra};
+  for (int at = 1; at < 4; ++at) {
+    const LevelDetail lower = level_detail_of(preset_caps(order[at - 1]));
+    const LevelDetail higher = level_detail_of(preset_caps(order[at]));
+    CHECK(lower.made_reach <= higher.made_reach);
+    CHECK(lower.shadow_bias >= higher.shadow_bias);
+    CHECK(lower.reflection_bias >= higher.reflection_bias);
+  }
+  const LevelDetail low = level_detail_of(preset_caps(QualityPreset::Low));
+  CHECK(low.made_reach == doctest::Approx(0.25f));  // a pixel off where they take over
+  CHECK(low.shadow_bias == doctest::Approx(2.0f));
+}
+
+TEST_CASE("a custom level detail is held between the least and the most") {
+  QualityCaps caps;
+  caps.level_detail = 0.0f;
+  CHECK(level_detail_of(caps).made_reach == level_detail_of(preset_caps(QualityPreset::Low)).made_reach);
+  caps.level_detail = 2.0f;
+  CHECK(level_detail_of(caps).made_reach == doctest::Approx(1.0f));
+}

@@ -2,8 +2,8 @@
 
 #include <stdexcept>
 
+#include "app/scene_files.hpp"
 #include "core/safe_path.hpp"
-#include "scene/mesh_welding.hpp"
 #include "scene/props.hpp"
 
 namespace redgem {
@@ -44,7 +44,7 @@ prefabs::Source read_prefab(const std::string& file, const std::filesystem::path
   prefabs::Source prefab;
   prefab.scene = prefabs::resolve(prefab_reference(file), game_dir, limits);
   require_rigid_prefab(prefab.scene);
-  mesh_welding::weld_meshes(prefab.scene);
+  prepare_played_meshes(prefab.scene, false);  // (levels are added once it fits the budget)
   for (auto& node : prefab.scene.nodes) node.props.erase(props::kPrefab);
   return prefab;
 }
@@ -59,6 +59,8 @@ const prefabs::Source& Engine::load_runtime_prefab(const std::string& file) {
   auto prefab = read_prefab(file, options_.game_dir, available);
   const auto bytes = prefabs::asset_bytes(prefab.scene) + prefabs::instance_bytes(prefab.scene);
   if (bytes > available) throw std::runtime_error("runtime prefab asset budget exceeded");
+  // (Its levels of detail are the engine's doing: they do not count against the game's budget.)
+  if (presenter_->draws_pictures()) add_played_levels(prefab.scene);
   prefabs::transfer_assets(scene_desc_, prefab);
   runtime_prefab_bytes_ += bytes;
   ++scene_generation_;

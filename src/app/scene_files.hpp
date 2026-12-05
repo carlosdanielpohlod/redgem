@@ -10,6 +10,13 @@
 
 namespace redgem {
 
+// A played scene's meshes made ready to draw: their vertices welded (mesh_welding.hpp) and, when
+// `levels` (it is drawn), their levels of detail added (auto_lods.hpp, kept in the user's cache),
+// with how long that took logged.
+void prepare_played_meshes(SceneDesc& scene, bool levels);
+// The levels of detail of a played scene's meshes alone (their vertices welded already).
+void add_played_levels(SceneDesc& scene);
+
 // Whether a folder is a game: it holds the scene a game starts with (scene.glb).
 bool is_game_folder(const std::filesystem::path& folder);
 

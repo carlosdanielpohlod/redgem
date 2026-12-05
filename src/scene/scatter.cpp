@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "scene/dice.hpp"
+#include "scene/scene.hpp"
 
 namespace redgem {
 namespace {
@@ -41,7 +42,25 @@ std::optional<Transform> place_one(Dice& dice, const ScatterRequest& request, co
   return place;
 }
 
+// Whether an object is a level of detail of its parent, drawn below some size on screen.
+bool detail_level(const GameObject& object) {
+  return object.mesh != kNoIndex && object.screen_level.radius > 0.0f && std::isfinite(object.screen_level.to);
+}
+
+ScatterDetail detail_of(int mesh, const ScreenLevel& level) { return {mesh, level.to, level.radius, level.made}; }
+
 }  // namespace
+
+std::vector<ScatterDetail> scatter_details(const Scene& scene, const GameObject& object) {
+  std::vector<ScatterDetail> details;
+  for (const ObjectId child : object.children) {
+    const GameObject& level = scene.at(child);
+    if (detail_level(level)) details.push_back(detail_of(level.mesh, level.screen_level));
+  }
+  std::sort(details.begin(), details.end(),
+            [](const ScatterDetail& a, const ScatterDetail& b) { return a.below > b.below; });
+  return details;
+}
 
 std::vector<Transform> scatter_places(const ScatterRequest& request, const GroundProbe& ground) {
   Dice dice(request.seed);

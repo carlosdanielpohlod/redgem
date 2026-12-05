@@ -96,7 +96,7 @@ void Renderer::Impl::draw_shadow_tile(const Camera3D& view, int tile, Vec3 viewe
   const render_math::ShadowTile place = render_math::shadow_tile(tile);
   rlViewport(atlas_pixels(place.x), atlas_pixels(place.y), kTilePixels, kTilePixels);
   BeginMode3D(view);
-  draw_objects(true, viewer);
+  draw_objects(true, viewer, kUsualDetail, level_detail_of(quality).shadow_bias);
   EndMode3D();
 }
 

@@ -49,6 +49,7 @@
 #include "render/underwater.hpp"
 #include "render/water_ripple_packet.hpp"
 #include "render/instance_records.hpp"
+#include "render/level_span.hpp"
 #include "render/local_shadows.hpp"
 #include "render/material_alpha.hpp"
 #include "render/mesh_pass.hpp"
@@ -57,6 +58,7 @@
 #include "render/render_math.hpp"
 #include "render/renderer.hpp"
 #include "render/scatter_chunks.hpp"
+#include "render/scatter_details.hpp"
 #include "render/scene_lights.hpp"
 #include "render/screen_levels.hpp"
 #include "render/shader_programs.hpp"
@@ -75,7 +77,9 @@
 namespace redgem {
 namespace render_detail {
 
-inline constexpr int kNoMaterialYet = -2;  // no material index (kNoIndex is the fallback material)
+inline constexpr float kUsualDetail = 0.0f;  // the smallest angle a pass draws: smallest_angle_drawn's own
+inline constexpr int kNoLevelRangeYet = -2;  // no level range sent yet (kOwnRange is one: the records')
+inline constexpr int kNoMaterialYet = -2;    // no material index (kNoIndex is the fallback material)
 inline constexpr ::Color kWhite{config::kMaxColorByte, config::kMaxColorByte, config::kMaxColorByte,
                                 config::kMaxColorByte};  // also the tint that leaves a drawn texture unchanged
 inline constexpr ::Color kBlack{0, 0, 0, config::kMaxColorByte};
@@ -151,13 +155,19 @@ struct ObjectSight {
   bool drawn = false;
   render_math::Sight sight;
   int mesh = kNoIndex;
-  float visible_from = 0.0f;
-  float visible_to = 0.0f;
+  render_math::LevelSpan span;  // the distances its level of detail is drawn at, from its origin
+  float apart = 0.0f;           // how far its sphere's center is from its origin, when it fades
   bool cast_shadow = true;
   bool mirrored = false;    // its placement mirrors it (see `mirrors` in scene/transform.hpp)
   bool view_model = false;  // drawn in the view model's pass alone (see renderer_view_model.cpp)
   bool moving = false;      // drawn over the kept shadow cascades, not held in them (see still_casters.hpp)
 };
+
+// The distances a pass with level scale `level_scale` judges an object's sphere by: its shader
+// fades it by where its origin is, the pass by its sphere's center.
+inline render_math::LevelSpan judged_span(const ObjectSight& sight, float level_scale) {
+  return render_math::widened(render_math::scaled(sight.span, level_scale), sight.apart);
+}
 
 // The sun and the sky's light a frame is lit with, as the lit shader takes them: what the view
 // model is lit with too.
@@ -202,6 +212,7 @@ struct ObjectPass {
   bool last_two_sided = false;
   bool mirrored = false;  // the winding the pass is drawing with: clockwise front faces when true
   int last_terrain = kNoTerrainYet;
+  int level_range = kNoLevelRangeYet;  // the distances its shader was last given (InstanceBatch::range)
 };
 
 // A terrain with ground layers on the graphics card: which object and mesh it is, and its look.
@@ -213,10 +224,12 @@ struct GpuTerrain {
   render_math::TerrainLook look;
 };
 
-// What of the scattered copies a quality draws (see QualityCaps): a share of them, so far.
+// What of the scattered copies a quality draws (see QualityCaps): a share of them, so far, and
+// how far the levels of detail made for them hold (LevelDetail::made_reach).
 struct ScatterQuality {
   float density = 1.0f;
   float reach = 1.0f;
+  float made_reach = 1.0f;
 };
 
 // A sky picture on the graphics card, and its light (see sky_light.hpp).
@@ -481,6 +494,13 @@ struct Renderer::Impl {
   std::uint64_t scatter_version = 0;                        // of the scattered copies laid out (see Scattered)
   render_detail::ScatterQuality scatter_quality;            // what of them they were laid out with
   std::vector<render_math::ScatterLayout> scatter_layouts;  // whose records come first
+  // The distances of the levels drawn from other levels' records, as the shaders take them (from,
+  // to, faded over, on), by InstanceBatch::range.
+  std::vector<Vector4> level_ranges;
+  // The tangent of half the field of view the scattered copies' made levels were placed for.
+  float laid_out_tan = 0.0f;
+  // Each uploaded mesh's triangles, as the scattered copies were last laid out (weak levels).
+  std::vector<std::size_t> mesh_triangles;
   std::size_t scattered_records = 0;  // theirs come first in the frame's texels, the objects' after
   float wind = 0.0f;                  // of the environment
   float glow_limit = 0.0f;            // of the environment (0: glowing particles are not gathered apart)
@@ -825,8 +845,10 @@ struct Renderer::Impl {
   // Draws what the current 3D view can see, copies of a mesh that come together in one call per
   // part. `viewer` is the game camera in both passes: detail is judged by how big things look to
   // the player, not to the sun. Returns where the pass's record numbers start in `slots`.
+  // `level_bias` makes it take coarser levels of detail than the view does (level_span.hpp);
   // `copy_angle`: the smallest a scattered copy is drawn at, when more than `detail_angle`.
-  std::size_t draw_objects(bool depth_pass, Vec3 viewer, float detail_angle = 0.0f, float copy_angle = 0.0f);
+  std::size_t draw_objects(bool depth_pass, Vec3 viewer, float detail_angle = render_detail::kUsualDetail,
+                           float level_bias = render_math::kNoLevelBias, float copy_angle = 0.0f);
   // What the pass being set up sees (in the shadow map's, the nearer cascades and which casters).
   render_math::View view_of(bool depth_pass, Vec3 viewer, float detail_angle) const;
   void draw_batches(std::size_t first, ObjectPass& pass);
@@ -878,9 +900,25 @@ struct Renderer::Impl {
   // One set's, from record `first` on. Returns the record after its last.
   void lay_out_sets(const Scattered& scattered, const render_detail::ScatterQuality& wanted);
   std::size_t lay_out_set(const ScatterSet& authored, std::size_t first);
+  std::vector<std::size_t> triangle_counts() const;
   // Whether the scattered copies are laid out already as they are now, with that quality.
   bool laid_out_as(std::uint64_t version, const render_detail::ScatterQuality& wanted) const;
-  std::size_t lay_out_level(const ScatterSet& set, const ScatterLevel& level, std::size_t first);
+  // A level of a set: its own records (from `first` on) for one of the set's own levels, else
+  // those of the own level it was made for (`own`: the layout of each, by source). Returns the
+  // record after its last.
+  std::size_t lay_out_level(const ScatterSet& set, const render_math::DrawnLevel& level, std::size_t first,
+                            std::vector<int>& own);
+  std::size_t lay_out_records(const ScatterSet& set, const render_math::DrawnLevel& level, std::size_t first);
+  // The records of a set's copies in `order`, from `first` on, each with its own tint on `look`.
+  std::size_t write_copies(const ScatterSet& set, render_math::InstanceLook look, std::size_t first,
+                           const std::vector<std::size_t>& order);
+  void lay_out_made(const render_math::DrawnLevel& level, int source, float fade);
+  // Where the shader of a pass takes the distances of a level drawn from another's records.
+  int level_range_location(const Shader& program) const;
+  // Sends a pass's level scale, its `bias` (level_span.hpp), to `levels`' shader.
+  void send_level_scale(const Shader& program, const render_detail::LevelUniforms& levels, float bias);
+  // Hands the pass's shader the distances of `range` (InstanceBatch::range), when it changes.
+  void use_level_range(int range, ObjectPass& pass);
   // Adds to `batches` the cells the view sees.
   void gather_scattered(const render_math::View& view, bool depth_pass);
 

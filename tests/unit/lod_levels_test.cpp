@@ -229,6 +229,16 @@ TEST_CASE("sizes on screen become distances, and two levels next to each other c
   CHECK(render_math::longest_axis(Vec3{1.0f, -3.0f, 2.0f}) == doctest::Approx(3.0f));
 }
 
+TEST_CASE("a level made as the game loaded switches at the quality's share of its distance") {
+  constexpr float kHalfReach = 0.5f;
+  GameObject made = object_with({kFirstSize, std::numeric_limits<float>::infinity(), kRadius, kFade});
+  const float switch_at = kRadius / (kFirstSize * kTanHalfFov);
+  CHECK(render_math::drawn_range(made, 1.0f, kTanHalfFov, kHalfReach).to == doctest::Approx(switch_at));  // saved
+  made.screen_level.made = true;
+  CHECK(render_math::drawn_range(made, 1.0f, kTanHalfFov, kHalfReach).to == doctest::Approx(switch_at * kHalfReach));
+  CHECK(render_math::drawn_range(made, 1.0f, kTanHalfFov).to == doctest::Approx(switch_at));
+}
+
 TEST_CASE("an object without a level of detail keeps its own distances and does not fade") {
   GameObject object;
   object.visible_from = kNear;

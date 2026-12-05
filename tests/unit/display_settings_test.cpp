@@ -161,6 +161,13 @@ TEST_CASE("a custom quality changed in part keeps the rest of what it was") {
   CHECK(quality_caps(read).bloom == doctest::Approx(0.5f));
 }
 
+TEST_CASE("a custom quality's level detail is kept as a share") {
+  const DisplaySettings read =
+      display_from_json({{"quality", "custom"}, {"custom_quality", {{"level_detail", 0.5}}}}, DisplaySettings{});
+  CHECK(quality_caps(read).level_detail == doctest::Approx(0.5f));
+  CHECK(display_json(read)["custom_quality"]["level_detail"].get<float>() == doctest::Approx(0.5f));
+}
+
 TEST_CASE("the window sizes offered are the usual ones that fit the monitor, and the monitor's own") {
   const std::vector<SurfaceSize> sizes = window_sizes_for({1920, 1080});
   REQUIRE_FALSE(sizes.empty());

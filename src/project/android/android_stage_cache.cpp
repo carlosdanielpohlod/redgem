@@ -105,14 +105,8 @@ fs::path resolve_cache(const fs::path& requested, std::string& error) {
 }  // namespace
 
 fs::path cache_root_on(platform::Desktop desktop, const fs::path& home, const fs::path& named) {
-  if (desktop == platform::Desktop::Windows) return named.is_absolute() ? named / "RedGem" / kCacheFolder : fs::path{};
-  if (desktop == platform::Desktop::Mac) {
-    if (!home.is_absolute()) return {};
-    return home / "Library" / "Caches" / "RedGem" / kCacheFolder;
-  }
-  if (named.is_absolute()) return named / "redgem" / kCacheFolder;
-  if (!home.is_absolute()) return {};
-  return home / ".cache" / "redgem" / kCacheFolder;
+  const fs::path cache = platform::user_cache_dir_on(desktop, home, named);
+  return cache.empty() ? cache : cache / kCacheFolder;
 }
 
 fs::path cache_root() {
