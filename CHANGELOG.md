@@ -75,12 +75,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - With three or four shadow cascades, the ones after the second are kept as they were drawn for
   as long as the camera, the sun and what stands still in them stay where they were: a still view
   draws them once. What moves (a character, a car, particles) is drawn over a copy of them every
-  frame, so its shadow is never late. Foliage keeps the sway it had when they were drawn: they
-  are kept for good only while the wind sways it by less than two of their texels, and otherwise
-  take turns, each kept one frame. An object is held in them once it has stood still for 30 frames. A camera that moves
-  more than half a meter, a turning sun, a new setting or scene, and an object they hold that
-  moves, goes or comes to rest draw them again. The copy takes 16 MB of graphics memory with
-  three cascades, 32 MB with four.
+  frame, so its shadow is never late. An object is held in them once it has stood still for 30
+  frames. Once the camera has moved a quarter of a meter, the next of each is drawn aside a
+  quarter of its casters a frame while the kept one is still shown, and takes its place when
+  whole: a moving camera no longer makes every other frame slow. Foliage keeps the sway it had
+  when they were drawn; in a wind that sways it by two of their texels or more, their next is
+  drawn aside all the time, in halves. A turning sun, a new setting or scene, a camera that jumps
+  more than a meter and a half, and an object they hold that moves, goes or comes to rest draw
+  them again at once. The copies take 32 MB of graphics memory with three cascades, 64 MB with
+  four.
 - The sun's farther shadow cascades leave out the casters whose shadows fall only where a nearer
   cascade is looked up: the shadow pass draws about a quarter fewer triangles on a dense forest
   scene, with the same picture.

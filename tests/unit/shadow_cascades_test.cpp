@@ -193,7 +193,8 @@ constexpr float kGale = 10.0f;              // a wind whose sway any cascade's t
 constexpr float kSmallCaster = 0.5f;        // meters across a held caster's sphere
 constexpr std::uint64_t kDrawnOn = 100;     // the frame a cascade was drawn on
 constexpr std::uint64_t kLongAfter = 1000;  // a frame long after it
-constexpr int kTurnFrames = 8;              // frames watched taking turns
+constexpr float kRebuildMove = 0.75f;       // meters: past kRebuildDrift, within kKeptCascadeDrift
+constexpr std::uint64_t kFastFrames = 3;    // frames a fast view takes to move kRebuildMove
 
 Cascades cascades_from(Vector3 position, Vec3 to_sun = kSlantedSun, int count = kFour) {
   return fit_cascades(camera_at(position, {0.0f, 0.0f, -1.0f}), normalize(to_sun), count, kDistance);
@@ -206,28 +207,6 @@ KeptCascade drawn(const Cascades& cascades, int cascade, std::uint64_t frame = k
 bool kept(const KeptCascade& kept, const Cascades& now, int cascade, float wind = kCalm,
           std::uint64_t frame = kLongAfter) {
   return keeps_cascade(kept, now, cascade, {normalize(kSlantedSun), wind, frame});
-}
-
-// The far cascades not kept on `frame` in a gale drawn afresh: how many.
-int draw_due(std::array<KeptCascade, kMaxShadowCascades>& held, const Cascades& cascades, std::uint64_t frame) {
-  int count = 0;
-  for (int i = kFirstFar; i < cascades.count; ++i) {
-    KeptCascade& one = held[static_cast<std::size_t>(i)];
-    if (kept(one, cascades, i, kGale, frame)) continue;
-    one = drawn(cascades, i, frame);
-    ++count;
-  }
-  return count;
-}
-
-// How many far cascades are drawn afresh on each of kTurnFrames frames in a gale, from all drawn.
-std::vector<int> drawn_each_frame(const Cascades& cascades) {
-  std::array<KeptCascade, kMaxShadowCascades> held{};
-  for (int i = kFirstFar; i < cascades.count; ++i) held[static_cast<std::size_t>(i)] = drawn(cascades, i);
-  std::vector<int> counts;
-  for (std::uint64_t frame = kDrawnOn + 1; frame <= kDrawnOn + kTurnFrames; ++frame)
-    counts.push_back(draw_due(held, cascades, frame));
-  return counts;
 }
 
 }  // namespace
@@ -279,16 +258,34 @@ TEST_CASE(
   CHECK_FALSE(kept(drawn(cascades, kLastOfFour), cascades, kLastOfFour, kGale));
 }
 
-TEST_CASE("in a wind they cannot hold, the far cascades take turns: each kept one frame, one drawn a frame") {
+TEST_CASE("a moving view draws a kept cascade's next aside once it drifts, and shows the kept one meanwhile") {
+  const Cascades still = cascades_from({0.0f, kEyeHeight, 0.0f});
+  const KeptCascade far = drawn(still, kFirstFar);
+  CHECK_FALSE(wants_rebuild(far, still, kFirstFar, kCalm));
+  CHECK_FALSE(wants_rebuild(far, cascades_from({kNudge, kEyeHeight, 0.0f}), kFirstFar, kCalm));
+  const Cascades moved = cascades_from({kRebuildMove, kEyeHeight, 0.0f});
+  CHECK(wants_rebuild(far, moved, kFirstFar, kCalm));
+  CHECK(kept(far, moved, kFirstFar));
+  CHECK(build_parts(far, moved, kFirstFar, {normalize(kSlantedSun), kCalm, kLongAfter}) == kBuildParts);
+  // A fast view (as far in a few frames): fewer parts, for the next to be whole in time.
+  const int fast = build_parts(far, moved, kFirstFar, {normalize(kSlantedSun), kCalm, kDrawnOn + kFastFrames});
+  CHECK(fast >= 1);
+  CHECK(fast < kBuildParts);
+  // A nearer cascade that drifted as far asks for the next too.
+  KeptCascade nearer_moved = far;
+  nearer_moved.nearer[0].x -= kRebuildMove;
+  CHECK(wants_rebuild(nearer_moved, still, kFirstFar, kCalm));
+}
+
+TEST_CASE("in a wind they cannot hold, the far cascades are drawn aside all the time, a few frames each") {
   const Cascades cascades = cascades_from({0.0f, kEyeHeight, 0.0f});
-  // Drawn on a frame, kept the next unless it is its turn, never two frames on.
-  const bool kept_next = kept(drawn(cascades, kFirstFar), cascades, kFirstFar, kGale, kDrawnOn + 1);
-  const bool other_kept_next = kept(drawn(cascades, kLastOfFour), cascades, kLastOfFour, kGale, kDrawnOn + 1);
-  CHECK(kept_next != other_kept_next);
-  CHECK_FALSE(kept(drawn(cascades, kFirstFar), cascades, kFirstFar, kGale, kDrawnOn + kFarCascadeRate));
-  // Once in step, one of the two is drawn each frame.
-  const std::vector<int> counts = drawn_each_frame(cascades);
-  for (std::size_t frame = 1; frame < counts.size(); ++frame) CHECK(counts[frame] == 1);
+  const KeptCascade far = drawn(cascades, kFirstFar);
+  CHECK(wants_rebuild(far, cascades, kFirstFar, kGale));
+  CHECK(build_parts(far, cascades, kFirstFar, {normalize(kSlantedSun), kGale, kLongAfter}) == kSwayBuildParts);
+  // Shown while the next is drawn, then one more: no longer.
+  const auto shown_for = static_cast<std::uint64_t>(kTwo * kSwayBuildParts);
+  CHECK(kept(far, cascades, kFirstFar, kGale, kDrawnOn + shown_for));
+  CHECK_FALSE(kept(far, cascades, kFirstFar, kGale, kDrawnOn + shown_for + 1));
 }
 
 TEST_CASE("a kept cascade is drawn again when a caster it holds changes in its view, and not for one outside it") {

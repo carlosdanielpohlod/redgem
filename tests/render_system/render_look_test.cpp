@@ -249,6 +249,8 @@ constexpr float kSameSpot = 0.005f;            // and of the picture across its 
 constexpr Vec3 kSunTilt{-60.0f, 30.0f, 0.0f};  // degrees: the sun's light comes down slanted ...
 constexpr float kSunTurn = 2.0f;               // ... and turns this much a frame
 constexpr int kTurningFrames = 4;
+constexpr float kCameraStep = 0.2f;  // meters the camera glides a frame: past where the far cascades'
+constexpr int kGlidingFrames = 12;   // next are drawn aside, and on past where they are drawn whole
 
 // The pole in the sun, its shadow in a far cascade, lit by a sun object turned `tilt`.
 SceneDesc pole_under(Vec3 tilt) {
@@ -334,7 +336,29 @@ std::vector<Moment> turning_sun() {
   return moments;
 }
 
+// The pole held in the far cascades, then the camera gliding sideways a step a frame.
+std::vector<Moment> gliding_camera() {
+  RenderStage stage;
+  SceneDesc desc = pole_under(kSunTilt);
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  hold(stage, scene, "shadow_glide_held");
+  const ObjectId camera = scene.find("Camera");
+  std::vector<Moment> moments;
+  for (int frame = 0; frame < kGlidingFrames; ++frame) {
+    scene.at(camera).local.position.x += kCameraStep;
+    moments.push_back(drawn_moved(stage, scene, desc, camera, "shadow_glide_moving"));
+  }
+  return moments;
+}
+
 }  // namespace
+
+TEST_CASE("as the camera glides, the kept far cascades' next are drawn aside in parts: the shadow stays right") {
+  const std::vector<Moment> moments = gliding_camera();
+  for (const Moment& moment : moments) REQUIRE(moment.shadow.count > kSomeShadow);
+  check_against_fresh(moments, "shadow_glide_fresh");
+}
 
 TEST_CASE("a pole held in the kept far cascades casts its shadow where it is every frame once it moves") {
   const std::vector<Moment> moments = moving_pole();

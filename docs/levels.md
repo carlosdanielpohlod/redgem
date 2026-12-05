@@ -182,9 +182,11 @@ distance to what casts them (a tree's shadow is sharp at its trunk and soft at i
 cascade draws the scene's casters once more: a forest of tens of thousands of copies costs more
 with four than with one. The cascades after the second are kept as they were drawn
 while the view, the sun and what stands still in them stay where they were. What moves is drawn
-over a copy of them every frame; a camera that moves more than half a meter, a turning sun, or a
-still object that moves, goes or comes to rest draws them again. In a wind that sways foliage by
-more than two of their texels they are kept one frame only, taking turns. `msaa = 4` smooths edges with four samples a pixel; cut-out materials
+over a copy of them every frame. As the camera moves, the next of each is drawn aside a share of
+its casters a frame and takes the kept one's place when whole, so a walk or a flight costs about
+the same every frame; a turning sun, or a still object that moves, goes or comes to rest draws
+them again at once. In a wind that sways foliage by two of their texels or more, their next is
+drawn aside all the time. `msaa = 4` smooths edges with four samples a pixel; cut-out materials
 (grass, leaves) then let those samples smooth their edges too, which keeps a meadow from
 shimmering as the camera moves. Without it, cut-out edges are smoothed afterwards with the rest of
 the picture. With `msaa`, the camera's view draws the depth of its cut-out surfaces first, with

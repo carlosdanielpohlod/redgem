@@ -200,9 +200,19 @@ ScatterLayout lay_out_level(const ScatterSet& set, const ScatterLevel& level, co
   return layout;
 }
 
+namespace {
+
+// Whether a view draws cell number `key`: in its share of the casters, and worth drawing.
+bool cell_drawn(const View& view, std::size_t key, const ScatterChunk& chunk) {
+  return in_share(view, key) && chunk_worth_drawing(view, chunk);
+}
+
+}  // namespace
+
 void gather_set(InstanceBatches& batches, const View& view, const ScatterLayout& layout) {
-  for (const ScatterChunk& chunk : layout.chunks) {
-    if (chunk_worth_drawing(view, chunk)) gather_cell(batches, view, layout, chunk);
+  for (std::size_t cell = 0; cell < layout.chunks.size(); ++cell) {
+    const ScatterChunk& chunk = layout.chunks[cell];
+    if (cell_drawn(view, layout.first + cell, chunk)) gather_cell(batches, view, layout, chunk);
   }
 }
 

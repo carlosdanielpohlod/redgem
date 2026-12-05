@@ -131,6 +131,17 @@ struct MorphLocations {
   int vertices = kNoLocation;  // morphVertices
 };
 
+// The next of a kept far cascade, drawn aside a part a frame: the cascades and the nearer ones'
+// leaving out as they stood when it began, and how far along it is.
+struct CascadeBuild {
+  render_math::KeptCascade target;
+  render_math::NearerCascades nearer{};
+  int nearer_count = 0;
+  int part = 0;
+  int parts = 0;
+  bool on = false;
+};
+
 // What a frame knows of an object before any pass: whether it is drawn at all (its record is in
 // the frame's texels), and what a pass judges it by (kept together, so that a pass over tens of
 // thousands of objects reads them one after the other).
@@ -482,8 +493,11 @@ struct Renderer::Impl {
   std::array<render_math::KeptCascade, render_math::kMaxShadowCascades> kept_cascades{};
   std::uint64_t shadow_frame = 0;
   // The far cascades' tiles as drawn with what stands still, side by side: what moves is drawn over
-  // a copy of them every frame.
+  // a copy of them every frame. And the next of each, drawn aside a part a frame (build_shadow,
+  // cascade_builds), to take its place when whole.
   RenderTexture2D held_shadow{};
+  RenderTexture2D build_shadow{};
+  std::array<render_detail::CascadeBuild, render_math::kMaxShadowCascades> cascade_builds{};
   // Which objects stand still, by slot, where a held one changed this frame (see still_casters.hpp),
   // and whether any moves.
   std::vector<render_math::CasterState> caster_states;
@@ -494,6 +508,7 @@ struct Renderer::Impl {
   render_math::NearerCascades shadow_nearer{};
   int shadow_nearer_count = 0;
   render_math::Casters shadow_casters = render_math::Casters::All;
+  render_math::CasterShare shadow_share{};
   // The frame's point and spot lights as the lit shader takes them (those casting shadows first),
   // and the shadows they cast.
   std::vector<PointLight> frame_lights;
@@ -988,10 +1003,12 @@ struct Renderer::Impl {
 
   // Renders the scene's depth from the sun and hands the result to the lit shader.
   void draw_shadow_map(const Camera3D& camera, const Environment& env, const ParticleSystem* particles);
-  // held_shadow made as wide as `cascades` needs (none for one alone or near ones only): false when
-  // the card cannot make it, and the far cascades are drawn every frame.
+  // held_shadow and build_shadow made as wide as `cascades` needs (none for one alone or near ones
+  // only): false when the card cannot make them, and the far cascades are drawn every frame.
   bool ensure_held_shadow(int cascades);
-  bool holds_far_cascades(int cascades) const;  // whether held_shadow is as wide as `cascades` needs
+  bool holds_far_cascades(int cascades) const;  // whether they are as wide as `cascades` needs
+  void forget_kept_cascades();                  // none kept, none being drawn aside
+  void release_far_targets();
   void prepare_held_shadow(const render_math::Cascades& cascades);
   void draw_sun_depth(const Camera3D& camera, Vec3 to_sun, const Environment& env, const ParticleSystem* particles);
   // Each cascade into its tile of the map, its matrix into light_matrices; a far one kept as it was
@@ -1001,7 +1018,18 @@ struct Renderer::Impl {
   bool may_keep(const render_math::Cascades& cascades, int cascade) const;
   bool stays_kept(const render_math::Cascades& cascades, int cascade, Vec3 to_sun) const;
   void draw_kept_cascade(const render_math::Cascades& cascades, int cascade, Vec3 viewer, Vec3 to_sun);
+  void keep_cascade(render_math::Cascades& cascades, int cascade, Vec3 viewer, Vec3 to_sun);
+  void use_kept(render_math::Cascades& cascades, int cascade);
   void draw_over_kept(const render_math::Cascades& cascades, int cascade, Vec3 viewer);
+  // The next of a kept cascade drawn aside a part this frame, when due (see
+  // render_math::wants_rebuild): true when it is whole and has taken the kept one's place.
+  bool build_part(const render_math::Cascades& cascades, int cascade, Vec3 viewer, Vec3 to_sun);
+  bool building(const render_math::Cascades& cascades, int cascade, Vec3 to_sun);
+  void start_build(const render_math::Cascades& cascades, int cascade, Vec3 to_sun);
+  void draw_build_part(int cascade, Vec3 viewer);
+  bool finish_build(int cascade);
+  // A far cascade's square in held_shadow or build_shadow.
+  render_detail::DepthSquare far_square(const RenderTexture2D& target, int cascade) const;
   bool draws_over() const;
   // Cascade `cascade` into its tile: cleared first when all or what is held of it is drawn.
   void draw_cascade(const render_math::Cascades& cascades, int cascade, Vec3 viewer, render_math::Casters casters);

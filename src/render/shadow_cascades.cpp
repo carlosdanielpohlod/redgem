@@ -57,7 +57,7 @@ constexpr float kSameLength = 1e-5f;  // a share of a length that still counts a
 
 bool same_length(float a, float b) { return std::fabs(a - b) <= kSameLength * std::max(a, b); }
 
-bool drifted(Vector3 from, Vector3 to) { return Vector3Distance(from, to) > kKeptCascadeDrift; }
+bool drifted(Vector3 from, Vector3 to, float limit) { return Vector3Distance(from, to) > limit; }
 
 // Whether the map is still cut as it was and the sun looks the same way.
 bool same_setting(const KeptCascade& kept, const Cascades& used, int index, Vec3 to_sun) {
@@ -66,16 +66,18 @@ bool same_setting(const KeptCascade& kept, const Cascades& used, int index, Vec3
          same_length(kept.cascade.extent, fitted.extent) && dot(kept.to_sun, to_sun) >= kSameSunCosine;
 }
 
-// Whether a cascade that was at `target`, `extent` across, has moved or been cut otherwise.
-bool moved_or_resized(Vector3 target, float extent, const Cascade& now) {
-  return drifted(target, now.view.target) || !same_length(extent, now.extent);
+// Whether a cascade that was at `target`, `extent` across, has moved past `limit` or been cut
+// otherwise.
+bool moved_or_resized(Vector3 target, float extent, const Cascade& now, float limit) {
+  return drifted(target, now.view.target, limit) || !same_length(extent, now.extent);
 }
 
-// Whether a nearer cascade has moved or been cut otherwise since `kept` left out its casters.
-bool nearer_changed(const KeptCascade& kept, const Cascades& used, int index) {
+// Whether a nearer cascade has moved past `limit` or been cut otherwise since `kept` left out its
+// casters.
+bool nearer_changed(const KeptCascade& kept, const Cascades& used, int index, float limit) {
   for (int i = 0; i < index; ++i) {
     const auto at = static_cast<std::size_t>(i);
-    if (moved_or_resized(kept.nearer[at], kept.nearer_extents[at], used.cascades[at])) return true;
+    if (moved_or_resized(kept.nearer[at], kept.nearer_extents[at], used.cascades[at], limit)) return true;
   }
   return false;
 }
@@ -108,24 +110,36 @@ bool along_within(const SunViewPlace& place, float radius, float sun_distance) {
   return place.depth + radius >= static_cast<float>(kShadowNearPlane) && place.depth - radius <= far;
 }
 
-// Whether cascade `index` is drawn afresh on `frame` when it cannot hold the sway: the far
-// cascades take turns.
-bool its_turn(int index, std::uint64_t frame) {
-  return (frame + static_cast<std::uint64_t>(index)) % kFarCascadeRate == 0;
+// Whether a kept cascade may show the sway as it was when its drawing began: it holds the sway in
+// the wind, or was begun no more than two drawings in parts ago (one shown, the next drawn aside).
+bool sway_kept(const KeptCascade& kept, const KeepMoment& now) {
+  if (holds_sway(kept.cascade, kept.count, now.wind)) return true;
+  return now.frame - kept.frame <= static_cast<std::uint64_t>(kTwo * kSwayBuildParts);
 }
 
-// Whether a kept cascade may show the sway as it was when drawn: it holds the sway in the wind, or
-// was drawn the frame before and it is not its turn.
-bool sway_kept(const KeptCascade& kept, int index, const KeepMoment& now) {
-  if (holds_sway(kept.cascade, kept.count, now.wind)) return true;
-  return kept.frame + 1 == now.frame && !its_turn(index, now.frame);
+// How far a kept cascade has drifted a frame on average since it was begun, meters.
+float drift_a_frame(const KeptCascade& kept, const Cascades& used, int index, std::uint64_t frame) {
+  const Vector3 fitted = used.cascades[static_cast<std::size_t>(index)].view.target;
+  const std::uint64_t frames = std::max<std::uint64_t>(1, frame - kept.frame);
+  return Vector3Distance(kept.cascade.view.target, fitted) / static_cast<float>(frames);
+}
+
+// Whether a kept cascade, or a nearer one it left casters out against, has moved past `limit`.
+bool drifted_past(const KeptCascade& kept, const Cascades& used, int index, float limit) {
+  const Vector3 fitted = used.cascades[static_cast<std::size_t>(index)].view.target;
+  return drifted(kept.cascade.view.target, fitted, limit) || nearer_changed(kept, used, index, limit);
 }
 
 }  // namespace
 
 KeptCascade kept_cascade(const Cascades& used, int index, Vec3 to_sun, std::uint64_t frame) {
-  KeptCascade kept{
-      used.cascades[static_cast<std::size_t>(index)], {}, {}, to_sun, used.sun_distance, used.count, frame, true};
+  KeptCascade kept;
+  kept.cascade = used.cascades[static_cast<std::size_t>(index)];
+  kept.to_sun = to_sun;
+  kept.sun_distance = used.sun_distance;
+  kept.count = used.count;
+  kept.frame = frame;
+  kept.drawn = true;
   for (int i = 0; i < std::min(index, kMaxNearerCascades); ++i) {
     const Cascade& nearer = used.cascades[static_cast<std::size_t>(i)];
     kept.nearer[static_cast<std::size_t>(i)] = nearer.view.target;
@@ -136,9 +150,18 @@ KeptCascade kept_cascade(const Cascades& used, int index, Vec3 to_sun, std::uint
 
 bool keeps_cascade(const KeptCascade& kept, const Cascades& used, int index, const KeepMoment& now) {
   if (!kept.drawn || !keepable(used, index) || !same_setting(kept, used, index, now.to_sun)) return false;
-  if (!sway_kept(kept, index, now)) return false;
-  const Vector3 fitted = used.cascades[static_cast<std::size_t>(index)].view.target;
-  return !drifted(kept.cascade.view.target, fitted) && !nearer_changed(kept, used, index);
+  return sway_kept(kept, now) && !drifted_past(kept, used, index, kKeptCascadeDrift);
+}
+
+bool wants_rebuild(const KeptCascade& kept, const Cascades& used, int index, float wind) {
+  return !holds_sway(kept.cascade, kept.count, wind) || drifted_past(kept, used, index, kRebuildDrift);
+}
+
+int build_parts(const KeptCascade& kept, const Cascades& used, int index, const KeepMoment& now) {
+  const int most = holds_sway(kept.cascade, kept.count, now.wind) ? kBuildParts : kSwayBuildParts;
+  const float step = drift_a_frame(kept, used, index, now.frame);
+  if (step * static_cast<float>(kTwo * most) <= kKeptCascadeDrift - kRebuildDrift) return most;
+  return std::max(1, static_cast<int>((kKeptCascadeDrift - kRebuildDrift) / (kTwo * step)));
 }
 
 bool holds_sway(const Cascade& cascade, int count, float wind) {

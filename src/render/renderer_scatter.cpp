@@ -31,7 +31,7 @@ void Renderer::Impl::lay_out_sets(const Scattered& scattered, const render_detai
   scatter_version = scattered.version();
   scatter_quality = wanted;
   temporal.history_valid = false;  // every object's record moves: none would find its last frame's
-  kept_cascades = {};              // nor would the shadows they held
+  forget_kept_cascades();          // nor would the shadows they held
   scatter_layouts.clear();
   cover_sources.clear();
   covers_stale = true;

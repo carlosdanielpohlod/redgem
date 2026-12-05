@@ -31,9 +31,11 @@ bool seen(const ObjectSight& sight, const render_math::View& view, bool depth_pa
          render_math::sighted(view, sight.sight, sight.visible_from, sight.visible_to);
 }
 
-// Whether a view draws an object (see `seen`) and its winding is the one asked for.
-bool seen_wound(const ObjectSight& sight, const render_math::View& view, bool depth_pass, bool mirrored) {
-  return sight.mirrored == mirrored && seen(sight, view, depth_pass);
+// Whether a view draws the object in `slot` (see `seen`, and in its share of the casters) and its
+// winding is the one asked for.
+bool seen_wound(const ObjectSight& sight, std::size_t slot, const render_math::View& view, bool depth_pass,
+                bool mirrored) {
+  return sight.mirrored == mirrored && render_math::in_share(view, slot) && seen(sight, view, depth_pass);
 }
 
 // Whether the picture's samples smooth a material's cut-out edges (alpha to coverage): one cut out
@@ -168,7 +170,8 @@ render_math::View Renderer::Impl::view_of(bool depth_pass, Vec3 viewer, float de
           render_math::smallest_angle_drawn(detail_angle, depth_pass),
           shadow_nearer,
           depth_pass ? shadow_nearer_count : 0,
-          depth_pass ? shadow_casters : render_math::Casters::All};
+          depth_pass ? shadow_casters : render_math::Casters::All,
+          depth_pass ? shadow_share : render_math::CasterShare{}};
 }
 
 void Renderer::Impl::draw_batches(std::size_t first, ObjectPass& pass) {
@@ -230,7 +233,8 @@ void Renderer::Impl::gather_copies(const render_math::View& view, bool depth_pas
 void Renderer::Impl::gather_wound(const render_math::View& view, bool depth_pass, bool mirrored) {
   for (std::size_t slot = 0; slot < sights.size(); ++slot) {
     const ObjectSight& sight = sights[slot];
-    if (seen_wound(sight, view, depth_pass, mirrored)) batches.add(sight.mesh, scattered_records + slot, mirrored);
+    if (seen_wound(sight, slot, view, depth_pass, mirrored))
+      batches.add(sight.mesh, scattered_records + slot, mirrored);
   }
 }
 

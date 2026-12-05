@@ -100,7 +100,7 @@ void Renderer::Impl::draw_shadow_map(const Camera3D& camera, const Environment& 
   if (strength > 0.0f)
     draw_sun_depth(camera, to_sun, env, particles);
   else
-    kept_cascades = {};  // (what changes meanwhile is not followed: they are drawn afresh after)
+    forget_kept_cascades();  // (what changes meanwhile is not followed: they are drawn afresh after)
   send_shadow_strength(shader, lit_uniforms.shadows, strength);
   send_shadow_strength(particle_shader, particle_uniforms.shadows, strength);
   bind_for_the_frame(shader, lit_uniforms.shadows.map, kShadowTextureSlot, shadow.depth.id);
@@ -136,14 +136,31 @@ void Renderer::Impl::draw_cascades(Cascades& cascades, Vec3 viewer, Vec3 to_sun)
 void Renderer::Impl::draw_or_keep_cascade(Cascades& cascades, int cascade, Vec3 viewer, Vec3 to_sun) {
   const auto at = static_cast<std::size_t>(cascade);
   if (stays_kept(cascades, cascade, to_sun)) {
-    cascades.cascades[at] = kept_cascades[at].cascade;
-    draw_over_kept(cascades, cascade, viewer);
-  } else if (may_keep(cascades, cascade)) {
+    keep_cascade(cascades, cascade, viewer, to_sun);
+    return;
+  }
+  cascade_builds[at] = {};  // (begun against a kept one that is gone)
+  if (may_keep(cascades, cascade)) {
     draw_kept_cascade(cascades, cascade, viewer, to_sun);
   } else {
     draw_cascade(cascades, cascade, viewer, Casters::All);
     kept_cascades[at] = {};
   }
+}
+
+// A kept far cascade shown as it was drawn (or its next, when that is now whole), what moves over it.
+void Renderer::Impl::keep_cascade(Cascades& cascades, int cascade, Vec3 viewer, Vec3 to_sun) {
+  const Cascades fitted = cascades;  // (the next is drawn aside as the cascades now stand)
+  build_part(fitted, cascade, viewer, to_sun);
+  use_kept(cascades, cascade);
+  draw_over_kept(cascades, cascade, viewer);
+}
+
+// The lit shader reads a kept cascade as it was drawn: where it was, through its matrix.
+void Renderer::Impl::use_kept(Cascades& cascades, int cascade) {
+  const auto at = static_cast<std::size_t>(cascade);
+  cascades.cascades[at] = kept_cascades[at].cascade;
+  light_matrices[at] = kept_cascades[at].light;
 }
 
 // held_shadow made to hold the far cascades, when there are any.
@@ -168,21 +185,86 @@ void Renderer::Impl::draw_kept_cascade(const Cascades& cascades, int cascade, Ve
   render_math::KeptCascade& kept = kept_cascades[static_cast<std::size_t>(cascade)];
   kept = render_math::kept_cascade(cascades, cascade, to_sun, shadow_frame);
   draw_cascade(cascades, cascade, viewer, Casters::Held);
+  kept.light = light_matrices[static_cast<std::size_t>(cascade)];
   copy_held_tile(kept.cascade, cascade, true);
   kept.overlaid = draws_over();
   if (kept.overlaid) draw_cascade(cascades, cascade, viewer, Casters::Moving);
 }
 
 // What moves, drawn over a copy of what a kept cascade holds (left as it is when nothing moves and
-// nothing was drawn over it).
+// nothing was drawn over it, or it was just put in place).
 void Renderer::Impl::draw_over_kept(const Cascades& cascades, int cascade, Vec3 viewer) {
   render_math::KeptCascade& kept = kept_cascades[static_cast<std::size_t>(cascade)];
   const bool over = draws_over();
   if (left_as_is(kept, over)) return;
   aim_at_tile(kept.cascade);
   copy_held_tile(kept.cascade, cascade, false);
-  draw_cascade(cascades, cascade, viewer, Casters::Moving);
+  if (over) draw_cascade(cascades, cascade, viewer, Casters::Moving);
   kept.overlaid = over;
+}
+
+bool Renderer::Impl::build_part(const Cascades& cascades, int cascade, Vec3 viewer, Vec3 to_sun) {
+  if (!building(cascades, cascade, to_sun)) return false;
+  draw_build_part(cascade, viewer);
+  return finish_build(cascade);
+}
+
+// Whether the next of a kept cascade is being drawn aside: begun before, nothing it holds changed
+// since (else begun again), or begun now that it is due.
+bool Renderer::Impl::building(const Cascades& cascades, int cascade, Vec3 to_sun) {
+  const auto at = static_cast<std::size_t>(cascade);
+  CascadeBuild& build = cascade_builds[at];
+  if (build.on && render_math::held_changed(build.target, caster_changes)) build = {};
+  const bool due = render_math::wants_rebuild(kept_cascades[at], cascades, cascade, wind);
+  if (!build.on && due) start_build(cascades, cascade, to_sun);
+  return build.on;
+}
+
+// The next of a kept cascade begun: as the cascades stand now, leaving out what the nearer ones
+// hold now.
+void Renderer::Impl::start_build(const Cascades& cascades, int cascade, Vec3 to_sun) {
+  CascadeBuild& build = cascade_builds[static_cast<std::size_t>(cascade)];
+  build.parts = render_math::build_parts(kept_cascades[static_cast<std::size_t>(cascade)], cascades, cascade,
+                                         {to_sun, wind, shadow_frame});
+  build.target = render_math::kept_cascade(cascades, cascade, to_sun, shadow_frame);
+  note_nearer_cascades(cascades, cascade);
+  build.nearer = shadow_nearer;
+  build.nearer_count = shadow_nearer_count;
+  build.part = 0;
+  build.on = true;
+}
+
+// One share of what stands still drawn into the next's square of build_shadow (cleared first).
+void Renderer::Impl::draw_build_part(int cascade, Vec3 viewer) {
+  CascadeBuild& build = cascade_builds[static_cast<std::size_t>(cascade)];
+  const DepthSquare square = far_square(build_shadow, cascade);
+  rlEnableFramebuffer(build_shadow.id);
+  rlViewport(square.x, square.y, build_shadow.texture.height, build_shadow.texture.height);
+  rlScissor(square.x, square.y, build_shadow.texture.height, build_shadow.texture.height);
+  if (build.part == 0) ClearBackground(kWhite);
+  shadow_nearer = build.nearer;
+  shadow_nearer_count = build.nearer_count;
+  shadow_casters = Casters::Held;
+  shadow_share = {build.part, build.parts};
+  build.target.light = draw_depth_from(sun_camera(build.target.cascade), viewer);
+  shadow_casters = Casters::All;
+  shadow_share = {};
+  rlEnableFramebuffer(shadow.id);
+}
+
+// A whole next put in the kept one's place: copied into held_shadow, to be copied into the map.
+bool Renderer::Impl::finish_build(int cascade) {
+  const auto at = static_cast<std::size_t>(cascade);
+  CascadeBuild& build = cascade_builds[at];
+  if (++build.part < build.parts) return false;
+  rlDisableScissorTest();
+  copy_depth_square(far_square(build_shadow, cascade), far_square(held_shadow, cascade), build_shadow.texture.height);
+  rlEnableFramebuffer(shadow.id);
+  rlEnableScissorTest();
+  kept_cascades[at] = build.target;
+  kept_cascades[at].overlaid = true;  // (the map's tile still holds the one before: copied over it)
+  build = {};
+  return true;
 }
 
 // Whether anything may be drawn over a kept cascade: some object moves, or a particle casts a shadow.
@@ -211,11 +293,15 @@ void Renderer::Impl::aim_at_tile(const Cascade& cascade) {
 void Renderer::Impl::copy_held_tile(const Cascade& cascade, int index, bool to_held) {
   const int size = pixels_of(cascade.size);
   const DepthSquare tile{shadow.id, pixels_of(cascade.corner.x), pixels_of(cascade.corner.y)};
-  const DepthSquare held{held_shadow.id, (index - render_math::kSoftShadowCascades) * size, 0};
+  const DepthSquare held = far_square(held_shadow, index);
   rlDisableScissorTest();  // (the tile's would cut the copy into held_shadow)
   copy_depth_square(to_held ? tile : held, to_held ? held : tile, size);
   rlEnableFramebuffer(shadow.id);
   rlEnableScissorTest();
+}
+
+DepthSquare Renderer::Impl::far_square(const RenderTexture2D& target, int cascade) const {
+  return {target.id, (cascade - render_math::kSoftShadowCascades) * target.texture.height, 0};
 }
 
 // The casters cascade `cascade` may leave out: those whose shadows fall only where a nearer one

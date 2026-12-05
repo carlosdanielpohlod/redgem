@@ -60,6 +60,12 @@ using NearerCascades = std::array<NearerCascade, kMaxNearerCascades>;
 // it holds (what stands still), or those drawn over it every frame (what moves).
 enum class Casters { All, Held, Moving };
 
+// Which share of its casters a pass draws: part `part` of `parts` (a cascade drawn a part a frame).
+struct CasterShare {
+  int part = 0;
+  int parts = 1;
+};
+
 // One view of the scene: what it can see and who judges how big things look. A cascade of the
 // sun's shadows also knows the cascades before it (`nearer`, the first `nearer_count`) and which
 // of its casters it draws.
@@ -70,9 +76,12 @@ struct View {
   NearerCascades nearer{};
   int nearer_count = 0;
   Casters casters = Casters::All;
+  CasterShare share{};
 };
 // Whether a view draws a caster that is `moving` (see still_casters.hpp) or stands still.
 bool draws_caster(const View& view, bool moving);
+// Whether a caster known by `key` (an object's slot, a cell's number) is in the view's share.
+bool in_share(const View& view, std::size_t key);
 // True when the sphere is in the view, looks big enough and is within [from, to) meters.
 bool worth_drawing(const View& view, const BoundingSphere& sphere, float from, float to);
 // Whether every shadow a caster in `sphere` casts falls well inside a nearer cascade, which holds the

@@ -256,7 +256,7 @@ void Renderer::Impl::refresh_material_values(const SceneDesc& desc) {
   }
   if (looks_changed(loaded_factors, desc.materials)) {
     forget_mesh_colors();
-    kept_cascades = {};  // (they cast their shadows by the old ones)
+    forget_kept_cascades();  // (they cast their shadows by the old ones)
   }
   loaded_factors = desc.materials;
   material_factors = with_emission(loaded_factors, emission_overrides);
