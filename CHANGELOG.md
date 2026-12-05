@@ -343,6 +343,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- Normal maps bend the light again. The tangent frame built from a pixel's derivatives was
+  floored far above its usual size, so almost every normal map lit its surface as a flat one.
+  Bumps, grooves, folds in cloth and grain in leather now show. Scenes look rougher and more
+  detailed than before: a game tuned against the flat look may want to check its normal maps'
+  strength.
 - **No more dark streaks on deep water.** Ambient occlusion was worked out from the depth of the
   bottom under the water, so the creases of a bottom you cannot see showed as soft dark bands on
   the surface. Water now keeps its own depth: ambient occlusion, and whatever else reads the depth

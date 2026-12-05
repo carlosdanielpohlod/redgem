@@ -92,6 +92,10 @@ const float SPECULAR_DIVISOR = 4.0;      // Cook-Torrance: D G F / (4 nv nl)
 // Below the smallest GGX denominator MIN_ROUGHNESS allows (about 4e-6, at the lobe's peak): it
 // changes no lobe callers can ask for and keeps a zero roughness from dividing zero by zero.
 const float GGX_DENOMINATOR_FLOOR = 1e-7;
+// Below the squared length of any tangent frame built from a pixel's derivatives (their product
+// is often under 1e-12): it only keeps a frame of no length (no change of UV across a pixel) from
+// dividing by zero. A larger floor shrinks the frame and flattens the normal map to the surface's.
+const float TANGENT_FLOOR = 1e-36;
 
 float distributionGGX(float nh, float a) {
   float a2 = a * a;
@@ -134,7 +138,7 @@ vec3 mappedNormal(vec3 n, vec3 position, vec2 uv, sampler2D normalTexture, float
   vec3 dp1perp = cross(n, dp1);
   vec3 tangent = dp2perp * duv1.x + dp1perp * duv2.x;
   vec3 bitangent = dp2perp * duv1.y + dp1perp * duv2.y;
-  float scale = inversesqrt(max(max(dot(tangent, tangent), dot(bitangent, bitangent)), EPSILON));
+  float scale = inversesqrt(max(max(dot(tangent, tangent), dot(bitangent, bitangent)), TANGENT_FLOOR));
   return normalize(mat3(tangent * scale, bitangent * scale, n) * detail);
 }
 
@@ -154,7 +158,7 @@ vec3 mappedNormal(vec3 n, vec3 position, vec2 uv) {
   vec3 dp1perp = cross(n, dp1);
   vec3 tangent = dp2perp * duv1.x + dp1perp * duv2.x;
   vec3 bitangent = dp2perp * duv1.y + dp1perp * duv2.y;
-  float scale = inversesqrt(max(max(dot(tangent, tangent), dot(bitangent, bitangent)), EPSILON));
+  float scale = inversesqrt(max(max(dot(tangent, tangent), dot(bitangent, bitangent)), TANGENT_FLOOR));
   return normalize(mat3(tangent * scale, bitangent * scale, n) * detail);
 }
 
