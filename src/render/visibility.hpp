@@ -6,6 +6,7 @@
 
 #include <raylib.h>
 
+#include <array>
 #include <cstddef>
 #include <vector>
 
@@ -44,14 +45,32 @@ float smallest_angle_drawn(float asked, bool depth_pass);
 // outside the editor.
 bool has_something_to_draw(const GameObject& object, bool show_prefabs, std::size_t mesh_count);
 
-// One view of the scene: what it can see and who judges how big things look.
+// A nearer cascade of the sun's shadows, as a farther cascade's pass sees it (see
+// shadowed_nearer). Its sun view takes the world to -1..1 across its tile.
+struct NearerCascade {
+  Matrix view_projection{};
+  float inner = 0.0f;            // how far from the tile's middle, in those units, a caster's shadow may reach
+  float per_meter = 0.0f;        // those units a meter, across
+  float depth_per_meter = 0.0f;  // and along the sun's view (its depth, -1..1 from its near plane to its far one)
+};
+inline constexpr int kMaxNearerCascades = 3;  // the cascades before the last (kMaxShadowCascades - 1)
+using NearerCascades = std::array<NearerCascade, kMaxNearerCascades>;
+
+// One view of the scene: what it can see and who judges how big things look. A cascade of the
+// sun's shadows also knows the cascades before it (`nearer`, the first `nearer_count`).
 struct View {
   Frustum frustum;
   Vec3 viewer;
   float min_angle = 0.0f;
+  NearerCascades nearer{};
+  int nearer_count = 0;
 };
 // True when the sphere is in the view, looks big enough and is within [from, to) meters.
 bool worth_drawing(const View& view, const BoundingSphere& sphere, float from, float to);
+// Whether every shadow a caster in `sphere` casts falls well inside a nearer cascade, which holds the
+// caster: the lit shader looks every point there up in that cascade (or a nearer one), never in
+// this one. (In the sun's view a shadow falls straight below its caster, along the view.)
+bool shadowed_nearer(const View& view, const BoundingSphere& sphere);
 
 // What a pass judges one object by, worked out once a frame: the sphere around its mesh where it
 // is now. A mesh without bounds is judged by distance alone, from where its object is (the

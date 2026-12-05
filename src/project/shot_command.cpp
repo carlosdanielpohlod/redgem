@@ -63,6 +63,10 @@ constexpr std::size_t kWords = 2;
 constexpr long long kCostedFrames = 60;
 constexpr int kCostDecimals = 1;
 constexpr const char* kPassSeparator = ", ";
+constexpr double kTrianglesPerMillion = 1.0e6;
+constexpr int kMillionsDecimals = 2;
+constexpr double kTen = 10.0;
+constexpr double kRoundingHalf = 0.5;  // an amount rounds up from half its last decimal
 
 // The window a shot is drawn with: hidden, nobody needs to see it.
 WindowSettings hidden_window(FrameSize size) {
@@ -172,15 +176,28 @@ ToolResult usage_failure(const std::string& problem) {
   return failed(problem + "\n\n" + tr("project.shot.usage"), kExitUsage);
 }
 
-// "shadows 22.6, surfaces 54.1, ...": the passes that took any time.
-std::string passes_said(const PassMilliseconds& passes) {
+// Whether `amount` shows as more than zero with `decimals` decimals.
+bool shows(double amount, int decimals) { return amount >= kRoundingHalf * std::pow(kTen, -decimals); }
+
+// "shadows 22.6, surfaces 54.1, ...": the passes whose amount, divided by `unit`, shows as more
+// than zero.
+std::string passes_said(const PassMilliseconds& passes, double unit = 1.0, int decimals = kCostDecimals) {
   std::string text;
   for (std::size_t pass = 0; pass < kGpuPassCount; ++pass) {
-    if (passes[pass] <= 0.0) continue;
+    const double amount = passes[pass] / unit;
+    if (!shows(amount, decimals)) continue;
     if (!text.empty()) text += kPassSeparator;
-    text += std::string(gpu_pass_name(static_cast<GpuPass>(pass))) + " " + number_text(passes[pass], kCostDecimals);
+    text += std::string(gpu_pass_name(static_cast<GpuPass>(pass))) + " " + number_text(amount, decimals);
   }
   return text;
+}
+
+// "4.12 million triangles (shadows 1.5, surfaces 2.6)", without the passes when none shows.
+std::string triangles_said(const FrameCost& cost) {
+  const std::string millions = number_text(sum_of(cost.triangles) / kTrianglesPerMillion, kMillionsDecimals);
+  const std::string passes = passes_said(cost.triangles, kTrianglesPerMillion, kMillionsDecimals);
+  if (passes.empty()) return tr("project.shot.frame_triangles_total", {{"millions", millions}});
+  return tr("project.shot.frame_triangles", {{"millions", millions}, {"passes", passes}});
 }
 
 std::string cost_said(const FrameCost& cost) {
@@ -188,7 +205,8 @@ std::string cost_said(const FrameCost& cost) {
   return tr("project.shot.frame_cost", {{"gpu", number_text(sum_of(cost.gpu_ms), kCostDecimals)},
                                         {"passes", passes_said(cost.gpu_ms)},
                                         {"cpu", number_text(sum_of(cost.cpu_ms), kCostDecimals)},
-                                        {"draws", number_text(cost.draw_calls, 0)}});
+                                        {"draws", number_text(cost.draw_calls, 0)},
+                                        {"triangles", triangles_said(cost)}});
 }
 
 std::string said(const ShotRequest& request, const MessageCollector& messages, const ShotPresenter& shot) {

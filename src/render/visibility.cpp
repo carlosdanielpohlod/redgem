@@ -31,6 +31,15 @@ bool may_be_drawn(const GameObject& object, bool show_prefabs) {
   return !object.destroyed && object.visible && !hidden_as_prefab;
 }
 
+// Whether the shadow of what is in `sphere` falls well inside `cascade`, which holds it: the
+// sphere's footprint across the sun's view lies in its inner square, and the sphere within its depth.
+bool falls_inside(const NearerCascade& cascade, const BoundingSphere& sphere) {
+  const Vector3 seen = Vector3Transform(to_raylib(sphere.center), cascade.view_projection);
+  const float across = std::max(std::fabs(seen.x), std::fabs(seen.y)) + sphere.radius * cascade.per_meter;
+  const float along = std::fabs(seen.z) + sphere.radius * cascade.depth_per_meter;
+  return across <= cascade.inner && along <= 1.0f;
+}
+
 }  // namespace
 
 // --- Where things are ------------------------------------------------------------------------
@@ -70,7 +79,15 @@ bool has_something_to_draw(const GameObject& object, bool show_prefabs, std::siz
 bool worth_drawing(const View& view, const BoundingSphere& sphere, float from, float to) {
   if (!sphere_in_frustum(view.frustum, sphere.center, sphere.radius)) return false;
   if (too_small_to_see(sphere.center, sphere.radius, view.viewer, view.min_angle)) return false;
-  return !outside_distance_range(sphere.center, view.viewer, from, to);
+  if (outside_distance_range(sphere.center, view.viewer, from, to)) return false;
+  return !shadowed_nearer(view, sphere);
+}
+
+bool shadowed_nearer(const View& view, const BoundingSphere& sphere) {
+  for (int i = 0; i < view.nearer_count; ++i) {
+    if (falls_inside(view.nearer[static_cast<std::size_t>(i)], sphere)) return true;
+  }
+  return false;
 }
 
 Sight sight_of(const Bounds& bounds, const Transform& world) {

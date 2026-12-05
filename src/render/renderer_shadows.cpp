@@ -19,6 +19,8 @@ using render_math::Cascade;
 using render_math::Cascades;
 using render_math::kMaxShadowCascades;
 using render_math::kShadowMapSize;
+using render_math::kShadowNearPlane;
+using render_math::shadow_far_plane;
 using render_math::to_vec3;
 
 // The camera as the cascades see it.
@@ -29,12 +31,8 @@ render_math::CascadeCamera cascade_camera(const Camera3D& camera, float tan_half
 
 // The sun's view only needs the depth range that can hold casters and receivers; a tight range
 // keeps depth precise (and the shadow bias small).
-constexpr double kShadowNearPlane = 1.0;                                   // meters
 constexpr float kShadowTexel = 1.0f / static_cast<float>(kShadowMapSize);  // in texture coordinates
 constexpr int kFloatsPerTile = 4;                                          // its corner and its size, twice
-
-// Meters: as far past the cascades' middle as the sun is before it.
-double shadow_far_plane(const Cascades& cascades) { return kTwo * static_cast<double>(cascades.sun_distance); }
 
 // The sun's point of view: straight (no perspective) and wide enough for everything shadowed.
 Camera3D sun_camera(const Cascade& cascade) {
@@ -125,9 +123,21 @@ void Renderer::Impl::draw_cascades(const Cascades& cascades, Vec3 viewer) {
     const Cascade& cascade = cascades.cascades[static_cast<std::size_t>(i)];
     rlViewport(pixels_of(cascade.corner.x), pixels_of(cascade.corner.y), pixels_of(cascade.size),
                pixels_of(cascade.size));
+    note_nearer_cascades(cascades, i);
     light_matrices[static_cast<std::size_t>(i)] = draw_depth_from(sun_camera(cascade), viewer);
   }
+  shadow_nearer_count = 0;
   EndTextureMode();
+}
+
+// The casters cascade `cascade` may leave out: those whose shadows fall only where a nearer one
+// (drawn before it, its matrix in light_matrices) is looked up.
+void Renderer::Impl::note_nearer_cascades(const Cascades& cascades, int cascade) {
+  shadow_nearer_count = render_math::leaves_out_nearer(cascade) ? cascade : 0;
+  for (int i = 0; i < shadow_nearer_count; ++i) {
+    const auto at = static_cast<std::size_t>(i);
+    shadow_nearer[at] = render_math::nearer_cascade(cascades, i, light_matrices[at], cascade, wind);
+  }
 }
 
 Matrix Renderer::Impl::draw_depth_from(const Camera3D& sun_view, Vec3 viewer) {

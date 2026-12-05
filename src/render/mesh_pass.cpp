@@ -44,7 +44,7 @@ void make_room(SlotBuffer& buffer, std::size_t slots) {
 }
 
 void draw_copies(const Mesh& mesh, int copies) {
-  count_draw_call();
+  count_draw_call(static_cast<std::uint64_t>(mesh.triangleCount) * static_cast<std::uint64_t>(copies));
   if (mesh.indices != nullptr) {
     rlDrawVertexArrayElementsInstanced(0, mesh.triangleCount * config::kVerticesPerTriangle, nullptr, copies);
   } else {

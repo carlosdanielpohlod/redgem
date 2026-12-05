@@ -14,6 +14,11 @@ std::uint64_t& draw_call_counter() {
   return count;
 }
 
+std::uint64_t& triangle_counter() {
+  static std::uint64_t count = 0;
+  return count;
+}
+
 std::size_t index_of(GpuPass pass) { return static_cast<std::size_t>(pass); }
 
 }  // namespace
@@ -24,9 +29,14 @@ std::size_t gpu_set_before(std::uint64_t frame, std::size_t age) {
   return static_cast<std::size_t>((frame + kGpuTimerFrames - age % kGpuTimerFrames) % kGpuTimerFrames);
 }
 
-void count_draw_call() { ++draw_call_counter(); }
+void count_draw_call(std::uint64_t triangles) {
+  ++draw_call_counter();
+  triangle_counter() += triangles;
+}
 
 std::uint64_t draw_calls_so_far() { return draw_call_counter(); }
+
+std::uint64_t triangles_so_far() { return triangle_counter(); }
 
 void GpuTimers::set_enabled(bool enabled) {
   if (enabled == enabled_) return;
@@ -57,7 +67,7 @@ void GpuTimers::start_frame() {
   // (Oldest first. A set the card has still not answered for is given up as it is written again.)
   for (std::size_t age = kGpuTimerFrames - 1; age > 0; --age) collect(gpu_set_before(frame_, age));
   issued_[gpu_write_set(frame_)] = {};
-  frame_cpu_ms_ = {};
+  sent_ = {};
   draws_before_frame_ = draw_calls_so_far();
   in_frame_ = true;
 }
@@ -100,6 +110,7 @@ void GpuTimers::begin(GpuPass pass) {
   issued_[set][index_of(pass)] = true;
   running_ = pass;
   pass_started_ = Clock::now();
+  triangles_before_pass_ = triangles_so_far();
 }
 
 void GpuTimers::stop_pass() {
@@ -107,17 +118,20 @@ void GpuTimers::stop_pass() {
   rlDrawRenderBatchActive();
   render_detail::end_timer();
   const std::chrono::duration<double, std::milli> spent = Clock::now() - pass_started_;
-  frame_cpu_ms_[index_of(*running_)] += spent.count();
+  sent_.ms[index_of(*running_)] += spent.count();
+  sent_.triangles[index_of(*running_)] += triangles_so_far() - triangles_before_pass_;
   running_.reset();
 }
 
 void GpuTimers::finish_frame() {
   if (!in_frame_) return;
   stop_pass();
-  const std::uint64_t draws = draw_calls_so_far() - draws_before_frame_;
-  add_cpu_frame(timings_.totals, frame_cpu_ms_, draws);
-  timings_.last.cpu_ms = frame_cpu_ms_;
-  timings_.last.draw_calls = static_cast<double>(draws);
+  sent_.draw_calls = draw_calls_so_far() - draws_before_frame_;
+  add_cpu_frame(timings_.totals, sent_);
+  timings_.last.cpu_ms = sent_.ms;
+  timings_.last.draw_calls = static_cast<double>(sent_.draw_calls);
+  for (std::size_t pass = 0; pass < kGpuPassCount; ++pass)
+    timings_.last.triangles[pass] = static_cast<double>(sent_.triangles[pass]);
   in_frame_ = false;
 }
 

@@ -153,7 +153,7 @@ bool chunk_worth_drawing(const View& view, const ScatterChunk& chunk) {
   if (!sphere_in_frustum(view.frustum, chunk.sphere.center, chunk.sphere.radius)) return false;
   // Too small to see even from the nearest point of the cell (radius over distance, as for objects).
   const float nearest = std::max(length(chunk.sphere.center - view.viewer) - chunk.sphere.radius, 0.0f);
-  return chunk.largest_copy >= view.min_angle * nearest;
+  return chunk.largest_copy >= view.min_angle * nearest && !shadowed_nearer(view, chunk.sphere);
 }
 
 Reach reach_of(const View& view, const ScatterChunk& chunk, float from, float to) {
