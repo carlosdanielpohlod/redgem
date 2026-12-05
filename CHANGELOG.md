@@ -23,6 +23,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- The engine finds the graphics card's tier when its window opens: a desktop card with OpenGL 4.3
+  or later (compute shaders, and draws whose counts the card writes) is the compute tier; a Mac
+  (OpenGL 4.1 at most), a phone (OpenGL ES 3) and older cards are the basic tier. Games choose
+  nothing. The tier is the ground for drawing work the card can take over; for now both tiers
+  draw the same. The log and `redgem shot` say what draws the frame ("drawn with OpenGL 4.6
+  (...), compute tier"). `REDGEM_GPU_TIER=basic` holds a card to the basic tier.
 - `redgem shot --quality low` (or `medium`, `high`, `ultra`, `custom`) draws the picture at that
   quality instead of the game's own, and a shot says how many frames a second its frames fit.
 - `redgem shot` tells how many triangles a frame drew, in all and pass by pass, after its mesh
@@ -34,6 +40,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- A desktop window asks for the newest OpenGL its driver has (4.6, 4.5, 4.4, then 4.3), and for
+  3.3 as before when it has none of them. Some drivers gave exactly the 3.3 asked for.
 - Until the player chooses a quality, and when `game.json` names none, a game draws at the one
   picked for its graphics card from what the driver says of it (its name, its memory, its OpenGL
   version): `low` or `medium` on a computer's own graphics chip or a phone, `low` on a driver

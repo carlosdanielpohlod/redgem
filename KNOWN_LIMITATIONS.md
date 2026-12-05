@@ -221,6 +221,10 @@ the same pull request.
 - With three or four shadow cascades, the ones after the second are drawn every other frame. Far
   away, the shadow of something that moves, appears or goes (a car, swaying trees, an object
   removed in the editor) can be a frame late.
+- The graphics card's tier has been seen on Linux with an NVIDIA card only. A Windows driver
+  that reports OpenGL 4.3 but lacks one of the compute tier's functions draws at the basic tier.
+  A Mac is always the basic tier (its OpenGL stops at 4.1), and so is a phone, even one with
+  OpenGL ES 3.1.
 - A sky picture, shadow cascades, `msaa` and temporal anti-aliasing have been seen on desktop
   OpenGL only, not on a phone.
   On OpenGL ES 3 they rely on what the engine already needs there (half-float textures that can
