@@ -117,13 +117,6 @@ bool sway_kept(const KeptCascade& kept, const KeepMoment& now) {
   return now.frame - kept.frame <= static_cast<std::uint64_t>(kTwo * kSwayBuildParts);
 }
 
-// How far a kept cascade has drifted a frame on average since it was begun, meters.
-float drift_a_frame(const KeptCascade& kept, const Cascades& used, int index, std::uint64_t frame) {
-  const Vector3 fitted = used.cascades[static_cast<std::size_t>(index)].view.target;
-  const std::uint64_t frames = std::max<std::uint64_t>(1, frame - kept.frame);
-  return Vector3Distance(kept.cascade.view.target, fitted) / static_cast<float>(frames);
-}
-
 // Whether a kept cascade, or a nearer one it left casters out against, has moved past `limit`.
 bool drifted_past(const KeptCascade& kept, const Cascades& used, int index, float limit) {
   const Vector3 fitted = used.cascades[static_cast<std::size_t>(index)].view.target;
@@ -157,9 +150,8 @@ bool wants_rebuild(const KeptCascade& kept, const Cascades& used, int index, flo
   return !holds_sway(kept.cascade, kept.count, wind) || drifted_past(kept, used, index, kRebuildDrift);
 }
 
-int build_parts(const KeptCascade& kept, const Cascades& used, int index, const KeepMoment& now) {
-  const int most = holds_sway(kept.cascade, kept.count, now.wind) ? kBuildParts : kSwayBuildParts;
-  const float step = drift_a_frame(kept, used, index, now.frame);
+int build_parts(const KeptCascade& kept, float wind, float step) {
+  const int most = holds_sway(kept.cascade, kept.count, wind) ? kBuildParts : kSwayBuildParts;
   if (step * static_cast<float>(kTwo * most) <= kKeptCascadeDrift - kRebuildDrift) return most;
   return std::max(1, static_cast<int>((kKeptCascadeDrift - kRebuildDrift) / (kTwo * step)));
 }

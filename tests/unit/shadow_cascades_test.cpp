@@ -266,9 +266,9 @@ TEST_CASE("a moving view draws a kept cascade's next aside once it drifts, and s
   const Cascades moved = cascades_from({kRebuildMove, kEyeHeight, 0.0f});
   CHECK(wants_rebuild(far, moved, kFirstFar, kCalm));
   CHECK(kept(far, moved, kFirstFar));
-  CHECK(build_parts(far, moved, kFirstFar, {normalize(kSlantedSun), kCalm, kLongAfter}) == kBuildParts);
+  CHECK(build_parts(far, kCalm, kNudge) == kBuildParts);
   // A fast view (as far in a few frames): fewer parts, for the next to be whole in time.
-  const int fast = build_parts(far, moved, kFirstFar, {normalize(kSlantedSun), kCalm, kDrawnOn + kFastFrames});
+  const int fast = build_parts(far, kCalm, kRebuildMove / static_cast<float>(kFastFrames));
   CHECK(fast >= 1);
   CHECK(fast < kBuildParts);
   // A nearer cascade that drifted as far asks for the next too.
@@ -281,7 +281,7 @@ TEST_CASE("in a wind they cannot hold, the far cascades are drawn aside all the 
   const Cascades cascades = cascades_from({0.0f, kEyeHeight, 0.0f});
   const KeptCascade far = drawn(cascades, kFirstFar);
   CHECK(wants_rebuild(far, cascades, kFirstFar, kGale));
-  CHECK(build_parts(far, cascades, kFirstFar, {normalize(kSlantedSun), kGale, kLongAfter}) == kSwayBuildParts);
+  CHECK(build_parts(far, kGale, 0.0f) == kSwayBuildParts);
   // Shown while the next is drawn, then one more: no longer.
   const auto shown_for = static_cast<std::uint64_t>(kTwo * kSwayBuildParts);
   CHECK(kept(far, cascades, kFirstFar, kGale, kDrawnOn + shown_for));

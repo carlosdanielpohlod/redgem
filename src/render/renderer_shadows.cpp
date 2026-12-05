@@ -125,6 +125,7 @@ void Renderer::Impl::draw_sun_depth(const Camera3D& camera, Vec3 to_sun, const E
 
 void Renderer::Impl::draw_cascades(Cascades& cascades, Vec3 viewer, Vec3 to_sun) {
   prepare_held_shadow(cascades);  // (before the shadow map is bound: making a target unbinds it)
+  note_cascade_steps(cascades);
   BeginTextureMode(shadow);
   rlEnableScissorTest();  // (each cascade clears its own tile: a kept one stays)
   for (int i = 0; i < cascades.count; ++i) draw_or_keep_cascade(cascades, i, viewer, to_sun);
@@ -161,6 +162,13 @@ void Renderer::Impl::use_kept(Cascades& cascades, int cascade) {
   const auto at = static_cast<std::size_t>(cascade);
   cascades.cascades[at] = kept_cascades[at].cascade;
   light_matrices[at] = kept_cascades[at].light;
+}
+
+void Renderer::Impl::note_cascade_steps(const Cascades& cascades) {
+  for (std::size_t i = 0; i < static_cast<std::size_t>(cascades.count); ++i) {
+    cascade_steps[i] = Vector3Distance(fitted_before[i], cascades.cascades[i].view.target);
+    fitted_before[i] = cascades.cascades[i].view.target;
+  }
 }
 
 // held_shadow made to hold the far cascades, when there are any.
@@ -204,28 +212,30 @@ void Renderer::Impl::draw_over_kept(const Cascades& cascades, int cascade, Vec3 
 }
 
 bool Renderer::Impl::build_part(const Cascades& cascades, int cascade, Vec3 viewer, Vec3 to_sun) {
-  if (!building(cascades, cascade, to_sun)) return false;
-  draw_build_part(cascade, viewer);
+  if (!building(cascades, cascade, viewer, to_sun)) return false;
+  draw_build_part(cascade);
   return finish_build(cascade);
 }
 
 // Whether the next of a kept cascade is being drawn aside: begun before, nothing it holds changed
 // since (else begun again), or begun now that it is due.
-bool Renderer::Impl::building(const Cascades& cascades, int cascade, Vec3 to_sun) {
+bool Renderer::Impl::building(const Cascades& cascades, int cascade, Vec3 viewer, Vec3 to_sun) {
   const auto at = static_cast<std::size_t>(cascade);
   CascadeBuild& build = cascade_builds[at];
   if (build.on && render_math::held_changed(build.target, caster_changes)) build = {};
   const bool due = render_math::wants_rebuild(kept_cascades[at], cascades, cascade, wind);
-  if (!build.on && due) start_build(cascades, cascade, to_sun);
+  if (!build.on && due) start_build(cascades, cascade, viewer, to_sun);
   return build.on;
 }
 
 // The next of a kept cascade begun: as the cascades stand now, leaving out what the nearer ones
-// hold now.
-void Renderer::Impl::start_build(const Cascades& cascades, int cascade, Vec3 to_sun) {
-  CascadeBuild& build = cascade_builds[static_cast<std::size_t>(cascade)];
-  build.parts = render_math::build_parts(kept_cascades[static_cast<std::size_t>(cascade)], cascades, cascade,
-                                         {to_sun, wind, shadow_frame});
+// hold now, seen from `viewer` now, foliage swayed as now.
+void Renderer::Impl::start_build(const Cascades& cascades, int cascade, Vec3 viewer, Vec3 to_sun) {
+  const auto at = static_cast<std::size_t>(cascade);
+  CascadeBuild& build = cascade_builds[at];
+  build.parts = render_math::build_parts(kept_cascades[at], wind, cascade_steps[at]);
+  build.viewer = viewer;
+  build.time = now();
   build.target = render_math::kept_cascade(cascades, cascade, to_sun, shadow_frame);
   note_nearer_cascades(cascades, cascade);
   build.nearer = shadow_nearer;
@@ -235,21 +245,28 @@ void Renderer::Impl::start_build(const Cascades& cascades, int cascade, Vec3 to_
 }
 
 // One share of what stands still drawn into the next's square of build_shadow (cleared first).
-void Renderer::Impl::draw_build_part(int cascade, Vec3 viewer) {
+void Renderer::Impl::draw_build_part(int cascade) {
   CascadeBuild& build = cascade_builds[static_cast<std::size_t>(cascade)];
-  const DepthSquare square = far_square(build_shadow, cascade);
-  rlEnableFramebuffer(build_shadow.id);
-  rlViewport(square.x, square.y, build_shadow.texture.height, build_shadow.texture.height);
-  rlScissor(square.x, square.y, build_shadow.texture.height, build_shadow.texture.height);
+  aim_at_build_square(cascade);
   if (build.part == 0) ClearBackground(kWhite);
   shadow_nearer = build.nearer;
   shadow_nearer_count = build.nearer_count;
   shadow_casters = Casters::Held;
   shadow_share = {build.part, build.parts};
-  build.target.light = draw_depth_from(sun_camera(build.target.cascade), viewer);
+  send(depth_shader, depth_uniforms.time, build.time);
+  build.target.light = draw_depth_from(sun_camera(build.target.cascade), build.viewer);
+  send(depth_shader, depth_uniforms.time, now());
   shadow_casters = Casters::All;
   shadow_share = {};
   rlEnableFramebuffer(shadow.id);
+}
+
+void Renderer::Impl::aim_at_build_square(int cascade) {
+  const DepthSquare square = far_square(build_shadow, cascade);
+  const int size = build_shadow.texture.height;
+  rlEnableFramebuffer(build_shadow.id);
+  rlViewport(square.x, square.y, size, size);
+  rlScissor(square.x, square.y, size, size);
 }
 
 // A whole next put in the kept one's place: copied into held_shadow, to be copied into the map.

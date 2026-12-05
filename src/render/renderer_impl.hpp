@@ -137,6 +137,8 @@ struct CascadeBuild {
   render_math::KeptCascade target;
   render_math::NearerCascades nearer{};
   int nearer_count = 0;
+  Vec3 viewer{};      // who judges the casters' distances and sizes, for every part alike
+  float time = 0.0f;  // when foliage sways as drawn, for every part alike
   int part = 0;
   int parts = 0;
   bool on = false;
@@ -498,6 +500,9 @@ struct Renderer::Impl {
   RenderTexture2D held_shadow{};
   RenderTexture2D build_shadow{};
   std::array<render_detail::CascadeBuild, render_math::kMaxShadowCascades> cascade_builds{};
+  // Where each cascade was fitted the frame before, and how far it moved since (meters).
+  std::array<Vector3, render_math::kMaxShadowCascades> fitted_before{};
+  std::array<float, render_math::kMaxShadowCascades> cascade_steps{};
   // Which objects stand still, by slot, where a held one changed this frame (see still_casters.hpp),
   // and whether any moves.
   std::vector<render_math::CasterState> caster_states;
@@ -1024,9 +1029,11 @@ struct Renderer::Impl {
   // The next of a kept cascade drawn aside a part this frame, when due (see
   // render_math::wants_rebuild): true when it is whole and has taken the kept one's place.
   bool build_part(const render_math::Cascades& cascades, int cascade, Vec3 viewer, Vec3 to_sun);
-  bool building(const render_math::Cascades& cascades, int cascade, Vec3 to_sun);
-  void start_build(const render_math::Cascades& cascades, int cascade, Vec3 to_sun);
-  void draw_build_part(int cascade, Vec3 viewer);
+  bool building(const render_math::Cascades& cascades, int cascade, Vec3 viewer, Vec3 to_sun);
+  void start_build(const render_math::Cascades& cascades, int cascade, Vec3 viewer, Vec3 to_sun);
+  void draw_build_part(int cascade);
+  void aim_at_build_square(int cascade);  // build_shadow bound, drawn into the cascade's square
+  void note_cascade_steps(const render_math::Cascades& cascades);
   bool finish_build(int cascade);
   // A far cascade's square in held_shadow or build_shadow.
   render_detail::DepthSquare far_square(const RenderTexture2D& target, int cascade) const;

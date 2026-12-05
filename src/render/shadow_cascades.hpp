@@ -163,9 +163,9 @@ bool keeps_cascade(const KeptCascade& kept, const Cascades& used, int index, con
 bool wants_rebuild(const KeptCascade& kept, const Cascades& used, int index, float wind);
 
 // In how many parts the next of a kept cascade is drawn aside (see kBuildParts, kSwayBuildParts):
-// fewer the faster the view moves, for the next to be whole, and the one after begun from it, before
-// either drifts past kKeptCascadeDrift.
-int build_parts(const KeptCascade& kept, const Cascades& used, int index, const KeepMoment& now);
+// fewer the faster the cascade moves (`step`, meters the frame before), for the next to be whole,
+// and the one after begun from it, before either drifts past kKeptCascadeDrift.
+int build_parts(const KeptCascade& kept, float wind, float step);
 
 // Whether what is in `sphere` lies in a cascade's view, `sun_distance` (Cascades::sun_distance) back.
 bool in_cascade(const Cascade& cascade, float sun_distance, const BoundingSphere& sphere);
