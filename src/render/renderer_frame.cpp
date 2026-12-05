@@ -144,19 +144,32 @@ void Renderer::Impl::draw_lit_scene(const Camera3D& camera, const ParticleSystem
   if (sampled) resolve_samples();
 }
 
-// Where the opaque surfaces moved from is written by the lit pass itself where it can, else drawn
-// again by the motion pass.
-void Renderer::Impl::draw_surfaces(Vec3 viewer, bool sampled) {
+// The opaque and cut-out objects; the index of the first see-through one is returned.
+std::size_t Renderer::Impl::draw_opaque(Vec3 viewer, bool sampled, bool own_motion) {
   covering = sampled;
-  const bool own_motion = motion_in_lit();
   if (own_motion) begin_lit_motion();
   const std::size_t first = draw_objects(false, viewer);
   if (own_motion) end_lit_motion();
   covering = false;
+  return first;
+}
+
+// Where the opaque surfaces moved from is written by the lit pass itself where it can, else drawn
+// again by the motion pass.
+void Renderer::Impl::finish_motion(std::size_t first, Vec3 viewer, bool own_motion) {
+  if (own_motion) {
+    resolve_lit_motion();
+  } else if (temporal.on) {
+    draw_motion(first, viewer);
+  }
+}
+
+void Renderer::Impl::draw_surfaces(Vec3 viewer, bool sampled) {
+  const bool own_motion = motion_in_lit();
+  const std::size_t first = draw_opaque(viewer, sampled, own_motion);
   draw_decals();
   gpu_timers.begin(GpuPass::Motion);
-  if (own_motion) resolve_lit_motion();
-  if (temporal.on && !own_motion) draw_motion(first, viewer);
+  finish_motion(first, viewer, own_motion);
   gpu_timers.begin(GpuPass::SeeThrough);
   if (lit_features.water) capture_water_background();
   draw_see_through(first, viewer);

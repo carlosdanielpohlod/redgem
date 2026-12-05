@@ -232,7 +232,8 @@ inline std::string shape_key_limits() {
 
 // The lit (and depth) pass's vertex shader, whole.
 inline std::string lit_vertex() {
-  return std::string(kVertexHead) + kWaterWaves + shape_key_limits() + kVertexPlacement + kLitMotionVertex + kLitVertexMain;
+  return std::string(kVertexHead) + kWaterWaves + shape_key_limits() + kVertexPlacement + kLitMotionVertex +
+         kLitVertexMain;
 }
 
 }  // namespace redgem::shaders

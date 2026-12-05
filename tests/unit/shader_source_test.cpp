@@ -140,6 +140,17 @@ TEST_CASE("the motion pass places each vertex as the lit pass does, from this fr
   CHECK(contains(motion, std::string("uniform sampler2D ") + shaders::kPreviousTexels));
 }
 
+TEST_CASE("the lit pass writes where its pixels moved from as the motion pass does, into a second color") {
+  const std::string fragment = shaders::lit_fragment();
+  CHECK(contains(fragment, shaders::kMotionOf));
+  CHECK(contains(shaders::motion_fragment(), shaders::kMotionOf));
+  CHECK(contains(fragment, "layout(location = 0) out vec4 finalColor;"));
+  CHECK(contains(fragment, "layout(location = 1) out vec4 motionColor;"));
+  CHECK(contains(fragment, std::string("uniform float ") + shaders::kWritesMotion));
+  CHECK(contains(shaders::lit_vertex(), shaders::kLitMotionVertex));
+  CHECK(contains(shaders::lit_vertex(), std::string("uniform sampler2D ") + shaders::kPreviousTexels));
+}
+
 TEST_CASE("every pass that places vertices shapes them with the engine's shape-key numbers") {
   const std::string limits = shaders::shape_key_limits();
   CHECK(contains(limits, "MORPH_TEXELS = " + std::to_string(render_math::kMorphTexels) + ";"));

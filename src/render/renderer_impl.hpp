@@ -337,6 +337,7 @@ struct Renderer::Impl {
   int lit_writes_motion = render_detail::kNoLocation;
   // Takes the lit pass's motion and depth of several samples a pixel into the motion target.
   Shader motion_resolve_shader{};
+  int motion_resolve_samples = render_detail::kNoLocation;
   bool writing_motion = false;  // the lit pass is writing motion: its blending stays off
   int motion_instance_slot = render_detail::kNoLocation;
   Shader temporal_shader{};
@@ -627,6 +628,8 @@ struct Renderer::Impl {
   // The opaque surfaces (with several samples a pixel when `sampled`), where they moved from, and
   // the see-through ones.
   void draw_surfaces(Vec3 viewer, bool sampled);
+  std::size_t draw_opaque(Vec3 viewer, bool sampled, bool own_motion);
+  void finish_motion(std::size_t first, Vec3 viewer, bool own_motion);
   void draw_scene_particles(const ParticleSystem* particles, const Camera3D& camera);
   // Binds a texture `program` reads all frame long to a slot of its own.
   void bind_for_the_frame(const Shader& program, int sampler_location, int slot, unsigned int texture);
@@ -889,6 +892,10 @@ struct Renderer::Impl {
   // The lit pass's motion and depth into the motion target, one sample a pixel; drawing goes on
   // where it was.
   void resolve_lit_motion();
+  void resolve_motion_samples();
+  // Whether the frame is smoothed with the frames before: the scene asks, the game allows it and
+  // the card can.
+  bool temporal_wanted(const Environment& env) const;
   // Where this frame's particles and see-through surfaces (which write no motion: what is behind
   // them shows through) cover the picture, into the motion target's alpha.
   void mark_particle_cover();

@@ -147,11 +147,15 @@ int largest_target_side() {
   return std::min(texture, buffer);
 }
 
-Multisampled load_multisampled(int width, int height, int samples, bool with_motion) {
-  Multisampled target{rlLoadFramebuffer(), 0, 0, width, height, samples, 0, with_motion};
+namespace {
+
+// The target, with textures of its motion and depth samples or a depth buffer; framebuffer 0 when
+// the card cannot draw it.
+Multisampled build_multisampled(int width, int height, int samples, bool motion_textures) {
+  Multisampled target{rlLoadFramebuffer(), 0, 0, width, height, samples, 0, false};
   target.color = render_buffer(width, height, samples, GL_RGBA16F);
   rlFramebufferAttach(target.framebuffer, target.color, RL_ATTACHMENT_COLOR_CHANNEL0, RL_ATTACHMENT_RENDERBUFFER, 0);
-  if (with_motion && has_multisample_textures()) {
+  if (motion_textures) {
     attach_motion_samples(target);
   } else {
     target.depth = render_buffer(width, height, samples, kDepthFormat);
@@ -159,7 +163,19 @@ Multisampled load_multisampled(int width, int height, int samples, bool with_mot
   }
   if (rlFramebufferComplete(target.framebuffer)) return target;
   release(target);
-  return Multisampled{0, 0, 0, width, height, samples, 0, with_motion};  // what was asked, so that it is not asked again
+  return Multisampled{0, 0, 0, width, height, samples, 0, false};
+}
+
+}  // namespace
+
+// A card that cannot keep as many samples in textures as in buffers keeps them without the motion
+// (the motion pass draws it instead).
+Multisampled load_multisampled(int width, int height, int samples, bool with_motion) {
+  const bool motion_textures = with_motion && has_multisample_textures();
+  Multisampled target = build_multisampled(width, height, samples, motion_textures);
+  if (target.framebuffer == 0 && motion_textures) target = build_multisampled(width, height, samples, false);
+  target.motion_asked = with_motion;  // what was asked, so that it is not asked again
+  return target;
 }
 
 void release(Multisampled& target) {
@@ -198,14 +214,15 @@ void attach_second_color(unsigned int framebuffer, unsigned int texture) {
 
 void draw_over_whole_target() {
   constexpr GLsizei kTriangleCorners = 3;
-  static GLuint no_vertices = 0;  // a vertex array is needed to draw, even of no vertices
-  if (no_vertices == 0) glGenVertexArrays(1, &no_vertices);
+  GLuint no_vertices = 0;  // a vertex array is needed to draw, even of no vertices
+  glGenVertexArrays(1, &no_vertices);
   glEnable(GL_DEPTH_TEST);
   glDepthFunc(GL_ALWAYS);
   glDepthMask(GL_TRUE);
   glBindVertexArray(no_vertices);
   glDrawArrays(GL_TRIANGLES, 0, kTriangleCorners);
   glBindVertexArray(0);
+  glDeleteVertexArrays(1, &no_vertices);
   glDepthFunc(GL_LEQUAL);  // (rlgl's)
 }
 

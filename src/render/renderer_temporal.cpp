@@ -23,7 +23,6 @@ using render_math::kTexelFormat;
 using render_math::kTexelLevels;
 constexpr ::Color kNoMotion{0, 0, 0, 0};  // nothing drawn, nothing covered
 
-
 Matrix inverse_then(const Matrix& undone, const Matrix& then) { return MatrixMultiply(MatrixInvert(undone), then); }
 
 void send_matrix(const Shader& program, int location, const Matrix& matrix) {
@@ -42,10 +41,6 @@ bool moved_in_texels(const RecordSource& last, const render_math::InstanceLook& 
 
 bool shows_morphs(const render_math::InstanceLook& look) { return look.first_morph >= 0.0f; }
 
-bool temporal_wanted(const Environment& env, bool allowed, bool supported) {
-  return env.temporal_antialias && allowed && supported;
-}
-
 }  // namespace
 
 void render_detail::blend_cover() {
@@ -55,7 +50,7 @@ void render_detail::blend_cover() {
 }
 
 void Renderer::Impl::begin_temporal(const Environment& env, const Camera3D& camera) {
-  temporal.on = temporal_wanted(env, temporal_allowed, gpu.temporal);
+  temporal.on = temporal_wanted(env);
   send(shader, lit_uniforms.noise_shift, temporal.on ? render_math::noise_shift(temporal.frame) : 0.0f);
   if (!temporal.on) {
     temporal.seen_before = false;  // turned on again, it starts over
@@ -123,6 +118,10 @@ void Renderer::Impl::send_motion_view(const Shader& program, const MotionUniform
   bind_for_the_frame(program, at.previous_texels, kPreviousTexelSlot, previous_texels.texture);
 }
 
+bool Renderer::Impl::temporal_wanted(const Environment& env) const {
+  return env.temporal_antialias && temporal_allowed && gpu.temporal;
+}
+
 // --- The lit pass's own motion --------------------------------------------------------------------
 
 bool Renderer::Impl::motion_in_lit() const {
@@ -133,6 +132,7 @@ bool Renderer::Impl::motion_in_lit() const {
 // (Blending stays off: an opaque surface's alpha is 1, or says how many samples it covers with
 // blending off; blended, the motion's alpha would not be written as it is.)
 void Renderer::Impl::begin_lit_motion() {
+  rlDrawRenderBatchActive();  // (what was batched before is drawn with one color)
   draw_colors(kWithMotion);
   const std::array<float, render_math::kFloatsPerTexel> nothing{};
   clear_second_color(nothing.data());
@@ -143,6 +143,7 @@ void Renderer::Impl::begin_lit_motion() {
 }
 
 void Renderer::Impl::end_lit_motion() {
+  rlDrawRenderBatchActive();
   writing_motion = false;
   rlEnableColorBlend();
   send(shader, lit_writes_motion, render_math::kOff);
@@ -154,19 +155,24 @@ void Renderer::Impl::resolve_lit_motion() {
   if (scene_samples.framebuffer == 0) {
     copy_buffer(hdr.id, motion.id, hdr.texture.width, hdr.texture.height, Buffer::Depth);
   } else {
-    rlEnableFramebuffer(motion.id);
-    send(motion_resolve_shader, GetShaderLocation(motion_resolve_shader, shaders::kSampleCount), scene_samples.samples);
-    rlEnableShader(motion_resolve_shader.id);
-    bind_samples(kMotionSamplesSlot, scene_samples.motion);
-    bind_samples(kDepthSamplesSlot, scene_samples.depth);
-    rlDisableColorBlend();  // the motion replaces what the target held (its alpha is no transparency)
-    draw_over_whole_target();
-    rlEnableColorBlend();
-    bind_samples(kMotionSamplesSlot, 0);
-    bind_samples(kDepthSamplesSlot, 0);
-    rlDisableShader();
+    resolve_motion_samples();
   }
   rlEnableFramebuffer(drawing_framebuffer());
+}
+
+// Each pixel takes the motion and the depth of its nearest sample (kMotionResolveFragment).
+void Renderer::Impl::resolve_motion_samples() {
+  rlEnableFramebuffer(motion.id);
+  send(motion_resolve_shader, motion_resolve_samples, scene_samples.samples);
+  rlEnableShader(motion_resolve_shader.id);
+  bind_samples(kMotionSamplesSlot, scene_samples.motion);
+  bind_samples(kDepthSamplesSlot, scene_samples.depth);
+  rlDisableColorBlend();  // the motion replaces what the target held (its alpha is no transparency)
+  draw_over_whole_target();
+  rlEnableColorBlend();
+  bind_samples(kMotionSamplesSlot, 0);
+  bind_samples(kDepthSamplesSlot, 0);
+  rlDisableShader();
 }
 
 // Particles write no motion: where they cover the picture the frames before count for less.

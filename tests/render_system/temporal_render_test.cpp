@@ -272,6 +272,23 @@ TEST_CASE("smoothed with the frames before, a cube that jumps or moves leaves no
   }
 }
 
+TEST_CASE("smoothed with the frames before, the lit pass writes where its surfaces moved from: no motion pass") {
+  constexpr std::size_t kMotion = static_cast<std::size_t>(GpuPass::Motion);
+  constexpr std::size_t kSurfaces = static_cast<std::size_t>(GpuPass::Surfaces);
+  for (const double samples : {0.0, kSamples}) {
+    RenderStage stage;
+    const SceneDesc desc = glowing_cube(temporal({{"msaa", samples}}));
+    stage.upload(desc);
+    stage.set_gpu_timing(true);
+    const Scene scene = Scene::from_desc(desc);
+    settle(stage, scene, "temporal_lit_motion");
+    const GpuTimings timings = stage.gpu_timings();
+    REQUIRE(timings.measured);
+    CHECK(timings.last.triangles[kSurfaces] > 0);
+    CHECK(timings.last.triangles[kMotion] == 0);
+  }
+}
+
 TEST_CASE("smoothed with the frames before, swaying grass passed over looks as it does with the camera still") {
   RenderStage stage;
   const Picture passing = over_the_grass(stage, temporal(), kPass, kPassFrames, "temporal_grass_passing");

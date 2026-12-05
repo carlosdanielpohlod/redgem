@@ -96,6 +96,7 @@ void Renderer::Impl::load_motion_resolve() {
               kMotionSamplesSlot);
   assign_slot(motion_resolve_shader, GetShaderLocation(motion_resolve_shader, shaders::kDepthSamples),
               kDepthSamplesSlot);
+  motion_resolve_samples = GetShaderLocation(motion_resolve_shader, shaders::kSampleCount);
 }
 
 void Renderer::Impl::compile_lit(const shaders::LitFeatures& features) {
@@ -173,11 +174,10 @@ void Renderer::Impl::release_sky() {
 }
 
 void Renderer::Impl::release_shaders() {
-  for (Shader* program :
-       {&shader, &depth_shader, &panorama_shader, &occlusion_shader, &sky_shader, &particle_shader, &glow_limit_shader,
-        &bright_shader, &blur_shader, &composite_shader, &antialias_shader, &motion_shader, &temporal_shader,
-        &sharpen_shader, &particle_shadow_shader, &luminance_shader, &adapt_shader, &decal_shader,
-        &motion_resolve_shader}) {
+  for (Shader* program : {&shader, &depth_shader, &panorama_shader, &occlusion_shader, &sky_shader, &particle_shader,
+                          &glow_limit_shader, &bright_shader, &blur_shader, &composite_shader, &antialias_shader,
+                          &motion_shader, &temporal_shader, &sharpen_shader, &particle_shadow_shader, &luminance_shader,
+                          &adapt_shader, &decal_shader, &motion_resolve_shader}) {
     if (loaded(*program)) UnloadShader(*program);
     *program = Shader{};
   }

@@ -136,8 +136,7 @@ bool fits(const RenderTexture2D& target, int width, int height) {
 // Whether the picture of several samples was already asked for at this size (made or not), with
 // its motion or without.
 bool asked_before(const Multisampled& target, int width, int height, int samples, bool motion) {
-  return target.samples == samples && target.width == width && target.height == height &&
-         target.motion_asked == motion;
+  return target.samples == samples && target.width == width && target.height == height && target.motion_asked == motion;
 }
 
 // Whether several samples a pixel were asked for and the graphics card could not make them.
