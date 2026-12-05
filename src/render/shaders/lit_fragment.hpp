@@ -63,6 +63,7 @@ uniform float alphaToCoverage;     // 1: cut-out edges are smoothed by the pictu
 uniform float alphaCeiling;        // at or above: not drawn (see material_alpha.hpp)
 uniform float alphaDithered;       // on: a fine pattern of the alpha leaves texels out instead of the cutoff
 uniform float alphaMixed;          // on: mixed with what is behind by its alpha
+uniform float depthStage;          // the camera's opaque pass's stage (render_math::DepthStage)
 uniform vec3 viewPos;
 uniform vec3 sunDirection;
 uniform vec3 sunColor;
@@ -168,6 +169,12 @@ float coverage(float alpha) { return (alpha - alphaCutoff) / max(fwidth(alpha), 
 
 // Whether a texel is left out (see material_alpha.hpp): too opaque for the see-through pass, under
 // the cutoff, or, dithered, under the pixel's noise.
+// The stages of the camera's opaque pass (render_math::DepthStage): only the depth of what an
+// alpha test cuts, then its colors where that depth was drawn. (0: drawn whole.)
+const float DEPTH_ONLY = 1.0;
+const float ON_DRAWN_DEPTH = 2.0;
+bool atDepthStage(float stage) { return abs(depthStage - stage) < HALF; }
+
 bool leftOut(float alpha) {
   if (alpha >= alphaCeiling) return true;
   return alphaDithered > SWITCH_ON ? alpha <= pixelNoise() : alpha < alphaCutoff;

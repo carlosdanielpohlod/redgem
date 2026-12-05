@@ -68,11 +68,16 @@ bool Renderer::Impl::apply_material(int index, render_math::AlphaPass pass) {
   } else if (for_temporal(pass)) {
     send_motion_alpha(test, pass == render_math::AlphaPass::Cover);
   } else {
-    send_surface(factors);
-    cover_edges(smooths_edges(test));
-    send_alpha(test);
+    send_lit_material(factors, test);
   }
   return test.two_sided;
+}
+
+void Renderer::Impl::send_lit_material(const MaterialDesc& factors, const render_math::AlphaTest& test) {
+  send_surface(factors);
+  cover_edges(smooths_edges(test));
+  send_alpha(test);
+  follow_drawn_depth(test);
 }
 
 // What of a material is drawn in the lit pass, and how it sways.
@@ -120,7 +125,8 @@ void Renderer::Impl::send_clearcoat(const ClearcoatDesc& coat) {
 // With several samples a pixel, a cut-out material's edges are smoothed by them (alpha to
 // coverage): its alpha then says how much of a pixel it covers, and does not blend.
 void Renderer::Impl::cover_edges(bool cut_out) {
-  const bool on = covering && cut_out;
+  // (On its drawn depth, a cut-out's depth already covers what its alpha did.)
+  const bool on = covering && cut_out && depth_stage != render_math::DepthStage::OnDrawnDepth;
   send(shader, lit_uniforms.alpha_to_coverage, on ? kOn : kOff);
   if (!covering) return;
   set_alpha_to_coverage(on);
@@ -149,11 +155,52 @@ std::size_t Renderer::Impl::draw_objects(bool depth_pass, Vec3 viewer, float det
   gather_copies(view, depth_pass);
   const std::size_t first = append_slots(slots, batches.slots());
   ObjectPass objects = object_pass(depth_pass, view);
-  for (const render_math::InstanceBatch& batch : batches.batches()) draw_batch(batch, first, objects);
+  draw_staged(first, objects, depth_first && !depth_pass);
   finish_lit_pass(objects);
   if (covering) cover_edges(false);
   end_mesh_pass();
   return first;
+}
+
+void Renderer::Impl::draw_batches(std::size_t first, ObjectPass& pass) {
+  for (const render_math::InstanceBatch& batch : batches.batches()) draw_batch(batch, first, pass);
+}
+
+void Renderer::Impl::draw_staged(std::size_t first, ObjectPass& pass, bool cut_first) {
+  if (cut_first) draw_depth_first(first, pass);
+  draw_batches(first, pass);
+  if (cut_first) enter_depth_stage(render_math::DepthStage::Whole);
+}
+
+void Renderer::Impl::draw_depth_first(std::size_t first, ObjectPass& pass) {
+  enter_depth_stage(render_math::DepthStage::DepthOnly);
+  draw_batches(first, pass);
+  enter_depth_stage(render_math::DepthStage::OnDrawnDepth);
+  pass.last_material = kNoMaterialYet;  // sent again, for how the next stage draws each
+  pass.last_terrain = kNoTerrainYet;
+}
+
+void Renderer::Impl::enter_depth_stage(render_math::DepthStage stage) {
+  depth_stage = stage;
+  const bool depth_only = stage == render_math::DepthStage::DepthOnly;
+  set_color_writes(!depth_only);
+  // Where things moved from is written with their colors, not before.
+  if (writing_motion) send(shader, lit_writes_motion, depth_only ? kOff : kOn);
+  send(shader, lit_uniforms.depth_stage, render_math::stage_switch(stage));
+  if (stage == render_math::DepthStage::Whole) set_on_drawn_depth(false);
+}
+
+void Renderer::Impl::follow_drawn_depth(const render_math::AlphaTest& test) {
+  if (depth_stage != render_math::DepthStage::OnDrawnDepth) return;
+  const bool drawn = render_math::depth_drawn_first(test);
+  const auto stage = drawn ? render_math::DepthStage::OnDrawnDepth : render_math::DepthStage::Whole;
+  send(shader, lit_uniforms.depth_stage, render_math::stage_switch(stage));
+  set_on_drawn_depth(drawn);
+}
+
+bool Renderer::Impl::waits_for_shading(int material, const ObjectPass& pass) const {
+  if (depth_stage != render_math::DepthStage::DepthOnly) return false;
+  return !render_math::depth_drawn_first(render_math::alpha_test(factors_of(material), wind, pass.alpha));
 }
 
 Renderer::Impl::ObjectPass Renderer::Impl::object_pass(bool depth_pass, const render_math::View& view) {
@@ -196,6 +243,7 @@ void Renderer::Impl::face_by_winding(bool mirrored, ObjectPass& pass) {
 
 void Renderer::Impl::draw_primitive(const GpuPrimitive& primitive, const InstanceRun& run, ObjectPass& pass) {
   if (omits_water(factors_of(primitive.material), pass.alpha)) return;
+  if (waits_for_shading(primitive.material, pass)) return;
   use_material(primitive.material, pass);
   use_terrain(primitive.terrain, pass);
   const bool two_sided = pass.last_two_sided;

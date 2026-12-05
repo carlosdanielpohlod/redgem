@@ -9,7 +9,8 @@ inline constexpr const char* kLitMain = R"GLSL(
 const float MIN_OCCLUSION = 0.0;
 
 void main() {
-  if (fadedAway(fragCopy)) discard;
+  bool onDrawnDepth = atDepthStage(ON_DRAWN_DEPTH);  // what the depth stage left out fails the depth test
+  if (!onDrawnDepth && fadedAway(fragCopy)) discard;
 #ifdef WATER
   if (waterEnabled > SWITCH_ON) {
     if (alphaMixed < SWITCH_ON || waterReady < SWITCH_ON) discard;
@@ -21,7 +22,12 @@ void main() {
   float alpha = colDiffuse.a * texel.a * fragColor.a;
   bool covering = alphaToCoverage > SWITCH_ON;
   if (covering) alpha = coverage(alpha);
-  if (covering ? alpha < EPSILON : leftOut(alpha)) discard;
+  if (!onDrawnDepth && (covering ? alpha < EPSILON : leftOut(alpha))) discard;
+  if (atDepthStage(DEPTH_ONLY)) {  // only its depth, of the samples its alpha covers
+    finalColor = vec4(vec3(0.0), alpha);
+    motionColor = vec4(0.0);
+    return;
+  }
   vec3 albedo = pow(texel.rgb, vec3(GAMMA)) * colDiffuse.rgb * fragColor.rgb * fragTint;
   float rough = roughness;
   float metal = metallic;

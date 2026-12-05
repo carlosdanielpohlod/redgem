@@ -88,6 +88,7 @@ constexpr LitUniform kLitUniforms[] = {
     {&LitUniforms::alpha_dithered, shaders::kAlphaDithered},
     {&LitUniforms::noise_shift, shaders::kNoiseShift},
     {&LitUniforms::alpha_mixed, shaders::kAlphaMixed},
+    {&LitUniforms::depth_stage, shaders::kDepthStage},
     {&LitUniforms::skinned, shaders::kSkinned},
     {&LitUniforms::morph_first, shaders::kMorphFirst},
     {&LitUniforms::morph_vertices, shaders::kMorphVertices},

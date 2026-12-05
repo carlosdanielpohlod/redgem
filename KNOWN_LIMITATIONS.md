@@ -208,6 +208,8 @@ the same pull request.
   do not shine through, there is no per-material thickness or translucency map, and a fence
   drawn as a cut-out glows in the sun the same way. Far-away foliage is still each copy's own
   mesh: impostors and a separate far-grass layer are planned follow-ups.
+- The camera's view draws each cut-out triangle twice: once for its depth, then for its light.
+  Far, dense grass that covers few pixels pays for its triangles twice and saves little light.
 - With three or four shadow cascades, the ones after the second are drawn every other frame. Far
   away, the shadow of something that moves, appears or goes (a car, swaying trees, an object
   removed in the editor) can be a frame late.
