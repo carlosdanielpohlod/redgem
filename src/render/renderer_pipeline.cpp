@@ -28,6 +28,11 @@ constexpr float kSkyRadius = 50.0f;  // meters
 constexpr int kSkyRings = 16;
 constexpr int kSkySlices = 32;
 
+void release_shader(Shader& program) {
+  if (loaded(program)) UnloadShader(program);
+  program = Shader{};
+}
+
 // Tells a shader's sampler which texture slot it reads.
 void assign_slot(const Shader& program, int sampler_location, int slot) {
   rlEnableShader(program.id);
@@ -71,6 +76,7 @@ void Renderer::Impl::compile_shaders() {
   antialias_shader = compile_shader(nullptr, shaders::kAntialiasFragment, "anti-aliasing");
   panorama_shader = compile_shader(nullptr, shaders::kPanoramaFragment, "reflection panorama");
   occlusion_shader = compile_shader(nullptr, shaders::kAmbientOcclusionFragment, "ambient occlusion");
+  occlusion_blur_shader = compile_shader(nullptr, shaders::kOcclusionBlurFragment, "occlusion blur");
   compile_post_shaders();
   compile_air_shaders();
 }
@@ -119,6 +125,7 @@ void Renderer::Impl::compile_lit(const shaders::LitFeatures& features) {
 void Renderer::Impl::assign_lit_slots(const shaders::LitFeatures& features) {
   assign_slot(shader, lit_uniforms.sky_reflections, kSkyReflectionSlot);
   assign_slot(shader, lit_uniforms.sky_reflectance, kSkyReflectanceSlot);
+  assign_slot(shader, lit_uniforms.screen_shade, kScreenShadeSlot);
   assign_terrain_slots(features);
   if (features.atmosphere) assign_air_slots(shader);
 }
@@ -179,9 +186,9 @@ void Renderer::Impl::release_shaders() {
                           &glow_limit_shader, &bright_shader, &blur_shader, &composite_shader, &antialias_shader,
                           &motion_shader, &temporal_shader, &sharpen_shader, &particle_shadow_shader, &luminance_shader,
                           &adapt_shader, &decal_shader, &motion_resolve_shader}) {
-    if (loaded(*program)) UnloadShader(*program);
-    *program = Shader{};
+    release_shader(*program);
   }
+  release_shader(occlusion_blur_shader);
 }
 
 }  // namespace redgem

@@ -18,6 +18,7 @@
 #include "render/shaders/lit_clearcoat.hpp"
 #include "render/shaders/lit_foliage.hpp"
 #include "render/shaders/lit_main.hpp"
+#include "render/shaders/lit_screen_shade.hpp"
 #include "render/shaders/motion.hpp"
 #include "render/shaders/lit_terrain.hpp"
 #include "render/shaders/lit_water.hpp"
@@ -216,8 +217,8 @@ inline std::string lit_switches(const LitFeatures& features) {
 // after its version line.
 inline std::string lit_fragment(const LitFeatures& features = {}) {
   const std::string switches = lit_switches(features);
-  std::string source = std::string(kLitHead) + kCopyFade + kLitAlpha + kLitMotionFragment + kMotionOf + kLitShadows +
-                       kLitLocalShadows + kLitFoliage + fast_trig() + kLitSky;
+  std::string source = std::string(kLitHead) + kCopyFade + kLitAlpha + kLitMotionFragment + kLitScreenShade +
+                       kMotionOf + kLitShadows + kLitLocalShadows + kLitFoliage + fast_trig() + kLitSky;
   if (features.atmosphere) source += std::string(kAtmosphereCommon) + kAtmosphereReading + kCloudLayer;
   source += std::string(kLitAir) + kLitClearcoat;
   if (features.water) source += std::string(kWaterWaves) + kWaterFilter + kLitWater;

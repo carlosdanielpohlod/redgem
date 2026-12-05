@@ -57,6 +57,11 @@ Matrix model_matrix(const Transform& t) {
   return MatrixMultiply(MatrixMultiply(scale, rotation), translation);
 }
 
+Vector3 direction_in(const Matrix& view, Vector3 direction) {
+  const Vector3 tip = Vector3Transform(direction, view);
+  return Vector3Normalize(Vector3Subtract(tip, Vector3Transform(Vector3Zero(), view)));
+}
+
 // --- Small decisions -------------------------------------------------------------------------
 
 std::optional<std::string> graphics_card_name(const std::string& trace_line) {

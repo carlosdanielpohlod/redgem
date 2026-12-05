@@ -42,7 +42,7 @@ Environment in the editor, or a Blender empty) sets the mood through its propert
 | `bloom`, `vignette`, `sun_glow` | glow around bright things, dark corners, the sun's disc and halo (0 turns each off) |
 | `wind` | how much foliage sways |
 | `shadows` | darkness of the sun's shadows (0 = none, 1 = full) |
-| `ambient_occlusion` | darkening of creases and contact areas (0 = none, 1 = full) |
+| `ambient_occlusion` | darkening of the ambient light in creases and contact areas (0 = none, 1 = full); above 0, small contact shadows of the sun too |
 | `contrast`, `saturation` | the grade, in the scene's light before the tone curve: 1 leaves it as it is. Contrast steepens the light around middle grey, as film does; saturation lowers or raises color at the same brightness |
 | `tone_mapping` | experimental: the curve the light is shown through. The standard one (the default, an ACES fit) bends each color channel on its own, so bright greens slide toward yellow-lime and bright reds toward pink. `"filmic"` is the same fit keeping each color's hue as it brightens, pale toward white as film is: suits sunlit foliage. `"agx"` is flatter and paler. All three show middle grey alike |
 | `grain`, `aberration` | film grain, and color fringes toward the corners as through a lens (0 turns each off) |

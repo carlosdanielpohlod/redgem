@@ -36,9 +36,19 @@ the same pull request.
 
 ## Rendering and animation
 
-- Ambient occlusion darkens the whole picture where it falls, reflections and highlights included, not
-  only the light from the sky. See-through surfaces other than water (glass, leaves blended in)
-  keep no depth, so it shades them as it shades what is behind them.
+- Ambient occlusion and contact shadows are drawn from the camera's depth after a frame and read by
+  the next one, where each surface was then. A surface that has just come into view (behind a
+  moving edge) takes the shade of what hid it for that one frame. Without temporal anti-aliasing,
+  or where the lit pass does not write its own motion (OpenGL ES with `msaa`), the shade is read
+  where the surface is now, so it trails a frame behind a moving camera, and the first frame after a
+  camera cut takes the last view's.
+- Ambient occlusion darkens the ambient light (the sky's and the reflections'), and dims the sun in
+  creases a little as the sun's angle says. Contact shadows look about 0.6 m toward the sun in the
+  picture: something seen in front of that ray, though off to one side of it, can still shadow it
+  (at the side of a block standing on the ground). Both stop by about 40 m and 110 m from the
+  camera. See-through surfaces, particles and the view model are not shaded by either; a scene
+  with `ambient_occlusion` at 0 has no contact shadows. On graphics with fewer than 26 texture units
+  (OpenGL ES phones) neither is drawn.
 - Water hides what is drawn after it below its surface: see-through objects (blended glass, leaves)
   and particles under clear water are not seen through it, as the bottom is. Seen from under the
   water, they show.

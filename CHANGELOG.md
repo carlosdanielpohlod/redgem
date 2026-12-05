@@ -23,6 +23,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- Contact shadows: where something stands within about 0.6 m in the sun's way (a boot on the
+  ground, grass at the foot of a rock), the sun is shadowed, as the shadow map is too coarse to
+  show. They come with `ambient_occlusion` above 0.
 - The engine finds the graphics card's tier when its window opens: a desktop card with OpenGL 4.3
   or later (compute shaders, and draws whose counts the card writes) is the compute tier; a Mac
   (OpenGL 4.1 at most), a phone (OpenGL ES 3) and older cards are the basic tier. Games choose
@@ -45,6 +48,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- Ambient occlusion darkens only the ambient light (the sky's and the reflections'), as the lit
+  surfaces are drawn, instead of the whole finished picture. Sunlit grass and leaves keep their
+  light, and fog and haze are no longer darkened. In a crease, the sun is dimmed a little more the
+  more slanted it shines in. Auto exposure now sees the occlusion, so a scene with much of it is
+  exposed a little brighter.
+- The occlusion's blur keeps to one surface, and its normals are of the surface each pixel is on:
+  no dark halo spills past an edge.
 - Reflections leave out scattered copies whose radius is under a twentieth of their distance: grass
   past a few meters, small plants and rocks farther out. They were most of the reflection's
   triangles and changed next to nothing in the 256-pixel capture. On the island test scene at

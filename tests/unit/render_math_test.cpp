@@ -82,6 +82,20 @@ TEST_CASE("vectors keep their numbers going to raylib and back") {
   CHECK(approx_equal(to_vec3(converted), kPlace, kTolerance));
 }
 
+TEST_CASE("a direction in a camera's space is turned with the camera, not moved, and of unit length") {
+  constexpr Vector3 kEye{5.0f, 2.0f, 9.0f};  // anywhere: a direction does not care where the eye is
+  constexpr Vector3 kLookingAlongMinusX{4.0f, 2.0f, 9.0f};
+  constexpr Vector3 kUp{0.0f, 1.0f, 0.0f};
+  constexpr Vector3 kLongDown{0.0f, -3.0f, 0.0f};
+  const Matrix view = MatrixLookAt(kEye, kLookingAlongMinusX, kUp);
+  const Vector3 ahead = direction_in(view, {-1.0f, 0.0f, 0.0f});  // what the camera looks at: -z in its space
+  CHECK(ahead.x == doctest::Approx(0.0f));
+  CHECK(ahead.z == doctest::Approx(-1.0f));
+  const Vector3 down = direction_in(view, kLongDown);
+  CHECK(down.y == doctest::Approx(-1.0f));
+  CHECK(Vector3Length(down) == doctest::Approx(1.0f));
+}
+
 TEST_CASE("a matrix written column by column keeps its translation where raylib looks for it") {
   std::array<float, kMatrixFloats> columns{};
   for (int i = 0; i < kMatrixFloats; ++i) columns[static_cast<std::size_t>(i)] = kIdentity[i];

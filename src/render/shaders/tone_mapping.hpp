@@ -16,8 +16,6 @@ in vec2 fragTexCoord;
 uniform sampler2D texture0;
 uniform sampler2D bloomTexture;
 uniform float bloomStrength;
-uniform sampler2D occlusionTexture;  // ambient occlusion: 1 = open
-uniform float occlusionAmount;
 uniform float exposure;
 uniform float vignette;
 uniform int toneCurve;       // 0 standard, 1 filmic, 2 AgX (Environment::tone_curve)
@@ -193,7 +191,6 @@ void main() {
     scene /= float(BLUR_TAPS);
   }
   if (backdropBlur > 0.0) scene = backdrop(at, scene);
-  scene *= mix(1.0, texture(occlusionTexture, at).r, occlusionAmount);
   // Under water, the glow of bright things (the sun through the surface) fades into the water too.
   scene = underwaterFog(scene + texture(bloomTexture, at).rgb * bloomStrength, at);
   vec3 color = graded(scene * exposure * adaptedScale());

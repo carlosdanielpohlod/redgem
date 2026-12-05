@@ -102,6 +102,8 @@ inline constexpr int kSkyViewSlot = 22;
 inline constexpr int kTransmittanceSlot = 23;
 inline constexpr int kMultipleSlot = 24;
 inline constexpr int kHighestAirSlot = kMultipleSlot;  // the card needs one texture unit more
+// The camera's ambient occlusion and contact shadows, read by its lit pass (shaders/lit_screen_shade.hpp).
+inline constexpr int kScreenShadeSlot = 25;
 // Where the motion resolve reads the lit pass's motion and depth of several samples a pixel (no
 // other texture is read then).
 inline constexpr int kMotionSamplesSlot = 0;
@@ -350,6 +352,7 @@ struct Renderer::Impl {
   Shader glow_limit_shader{};
   Shader panorama_shader{};
   Shader occlusion_shader{};
+  Shader occlusion_blur_shader{};  // keeps to one surface (see shaders::kOcclusionBlurFragment)
   Shader bright_shader{};
   Shader blur_shader{};
   Shader composite_shader{};
@@ -487,8 +490,12 @@ struct Renderer::Impl {
   float foliage_translucency = 0.0f;  // of the environment
   bool glow_gathered = false;         // this frame's glowing particles wait in `glow`
   Vector3 sun_travel{};               // direction the sun's light travels
-  render_detail::FrameSun frame_sun;  // the frame's sun and sky light
-  float view_model_fov = 0.0f;        // degrees: the view model's field of view this frame
+  Matrix camera_view{};               // the frame's camera: world to its space
+  // How dark the ambient occlusion drawn after the last frame gets (0: none was, or it cannot be read).
+  float screen_shade_amount = 0.0f;
+  std::uint64_t screen_shade_scene = 0;  // the scene (scene_uploads) it was drawn of
+  render_detail::FrameSun frame_sun;     // the frame's sun and sky light
+  float view_model_fov = 0.0f;           // degrees: the view model's field of view this frame
   std::array<Matrix, render_math::kMaxShadowCascades> light_matrices{};  // into each cascade's view
   // What the shadow map holds of each cascade, for the far ones to be kept (see
   // render_math::keeps_cascade), and the count of the frames drawn.
@@ -692,6 +699,7 @@ struct Renderer::Impl {
   // the see-through ones.
   void draw_surfaces(Vec3 viewer, bool sampled);
   std::size_t draw_opaque(Vec3 viewer, bool sampled, bool own_motion);
+  void begin_camera_view(const Camera3D& camera);
   void finish_motion(std::size_t first, Vec3 viewer, bool own_motion);
   void draw_scene_particles(const ParticleSystem* particles, const Camera3D& camera);
   // Binds a texture `program` reads all frame long to a slot of its own.
@@ -1075,7 +1083,12 @@ struct Renderer::Impl {
   // hdr -> the frames before mixed in -> bloom -> tone mapping -> anti-aliasing -> `output` (the
   // screen when null).
   void post_process(const Environment& env, const RenderTexture2D* output);
-  void draw_occlusion();
+  void draw_occlusion(float amount);
+  void blur_occlusion();
+  // Whether the camera's lit pass reads the occlusion drawn after the last frame (see screen_shade_amount).
+  bool screen_shade_readable() const;
+  void begin_screen_shade();
+  void end_screen_shade();
   void draw_bloom(const AutoExposure& exposure);
   // Blurs `picture` across, then down. `scratch` (the same size) holds the half-way result.
   void blur(const RenderTexture2D& picture, const RenderTexture2D& scratch);

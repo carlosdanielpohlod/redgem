@@ -180,6 +180,7 @@ void Renderer::Impl::resolve_samples() {
 
 void Renderer::Impl::make_targets(int width, int height) {
   release_targets();
+  screen_shade_amount = 0.0f;  // the new occlusion target holds none yet
   const int bloom_width = downscaled(width, kBloomDownscale);
   const int bloom_height = downscaled(height, kBloomDownscale);
   hdr = load_target(width, height, kHdrFormat, true);
