@@ -58,6 +58,7 @@ void Renderer::Impl::load_pipeline() {
   load_fixed_targets();
   fallback_material = make_material(redgem::Color{});
   load_sky();
+  load_occlusion();
 }
 
 void Renderer::Impl::compile_shaders() {
@@ -145,6 +146,7 @@ void Renderer::Impl::load_sky() {
 
 void Renderer::Impl::release() {
   gpu_timers.release();
+  occlusion.release();
   release_frame_buffers();
   release_assets();
   release_targets();

@@ -1,6 +1,7 @@
 // A frame: the camera it is seen from, what is prepared before the picture, and the lit picture.
 
 #include "render/renderer_impl.hpp"
+#include <raymath.h>  // EXPERIMENT
 
 #include <algorithm>
 #include <cmath>
@@ -129,6 +130,7 @@ void Renderer::Impl::draw_timed_passes(const Scene& scene, const Camera3D& camer
 
 void Renderer::Impl::draw_lit_scene(const Camera3D& camera, const ParticleSystem* particles) {
   glow_gathered = false;  // until this frame's particles gather some (a frame may have none)
+  culled_last_frame = false;
   const bool sampled = scene_samples.framebuffer != 0;
   BeginTextureMode(sampled ? target_of(scene_samples) : hdr);
   ClearBackground(kBlack);
@@ -142,6 +144,7 @@ void Renderer::Impl::draw_lit_scene(const Camera3D& camera, const ParticleSystem
   draw_view_model(camera);
   EndTextureMode();
   if (sampled) resolve_samples();
+  occlusion_experiment();
 }
 
 // The opaque and cut-out objects; the index of the first see-through one is returned.
@@ -153,6 +156,8 @@ std::size_t Renderer::Impl::draw_opaque(Vec3 viewer, bool sampled, bool own_moti
   depth_first = sampled;
   if (own_motion) begin_lit_motion();
   const std::size_t first = draw_objects(false, viewer);
+  exp_batches = batches;
+  exp_view_projection = MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection());
   if (own_motion) end_lit_motion();
   depth_first = false;
   covering = false;

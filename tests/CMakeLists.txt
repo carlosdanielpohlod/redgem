@@ -13,6 +13,7 @@ add_executable(redgem_tests
   unit/profile_overlay_test.cpp
   unit/frame_costs_test.cpp
   unit/gpu_tier_test.cpp
+  unit/occlusion_plan_test.cpp
   unit/gpu_timers_test.cpp
   unit/frame_pacer_test.cpp
   unit/texture_limits_test.cpp
@@ -790,7 +791,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/height_fog_render_test.cpp
                render_system/tone_curve_render_test.cpp
                render_system/atmosphere_render_test.cpp
-               render_system/render_look_test.cpp render_system/water_render_test.cpp render_system/scatter_lod_render_test.cpp render_system/screen_lod_render_test.cpp render_system/particle_render_test.cpp
+               render_system/render_look_test.cpp render_system/water_render_test.cpp render_system/scatter_lod_render_test.cpp render_system/occlusion_render_test.cpp render_system/screen_lod_render_test.cpp render_system/particle_render_test.cpp
                render_system/see_through_render_test.cpp render_system/temporal_render_test.cpp
                render_system/cut_out_render_test.cpp
                render_system/mirrored_render_test.cpp

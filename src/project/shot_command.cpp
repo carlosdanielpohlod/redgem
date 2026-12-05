@@ -144,6 +144,7 @@ class ShotPresenter final : public Presenter {
   void at_step(long long steps) { steps_ = steps; }
   bool taken() const { return taken_; }
   const std::string& graphics() const { return graphics_; }
+  const std::optional<render_math::CulledCopies>& culled() const { return culled_; }
   bool saved() const { return saved_; }
   // What went wrong with the picture taken, if anything: the card ran out of memory, or the
   // picture came back see-through over much of it (that many pixels; 0 when drawn whole).
@@ -167,6 +168,7 @@ class ShotPresenter final : public Presenter {
     out_of_memory_ = card_out_of_memory();
     memory_ = query_card_memory();
     graphics_ = render_detail::graphics_said();
+    culled_ = renderer_.culled_copies();
     cost_ = mean_frame(costs_before_, renderer_.gpu_timings().totals);
     saved_ = ExportImage(image, file_.string().c_str());
     UnloadImage(image);
@@ -191,6 +193,7 @@ class ShotPresenter final : public Presenter {
   std::size_t unfinished_pixels_ = 0;
   CardMemory memory_;
   std::string graphics_;
+  std::optional<render_math::CulledCopies> culled_;
   FrameCostTotals costs_before_;
   FrameCost cost_;
 };
@@ -256,6 +259,13 @@ DisplaySettings shot_display(const ShotRequest& request) {
   return display;
 }
 
+// How many of the scattered copies the card tested it found seen, when it culled hidden ones.
+std::string culled_said(const std::optional<render_math::CulledCopies>& copies) {
+  if (!copies) return {};
+  return tr("project.shot.culled", {{"shaded", std::to_string(copies->shaded)}, {"tested", std::to_string(copies->tested)}}) +
+         "\n";
+}
+
 std::string said(const ShotRequest& request, const MessageCollector& messages, const ShotPresenter& shot) {
   const double seconds = static_cast<double>(request.frame) / steps_per_second(request.play.game_dir);
   return messages.lines() +
@@ -265,7 +275,8 @@ std::string said(const ShotRequest& request, const MessageCollector& messages, c
                                    {"scene", request.play.scene},
                                    {"seconds", number_text(seconds, kSecondsDecimals)},
                                    {"quality", quality_name(shot.quality())}}) +
-         "\n" + tr("project.shot.graphics", {{"graphics", shot.graphics()}}) + "\n" + card_memory_said(shot.memory()) +
+         "\n" + tr("project.shot.graphics", {{"graphics", shot.graphics()}}) + "\n" + culled_said(shot.culled()) +
+         card_memory_said(shot.memory()) +
          "\n" + cost_said(shot.cost()) + "\n" + rate_said(shot.cost());
 }
 

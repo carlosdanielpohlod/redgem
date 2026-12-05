@@ -13,6 +13,7 @@
 #include "core/frame_budget.hpp"
 #include "render/auto_exposure.hpp"
 #include "render/material_emission.hpp"
+#include "render/occlusion_plan.hpp"
 #include "render/gpu_timers.hpp"
 #include "render/hud.hpp"
 #include "render/quality.hpp"
@@ -87,6 +88,10 @@ class Renderer {
   // shows it), and the last it measured: nothing where the card cannot time (see gpu_timers.hpp).
   void set_gpu_timing(bool on);
   GpuTimings gpu_timings() const;
+  // The camera's scattered copies the last frame tested for being hidden, and the ones it found
+  // seen and shaded (the compute tier's occlusion culling; none when it did not cull). Read back
+  // from the card, which waits for it: for tests and `redgem shot`, not every frame.
+  std::optional<render_math::CulledCopies> culled_copies() const;
   // How much the picture streaks with speed, 0 (none) to 1 (see Camera.motion_blur in Ruby).
   void set_motion_blur(float amount);
   // How much the whole picture is blurred, 0 (none) to 1 (see Camera.backdrop_blur in Ruby).

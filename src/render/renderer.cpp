@@ -147,6 +147,11 @@ void Renderer::set_gpu_timing(bool on) { impl_->gpu_timers.set_enabled(on); }
 
 GpuTimings Renderer::gpu_timings() const { return impl_->gpu_timers.timings(); }
 
+std::optional<render_math::CulledCopies> Renderer::culled_copies() const {
+  if (!impl_->culled_last_frame) return std::nullopt;
+  return render_math::CulledCopies{impl_->cull_plan.culled_copies, impl_->occlusion.shaded()};
+}
+
 void Renderer::set_motion_blur(float amount) {
   impl_->motion_blur = std::clamp(amount, kNoMotionBlur, kFullMotionBlur);
 }

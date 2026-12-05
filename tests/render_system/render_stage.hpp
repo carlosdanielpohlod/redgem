@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -61,6 +62,8 @@ class RenderStage {
   // What the frames drawn since timing went on cost, pass by pass (Renderer::gpu_timings).
   void set_gpu_timing(bool on) { renderer_->set_gpu_timing(on); }
   GpuTimings gpu_timings() const { return renderer_->gpu_timings(); }
+  // What the last picture's occlusion culling tested and shaded (Renderer::culled_copies).
+  std::optional<render_math::CulledCopies> culled_copies() const { return renderer_->culled_copies(); }
   void begin_scene_texture_use() { renderer_->begin_scene_texture_use(); }
   void end_scene_texture_use() { renderer_->end_scene_texture_use(); }
   Texture2D scene_texture(int image) const { return renderer_->scene_texture(image); }

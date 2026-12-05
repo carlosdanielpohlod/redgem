@@ -42,10 +42,13 @@ std::size_t append_slots(SlotBuffer& buffer, const std::vector<float>& slots);
 void release_slots(SlotBuffer& buffer);
 
 // Copies of a mesh: `count` record numbers from `first` on in `buffer`.
+inline constexpr std::size_t kNoCommand = static_cast<std::size_t>(-1);
 struct InstanceRun {
   unsigned int buffer = 0;
   std::size_t first = 0;
   std::size_t count = 0;
+  // The indirect draw command whose count the card wrote (occlusion culling), or none: `count`.
+  std::size_t command = kNoCommand;
 };
 
 // Sets what every mesh of the pass shares: the shader, the view and each texture's slot.

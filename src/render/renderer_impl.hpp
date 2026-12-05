@@ -52,6 +52,7 @@
 #include "render/local_shadows.hpp"
 #include "render/material_alpha.hpp"
 #include "render/mesh_pass.hpp"
+#include "render/occlusion_culling.hpp"
 #include "render/particle_buffer.hpp"
 #include "render/particle_layout.hpp"
 #include "render/render_math.hpp"
@@ -461,7 +462,13 @@ struct Renderer::Impl {
   GpuAbilities gpu;
   QualityCaps quality;  // Renderer::set_quality
   render_detail::TemporalState temporal;
+  render_math::InstanceBatches exp_batches; Matrix exp_view_projection{}; void occlusion_experiment();
   render_math::InstanceBatches batches;                     // what the pass being drawn sees, in runs of a mesh
+  // The camera's scattered copies hidden behind what is drawn before them, culled by the card
+  // (the compute tier only: see renderer_occlusion.cpp), and the plan of the pass it culls.
+  render_detail::OcclusionCulling occlusion;
+  render_math::CullPlan cull_plan;
+  bool culled_last_frame = false;  // whether the last frame's camera culled with cull_plan
   render_detail::SlotBuffer slots;                          // the record numbers of what the frame's passes see
   std::uint64_t scatter_version = 0;                        // of the scattered copies laid out (see Scattered)
   render_detail::ScatterQuality scatter_quality;            // what of them they were laid out with
@@ -816,6 +823,22 @@ struct Renderer::Impl {
   }
   void use_material(int material, ObjectPass& pass);
   void draw_primitive(const GpuPrimitive& primitive, const render_detail::InstanceRun& run, ObjectPass& pass);
+
+  // --- Occlusion culling (renderer_occlusion.cpp) ----------------------------------------------
+
+  void load_occlusion();
+  // Whether the camera's opaque stages (`cut_first`) cull its hidden scattered copies.
+  bool culls_hidden(bool cut_first) const;
+  // The camera's opaque stages, culled (see renderer_occlusion.cpp).
+  void draw_culled(std::size_t first, ObjectPass& pass);
+  void start_culling(std::size_t first, const ObjectPass& pass);
+  void test_culling(const ObjectPass& pass);
+  // Which of a pass's batches a stage draws: the culled ones (their copies in a list), the others, or both.
+  enum class Culled { Both, Only, None };
+  void draw_listed(std::size_t first, ObjectPass& pass, int list, Culled which);
+  void draw_stage(render_math::DepthStage stage, std::size_t first, ObjectPass& pass, int list, Culled which);
+  void draw_kept(std::size_t batch, int list, ObjectPass& pass);
+  std::vector<render_math::CulledMesh> culled_meshes() const;
 
   // --- See-through surfaces (renderer_see_through.cpp) -------------------------------------------
 

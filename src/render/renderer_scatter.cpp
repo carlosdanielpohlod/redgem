@@ -31,6 +31,7 @@ void Renderer::Impl::lay_out_sets(const Scattered& scattered, const render_detai
   std::size_t next = 0;
   for (const ScatterSet& set : scattered.sets()) next = lay_out_set(set, next);
   scattered_records = next;
+  occlusion.forget_seen(scattered_records);
 }
 
 std::size_t Renderer::Impl::lay_out_set(const ScatterSet& authored, std::size_t first) {

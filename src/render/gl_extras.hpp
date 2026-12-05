@@ -48,6 +48,9 @@ void release(Multisampled& target);
 // Averages its samples into the color and depth of `framebuffer` (of the same size, its depth a
 // depth_texture). False when the graphics card would not.
 bool resolve(const Multisampled& target, unsigned int framebuffer);
+// Copies the depth of a picture of several samples into `framebuffer`'s, and goes on drawing into
+// the picture.
+void copy_depth(const Multisampled& target, unsigned int framebuffer);
 
 // A depth texture of 24 bits, as a Multisampled's depth is: depth is only copied between the two
 // when their formats are the same.

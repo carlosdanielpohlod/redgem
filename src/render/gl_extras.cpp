@@ -232,6 +232,14 @@ bool resolve(const Multisampled& target, unsigned int framebuffer) {
   return no_new_error();
 }
 
+void copy_depth(const Multisampled& target, unsigned int framebuffer) {
+  rlBindFramebuffer(RL_READ_FRAMEBUFFER, target.framebuffer);
+  rlBindFramebuffer(RL_DRAW_FRAMEBUFFER, framebuffer);
+  rlBlitFramebuffer(0, 0, target.width, target.height, 0, 0, target.width, target.height, GL_DEPTH_BUFFER_BIT);
+  rlBindFramebuffer(RL_READ_FRAMEBUFFER, target.framebuffer);
+  rlBindFramebuffer(RL_DRAW_FRAMEBUFFER, target.framebuffer);
+}
+
 void draw_colors(int count) {
   constexpr std::array<GLenum, kWithMotion> kColors{GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
   glDrawBuffers(count, kColors.data());

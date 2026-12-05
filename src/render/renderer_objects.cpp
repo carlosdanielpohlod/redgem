@@ -167,6 +167,10 @@ void Renderer::Impl::draw_batches(std::size_t first, ObjectPass& pass) {
 }
 
 void Renderer::Impl::draw_staged(std::size_t first, ObjectPass& pass, bool cut_first) {
+  if (culls_hidden(cut_first)) {
+    draw_culled(first, pass);
+    return;
+  }
   if (cut_first) draw_depth_first(first, pass);
   draw_batches(first, pass);
   if (cut_first) enter_depth_stage(render_math::DepthStage::Whole);
@@ -246,7 +250,11 @@ void Renderer::Impl::draw_primitive(const GpuPrimitive& primitive, const Instanc
   const bool two_sided = pass.last_two_sided;
   if (two_sided) rlDisableBackfaceCulling();
   send_part(primitive, pass);
-  draw_instances(pass.meshes, primitive.mesh, run);
+  if (run.command == render_detail::kNoCommand) {
+    draw_instances(pass.meshes, primitive.mesh, run);
+  } else {
+    occlusion.draw(primitive.mesh, pass.meshes.instance_slot, run.first, run.command);
+  }
   if (two_sided) rlEnableBackfaceCulling();
 }
 

@@ -569,6 +569,7 @@ redgem_add_library(redgem_runtime
   render/temporal.cpp
   render/gl_extras.cpp
   render/gpu_tier.cpp
+  render/renderer_occ_exp.cpp
   render/card_memory.cpp
   render/device_quality.cpp
   render/frame_costs.cpp
@@ -602,6 +603,8 @@ redgem_add_library(redgem_runtime
   render/underwater.cpp
   render/renderer_water_ripples.cpp
   render/renderer_scatter.cpp
+  render/renderer_occlusion.cpp
+  render/occlusion_culling.cpp
   render/renderer_temporal.cpp
   render/renderer_particles.cpp
   render/renderer_decals.cpp
@@ -621,6 +624,7 @@ redgem_add_library(redgem_runtime
   render/texel_rows.cpp
   render/instance_records.cpp
   render/instance_batches.cpp
+  render/occlusion_plan.cpp
   render/morph_shapes.cpp
   render/scatter_chunks.cpp
   render/capture_views.cpp
