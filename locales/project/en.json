@@ -380,7 +380,7 @@
   "project.shot.cannot_write": "cannot write {file}",
   "project.shot.ended_early": "the game ended before that moment: no picture",
   "project.shot.frame_cost": "graphics card: {gpu} ms a frame ({passes}); the program spent {cpu} ms sending it, in {draws} mesh draws of {triangles} (the mean of up to 60 frames before the picture)",
-  "project.shot.frame_rate": "frame rate: {rate} frames a second at quality {quality} (the slower of the graphics card and the program sets the pace)",
+  "project.shot.frame_rate": "frame rate: {rate} frames a second (the slower of the graphics card and the program sets the pace)",
   "project.shot.needs_quality": "--quality is low, medium, high, ultra or custom (the game's own custom settings)",
   "project.shot.frame_triangles": "{millions} million triangles ({passes})",
   "project.shot.frame_triangles_total": "{millions} million triangles",
@@ -392,7 +392,7 @@
   "project.shot.pose_or_camera": "give --camera or --from and --look-at, not both",
   "project.shot.needs_size_and_time":
       "--size needs <width>x<height> (512x288), and --at seconds or --frames N from 0 up to an hour of the game",
-  "project.shot.saved": "saved {file} ({width}x{height}, scene {scene} at {seconds} s)",
+  "project.shot.saved": "saved {file} ({width}x{height}, scene {scene} at {seconds} s, quality {quality})",
   "project.shot.out_of_card_memory": "the graphics card ran out of memory while drawing {file}: the picture is wrong ({memory}). Use fewer or smaller textures, or a smaller --size",
   "project.shot.unfinished": "{count} of the picture's pixels came back see-through: the graphics card did not draw {file} whole",
   "project.shot.usage": [

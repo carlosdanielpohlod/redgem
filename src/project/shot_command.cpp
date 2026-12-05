@@ -94,17 +94,20 @@ std::size_t too_many_see_through(const Image& image) {
 class ShotPresenter final : public Presenter {
  public:
   // `step_seconds`: the game's fixed step, what each frame counts as.
+  // `display`: the game's, at the quality to draw with; `held`: --quality set it, so what the
+  // game's scripts ask for later does not change it.
   ShotPresenter(FrameSize size, long long frame, std::filesystem::path file, float step_seconds,
-                const QualityCaps& quality)
+                const DisplaySettings& display, bool held)
       : window_(hidden_window(size)),
         renderer_(window_),
         painter_(renderer_),
         picture_(LoadRenderTexture(size.width, size.height)),
         frame_(frame),
         file_(std::move(file)),
-        step_seconds_(step_seconds) {
+        step_seconds_(step_seconds),
+        quality_held_(held) {
     renderer_.set_gpu_timing(true);
-    renderer_.set_quality(quality);
+    draw_at(display);
   }
   ~ShotPresenter() override { UnloadRenderTexture(picture_); }
   ShotPresenter(const ShotPresenter&) = delete;
@@ -115,6 +118,10 @@ class ShotPresenter final : public Presenter {
   void capture_cursor(bool) override {}
   bool open() const override { return !taken_; }
   float frame_seconds() const override { return step_seconds_; }
+  // A game's scripts may set its quality (a settings menu restoring a choice), as in its window.
+  void apply_display(const DisplaySettings& display) override {
+    if (!quality_held_) draw_at(display);
+  }
 
   // Every frame is drawn, so that what builds up over frames (smoothed edges, trails) is there.
   // No swap holds the frames back: the pacer keeps them from piling up ahead of the card.
@@ -138,8 +145,13 @@ class ShotPresenter final : public Presenter {
   const CardMemory& memory() const { return memory_; }
   // The mean frame of the ones before the picture (the card's answers lag a few frames behind).
   const FrameCost& cost() const { return cost_; }
+  QualityPreset quality() const { return quality_; }
 
  private:
+  void draw_at(const DisplaySettings& display) {
+    quality_ = display.quality;
+    renderer_.set_quality(quality_caps(display));
+  }
   long long first_costed_frame() const { return frame_ > kCostedFrames ? frame_ - kCostedFrames : 0; }
   void take() {
     Image image = LoadImageFromTexture(picture_.texture);
@@ -161,6 +173,8 @@ class ShotPresenter final : public Presenter {
   long long frame_;
   std::filesystem::path file_;
   float step_seconds_;
+  bool quality_held_;
+  QualityPreset quality_ = QualityPreset::Ultra;
   long long steps_ = 0;
   bool taken_ = false;
   bool saved_ = false;
@@ -216,12 +230,11 @@ std::string cost_said(const FrameCost& cost) {
                                         {"triangles", triangles_said(cost)}});
 }
 
-// "frame rate: 61.3 frames a second at quality high (...)"; nothing for a frame not timed.
-std::string rate_said(const FrameCost& cost, QualityPreset quality) {
-  if (!cost.measured) return "";
-  return tr("project.shot.frame_rate",
-            {{"rate", number_text(frames_per_second(cost), kRateDecimals)}, {"quality", quality_name(quality)}}) +
-         "\n";
+// "frame rate: 61.3 frames a second (...)"; nothing for a frame not timed.
+std::string rate_said(const FrameCost& cost) {
+  const double rate = frames_per_second(cost);
+  if (rate <= 0.0) return "";
+  return tr("project.shot.frame_rate", {{"rate", number_text(rate, kRateDecimals)}}) + "\n";
 }
 
 // The display the shot draws with: the game's, at the quality the line asks for.
@@ -238,9 +251,9 @@ std::string said(const ShotRequest& request, const MessageCollector& messages, c
                                    {"width", std::to_string(request.size.width)},
                                    {"height", std::to_string(request.size.height)},
                                    {"scene", request.play.scene},
-                                   {"seconds", number_text(seconds, kSecondsDecimals)}}) +
-         "\n" + card_memory_said(shot.memory()) + "\n" + cost_said(shot.cost()) + "\n" +
-         rate_said(shot.cost(), shot_display(request).quality);
+                                   {"seconds", number_text(seconds, kSecondsDecimals)},
+                                   {"quality", quality_name(shot.quality())}}) +
+         "\n" + card_memory_said(shot.memory()) + "\n" + cost_said(shot.cost()) + "\n" + rate_said(shot.cost());
 }
 
 // What is wrong with a picture that was taken and saved: the card ran out of memory, or did not
@@ -279,7 +292,8 @@ ToolResult shoot(const ShotRequest& request) {
   ScratchFolder scratch;
   MessageCollector messages(request.play.game_dir);
   const auto step_seconds = static_cast<float>(1.0 / steps_per_second(request.play.game_dir));
-  ShotPresenter shot(request.size, request.frame, request.file, step_seconds, quality_caps(shot_display(request)));
+  ShotPresenter shot(request.size, request.frame, request.file, step_seconds, shot_display(request),
+                     request.quality.has_value());
   auto created = engine_for(request.play, &shot, scratch);
   if (auto* problem = std::get_if<std::string>(&created)) return failed(messages.lines() + *problem);
   play_to_picture(*std::get<std::unique_ptr<Engine>>(created), shot);
