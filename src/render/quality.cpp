@@ -15,7 +15,9 @@ constexpr QualityName kQualityNames[] = {{QualityPreset::Low, "low"},
 
 // What each preset below ultra allows: a card that draws high runs a level at its best but for
 // the farthest shadows and grass; medium halves what costs most; low draws a plain picture.
-constexpr int kHighSamples = 4;
+// (Two samples a pixel at high: about a tenth faster than four on a dense level. With temporal
+// smoothing the picture hardly differs; a level that turns it off shows its edges a little more.)
+constexpr int kHighSamples = 2;
 constexpr int kHighCascades = 3;
 constexpr float kHighReach = 0.75f;  // of the shadows' and the scattered copies' distance
 constexpr float kHighDensity = 0.75f;

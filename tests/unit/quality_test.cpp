@@ -34,18 +34,23 @@ TEST_CASE("ultra gives a level everything it asks for, exactly") {
   CHECK(preset_caps(QualityPreset::Custom) == preset_caps(QualityPreset::Ultra));
 }
 
-TEST_CASE("each preset below allows less than the one above it") {
+TEST_CASE("each preset below allows no more than the one above it, and less where it costs most") {
   const QualityPreset order[] = {QualityPreset::Low, QualityPreset::Medium, QualityPreset::High, QualityPreset::Ultra};
   for (int at = 1; at < 4; ++at) {
     const QualityCaps lower = preset_caps(order[at - 1]);
     const QualityCaps higher = preset_caps(order[at]);
-    CHECK(lower.msaa < higher.msaa);
+    CHECK(lower.msaa <= higher.msaa);
     CHECK(lower.shadow_cascades < higher.shadow_cascades);
     CHECK(lower.shadow_distance < higher.shadow_distance);
     CHECK(lower.scatter_density < higher.scatter_density);
     CHECK(lower.scatter_distance <= higher.scatter_distance);
     CHECK(lower.sky_detail <= higher.sky_detail);
   }
+  // Samples a pixel: none at low, two at medium and high, all a level asks for at ultra.
+  CHECK(preset_caps(QualityPreset::Low).msaa == 0);
+  CHECK(preset_caps(QualityPreset::Medium).msaa == 2);
+  CHECK(preset_caps(QualityPreset::High).msaa == 2);
+  CHECK(preset_caps(QualityPreset::Ultra).msaa > preset_caps(QualityPreset::High).msaa);
   const QualityCaps low = preset_caps(QualityPreset::Low);
   CHECK_FALSE(low.temporal_antialias);
   CHECK(low.ambient_occlusion == 0.0f);

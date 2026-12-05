@@ -40,6 +40,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- The `high` quality draws 2 samples a pixel (`msaa`), not 4: on a dense island scene a frame is
+  about 11% faster, and the picture differs from `ultra`'s by 0.03 on average. `ultra` still draws
+  what the level asks for; `low` and `medium` are unchanged. A level that turns temporal smoothing
+  off shows its edges a little more at `high`.
 - A desktop window asks for the newest OpenGL its driver has (4.6, 4.5, 4.4, then 4.3), and for
   3.3 as before when it has none of them. Some drivers gave exactly the 3.3 asked for.
 - Until the player chooses a quality, and when `game.json` names none, a game draws at the one
