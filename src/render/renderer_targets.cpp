@@ -146,6 +146,7 @@ bool refused(const Multisampled& target) { return target.samples > 0 && target.f
 
 void Renderer::Impl::load_fixed_targets() {
   shadow = load_depth_target(render_math::kShadowMapSize, render_math::kShadowMapSize);
+  kept_cascades = {};  // (a new map holds none of them)
   reflection_face = load_target(kReflectionFaceSize, kReflectionFaceSize, kHdrFormat, true);
   panorama = load_target(kPanoramaWidth, kPanoramaHeight, kHdrFormat, false);
   // Around the horizon the panorama wraps; at the poles it must not (up would blend with down).

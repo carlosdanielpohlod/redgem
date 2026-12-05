@@ -51,7 +51,64 @@ void fit_slices(Cascades& fitted, const CascadeCamera& camera, Vec3 to_sun, floa
   }
 }
 
+constexpr float kSameLength = 1e-5f;  // a share of a length that still counts as the same
+
+bool same_length(float a, float b) { return std::fabs(a - b) <= kSameLength * std::max(a, b); }
+
+bool drifted(Vector3 from, Vector3 to) { return Vector3Distance(from, to) > kKeptCascadeDrift; }
+
+// Whether it is cascade `index`'s turn to be drawn on `frame` (the far ones take turns).
+bool its_turn(int index, std::uint64_t frame) {
+  return (frame + static_cast<std::uint64_t>(index)) % kFarCascadeRate == 0;
+}
+
+bool drawn_just_before(const KeptCascade& kept, std::uint64_t frame) {
+  return kept.frame != 0 && kept.frame + 1 == frame;
+}
+
+// Whether the map is still cut as it was, and the sun looks the same way.
+bool same_setting(const KeptCascade& kept, const Cascades& used, int index, Vec3 to_sun) {
+  const Cascade& fitted = used.cascades[static_cast<std::size_t>(index)];
+  return kept.count == used.count && same_length(kept.sun_distance, used.sun_distance) &&
+         same_length(kept.cascade.extent, fitted.extent) && dot(kept.to_sun, to_sun) >= kSameSunCosine;
+}
+
+// Whether a cascade that was at `target`, `extent` across, has moved or been cut otherwise.
+bool moved_or_resized(Vector3 target, float extent, const Cascade& now) {
+  return drifted(target, now.view.target) || !same_length(extent, now.extent);
+}
+
+// Whether a nearer cascade has moved or been cut otherwise since `kept` left out its casters.
+bool nearer_changed(const KeptCascade& kept, const Cascades& used, int index) {
+  for (int i = 0; i < index; ++i) {
+    const auto at = static_cast<std::size_t>(i);
+    if (moved_or_resized(kept.nearer[at], kept.nearer_extents[at], used.cascades[at])) return true;
+  }
+  return false;
+}
+
+bool may_wait(const KeptCascade& kept, int index, std::uint64_t frame) {
+  return leaves_out_nearer(index) && !its_turn(index, frame) && drawn_just_before(kept, frame);
+}
+
 }  // namespace
+
+KeptCascade kept_cascade(const Cascades& used, int index, Vec3 to_sun, std::uint64_t frame) {
+  KeptCascade kept{
+      used.cascades[static_cast<std::size_t>(index)], {}, {}, to_sun, used.sun_distance, used.count, frame};
+  for (int i = 0; i < std::min(index, kMaxNearerCascades); ++i) {
+    const Cascade& nearer = used.cascades[static_cast<std::size_t>(i)];
+    kept.nearer[static_cast<std::size_t>(i)] = nearer.view.target;
+    kept.nearer_extents[static_cast<std::size_t>(i)] = nearer.extent;
+  }
+  return kept;
+}
+
+bool keeps_cascade(const KeptCascade& kept, const Cascades& used, int index, Vec3 to_sun, std::uint64_t frame) {
+  if (!may_wait(kept, index, frame) || !same_setting(kept, used, index, to_sun)) return false;
+  const Vector3 fitted = used.cascades[static_cast<std::size_t>(index)].view.target;
+  return !drifted(kept.cascade.view.target, fitted) && !nearer_changed(kept, used, index);
+}
 
 CascadeEnds cascade_ends(int count, float near, float distance) {
   near = std::max(near, kNearestSlice);
@@ -95,7 +152,9 @@ NearerCascade nearer_cascade(const Cascades& cascades, int nearer, const Matrix&
   const Cascade& far = cascades.cascades[static_cast<std::size_t>(farther)];
   const float texel = far.extent / static_cast<float>(cascade_texels(cascades.count));
   const float offset_texels = kShadowNormalOffset * cascade_scale(far, cascades.count) / texel;
-  const float lookup = (kShadowFilterTexels + offset_texels + kSpareShadowTexels) * texel + kSwayPerWind * wind;
+  // (Kept a frame, `farther` is read while `nearer` may have moved by up to kKeptCascadeDrift.)
+  const float lookup =
+      (kShadowFilterTexels + offset_texels + kSpareShadowTexels) * texel + kSwayPerWind * wind + kKeptCascadeDrift;
   const float per_meter = kTwo / cascades.cascades[static_cast<std::size_t>(nearer)].extent;
   const auto depth = static_cast<float>(shadow_far_plane(cascades) - kShadowNearPlane);
   return {view_projection, 1.0f - kTwo * kShadowFade - lookup * per_meter, per_meter, kTwo / depth};
