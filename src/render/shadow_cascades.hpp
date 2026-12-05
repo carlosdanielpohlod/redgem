@@ -84,11 +84,17 @@ float cascade_scale(const Cascade& cascade, int count);
 // Whether a cascade's casters may be left out where their shadows fall only where nearer cascades
 // are looked up: one filtered by the sun's size reads too far around to tell.
 bool leaves_out_nearer(int cascade);
+static_assert(kMaxNearerCascades == kMaxShadowCascades - 1, "every cascade but the last may be a nearer one");
+
+// The sun's view holds depth from this near plane to twice its distance back (Cascades::sun_distance).
+inline constexpr double kShadowNearPlane = 1.0;  // meters
+double shadow_far_plane(const Cascades& cascades);
+
 // How cascade `farther`'s pass sees cascade `nearer` (`view_projection`: the sun's view of it,
 // world to -1..1), with copies swaying in `wind`: where a caster may be left out of `farther` because
 // every shadow it casts falls where `nearer` is looked up, as far in as `farther`'s lookups read
 // around a point.
-NearerCascade nearer_cascade(const Cascade& nearer, const Matrix& view_projection, const Cascade& farther, int count,
+NearerCascade nearer_cascade(const Cascades& cascades, int nearer, const Matrix& view_projection, int farther,
                              float wind);
 
 }  // namespace redgem::render_math

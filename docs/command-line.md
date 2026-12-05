@@ -236,9 +236,9 @@ textures are the usual cause: use fewer or smaller ones, or a smaller `--size`.
 The line after it is what a frame cost, the mean of up to 60 frames before the picture (all of them
 for an earlier picture, the first frames' loading included): the graphics card's time on each pass
 that took any (timer queries, answered a few frames late, so its frames end a few before the
-picture), the program's time sending them, its instanced mesh draws, and the triangles each pass
-drew (every copy of a mesh counts its own, so the shadow maps count a mesh once per cascade it
-falls in). The passes are the frame's data and lights (prepare), the sun's shadow maps, the
+picture), the program's time sending them, its instanced mesh draws, and the triangles of those draws, in all and pass by
+pass (every copy of a mesh counts its own, so the shadow maps count a mesh once per cascade it
+falls in; the sky and particles are not counted). The passes are the frame's data and lights (prepare), the sun's shadow maps, the
 reflection probe, the lit surfaces (sky, opaque and cut-out objects, terrain, decals), the motion
 vectors, see-through surfaces (water among them), particles (with the view model and the resolve of
 the samples), temporal smoothing, ambient occlusion and the rest of post-processing. Where the card

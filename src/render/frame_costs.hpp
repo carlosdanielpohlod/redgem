@@ -40,6 +40,7 @@ std::string_view gpu_pass_name(GpuPass pass);
 double gpu_milliseconds(std::uint64_t nanoseconds);
 
 using PassMilliseconds = std::array<double, kGpuPassCount>;
+using PassMeans = std::array<double, kGpuPassCount>;  // a mean count of each pass (not a time)
 using PassTriangles = std::array<std::uint64_t, kGpuPassCount>;
 
 // What the program sent the card in one frame: its time on each pass, its draw calls and the
@@ -66,7 +67,7 @@ struct FrameCost {
   PassMilliseconds gpu_ms{};
   PassMilliseconds cpu_ms{};
   double draw_calls = 0.0;
-  PassMilliseconds triangles{};  // (a mean count per pass, not a time)
+  PassMeans triangles{};
 };
 
 void add_gpu_frame(FrameCostTotals& totals, const PassMilliseconds& frame);

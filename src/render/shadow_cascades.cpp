@@ -88,13 +88,17 @@ Cascades fit_cascades(const CascadeCamera& camera, Vec3 to_sun, int count, float
 
 bool leaves_out_nearer(int cascade) { return cascade >= kSoftShadowCascades; }
 
-NearerCascade nearer_cascade(const Cascade& nearer, const Matrix& view_projection, const Cascade& farther, int count,
+double shadow_far_plane(const Cascades& cascades) { return kTwo * static_cast<double>(cascades.sun_distance); }
+
+NearerCascade nearer_cascade(const Cascades& cascades, int nearer, const Matrix& view_projection, int farther,
                              float wind) {
-  const float texel = farther.extent / static_cast<float>(cascade_texels(count));
-  const float offset_texels = kShadowNormalOffset * cascade_scale(farther, count) / texel;
+  const Cascade& far = cascades.cascades[static_cast<std::size_t>(farther)];
+  const float texel = far.extent / static_cast<float>(cascade_texels(cascades.count));
+  const float offset_texels = kShadowNormalOffset * cascade_scale(far, cascades.count) / texel;
   const float lookup = (kShadowFilterTexels + offset_texels + kSpareShadowTexels) * texel + kSwayPerWind * wind;
-  const float per_meter = kTwo / nearer.extent;
-  return {view_projection, 1.0f - kTwo * kShadowFade - lookup * per_meter, per_meter};
+  const float per_meter = kTwo / cascades.cascades[static_cast<std::size_t>(nearer)].extent;
+  const auto depth = static_cast<float>(shadow_far_plane(cascades) - kShadowNearPlane);
+  return {view_projection, 1.0f - kTwo * kShadowFade - lookup * per_meter, per_meter, kTwo / depth};
 }
 
 int cascade_texels(int count) { return count > 1 ? kShadowMapSize / kTilesAcross : kShadowMapSize; }

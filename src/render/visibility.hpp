@@ -49,8 +49,9 @@ bool has_something_to_draw(const GameObject& object, bool show_prefabs, std::siz
 // shadowed_nearer). Its sun view takes the world to -1..1 across its tile.
 struct NearerCascade {
   Matrix view_projection{};
-  float inner = 0.0f;      // how far from the tile's middle, in those units, a caster's shadow may reach
-  float per_meter = 0.0f;  // those units a meter
+  float inner = 0.0f;            // how far from the tile's middle, in those units, a caster's shadow may reach
+  float per_meter = 0.0f;        // those units a meter, across
+  float depth_per_meter = 0.0f;  // and along the sun's view (its depth, -1..1 from its near plane to its far one)
 };
 inline constexpr int kMaxNearerCascades = 3;  // the cascades before the last (kMaxShadowCascades - 1)
 using NearerCascades = std::array<NearerCascade, kMaxNearerCascades>;
@@ -66,9 +67,9 @@ struct View {
 };
 // True when the sphere is in the view, looks big enough and is within [from, to) meters.
 bool worth_drawing(const View& view, const BoundingSphere& sphere, float from, float to);
-// Whether every shadow a caster in `sphere` casts falls well inside a nearer cascade: the lit
-// shader looks every point there up in that cascade (or a nearer one), never in this one. (In the
-// sun's view a shadow falls straight below its caster, along the view.)
+// Whether every shadow a caster in `sphere` casts falls well inside a nearer cascade, which holds the
+// caster: the lit shader looks every point there up in that cascade (or a nearer one), never in
+// this one. (In the sun's view a shadow falls straight below its caster, along the view.)
 bool shadowed_nearer(const View& view, const BoundingSphere& sphere);
 
 // What a pass judges one object by, worked out once a frame: the sphere around its mesh where it

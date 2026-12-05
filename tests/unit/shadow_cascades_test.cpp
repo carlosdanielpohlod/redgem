@@ -3,8 +3,11 @@
 #include <doctest/doctest.h>
 
 #include <cmath>
+#include <string>
 
 #include "render/render_math.hpp"
+#include "render/shaders/lit_shadows.hpp"
+#include "render/shaders/lit_vertex.hpp"
 #include "render/shadow_cascades.hpp"
 #include "test_support.hpp"
 
@@ -114,8 +117,7 @@ Matrix sun_view_projection(const Cascade& cascade, float sun_distance) {
 View last_cascade_view(const Cascades& cascades, float wind) {
   View view;
   const Cascade& first = cascades.cascades[0];
-  view.nearer[0] = nearer_cascade(first, sun_view_projection(first, cascades.sun_distance),
-                                  cascades.cascades[kFour - 1], kFour, wind);
+  view.nearer[0] = nearer_cascade(cascades, 0, sun_view_projection(first, cascades.sun_distance), kFour - 1, wind);
   view.nearer_count = 1;
   return view;
 }
@@ -133,6 +135,9 @@ TEST_CASE("a farther cascade leaves out a caster whose shadow falls only where a
   const Vec3 right = to_vec3(
       Vector3Normalize(Vector3CrossProduct(Vector3Subtract(first.view.target, first.view.position), first.view.up)));
   CHECK_FALSE(shadowed_nearer(view, {middle + right * (first.extent * kHalf), kCasterRadius}));
+  // Above the sun's view of the nearer cascade, a caster is not in it.
+  const Vec3 to_sun = normalize(kSlantedSun);
+  CHECK_FALSE(shadowed_nearer(view, {middle + to_sun * (kTwo * cascades.sun_distance), kCasterRadius}));
   // A view that knows no nearer cascade leaves nothing out.
   CHECK_FALSE(shadowed_nearer(View{}, {middle, kCasterRadius}));
 }
@@ -146,4 +151,30 @@ TEST_CASE("only cascades filtered as usual leave casters out, and swaying copies
   const float still = last_cascade_view(cascades, 0.0f).nearer[0].inner;
   CHECK(last_cascade_view(cascades, kStrongWind).nearer[0].inner < still);
   CHECK(still < 1.0f - kTwo * kShadowFade);
+}
+
+namespace {
+
+// The number a GLSL constant `name` is set to in `source` ("const float NAME = 0.08;").
+float glsl_constant(const std::string& source, const std::string& name) {
+  const std::size_t at = source.find(name + " = ");
+  REQUIRE(at != std::string::npos);
+  return std::stof(source.substr(at + name.size() + std::string(" = ").size()));
+}
+
+}  // namespace
+
+TEST_CASE("what the culling of casters knows of the lit shader's shadows is what the shader does") {
+  const std::string shadows = shaders::kLitShadows;
+  CHECK(glsl_constant(shadows, "SHADOW_FADE") == doctest::Approx(kShadowFade));
+  CHECK(glsl_constant(shadows, "SOFT_CASCADES") == doctest::Approx(static_cast<float>(kSoftShadowCascades)));
+  CHECK(glsl_constant(shadows, "SHADOW_KERNEL") == doctest::Approx(kShadowFilterTexels));
+  CHECK(glsl_constant(shadows, "SHADOW_NORMAL_OFFSET") == doctest::Approx(kShadowNormalOffset));
+  CHECK(glsl_constant(shadows, "SHADOW_BASE_EXTENT") == doctest::Approx(kShadowExtent));
+  // The sway at the strongest gust: its reach, times the gust's sine on top of the wind's.
+  const std::string placement = shaders::kVertexPlacement;
+  const float gust = 1.0f + glsl_constant(placement, "WIND_GUST");
+  const float lift = glsl_constant(placement, "WIND_LIFT");
+  const float sway = glsl_constant(placement, "WIND_REACH") * std::sqrt(gust * gust + 1.0f + gust * gust * lift * lift);
+  CHECK(sway <= kSwayPerWind);
 }

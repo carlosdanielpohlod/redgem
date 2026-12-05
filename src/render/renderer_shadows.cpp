@@ -19,6 +19,8 @@ using render_math::Cascade;
 using render_math::Cascades;
 using render_math::kMaxShadowCascades;
 using render_math::kShadowMapSize;
+using render_math::kShadowNearPlane;
+using render_math::shadow_far_plane;
 using render_math::to_vec3;
 
 // The camera as the cascades see it.
@@ -29,12 +31,8 @@ render_math::CascadeCamera cascade_camera(const Camera3D& camera, float tan_half
 
 // The sun's view only needs the depth range that can hold casters and receivers; a tight range
 // keeps depth precise (and the shadow bias small).
-constexpr double kShadowNearPlane = 1.0;                                   // meters
 constexpr float kShadowTexel = 1.0f / static_cast<float>(kShadowMapSize);  // in texture coordinates
 constexpr int kFloatsPerTile = 4;                                          // its corner and its size, twice
-
-// Meters: as far past the cascades' middle as the sun is before it.
-double shadow_far_plane(const Cascades& cascades) { return kTwo * static_cast<double>(cascades.sun_distance); }
 
 // The sun's point of view: straight (no perspective) and wide enough for everything shadowed.
 Camera3D sun_camera(const Cascade& cascade) {

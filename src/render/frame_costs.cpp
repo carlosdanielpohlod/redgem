@@ -21,8 +21,8 @@ PassMilliseconds mean_passes(const PassMilliseconds& from, const PassMillisecond
 }
 
 // The mean count of each pass over `frames` frames, as mean_passes.
-PassMilliseconds mean_counts(const PassTriangles& from, const PassTriangles& to, std::uint64_t frames) {
-  PassMilliseconds mean{};
+PassMeans mean_counts(const PassTriangles& from, const PassTriangles& to, std::uint64_t frames) {
+  PassMeans mean{};
   if (frames == 0) return mean;
   for (std::size_t pass = 0; pass < kGpuPassCount; ++pass)
     mean[pass] = static_cast<double>(to[pass] - from[pass]) / static_cast<double>(frames);

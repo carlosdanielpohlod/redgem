@@ -31,12 +31,13 @@ bool may_be_drawn(const GameObject& object, bool show_prefabs) {
   return !object.destroyed && object.visible && !hidden_as_prefab;
 }
 
-// Whether the shadow of what is in `sphere` falls well inside `cascade`: the sphere's footprint
-// across the sun's view lies in its inner square.
+// Whether the shadow of what is in `sphere` falls well inside `cascade`, which holds it: the
+// sphere's footprint across the sun's view lies in its inner square, and the sphere within its depth.
 bool falls_inside(const NearerCascade& cascade, const BoundingSphere& sphere) {
-  const Vector3 across = Vector3Transform(to_raylib(sphere.center), cascade.view_projection);
-  const float reach = std::max(std::fabs(across.x), std::fabs(across.y)) + sphere.radius * cascade.per_meter;
-  return reach <= cascade.inner;
+  const Vector3 seen = Vector3Transform(to_raylib(sphere.center), cascade.view_projection);
+  const float across = std::max(std::fabs(seen.x), std::fabs(seen.y)) + sphere.radius * cascade.per_meter;
+  const float along = std::fabs(seen.z) + sphere.radius * cascade.depth_per_meter;
+  return across <= cascade.inner && along <= 1.0f;
 }
 
 }  // namespace
