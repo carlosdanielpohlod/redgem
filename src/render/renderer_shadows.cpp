@@ -134,10 +134,10 @@ void Renderer::Impl::draw_cascades(const Cascades& cascades, Vec3 viewer) {
 // (drawn before it, its matrix in light_matrices) is looked up.
 void Renderer::Impl::note_nearer_cascades(const Cascades& cascades, int cascade) {
   shadow_nearer_count = render_math::leaves_out_nearer(cascade) ? cascade : 0;
-  const Cascade& farther = cascades.cascades[static_cast<std::size_t>(cascade)];
-  for (std::size_t i = 0; i < static_cast<std::size_t>(shadow_nearer_count); ++i)
-    shadow_nearer[i] =
-        render_math::nearer_cascade(cascades.cascades[i], light_matrices[i], farther, cascades.count, wind);
+  for (int i = 0; i < shadow_nearer_count; ++i) {
+    const auto at = static_cast<std::size_t>(i);
+    shadow_nearer[at] = render_math::nearer_cascade(cascades, i, light_matrices[at], cascade, wind);
+  }
 }
 
 Matrix Renderer::Impl::draw_depth_from(const Camera3D& sun_view, Vec3 viewer) {
