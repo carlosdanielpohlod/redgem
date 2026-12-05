@@ -5,7 +5,9 @@
 namespace redgem::shaders {
 
 // Screen-space ambient occlusion from the scene's depth: how enclosed each pixel is by the
-// geometry around it (white = open, dark = in a crease or under something).
+// geometry around it (r; white = open, dark = in a crease or under something), and its contact
+// shadow (g): whether a ray toward the sun meets something within a short reach, as the shadow
+// map is too coarse to show (grass at the foot of a rock, a boot on the ground).
 inline constexpr const char* kAmbientOcclusionFragment = R"GLSL(
 #version 330
 uniform sampler2D texture0;  // scene depth
@@ -14,6 +16,7 @@ uniform float tanHalfFov;
 uniform float aspect;
 uniform float nearPlane;
 uniform float farPlane;
+uniform vec3 toSunView;      // toward the sun, in the camera's space
 out vec4 finalColor;
 const int SAMPLES = 14;
 const float RADIUS = 0.7;            // meters around the surface that can occlude it
@@ -30,6 +33,13 @@ const float LINEAR_DEPTH_SCALE = 2.0;  // of a perspective view: depth = 2 n f /
 const float SAMPLE_MIDDLE = 0.5;     // each sample sits in the middle of its share of the disc
 const float NEARLY_VERTICAL = 0.99;  // |y| of a normal beyond which Y cannot give it a tangent
 const float MIN_DEPTH_GAP = 0.0001;  // meters: keeps the range test from dividing by zero
+const int CONTACT_STEPS = 12;
+const float CONTACT_REACH = 0.6;      // meters a contact shadow is looked for along the ray
+const float CONTACT_THICKNESS = 0.3;  // meters: what lies farther in front of the ray is not in its way
+const float CONTACT_BIAS = 0.02;      // meters: keeps a surface from shadowing itself...
+const float CONTACT_BIAS_PER_METER = 0.004;  // ... more with distance, as a pixel's depth spans more
+const float CONTACT_FADE_START = 25.0;  // meters: farther, the shadow map shows enough
+const float CONTACT_FADE_END = 40.0;
 const vec2 NOISE_DIRECTION = vec2(12.9898, 78.233);  // the usual one-line hash: a sine too fast to follow
 const float NOISE_SCALE = 43758.5453;
 
@@ -45,15 +55,54 @@ vec3 viewPosition(vec2 uv) {
 
 float noise(vec2 p) { return fract(sin(dot(p, NOISE_DIRECTION)) * NOISE_SCALE); }
 
+// Of the steps to the neighbours on either side, the one along the same surface: the smaller in depth.
+vec3 alongSurface(vec3 position, vec2 uv, vec2 step) {
+  vec3 ahead = viewPosition(uv + step) - position;
+  vec3 behind = position - viewPosition(uv - step);
+  return abs(ahead.z) < abs(behind.z) ? ahead : behind;
+}
+
+// The surface's normal from its depth, toward the camera; at an edge, that of the surface the pixel
+// is on, not a blend of the two that meet there.
+vec3 normalAt(vec3 position, vec2 uv) {
+  vec2 texel = 1.0 / targetSize;
+  vec3 normal = normalize(cross(alongSurface(position, uv, vec2(texel.x, 0.0)), alongSurface(position, uv, vec2(0.0, texel.y))));
+  return normal.z < 0.0 ? -normal : normal;
+}
+
+vec2 pictureAt(vec3 viewPoint) { return viewPoint.xy / (-viewPoint.z * vec2(tanHalfFov * aspect, tanHalfFov)) * HALF + HALF; }
+
+bool onPicture(vec2 uv) { return all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0))); }
+
+// Whether the depth at the probe's pixel lies just in front of it: something in the ray's way.
+bool blocked(vec3 probe, float bias) {
+  float gap = -viewDepth(pictureAt(probe)) - probe.z;
+  return gap > bias && gap < CONTACT_THICKNESS;
+}
+
+// 1 where the sun reaches the surface at `position` past what is right around it, 0 where it does
+// not: a short march toward the sun through the depth.
+float sunOpen(vec3 position, vec3 normal, float jitter) {
+  if (dot(normal, toSunView) <= 0.0) return 1.0;  // turned away: the sun's own light leaves it dark
+  float bias = CONTACT_BIAS + CONTACT_BIAS_PER_METER * -position.z;
+  vec3 start = position + normal * bias;
+  float step = CONTACT_REACH / float(CONTACT_STEPS);
+  for (int i = 0; i < CONTACT_STEPS; ++i) {
+    vec3 probe = start + toSunView * step * (float(i) + jitter);
+    if (probe.z > -nearPlane || !onPicture(pictureAt(probe))) return 1.0;
+    if (blocked(probe, bias)) return 0.0;
+  }
+  return 1.0;
+}
+
 void main() {
   vec2 uv = gl_FragCoord.xy / targetSize;
   if (texture(texture0, uv).r >= SKY_DEPTH) {
-    finalColor = vec4(1.0);
+    finalColor = vec4(1.0);  // the sky: open to both
     return;
   }
   vec3 position = viewPosition(uv);
-  vec3 normal = normalize(cross(dFdx(position), dFdy(position)));
-  if (normal.z < 0.0) normal = -normal;  // toward the camera
+  vec3 normal = normalAt(position, uv);
   vec3 tangent = normalize(abs(normal.y) < NEARLY_VERTICAL ? cross(normal, vec3(0.0, 1.0, 0.0)) : cross(normal, vec3(1.0, 0.0, 0.0)));
   vec3 bitangent = cross(normal, tangent);
   float spin = noise(gl_FragCoord.xy) * TWO_PI;
@@ -66,14 +115,54 @@ void main() {
     vec3 probe = position + (tangent * hemisphere.x + bitangent * hemisphere.y + normal * hemisphere.z) *
                                 RADIUS * mix(INNER_REACH, 1.0, fraction);
     if (probe.z > -nearPlane) continue;  // behind the camera: nothing to compare with
-    vec2 probeUv = probe.xy / (-probe.z * vec2(tanHalfFov * aspect, tanHalfFov)) * HALF + HALF;
+    vec2 probeUv = pictureAt(probe);
     float sceneZ = -viewDepth(probeUv);
     float inRange = smoothstep(0.0, 1.0, RADIUS / max(abs(position.z - sceneZ), MIN_DEPTH_GAP));
     occluded += (sceneZ >= probe.z + BIAS ? 1.0 : 0.0) * inRange;
   }
   float open = 1.0 - occluded / float(SAMPLES);
   open = mix(open, 1.0, smoothstep(FAR_FADE_START, FAR_FADE_END, -position.z));
-  finalColor = vec4(vec3(open), 1.0);
+  float sun = mix(sunOpen(position, normal, noise(gl_FragCoord.yx)), 1.0, smoothstep(CONTACT_FADE_START, CONTACT_FADE_END, -position.z));
+  finalColor = vec4(open, sun, 1.0, 1.0);
+}
+)GLSL";
+
+// One direction of the occlusion's blur (r and g), which keeps to one surface: a texel across a
+// jump in depth (an edge) counts for nothing, so that what is behind an edge is not darkened by what
+// is in front of it.
+inline constexpr const char* kOcclusionBlurFragment = R"GLSL(
+#version 330
+in vec2 fragTexCoord;
+uniform sampler2D texture0;      // the occlusion
+uniform sampler2D depthTexture;  // the scene's depth
+uniform vec2 blurStep;           // one texel along the blur direction
+uniform float nearPlane;
+uniform float farPlane;
+out vec4 finalColor;
+const int TAPS = 4;                  // texels on each side
+const float TWO_SIGMA_SQUARED = 8.0; // a Gaussian two texels wide
+const float SAME_SURFACE = 0.05;     // share of the depth two texels of one surface may differ by
+const float CLIP_RANGE = 2.0;
+const float LINEAR_DEPTH_SCALE = 2.0;
+
+float viewDepth(vec2 uv) {
+  float ndc = texture(depthTexture, uv).r * CLIP_RANGE - 1.0;
+  return LINEAR_DEPTH_SCALE * nearPlane * farPlane / (farPlane + nearPlane - ndc * (farPlane - nearPlane));
+}
+
+void main() {
+  float here = viewDepth(fragTexCoord);
+  vec2 sum = texture(texture0, fragTexCoord).rg;
+  float total = 1.0;
+  for (int i = -TAPS; i <= TAPS; ++i) {
+    if (i == 0) continue;
+    vec2 at = fragTexCoord + blurStep * float(i);
+    float weight = exp(-float(i * i) / TWO_SIGMA_SQUARED);
+    weight *= step(abs(viewDepth(at) - here), here * SAME_SURFACE);
+    sum += texture(texture0, at).rg * weight;
+    total += weight;
+  }
+  finalColor = vec4(sum / total, 1.0, 1.0);
 }
 )GLSL";
 

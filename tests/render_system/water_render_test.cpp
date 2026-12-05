@@ -120,12 +120,15 @@ MaterialDesc pond_material() {
   water.water.foam_width = 0.0f;
   return water;
 }
+// (No ambient occlusion unless a test asks for it: it is read from the frame before, and these tests
+// compare single frames, the first of a scene among them.)
 NodeDesc pond_environment() {
   NodeDesc environment;
   environment.name = "Environment";
   environment.props = {{"environment", true},
                        {"ambient", 1.0},
                        {"shadows", 0.0},
+                       {"ambient_occlusion", 0.0},
                        {"bloom", 0.0},
                        {"vignette", 0.0},
                        {"fog_density", 0.0},

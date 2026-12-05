@@ -133,8 +133,7 @@ void Renderer::Impl::draw_lit_scene(const Camera3D& camera, const ParticleSystem
   const bool sampled = scene_samples.framebuffer != 0;
   BeginTextureMode(sampled ? target_of(scene_samples) : hdr);
   ClearBackground(kBlack);
-  BeginMode3D(camera);
-  if (temporal.on) jitter_view();
+  begin_camera_view(camera);
   draw_sky(camera);
   draw_surfaces(to_vec3(camera.position), sampled);
   draw_scene_particles(particles, camera);
@@ -145,6 +144,13 @@ void Renderer::Impl::draw_lit_scene(const Camera3D& camera, const ParticleSystem
   if (sampled) resolve_samples();
 }
 
+// The camera's 3D view, kept (camera_view) for the frame's ambient occlusion, then jittered.
+void Renderer::Impl::begin_camera_view(const Camera3D& camera) {
+  BeginMode3D(camera);
+  camera_view = rlGetMatrixModelview();
+  if (temporal.on) jitter_view();
+}
+
 // The opaque and cut-out objects; the index of the first see-through one is returned.
 std::size_t Renderer::Impl::draw_opaque(Vec3 viewer, bool sampled, bool own_motion) {
   covering = sampled;
@@ -153,7 +159,9 @@ std::size_t Renderer::Impl::draw_opaque(Vec3 viewer, bool sampled, bool own_moti
   // camera's view only: a reflection's triangles cost more than its pixels would save.)
   depth_first = sampled;
   if (own_motion) begin_lit_motion();
+  begin_screen_shade();
   const std::size_t first = draw_objects(false, viewer);
+  end_screen_shade();
   if (own_motion) end_lit_motion();
   depth_first = false;
   covering = false;

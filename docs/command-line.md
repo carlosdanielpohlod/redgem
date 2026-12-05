@@ -243,7 +243,7 @@ falls in; the sky and particles are not counted). The passes are the frame's dat
 reflection probe, the lit surfaces (sky, opaque and cut-out objects, terrain, decals; with temporal
 smoothing they write their motion too), the motion vectors (a resolve of the lit pass's motion, or,
 on OpenGL ES with `msaa`, a second draw of the opaque objects), see-through surfaces (water among them), particles (with the view model and the resolve of
-the samples), temporal smoothing, ambient occlusion and the rest of post-processing. Where the card
+the samples), temporal smoothing, ambient occlusion with contact shadows and the rest of post-processing. Where the card
 cannot time (OpenGL ES, or a driver without timer queries), or the shot ends before it answers,
 it says so instead.
 

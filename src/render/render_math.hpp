@@ -44,6 +44,8 @@ std::array<float, kColorChannels> color_floats(::Color color);
 // A glTF matrix (16 floats, column by column) as a raylib Matrix (whose fields are declared row by row).
 Matrix from_column_major(const std::array<float, kMatrixFloats>& m);
 Matrix model_matrix(const Transform& t);
+// A direction in the space `view` leads into, of unit length: turned as points are, not moved.
+Vector3 direction_in(const Matrix& view, Vector3 direction);
 
 // --- Small decisions -------------------------------------------------------------------------
 

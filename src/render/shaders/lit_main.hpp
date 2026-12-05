@@ -60,7 +60,8 @@ void main() {
   vec3 f0 = mix(vec3(DIELECTRIC_F0), albedo, metal);
 
   vec3 toSun = normalize(-sunDirection);
-  float sunLit = sunVisibility(fragPosition, sunSide(flatNormal, toSun), toSun);
+  vec2 screen = screenShadeHere();
+  float sunLit = sunVisibility(fragPosition, sunSide(flatNormal, toSun), toSun) * screen.y * sunInCrease(screen.x, dot(n, toSun));
 #ifdef ATMOSPHERE
   sunLit *= cloudShadow(mix(fragPosition, shadowAnchor.xyz, shadowAnchor.w), toSun);
 #endif
@@ -79,6 +80,7 @@ void main() {
 #ifdef TERRAIN
   occlusion *= groundOcclusion;
 #endif
+  occlusion *= screen.x;
   color += ambientSurface(n, v, albedo, f0, rough, metal) * ambientStrength * occlusion;
 
   vec3 glow = emissive;

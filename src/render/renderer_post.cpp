@@ -4,10 +4,13 @@
 
 #include "render/renderer_impl.hpp"
 
+#include <raymath.h>
+
 #include <utility>
 
 #include "render/shaders/temporal.hpp"
 #include "render/shaders/uniforms.hpp"
+#include "render/terrain_textures.hpp"
 
 namespace redgem {
 namespace {
@@ -34,6 +37,18 @@ void apply_effect(const RenderTexture2D& target, const Shader& effect, const Ren
   EndTextureMode();
 }
 
+// apply_effect with a second texture, `extra`, bound to the effect's sampler at `location` (after
+// the shader is on: starting a drawing lets go of the textures queued before).
+void apply_effect_with(const RenderTexture2D& target, const Shader& effect, const RenderTexture2D& source, int location,
+                       const Texture2D& extra) {
+  BeginTextureMode(target);
+  BeginShaderMode(effect);
+  SetShaderValueTexture(effect, location, extra);
+  draw_full(source, target.texture.width, target.texture.height);
+  EndShaderMode();
+  EndTextureMode();
+}
+
 }  // namespace
 
 void render_detail::draw_full(const RenderTexture2D& source, int width, int height) {
@@ -49,7 +64,8 @@ void Renderer::Impl::post_process(const Environment& env, const RenderTexture2D*
   gpu_timers.begin(GpuPass::Temporal);
   if (temporal.on) resolve_temporal();
   gpu_timers.begin(GpuPass::Occlusion);
-  if (env.ambient_occlusion > 0.0f) draw_occlusion();
+  screen_shade_amount = 0.0f;
+  if (env.ambient_occlusion > 0.0f) draw_occlusion(env.ambient_occlusion);
   gpu_timers.begin(GpuPass::Post);
   adapt_exposure(env.auto_exposure);
   draw_bloom(env.auto_exposure);
@@ -58,8 +74,9 @@ void Renderer::Impl::post_process(const Environment& env, const RenderTexture2D*
   rlEnableColorBlend();
 }
 
-// Ambient occlusion from the depth the scene left behind, then a blur to hide its sampling noise.
-void Renderer::Impl::draw_occlusion() {
+// Ambient occlusion and contact shadows from the depth the scene left behind, then a blur to hide
+// their sampling noise. The next frame's lit pass reads them (see begin_screen_shade).
+void Renderer::Impl::draw_occlusion(float amount) {
   RenderTexture2D depth_view{};
   depth_view.texture = hdr.depth;
   send(occlusion_shader, shaders::kTargetSize, size_of(occlusion_a));
@@ -67,8 +84,45 @@ void Renderer::Impl::draw_occlusion() {
   send(occlusion_shader, shaders::kAspect, view_aspect);
   send(occlusion_shader, shaders::kNearPlane, static_cast<float>(rlGetCullDistanceNear()));
   send(occlusion_shader, shaders::kFarPlane, static_cast<float>(rlGetCullDistanceFar()));
+  send(occlusion_shader, shaders::kToSunView, render_math::direction_in(camera_view, Vector3Negate(sun_travel)));
   apply_effect(occlusion_a, occlusion_shader, depth_view);
-  blur(occlusion_a, occlusion_b);
+  blur_occlusion();
+  screen_shade_amount = amount;
+  screen_shade_scene = scene_uploads;
+}
+
+// Across, then down, each reading the depth.
+void Renderer::Impl::blur_occlusion() {
+  const Shader& blur = occlusion_blur_shader;
+  send(blur, shaders::kNearPlane, static_cast<float>(rlGetCullDistanceNear()));
+  send(blur, shaders::kFarPlane, static_cast<float>(rlGetCullDistanceFar()));
+  const int step = GetShaderLocation(blur, shaders::kBlurStep);
+  const int depth = GetShaderLocation(blur, shaders::kDepthTexture);
+  send(blur, step, Vector2{texel_of(occlusion_a.texture.width), 0.0f});
+  apply_effect_with(occlusion_b, blur, occlusion_a, depth, hdr.depth);
+  send(blur, step, Vector2{0.0f, texel_of(occlusion_a.texture.height)});
+  apply_effect_with(occlusion_a, blur, occlusion_b, depth, hdr.depth);
+}
+
+// Only the camera's own opaque surfaces: what is seen through, reflected or held in hand has
+// other depths than the ones the occlusion was drawn from.
+void Renderer::Impl::begin_screen_shade() {
+  if (!screen_shade_readable()) return;
+  bind_for_the_frame(shader, lit_uniforms.screen_shade, kScreenShadeSlot, occlusion_a.texture.id);
+  send(shader, lit_uniforms.screen_shade_amount, screen_shade_amount);
+  send(shader, lit_uniforms.screen_shade_texel, Vector2{texel_of(hdr.texture.width), texel_of(hdr.texture.height)});
+}
+
+void Renderer::Impl::end_screen_shade() {
+  rlDrawRenderBatchActive();
+  send(shader, lit_uniforms.screen_shade_amount, 0.0f);
+}
+
+// Read where each surface was the last frame: of the same scene, not past a cut (where the frames
+// before are not either), nor on a card without the texture unit.
+bool Renderer::Impl::screen_shade_readable() const {
+  const bool view_kept = screen_shade_scene == scene_uploads && (!temporal.on || temporal.history_valid);
+  return screen_shade_amount > 0.0f && view_kept && has_texture_units(kScreenShadeSlot + 1);
 }
 
 // The bright parts of the picture as it will be exposed, at a fraction of its size, blurred until
@@ -134,16 +188,13 @@ void Renderer::Impl::send_exposure(const Shader& pass, const AutoExposure& setti
   send(pass, shaders::kExposureCompensation, settings.compensation);
 }
 
-// Linear HDR + bloom + ambient occlusion -> the graded picture, with its luma in alpha.
+// Linear HDR + bloom -> the graded picture, with its luma in alpha.
 void Renderer::Impl::tone_map(const Environment& env) {
   BeginTextureMode(ldr);
   BeginShaderMode(composite_shader);
   send_grade(env);
   send_exposure(composite_shader, env.auto_exposure);
   SetShaderValueTexture(composite_shader, GetShaderLocation(composite_shader, shaders::kBloomTexture), bloom_a.texture);
-  send(composite_shader, shaders::kOcclusionAmount, env.ambient_occlusion);
-  SetShaderValueTexture(composite_shader, GetShaderLocation(composite_shader, shaders::kOcclusionTexture),
-                        occlusion_a.texture);
   send_underwater();
   draw_full(lit_picture(), hdr.texture.width, hdr.texture.height);
   EndShaderMode();

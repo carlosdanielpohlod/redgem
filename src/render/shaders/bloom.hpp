@@ -1,7 +1,7 @@
 #pragma once
 
 // Bloom's two full-screen passes (raylib's default vertex shader feeds them: fragTexCoord,
-// fragColor). The blur also smooths the ambient occlusion.
+// fragColor).
 
 namespace redgem::shaders {
 
