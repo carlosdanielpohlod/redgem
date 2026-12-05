@@ -24,6 +24,7 @@ using render_math::to_raylib;
 
 constexpr Vector3 kWorldUp{0.0f, 1.0f, 0.0f};
 constexpr float kNoMotionBlur = 0.0f;  // strength of the blur while no game runs
+const QualityCaps kEditedSceneQuality{};  // no caps: the edited scene is drawn as its level asks
 // Render textures are stored upside down: flip V when showing them.
 constexpr ImVec2 kFlippedUvTopLeft{0.0f, 1.0f};
 constexpr ImVec2 kFlippedUvBottomRight{1.0f, 0.0f};
@@ -77,7 +78,10 @@ void EditorApp::set_editor_look() {
   renderer_->set_underwater({});                          // the editor's camera flies through water without the look
   renderer_->set_material_emission({});                   // the file's glow, whatever a game script set
   renderer_->allow_temporal_antialias(false);             // its gizmos and grid test against the scene's depth
+  renderer_->set_quality(kEditedSceneQuality);            // all the scene asks for, whatever a game ran at
 }
+
+const QualityCaps& EditorApp::drawn_quality() const { return renderer_->quality(); }
 
 void EditorApp::aim_viewport_camera() {
   Camera3D& camera = viewport_->camera;

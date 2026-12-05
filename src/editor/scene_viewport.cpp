@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "editor/editor_config.hpp"
+#include "render/display_settings.hpp"
 #include "render/renderer.hpp"
 #include "render/window.hpp"
 
@@ -30,12 +31,13 @@ Vector2 SceneViewport::mouse() const {
 Ray SceneViewport::ray_at(float x, float y) const { return GetScreenToWorldRayEx({x, y}, camera, width, height); }
 
 GameView::GameView(Window& window, Renderer& renderer, SceneViewport& view, const GatedInputSource& input,
-                   bool scene_assets_uploaded)
+                   QualityPreset card_quality, bool scene_assets_uploaded)
     : window_(window),
       renderer_(renderer),
       view_(view),
       input_(input),
       painter_(renderer),
+      device_quality_(card_quality),
       initial_assets_changed_(!scene_assets_uploaded) {
   // Prefab expansion may replace the edited scene's assets before the first game frame.
   if (scene_assets_uploaded) painter_.assume_uploaded(kFirstSceneGeneration);
@@ -54,9 +56,12 @@ void GameView::present(const FrameView& view) {
   if (view_.target.id == 0) return;   // the view was not laid out yet: there is nothing to draw into
   renderer_.set_show_prefabs(false);  // templates are edited in the editor, hidden in the game
   renderer_.draw_view_models_apart(true);
+  renderer_.allow_temporal_antialias(true);  // as in its window: no editor marks go over its frames
   view_.camera = renderer_.scene_camera(view.scene);
   paint_with_debug(view);
 }
+
+void GameView::apply_display(const DisplaySettings& display) { renderer_.set_quality(quality_caps(display)); }
 
 float GameView::frame_seconds() const { return window_.frame_seconds(); }
 

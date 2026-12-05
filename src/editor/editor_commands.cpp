@@ -62,7 +62,8 @@ void EditorApp::play() {
   rescan_files();
   std::string error;
   const bool unchanged_assets = !prefabs::has_references(session_->document().desc());
-  game_view_ = std::make_unique<GameView>(*window_, *renderer_, *viewport_, game_input_, unchanged_assets);
+  game_view_ =
+      std::make_unique<GameView>(*window_, *renderer_, *viewport_, game_input_, card_quality_, unchanged_assets);
   if (!session_->play({game_input_, audio_.get(), game_view_.get()}, error)) {
     log::error("cannot play: " + error);
     game_view_.reset();

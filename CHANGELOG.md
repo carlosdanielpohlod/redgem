@@ -45,6 +45,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- The editor's Play draws the game at the quality its own window would use: the one picked for
+  the graphics card, or the one `game.json` or the game's scripts (`Settings.quality`) name, with
+  its smoothed edges. Before, Play drew everything the level asked for (`ultra`) without them, and a
+  heavy level stuttered in the editor though it ran in its window. The edited scene is still drawn
+  with all its level asks for.
 - The `high` quality draws 2 samples a pixel (`msaa`), not 4: on a dense island scene a frame is
   about 11% faster, and the picture differs from `ultra`'s by 0.03 on average. `ultra` still draws
   what the level asks for; `low` and `medium` are unchanged. A level that turns temporal smoothing

@@ -68,7 +68,12 @@ icons):
 * **View menu**: hide the Hierarchy (Ctrl+B), the Inspector (Ctrl+Alt+B) or the bottom panels
   (Ctrl+J) to give the scene or the code more room; the toolbar's outer buttons toggle the sides.
 * **Play / Pause / Stop** (Ctrl+P, Esc): runs the game inside the Scene view with the current edits
-  and fresh scripts; Stop restores the scene exactly as it was.
+  and fresh scripts; Stop restores the scene exactly as it was. The game is drawn at the quality
+  its own window would use: the one picked for the graphics card, or the one `game.json` or its
+  scripts (`Settings.quality`) name, with smoothed edges. The view keeps its own size (no render
+  scale), and Play keeps no settings for the next run. The edited scene is drawn with all its
+  level asks for: a level whose sky or scattered copies the quality cuts is laid out again on Play
+  and on Stop.
 * **Ctrl+Z / Ctrl+Y** undo and redo, **Ctrl+D** duplicate, **Del** delete, **Ctrl+X / Ctrl+C /
   Ctrl+V** cut, copy and paste, **Ctrl+S** save. Help > Keyboard Shortcuts lists them all. File >
   New / Open Game goes back to the hub.

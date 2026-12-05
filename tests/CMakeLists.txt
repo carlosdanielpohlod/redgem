@@ -767,6 +767,7 @@ add_executable(redgem_editor_system_tests editor_system/editor_test_main.cpp edi
                editor_system/pose_preview_test.cpp
                editor_system/script_reload_test.cpp
                editor_system/physics_debug_test.cpp
+               editor_system/play_quality_test.cpp
                editor_system/story_panel_test.cpp
                editor_system/check_console_test.cpp
                editor_system/npc_gizmos_test.cpp

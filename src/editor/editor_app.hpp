@@ -32,6 +32,8 @@
 #include "editor/ui/agent_panel.hpp"
 #include "editor/ui/changes_panel.hpp"
 #include "editor/ui/panels.hpp"
+#include "render/device_quality.hpp"
+#include "render/quality.hpp"
 
 namespace redgem {
 
@@ -88,6 +90,8 @@ class EditorApp {
   bool finished() const { return quit_confirmed_ && !building(); }
 
   EditorSession& session() { return *session_; }
+  // The most the Scene view's picture gets of what the level asks for: the running game's quality.
+  const QualityCaps& drawn_quality() const;
   EditorCamera& camera() { return camera_; }
   const ConsoleLog& console() const { return *console_; }
   ScriptWorkspace& scripts() { return *scripts_; }
@@ -245,7 +249,8 @@ class EditorApp {
   // The Scene view's picture.
   void render_viewport_texture();
   void draw_edited_scene();
-  // How the renderer draws the edited scene: templates shown, and none of the game's camera effects.
+  // How the renderer draws the edited scene: templates shown, none of the game's camera effects,
+  // and all the level asks for (a game runs at its own quality).
   void set_editor_look();
   void aim_viewport_camera();
   void sync_renderer_assets();
@@ -401,6 +406,7 @@ class EditorApp {
   // The window, then what draws in it: made in this order, released in the opposite one.
   std::unique_ptr<Window> window_;
   std::unique_ptr<Renderer> renderer_;
+  QualityPreset card_quality_ = kUnknownDeviceQuality;  // what a game runs at until one is named
   std::uint64_t preview_generation_ = 0;
   std::uint64_t preview_upload_ = 0;
   std::unique_ptr<ui::Interface> interface_;

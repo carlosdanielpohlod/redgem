@@ -168,6 +168,8 @@ void Renderer::set_underwater(const UnderwaterView& view) { impl_->underwater = 
 
 void Renderer::set_quality(const QualityCaps& caps) { impl_->quality = caps; }
 
+const QualityCaps& Renderer::quality() const { return impl_->quality; }
+
 void Renderer::allow_temporal_antialias(bool allowed) { impl_->temporal_allowed = allowed; }
 
 void Renderer::set_clock(std::optional<double> seconds) { impl_->clock = seconds; }
