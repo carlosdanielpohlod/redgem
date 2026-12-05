@@ -185,6 +185,7 @@ void Engine::open_audio() {
 
 void Engine::open_display(const DisplaySettings& game_defaults) {
   context_.display = with_device_quality(options_.display.value_or(game_defaults), presenter_->device_quality());
+  presenter_->apply_display(context_.display);  // (a window opened with them already has them)
   follow_players_volumes(context_.display);
 }
 

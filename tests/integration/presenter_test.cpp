@@ -53,8 +53,12 @@ class RecordingPresenter final : public Presenter {
     return frames_until_closed < 0 || static_cast<int>(frames.size()) < frames_until_closed;
   }
   float frame_seconds() const override { return kFrameSeconds; }
+  void apply_display(const DisplaySettings& display) override { displays.push_back(display); }
+  std::optional<QualityPreset> device_quality() const override { return card_quality; }
 
   std::vector<SeenFrame> frames;
+  std::vector<DisplaySettings> displays;  // each the presenter was given, the first at the start
+  std::optional<QualityPreset> card_quality;
   std::vector<bool> cursor_wanted;
   int frames_until_closed = -1;  // never, unless a test says after how many frames
 };
@@ -142,6 +146,17 @@ TEST_CASE("the game is as big as the presenter's surface, and texts as wide as i
   CHECK(ruby(*engine, "[UI.width, UI.height]") == "[1280, 720]");
   // Measured at the pixels it is drawn at (15 for 30 units), and told in units: twice the pixels.
   CHECK(ruby(*engine, "UI.text_width('abcd', size: 30)") == std::to_string(2 * 4 * kLetterWidth));
+}
+
+TEST_CASE("the presenter is given the settings the game starts with, at its card's quality, then each change") {
+  RecordingPresenter presenter;
+  presenter.card_quality = QualityPreset::Medium;
+  auto engine = sandbox(presenter);
+  REQUIRE(presenter.displays.size() == 1);  // before any frame: the first is drawn at it
+  CHECK(presenter.displays.front().quality == QualityPreset::Medium);  // game.json names none
+  ruby(*engine, "Settings.quality = :low");
+  REQUIRE(presenter.displays.size() == 2);
+  CHECK(presenter.displays.back().quality == QualityPreset::Low);
 }
 
 TEST_CASE("the game asks for the pointer every frame; the presenter decides") {

@@ -48,11 +48,13 @@ struct SceneViewport {
 };
 
 // Shows the running game in the Scene view, as a window of its own would: the view is the
-// game's screen, drawn with the editor's renderer into the view's picture.
+// game's screen, drawn with the editor's renderer into the view's picture, at the game's quality
+// (the card's own unless the game or its scripts name one) and with its smoothed edges.
 class GameView final : public Presenter {
  public:
+  // `card_quality`: what the game is drawn at until it or its game.json names a quality.
   GameView(Window& window, Renderer& renderer, SceneViewport& view, const GatedInputSource& input,
-           bool scene_assets_uploaded = true);
+           QualityPreset card_quality, bool scene_assets_uploaded = true);
 
   SurfaceSize surface_size() const override { return {view_.width, view_.height}; }
   int text_width(const std::string& text, int size) const override;
@@ -61,6 +63,9 @@ class GameView final : public Presenter {
   // A game that locks the pointer gets it while it has the focus; Esc (Stop) gives it back.
   void capture_cursor(bool wanted) override;
   void present(const FrameView& view) override;
+  // The quality of what the game shows; the window's own settings are the editor's business.
+  void apply_display(const DisplaySettings& display) override;
+  std::optional<QualityPreset> device_quality() const override { return device_quality_; }
   void set_physics_debug(Engine* engine) { physics_debug_engine_ = engine; }
   // Lines the editor adds to the game's debug pass (the selection's NPC gizmos), until replaced.
   void set_gizmo_lines(std::vector<DebugDrawItem> lines) { gizmo_lines_ = std::move(lines); }
@@ -89,6 +94,7 @@ class GameView final : public Presenter {
   SceneViewport& view_;
   const GatedInputSource& input_;
   FramePainter painter_;
+  QualityPreset device_quality_;
   bool initial_assets_changed_ = false;
 };
 

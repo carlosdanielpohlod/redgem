@@ -106,13 +106,14 @@ class Presenter {
   // Whether it draws the scene's pictures: the pictures of a scene read in the background are
   // decoded there for it, and prepare_scene has them on the graphics card once it says ready.
   virtual bool draws_pictures() const { return false; }
-  // The player's display settings (Settings in Ruby): the presenter takes what it can of them. One
-  // that shows the game in no window of its own (nobody, the editor's view) takes none.
+  // The player's display settings (Settings in Ruby): the presenter takes what it can of them,
+  // the ones the game starts with and each the game's scripts change. One that shows the game in
+  // no window of its own takes no window's (the editor's view takes the quality; nobody, none).
   virtual void apply_display(const DisplaySettings& /*display*/) {}
   // The sizes the player may choose for the window, smallest first; none without a window.
   virtual std::vector<SurfaceSize> display_modes() const { return {}; }
   // The quality its graphics card draws at until the player chooses one (see device_quality.hpp);
-  // none from a presenter that does not draw in a window of its own.
+  // none from a presenter that does not draw.
   virtual std::optional<QualityPreset> device_quality() const { return std::nullopt; }
 };
 

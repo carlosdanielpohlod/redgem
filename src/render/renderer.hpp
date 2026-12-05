@@ -102,6 +102,7 @@ class Renderer {
   // The most the scene's environment and its scattered copies get of what they ask for (the
   // player's quality); everything unless said.
   void set_quality(const QualityCaps& caps);
+  const QualityCaps& quality() const;
   // Whether environments that ask for temporal anti-aliasing get it (on unless said): a view whose
   // overlays are drawn with the camera unjittered afterwards (the editor's) does without.
   void allow_temporal_antialias(bool allowed);
