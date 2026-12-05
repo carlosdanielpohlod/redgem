@@ -30,6 +30,8 @@ inline constexpr const char* kTerrainVariationScale = "terrainVariationScale";
 inline constexpr const char* kTerrainColors = "terrainColors";
 inline constexpr const char* kTerrainSurfaces = "terrainSurfaces";
 inline constexpr const char* kTerrainSplat = "terrainSplat";
+inline constexpr const char* kTerrainCover = "terrainCover";
+inline constexpr const char* kTerrainCoverRange = "terrainCoverRange";
 
 inline constexpr const char* kLitTerrain = R"GLSL(
 #ifdef TERRAIN
@@ -45,6 +47,10 @@ uniform float terrainVariation[MAX_TERRAIN_LAYERS];
 uniform float terrainStochastic[MAX_TERRAIN_LAYERS];
 uniform float terrainTriplanar[MAX_TERRAIN_LAYERS];
 uniform float terrainVariationScale;     // patches per meter
+// A far meadow (render/ground_cover.hpp): the linear color a layer takes where the copies that grow
+// on it end, and how much (0: none); and the meters over which it takes over, as they fade out.
+uniform vec4 terrainCover[MAX_TERRAIN_LAYERS];
+uniform vec2 terrainCoverRange[MAX_TERRAIN_LAYERS];
 
 const float GROUND_WEIGHT_FLOOR = 0.004;     // a layer with less than about a byte of weight is skipped
 const float GROUND_HEIGHT_DEPTH = 0.08;      // how far below the highest layer another still shows
@@ -61,6 +67,9 @@ const vec2 GROUND_HEX_SKEW = vec2(-0.57735027, 1.15470054);  // a triangle grid'
 const vec2 GROUND_HASH_A = vec2(127.1, 311.7);
 const vec2 GROUND_HASH_B = vec2(269.5, 183.3);
 const float GROUND_HASH_SCALE = 43758.5453;
+const float GROUND_COARSEST = 16.0;          // a level past any picture's smallest copy: its mean color
+const vec2 GROUND_COVER_DETAIL = vec2(0.5, 1.5);  // how much darker or lighter than its mean a cover's texel goes
+const vec3 GROUND_LUMA = vec3(0.2126, 0.7152, 0.0722);
 
 struct GroundSample {
   vec4 color;    // linear color, height
@@ -169,11 +178,38 @@ vec3 groundVaried(int layer, vec3 color) {
   return mix(color, varied * (1.0 + hue * GROUND_VARIATION_HUE), amount);
 }
 
-GroundSample groundLayer(int layer, vec3 n, vec3 dpx, vec3 dpy) {
+// How much a layer takes its copies' color here: none until they start fading out, all once
+// they are gone, in step with them (they fade by distance, evenly).
+float groundCovered(int layer) {
+  vec2 range = terrainCoverRange[layer];
+  float distance = length(viewPos - fragPosition);
+  float along = range.y > range.x ? clamp((distance - range.x) / (range.y - range.x), 0.0, 1.0) : step(range.x, distance);
+  return terrainCover[layer].a * along;
+}
+
+// The copies' color, with the layer's own texel lighter or darker than its picture's mean on it:
+// the far meadow keeps the grain the ground has.
+vec3 groundCoverColor(int layer, vec3 texel, vec2 uv) {
+  vec3 mean = pow(textureLod(terrainColors, vec3(uv, float(layer)), GROUND_COARSEST).rgb, vec3(GAMMA));
+  float detail = dot(texel, GROUND_LUMA) / max(dot(mean, GROUND_LUMA), EPSILON);
+  return terrainCover[layer].rgb * clamp(detail, GROUND_COVER_DETAIL.x, GROUND_COVER_DETAIL.y);
+}
+
+// A layer `covered` by its copies' color, the grain of its own `texel` (before its patches) on it,
+// lit as the meadow is (its copies' normals turn up).
+GroundSample groundCovering(int layer, GroundSample ground, vec3 texel, vec3 n, float covered) {
+  vec3 cover = groundCoverColor(layer, texel, fragPosition.xz * terrainTiling[layer]);
+  ground.color.rgb = mix(ground.color.rgb, cover, covered);
+  ground.normal = mix(ground.normal, n, covered);
+  return ground;
+}
+
+GroundSample groundLayer(int layer, vec3 n, vec3 dpx, vec3 dpy, float covered) {
   GroundSample ground = terrainTriplanar[layer] > SWITCH_ON ? groundTriplanar(layer, n, dpx, dpy)
                                                             : groundFromAbove(layer, n, dpx, dpy);
-  ground.color.rgb = groundVaried(layer, pow(ground.color.rgb, vec3(GAMMA)));
-  return ground;
+  vec3 texel = pow(ground.color.rgb, vec3(GAMMA));
+  ground.color.rgb = groundVaried(layer, texel);
+  return covered > 0.0 ? groundCovering(layer, ground, texel, n, covered) : ground;
 }
 
 // What the splat map says of each layer here.
@@ -197,6 +233,7 @@ struct Ground {
   vec3 normal;
   float roughness;
   float occlusion;
+  float covered;  // how much of it is a far meadow's color, which the terrain's vertex colors leave as it is
 };
 
 Ground groundAt(vec3 n) {
@@ -205,13 +242,15 @@ Ground groundAt(vec3 n) {
   vec3 dpx = dFdx(fragPosition);
   vec3 dpy = dFdy(fragPosition);
   GroundSample samples[MAX_TERRAIN_LAYERS];
+  float covered[MAX_TERRAIN_LAYERS];
   float top = -1.0;
   for (int i = 0; i < terrainLayers; ++i) {
     if (weights[i] < GROUND_WEIGHT_FLOOR) continue;
-    samples[i] = groundLayer(i, n, dpx, dpy);
+    covered[i] = groundCovered(i);
+    samples[i] = groundLayer(i, n, dpx, dpy, covered[i]);
     top = max(top, weights[i] + samples[i].color.a);
   }
-  Ground ground = Ground(vec3(0.0), vec3(0.0), 0.0, 0.0);
+  Ground ground = Ground(vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0);
   float total = 0.0;
   for (int i = 0; i < terrainLayers; ++i) {
     if (weights[i] < GROUND_WEIGHT_FLOOR) continue;
@@ -221,10 +260,12 @@ Ground groundAt(vec3 n) {
     ground.normal += samples[i].normal * share;
     ground.roughness += samples[i].surface.x * share;
     ground.occlusion += samples[i].surface.y * share;
+    ground.covered += covered[i] * share;
     total += share;
   }
   float scale = 1.0 / max(total, EPSILON);
-  return Ground(ground.albedo * scale, normalize(ground.normal + n * EPSILON), ground.roughness * scale, ground.occlusion * scale);
+  return Ground(ground.albedo * scale, normalize(ground.normal + n * EPSILON), ground.roughness * scale,
+                ground.occlusion * scale, ground.covered * scale);
 }
 #endif
 )GLSL";

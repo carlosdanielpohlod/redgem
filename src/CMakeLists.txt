@@ -590,8 +590,10 @@ redgem_add_library(redgem_runtime
   render/renderer_objects.cpp
   render/renderer_see_through.cpp
   render/renderer_terrain.cpp
+  render/renderer_ground_cover.cpp
   render/terrain_textures.cpp
   render/terrain_look.cpp
+  render/ground_cover.cpp
   render/renderer_water.cpp
   render/renderer_view_model.cpp
   render/water_ripple_packet.cpp

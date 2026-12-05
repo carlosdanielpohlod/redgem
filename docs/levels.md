@@ -323,6 +323,22 @@ where the layer weighs less places nothing, so `count` is how many tries there a
 ground that ends. The same seed still places the same copies on every machine. Like ground layers,
 `layer:` is experimental.
 
+Copies on a layer can hand over to it at a distance, so a meadow stays green to the horizon
+without its far grass drawn:
+
+```ruby
+Scatter.place("GrassTuft", count: 50_000, area: field, ground: find("Island"), seed: 7, align: true,
+              layer: "grass", fade: 6.0, cover_from: 40.0)  # grass to 40 m, its color beyond
+```
+
+The copies end at `cover_from` (or at the template's `visible_to`, if it is nearer), fading out
+over the last `fade` meters. Over those same meters the layer turns to the copies' mean color:
+the color their mesh shows seen low from afar, times their tints, mixed between the sets on the
+layer by how much ground each covers. The layer's own picture still lightens and darkens it, so
+the far meadow keeps the ground's grain. The meadow is flat color: it has no blades against the
+sky and does not move with the wind, so hand over where the copies are already small on screen.
+It needs `layer:` and ground layers drawn (not on phones that lack the texture units for them).
+
 `fade` makes copies near the template's `visible_to` thin out pixel by pixel over that many meters
 instead of popping away (and fade in after its `visible_from`, when it has one: two levels of
 detail whose distances overlap by the fade cross over without a gap). `normals_up` bends the

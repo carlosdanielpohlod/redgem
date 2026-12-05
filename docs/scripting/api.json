@@ -5820,10 +5820,11 @@
             {"name": "tint_variation", "type": "Numeric", "keyword": true, "optional": true, "default": "0.0"},
             {"name": "fade", "type": "Numeric", "keyword": true, "optional": true, "default": "0.0"},
             {"name": "normals_up", "type": "Numeric", "keyword": true, "optional": true, "default": "0.0"},
-            {"name": "lods", "type": "Array[[String, Numeric]] | nil", "keyword": true, "optional": true, "default": "nil"}
+            {"name": "lods", "type": "Array[[String, Numeric]] | nil", "keyword": true, "optional": true, "default": "nil"},
+            {"name": "cover_from", "type": "Numeric | nil", "keyword": true, "optional": true, "default": "nil"}
           ],
           "returns": {"type": "Scatter"},
-          "about": "places copies; returns a set (count, remove). layer: and least: (experimental, as ground layers are) keep them to where that ground layer's painted weight is at least least (0.5 unless given; least: without layer: is refused)"
+          "about": "places copies; returns a set (count, remove). layer: and least: (experimental, as ground layers are) keep them to where that ground layer's painted weight is at least least (0.5 unless given; least: without layer: is refused). cover_from: (meters, with layer:) ends the copies there and the layer takes their color beyond, so a far meadow stays green without its copies drawn"
         },
         {
           "name": "clear",
@@ -5851,7 +5852,8 @@
       "internal": [
         "look_options",
         "layer_share",
-        "least_without_layer?"
+        "least_without_layer?",
+        "cover_without_layer?"
       ],
       "guide": "../levels.md#grass-forests-and-cities"
     },

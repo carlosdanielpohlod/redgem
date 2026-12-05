@@ -44,6 +44,7 @@
 #include "render/environment.hpp"
 #include "render/gl_extras.hpp"
 #include "render/gpu_timers.hpp"
+#include "render/ground_cover.hpp"
 #include "render/instance_batches.hpp"
 #include "render/underwater.hpp"
 #include "render/water_ripple_packet.hpp"
@@ -302,6 +303,15 @@ struct Renderer::Impl {
   render_detail::WaterUniforms depth_water;
   render_detail::TerrainUniforms terrain_uniforms;
   std::vector<render_detail::GpuTerrain> terrains;  // per SceneDesc terrain
+  // The far meadows the scattered sets ask for (Scatter.place's cover_from:), a terrain each,
+  // worked out from the sets laid out (cover_sources) and their meshes' mean colors, measured once
+  // until the meshes or materials change (none: nothing of the mesh is seen).
+  std::vector<render_math::GroundCover> ground_covers;
+  std::vector<render_math::CoverSource> cover_sources;
+  std::unordered_map<int, std::optional<Vec3>> mesh_colors;
+  bool covers_stale = false;
+  Shader mean_shader{};
+  RenderTexture2D mean_target{};
   WaterRippleSnapshot water_ripples;
   WaterRippleSnapshot previous_water_ripples;
   std::unordered_map<ObjectId, ObjectHandle> water_handles;
@@ -595,6 +605,20 @@ struct Renderer::Impl {
   void end_terrains(ObjectPass& pass);
   void send_terrain_layers(int layers) const;
   void send_terrain_look(const render_math::TerrainLook& look) const;
+  void send_ground_cover(int node) const;
+  // The far meadows of the sets laid out (see ground_covers).
+  void lay_out_ground_covers();
+  void add_cover_source(const ScatterSet& set);
+  std::optional<render_math::CoverShare> measured_share(const render_math::CoverSource& source);
+  bool draws_ground_covers() const;
+  // Measured again the next time the covers are laid out: the meshes or materials changed.
+  void forget_mesh_colors();
+  // A mesh's mean linear color as a meadow of it shows from afar (cached).
+  std::optional<Vec3> mean_color(int mesh);
+  std::optional<Vec3> measure_mesh_color(int mesh);
+  void draw_mesh_mean(int mesh, int side);
+  void load_mean_pass();
+  void release_mean_pass();
   // A scene image as a texture: from its decoded pixels when it has them.
   static Texture2D scene_picture(const SceneDesc& desc, std::size_t image);
   // Stages the next image or mesh of `desc` (see staged); returns roughly how many bytes it sent.
@@ -810,6 +834,7 @@ struct Renderer::Impl {
   // Writes the records of the scene's scattered copies, cell by cell, when they changed.
   void lay_out_scattered(const Scattered& scattered);
   // One set's, from record `first` on. Returns the record after its last.
+  void lay_out_sets(const Scattered& scattered, const render_detail::ScatterQuality& wanted);
   std::size_t lay_out_set(const ScatterSet& authored, std::size_t first);
   // Whether the scattered copies are laid out already as they are now, with that quality.
   bool laid_out_as(std::uint64_t version, const render_detail::ScatterQuality& wanted) const;
