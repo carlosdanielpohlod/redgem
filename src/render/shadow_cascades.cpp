@@ -86,6 +86,17 @@ Cascades fit_cascades(const CascadeCamera& camera, Vec3 to_sun, int count, float
   return fitted;
 }
 
+bool leaves_out_nearer(int cascade) { return cascade >= kSoftShadowCascades; }
+
+NearerCascade nearer_cascade(const Cascade& nearer, const Matrix& view_projection, const Cascade& farther, int count,
+                             float wind) {
+  const float texel = farther.extent / static_cast<float>(cascade_texels(count));
+  const float offset_texels = kShadowNormalOffset * cascade_scale(farther, count) / texel;
+  const float lookup = (kShadowFilterTexels + offset_texels + kSpareShadowTexels) * texel + kSwayPerWind * wind;
+  const float per_meter = kTwo / nearer.extent;
+  return {view_projection, 1.0f - kTwo * kShadowFade - lookup * per_meter, per_meter};
+}
+
 int cascade_texels(int count) { return count > 1 ? kShadowMapSize / kTilesAcross : kShadowMapSize; }
 
 float cascade_scale(const Cascade& cascade, int count) {

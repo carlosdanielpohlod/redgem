@@ -20,6 +20,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - `redgem shot` tells how many triangles a frame drew, in all and pass by pass, after its mesh
   draws.
 
+### Changed
+
+- The sun's farther shadow cascades leave out the casters whose shadows fall only where a nearer
+  cascade is looked up: the shadow pass draws about a quarter fewer triangles on a dense forest
+  scene, with the same picture.
+
 ## [0.8.0] - 2026-12-03
 
 ### Migrating

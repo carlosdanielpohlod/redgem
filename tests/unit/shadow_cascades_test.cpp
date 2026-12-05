@@ -97,3 +97,53 @@ TEST_CASE("shadows reaching far put the sun far enough back to see every caster 
   CHECK(far.sun_distance >= last.extent * kHalf + kCastersAbove);
   CHECK(length(to_vec3(last.view.position) - to_vec3(last.view.target)) == doctest::Approx(far.sun_distance));
 }
+
+namespace {
+
+constexpr float kCasterRadius = 1.0f;  // meters
+constexpr float kStrongWind = 2.0f;
+
+// The sun's view of a cascade, world to -1..1 across its tile (as the shadow pass draws it).
+Matrix sun_view_projection(const Cascade& cascade, float sun_distance) {
+  const float half = cascade.extent * kHalf;
+  const Matrix look = MatrixLookAt(cascade.view.position, cascade.view.target, cascade.view.up);
+  return MatrixMultiply(look, MatrixOrtho(-half, half, -half, half, 1.0, kTwo * sun_distance));
+}
+
+// A view of the farthest cascade that knows the first one.
+View last_cascade_view(const Cascades& cascades, float wind) {
+  View view;
+  const Cascade& first = cascades.cascades[0];
+  view.nearer[0] = nearer_cascade(first, sun_view_projection(first, cascades.sun_distance),
+                                  cascades.cascades[kFour - 1], kFour, wind);
+  view.nearer_count = 1;
+  return view;
+}
+
+}  // namespace
+
+TEST_CASE("a farther cascade leaves out a caster whose shadow falls only where a nearer one is looked up") {
+  const Cascades cascades =
+      fit_cascades(camera_at({0.0f, 2.0f, 0.0f}, {0.0f, 0.0f, -1.0f}), kSlantedSun, kFour, kDistance);
+  const View view = last_cascade_view(cascades, 0.0f);
+  const Cascade& first = cascades.cascades[0];
+  const Vec3 middle = to_vec3(first.view.target);
+  CHECK(shadowed_nearer(view, {middle, kCasterRadius}));
+  // Its shadow reaches the border, where the farther cascade is looked up.
+  const Vec3 right = to_vec3(
+      Vector3Normalize(Vector3CrossProduct(Vector3Subtract(first.view.target, first.view.position), first.view.up)));
+  CHECK_FALSE(shadowed_nearer(view, {middle + right * (first.extent * kHalf), kCasterRadius}));
+  // A view that knows no nearer cascade leaves nothing out.
+  CHECK_FALSE(shadowed_nearer(View{}, {middle, kCasterRadius}));
+}
+
+TEST_CASE("only cascades filtered as usual leave casters out, and swaying copies keep a wider border") {
+  CHECK_FALSE(leaves_out_nearer(0));
+  CHECK_FALSE(leaves_out_nearer(kSoftShadowCascades - 1));
+  CHECK(leaves_out_nearer(kSoftShadowCascades));
+  const Cascades cascades =
+      fit_cascades(camera_at({0.0f, 2.0f, 0.0f}, {0.0f, 0.0f, -1.0f}), kSlantedSun, kFour, kDistance);
+  const float still = last_cascade_view(cascades, 0.0f).nearer[0].inner;
+  CHECK(last_cascade_view(cascades, kStrongWind).nearer[0].inner < still);
+  CHECK(still < 1.0f - kTwo * kShadowFade);
+}

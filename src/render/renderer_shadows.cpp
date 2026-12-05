@@ -125,9 +125,21 @@ void Renderer::Impl::draw_cascades(const Cascades& cascades, Vec3 viewer) {
     const Cascade& cascade = cascades.cascades[static_cast<std::size_t>(i)];
     rlViewport(pixels_of(cascade.corner.x), pixels_of(cascade.corner.y), pixels_of(cascade.size),
                pixels_of(cascade.size));
+    note_nearer_cascades(cascades, i);
     light_matrices[static_cast<std::size_t>(i)] = draw_depth_from(sun_camera(cascade), viewer);
   }
+  shadow_nearer_count = 0;
   EndTextureMode();
+}
+
+// The casters cascade `cascade` may leave out: those whose shadows fall only where a nearer one
+// (drawn before it, its matrix in light_matrices) is looked up.
+void Renderer::Impl::note_nearer_cascades(const Cascades& cascades, int cascade) {
+  shadow_nearer_count = render_math::leaves_out_nearer(cascade) ? cascade : 0;
+  const Cascade& farther = cascades.cascades[static_cast<std::size_t>(cascade)];
+  for (std::size_t i = 0; i < static_cast<std::size_t>(shadow_nearer_count); ++i)
+    shadow_nearer[i] =
+        render_math::nearer_cascade(cascades.cascades[i], light_matrices[i], farther, cascades.count, wind);
 }
 
 Matrix Renderer::Impl::draw_depth_from(const Camera3D& sun_view, Vec3 viewer) {

@@ -449,6 +449,10 @@ struct Renderer::Impl {
   render_detail::FrameSun frame_sun;  // the frame's sun and sky light
   float view_model_fov = 0.0f;        // degrees: the view model's field of view this frame
   std::array<Matrix, render_math::kMaxShadowCascades> light_matrices{};  // into each cascade's view
+  // While a cascade is drawn, the nearer ones whose shadows it may leave out (see
+  // render_math::shadowed_nearer); none in every other pass.
+  render_math::NearerCascades shadow_nearer{};
+  int shadow_nearer_count = 0;
   // The frame's point and spot lights as the lit shader takes them (those casting shadows first),
   // and the shadows they cast.
   std::vector<PointLight> frame_lights;
@@ -890,6 +894,7 @@ struct Renderer::Impl {
   void draw_sun_depth(const Camera3D& camera, Vec3 to_sun, const Environment& env, const ParticleSystem* particles);
   // Each cascade into its tile of the map, its matrix into light_matrices.
   void draw_cascades(const render_math::Cascades& cascades, Vec3 viewer);
+  void note_nearer_cascades(const render_math::Cascades& cascades, int cascade);
   // Draws the depth from the sun's point of view into the viewport set. Returns the matrix that
   // leads into that view.
   Matrix draw_depth_from(const Camera3D& sun_view, Vec3 viewer);

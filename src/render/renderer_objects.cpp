@@ -144,7 +144,8 @@ void Renderer::Impl::use_material(int material, ObjectPass& pass) {
 std::size_t Renderer::Impl::draw_objects(bool depth_pass, Vec3 viewer, float detail_angle) {
   const Matrix view_projection = MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection());
   const render_math::View view{frustum_from_matrix(MatrixToFloatV(view_projection).v), viewer,
-                               render_math::smallest_angle_drawn(detail_angle, depth_pass)};
+                               render_math::smallest_angle_drawn(detail_angle, depth_pass), shadow_nearer,
+                               depth_pass ? shadow_nearer_count : 0};
   gather_copies(view, depth_pass);
   const std::size_t first = append_slots(slots, batches.slots());
   ObjectPass objects = object_pass(depth_pass, view);
