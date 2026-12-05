@@ -38,6 +38,13 @@ constexpr float kLowSky = 0.125f;  // 1024
 constexpr float kHighLevelDetail = 0.7f;
 constexpr float kLeastLevelDetail = 0.25f;
 constexpr float kMostLevelDetail = 1.0f;
+// The share of the output's sides the scene is drawn at, rebuilt to full size from the frames
+// before. High draws the window's size: at three quarters, dense swaying grass came out softer
+// than at full size, for about a tenth more frames on a scene its triangles cost most. Medium and
+// low draw fewer pixels (low, without the frames before, is only stretched).
+constexpr float kHighSceneResolution = 1.0f;
+constexpr float kMediumSceneResolution = 0.67f;
+constexpr float kLowSceneResolution = 0.5f;
 
 // The passes' level biases at the least level detail and at the most, in between along the share.
 // The water shows the reflection sharp: from high's level detail up, it takes the picture's levels.
@@ -62,6 +69,7 @@ QualityCaps high_caps() {
   caps.scatter_density = kHighDensity;
   caps.scatter_distance = kHighReach;
   caps.level_detail = kHighLevelDetail;
+  caps.scene_resolution = kHighSceneResolution;
   return caps;
 }
 
@@ -76,6 +84,7 @@ QualityCaps medium_caps() {
   caps.sky_detail = kMediumSky;
   caps.ambient_occlusion = kMediumOcclusion;
   caps.level_detail = kLeastLevelDetail;
+  caps.scene_resolution = kMediumSceneResolution;
   return caps;
 }
 
@@ -92,6 +101,7 @@ QualityCaps low_caps() {
   caps.ambient_occlusion = 0.0f;
   caps.bloom = 0.0f;
   caps.level_detail = kLeastLevelDetail;
+  caps.scene_resolution = kLowSceneResolution;
   return caps;
 }
 
@@ -101,7 +111,7 @@ bool operator==(const QualityCaps& a, const QualityCaps& b) {
   const auto fields = [](const QualityCaps& caps) {
     return std::make_tuple(caps.msaa, caps.temporal_antialias, caps.shadow_cascades, caps.shadow_distance,
                            caps.local_shadows, caps.scatter_density, caps.scatter_distance, caps.sky_detail,
-                           caps.ambient_occlusion, caps.bloom, caps.level_detail);
+                           caps.ambient_occlusion, caps.bloom, caps.level_detail, caps.scene_resolution);
   };
   return fields(a) == fields(b);
 }

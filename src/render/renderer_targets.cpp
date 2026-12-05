@@ -133,6 +133,19 @@ bool fits(const RenderTexture2D& target, int width, int height) {
   return loaded(target) && target.texture.width == width && target.texture.height == height;
 }
 
+bool fits(const RenderTexture2D& target, const PictureSides& sides) { return fits(target, sides.width, sides.height); }
+
+bool same_sides(const RenderTexture2D& target, const RenderTexture2D& other) {
+  return fits(target, other.texture.width, other.texture.height);
+}
+
+// Whether the scene's targets (`scene_target`) are `scene` pixels and the output's
+// (`output_target`) `output`.
+bool sized_for(const RenderTexture2D& scene_target, const RenderTexture2D& output_target, const PictureSides& scene,
+               const PictureSides& output) {
+  return fits(scene_target, scene) && fits(output_target, output);
+}
+
 // Whether the picture of several samples was already asked for at this size (made or not), with
 // its motion or without.
 bool asked_before(const Multisampled& target, int width, int height, int samples, bool motion) {
@@ -159,8 +172,10 @@ void Renderer::Impl::load_fixed_targets() {
   }
 }
 
-void Renderer::Impl::ensure_targets(int width, int height, int asked, bool motion) {
-  if (!fits(hdr, width, height)) make_targets(width, height);
+void Renderer::Impl::ensure_targets(const PictureSides& output, const PictureSides& scene, int asked, bool motion) {
+  if (!sized_for(hdr, ldr, scene, output)) make_targets(output, scene);
+  const int width = scene.width;
+  const int height = scene.height;
   const int samples = asked;  // (the environment's, which the card's abilities already held it to)
   if (asked_before(scene_samples, width, height, samples, motion)) return;
   render_detail::release(scene_samples);
@@ -171,6 +186,37 @@ void Renderer::Impl::ensure_targets(int width, int height, int asked, bool motio
   }
 }
 
+// (A view whose frames are not mixed though its quality mixes them, the editor's or a level's that
+// turns temporal anti-aliasing off, is drawn at full size: nothing would rebuild it.)
+bool Renderer::Impl::draws_smaller(const Environment& env) const {
+  return temporal_wanted(env) || !quality.temporal_antialias;
+}
+
+void Renderer::Impl::ensure_frame_targets(const PictureSides& output, const Environment& env) {
+  const float wanted = draws_smaller(env) ? quality.scene_resolution : render_math::kFullSceneResolution;
+  scene_resolution = render_math::held_scene_resolution(wanted);
+  const PictureSides scene{render_math::scene_side(output.width, scene_resolution),
+                           render_math::scene_side(output.height, scene_resolution)};
+  ensure_targets(output, scene, env.msaa, temporal_wanted(env));
+  bias_scene_textures(temporal_wanted(env));
+}
+
+// (Unmixed, a picture drawn smaller reads its textures as its own pixels pick them: sharper ones
+// would shimmer, with nothing to smooth them.)
+void Renderer::Impl::bias_scene_textures(bool mixed) {
+  std::size_t terrain_textures = 0;
+  for (const GpuTerrain& terrain : terrains) terrain_textures += terrain.textures.colors + terrain.textures.surfaces;
+  const float levels = mixed ? render_math::texture_level_bias(scene_resolution) : 0.0f;
+  const TextureBias wanted{levels, textures.size(), terrain_textures, scene_uploads};
+  if (wanted.same_as(texture_bias)) return;
+  for (const Texture2D& texture : textures) bias_texture_levels(texture.id, wanted.levels);
+  for (const GpuTerrain& terrain : terrains) {
+    bias_array_levels(terrain.textures.colors, wanted.levels);
+    bias_array_levels(terrain.textures.surfaces, wanted.levels);
+  }
+  texture_bias = wanted;
+}
+
 void Renderer::Impl::resolve_samples() {
   if (resolve(scene_samples, hdr.id)) return;
   log::warning("the graphics card cannot copy the picture of several samples a pixel: drawing one");
@@ -178,17 +224,19 @@ void Renderer::Impl::resolve_samples() {
   render_detail::release(scene_samples);
 }
 
-void Renderer::Impl::make_targets(int width, int height) {
+// The scene's targets at its size; the tone mapped picture (and the frames before, see
+// ensure_temporal_targets) at the output's.
+void Renderer::Impl::make_targets(const PictureSides& output, const PictureSides& scene) {
   release_targets();
   screen_shade_amount = 0.0f;  // the new occlusion target holds none yet
-  const int bloom_width = downscaled(width, kBloomDownscale);
-  const int bloom_height = downscaled(height, kBloomDownscale);
-  hdr = load_target(width, height, kHdrFormat, true);
+  const int bloom_width = downscaled(scene.width, kBloomDownscale);
+  const int bloom_height = downscaled(scene.height, kBloomDownscale);
+  hdr = load_target(scene.width, scene.height, kHdrFormat, true);
   bloom_a = load_target(bloom_width, bloom_height, kHdrFormat, false);
   bloom_b = load_target(bloom_width, bloom_height, kHdrFormat, false);
-  ldr = load_target(width, height, kScreenFormat, false);
-  const int occlusion_width = downscaled(width, kOcclusionDownscale);
-  const int occlusion_height = downscaled(height, kOcclusionDownscale);
+  ldr = load_target(output.width, output.height, kScreenFormat, false);
+  const int occlusion_width = downscaled(scene.width, kOcclusionDownscale);
+  const int occlusion_height = downscaled(scene.height, kOcclusionDownscale);
   occlusion_a = load_target(occlusion_width, occlusion_height, kScreenFormat, false);
   occlusion_b = load_target(occlusion_width, occlusion_height, kScreenFormat, false);
 }
@@ -254,15 +302,19 @@ void Renderer::Impl::ensure_scene_depth_target() {
   if (!loaded(scene_depth)) scene_depth = load_depth_target(hdr.texture.width, hdr.texture.height);
 }
 
+// The motion at the scene's size, the frames before at the output's.
 void Renderer::Impl::ensure_temporal_targets() {
   const int width = hdr.texture.width;
   const int height = hdr.texture.height;
-  if (fits(motion, width, height)) return;
+  if (same_sides(motion, hdr) && same_sides(histories[0], ldr)) return;
+  release_temporal_targets();
   motion = load_target(width, height, kHdrFormat, true);
   SetTextureFilter(motion.texture, TEXTURE_FILTER_POINT);  // depth and motion identify one surface
   SetTextureWrap(motion.depth, TEXTURE_WRAP_CLAMP);        // read around each pixel, at the edges too
-  for (RenderTexture2D& history : histories) history = load_target(width, height, kHdrFormat, false);
+  for (RenderTexture2D& history : histories)
+    history = load_target(ldr.texture.width, ldr.texture.height, kHdrFormat, false);
   for (const RenderTexture2D* target : {&motion, &histories[0], &histories[1]}) clear(*target);
+  temporal.seen_before = false;                    // (they hold nothing yet, whatever size the last frame was)
   attach_second_color(hdr.id, motion.texture.id);  // (where the lit pass writes its motion without samples)
 }
 

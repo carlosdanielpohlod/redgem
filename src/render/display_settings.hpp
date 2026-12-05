@@ -99,7 +99,8 @@ int held_fps_cap(int cap);
 //    "voice_volume": 1.0, "ui_scale": 1.0,
 //    "custom_quality": {"msaa": 8, "antialias": true, "shadow_cascades": 4, "shadow_distance": 1.0,
 //                       "local_shadows": 4, "scatter_density": 1.0, "scatter_distance": 1.0, "sky_detail": 1.0,
-//                       "ambient_occlusion": 1.0, "bloom": 1.0, "level_detail": 1.0}}
+//                       "ambient_occlusion": 1.0, "bloom": 1.0, "level_detail": 1.0,
+//                       "scene_resolution": 1.0}}
 nlohmann::json display_json(const DisplaySettings& display);
 // The same as kept in the user's settings file: without the quality, unless it was chosen (the
 // device's own is picked again on the next run, maybe on a better card).

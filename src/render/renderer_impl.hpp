@@ -491,6 +491,20 @@ struct Renderer::Impl {
   // texels copied): dropped from every environment from then on (see within_quality).
   GpuAbilities gpu;
   QualityCaps quality;  // Renderer::set_quality
+  // The share of the output's sides this frame's scene is drawn at (see QualityCaps::scene_resolution).
+  float scene_resolution = render_math::kFullSceneResolution;
+  // What the scene's textures were last read sharper by (see bias_scene_textures).
+  struct TextureBias {
+    float levels = 0.0f;
+    std::size_t textures = 0;
+    std::size_t terrain_textures = 0;  // the terrains' texture names, added up: a new one changes it
+    std::uint64_t uploads = 0;
+    bool same_as(const TextureBias& other) const {
+      return levels == other.levels && textures == other.textures && terrain_textures == other.terrain_textures &&
+             uploads == other.uploads;
+    }
+  };
+  TextureBias texture_bias;
   render_detail::TemporalState temporal;
   render_math::InstanceBatches batches;                     // what the pass being drawn sees, in runs of a mesh
   render_detail::SlotBuffer slots;                          // the record numbers of what the frame's passes see
@@ -599,8 +613,17 @@ struct Renderer::Impl {
   // The post-processing targets, made again when the output changes size, and the scene's picture
   // of `samples` a pixel (none for 0).
   // `motion`: the lit pass may write its motion (temporal anti-aliasing is asked for).
-  void ensure_targets(int width, int height, int samples, bool motion);
-  void make_targets(int width, int height);
+  void ensure_targets(const render_detail::PictureSides& output, const render_detail::PictureSides& scene, int samples,
+                      bool motion);
+  void make_targets(const render_detail::PictureSides& output, const render_detail::PictureSides& scene);
+  // The frame's targets for an output `output` pixels: the scene's at the quality's share of it.
+  void ensure_frame_targets(const render_detail::PictureSides& output, const Environment& env);
+  // The scene's textures read as sharp as at the output's size, the scene drawn smaller or not
+  // (texture_level_bias): set again when the share or the textures change.
+  void bias_scene_textures(bool mixed);
+  // Whether the scene is drawn at the quality's share of the output: where the frames are mixed
+  // (they rebuild it), or where the quality itself draws without them (low: stretched).
+  bool draws_smaller(const Environment& env) const;
   // Copies the picture of several samples a pixel into hdr; when the card cannot, says so once and
   // draws one sample a pixel from then on.
   void resolve_samples();
@@ -1045,6 +1068,10 @@ struct Renderer::Impl {
   void release_previous_texels();
   // The lit picture mixed with the frames before, into the newer history.
   void resolve_temporal();
+  // This frame's jitter (see temporal.hpp), in the scene's pixels: more phases the smaller it is drawn.
+  Vector2 frame_jitter() const;
+  // Whether the scene is drawn smaller than the output and rebuilt to its size (temporal upscaling).
+  bool upscaling() const;
   void send_temporal_inputs(const RenderTexture2D& before);
   void send_temporal_view();
   void end_temporal();

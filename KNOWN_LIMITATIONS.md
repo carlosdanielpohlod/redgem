@@ -241,6 +241,16 @@ the same pull request.
   Their foliage keeps the sway it had when they were drawn, until they are drawn again: in a wind
   that sways it by two of their texels or more, that is every few frames, and its shadow there
   sways up to four frames late. A moving camera sees them drawn a few frames before.
+- Drawn smaller than the window (`medium` and `low`, see `scene_resolution`), the scene
+  is rebuilt from the frames before: fine detail that moves (swaying grass and leaves, a moving
+  camera) is a little softer than at `ultra`, and a surface newly revealed shows the smaller
+  picture for a few frames. A scene that costs its triangles more than its pixels (a dense island)
+  gains little from it: on an RTX 4050 at 1080p, about a tenth of a frame. Textures are read
+  sharper by a level bias on every pass, so the shadow maps and the reflections read finer levels
+  too. On OpenGL ES there is no such bias: textures are read as the smaller picture's pixels pick
+  them. What is drawn into the picture afterwards against the scene's depth (an output target's
+  overlays) meets that depth stretched, a few pixels blocky along silhouettes. A frame with debug
+  shapes is drawn at full size, so turning them on and off makes the frame's targets again.
 - A sky picture, shadow cascades, `msaa` and temporal anti-aliasing have been seen on desktop
   OpenGL only, not on a phone.
   On OpenGL ES 3 they rely on what the engine already needs there (half-float textures that can

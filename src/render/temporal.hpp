@@ -21,6 +21,26 @@ inline constexpr int kJitterPhases = 8;
 // and up, each from -0.5 to 0.5: the Halton sequence of bases 2 and 3, which spreads the
 // places evenly over a pixel however many of them are taken.
 Vector2 jitter_of(std::uint64_t frame);
+// The same, the view coming back every `phases` frames.
+Vector2 jitter_of(std::uint64_t frame, int phases);
+
+// Temporal upscaling (QualityCaps::scene_resolution): the scene drawn at a share of the output's
+// sides, each frame's samples landing elsewhere on the output's pixels, and the frames mixed at the
+// output's size. A share held to kLeastSceneResolution..kFullSceneResolution.
+inline constexpr float kFullSceneResolution = 1.0f;
+inline constexpr float kLeastSceneResolution = 0.5f;
+// At most this many places the view is moved to: a picture drawn at half the sides takes four times
+// kJitterPhases, so that each output pixel is sampled as often as one drawn at full size.
+inline constexpr int kMostJitterPhases = 32;
+float held_scene_resolution(float resolution);
+// How many pixels a side of `side` output pixels is drawn with at `resolution` (one at least).
+int scene_side(int side, float resolution);
+// How many places the view is moved to at `resolution`: kJitterPhases at full size, more the
+// fewer pixels there are (by the share of the output's pixels drawn).
+int jitter_phases(float resolution);
+// How many levels sharper the scene's textures are read at `resolution`: as a picture drawn at
+// the output's size reads them (negative: a texture's level is picked by the pixels it covers).
+float texture_level_bias(float resolution);
 // The `index`th number (from 1) of the Halton sequence of `base`: 0..1.
 float halton(int index, int base);
 // `projection` moved by `pixels` on a picture `width` x `height`: whatever it shows lands that

@@ -93,6 +93,7 @@ void depth_inputs(const Shader& shader, const std::array<Texture2D, 4>& textures
   SetShaderValueTexture(shader, GetShaderLocation(shader, "motionDepth"), textures[3]);
   SetShaderValueMatrix(shader, GetShaderLocation(shader, "reprojection"), MatrixIdentity());
   depth_vector(shader, "texelSize", {1.0f / kDepthSide, 1.0f / kDepthSide});
+  depth_vector(shader, "inputTexel", {1.0f / kDepthSide, 1.0f / kDepthSide});  // (not upscaled)
   depth_vector(shader, "depthProjection",
                {-(kDepthFar + input.near) / (kDepthFar - input.near),
                 -2.0f * kDepthFar * input.near / (kDepthFar - input.near)});

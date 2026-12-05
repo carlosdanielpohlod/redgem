@@ -84,8 +84,7 @@ Matrix Renderer::Impl::view_model_projection() const {
   const double far_plane = rlGetCullDistanceFar();
   const Matrix projection = MatrixPerspective(view_model_fov * DEG2RAD, view_aspect, near_plane, far_plane);
   if (!temporal.on) return projection;
-  return render_math::jittered(projection, render_math::jitter_of(temporal.frame), hdr.texture.width,
-                               hdr.texture.height);
+  return render_math::jittered(projection, frame_jitter(), hdr.texture.width, hdr.texture.height);
 }
 
 // The sun as the world has it, with its shadow where the eye is (the view model's parts may be

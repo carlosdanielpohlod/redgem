@@ -59,6 +59,19 @@ enum class Buffer { Color, Depth };
 // filtering: float texels come out the same; several samples a pixel are resolved). The
 // framebuffers stay bound.
 void copy_buffer(unsigned int from, unsigned int to, int width, int height, Buffer which);
+// A picture's size in pixels.
+struct PictureSides {
+  int width = 0;
+  int height = 0;
+};
+// Copies the depth of framebuffer `from`, `from_sides`, over the whole of `to`, `to_sides`: each
+// pixel takes the nearest texel's (depth is never blended). The framebuffers stay bound.
+void stretch_depth(unsigned int from, unsigned int to, PictureSides from_sides, PictureSides to_sides);
+// Reads a texture with smaller copies `levels` levels sharper (negative) or blurrier than the
+// pixels it covers pick: a 2D texture, or an array of them. (OpenGL ES has no such bias: there the
+// texture is read as it is.)
+void bias_texture_levels(unsigned int texture, float levels);
+void bias_array_levels(unsigned int texture, float levels);
 // A square of depth `size` texels across, from one framebuffer's corner `x`, `y` to another's.
 struct DepthSquare {
   unsigned int framebuffer = 0;
