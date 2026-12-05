@@ -130,8 +130,8 @@ the same pull request.
   fading does not affect the cast shadow silhouette; particles cast no shadows from point or spot
   lights.
 - Grass and other `Scatter` copies stop at the base template's `visible_to`. Distance meshes
-  can be supplied with `lods`, but simplified models and impostor atlases are not generated
-  automatically. Beyond the final range the ground is still its texture alone, unless the copies
+  can be supplied with `lods`; lighter copies of each mesh are made as the game loads, but
+  impostor atlases are not. Beyond the final range the ground is still its texture alone, unless the copies
   grow on a ground layer and hand over to it (`cover_from:`).
 - The capture of the surroundings (one cube face a frame, for reflections and ambient light) leaves
   out a scattered copy whose radius is under a twentieth of its distance from the camera: a 0.3 m
@@ -378,11 +378,26 @@ the same pull request.
 - Levels of detail made on import (experimental): each level is a mesh of its own when the game
   loads, so the vertices it shares with the full mesh in the file are held once per level in
   memory. Meshes moved by a skeleton or by shape keys get no levels. A level is chosen by its
-  bounding sphere and the view's field of view: the shadow map and reflection captures draw the
-  level the camera sees. Each level copies its mesh object's tint, shadow, sway and visibility
+  bounding sphere and the view's field of view: the shadow map and reflection captures switch at
+  half the camera's distances, not by their own views. Each level copies its mesh object's tint, shadow, sway and visibility
   props when it is made: a later change to them in the Inspector does not reach the levels.
   Where two parts of a mesh (two materials) meet, their vertices stay put, so no crack opens;
   separate meshes are simplified apart and may part a little where they touch.
+- Levels of detail made as a game loads: the first load of a scene with many heavy meshes takes
+  longer while they are made (they are read from the user's cache folder afterwards). Each made
+  level is a mesh of its own in memory. A mesh whose blades or cards are all edges (grass) cannot
+  keep its outline still while simplified: its levels keep at least four fifths of what it covers,
+  and a mesh that cannot is left whole. Levels are chosen by a whole mesh's size on screen, so one
+  very large mesh (a terrain) stays at its full detail wherever the camera stands near it.
+  Scattered copies' levels are placed for the set's largest copy: smaller copies switch later
+  than they could, and for the field of view of the frame they were laid out in: zooming in
+  does not draw them finer (objects' levels do follow the view's field of view). Below ultra, a
+  shadow, which switches sooner than the picture, may show a lighter level a little nearer than
+  the object's `visible_from`. A prefab spawned while the game runs gets its levels as it spawns:
+  the first spawn of a heavy prefab on a machine without them in its cache holds that frame while
+  they are made, and its levels are objects beyond the prefab's node limit. A small plant's weak
+  `lods` mesh gives way by triangles alone, even where the made level replacing it starts a little
+  later than it did.
 - Terrain is one 100 m square with vertex tint painting, no holes cut through it, and no joining of
   several terrains. A terrain re-exported from Blender is an ordinary mesh.
 - The editor's layer brush paints only terrains made in the editor (a ground mesh from Blender is

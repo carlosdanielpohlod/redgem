@@ -108,6 +108,10 @@ unit/temp_dirs_test.cpp
   unit/mesh_builder_test.cpp
   unit/mesh_pieces_test.cpp
   unit/mesh_welding_test.cpp
+  unit/detail_levels_test.cpp
+  unit/detail_level_cache_test.cpp
+  unit/auto_lods_test.cpp
+  unit/scatter_details_test.cpp
   unit/scene_recovery_test.cpp
   unit/scene_document_test.cpp
   unit/scene_document_clipboard_test.cpp
@@ -303,6 +307,7 @@ unit/temp_dirs_test.cpp
   integration/spawn_persistence_api_test.cpp
   integration/scene_identity_api_test.cpp
   integration/scene_reset_test.cpp
+  integration/auto_lods_api_test.cpp
   integration/object_state_api_test.cpp
   integration/shape_key_api_test.cpp
   integration/dialogue_voice_test.cpp
@@ -825,6 +830,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/local_shadow_render_test.cpp
                render_system/exposure_foliage_render_test.cpp
                render_system/terrain_render_test.cpp
+               render_system/auto_lod_render_test.cpp
                render_system/render_stage.cpp)
 target_link_libraries(redgem_render_system_tests PRIVATE redgem_runtime doctest::doctest)
 target_include_directories(redgem_render_system_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

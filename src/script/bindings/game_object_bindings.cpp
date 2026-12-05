@@ -48,13 +48,31 @@ mrb_value game_object_stable_id(mrb_state* mrb, mrb_value self) {
   return identity.empty() ? mrb_nil_value() : text_value(mrb, identity);
 }
 
+bool level_of_detail(const GameObject& object) { return object.props.count(props::kLodLevel) > 0; }
+
+// A level of detail made as the game loaded (only where it is drawn): not one of the scene's own
+// objects, so scripts do not see it among an object's children.
+bool made_level(const GameObject& object) { return object.screen_level.made && level_of_detail(object); }
+
+// Sets what `apply` sets on the object and on its levels of detail (its children drawn in its
+// place from farther off), so that they look as it does at every distance.
+template <typename Apply>
+void set_with_levels(mrb_state* mrb, mrb_value self, Apply apply) {
+  GameObject& object = alive_object(mrb, self);
+  apply(object);
+  for (const ObjectId child : object.children) {
+    GameObject& level = scene(mrb).at(child);
+    if (level_of_detail(level)) apply(level);
+  }
+}
+
 mrb_value game_object_visible(mrb_state* mrb, mrb_value self) {
   return mrb_bool_value(alive_object(mrb, self).visible);
 }
 
 mrb_value game_object_set_visible(mrb_state* mrb, mrb_value self) {
   const bool visible = bool_arg(mrb);
-  alive_object(mrb, self).visible = visible;
+  set_with_levels(mrb, self, [visible](GameObject& object) { object.visible = visible; });
   return mrb_bool_value(visible);
 }
 
@@ -72,7 +90,8 @@ mrb_value game_object_tint(mrb_state* mrb, mrb_value self) { return vec3_value(m
 
 mrb_value game_object_set_tint(mrb_state* mrb, mrb_value self) {
   const mrb_value color = single_arg(mrb);
-  alive_object(mrb, self).tint = to_vec3(mrb, color);
+  const Vec3 tint = to_vec3(mrb, color);
+  set_with_levels(mrb, self, [tint](GameObject& object) { object.tint = tint; });
   return color;
 }
 
@@ -138,7 +157,8 @@ mrb_value game_object_children(mrb_state* mrb, mrb_value self) {
   const GameObject& object = alive_object(mrb, self);
   mrb_value children = mrb_ary_new(mrb);
   for (const ObjectId child : object.children) {
-    if (scene(mrb).is_alive(child)) mrb_ary_push(mrb, children, object_or_nil(mrb, child));
+    const bool shown = scene(mrb).is_alive(child) && !made_level(scene(mrb).at(child));
+    if (shown) mrb_ary_push(mrb, children, object_or_nil(mrb, child));
   }
   return children;
 }

@@ -41,12 +41,13 @@ struct ObjectHandle {
 inline constexpr ObjectHandle kNoHandle{};
 
 // A level of detail's sizes on screen (props `screen_size_from`, `screen_size_to`, `lod_radius`,
-// `lod_fade`; see props.hpp): none while `radius` is 0.
+// `lod_fade`, `lod_made`; see props.hpp): none while `radius` is 0.
 struct ScreenLevel {
   float from = 0.0f;
   float to = std::numeric_limits<float>::infinity();
   float radius = 0.0f;
   float fade = 0.0f;
+  bool made = false;  // made as the game loaded: its switches move with the quality's level detail
 };
 
 struct GameObject {

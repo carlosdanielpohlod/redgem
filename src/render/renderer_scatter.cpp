@@ -3,10 +3,16 @@
 
 #include "render/renderer_impl.hpp"
 
+#include <tuple>
+
 #include "render/instance_records.hpp"
 
 namespace redgem {
 namespace {
+
+constexpr float kOn = 1.0f;
+constexpr float kOff = 0.0f;
+constexpr int kNoLayout = -1;
 
 // A copy's own tint, on top of its set's.
 Vec3 copy_tint(const ScatterSet& set, std::size_t copy) {
@@ -19,10 +25,39 @@ bool set_seen(const render_math::ScatterLayout& layout, const render_math::View&
   return render_detail::casts_into(layout.cast_shadow, depth_pass) && render_math::draws_caster(view, false);
 }
 
+// The distances of a level drawn from another's records, as the shaders take them.
+Vector4 range_of(const render_math::LevelSpan& span, float fade) {
+  return {render_math::said_from(span), render_math::said_to(span), fade, kOn};
+}
+
+// What the records of one of a set's own levels say besides where each copy is (its tint after).
+render_math::InstanceLook level_look(const ScatterSet& set, const render_math::LevelSpan& span) {
+  render_math::InstanceLook look{
+      set.tint, render_math::kNoBones, render_math::said_from(span), render_math::said_to(span),
+      set.fade, set.normals_up};
+  look.sway = set.sways ? render_math::kSways : render_math::kStill;
+  return look;
+}
+
+// The layout of one of a set's own levels drawn as a level made for it: the same records and
+// cells, with its own mesh and distances.
+render_math::ScatterLayout made_layout(render_math::ScatterLayout layout, const render_math::DrawnLevel& level,
+                                       int range) {
+  layout.mesh = level.mesh;
+  layout.visible_from = level.span.from;
+  layout.visible_to = level.span.to;
+  layout.switch_in = level.span.switch_in;
+  layout.switch_out = level.span.switch_out;
+  layout.range = range;
+  return layout;
+}
+
 }  // namespace
 
 void Renderer::Impl::lay_out_scattered(const Scattered& scattered) {
-  const render_detail::ScatterQuality wanted{quality.scatter_density, quality.scatter_distance};
+  if (laid_out_tan <= 0.0f) laid_out_tan = view_tan_half_fov;  // (set anew whenever the sets are laid out)
+  const render_detail::ScatterQuality wanted{quality.scatter_density, quality.scatter_distance,
+                                             level_detail_of(quality).made_reach};
   if (!laid_out_as(scattered.version(), wanted)) lay_out_sets(scattered, wanted);
   if (covers_stale) lay_out_ground_covers();
 }
@@ -30,6 +65,9 @@ void Renderer::Impl::lay_out_scattered(const Scattered& scattered) {
 void Renderer::Impl::lay_out_sets(const Scattered& scattered, const render_detail::ScatterQuality& wanted) {
   scatter_version = scattered.version();
   scatter_quality = wanted;
+  level_ranges.clear();
+  if (view_tan_half_fov > 0.0f) laid_out_tan = view_tan_half_fov;
+  mesh_triangles = triangle_counts();
   temporal.history_valid = false;  // every object's record moves: none would find its last frame's
   forget_kept_cascades();          // nor would the shadows they held
   scatter_layouts.clear();
@@ -41,29 +79,93 @@ void Renderer::Impl::lay_out_sets(const Scattered& scattered, const render_detai
 }
 
 std::size_t Renderer::Impl::lay_out_set(const ScatterSet& authored, std::size_t first) {
-  const ScatterSet set = render_math::thinned_set(authored, scatter_quality.density, scatter_quality.reach);
+  ScatterSet thinned = render_math::thinned_set(authored, scatter_quality.density, scatter_quality.reach);
+  const ScatterSet set =
+      render_math::strong_levels(render_math::opaque_details(std::move(thinned), see_through_meshes), mesh_triangles);
   add_cover_source(set);
-  for (const ScatterLevel& level : scatter_levels(set)) first = lay_out_level(set, level, first);
+  std::vector<int> own(set.lods.size() + 1, kNoLayout);
+  for (const render_math::DrawnLevel& level :
+       render_math::drawn_levels(set, render_math::largest_scale(set), laid_out_tan, scatter_quality.made_reach)) {
+    first = lay_out_level(set, level, first, own);
+  }
   return first;
 }
 
-bool Renderer::Impl::laid_out_as(std::uint64_t version, const render_detail::ScatterQuality& wanted) const {
-  return version == scatter_version && wanted.density == scatter_quality.density &&
-         wanted.reach == scatter_quality.reach;
+std::vector<std::size_t> Renderer::Impl::triangle_counts() const {
+  std::vector<std::size_t> counts;
+  counts.reserve(meshes.size());
+  for (const std::vector<GpuPrimitive>& parts : meshes) {
+    std::size_t count = 0;
+    for (const GpuPrimitive& part : parts) count += static_cast<std::size_t>(part.mesh.triangleCount);
+    counts.push_back(count);
+  }
+  return counts;
 }
 
-std::size_t Renderer::Impl::lay_out_level(const ScatterSet& set, const ScatterLevel& level, std::size_t first) {
+bool Renderer::Impl::laid_out_as(std::uint64_t version, const render_detail::ScatterQuality& wanted) const {
+  const auto fields = [](const render_detail::ScatterQuality& at) {
+    return std::make_tuple(at.density, at.reach, at.made_reach);
+  };
+  return version == scatter_version && fields(wanted) == fields(scatter_quality);
+}
+
+std::size_t Renderer::Impl::lay_out_level(const ScatterSet& set, const render_math::DrawnLevel& level,
+                                          std::size_t first, std::vector<int>& own) {
   if (!is_index_of(level.mesh, meshes.size())) return first;
+  if (level.made) {
+    lay_out_made(level, own[level.source], set.fade);
+    return first;
+  }
+  own[level.source] = static_cast<int>(scatter_layouts.size());
+  return lay_out_records(set, level, first);
+}
+
+void Renderer::Impl::lay_out_made(const render_math::DrawnLevel& level, int source, float fade) {
+  if (source == kNoLayout) return;
+  const auto range = static_cast<int>(level_ranges.size());
+  level_ranges.push_back(range_of(level.span, fade));
+  // (A copy: the vector grows.)
+  const render_math::ScatterLayout from = scatter_layouts[static_cast<std::size_t>(source)];
+  scatter_layouts.push_back(made_layout(from, level, range));
+}
+
+std::size_t Renderer::Impl::lay_out_records(const ScatterSet& set, const render_math::DrawnLevel& level,
+                                            std::size_t first) {
   std::vector<std::size_t> order;
   const Bounds& bounds = mesh_bounds[static_cast<std::size_t>(level.mesh)];
-  scatter_layouts.push_back(render_math::lay_out_level(set, level, bounds, first, order));
-  render_math::InstanceLook look{set.tint, render_math::kNoBones, level.from, level.to, set.fade, set.normals_up};
-  look.sway = set.sways ? render_math::kSways : render_math::kStill;
+  const ScatterLevel own{level.mesh, level.span.from, level.span.to};
+  scatter_layouts.push_back(render_math::lay_out_level(set, own, bounds, first, order));
+  scatter_layouts.back().switch_in = level.span.switch_in;
+  scatter_layouts.back().switch_out = level.span.switch_out;
+  return write_copies(set, level_look(set, level.span), first, order);
+}
+
+std::size_t Renderer::Impl::write_copies(const ScatterSet& set, render_math::InstanceLook look, std::size_t first,
+                                         const std::vector<std::size_t>& order) {
   for (std::size_t at = 0; at < order.size(); ++at) {
     look.tint = copy_tint(set, order[at]);
     render_math::write_instance(texels, first + at, render_math::model_matrix(set.places[order[at]]), look);
   }
   return first + order.size();
+}
+
+void Renderer::Impl::send_level_scale(const Shader& program, const render_detail::LevelUniforms& levels, float bias) {
+  render_detail::send(program, levels.scale, bias);
+}
+
+int Renderer::Impl::level_range_location(const Shader& program) const {
+  if (program.id == depth_shader.id) return depth_uniforms.levels.range;
+  if (program.id == motion_shader.id) return motion_uniforms.levels.range;
+  return lit_uniforms.levels.range;
+}
+
+void Renderer::Impl::use_level_range(int range, ObjectPass& pass) {
+  if (range == pass.level_range) return;
+  pass.level_range = range;
+  static constexpr Vector4 kRecords{kOff, kOff, kOff, kOff};
+  const bool own = !is_index_of(range, level_ranges.size());
+  const Vector4 values = own ? kRecords : level_ranges[static_cast<std::size_t>(range)];
+  render_detail::send(pass.meshes.shader, level_range_location(pass.meshes.shader), values);
 }
 
 void Renderer::Impl::gather_scattered(const render_math::View& view, bool depth_pass) {

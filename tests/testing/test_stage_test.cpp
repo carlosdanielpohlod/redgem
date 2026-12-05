@@ -39,13 +39,17 @@ TEST_CASE("a run starts with the display settings its settings file kept, and ke
   std::filesystem::remove(file);
   FramePictures pictures("");
   const Stage fresh(headless_run(), file, pictures);
-  CHECK(fresh.display().quality == QualityPreset::Ultra);  // (the platformer's game.json says nothing of it)
+  // Headless, no graphics card picks one: the platformer's game.json says nothing of it either.
+  CHECK(fresh.display().quality == DisplaySettings{}.quality);
+  CHECK_FALSE(fresh.display().quality_chosen);
   CHECK(fresh.display_kept_in().file == file);
   DisplaySettings chosen = fresh.display();
-  chosen.quality = QualityPreset::High;
+  chosen.quality = QualityPreset::Low;  // (none of the defaults)
+  chosen.quality_chosen = true;
   std::string error;
   REQUIRE(keep_display(fresh.display_kept_in(), chosen, error));
   const Stage again(headless_run(), file, pictures);
-  CHECK(again.display().quality == QualityPreset::High);
+  CHECK(again.display().quality == QualityPreset::Low);
+  CHECK(again.display().quality_chosen);
   std::filesystem::remove(file);
 }

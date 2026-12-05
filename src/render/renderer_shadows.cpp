@@ -334,7 +334,7 @@ void Renderer::Impl::note_nearer_cascades(const Cascades& cascades, int cascade)
 Matrix Renderer::Impl::draw_depth_from(const Camera3D& sun_view, Vec3 viewer) {
   BeginMode3D(sun_view);
   const Matrix light_matrix = MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection());
-  draw_objects(true, viewer);
+  draw_objects(true, viewer, kUsualDetail, level_detail_of(quality).shadow_bias);
   if (shadow_casters != Casters::Held) draw_particle_shadows(light_matrix);
   EndMode3D();
   return light_matrix;

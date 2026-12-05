@@ -34,7 +34,8 @@ float number_or(const PropertyMap& props, const char* key, float otherwise) {
 ScreenLevel screen_level_of(const PropertyMap& props) {
   const ScreenLevel unset;
   return {number_or(props, props::kScreenSizeFrom, unset.from), number_or(props, props::kScreenSizeTo, unset.to),
-          number_or(props, props::kLodRadius, unset.radius), number_or(props, props::kLodFade, unset.fade)};
+          number_or(props, props::kLodRadius, unset.radius), number_or(props, props::kLodFade, unset.fade),
+          get_bool(props, props::kLodMade).value_or(unset.made)};
 }
 
 // What a node's custom properties say about the object itself (its skeleton is known by then).

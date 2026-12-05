@@ -38,9 +38,10 @@ bool in_view_model(const ObjectSight& sight) { return sight.drawn && sight.view_
 
 // In the view model and within its distance range from the eye (a level of detail is one of them):
 // no frustum or size culls it (an empty frustum takes everything).
-bool held_in_sight(const ObjectSight& sight, Vec3 viewer) {
+bool held_in_sight(const ObjectSight& sight, Vec3 viewer, float scale) {
   const render_math::View everywhere{{}, viewer};
-  return in_view_model(sight) && render_math::sighted(everywhere, sight.sight, sight.visible_from, sight.visible_to);
+  const render_math::LevelSpan span = judged_span(sight, scale);
+  return in_view_model(sight) && render_math::sighted(everywhere, sight.sight, span.from, span.to);
 }
 
 PointLight fill_light(Vec3 eye) {
@@ -103,7 +104,7 @@ std::size_t Renderer::Impl::draw_view_model_objects(Vec3 viewer) {
   gather_view_model(true, viewer);
   const std::size_t first = append_slots(slots, batches.slots());
   ObjectPass objects = object_pass(false, render_math::View{});
-  for (const render_math::InstanceBatch& batch : batches.batches()) draw_batch(batch, first, objects);
+  draw_batches(first, objects);
   face_forward(objects);
   end_mesh_pass();
   draw_see_through(first, viewer);
@@ -111,9 +112,10 @@ std::size_t Renderer::Impl::draw_view_model_objects(Vec3 viewer) {
 }
 
 void Renderer::Impl::gather_view_model(bool mirrored, Vec3 viewer) {
+  const float scale = render_math::kNoLevelBias;  // (as the lit shader was last sent)
   for (std::size_t slot = 0; slot < sights.size(); ++slot) {
     const ObjectSight& sight = sights[slot];
-    if (sight.mirrored == mirrored && held_in_sight(sight, viewer))
+    if (sight.mirrored == mirrored && held_in_sight(sight, viewer, scale))
       batches.add(sight.mesh, scattered_records + slot, mirrored);
   }
 }
@@ -127,7 +129,7 @@ void Renderer::Impl::mark_view_model_cover(std::size_t first, Vec3 viewer) {
   blend_cover();
   rlDisableDepthTest();
   send_motion_frame(viewer);
-  for (const render_math::InstanceBatch& batch : batches.batches()) draw_batch(batch, first, pass);
+  draw_batches(first, pass);
   face_forward(pass);
   end_mesh_pass();
   rlEnableDepthTest();

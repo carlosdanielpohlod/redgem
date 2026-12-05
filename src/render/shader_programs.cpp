@@ -200,6 +200,7 @@ LitUniforms find_lit_uniforms(Shader& lit) {
   for (const auto& [place, name] : kKnownUniforms) lit.locs[place] = GetShaderLocation(lit, name);
   LitUniforms found;
   found.shadows = find_shadow_uniforms(lit);
+  found.levels = find_level_uniforms(lit);
   for (const LitUniform& uniform : kLitUniforms) found.*uniform.location = GetShaderLocation(lit, uniform.name);
   return found;
 }
@@ -223,8 +224,13 @@ WaterUniforms find_water_uniforms(const Shader& program) {
   return found;
 }
 
+LevelUniforms find_level_uniforms(const Shader& program) {
+  return {GetShaderLocation(program, shaders::kLevelScale), GetShaderLocation(program, shaders::kLevelRange)};
+}
+
 DepthUniforms find_depth_uniforms(const Shader& depth) {
   DepthUniforms found;
+  found.levels = find_level_uniforms(depth);
   found.alpha_cutoff = GetShaderLocation(depth, shaders::kAlphaCutoff);
   found.view_position = GetShaderLocation(depth, shaders::kViewPosition);
   found.wind = GetShaderLocation(depth, shaders::kWindAmount);
@@ -239,6 +245,7 @@ DepthUniforms find_depth_uniforms(const Shader& depth) {
 
 MotionUniforms find_motion_uniforms(const Shader& motion) {
   MotionUniforms found;
+  found.levels = find_level_uniforms(motion);
   for (const auto& [location, name] : kMotionUniforms) found.*location = GetShaderLocation(motion, name);
   return found;
 }

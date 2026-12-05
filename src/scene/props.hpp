@@ -59,6 +59,9 @@ inline constexpr const char* kLodRadius = "lod_radius";
 inline constexpr const char* kLodFade = "lod_fade";
 // On a level the editor made: its number (1 is the first lighter one).
 inline constexpr const char* kLodLevel = "lod_level";
+// On an object whose levels were made as the game loaded (scene/auto_lods.hpp), and on each of
+// them: their switches move with the quality's level detail (render/quality.hpp).
+inline constexpr const char* kLodMade = "lod_made";
 // False keeps an object out of the shadows (a sky dome, a glow): it is still drawn. On a point
 // or spot light, true makes it cast shadows (off unless said).
 inline constexpr const char* kCastShadow = "cast_shadow";

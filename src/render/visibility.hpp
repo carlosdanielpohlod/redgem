@@ -13,6 +13,7 @@
 
 #include "core/math.hpp"
 #include "render/culling.hpp"
+#include "render/level_span.hpp"
 #include "scene/scene.hpp"
 #include "scene/scene_desc.hpp"
 #include "scene/transform.hpp"
@@ -81,6 +82,7 @@ struct View {
   // The smallest a scattered copy is drawn, as an angle, when it is more than `min_angle`: a view
   // that is drawn small and blurred (a reflection) leaves out the grass it could not show.
   float copy_min_angle = 0.0f;
+  float level_scale = kNoLevelBias;  // how much farther than they are levels of detail judge copies (level_span.hpp)
 };
 // The smallest angle a scattered copy is drawn at in `view`.
 inline float copy_angle(const View& view) { return std::max(view.min_angle, view.copy_min_angle); }

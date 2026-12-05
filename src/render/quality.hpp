@@ -25,7 +25,21 @@ struct QualityCaps {
   float sky_detail = 1.0f;                        // share of the sky picture's width, and of its light's
   float ambient_occlusion = 1.0f;                 // share of how dark creases get
   float bloom = 1.0f;                             // share of the glow around bright things
+  float level_detail = 1.0f;                      // share of how far levels of detail made as the game
+                                                  // loaded hold before a lighter one (see LevelDetail)
 };
+
+// How a quality's level detail draws the levels of detail made as the game loaded: they take over
+// at `made_reach` of the distance they were made for, and the shadow maps and the reflection judge
+// every level as if it were `shadow_bias` and `reflection_bias` times as far (lighter levels where
+// they show less). The best quality draws them barely apart from the meshes they were made from.
+struct LevelDetail {
+  float made_reach = 1.0f;
+  float shadow_bias = 1.0f;
+  float reflection_bias = 1.0f;
+};
+
+LevelDetail level_detail_of(const QualityCaps& caps);
 
 bool operator==(const QualityCaps& a, const QualityCaps& b);
 inline bool operator!=(const QualityCaps& a, const QualityCaps& b) { return !(a == b); }

@@ -22,7 +22,7 @@ their own licenses and are not covered here.
 - **SQLite**: Where a dedicated server keeps its game's saves. https://www.sqlite.org
 - **Dear ImGui**: The editor's interface. https://github.com/ocornut/imgui
 - **rlImGui**: Dear ImGui on raylib. https://github.com/raylib-extras/rlImGui
-- **meshoptimizer**: Welding and ordering of loaded meshes; lighter levels of detail of imported meshes, in the editor. https://github.com/zeux/meshoptimizer
+- **meshoptimizer**: Welding and ordering of loaded meshes; lighter levels of detail, made as a game loads and in the editor. https://github.com/zeux/meshoptimizer
 - **whisper.cpp**: Speech to text for the editor's voice input, with ggml (in the editor only, not in games). https://github.com/ggml-org/whisper.cpp
 - **ImGuizmo**: The editor's move, rotate and scale gizmos. https://github.com/CedricGuillemet/ImGuizmo
 - **Font Awesome Free**: The editor's icons. https://fontawesome.com

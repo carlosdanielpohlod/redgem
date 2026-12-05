@@ -372,6 +372,47 @@ increase, leaving more than `fade` meters between transitions and before `visibl
 one drawing record per copy: this example uses 6,000 of the scene's 262,144-record budget.
 An invalid chain or an exhausted budget adds nothing. Omitting `lods` keeps the original rendering.
 
+Copies also use the levels of detail made as the game loads (see *Levels made as a game loads*,
+below): between the near mesh and the middle one, and past the far one, the engine draws lighter
+copies of the template's own mesh where they look the same. They use no drawing records of their
+own. For small plants (grass, ferns, shrubs: copies at most 2 m from their middle to their
+farthest point), a replacement that keeps more than 60% of the triangles of the one before it
+cuts too little: when a lighter copy made for the mesh before it exists, the replacement is not
+drawn (nor given records) and the made copies go on in its place. Larger copies (trees) keep every
+replacement, so a canopy looks as its artist drew it.
+
+### Levels made as a game loads
+
+When a game loads a scene, each opaque mesh of 128 triangles or more gets up to three lighter
+copies of itself, about a half, a quarter and a tenth of its triangles. A copy is drawn once the
+object is small enough on screen that its mesh strays from the full one by little enough,
+cross-fading with the level before through dithered pixels, so nothing pops. A copy that strays
+too far, or that loses a fifth of what the mesh covers (thin grass blades and leaf cards folding
+away), is not made. Texture seams and the edges where two materials meet stay where they are.
+
+The player's quality sets how little is little enough:
+
+| Quality | A made copy is drawn once it is off by | Shadows and reflections switch every level at |
+|---|---|---|
+| ultra | a quarter of a pixel at 1080p | the camera's distance |
+| high | about a third of a pixel | about seven tenths of it (shadows), the camera's distance (reflections) |
+| medium, low | a pixel | half the camera's distance |
+
+The shadow maps and reflection captures show less detail, so on the lower qualities they take
+lighter levels (made or the model's own) sooner. A custom quality's `level_detail` (0.25 to 1, as
+`Settings.quality_details`) goes from medium's to ultra's.
+
+Objects whose model has levels of its own (`screen_size_from` and the other props, from the
+editor's `lod_levels`) keep them and get no other; `Scatter.place` copies keep their `lods` and get
+made levels only between them. See-through (blended) meshes, water, meshes moved by a skeleton or
+shape keys, and the view model are not given levels.
+
+The levels are kept in the user's cache folder (`~/.cache/redgem/lods` on Linux,
+`~/Library/Caches/RedGem/lods` on macOS, `%LOCALAPPDATA%\RedGem\lods` on Windows), one file per
+mesh named by a hash of its content: the second time a game loads they are read, not made. The
+log says how many meshes got levels and how long it took. Deleting the folder only makes the next
+load slower.
+
 ## Terrain
 
 **GameObject > Terrain** adds a square of ground, 100 m across, that you shape with a brush. It

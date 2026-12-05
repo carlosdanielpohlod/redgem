@@ -38,9 +38,18 @@ struct ShadowUniforms {
 };
 ShadowUniforms find_shadow_uniforms(const Shader& program);
 
+// Where a shader that draws objects takes how it chooses levels of detail (render/level_span.hpp):
+// the pass's level scale, and the distances of a level drawn from another's records.
+struct LevelUniforms {
+  int scale = kNoLocation;
+  int range = kNoLocation;
+};
+LevelUniforms find_level_uniforms(const Shader& program);
+
 // Where the lit shader takes its values.
 struct LitUniforms {
   ShadowUniforms shadows;
+  LevelUniforms levels;
   // Per object and per material.
   int has_normal_map = kNoLocation;
   int normal_scale = kNoLocation;
@@ -127,6 +136,7 @@ struct TerrainUniforms {
 
 // Where the shadow map's depth shader takes its values.
 struct DepthUniforms {
+  LevelUniforms levels;
   int alpha_cutoff = kNoLocation;
   int view_position = kNoLocation;
   int wind = kNoLocation;
@@ -141,6 +151,7 @@ struct DepthUniforms {
 // Where the motion pass's shader takes its values (see shaders/motion.hpp): per material, and
 // once per frame.
 struct MotionUniforms {
+  LevelUniforms levels;
   int alpha_cutoff = kNoLocation;
   int alpha_ceiling = kNoLocation;
   int covering = kNoLocation;

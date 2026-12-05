@@ -50,7 +50,12 @@ struct ScatterLayout {
   std::size_t first = 0;
   std::vector<ScatterChunk> chunks;
   std::vector<Vec3> centers;
+  bool switch_in = false;  // whether `visible_from` and `visible_to` hand over to another level (level_span.hpp)
+  bool switch_out = false;
+  int range = kOwnRange;  // a level drawn from another's records: the number of its distances (instance_batches.hpp)
 };
+// The distances a layout is drawn over, and which ends are switches.
+LevelSpan span_of(const ScatterLayout& layout);
 // A set as a quality draws it: `density` (0..1) of its copies, spread evenly over the order they
 // were placed in (which is at random), and drawn `reach` (0..1) times as far. At 1 and 1 it is the
 // set itself.

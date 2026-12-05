@@ -17,16 +17,18 @@ constexpr ::Color kSpotMiddle{255, 255, 255, 255};  // marks wholly, in the deca
 constexpr ::Color kSpotEdge{255, 255, 255, 0};      // marks nothing
 
 // Whether an object the frame draws is shown at the viewer's distance from it.
-bool shown_from(const ObjectSight& sight, Vec3 viewer) {
+// (`scale` is the frame's level scale: level_span.hpp.)
+bool shown_from(const ObjectSight& sight, Vec3 viewer, float scale) {
   const Vec3 center = sight.sight.sphere.center;
-  return sight.drawn && !outside_distance_range(center, viewer, sight.visible_from, sight.visible_to);
+  const render_math::LevelSpan span = judged_span(sight, scale);
+  return sight.drawn && !outside_distance_range(center, viewer, span.from, span.to);
 }
 
 // A decal's piece is on an object still there, drawn this frame and at the distance it is shown
 // from (of several versions of a model, only the one shown keeps its marks).
-bool on_a_drawn_object(const std::vector<ObjectSight>& sights, ObjectId id, Vec3 viewer) {
+bool on_a_drawn_object(const std::vector<ObjectSight>& sights, ObjectId id, Vec3 viewer, float scale) {
   if (id == kNoObject || static_cast<std::size_t>(id) >= sights.size()) return false;
-  return shown_from(sights[static_cast<std::size_t>(id)], viewer);
+  return shown_from(sights[static_cast<std::size_t>(id)], viewer, scale);
 }
 
 // Darkens what is drawn: what the shader gives multiplies it. The picture's alpha is left alone.
@@ -57,9 +59,10 @@ void Renderer::Impl::gather_decals(const Scene& scene, Vec3 viewer) {
 
 void Renderer::Impl::gather_decal(const Scene& scene, const Decal& decal, Vec3 viewer) {
   FrameDecal drawn{decal_picture(decal.image), decal.color, {}};
+  const float scale = render_math::kNoLevelBias;  // (the picture's own levels)
   for (const DecalPiece& piece : decal.pieces) {
     const ObjectId host = scene.resolve(piece.host);
-    if (!on_a_drawn_object(sights, host, viewer)) continue;
+    if (!on_a_drawn_object(sights, host, viewer, scale)) continue;
     const std::vector<DecalCorner> corners = world_corners(piece, worlds[static_cast<std::size_t>(host)]);
     drawn.corners.insert(drawn.corners.end(), corners.begin(), corners.end());
   }
