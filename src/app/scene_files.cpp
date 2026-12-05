@@ -11,6 +11,7 @@
 #include "core/log.hpp"
 #include "core/safe_path.hpp"
 #include "scene/gltf/gltf_loader.hpp"
+#include "scene/mesh_welding.hpp"
 #include "scene/prefabs.hpp"
 
 namespace redgem {
@@ -27,6 +28,7 @@ std::variant<SceneDesc, std::string> read_scene_file(const std::filesystem::path
   try {
     SceneDesc scene = prefabs::resolve(std::move(loaded.scene), game_dir, read_prefab_limits(game_dir));
     attach_terrain_layers(scene, game_dir, reading);
+    if (reading == TerrainReading::WeightsAndPictures) mesh_welding::weld_meshes(scene);  // (it is drawn)
     return scene;
   } catch (const std::exception& error) {
     return std::string(error.what());

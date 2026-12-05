@@ -103,6 +103,7 @@ unit/temp_dirs_test.cpp
   unit/build_job_test.cpp
   unit/mesh_builder_test.cpp
   unit/mesh_pieces_test.cpp
+  unit/mesh_welding_test.cpp
   unit/scene_recovery_test.cpp
   unit/scene_document_test.cpp
   unit/scene_document_clipboard_test.cpp
