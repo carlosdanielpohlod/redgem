@@ -63,6 +63,7 @@ uniform float alphaToCoverage;     // 1: cut-out edges are smoothed by the pictu
 uniform float alphaCeiling;        // at or above: not drawn (see material_alpha.hpp)
 uniform float alphaDithered;       // on: a fine pattern of the alpha leaves texels out instead of the cutoff
 uniform float alphaMixed;          // on: mixed with what is behind by its alpha
+uniform float depthOnly;           // on: only the depth is drawn (render_math::DepthStage::DepthOnly)
 uniform vec3 viewPos;
 uniform vec3 sunDirection;
 uniform vec3 sunColor;

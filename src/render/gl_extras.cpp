@@ -254,6 +254,16 @@ void set_alpha_to_coverage(bool on) {
   }
 }
 
+void set_color_writes(bool on) {
+  const GLboolean write = on ? GL_TRUE : GL_FALSE;
+  glColorMask(write, write, write, write);
+}
+
+void set_on_drawn_depth(bool on) {
+  glDepthFunc(on ? GL_EQUAL : GL_LEQUAL);
+  glDepthMask(on ? GL_FALSE : GL_TRUE);
+}
+
 void set_clockwise_front_faces(bool clockwise) { glFrontFace(clockwise ? GL_CW : GL_CCW); }
 
 void set_polygon_offset(bool on) {

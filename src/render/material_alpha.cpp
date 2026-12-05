@@ -52,6 +52,8 @@ AlphaTest alpha_test(const MaterialDesc& material, float wind, AlphaPass pass) {
   return test;
 }
 
+bool depth_drawn_first(const AlphaTest& test) { return test.cutoff > kNoCutoff && !test.mixed; }
+
 float translucency_of(const MaterialDesc& material, float foliage_translucency) {
   return foliage(material) ? foliage_translucency : kNoTranslucency;
 }

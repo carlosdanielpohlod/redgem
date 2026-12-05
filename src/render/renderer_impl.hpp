@@ -370,6 +370,10 @@ struct Renderer::Impl {
   RenderTexture2D occlusion_b{};
   render_detail::Multisampled scene_samples;  // the lit scene of several samples a pixel (msaa), resolved into hdr
   bool covering = false;                      // the pass being drawn smooths cut-out edges with those samples
+  // The camera's opaque pass, with several samples a pixel, draws the depth of what an alpha test
+  // cuts first (see render_math::depth_drawn_first), and the stage it is at.
+  bool depth_first = false;
+  render_math::DepthStage depth_stage = render_math::DepthStage::Whole;
   // The depth of the scene's surfaces, copied for soft particles (no color): made when first needed.
   RenderTexture2D scene_depth{};
   // Glowing particles gathered apart, to be added within the environment's limit: made when first
@@ -752,11 +756,23 @@ struct Renderer::Impl {
   void send_clearcoat(const ClearcoatDesc& coat);
   void cover_edges(bool cut_out);
   void send_alpha(const render_math::AlphaTest& test);
+  // A material's uniforms for the lit pass: its surface, its alpha test and its depth stage.
+  void send_lit_material(const MaterialDesc& factors, const render_math::AlphaTest& test);
   void send_motion_alpha(const render_math::AlphaTest& test, bool covering);
   // Draws what the current 3D view can see, copies of a mesh that come together in one call per
   // part. `viewer` is the game camera in both passes: detail is judged by how big things look to
   // the player, not to the sun. Returns where the pass's record numbers start in `slots`.
   std::size_t draw_objects(bool depth_pass, Vec3 viewer, float detail_angle = 0.0f);
+  void draw_batches(std::size_t first, ObjectPass& pass);
+  // The pass's batches; when `cut_first`, in the camera's opaque stages (see depth_first).
+  void draw_staged(std::size_t first, ObjectPass& pass, bool cut_first);
+  // The depth stage of the camera's opaque pass (see depth_first), leaving it at the next stage.
+  void draw_depth_first(std::size_t first, ObjectPass& pass);
+  void enter_depth_stage(render_math::DepthStage stage);
+  // At the stage that shades on the drawn depth: how a material is drawn, on its own depth or whole.
+  void follow_drawn_depth(const render_math::AlphaTest& test);
+  // Whether a material waits for the stage after the depth one (it was not drawn first).
+  bool waits_for_shading(int material, const ObjectPass& pass) const;
   // The pass draw_objects draws with: the lit shader's, or the depth shader's for a shadow map.
   ObjectPass object_pass(bool depth_pass, const render_math::View& view);
   // Gathers into `batches` what the view sees (in the shadow map's pass, what casts a shadow).

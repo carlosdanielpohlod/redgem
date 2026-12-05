@@ -61,6 +61,11 @@ void copy_buffer(unsigned int from, unsigned int to, int width, int height, Buff
 
 // While on, a fragment's alpha says how many of its pixel's samples it covers.
 void set_alpha_to_coverage(bool on);
+// While off, nothing is drawn into the colors (each target's), only into the depth.
+void set_color_writes(bool on);
+// While on, a fragment is drawn only where its depth is the one already drawn there, and the depth
+// stays as it is; off, as everything else draws: where it is as near or nearer, writing its depth.
+void set_on_drawn_depth(bool on);
 // Which way round a triangle's corners go when it faces the viewer: counter-clockwise as glTF
 // says, or clockwise for a mirrored copy (its placement turned its triangles the other way).
 void set_clockwise_front_faces(bool clockwise);

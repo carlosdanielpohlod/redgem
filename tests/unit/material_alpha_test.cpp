@@ -141,3 +141,17 @@ TEST_CASE("sunlight comes through foliage lit from behind, and through nothing e
   CHECK(translucency_of(material(AlphaMode::Mask, false), kTranslucency) == kNoTranslucency);  // a fence of color
   CHECK(translucency_of(material(AlphaMode::Opaque, true), kTranslucency) == kNoTranslucency);
 }
+
+TEST_CASE("the camera's opaque pass draws the depth of what an alpha test cuts first, and of nothing else") {
+  MaterialDesc fur = material(AlphaMode::Blend, true);
+  fur.dithered = true;
+  for (const MaterialDesc& cut : {material(AlphaMode::Mask, true), material(AlphaMode::Blend, true), fur}) {
+    CHECK(depth_drawn_first(alpha_test(cut, kWind, AlphaPass::Opaque)));
+  }
+  CHECK_FALSE(depth_drawn_first(alpha_test(material(AlphaMode::Opaque, true), kWind, AlphaPass::Opaque)));
+  MaterialDesc water;
+  water.water.enabled = true;
+  CHECK_FALSE(depth_drawn_first(alpha_test(water, kWind, AlphaPass::Opaque)));
+  // What is mixed with what is behind it needs that drawn first: its depth is not.
+  CHECK_FALSE(depth_drawn_first(alpha_test(material(AlphaMode::Blend, true), kWind, AlphaPass::SeeThrough)));
+}

@@ -185,7 +185,9 @@ while the view and the sun stay about where they were; a camera that jumps or tu
 all of them that frame. `msaa = 4` smooths edges with four samples a pixel; cut-out materials
 (grass, leaves) then let those samples smooth their edges too, which keeps a meadow from
 shimmering as the camera moves. Without it, cut-out edges are smoothed afterwards with the rest of
-the picture.
+the picture. With `msaa`, the camera's view draws the depth of its cut-out surfaces first, with
+only their alpha. Their light is then worked out once a pixel, for the surface in front, however
+many layers of grass and leaves are behind it. Each cut-out triangle is drawn twice.
 
 `antialias = "temporal"` goes further: each frame the view moves by less than a pixel, a different
 amount every frame, and the frames before, followed to where each pixel was then, are mixed into

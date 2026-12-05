@@ -22,6 +22,11 @@ void main() {
   bool covering = alphaToCoverage > SWITCH_ON;
   if (covering) alpha = coverage(alpha);
   if (covering ? alpha < EPSILON : leftOut(alpha)) discard;
+  if (depthOnly > SWITCH_ON) {  // only its depth, of the samples its alpha covers
+    finalColor = vec4(vec3(0.0), alpha);
+    motionColor = vec4(0.0);
+    return;
+  }
   vec3 albedo = pow(texel.rgb, vec3(GAMMA)) * colDiffuse.rgb * fragColor.rgb * fragTint;
   float rough = roughness;
   float metal = metallic;
