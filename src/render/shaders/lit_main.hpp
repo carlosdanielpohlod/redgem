@@ -63,7 +63,7 @@ void main() {
 
   vec3 toSun = normalize(-sunDirection);
   vec2 screen = screenShadeHere();
-  float sunLit = sunVisibility(fragPosition, sunSide(flatNormal, toSun), toSun) * screen.y * sunInCrease(screen.x, dot(n, toSun));
+  float sunLit = sunVisibility(fragPosition, shadowSide(sunSide(flatNormal, toSun), toSun), toSun) * screen.y * sunInCrease(screen.x, dot(n, toSun));
 #ifdef ATMOSPHERE
   sunLit *= cloudShadow(mix(fragPosition, shadowAnchor.xyz, shadowAnchor.w), toSun);
 #endif
@@ -74,8 +74,11 @@ void main() {
     // Inverse-square falloff that reaches exactly zero at the light's range.
     float window = clamp(1.0 - distance / pointLightRanges[i], 0.0, 1.0);
     float falloff = window * window / (distance * distance + LIGHT_FALLOFF_BIAS);
-    float reach = localReach(i, fragPosition, flatNormal);
-    color += lightSurface(n, v, toLight / distance, pointLightColors[i] * falloff * PI, albedo, f0, rough, metal) * throughShadow(reach);
+    vec3 l = toLight / distance;
+    float cone = localCone(i, fragPosition);
+    if (cone <= 0.0) continue;
+    float shadow = localShadow(i, fragPosition, shadowSide(flatNormal, l));
+    color += lightSurface(n, v, l, pointLightColors[i] * falloff * cone * PI, albedo, f0, rough, metal) * throughShadow(shadow);
   }
 
   float occlusion = mix(1.0, max(texture(occlusionMap, fragTexCoord).r, MIN_OCCLUSION), occlusionStrength);
@@ -83,7 +86,7 @@ void main() {
   occlusion *= groundOcclusion;
 #endif
   occlusion *= screen.x;
-  color += ambientSurface(n, v, albedo, f0, rough, metal) * ambientStrength * throughShadow(occlusion);
+  color += ambientOf(n, v, albedo, f0, rough, metal, occlusion) * ambientStrength;
 
   vec3 glow = emissive;
   if (hasEmissiveMap > SWITCH_ON) glow *= pow(texture(emissiveMap, fragTexCoord).rgb, vec3(GAMMA));

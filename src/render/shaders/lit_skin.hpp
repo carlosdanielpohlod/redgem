@@ -51,11 +51,29 @@ vec3 skinLight(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 albedo, float rough) 
 
 // What a surface gives back of a light: as skin, or as its material says.
 vec3 lightSurface(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 albedo, vec3 f0, float rough, float metal) {
-  return isSkin() ? skinLight(n, v, l, radiance, albedo, rough) : shadeSurface(n, v, l, radiance, albedo, f0, rough, metal);
+  if (isSkin()) return withCoat(skinLight(n, v, l, radiance, albedo, rough), v, l, radiance);
+  return shadeSurface(n, v, l, radiance, albedo, f0, rough, metal);
 }
 
 // The share of a light a shadow (or a crease) lets reach a surface, by channel: on skin, reddened.
 vec3 throughShadow(float lit) { return isSkin() ? pow(vec3(lit), SKIN_SHADOW_REDDEN) : vec3(lit); }
+
+// Whether a light reaches a point of skin facing `side` only by wrapping past its shadow edge.
+bool wrapsPastEdge(vec3 side, vec3 toLight) { return isSkin() && dot(side, toLight) < 0.0; }
+
+// The side a shadow toward a light is looked up from, for a surface whose own side is `side`: past
+// skin's shadow edge, the light's, so that the light wrapping there is not shadowed by the skin
+// itself (what stands between it and the light still is).
+vec3 shadowSide(vec3 side, vec3 toLight) { return wrapsPastEdge(side, toLight) ? toLight : side; }
+
+// The light from all around a surface, with a crease's `occlusion` on it: on skin, reddened on what
+// comes back out of the flesh, not on what its top reflects.
+vec3 ambientOf(vec3 n, vec3 v, vec3 albedo, vec3 f0, float rough, float metal, float occlusion) {
+  vec3 all = ambientSurface(n, v, albedo, f0, rough, metal);
+  if (!isSkin()) return all * occlusion;
+  vec3 reflected = ambientSurface(n, v, vec3(0.0), f0, rough, metal);
+  return reflected * occlusion + (all - reflected) * throughShadow(occlusion);
+}
 )GLSL";
 
 }  // namespace redgem::shaders

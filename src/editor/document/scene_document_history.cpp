@@ -33,7 +33,7 @@ bool same_pictures(const MaterialDesc& a, const MaterialDesc& b) {
 bool same_material(const MaterialDesc& x, const MaterialDesc& y) {
   return same_color(x.base_color, y.base_color) && x.metallic == y.metallic && x.roughness == y.roughness &&
          same_vec3(x.emissive, y.emissive) && x.name == y.name && same_coat(x.clearcoat, y.clearcoat) &&
-         same_water(x.water, y.water) && same_pictures(x, y);
+         same_water(x.water, y.water) && x.dithered == y.dithered && x.skin == y.skin && same_pictures(x, y);
 }
 
 bool same_materials(const std::vector<MaterialDesc>& a, const std::vector<MaterialDesc>& b) {

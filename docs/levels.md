@@ -126,7 +126,8 @@ at the price of a slight grain.
 little past its shadow edge, red the farthest, and the edge of a shadow on it turns red before
 it goes dark, as light that went into the flesh comes back out. It shines with two soft
 highlights of its own, weaker head-on than other surfaces (0.028 of the light, not 0.04), and its
-roughness is kept between 0.3 and 0.7 whatever the material says. Metalness is ignored. Give
+roughness is kept between 0.3 and 0.7 whatever the material says. Metalness is ignored; a
+clearcoat (oiled or sweaty skin) still lies over it. Give
 skin a material of its own: a model whose one material covers sleeves, gloves and hands lights
 them all as skin.
 

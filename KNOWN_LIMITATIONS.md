@@ -53,9 +53,6 @@ the same pull request.
   inside the flesh. Light does not come through thin parts (ears, fingers against the sun), and the
   normal map's fine detail is not softened as real skin softens it. A whole material is skin or
   not: there is no mask picture to make part of it skin.
-- Ambient occlusion darkens the whole picture where it falls, reflections and highlights included, not
-  only the light from the sky. See-through surfaces other than water (glass, leaves blended in)
-  keep no depth, so it shades them as it shades what is behind them.
 - Water hides what is drawn after it below its surface: see-through objects (blended glass, leaves)
   and particles under clear water are not seen through it, as the bottom is. Seen from under the
   water, they show.

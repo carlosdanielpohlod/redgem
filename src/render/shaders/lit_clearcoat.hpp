@@ -36,12 +36,16 @@ void prepareCoat(vec3 geometricNormal) {
 
 float coatBlend(vec3 v) { return coatWeight * fresnel(abs(dot(coatNormal, v)), vec3(DIELECTRIC_F0)).r; }
 
-vec3 shadeSurface(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 albedo, vec3 f0, float rough, float metal) {
-  vec3 base = shade(n, v, l, radiance, albedo, f0, rough, metal);
+// What a light gives back of a surface that gives back `base` of it, under its coating.
+vec3 withCoat(vec3 base, vec3 v, vec3 l, vec3 radiance) {
   if (coatWeight <= 0.0) return base;
   // Unit Fresnel and no diffuse give the coat's bare microfacet lobe; coatBlend weights it once.
   vec3 layer = shade(coatNormal, v, l, radiance, vec3(0.0), vec3(1.0), coatRough, 1.0);
   return mix(base, layer, coatBlend(v));
+}
+
+vec3 shadeSurface(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 albedo, vec3 f0, float rough, float metal) {
+  return withCoat(shade(n, v, l, radiance, albedo, f0, rough, metal), v, l, radiance);
 }
 
 vec3 ambientSurface(vec3 n, vec3 v, vec3 albedo, vec3 f0, float rough, float metal) {
@@ -51,6 +55,7 @@ vec3 ambientSurface(vec3 n, vec3 v, vec3 albedo, vec3 f0, float rough, float met
   return mix(base, layer, coatBlend(v));
 }
 #else
+vec3 withCoat(vec3 base, vec3 v, vec3 l, vec3 radiance) { return base; }
 #define shadeSurface shade
 #define ambientSurface ambientLight
 #endif

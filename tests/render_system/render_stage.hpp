@@ -14,6 +14,7 @@
 #include "render/window.hpp"
 #include "scene/scene.hpp"
 #include "scene/scene_desc.hpp"
+#include "scene/shapes/primitives.hpp"
 
 namespace redgem::test {
 
@@ -91,6 +92,8 @@ class RenderStage {
 NodeDesc camera_at(Vec3 position);
 // A cube a meter across, drawn with `material`.
 MeshDesc cube_mesh(int material);
+// A primitive shape a meter across (a cube, a ball...), drawn with `material`.
+MeshDesc shape_mesh(PrimitiveShape shape, int material);
 // A one-texel PNG picture of `color`, as a scene's image.
 ImageData solid_picture(::Color color);
 // A material that shines with its own color, `glow` times over: lit the same whatever the light.
