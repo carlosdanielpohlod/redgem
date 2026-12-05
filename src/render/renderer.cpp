@@ -74,6 +74,7 @@ void Renderer::upload(const SceneDesc& desc, int scene) {
   impl_->reset_water_ripples();
   impl_->faces_captured = 0;  // do not reflect the previous scene while the new one is captured
   ++impl_->scene_uploads;     // nor mix its frames into the new one's
+  impl_->kept_cascades = {};  // nor keep its far shadows
   impl_->adopt_staged(desc);
   sync(desc);
 }

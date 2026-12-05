@@ -215,6 +215,25 @@ TEST_CASE("a still view's far shadow cascades, drawn every other frame in turn, 
   }
 }
 
+TEST_CASE("a new scene draws every shadow cascade again: none of the last one's far shadows are kept") {
+  constexpr double kShortShadows = 30.0;
+  constexpr int kMostFramesBefore = 3;  // one of the far cascades waits its turn after an even count, one after odd
+  const PropertyMap environment{
+      {"shadow_cascades", kCascades}, {"shadow_distance", kShortShadows}, {"atmosphere", false}};
+  for (int before = 1; before <= kMostFramesBefore; ++before) {
+    RenderStage stage;
+    const SceneDesc with_pole = pole_in_the_sun(environment);
+    stage.upload(with_pole);
+    for (int frame = 0; frame < before; ++frame) stage.draw(Scene::from_desc(with_pole), "shadow_scene_before");
+    SceneDesc without_pole = with_pole;
+    without_pole.nodes.erase(std::remove_if(without_pole.nodes.begin(), without_pole.nodes.end(),
+                                            [](const NodeDesc& node) { return node.name == "Pole"; }),
+                             without_pole.nodes.end());
+    stage.upload(without_pole);
+    CHECK(stage.draw(Scene::from_desc(without_pole), "shadow_scene_after").find(in_shadow).count < kSomeShadow);
+  }
+}
+
 namespace {
 
 constexpr float kCoatRoughness = 0.12f;  // a polished coating over a rough red base

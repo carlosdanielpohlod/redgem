@@ -208,8 +208,9 @@ the same pull request.
   do not shine through, there is no per-material thickness or translucency map, and a fence
   drawn as a cut-out glows in the sun the same way. Far-away foliage is still each copy's own
   mesh: impostors and a separate far-grass layer are planned follow-ups.
-- With four shadow cascades, the two farthest are drawn every other frame. Far away, the shadow
-  of something that moves (a car, swaying trees) can be a frame late.
+- With three or four shadow cascades, the ones after the second are drawn every other frame. Far
+  away, the shadow of something that moves, appears or goes (a car, swaying trees, an object
+  removed in the editor) can be a frame late.
 - A sky picture, shadow cascades, `msaa` and temporal anti-aliasing have been seen on desktop
   OpenGL only, not on a phone.
   On OpenGL ES 3 they rely on what the engine already needs there (half-float textures that can

@@ -73,10 +73,16 @@ bool same_setting(const KeptCascade& kept, const Cascades& used, int index, Vec3
          same_length(kept.cascade.extent, fitted.extent) && dot(kept.to_sun, to_sun) >= kSameSunCosine;
 }
 
-bool nearer_drifted(const KeptCascade& kept, const Cascades& used, int index) {
+// Whether a cascade that was at `target`, `extent` across, has moved or been cut otherwise.
+bool moved_or_resized(Vector3 target, float extent, const Cascade& now) {
+  return drifted(target, now.view.target) || !same_length(extent, now.extent);
+}
+
+// Whether a nearer cascade has moved or been cut otherwise since `kept` left out its casters.
+bool nearer_changed(const KeptCascade& kept, const Cascades& used, int index) {
   for (int i = 0; i < index; ++i) {
     const auto at = static_cast<std::size_t>(i);
-    if (drifted(kept.nearer[at], used.cascades[at].view.target)) return true;
+    if (moved_or_resized(kept.nearer[at], kept.nearer_extents[at], used.cascades[at])) return true;
   }
   return false;
 }
@@ -88,9 +94,12 @@ bool may_wait(const KeptCascade& kept, int index, std::uint64_t frame) {
 }  // namespace
 
 KeptCascade kept_cascade(const Cascades& used, int index, Vec3 to_sun, std::uint64_t frame) {
-  KeptCascade kept{used.cascades[static_cast<std::size_t>(index)], {}, to_sun, used.sun_distance, used.count, frame};
+  KeptCascade kept{
+      used.cascades[static_cast<std::size_t>(index)], {}, {}, to_sun, used.sun_distance, used.count, frame};
   for (int i = 0; i < std::min(index, kMaxNearerCascades); ++i) {
-    kept.nearer[static_cast<std::size_t>(i)] = used.cascades[static_cast<std::size_t>(i)].view.target;
+    const Cascade& nearer = used.cascades[static_cast<std::size_t>(i)];
+    kept.nearer[static_cast<std::size_t>(i)] = nearer.view.target;
+    kept.nearer_extents[static_cast<std::size_t>(i)] = nearer.extent;
   }
   return kept;
 }
@@ -98,7 +107,7 @@ KeptCascade kept_cascade(const Cascades& used, int index, Vec3 to_sun, std::uint
 bool keeps_cascade(const KeptCascade& kept, const Cascades& used, int index, Vec3 to_sun, std::uint64_t frame) {
   if (!may_wait(kept, index, frame) || !same_setting(kept, used, index, to_sun)) return false;
   const Vector3 fitted = used.cascades[static_cast<std::size_t>(index)].view.target;
-  return !drifted(kept.cascade.view.target, fitted) && !nearer_drifted(kept, used, index);
+  return !drifted(kept.cascade.view.target, fitted) && !nearer_changed(kept, used, index);
 }
 
 CascadeEnds cascade_ends(int count, float near, float distance) {

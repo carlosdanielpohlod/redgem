@@ -110,6 +110,7 @@ inline constexpr float kSameSunCosine = 0.99999f;    // a sun turned farther dra
 struct KeptCascade {
   Cascade cascade;
   std::array<Vector3, kMaxNearerCascades> nearer{};  // their views' targets
+  std::array<float, kMaxNearerCascades> nearer_extents{};
   Vec3 to_sun{};
   float sun_distance = 0.0f;
   int count = 0;

@@ -240,6 +240,10 @@ TEST_CASE("a kept cascade is drawn again when the sun turns, the view moves away
   CHECK_FALSE(keeps_cascade(kept, cascades_from({0.0f, 2.0f, 0.0f}, turned_sun), far, turned_sun, kFirstFrame));
   const Cascades three = cascades_from({0.0f, 2.0f, 0.0f}, kSlantedSun, kFour - 1);
   CHECK_FALSE(keeps_cascade(kept, three, far, normalize(kSlantedSun), kFirstFrame));
+  // A nearer cascade cut otherwise (its casters were left out against its old size): drawn.
+  KeptCascade resized = kept;
+  resized.nearer_extents[0] *= kTwo;
+  CHECK_FALSE(keeps_cascade(resized, still, far, normalize(kSlantedSun), kFirstFrame));
   // Never drawn (or drawn longer ago than the frame before): drawn.
   CHECK_FALSE(keeps_cascade(KeptCascade{}, still, far, normalize(kSlantedSun), kFirstFrame));
   CHECK_FALSE(keeps_cascade(kept, still, far, normalize(kSlantedSun), kFirstFrame + kFarCascadeRate));
