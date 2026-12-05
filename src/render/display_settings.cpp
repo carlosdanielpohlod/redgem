@@ -136,6 +136,15 @@ void read_window(const nlohmann::json& json, DisplaySettings& display) {
   if (holds(json, kUiScaleKey, is_number)) display.ui_scale = held_ui_scale(held_share_of(json[kUiScaleKey]));
 }
 
+// A quality named is a quality chosen (a name that is no quality is no choice).
+void read_quality(const nlohmann::json& json, DisplaySettings& display) {
+  if (!holds(json, kQualityKey, is_text)) return;
+  const auto named = quality_from_name(json[kQualityKey].get<std::string>());
+  if (!named) return;
+  display.quality = *named;
+  display.quality_chosen = true;
+}
+
 // The master volume and each group's, all shares from 0 to 1.
 void read_volumes(const nlohmann::json& json, DisplaySettings& display) {
   using Volume = std::pair<const char*, float*>;
@@ -164,6 +173,11 @@ std::optional<WindowMode> window_mode_from_name(const std::string& name) {
 
 QualityCaps quality_caps(const DisplaySettings& display) {
   return display.quality == QualityPreset::Custom ? display.custom_quality : preset_caps(display.quality);
+}
+
+DisplaySettings with_device_quality(DisplaySettings display, std::optional<QualityPreset> device) {
+  if (!display.quality_chosen && device) display.quality = *device;
+  return display;
 }
 
 float held_render_scale(float scale) {
@@ -214,10 +228,16 @@ nlohmann::json display_json(const DisplaySettings& display) {
           {kUiScaleKey, display.ui_scale}};
 }
 
+nlohmann::json kept_display_json(const DisplaySettings& display) {
+  nlohmann::json json = display_json(display);
+  if (!display.quality_chosen) json.erase(kQualityKey);
+  return json;
+}
+
 DisplaySettings display_from_json(const nlohmann::json& json, DisplaySettings base) {
   if (!json.is_object()) return base;
   read_window(json, base);
-  read_name(json, kQualityKey, quality_from_name, base.quality);
+  read_quality(json, base);
   if (json.contains(kCustomQualityKey)) read_caps(json[kCustomQualityKey], base.custom_quality);
   read_volumes(json, base);
   return base;

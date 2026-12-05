@@ -18,6 +18,11 @@
 namespace redgem::render_detail {
 namespace {
 
+#if defined(GRAPHICS_API_OPENGL_ES3)
+constexpr bool kMobileContext = true;
+#else
+constexpr bool kMobileContext = false;
+#endif
 constexpr GLenum kDepthFormat = GL_DEPTH_COMPONENT24;  // of every depth the scene's pictures share
 // The longest a frame is waited for: past it the card is taken to be stuck, and drawing goes on.
 constexpr int kLongestFenceWaitSeconds = 10;
@@ -137,6 +142,37 @@ CardMemoryKilobytes card_memory_kilobytes() {
       break;
   }
   return first_memory_query();
+}
+
+namespace {
+
+std::vector<std::string> extension_names() {
+  GLint count = 0;
+  glGetIntegerv(GL_NUM_EXTENSIONS, &count);
+  std::vector<std::string> names;
+  for (GLint i = 0; i < count; ++i) {
+    const auto* name = reinterpret_cast<const char*>(glGetStringi(GL_EXTENSIONS, static_cast<GLuint>(i)));
+    if (name != nullptr) names.emplace_back(name);
+  }
+  return names;
+}
+
+}  // namespace
+
+DeviceDescription device_description() {
+  DeviceDescription device;
+  const auto* renderer = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
+  if (renderer != nullptr) device.renderer = renderer;
+  GLint major = 0;
+  GLint minor = 0;
+  glGetIntegerv(GL_MAJOR_VERSION, &major);
+  glGetIntegerv(GL_MINOR_VERSION, &minor);
+  forget_errors();  // (a driver that does not know the names leaves an error, and 0s)
+  device.major = major;
+  device.minor = minor;
+  device.mobile = kMobileContext;
+  device.extensions = extension_names();
+  return device;
 }
 
 int largest_target_side() {

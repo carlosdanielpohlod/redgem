@@ -85,6 +85,7 @@ class WindowPresenter final : public Presenter {
   bool draws_pictures() const override { return true; }
   void apply_display(const DisplaySettings& display) override;
   std::vector<SurfaceSize> display_modes() const override;
+  std::optional<QualityPreset> device_quality() const override { return device_quality_; }
 
   // How the game is shown now (the player's display settings it was given last).
   const DisplaySettings& shown() const { return shown_; }
@@ -108,6 +109,7 @@ class WindowPresenter final : public Presenter {
   Window window_;
   Renderer renderer_;  // (made after the window, released before it)
   FramePainter painter_;
+  QualityPreset device_quality_ = QualityPreset::High;  // (picked once the window is open)
   RaylibInputSource devices_;
   // While recording: what the game is drawn into, and where its frames go.
   RenderTexture2D recorded_{};
@@ -135,6 +137,7 @@ class WindowPresenter final : public Presenter {
   void present_recorded(const FrameView& view);
   void present_scaled(const FrameView& view);
   bool fit_scaled(SurfaceSize asked);
+  void pick_device_quality();
   void reshape(const DisplaySettings& display);
   void follow_render_scale(float scale);
   // What the window shows once the frame is drawn, then shown: the frame rate, whoever wants its picture.

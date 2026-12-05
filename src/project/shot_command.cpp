@@ -25,6 +25,7 @@
 #include "project/script_messages.hpp"
 #include "project/tool_play.hpp"
 #include "render/card_memory.hpp"
+#include "render/device_quality.hpp"
 #include "render/frame_costs.hpp"
 #include "render/frame_pacer.hpp"
 #include "render/texture_loading.hpp"
@@ -105,9 +106,10 @@ class ShotPresenter final : public Presenter {
         frame_(frame),
         file_(std::move(file)),
         step_seconds_(step_seconds),
-        quality_held_(held) {
+        quality_held_(held),
+        device_quality_(redgem::device_quality(query_device_traits())) {
     renderer_.set_gpu_timing(true);
-    draw_at(display);
+    draw_at(with_device_quality(display, device_quality_));
   }
   ~ShotPresenter() override { UnloadRenderTexture(picture_); }
   ShotPresenter(const ShotPresenter&) = delete;
@@ -122,6 +124,9 @@ class ShotPresenter final : public Presenter {
   void apply_display(const DisplaySettings& display) override {
     if (!quality_held_) draw_at(display);
   }
+  // A game that names no quality is drawn as it would be in a window on this card, or at the one
+  // --quality holds (so that its scripts see that one).
+  std::optional<QualityPreset> device_quality() const override { return quality_held_ ? quality_ : device_quality_; }
 
   // Every frame is drawn, so that what builds up over frames (smoothed edges, trails) is there.
   // No swap holds the frames back: the pacer keeps them from piling up ahead of the card.
@@ -174,7 +179,8 @@ class ShotPresenter final : public Presenter {
   std::filesystem::path file_;
   float step_seconds_;
   bool quality_held_;
-  QualityPreset quality_ = QualityPreset::Ultra;
+  QualityPreset device_quality_;
+  QualityPreset quality_ = QualityPreset::High;
   long long steps_ = 0;
   bool taken_ = false;
   bool saved_ = false;
@@ -240,7 +246,9 @@ std::string rate_said(const FrameCost& cost) {
 // The display the shot draws with: the game's, at the quality the line asks for.
 DisplaySettings shot_display(const ShotRequest& request) {
   DisplaySettings display = read_game_settings(request.play.game_dir).display;
-  if (request.quality) display.quality = *request.quality;
+  if (!request.quality) return display;
+  display.quality = *request.quality;
+  display.quality_chosen = true;
   return display;
 }
 

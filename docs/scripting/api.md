@@ -800,7 +800,7 @@ How the player chose the game to be shown and heard; a change takes effect at on
 - `Settings.vsync = bool on`: changes it
 - `Settings.fps_cap -> Integer | nil`: frames a second at most; nil for none
 - `Settings.fps_cap = Integer | nil cap`: changes it
-- `Settings.quality -> Symbol`: :low, :medium, :high, :ultra or :custom
+- `Settings.quality -> Symbol`: :low, :medium, :high, :ultra or :custom; until one is chosen, the one picked for the graphics card
 - `Settings.quality = Symbol quality`: the most a level's environment gets of what it asks for
 - `Settings.quality_details -> Hash[Symbol, untyped]`: what the custom quality allows: {msaa:, antialias:, shadow_cascades:, ...}
 - `Settings.quality_details = Hash[Symbol, untyped] details`: changes some of them, and makes the quality :custom

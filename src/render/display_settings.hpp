@@ -52,7 +52,10 @@ struct DisplaySettings {
   float render_scale = kFullRenderScale;
   bool vsync = true;                 // frames wait for the monitor's refresh
   int fps_cap = config::kTargetFps;  // frames a second at most; kNoFrameCap for no limit
-  QualityPreset quality = QualityPreset::Ultra;
+  // Until game.json or the player names one, the quality is the device's (see device_quality.hpp):
+  // high until the window is open and the card is known.
+  QualityPreset quality = QualityPreset::High;
+  bool quality_chosen = false;        // game.json or the player named the quality
   QualityCaps custom_quality;         // what QualityPreset::Custom allows
   float volume = kPlayersFullVolume;  // the game's master volume, 0 (silent) to 1
   // The volume of each group of sounds, 0 to 1: the music, the effects, the voices. Each is heard
@@ -67,6 +70,10 @@ const char* window_mode_name(WindowMode mode);  // "windowed", "fullscreen", "bo
 std::optional<WindowMode> window_mode_from_name(const std::string& name);
 // What the player's quality allows: its preset's caps, or custom_quality for QualityPreset::Custom.
 QualityCaps quality_caps(const DisplaySettings& display);
+
+// The settings with the quality the device draws at, unless the quality was chosen (or the device
+// is not known: nothing drawn, nothing asked).
+DisplaySettings with_device_quality(DisplaySettings display, std::optional<QualityPreset> device);
 
 // A render scale held within kSmallestRenderScale..kLargestRenderScale (kFullRenderScale when it
 // is not a number).
@@ -94,8 +101,12 @@ int held_fps_cap(int cap);
 //                       "local_shadows": 4, "scatter_density": 1.0, "scatter_distance": 1.0, "sky_detail": 1.0,
 //                       "ambient_occlusion": 1.0, "bloom": 1.0}}
 nlohmann::json display_json(const DisplaySettings& display);
+// The same as kept in the user's settings file: without the quality, unless it was chosen (the
+// device's own is picked again on the next run, maybe on a better card).
+nlohmann::json kept_display_json(const DisplaySettings& display);
 // `base` with what `json` says in place of its own: whatever is missing, or is not what it should
-// be, stays as `base` has it; what is out of range is held to the range.
+// be, stays as `base` has it; what is out of range is held to the range. A quality named is a
+// quality chosen.
 DisplaySettings display_from_json(const nlohmann::json& json, DisplaySettings base);
 
 // Sizes a window can take on a monitor of `monitor`'s size: the usual ones that fit, smallest

@@ -154,6 +154,7 @@ unit/temp_dirs_test.cpp
   unit/display_settings_test.cpp
   unit/ui_scale_test.cpp
   unit/quality_test.cpp
+  unit/device_quality_test.cpp
   unit/culling_test.cpp
   unit/render_math_test.cpp
   unit/atmosphere_test.cpp
@@ -515,20 +516,20 @@ set_tests_properties(app.check_catches_a_game_in_the_relay PROPERTIES
 add_test(NAME system.tools.shot
          COMMAND redgem shot ${CMAKE_SOURCE_DIR}/games/platformer ${CMAKE_CURRENT_BINARY_DIR}/tools_shot.png --at 0.5)
 set_tests_properties(system.tools.shot PROPERTIES LABELS system RUN_SERIAL TRUE
-  PASS_REGULAR_EXPRESSION "saved [^\n]*tools_shot.png \\(512x288, scene main at 0.5 s, quality ultra\\)")
+  PASS_REGULAR_EXPRESSION "saved [^\n]*tools_shot.png \\(512x288, scene main at 0.5 s, quality (low|medium|high)\\)")
 # (Full HD, a few seconds in: a picture the card does not draw whole warns, see picture_check.hpp.)
 add_test(NAME system.tools.shot_full_hd_drawn_whole
          COMMAND redgem shot ${CMAKE_SOURCE_DIR}/games/platformer ${CMAKE_CURRENT_BINARY_DIR}/tools_shot_full_hd.png
                  --at 4 --size 1920x1080)
 set_tests_properties(system.tools.shot_full_hd_drawn_whole PROPERTIES LABELS system RUN_SERIAL TRUE
-  PASS_REGULAR_EXPRESSION "saved [^\n]*tools_shot_full_hd.png \\(1920x1080, scene main at 4 s, quality ultra\\)"
+  PASS_REGULAR_EXPRESSION "saved [^\n]*tools_shot_full_hd.png \\(1920x1080, scene main at 4 s, quality (low|medium|high)\\)"
   FAIL_REGULAR_EXPRESSION "came back see-through;ran out of memory")
 # (--at 0: the game as it starts, before its first step.)
 add_test(NAME system.tools.shot_at_the_start
          COMMAND redgem shot ${CMAKE_SOURCE_DIR}/games/platformer ${CMAKE_CURRENT_BINARY_DIR}/tools_shot_start.png
                  --at 0 --size 64x36)
 set_tests_properties(system.tools.shot_at_the_start PROPERTIES LABELS system RUN_SERIAL TRUE
-  PASS_REGULAR_EXPRESSION "saved [^\n]*tools_shot_start.png \\(64x36, scene main at 0 s, quality ultra\\)")
+  PASS_REGULAR_EXPRESSION "saved [^\n]*tools_shot_start.png \\(64x36, scene main at 0 s, quality (low|medium|high)\\)")
 add_test(NAME system.tools.shot_through_a_camera
          COMMAND redgem shot ${CMAKE_SOURCE_DIR}/games/platformer ${CMAKE_CURRENT_BINARY_DIR}/tools_shot_camera.png
                  --at 0 --size 64x36 --camera Nowhere)

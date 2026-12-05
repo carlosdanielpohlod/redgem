@@ -16,6 +16,7 @@
 #include "core/exit_codes.hpp"
 #include "core/log.hpp"
 #include "render/card_memory.hpp"
+#include "render/device_quality.hpp"
 #include "render/texture_loading.hpp"
 
 namespace redgem {
@@ -68,6 +69,7 @@ WindowPresenter::WindowPresenter(GameWindowOptions options)
       window_(game_window_settings(game_, shown_, options_)),
       renderer_(window_),
       painter_(renderer_) {
+  pick_device_quality();
   renderer_.set_quality(quality_caps(shown_));
   render_detail::set_scene_texture_limits(game_.textures);
   render_scale_ = held_render_scale(shown_.render_scale);
@@ -79,6 +81,15 @@ WindowPresenter::~WindowPresenter() {
   recorder_.reset();  // (its last frames are read back before the picture they come from goes)
   release(recorded_);
   release(scaled_);
+}
+
+// The card's own quality, unless the game or its player named one (then it is not said either).
+void WindowPresenter::pick_device_quality() {
+  const DeviceTraits device = query_device_traits();
+  device_quality_ = redgem::device_quality(device);
+  if (shown_.quality_chosen) return;
+  shown_ = with_device_quality(shown_, device_quality_);
+  log::info(device_quality_said(device));
 }
 
 // Only what changed is done again: a script may write the settings every frame (a slider dragged).

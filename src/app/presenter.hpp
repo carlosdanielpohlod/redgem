@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -11,6 +12,7 @@
 #include "render/material_emission.hpp"
 #include "render/gpu_timers.hpp"
 #include "render/hud.hpp"
+#include "render/quality.hpp"
 #include "render/window.hpp"
 #include "scene/decals.hpp"
 #include "scene/particles.hpp"
@@ -109,6 +111,9 @@ class Presenter {
   virtual void apply_display(const DisplaySettings& /*display*/) {}
   // The sizes the player may choose for the window, smallest first; none without a window.
   virtual std::vector<SurfaceSize> display_modes() const { return {}; }
+  // The quality its graphics card draws at until the player chooses one (see device_quality.hpp);
+  // none from a presenter that does not draw in a window of its own.
+  virtual std::optional<QualityPreset> device_quality() const { return std::nullopt; }
 };
 
 // Nobody watches: a game played by a test or on a server. It has the size it was given, texts

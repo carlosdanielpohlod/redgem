@@ -82,6 +82,7 @@ TEST_CASE("a game's display settings are kept in its own settings file, beside i
   DisplaySettings chosen = defaults;
   chosen.mode = WindowMode::Borderless;
   chosen.quality = QualityPreset::Low;
+  chosen.quality_chosen = true;
   chosen.ui_scale = kLargerInterface;
   std::string error;
   REQUIRE_MESSAGE(write_game_display(file, chosen, error), error);
@@ -91,6 +92,7 @@ TEST_CASE("a game's display settings are kept in its own settings file, beside i
   const DisplaySettings kept = read_game_display(file, defaults);
   CHECK(kept.mode == WindowMode::Borderless);
   CHECK(kept.quality == QualityPreset::Low);
+  CHECK(kept.quality_chosen);
   CHECK(kept.ui_scale == doctest::Approx(kLargerInterface));  // the player's interface size is kept too
   CHECK(read_user_settings(file).gpu == GpuChoice::Integrated);
   std::ofstream(file) << R"({"display": "broken"})";
