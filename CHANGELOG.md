@@ -22,10 +22,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
-- The camera's view draws the depth of cut-out surfaces (grass, leaves, a blended material's core)
-  first, then lights each pixel once, for the surface in front. Before, every layer of grass and
-  leaves behind it was lit too. A dense forest scene draws a frame 8 to 27% faster, with the same
-  picture. Cut-out triangles are drawn twice.
+- With `msaa`, the camera's view draws the depth of cut-out surfaces (grass, leaves, a blended
+  material's core) first, then lights each pixel once, for the surface in front. Before, every
+  layer of grass and leaves behind it was lit too. A dense forest scene draws a frame 7 to 27%
+  faster, with the same picture. Cut-out triangles are drawn twice.
 - With temporal anti-aliasing, a scattered copy's place the frame before is read from this frame's
   own record (scattered copies stay put), not worked out again from the last frame's. A dense
   forest scene draws a frame 1 to 2% faster, with the same picture.

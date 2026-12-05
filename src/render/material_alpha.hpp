@@ -44,16 +44,17 @@ struct AlphaTest {
   bool mixed = false;          // mixed with what is behind it by its alpha
 };
 AlphaTest alpha_test(const MaterialDesc& material, float wind, AlphaPass pass);
-// Whether the camera's opaque pass draws a material's depth first, before shading anything, then
-// shades only where that depth was drawn: one with an alpha test (cut-out, a blended one's core,
-// dithered), not mixed with what is behind it. A fragment that may be thrown away keeps the card
-// from skipping the hidden ones early, so leaves and grass would be shaded layer under layer.
+// Whether the camera's opaque pass (with several samples a pixel) draws a material's depth first,
+// before shading anything, then shades only where that depth was drawn: one with an alpha test
+// (cut-out, a blended one's core, dithered), not mixed with what is behind it. Alpha to coverage
+// keeps the card from skipping hidden fragments early, so leaves and grass would be shaded layer
+// under layer.
 bool depth_drawn_first(const AlphaTest& test);
-// The stages of the camera's opaque pass (see depth_drawn_first), as the lit shader takes them:
-// a material drawn whole (its depth and colors at once), only the depth of the ones drawn first,
-// then their colors where their own depth is the one kept.
+// The stages of the camera's opaque pass (see depth_drawn_first): a material drawn whole (its
+// depth and colors at once), only the depth of the ones drawn first, then their colors where their
+// own depth is the one drawn. (Their alpha test runs again then: a surface in the same plane may
+// have drawn that depth where they were cut away.)
 enum class DepthStage { Whole, DepthOnly, OnDrawnDepth };
-float stage_switch(DepthStage stage);
 // How much sunlight comes through a material lit from behind: the environment's
 // `foliage_translucency` (0 to 1) for foliage, none for everything else.
 float translucency_of(const MaterialDesc& material, float foliage_translucency);

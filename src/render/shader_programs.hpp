@@ -67,7 +67,7 @@ struct LitUniforms {
   int alpha_ceiling = kNoLocation;
   int alpha_dithered = kNoLocation;
   int alpha_mixed = kNoLocation;
-  int depth_stage = kNoLocation;
+  int depth_only = kNoLocation;
   int noise_shift = kNoLocation;
   int skinned = kNoLocation;
   int morph_first = kNoLocation;

@@ -1,9 +1,11 @@
-// System test: cut-out surfaces as the camera's opaque pass draws them (their depth first, then
-// their colors where that depth was drawn), read back as pixels, with one sample a pixel and with
-// several: a kept cut-out hides what is behind it, one cut away shows it, whichever the scene lists
-// first, and an opaque surface in front of a cut-out still hides it.
+// System test: cut-out surfaces as the camera's opaque pass draws them, read back as pixels, with
+// one sample a pixel and with several (their depth first, then their colors where that depth was
+// drawn): a kept cut-out hides what is behind it, one cut away shows it, whichever the scene lists
+// first, an opaque surface in front of a cut-out still hides it, and a cut-out lying on a wall
+// shows the wall where it is cut away.
 #include <doctest/doctest.h>
 
+#include <cstddef>
 #include <string>
 
 #include "render_system/render_stage.hpp"
@@ -26,6 +28,7 @@ constexpr double kOneSample = 0.0;  // msaa off
 constexpr double kSamples = 4.0;
 constexpr redgem::Color kGreen{0.0f, 1.0f, 0.0f, 1.0f};
 constexpr redgem::Color kRed{1.0f, 0.0f, 0.0f, 1.0f};
+constexpr std::size_t kLastCard = 2;  // of two_cards' nodes: after the camera and the first card
 
 bool greener_than_red(::Color c) { return c.g > c.r; }
 bool redder_than_green(::Color c) { return c.r > c.g; }
@@ -106,5 +109,14 @@ TEST_CASE("an opaque surface in front of a cut-out hides it, whichever is listed
                                      named("behind_opaque", near_first, samples));
       CHECK(redder_than_green(seen));
     }
+  }
+}
+
+TEST_CASE("a cut-out lying on a wall, in the same plane, shows the wall where it is cut away") {
+  for (const double samples : {kOneSample, kSamples}) {
+    CAPTURE(samples);
+    SceneDesc desc = two_cards(cut_out(kCutAway), opaque(kRed), false, samples);  // the wall drawn first
+    desc.nodes[kLastCard].local.position.z = kFar;
+    CHECK(redder_than_green(middle_of(desc, named("on_a_wall", false, samples))));
   }
 }

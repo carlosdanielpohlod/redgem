@@ -125,11 +125,11 @@ void Renderer::Impl::send_clearcoat(const ClearcoatDesc& coat) {
 // With several samples a pixel, a cut-out material's edges are smoothed by them (alpha to
 // coverage): its alpha then says how much of a pixel it covers, and does not blend.
 void Renderer::Impl::cover_edges(bool cut_out) {
-  // (On its drawn depth, a cut-out's depth already covers what its alpha did.)
-  const bool on = covering && cut_out && depth_stage != render_math::DepthStage::OnDrawnDepth;
+  const bool on = covering && cut_out;
   send(shader, lit_uniforms.alpha_to_coverage, on ? kOn : kOff);
   if (!covering) return;
-  set_alpha_to_coverage(on);
+  // (On their drawn depth, its samples are the ones its alpha covered.)
+  set_alpha_to_coverage(on && depth_stage != render_math::DepthStage::OnDrawnDepth);
   if (on || writing_motion) {
     rlDisableColorBlend();
   } else {
@@ -186,16 +186,13 @@ void Renderer::Impl::enter_depth_stage(render_math::DepthStage stage) {
   set_color_writes(!depth_only);
   // Where things moved from is written with their colors, not before.
   if (writing_motion) send(shader, lit_writes_motion, depth_only ? kOff : kOn);
-  send(shader, lit_uniforms.depth_stage, render_math::stage_switch(stage));
+  send(shader, lit_uniforms.depth_only, depth_only ? kOn : kOff);
   if (stage == render_math::DepthStage::Whole) set_on_drawn_depth(false);
 }
 
 void Renderer::Impl::follow_drawn_depth(const render_math::AlphaTest& test) {
   if (depth_stage != render_math::DepthStage::OnDrawnDepth) return;
-  const bool drawn = render_math::depth_drawn_first(test);
-  const auto stage = drawn ? render_math::DepthStage::OnDrawnDepth : render_math::DepthStage::Whole;
-  send(shader, lit_uniforms.depth_stage, render_math::stage_switch(stage));
-  set_on_drawn_depth(drawn);
+  set_on_drawn_depth(render_math::depth_drawn_first(test));
 }
 
 bool Renderer::Impl::waits_for_shading(int material, const ObjectPass& pass) const {

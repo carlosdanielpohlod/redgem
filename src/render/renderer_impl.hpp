@@ -370,8 +370,8 @@ struct Renderer::Impl {
   RenderTexture2D occlusion_b{};
   render_detail::Multisampled scene_samples;  // the lit scene of several samples a pixel (msaa), resolved into hdr
   bool covering = false;                      // the pass being drawn smooths cut-out edges with those samples
-  // The camera's opaque pass draws the depth of what an alpha test cuts first (see
-  // render_math::depth_drawn_first), and the stage it is at.
+  // The camera's opaque pass, with several samples a pixel, draws the depth of what an alpha test
+  // cuts first (see render_math::depth_drawn_first), and the stage it is at.
   bool depth_first = false;
   render_math::DepthStage depth_stage = render_math::DepthStage::Whole;
   // The depth of the scene's surfaces, copied for soft particles (no color): made when first needed.

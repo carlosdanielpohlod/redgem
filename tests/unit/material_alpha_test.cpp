@@ -155,10 +155,3 @@ TEST_CASE("the camera's opaque pass draws the depth of what an alpha test cuts f
   // What is mixed with what is behind it needs that drawn first: its depth is not.
   CHECK_FALSE(depth_drawn_first(alpha_test(material(AlphaMode::Blend, true), kWind, AlphaPass::SeeThrough)));
 }
-
-TEST_CASE("the opaque pass's stages reach the lit shader as the numbers it compares them with") {
-  // (lit_fragment.hpp: DEPTH_ONLY and ON_DRAWN_DEPTH)
-  CHECK(stage_switch(DepthStage::Whole) == 0.0f);
-  CHECK(stage_switch(DepthStage::DepthOnly) == 1.0f);
-  CHECK(stage_switch(DepthStage::OnDrawnDepth) == 2.0f);
-}
