@@ -130,7 +130,9 @@ the same pull request.
   held back only by color clipping. Thin cut-outs and fast details can trade smear for shimmer
   when too few valid temporal samples remain.
   It is off in the editor's scene view, and turns itself
-  off, with a warning, on graphics cards that cannot draw into float textures.
+  off, with a warning, on graphics cards that cannot draw into float textures. On OpenGL ES with
+  `msaa`, the lit pass cannot keep motion per sample, so the scene's opaque objects are drawn a
+  second time for their motion, as before.
 - Water supports animated horizontal surfaces, depth absorption, screen-space refraction,
   screen-space reflections with an environment fallback, shore foam and local impact/wake ripples
   from physical bodies, buoyancy and an underwater camera look. It has no fluid simulation,

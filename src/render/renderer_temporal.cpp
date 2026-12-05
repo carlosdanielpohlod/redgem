@@ -6,8 +6,11 @@
 
 #include <raymath.h>
 
+#include <array>
+
 #include "core/log.hpp"
 #include "render/instance_records.hpp"
+#include "render/shaders/motion.hpp"
 #include "render/shaders/uniforms.hpp"
 
 namespace redgem {
@@ -38,10 +41,6 @@ bool moved_in_texels(const RecordSource& last, const render_math::InstanceLook& 
 
 bool shows_morphs(const render_math::InstanceLook& look) { return look.first_morph >= 0.0f; }
 
-bool temporal_wanted(const Environment& env, bool allowed, bool supported) {
-  return env.temporal_antialias && allowed && supported;
-}
-
 }  // namespace
 
 void render_detail::blend_cover() {
@@ -51,7 +50,7 @@ void render_detail::blend_cover() {
 }
 
 void Renderer::Impl::begin_temporal(const Environment& env, const Camera3D& camera) {
-  temporal.on = temporal_wanted(env, temporal_allowed, gpu.temporal);
+  temporal.on = temporal_wanted(env);
   send(shader, lit_uniforms.noise_shift, temporal.on ? render_math::noise_shift(temporal.frame) : 0.0f);
   if (!temporal.on) {
     temporal.seen_before = false;  // turned on again, it starts over
@@ -107,12 +106,73 @@ void Renderer::Impl::draw_motion(std::size_t first, Vec3 viewer) {
 void Renderer::Impl::send_motion_frame(Vec3 viewer) {
   send(motion_shader, motion_uniforms.view_position, render_math::to_raylib(viewer));
   send(motion_shader, motion_uniforms.time, temporal.time);
-  send(motion_shader, motion_uniforms.previous_time, temporal.previous_time);
   send(motion_shader, motion_uniforms.noise_shift, render_math::noise_shift(temporal.frame));
-  send_matrix(motion_shader, motion_uniforms.view_projection, temporal.view_projection);
-  send_matrix(motion_shader, motion_uniforms.previous_view_projection, temporal.previous_view_projection);
   bind_for_the_frame(motion_shader, motion_uniforms.frame_texels, kFrameTexelSlot, texel_texture);
-  bind_for_the_frame(motion_shader, motion_uniforms.previous_texels, kPreviousTexelSlot, previous_texels.texture);
+  send_motion_view(motion_shader, motion_uniforms);
+}
+
+void Renderer::Impl::send_motion_view(const Shader& program, const MotionUniforms& at) {
+  send(program, at.previous_time, temporal.previous_time);
+  send_matrix(program, at.view_projection, temporal.view_projection);
+  send_matrix(program, at.previous_view_projection, temporal.previous_view_projection);
+  bind_for_the_frame(program, at.previous_texels, kPreviousTexelSlot, previous_texels.texture);
+}
+
+bool Renderer::Impl::temporal_wanted(const Environment& env) const {
+  return env.temporal_antialias && temporal_allowed && gpu.temporal;
+}
+
+// --- The lit pass's own motion --------------------------------------------------------------------
+
+bool Renderer::Impl::motion_in_lit() const {
+  if (!temporal.on) return false;
+  return scene_samples.framebuffer == 0 || scene_samples.motion != 0;
+}
+
+// (Blending stays off: an opaque surface's alpha is 1, or says how many samples it covers with
+// blending off; blended, the motion's alpha would not be written as it is.)
+void Renderer::Impl::begin_lit_motion() {
+  rlDrawRenderBatchActive();  // (what was batched before is drawn with one color)
+  draw_colors(kWithMotion);
+  const std::array<float, render_math::kFloatsPerTexel> nothing{};
+  clear_second_color(nothing.data());
+  send(shader, lit_writes_motion, render_math::kOn);
+  send_motion_view(shader, lit_motion);
+  rlDisableColorBlend();
+  writing_motion = true;
+}
+
+void Renderer::Impl::end_lit_motion() {
+  rlDrawRenderBatchActive();
+  writing_motion = false;
+  rlEnableColorBlend();
+  send(shader, lit_writes_motion, render_math::kOff);
+  draw_colors(kOneColor);
+}
+
+void Renderer::Impl::resolve_lit_motion() {
+  rlDrawRenderBatchActive();
+  if (scene_samples.framebuffer == 0) {
+    copy_buffer(hdr.id, motion.id, hdr.texture.width, hdr.texture.height, Buffer::Depth);
+  } else {
+    resolve_motion_samples();
+  }
+  rlEnableFramebuffer(drawing_framebuffer());
+}
+
+// Each pixel takes the motion and the depth of its nearest sample (kMotionResolveFragment).
+void Renderer::Impl::resolve_motion_samples() {
+  rlEnableFramebuffer(motion.id);
+  send(motion_resolve_shader, motion_resolve_samples, scene_samples.samples);
+  rlEnableShader(motion_resolve_shader.id);
+  bind_samples(kMotionSamplesSlot, scene_samples.motion);
+  bind_samples(kDepthSamplesSlot, scene_samples.depth);
+  rlDisableColorBlend();  // the motion replaces what the target held (its alpha is no transparency)
+  draw_over_whole_target();
+  rlEnableColorBlend();
+  bind_samples(kMotionSamplesSlot, 0);
+  bind_samples(kDepthSamplesSlot, 0);
+  rlDisableShader();
 }
 
 // Particles write no motion: where they cover the picture the frames before count for less.

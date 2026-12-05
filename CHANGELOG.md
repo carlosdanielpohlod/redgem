@@ -25,6 +25,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - The sun's farther shadow cascades leave out the casters whose shadows fall only where a nearer
   cascade is looked up: the shadow pass draws about a quarter fewer triangles on a dense forest
   scene, with the same picture.
+- With temporal anti-aliasing, the lit pass writes where each pixel moved from as it draws, into a
+  second color: the opaque objects are no longer drawn a second time for their motion. A dense
+  forest scene draws about a quarter fewer triangles a frame. With `msaa`, each pixel takes the
+  motion of its nearest sample. OpenGL ES with `msaa` keeps the second draw.
 
 ## [0.8.0] - 2026-12-03
 
