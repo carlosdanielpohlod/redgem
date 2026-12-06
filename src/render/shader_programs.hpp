@@ -41,8 +41,10 @@ ShadowUniforms find_shadow_uniforms(const Shader& program);
 // Where a shader that draws objects takes a blade mesh's look (shaders/grass_blades.hpp).
 struct BladeUniforms {
   int count = kNoLocation;
+  int segments = kNoLocation;
   int shape = kNoLocation;
   int bend = kNoLocation;
+  int levels = kNoLocation;
   int columns = kNoLocation;
   int column_count = kNoLocation;
 };

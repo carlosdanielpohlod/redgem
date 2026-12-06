@@ -227,8 +227,9 @@ WaterUniforms find_water_uniforms(const Shader& program) {
 }
 
 BladeUniforms find_blade_uniforms(const Shader& program) {
-  return {GetShaderLocation(program, shaders::kBladeCount), GetShaderLocation(program, shaders::kBladeShape),
-          GetShaderLocation(program, shaders::kBladeBend), GetShaderLocation(program, shaders::kBladeColumns),
+  return {GetShaderLocation(program, shaders::kBladeCount),      GetShaderLocation(program, shaders::kBladeSegments),
+          GetShaderLocation(program, shaders::kBladeShape),      GetShaderLocation(program, shaders::kBladeBend),
+          GetShaderLocation(program, shaders::kBladeLevels),     GetShaderLocation(program, shaders::kBladeColumns),
           GetShaderLocation(program, shaders::kBladeColumnCount)};
 }
 

@@ -30,6 +30,8 @@ inline constexpr const char* kViewPosition = "viewPos";
 inline constexpr const char* kLevelScale = "levelScale";
 // A blade mesh's look (see grass_blades.hpp).
 inline constexpr const char* kBladeCount = "bladeCount";
+inline constexpr const char* kBladeSegments = "bladeSegments";
+inline constexpr const char* kBladeLevels = "bladeLevels";
 inline constexpr const char* kBladeShape = "bladeShape";
 inline constexpr const char* kBladeBend = "bladeBend";
 inline constexpr const char* kBladeColumns = "bladeColumns";

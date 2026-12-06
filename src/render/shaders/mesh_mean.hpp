@@ -16,6 +16,8 @@ in vec2 vertexTexCoord;
 in vec3 vertexNormal;
 in vec4 vertexColor;
 uniform mat4 mvp;
+uniform vec3 viewPos;     // (never sent: blades are measured as near as they are drawn)
+uniform float levelScale;
 out vec2 fragTexCoord;
 out vec4 fragColor;
 )GLSL";
@@ -24,7 +26,7 @@ out vec4 fragColor;
 inline constexpr const char* kMeshMeanVertexMain = R"GLSL(
 void main() {
   Blade blade = Blade(vertexPosition, vertexNormal, vertexTexCoord, 1.0);
-  if (drawsBlades()) blade = bladeAt(vertexPosition, vec2(0.0));
+  if (drawsBlades()) blade = bladeAt(vertexPosition, vec3(0.0));
   fragTexCoord = blade.uv;
   fragColor = drawsBlades() ? vec4(vec3(blade.shade), BLADE_SOLID) : vertexColor;
   gl_Position = mvp * vec4(blade.position, 1.0);

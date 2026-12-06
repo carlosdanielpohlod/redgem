@@ -373,6 +373,7 @@ redgem_add_library(redgem_runtime
   scene/scene_from_desc.cpp
   scene/scene_copies.cpp
   scene/scatter.cpp
+  scene/blade_levels.cpp
   scene/blade_mesh.cpp
   scene/scatter_looks.cpp
   scene/animation/animation.cpp

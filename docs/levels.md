@@ -466,9 +466,13 @@ work with ambient occlusion and temporal anti-aliasing as other objects do.
 `scale`, `tints`, `tint_variation`, `fade`, `normals_up` and `cover_from` are as `Scatter.place`'s.
 
 `lods` are up to three lighter levels: `[share, segments, meters]` draws that share of the blades,
-in that many segments, from that distance on, cross-faded over `fade` meters. Their blades are
-wider by the square root of how many fewer there are, so the field thins little as it recedes. The
-same seed grows the same blades on every machine. `field.count` is how many patches found ground,
+in that many segments, from that distance on. Their blades are wider by the square root of how
+many fewer there are, so the field thins little as it recedes. Nothing pops where a level takes
+over: over the second half of the way to it, the blades the next level leaves out shrink away one
+by one, the others widen, and their bends straighten onto the next level's fewer segments, so at
+its distance a level is drawn as the next one is. Over the last `fade` meters before the field
+ends (`cover_from`, or the template's `visible_to`) the blades shrink away the same way, as the
+ground layer takes their color. The same seed grows the same blades on every machine. `field.count` is how many patches found ground,
 and `field.remove` takes the field away. The look's numbers may still change.
 
 ## Terrain

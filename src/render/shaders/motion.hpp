@@ -35,8 +35,9 @@ void main() {
   int record = int(instanceSlot) * TEXELS_PER_INSTANCE;
   mat4 toWorld = matrixOf(frameTexels, record);
   fragCopy = vec4(keptOf(copyOf(record), length(toWorld[3].xyz - viewPos)), 0.0, 0.0);
+  fragCopy.x = bladesKept(fragCopy.x);
   Blade blade = Blade(vertexPosition, vertexNormal, vertexTexCoord, 1.0);
-  if (drawsBlades()) blade = bladeAt(vertexPosition, toWorld[3].xz);
+  if (drawsBlades()) blade = bladeAt(vertexPosition, toWorld[3].xyz);
   fragTexCoord = blade.uv;
   fragColor = drawsBlades() ? vec4(vec3(blade.shade), BLADE_SOLID) : vertexColor;
   vec4 look = texelOf(frameTexels, record + LOOK_TEXEL);

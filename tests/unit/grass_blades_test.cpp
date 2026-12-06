@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "render/blade_columns.hpp"
+#include "scene/blade_levels.hpp"
 #include "scene/blade_mesh.hpp"
 #include "scene/scatter.hpp"
 
@@ -175,4 +176,64 @@ TEST_CASE("a grid far too fine for any budget is counted without overflowing") {
   request.low = {-1.0e9f, 0.0f, -1.0e9f};
   request.high = {1.0e9f, 0.0f, 1.0e9f};
   CHECK(grid_cells(request, 1.0e-3f) > kMaxScatteredCopies);
+}
+
+namespace {
+
+constexpr float kFade = 6.0f;
+constexpr float kEnd = 55.0f;
+constexpr float kMid = 18.0f;
+constexpr float kFar = 40.0f;
+constexpr int kNearBlades = 60;
+
+std::vector<BladeLevel> three_levels() {
+  BladeLook near = look_of(kNearBlades, 5);
+  BladeLook mid = look_of(kNearBlades / 2, 2);
+  BladeLook far = look_of(kNearBlades / 4, 1);
+  return {{near, 0.0f}, {mid, kMid}, {far, kFar}};
+}
+
+}  // namespace
+
+TEST_CASE(
+    "each level thins over the second half of its own distances toward the next, and is drawn as it at the switch") {
+  std::vector<BladeLevel> levels = three_levels();
+  thin_levels(levels, kEnd, kFade);
+  const BladeLook& near = levels[0].look;
+  CHECK(near.thin_from == doctest::Approx(kMid * kThinStart));
+  CHECK(near.thin_to == doctest::Approx(kMid));
+  CHECK(near.thins_to_switch);
+  CHECK(near.kept == doctest::Approx(0.5f));
+  CHECK(near.next_segments == 2);
+  const BladeLook& mid = levels[1].look;
+  CHECK(mid.thin_from == doctest::Approx(kMid + kFade + (kFar - kMid - kFade) * kThinStart));
+  CHECK(mid.thin_to == doctest::Approx(kFar));
+  CHECK(mid.widen == doctest::Approx(std::sqrt(2.0f)));
+  CHECK(levels[2].look.widen == doctest::Approx(2.0f));
+}
+
+TEST_CASE("the last level thins out to none over the field's last fade, and not without one") {
+  std::vector<BladeLevel> levels = three_levels();
+  thin_levels(levels, kEnd, kFade);
+  const BladeLook& far = levels.back().look;
+  CHECK(far.thin_from == doctest::Approx(kEnd - kFade));
+  CHECK(far.thin_to == doctest::Approx(kEnd));
+  CHECK_FALSE(far.thins_to_switch);
+  CHECK(far.kept == doctest::Approx(0.0f));
+  CHECK(far.next_segments == 0);
+  std::vector<BladeLevel> unfaded = three_levels();
+  thin_levels(unfaded, kEnd, 0.0f);
+  CHECK(unfaded.back().look.kept == doctest::Approx(1.0f));
+}
+
+TEST_CASE("drawn nearer by the quality, a level thins nearer: toward a switch all of it, toward the end by as much") {
+  std::vector<BladeLevel> levels = three_levels();
+  thin_levels(levels, kEnd, kFade);
+  constexpr float kReach = 0.5f;
+  const ThinSpan near = thin_span(levels.front().look, kReach);
+  CHECK(near.from == doctest::Approx(kMid * kThinStart * kReach));
+  CHECK(near.to == doctest::Approx(kMid * kReach));
+  const ThinSpan last = thin_span(levels.back().look, kReach);
+  CHECK(last.to == doctest::Approx(kEnd * kReach));
+  CHECK(last.from == doctest::Approx(kEnd * kReach - kFade));
 }

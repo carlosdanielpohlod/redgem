@@ -807,6 +807,7 @@ struct Renderer::Impl {
   // What the shader needs of a part being drawn: whether bones move it, and its shape keys.
   void send_part(const GpuPrimitive& primitive, const ObjectPass& pass) const;
   void send_blades(const GpuPrimitive& primitive, const BladeUniforms& uniforms) const;
+  static void send_blade_look(const BladeLook& look, const BladeUniforms& uniforms, float reach);
   MorphLocations motion_morph_locations() const {
     return MorphLocations{motion_uniforms.morph_first, motion_uniforms.morph_vertices, motion_uniforms.blades};
   }

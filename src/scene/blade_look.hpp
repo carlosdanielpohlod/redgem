@@ -22,6 +22,9 @@ inline constexpr float kBladeRootShade = 0.3f;
 // point. A blade leans up to `tilt` radians from upright at its root and curls up to `curl` more
 // by its tip. Its color goes from `root_shade` of its picture's at the root to all of it at the
 // tip (the clump's own shadow). A lighter level draws fewer blades, each `widen` times as wide.
+// Between `thin_from` and `thin_to` meters (a switch between levels, judged as passes judge them,
+// when `thins_to_switch`) the blades thin out to `kept` of them, and the segments become
+// `next_segments` (0: as they are): see scene/blade_levels.hpp.
 struct BladeLook {
   int blades = kNoBlades;
   int segments = 1;
@@ -33,6 +36,11 @@ struct BladeLook {
   float tilt = kBladeTilt;
   float curl = kBladeCurl;
   float root_shade = kBladeRootShade;
+  float thin_from = 0.0f;
+  float thin_to = 0.0f;
+  bool thins_to_switch = false;
+  float kept = 1.0f;
+  int next_segments = 0;
 
   bool any() const { return blades > kNoBlades; }
 };

@@ -123,3 +123,61 @@ TEST_CASE("a lighter level's blades are fewer but wider: they cover more than th
   CHECK(lighter > whole * kShare);
   CHECK(lighter < whole);
 }
+
+namespace {
+
+constexpr int kThinSteps = 8;
+constexpr float kMostStep = 0.25f;  // of the full patch's cover, the most one step of thinning may take away
+constexpr float kAlike = 0.02f;     // of the pixels, the most a level thinned to the next may draw otherwise
+constexpr int kLightBlades = 12;    // the next level's: a quarter of kBlades
+constexpr int kLightSegments = 1;
+constexpr float kLightWiden = 2.0f;  // as much wider as there are fewer
+
+// A full patch `seen` meters away `thinned` of the way toward a level of kLightBlades blades of
+// one segment (or, with none kept, toward the field's end).
+BladeLook thinned_look(float thinned, float kept, int next_segments, float seen = length(kCamera)) {
+  BladeLook look = look_of(kBlades, 1.0f);
+  look.thin_from = seen - thinned;
+  look.thin_to = look.thin_from + 1.0f;
+  look.kept = kept;
+  look.next_segments = next_segments;
+  return look;
+}
+
+std::size_t green_count(const Picture& picture) { return picture.find(green).count; }
+
+}  // namespace
+
+TEST_CASE("a level thinned all the way to the next is drawn as the next level") {
+  RenderStage stage;
+  const float kept = static_cast<float>(kLightBlades) / static_cast<float>(kBlades);
+  const Picture thinned = draw_patch(stage, thinned_look(1.0f, kept, kLightSegments), 0.0f, "grass_blades_thinned");
+  BladeLook light = look_of(kLightBlades, kLightWiden);
+  light.segments = kLightSegments;
+  const Picture next = draw_patch(stage, light, 0.0f, "grass_blades_next_level");
+  REQUIRE(green_count(next) > 0);
+  CHECK(static_cast<float>(differing(thinned, next)) <= kAlike * static_cast<float>(next.pixels.size()));
+}
+
+TEST_CASE("toward the next level a field thins out a little at a time, not at once") {
+  RenderStage stage;
+  const float kept = static_cast<float>(kLightBlades) / static_cast<float>(kBlades);
+  const auto full =
+      static_cast<float>(green_count(draw_field(stage, look_of(kBlades, 1.0f), "grass_blades_unthinned")));
+  REQUIRE(full > 0.0f);
+  float before = full;
+  for (int step = 1; step <= kThinSteps; ++step) {
+    const float thinned = static_cast<float>(step) / static_cast<float>(kThinSteps);
+    const auto now = static_cast<float>(
+        green_count(draw_field(stage, thinned_look(thinned, kept, kLightSegments, length(kFieldCamera)),
+                               "grass_blades_thinning_" + std::to_string(step))));
+    CHECK(before - now < kMostStep * full);
+    before = now;
+  }
+}
+
+TEST_CASE("at the field's end its blades have thinned out to none") {
+  RenderStage stage;
+  CHECK(green_count(draw_patch(stage, thinned_look(1.0f, 0.0f, 0), 0.0f, "grass_blades_ended")) == 0);
+  CHECK(green_count(draw_patch(stage, thinned_look(0.5f, 0.0f, 0), 0.0f, "grass_blades_ending")) > 0);
+}

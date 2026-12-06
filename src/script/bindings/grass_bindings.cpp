@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "scene/blade_levels.hpp"
 #include "scene/blade_mesh.hpp"
 #include "scene/scatter.hpp"
 #include "scene/scatter_looks.hpp"
@@ -83,12 +84,11 @@ BladeLook look_arg(mrb_state* mrb, mrb_value look) {
   return blades;
 }
 
-// A lighter level: `share` of the blades, each as much wider as keeps the ground they cover.
+// A lighter level: `share` of the blades (how much wider they are is thin_levels'), in `segments`.
 BladeLook lighter(const BladeLook& look, float share, int segments) {
   BladeLook level = look;
   level.blades = std::max(1, static_cast<int>(std::lround(static_cast<float>(look.blades) * share)));
   level.segments = segments;
-  level.widen = look.widen / std::sqrt(share);
   return level;
 }
 
@@ -143,14 +143,8 @@ FieldArgs field_args(mrb_state* mrb) {
   return args;
 }
 
-// A lighter level of the field: its blades, and where it takes over.
-struct FieldLevel {
-  BladeLook look;
-  float from = 0.0f;
-};
-
-// One lighter level, [share of the blades, segments, meters], checked before anything is made.
-FieldLevel level_arg(mrb_state* mrb, mrb_value triple, const BladeLook& look, float previous, float end) {
+// One lighter level, [share of the blades, segments, meters], read and checked on its own.
+BladeLevel level_arg(mrb_state* mrb, mrb_value triple, const BladeLook& look) {
   if (!is_list(triple) || RARRAY_LEN(triple) != kLevelParts)
     mrb_raise(mrb, E_ARGUMENT_ERROR, "each Grass level is [share of the blades, segments, distance]");
   const mrb_float share = mrb_as_float(mrb, mrb_ary_ref(mrb, triple, 0));
@@ -159,20 +153,36 @@ FieldLevel level_arg(mrb_state* mrb, mrb_value triple, const BladeLook& look, fl
   const auto segments = static_cast<int>(
       from_to(mrb, mrb_as_float(mrb, mrb_ary_ref(mrb, triple, 1)), 1.0, kMostBladeSegments, "a level's segments"));
   const auto from = static_cast<float>(
-      more_than(mrb, mrb_as_float(mrb, mrb_ary_ref(mrb, triple, 2)), previous, "a level's distance"));
-  if (from >= end) mrb_raise(mrb, E_ARGUMENT_ERROR, "a Grass level starts past where the field ends");
+      more_than(mrb, mrb_as_float(mrb, mrb_ary_ref(mrb, triple, 2)), kNothing, "a level's distance"));
   return {lighter(look, kept, segments), from};
 }
 
-std::vector<FieldLevel> levels_arg(mrb_state* mrb, mrb_value lods, const BladeLook& look, float end) {
-  std::vector<FieldLevel> levels;
+bool more_than_before(const BladeLook& level, const BladeLook& before) {
+  return level.blades > before.blades || level.segments > before.segments;
+}
+
+// A level fits after `before`: no more blades nor segments, and far enough on for the one before to
+// thin out toward it, and for it to thin out before the field's end (blades thin past where a
+// level crosses over in, `fade` meters).
+void check_level(mrb_state* mrb, const BladeLevel& level, const BladeLevel& before, float fade, float end) {
+  if (more_than_before(level.look, before.look))
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "a Grass level has more blades or segments than the one before");
+  const float all_drawn = before.from > 0.0f ? before.from + fade : before.from;
+  if (level.from <= all_drawn)
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "a Grass level starts within the fade of the one before");
+  if (level.from + fade >= end) mrb_raise(mrb, E_ARGUMENT_ERROR, "a Grass level starts too near where the field ends");
+}
+
+// The field's levels: its own look, nearest, then the lighter ones.
+std::vector<BladeLevel> levels_arg(mrb_state* mrb, mrb_value lods, const BladeLook& look, float fade, float end) {
+  std::vector<BladeLevel> levels{{look, 0.0f}};
   if (mrb_nil_p(lods)) return levels;
   if (!is_list(lods) || RARRAY_LEN(lods) > kMostLevels)
     mrb_raise(mrb, E_ARGUMENT_ERROR, "Grass levels are a list of at most three [share, segments, distance]");
-  float previous = 0.0f;
   for (mrb_int i = 0; i < RARRAY_LEN(lods); ++i) {
-    levels.push_back(level_arg(mrb, mrb_ary_ref(mrb, lods, i), look, previous, end));
-    previous = levels.back().from;
+    BladeLevel level = level_arg(mrb, mrb_ary_ref(mrb, lods, i), look);
+    check_level(mrb, level, levels.back(), fade, end);
+    levels.push_back(level);
   }
   return levels;
 }
@@ -216,14 +226,14 @@ void set_cover(mrb_state* mrb, const FieldArgs& args, ScatterSet& set) {
 }
 
 // The blade meshes of a field and its levels, made once everything else was checked.
-void add_meshes(mrb_state* mrb, const GameObject& object, const BladeLook& look, const std::vector<FieldLevel>& levels,
-                ScatterSet& set) {
+void add_meshes(mrb_state* mrb, const GameObject& object, std::vector<BladeLevel> levels, ScatterSet& set) {
+  thin_levels(levels, set.visible_to, set.fade);
   const int material = material_of(mrb, object);
   const std::string name = object.name + " blades";
-  set.mesh = add_blade_mesh(mrb, name, look, material);
-  for (const FieldLevel& level : levels) {
-    const std::string level_name = name + " level " + std::to_string(set.lods.size() + 1);
-    set.lods.push_back({add_blade_mesh(mrb, level_name, level.look, material), level.from, {}});
+  set.mesh = add_blade_mesh(mrb, name, levels.front().look, material);
+  for (std::size_t at = 1; at < levels.size(); ++at) {
+    const std::string level_name = name + " level " + std::to_string(at);
+    set.lods.push_back({add_blade_mesh(mrb, level_name, levels[at].look, material), levels[at].from, {}});
   }
 }
 
@@ -234,21 +244,27 @@ bool over_budget(mrb_state* mrb, std::size_t cells, std::size_t levels) {
   return scene(mrb).scattered().records() + cells * (levels + 1) > kMaxScatteredCopies;
 }
 
+// The field's levels, the base one first, checked against where it ends and its drawing budget.
+std::vector<BladeLevel> field_levels(mrb_state* mrb, const FieldArgs& args, float spacing, float end) {
+  const auto fade = static_cast<float>(at_least(mrb, args.fade, kNothing, "fade"));
+  std::vector<BladeLevel> levels = levels_arg(mrb, args.lods, look_arg(mrb, args.look), fade, end);
+  if (over_budget(mrb, grid_cells(args.request, spacing), levels.size() - 1))
+    mrb_raisef(mrb, E_ARGUMENT_ERROR, "a scene holds at most %d scatter drawing records, including LODs", kMostCopies);
+  return levels;
+}
+
 // The field: its cells placed on the ground, as a set of copies of its blade meshes.
 ScatterSet field_set(mrb_state* mrb, const FieldArgs& args) {
   const GameObject& object = template_arg(mrb, args.source);
   const float spacing = static_cast<float>(at_least(mrb, args.spacing, kLeastSpacing, "spacing"));
-  const BladeLook look = look_arg(mrb, args.look);
   ScatterSet set;
   set.visible_from = object.visible_from;
   set.visible_to = drawn_to(mrb, args, object);
-  const std::vector<FieldLevel> levels = levels_arg(mrb, args.lods, look, set.visible_to);
-  if (over_budget(mrb, grid_cells(args.request, spacing), levels.size()))
-    mrb_raisef(mrb, E_ARGUMENT_ERROR, "a scene holds at most %d scatter drawing records, including LODs", kMostCopies);
+  std::vector<BladeLevel> levels = field_levels(mrb, args, spacing, set.visible_to);
   set.places = grid_places(args.request, spacing, probe_of(mrb, args));
   set_looks(mrb, args, object, set);
   set_cover(mrb, args, set);
-  add_meshes(mrb, object, look, levels, set);
+  add_meshes(mrb, object, std::move(levels), set);
   return set;
 }
 
