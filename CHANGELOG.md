@@ -90,6 +90,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- The editor's layout finds you the Agent and the Inspector. An activity rail down the left side
+  has Scene, Assets, Changes (with a badge counting the changed files), Agent and Inspect buttons.
+  The right panel has two big tabs, Agent (open first, marked NEW until used) and Inspect, the
+  chosen one underlined in ruby. Before a conversation the Agent says what it does and offers
+  three example prompts that fill its message box, and shows the selected object and scene it
+  works on. A one-time callout points at the Agent tab (Got it closes it for good), and the
+  Inspector's Ask the Agent button switches to the Agent with the object attached. The title bar
+  shows RedGem's ruby mark and wordmark, and the panels are near-black grays around the ruby
+  accent.
 - The distance fog is lit by the sky and the sun, as the air is. It no longer glows at one fixed
   color: it darkens at dusk, in a dim scene and on a dull day, and its far trees no longer turn
   milky. `fog_color` tints it, white by default, and no longer follows `sky_horizon`.

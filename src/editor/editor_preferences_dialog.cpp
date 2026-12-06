@@ -108,7 +108,7 @@ void EditorApp::draw_preferences_dialog() {
 }
 
 void EditorApp::draw_preferences_actions() {
-  if (ImGui::Button(tr("editor.preferences.defaults"))) edited_preferences_ = {};
+  if (ImGui::Button(tr("editor.preferences.defaults"))) edited_preferences_ = defaults_keeping_notes(preferences_);
   ImGui::SameLine();
   if (ImGui::Button(ui::save_label())) save_preferences();
   ImGui::SameLine();

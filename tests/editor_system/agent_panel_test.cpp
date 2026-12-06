@@ -163,10 +163,9 @@ TEST_CASE("the editor reopens a game's last conversation with its agent") {
   auto app = editor_keeping(game, sessions);  // (the game opened again)
   ui::AgentPanel& panel = app->agent_panel();
   run(*app, kWarmupFrames);
-  const bool agent_tab_shown = ImGui::FindWindowByName(editor_config::kAgentWindow)->DockTabIsVisible;
-  CHECK_FALSE(agent_tab_shown);          // (behind the Inspector)
-  CHECK(panel.connection() == nullptr);  // (unseen: no agent started yet)
-  ImGui::SetWindowFocus(editor_config::kAgentWindow);
+  CHECK(app->side_shows(ui::SideTab::Agent));
+  CHECK(panel.connection() == nullptr);    // (shown as the editor opens, not opened: no agent started yet)
+  app->show_side_tab(ui::SideTab::Agent);  // (as the rail's Agent button or the Agent tab does)
   run(*app, kPictureFrames);
   REQUIRE(panel.connection() != nullptr);
   agent::AgentClient& client = panel.connection()->client();

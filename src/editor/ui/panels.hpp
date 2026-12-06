@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <optional>
 #include <string>
 
@@ -54,6 +55,7 @@ struct PanelContext {
   bool new_scene_asked = false;
   TerrainTool* terrain = nullptr;
   const Renderer* preview_renderer = nullptr;
+  bool ask_agent = false;  // set by the Inspector: the Agent is asked about the selection
 };
 
 // What an object's menu in the Hierarchy asks of the clipboard, which the editor holds.
@@ -70,8 +72,9 @@ struct HierarchyResult {
 HierarchyResult draw_hierarchy(PanelContext& context);
 
 // The selection as component cards (Transform, Mesh & material, Light, Camera, one card per
-// script, Physics, Custom properties) and an Add Component button.
-void draw_inspector(PanelContext& context);
+// script, Physics, Custom properties), an Add Component button, and at the bottom a button that
+// asks the Agent about it. `header` draws first in the window (the right panel's tabs).
+void draw_inspector(PanelContext& context, const std::function<void()>& header = {});
 
 // The game's files: scripts (double click edits, drag onto objects), models (double click or
 // drag to add to the scene), sounds (double click plays) and scenes (double click opens, New

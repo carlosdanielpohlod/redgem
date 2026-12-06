@@ -10,6 +10,7 @@
 #include "core/translations.hpp"
 #include "editor/editor_config.hpp"
 #include "editor/scene_viewport.hpp"
+#include "editor/ui/brand_mark.hpp"
 #include "editor/ui/labels.hpp"
 #include "editor/ui/style.hpp"
 
@@ -46,7 +47,7 @@ void choose_gpu(UserSettings settings, GpuChoice choice) {
 
 void EditorApp::draw_menu_bar() {
   if (!ImGui::BeginMainMenuBar()) return;
-  ImGui::TextColored(ui::accent_color(), ICON_FA_GEM);
+  ui::draw_brand();
   ui::menu(tr("editor.menu.file"), [this] { draw_file_menu(); });
   ui::menu(tr("editor.menu.edit"), [this] { draw_edit_menu(); });
   ui::menu(tr("editor.menu.view"), [this] { draw_view_menu(); });
@@ -161,15 +162,21 @@ bool EditorApp::selection_editable() const { return editing() && session_->selec
 
 void EditorApp::draw_view_menu() {
   ImGui::MenuItem(ui::icon_label(ICON_FA_LIST, "editor.menu.hierarchy_panel"), tr(kKeysHierarchy), &panels_.hierarchy);
-  ImGui::MenuItem(ui::icon_label(ICON_FA_SLIDERS, "editor.menu.inspector_panel"), tr(kKeysInspector),
-                  &panels_.inspector);
+  ImGui::MenuItem(ui::icon_label(ICON_FA_TABLE_COLUMNS, "editor.menu.side_panel"), tr(kKeysSidePanel), &panels_.side);
   ImGui::MenuItem(ui::icon_label(ICON_FA_TERMINAL, "editor.menu.bottom_panels"), tr(kKeysBottomPanel), &panels_.bottom);
-  ImGui::MenuItem(ui::icon_label(ICON_FA_ROBOT, "editor.menu.agent_panel"), nullptr, &panels_.agent);
+  draw_side_tab_items();
   draw_physics_debug_menu();
   ImGui::Separator();
-  if (ImGui::MenuItem(ui::icon_label(ICON_FA_CODE, "editor.menu.focus_on_code")))
-    panels_ = {false, false, false, false};
+  if (ImGui::MenuItem(ui::icon_label(ICON_FA_CODE, "editor.menu.focus_on_code"))) panels_ = {false, false, false};
   if (ImGui::MenuItem(ui::icon_label(ICON_FA_TABLE_COLUMNS, "editor.menu.show_all_panels"))) panels_ = {};
+}
+
+// The right panel's two tabs: picking one shows it (and the panel).
+void EditorApp::draw_side_tab_items() {
+  const char* agent = ui::icon_label(ICON_FA_WAND_MAGIC, "editor.menu.agent_panel");
+  if (ImGui::MenuItem(agent, nullptr, side_shows(ui::SideTab::Agent))) show_side_tab(ui::SideTab::Agent);
+  const char* inspect = ui::icon_label(ICON_FA_MAGNIFYING_GLASS, "editor.menu.inspect_panel");
+  if (ImGui::MenuItem(inspect, nullptr, side_shows(ui::SideTab::Inspect))) show_side_tab(ui::SideTab::Inspect);
 }
 
 void EditorApp::draw_physics_debug_menu() {

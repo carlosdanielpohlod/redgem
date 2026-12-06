@@ -35,7 +35,7 @@ bool EditorApp::shortcuts_blocked() const { return ImGui::GetIO().WantTextInput 
 // Ctrl + a key, whether a game runs or not: Play / Stop and the panel toggles (as in VS Code).
 void EditorApp::handle_window_shortcuts(bool was_editing) {
   if (IsKeyPressed(KEY_P)) was_editing ? play() : stop();
-  if (IsKeyPressed(KEY_B)) (alt_down() ? panels_.inspector : panels_.hierarchy) ^= true;
+  if (IsKeyPressed(KEY_B)) (alt_down() ? panels_.side : panels_.hierarchy) ^= true;
   if (IsKeyPressed(KEY_J)) panels_.bottom ^= true;
 }
 
