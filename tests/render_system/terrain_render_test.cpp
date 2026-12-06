@@ -91,8 +91,8 @@ struct Difference {
   int most = 0;
 };
 
-Difference difference(const Picture& drawn, const Image& baseline) {
-  const auto* expected = static_cast<const ::Color*>(baseline.data);
+// How far `drawn` is from the pixels `expected` (as many, row by row).
+Difference difference(const Picture& drawn, const ::Color* expected) {
   Difference found;
   double total = 0.0;
   for (std::size_t i = 0; i < drawn.pixels.size(); ++i) {
@@ -119,7 +119,7 @@ TEST_CASE("a terrain without ground layers is drawn as it was before layers exis
   ImageFormat(&baseline, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
   REQUIRE(baseline.width == drawn.width);
   REQUIRE(baseline.height == drawn.height);
-  const Difference found = difference(drawn, baseline);
+  const Difference found = difference(drawn, static_cast<const ::Color*>(baseline.data));
   UnloadImage(baseline);
   CHECK(found.mean <= kMostMeanDifference);
   CHECK(found.most <= kMostPixelDifference);
@@ -284,6 +284,26 @@ TEST_CASE("the second splat picture's layers are drawn") {
   layers.splat = make_splat(kSplatSide, static_cast<int>(layers.layers.size()) - 1);
   const Picture drawn = draw_layers(layers, "terrain_layers_sixth");
   CHECK(greenish(drawn.at(kCenter, kGroundRow)));
+}
+
+namespace {
+
+// One flat red layer over the whole splat, its repeats broken up (stochastic) or not.
+TerrainLayers flat_red(bool stochastic) {
+  TerrainLayers layers = layers_of({kRed});
+  layers.layers[0].stochastic = stochastic;
+  return layers;
+}
+
+}  // namespace
+
+TEST_CASE("a layer whose repeats are broken up keeps its picture's color: its samples' shares add up to all of it") {
+  const Picture plain = draw_layers(flat_red(false), "terrain_layers_plain");
+  const Picture stochastic = draw_layers(flat_red(true), "terrain_layers_stochastic");
+  REQUIRE(plain.pixels.size() == stochastic.pixels.size());
+  const Difference found = difference(plain, stochastic.pixels.data());
+  CHECK(found.mean <= kMostMeanDifference);
+  CHECK(found.most <= kMostPixelDifference);
 }
 
 TEST_CASE("a stroke of the editor's layer brush shows where it was painted") {
