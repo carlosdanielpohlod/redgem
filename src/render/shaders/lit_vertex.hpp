@@ -150,7 +150,7 @@ vec4 placed(sampler2D texels, int record, float clock, bool previous) {
   vec4 look = texelOf(texels, record + LOOK_TEXEL);
   mat4 toWorld = matrixOf(texels, record);
   float ground = toWorld[3].y;
-  vec3 position = shaped(meshVertex(toWorld[3].xz), texels, shapeKeysOf(texels, record), POSITION_DELTA);
+  vec3 position = shaped(meshVertex(toWorld[3].xyz), texels, shapeKeysOf(texels, record), POSITION_DELTA);
   if (posed(look)) toWorld = skeletonPose(texels, int(look.a));
   return placedBy(toWorld, position, ground, texels, record, clock, previous);
 }
@@ -229,10 +229,11 @@ void main() {
                             texelOf(frameTexels, record + NORMAL_TEXEL + 2).xyz);
   vec4 copy = copyOf(record);
   fragCopy = vec4(keptOf(copy, length(toWorld[3].xyz - viewPos)), copy.w, 0.0);
+  fragCopy.x = bladesKept(fragCopy.x);
   fragUp = copy.w > 0.0 ? normalize(mat3(toWorld) * UP) : UP;  // (only grass asks for it)
   float ground = toWorld[3].y;
   Blade blade = Blade(vertexPosition, vertexNormal, vertexTexCoord, 1.0);
-  if (drawsBlades()) blade = bladeAt(vertexPosition, toWorld[3].xz);
+  if (drawsBlades()) blade = bladeAt(vertexPosition, toWorld[3].xyz);
   if (posed(look)) {
     toWorld = skeletonPose(frameTexels, int(look.a));  // (worked out once, for the position and the normals)
     normalToWorld = mat3(toWorld);  // good enough for normals: they are normalized, and rigs are not sheared

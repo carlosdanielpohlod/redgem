@@ -142,6 +142,12 @@ TEST_CASE("Grass.field refuses a look or levels out of their range, before layin
   CHECK(fails(*engine, start + ", curl: 5.0)"));
   CHECK(fails(*engine, start + ", lods: [[0.0, 1, 10.0]])"));
   CHECK(fails(*engine, start + ", lods: [[0.5, 1, 10.0], [0.25, 1, 5.0]])"));
+  CHECK(fails(*engine, start + ", lods: [[0.25, 1, 10.0], [0.5, 1, 20.0]])"));             // more blades than before
+  CHECK(fails(*engine, start + ", lods: [[0.5, 1, 10.0], [0.25, 2, 20.0]])"));             // more segments than before
+  CHECK(fails(*engine, start + ", fade: 6.0, lods: [[0.5, 2, 10.0], [0.25, 1, 14.0]])"));  // within the fade
+  const RubyResult near_end =
+      engine->scripts().eval(start + ", fade: 6.0, lods: [[0.5, 2, 52.0]], cover_from: 55.0)", "bad.rb");
+  CHECK(near_end.error.find("too near where the field ends") != std::string::npos);
   CHECK(fails(*engine, start + ", spacing: 0.0)"));
   CHECK(fails(*engine, "Grass.field('Tuft', area: [Vector3.zero, Vector3.one], ground: nil)"));
   CHECK(fails(*engine, start + ", least: 0.3)"));

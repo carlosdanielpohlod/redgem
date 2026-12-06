@@ -151,9 +151,10 @@ the same pull request.
   (phones without the texture units for them) end at `cover_from:` with no meadow beyond.
 - Grass blades (`Grass.field`) are shaped by a few numbers, the same for every blade of a field:
   no seed heads, clumps of their own or tufts that arch together yet. A blade takes one column of
-  its material's picture, not a whole blade cut out of it. A field's lighter levels switch by
-  cross-fade, not by blades thinning out one by one. A removed field's blade meshes stay loaded
-  until the scene changes.
+  its material's picture, not a whole blade cut out of it. Blades shrinking away toward a lighter
+  level move without telling temporal anti-aliasing how (only the camera's and the wind's motion
+  is told), which may smear them a little while the camera moves. A removed field's blade meshes
+  stay loaded until the scene changes.
 - Temporal anti-aliasing (`antialias = "temporal"`) smears detail when the camera moves fast,
   such as a chase camera behind a fast car. Local high-motion and opening-edge rejection reduces
   history accumulation. Previous-frame depth rejects history from hidden or newly revealed

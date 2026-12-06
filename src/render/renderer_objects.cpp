@@ -3,6 +3,7 @@
 // frame: see renderer_frame_texels.)
 
 #include "render/renderer_impl.hpp"
+#include "scene/blade_levels.hpp"
 
 #include <raymath.h>
 
@@ -286,18 +287,29 @@ void Renderer::Impl::send_part(const GpuPrimitive& primitive, const ObjectPass& 
   send_blades(primitive, pass.morph.blades);
 }
 
+// A blade mesh's shape, bend and levels (see shaders/grass_blades.hpp).
+void Renderer::Impl::send_blade_look(const BladeLook& look, const BladeUniforms& uniforms, float reach) {
+  const auto segments = static_cast<float>(look.segments);
+  const std::array<float, kVec4> shape{look.radius, look.shortest, look.longest, look.width};
+  const std::array<float, kVec4> bend{look.tilt, look.curl, look.root_shade, look.widen};
+  const ThinSpan span = thin_span(look, reach);
+  const float to = look.thins_to_switch ? -span.to : span.to;  // (negative: a switch, as passes judge them)
+  const std::array<float, kVec4> levels{span.from, to, look.kept, static_cast<float>(look.next_segments)};
+  rlSetUniform(uniforms.segments, &segments, SHADER_UNIFORM_FLOAT, 1);
+  rlSetUniform(uniforms.shape, shape.data(), SHADER_UNIFORM_VEC4, 1);
+  rlSetUniform(uniforms.bend, bend.data(), SHADER_UNIFORM_VEC4, 1);
+  rlSetUniform(uniforms.levels, levels.data(), SHADER_UNIFORM_VEC4, 1);
+}
+
 // A blade mesh's look, or that the part draws no blades.
 void Renderer::Impl::send_blades(const GpuPrimitive& primitive, const BladeUniforms& uniforms) const {
   const bool blades = is_index_of(primitive.blades, blade_looks.size());
-  const float count = blades ? kOn : kOff;
+  const float count =
+      blades ? static_cast<float>(blade_looks[static_cast<std::size_t>(primitive.blades)].look.blades) : kOff;
   rlSetUniform(uniforms.count, &count, SHADER_UNIFORM_FLOAT, 1);
   if (!blades) return;
   const GpuBlades& gpu = blade_looks[static_cast<std::size_t>(primitive.blades)];
-  const BladeLook& look = gpu.look;
-  const std::array<float, kVec4> shape{look.radius, look.shortest, look.longest, look.width};
-  const std::array<float, kVec4> bend{look.tilt, look.curl, look.root_shade, look.widen};
-  rlSetUniform(uniforms.shape, shape.data(), SHADER_UNIFORM_VEC4, 1);
-  rlSetUniform(uniforms.bend, bend.data(), SHADER_UNIFORM_VEC4, 1);
+  send_blade_look(gpu.look, uniforms, std::clamp(scatter_quality.reach, 0.0f, 1.0f));
   const auto columns = static_cast<int>(gpu.columns.size() / render_math::kFloatsPerBladeColumn);
   const auto column_count = static_cast<float>(columns);
   rlSetUniform(uniforms.columns, gpu.columns.data(), SHADER_UNIFORM_VEC3, columns);
