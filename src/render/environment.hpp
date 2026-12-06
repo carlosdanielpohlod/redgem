@@ -13,13 +13,16 @@ namespace redgem {
 // The tone curves (the order is the tone mapping shader's toneCurve).
 enum class ToneCurve { Standard, Filmic, Agx };
 
+// Fog that throws on all of the light it is lit by, every color alike.
+inline constexpr Vec3 kWhiteFog{1.0f, 1.0f, 1.0f};
+
 // How a scene looks beyond its objects: sky, fog, ambient light and post-processing.
 // Colors are linear RGB.
 struct Environment {
-  Vec3 sky_top;      // straight up
-  Vec3 sky_horizon;  // around the horizon (also what the sun glow tints)
-  Vec3 ground;       // below the horizon (lights surfaces from below)
-  Vec3 fog_color;
+  Vec3 sky_top;                    // straight up
+  Vec3 sky_horizon;                // around the horizon (also what the sun glow tints)
+  Vec3 ground;                     // below the horizon (lights surfaces from below)
+  Vec3 fog_color{kWhiteFog};       // the air's tint: the share of each color of its light it throws on
   float fog_density = 0.0f;        // exponential fog per meter (at fog_height)
   float fog_height = 0.0f;         // meters: where the fog is fog_density thick
   float fog_falloff = 0.0f;        // per meter up, the fog thins by e this many times (0: as thick everywhere)

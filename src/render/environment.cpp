@@ -115,7 +115,6 @@ void read_colors(const PropertyMap& props, Environment& env) {
   read_color(props, props::environment::kSkyTop, env.sky_top);
   read_color(props, props::environment::kSkyHorizon, env.sky_horizon);
   read_color(props, props::environment::kGroundColor, env.ground);
-  env.fog_color = env.sky_horizon;  // fog fades into the horizon unless given its own color
   read_color(props, props::environment::kFogColor, env.fog_color);
 }
 
@@ -148,7 +147,6 @@ Environment day_sky() {
   env.sky_top = kDaySkyTop;
   env.sky_horizon = kDaySkyHorizon;
   env.ground = kDayGround;
-  env.fog_color = kDaySkyHorizon;
   env.fog_density = kDayFogDensity;
   return env;
 }

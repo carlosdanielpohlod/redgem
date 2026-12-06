@@ -25,6 +25,7 @@ constexpr double kThickFog = 0.05;
 constexpr double kLowFog = 0.5;         // per meter up: gone a few meters above its height
 constexpr double kFogFarBelow = -20.0;  // meters: the camera and the wall are well above it
 constexpr double kSunScatter = 1.0;
+constexpr double kSkyLight = 1.0;  // the sky's light on the fog
 constexpr double kThickHaze = 0.03;
 constexpr float kSunStrength = 3.0f;
 constexpr Vec3 kSunFacingTheCamera{0.0f, 180.0f, 0.0f};  // degrees: it shines from behind the wall
@@ -35,13 +36,13 @@ constexpr int kNoticeably = 20;  // brighter by more than this, of 765 for white
 
 int luma(::Color c) { return c.r + c.g + c.b; }
 
-// An environment of no light of its own but its air, `air` the settings of it.
+// An environment of no light of its own but its air, `air` the settings of it (any it gives stay).
 NodeDesc environment_of(PropertyMap air) {
   NodeDesc node;
   node.name = "Environment";
   node.props = std::move(air);
   node.props["environment"] = true;
-  for (const char* off : {"ambient", "bloom", "vignette", "sun_glow", "grain"}) node.props[off] = kNone;
+  for (const char* off : {"ambient", "bloom", "vignette", "sun_glow", "grain"}) node.props.emplace(off, kNone);
   return node;
 }
 
@@ -94,12 +95,40 @@ TEST_CASE("fog with no falloff is as thick at any height") {
 
 TEST_CASE("fog the sun shines through toward the eye glows") {
   RenderStage stage;
-  const PropertyMap dark_fog = {{"fog_density", kThickFog}, {"fog_color", std::string("#000000")}};
+  // no light around: only the sun lights the white fog
+  const PropertyMap dark_fog = {{"fog_density", kThickFog}, {"fog_color", std::string("#ffffff")}};
   PropertyMap sunlit_fog = dark_fog;
   sunlit_fog["fog_sun_scatter"] = kSunScatter;
   const ::Color unlit = middle_of(stage, wall_through(kDark, dark_fog), "fog_without_sun");
   const ::Color glowing = middle_of(stage, wall_through(kDark, sunlit_fog), "fog_toward_the_sun");
   CHECK(luma(glowing) > luma(unlit) + kNoticeably);
+}
+
+TEST_CASE("fog takes the light of the sky around it, the horizon's included") {
+  RenderStage stage;
+  PropertyMap red_horizon = {{"fog_density", kThickFog},
+                             {"atmosphere", false},
+                             {"ambient", kSkyLight},
+                             {"sky_top", std::string("#000000")},
+                             {"ground_color", std::string("#000000")},
+                             {"sky_horizon", std::string("#ff0000")}};
+  PropertyMap blue_horizon = red_horizon;
+  blue_horizon["sky_horizon"] = std::string("#0000ff");
+  const ::Color reddish = middle_of(stage, wall_through(kDark, red_horizon), "fog_under_a_red_horizon");
+  const ::Color bluish = middle_of(stage, wall_through(kDark, blue_horizon), "fog_under_a_blue_horizon");
+  CHECK(reddish.r > bluish.r + kNoticeably);
+  CHECK(bluish.b > reddish.b + kNoticeably);
+}
+
+TEST_CASE("fog's tint takes its share of the light it throws on") {
+  RenderStage stage;
+  const PropertyMap white_fog = {{"fog_density", kThickFog}, {"ambient", kSkyLight}};
+  PropertyMap red_fog = white_fog;
+  red_fog["fog_color"] = std::string("#ff0000");
+  const ::Color white = middle_of(stage, wall_through(kDark, white_fog), "fog_white_tint");
+  const ::Color red = middle_of(stage, wall_through(kDark, red_fog), "fog_red_tint");
+  CHECK(red.g + kNoticeably < white.g);  // the tint takes green away
+  CHECK(red.r > kNoticeably);            // and lets red through
 }
 
 TEST_CASE("haze takes blue out of the light before red") {
@@ -111,8 +140,10 @@ TEST_CASE("haze takes blue out of the light before red") {
 
 TEST_CASE("looking down from high above into low fog shows the fog, not a broken picture") {
   RenderStage stage;
-  const PropertyMap low_fog = {
-      {"fog_density", kThickFog}, {"fog_color", std::string("#ffffff")}, {"fog_falloff", kLowFog}};
+  const PropertyMap low_fog = {{"fog_density", kThickFog},
+                               {"fog_color", std::string("#ffffff")},
+                               {"fog_falloff", kLowFog},
+                               {"ambient", kSkyLight}};
   const ::Color seen = middle_of(stage, wall_through(kDark, low_fog, kHighAbove), "low_fog_from_high_above");
   CHECK(luma(seen) > kNoticeably);  // the white fog over the black wall (a broken pixel is black)
 }

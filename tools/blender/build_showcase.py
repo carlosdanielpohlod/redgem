@@ -202,7 +202,7 @@ ENGINE_ENVIRONMENT = {
     "sky_top": "#5d6f9e",
     "sky_horizon": "#f3cdb3",
     "ground_color": "#4d4542",
-    "fog_color": "#dcc7ba",
+    "fog_color": "#fff6f0",  # a tint: the sky and the sun light the fog
     "fog_density": 0.0018,
     "ambient": 0.9,
     "exposure": 1.0,

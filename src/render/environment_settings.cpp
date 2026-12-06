@@ -27,9 +27,9 @@ using Kind = SettingKind;
 
 constexpr EnvironmentSetting kSettings[] = {
     {env::kSkyTop, Kind::Color, 0, 0, "the sky straight up"},
-    {env::kSkyHorizon, Kind::Color, 0, 0, "the sky around the horizon; the fog's color unless fog_color says"},
+    {env::kSkyHorizon, Kind::Color, 0, 0, "the sky around the horizon"},
     {env::kGroundColor, Kind::Color, 0, 0, "below the horizon; lights surfaces from below"},
-    {env::kFogColor, Kind::Color, 0, 0, "the fog's color"},
+    {env::kFogColor, Kind::Color, 0, 0, "the fog's tint: lit by the sky and the sun, white throws on their light"},
     {env::kFogDensity, Kind::Number, 0, kNoEnd, "fog per meter, at fog_height (0: none)"},
     {env::kFogHeight, Kind::Number, -kNoEnd, kNoEnd, "meters up where the fog is fog_density thick"},
     {env::kFogFalloff, Kind::Number, 0, kNoEnd, "per meter up, how fast the fog thins (0: as thick at every height)"},
