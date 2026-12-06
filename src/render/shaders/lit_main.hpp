@@ -87,6 +87,7 @@ void main() {
 #endif
   occlusion *= screen.x;
   color += ambientOf(n, v, albedo, f0, rough, metal, occlusion) * ambientStrength;
+  color += aroundThroughLeaf(flatNormal, albedo) * ambientStrength * occlusion;
 
   vec3 glow = emissive;
   if (hasEmissiveMap > SWITCH_ON) glow *= pow(texture(emissiveMap, fragTexCoord).rgb, vec3(GAMMA));

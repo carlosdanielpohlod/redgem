@@ -33,6 +33,7 @@ constexpr Vec3 kLeafTurn{90.0f, 0.0f, 0.0f};  // degrees: a plane, turned to fac
 constexpr Vec3 kLeafSize{4.0f, 1.0f, 4.0f};
 constexpr Vec3 kSunFacingTheCamera{0.0f, 180.0f, 0.0f};  // degrees: it shines from behind the leaf
 constexpr float kSunStrength = 3.0f;
+constexpr double kFullSky = 1.0;
 
 int luma(::Color c) { return c.r + c.g + c.b; }
 
@@ -78,8 +79,9 @@ ImageData picture(const char* file, const char* extension) {
   return ImageData{*bytes, extension};
 }
 
-// A green cut-out leaf (foliage) between the camera and the sun, lit by nothing else.
-SceneDesc leaf_against_the_sun(double translucency) {
+// A green cut-out leaf (foliage) between the camera and the sun, lit by nothing else (or, with
+// `sun` off, by the sky's light around it alone).
+SceneDesc leaf_against_the_sun(double translucency, bool sun_on = true, double ambient = kStill) {
   SceneDesc desc;
   desc.images = {picture("sniff.png", ".png")};  // all green
   MaterialDesc leaf;
@@ -100,13 +102,14 @@ SceneDesc leaf_against_the_sun(double translucency) {
   NodeDesc sun;
   sun.name = "Sun";
   sun.light = LightDesc{};
-  sun.light->intensity = kSunStrength;
+  sun.light->intensity = sun_on ? kSunStrength : 0.0f;
   sun.local.rotation = quat_from_euler_degrees(kSunFacingTheCamera);
   const PropertyMap look = {{"foliage_translucency", translucency},
-                            {"ambient", kStill},
+                            {"ambient", ambient},
                             {"fog_density", kStill},
                             {"bloom", kStill},
                             {"sun_glow", kStill},
+                            {"auto_exposure", false},
                             {"vignette", kStill}};
   desc.nodes = {test::camera_at(kCameraAt), card, sun, environment_of(look)};
   return desc;
@@ -148,4 +151,12 @@ TEST_CASE("sunlight comes through a leaf between the camera and the sun") {
   const ::Color translucent = middle_of(stage, leaf_against_the_sun(1.0), "foliage_translucent");
   CHECK(translucent.g > opaque.g + kNoticeably);
   CHECK(translucent.g > translucent.r);  // the leaf's own color
+}
+
+TEST_CASE("the sky's light comes through a leaf from its far side, in the leaf's color") {
+  RenderStage stage;
+  const ::Color opaque = middle_of(stage, leaf_against_the_sun(0.0, false, kFullSky), "foliage_sky_opaque");
+  const ::Color translucent = middle_of(stage, leaf_against_the_sun(1.0, false, kFullSky), "foliage_sky_translucent");
+  CHECK(translucent.g > opaque.g + kNoticeably);
+  CHECK(translucent.g - opaque.g > translucent.r - opaque.r);  // lit in the leaf's green
 }
