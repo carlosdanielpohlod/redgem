@@ -36,7 +36,7 @@ uniform vec4 bladeTufts;
 // (meters), how much longer stems are than blades.
 uniform vec4 bladeStems;
 // Tones: the share of blades dry, how bright a tuft's heart is at its root, how much blades'
-// brightness differs, and nothing.
+// brightness differs, and the most of a green blade's length that is dry at its tip.
 uniform vec4 bladeTones;
 // Seed heads' branches: how many spikelets a stem has (0: none; each takes a blade after it), how
 // long (a share of its stem's length), how far they splay from upright (radians), and nothing.
@@ -53,6 +53,7 @@ const float BLADE_LEAST_CURL_SHARE = 0.1;
 const float BLADE_CURL_SPREAD = 0.7;   // below 1: most blades curl more than half the most
 const float BLADE_TAPER = 0.5;         // how a blade's width falls toward its tip
 const float BLADE_SHADE_RISE = 0.8;    // how its color rises from the root's
+const float BLADE_TIP_SPREAD = 7.31;   // spreads a share of 0..1 over 0..1 again, as another draw
 const float BLADE_UNIT = 1.0 / 16777216.0;
 const float BLADE_SOLID = BLADE_CEILING * 0.95;  // just under the alpha left out as too opaque
 const float BLADE_STEM_WIDTH = 0.35;   // of a blade's width, a seed stem's
@@ -90,6 +91,7 @@ struct BladeForm {
   float stem;       // 1: a seed stem, with a head
   vec3 tint;        // its own color: dry or green, brighter or darker
   float rootShade;  // its color at the root: darker in a tuft's heart
+  float dryTip;     // the share of its length dry at its tip (0: none, or the whole blade is dry)
 };
 
 uint bladeMix(uint x) {
@@ -166,7 +168,11 @@ BladeForm bladeOwnForm(float blade, vec2 origin, float stemChance) {
   form.rootShade = bladeBend.z;
   float dry = bladeRandom(state);
   float bright = 1.0 + bladeTones.z * (2.0 * bladeRandom(state) - 1.0);
-  form.tint = (dry < bladeTones.x ? bladeDryTint : vec3(1.0)) * bright;
+  bool dried = dry < bladeTones.x;
+  form.tint = (dried ? bladeDryTint : vec3(1.0)) * bright;
+  // (its own share from the draw that chose it green, spread over 0..1 again: no draw of its own,
+  // so that blades without dry tips keep every other choice)
+  form.dryTip = dried ? 0.0 : bladeTones.w * fract(dry * BLADE_TIP_SPREAD);
   if (bladeTufts.x > 0.5) bladeInTuft(form, state, origin);
   if (bladeRandom(state) < stemChance) bladeAsStem(form);
   return form;
@@ -201,6 +207,7 @@ BladeForm bladeSpikelet(BladeForm stem, float nth, float blade, vec2 origin) {
   form.stem = 0.0;
   form.tint = stem.tint * bladeHeadTint;
   form.rootShade = 1.0;
+  form.dryTip = 0.0;
   return form;
 }
 
@@ -217,6 +224,12 @@ BladeForm bladeForm(float blade, vec2 origin) {
 }
 
 // Whether `t` along a stem is in its head.
+// How dry a blade is at `t` of its length: from none where its dry tip starts to all at the tip.
+float bladeTipDryness(BladeForm form, float t) {
+  if (form.dryTip <= 0.0) return 0.0;
+  return smoothstep(1.0 - form.dryTip, 1.0, t);
+}
+
 bool inHead(BladeForm form, float t) { return form.stem > 0.5 && t >= 1.0 - bladeStems.y - BLADE_HEAD_EDGE; }
 
 // How far along the blade its vertex `s` (of its `segments`) stands: a stem's last segment is its
@@ -247,7 +260,7 @@ Blade bladePoint(BladeForm form, float t, float side, float grown, float widened
   blade.normal = cross(form.across, form.facing * sin(bend) + vec3(0.0, cos(bend), 0.0));
   blade.uv = vec2(form.picture.x, mix(form.picture.z, form.picture.y, t));
   blade.color = form.tint * mix(form.rootShade, 1.0, pow(t, BLADE_SHADE_RISE)) *
-                (inHead(form, t) ? bladeHeadTint : vec3(1.0));
+                (inHead(form, t) ? bladeHeadTint : mix(vec3(1.0), bladeDryTint, bladeTipDryness(form, t)));
   return blade;
 }
 

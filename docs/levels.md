@@ -471,13 +471,15 @@ splayed `spread` from upright (radians) and drooping a little, as thin as the he
 (`stems` is then the share of these groups of blades that are stems with their spikelets; in a level
 of one segment, which draws stems without heads, the spikelets stand off the straight stem a little).
 A `dry` share of the blades are tinted `dry_tint`, and each
-blade's brightness differs by up to `brightness`. Tints are `[r, g, b]` or a `Vector3`.
+blade's brightness differs by up to `brightness`. With `dry_tips:`, the other blades dry toward their
+tips: up to that share of each blade's length (each its own share) turns to `dry_tint` by its tip,
+as meadow grass does in summer. Tints are `[r, g, b]` or a `Vector3`.
 
 ```ruby
 Grass.field("Wild", area: area, ground: island, layer: "grass", spacing: 0.8,
             tufts: 4, tuft_radius: 0.1, fan: 0.5, tuft_heights: 0.35, heart: 0.5,  # clumps
             stems: 0.1, stem_length: 1.6, head: 0.25, head_width: 0.02,         # seed heads
-            dry: 0.15, brightness: 0.25)                                         # contrast
+            dry: 0.15, brightness: 0.25, dry_tips: 0.3)                          # contrast
 ```
 
 The blades are drawn with the template's material: each takes one blade of its picture (the

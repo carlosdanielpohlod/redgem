@@ -306,7 +306,7 @@ void Renderer::Impl::send_blade_look(const BladeLook& look, const BladeUniforms&
 void Renderer::Impl::send_blade_kinds(const BladeLook& look, const BladeUniforms& uniforms) {
   const std::array<float, kVec4> tufts{static_cast<float>(look.tufts), look.tuft_radius, look.fan, look.tuft_heights};
   const std::array<float, kVec4> stems{look.stems, look.head, look.head_width, look.stem_length};
-  const std::array<float, kVec4> tones{look.dry, look.heart, look.brightness, 0.0f};
+  const std::array<float, kVec4> tones{look.dry, look.heart, look.brightness, look.dry_tips};
   rlSetUniform(uniforms.tufts, tufts.data(), SHADER_UNIFORM_VEC4, 1);
   rlSetUniform(uniforms.stems, stems.data(), SHADER_UNIFORM_VEC4, 1);
   rlSetUniform(uniforms.tones, tones.data(), SHADER_UNIFORM_VEC4, 1);
