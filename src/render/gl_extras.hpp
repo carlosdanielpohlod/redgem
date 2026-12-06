@@ -99,6 +99,9 @@ void set_depth_range(float nearest, float farthest);
 // The most pixels a side of a texture or a render buffer may have on the card: of a picture drawn
 // off screen.
 int largest_target_side();
+// The most times the card filters a texture along a slant (anisotropic filtering): 0 where it does
+// not.
+float largest_anisotropy();
 
 // The color of a framebuffer of float texels, `width` x `height`, as four floats a texel (red,
 // green, blue, alpha), rows bottom first. Waits for the card to finish drawing it.

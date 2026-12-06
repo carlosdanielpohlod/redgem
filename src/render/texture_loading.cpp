@@ -1,5 +1,7 @@
 #include "render/texture_loading.hpp"
 
+#include <rlgl.h>
+
 #include <atomic>
 #include <cstdint>
 #include <cstdlib>
@@ -15,6 +17,7 @@
 #include "core/webp_image.hpp"
 #include "render/compressed_textures.hpp"
 #include "render/frame_hitches.hpp"
+#include "render/gl_extras.hpp"
 
 namespace redgem::render_detail {
 namespace {
@@ -74,11 +77,13 @@ bool brings_mipmaps(const std::vector<std::uint8_t>& encoded) {
   return header && header->levels > 1;
 }
 
-// Filtered so that floors stay sharp at grazing angles.
+// Filtered so that floors stay sharp at grazing angles, as far along a slant as the card takes
+// (asked once: the answer never changes).
 Texture2D filtered(Texture2D texture) {
+  static const int slant = scene_anisotropy(largest_anisotropy());
   if (texture.id == 0) return texture;
   SetTextureFilter(texture, TEXTURE_FILTER_TRILINEAR);
-  SetTextureFilter(texture, TEXTURE_FILTER_ANISOTROPIC_8X);
+  if (slant > 0) rlTextureParameters(texture.id, RL_TEXTURE_FILTER_ANISOTROPIC, slant);
   return texture;
 }
 
