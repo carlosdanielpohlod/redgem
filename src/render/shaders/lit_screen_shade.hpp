@@ -28,12 +28,19 @@ vec2 lastPictureAt() {
 // the blades around keep off, which the shadow map is too coarse to show.)
 float sunInCrease(float open, float sunCosine) { return clamp(abs(sunCosine) + 2.0 * open * open - 1.0, 0.0, 1.0); }
 
+// Where the shade is read: where the fragment was on the last picture; when it was off that picture
+// (a turn of the camera has just brought it into view), where it is now. That is another surface
+// of the last frame's, but near and of the same kind (grass beside grass): left open instead, the
+// strip a turn brings in at the picture's edge would flash bright for a frame, all along the turn.
+vec2 screenShadeAt() {
+  vec2 uv = lastPictureAt();
+  return onPicture(uv) ? uv : gl_FragCoord.xy * screenShadeTexel;
+}
+
 // What the ambient occlusion (x) and the contact shadows (y) leave of each light here.
 vec2 screenShadeHere() {
   if (screenShadeAmount <= 0.0) return vec2(1.0);
-  vec2 uv = lastPictureAt();
-  if (!onPicture(uv)) return vec2(1.0);
-  vec2 shade = texture(screenShade, uv).rg;
+  vec2 shade = texture(screenShade, screenShadeAt()).rg;
   return vec2(mix(1.0, shade.r, screenShadeAmount), shade.g);
 }
 )GLSL";

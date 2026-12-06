@@ -171,6 +171,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- The strip a turn of the camera brings in at the picture's edge no longer flashes bright for a
+  frame with temporal anti-aliasing on: it was left with no ambient occlusion and no contact
+  shadows (it was not on the last frame's picture they are read from), so looking around grass
+  flickered along the edge. It now takes the shade at its spot of that picture.
 - Leaves and grass speckle less with temporal anti-aliasing. Where a leaf's edge lay over another
   layer of leaves, the frames before were thrown away, and that pixel showed one raw sample: a
   bright or dark dot. Those pixels now keep the frames before, held to the colors around them.
