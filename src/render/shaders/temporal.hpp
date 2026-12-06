@@ -183,12 +183,18 @@ bool sameDepth(float expected, float held, float slope, float reach) {
 // Only that material's signed metadata permits the coverage mixture; opaque pixels stay strict.
 bool stochasticSky(float center, float held) { return stochasticDepth(center) && skyDepth(held); }
 
+// Where cut-outs' edges lie layer over layer (leaves), the jitter moves each across the pixel: the
+// texel there may have held another layer's edge last frame, at another depth. That history is
+// kept too, held to the colors around the pixel now, or one sample would stand out as a speck.
+// Never an opaque surface's: what moves past the leaves leaves no trail on them.
+bool edgeOverEdge(Motion motion, float held) { return stochasticDepth(motion.center) && stochasticDepth(held); }
+
 bool depthCompatible(Motion motion, float held, float slope, float reach) {
   if (motion.center <= INVALID_DEPTH) return false;
   if (sameDepth(motion.center, held, slope, reach)) return true;
   if (opaqueDepth(motion.center)) return false;
   if (!stochasticDepth(motion.nearestDepth)) return false;
-  if (stochasticSky(motion.center, held)) return true;
+  if (stochasticSky(motion.center, held) || edgeOverEdge(motion, held)) return true;
   return stochasticDepth(held) && sameDepth(motion.nearestDepth, held, slope, reach);
 }
 
