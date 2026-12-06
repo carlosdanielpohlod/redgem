@@ -458,6 +458,23 @@ at its root and bends `curl` more by its tip (radians), along an even arc. Its r
 `root_shade` as bright as its tip. `segments` are how many pieces it bends in (two triangles
 each, the tip one).
 
+Grass grows in tufts: with `tufts:` a patch's blades stand around that many tufts, within
+`tuft_radius` of a tuft's middle, the outer ones leaning up to `fan` more (radians) and shorter,
+so a tuft arches out. Tufts' heights differ by up to `tuft_heights` (a share), and a tuft's heart
+is `heart` as bright at the root as its edge. A `stems` share of the blades are seed stems:
+`stem_length` times as long, thin and nearly upright, their last `head` (a share) a seed head
+`head_width` wide tinted `head_tint` (a stem's last segment is its head, so it looks the same in
+every level of two segments or more; a level of one segment draws stems without heads, and they
+shrink away toward it). A `dry` share of the blades are tinted `dry_tint`, and each
+blade's brightness differs by up to `brightness`. Tints are `[r, g, b]` or a `Vector3`.
+
+```ruby
+Grass.field("Wild", area: area, ground: island, layer: "grass", spacing: 0.8,
+            tufts: 4, tuft_radius: 0.1, fan: 0.5, tuft_heights: 0.35, heart: 0.5,  # clumps
+            stems: 0.1, stem_length: 1.6, head: 0.25, head_width: 0.02,         # seed heads
+            dry: 0.15, brightness: 0.25)                                         # contrast
+```
+
 The blades are drawn with the template's material: each takes one blade of its picture (the
 columns of the picture's solid texels that run longest), so a field shows the colors of the
 grass card or scan it replaces. With such a material (foliage: textured and cut out or blended)

@@ -5,6 +5,7 @@
 #include <mruby/array.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 #include <utility>
@@ -25,8 +26,8 @@ namespace {
 using namespace binding;
 
 constexpr int kFieldArgs = 17;
-constexpr int kLookNumbers = 9;  // blades, segments, radius, shortest, longest, width, tilt, curl, root shade
-constexpr int kLevelParts = 3;   // a share of the blades, their segments, and the distance it takes over
+constexpr int kLookNumbers = 26;  // see LookAt
+constexpr int kLevelParts = 3;    // a share of the blades, their segments, and the distance it takes over
 constexpr int kMostLevels = 3;
 constexpr int kAnswerParts = 2;  // an id and how many copies (cells) were placed
 constexpr mrb_float kLargestSeed = 4294967295.0;
@@ -39,7 +40,36 @@ constexpr mrb_float kRightAngle = kPi / 2.0;
 constexpr mrb_float kHalfTurn = kPi;
 constexpr mrb_float kLeastBlade = 0.01;  // meters
 constexpr auto kMostCopies = static_cast<int>(kMaxScatteredCopies);
-enum LookAt { kBlades, kSegments, kRadius, kShortest, kLongest, kWidth, kTilt, kCurl, kRootShade };
+constexpr mrb_float kMostTufts = 64.0;
+constexpr mrb_float kShortestStems = 1.0;  // times the blades' length: stems stand no lower
+constexpr mrb_float kLongestStems = 3.0;
+constexpr mrb_float kBrightestTint = 2.0;
+constexpr int kChannels = 3;  // a tint's red, green and blue
+// Where each of the look's numbers is (Grass.look_numbers).
+enum LookAt {
+  kBlades,
+  kSegments,
+  kRadius,
+  kShortest,
+  kLongest,
+  kWidth,
+  kTilt,
+  kCurl,
+  kRootShade,
+  kTufts,
+  kTuftRadius,
+  kFan,
+  kTuftHeights,
+  kStems,
+  kHead,
+  kHeadWidth,
+  kStemLength,
+  kDry,
+  kHeart,
+  kBrightness,
+  kHeadTint,
+  kDryTint = kHeadTint + kChannels
+};
 
 SceneDesc& scene_desc(mrb_state* mrb) {
   return required(mrb, context(mrb).scene_desc, "Grass.field needs a running game");
@@ -72,15 +102,58 @@ void read_bends(mrb_state* mrb, mrb_value look, BladeLook& blades) {
       static_cast<float>(from_to(mrb, look_number(mrb, look, kRootShade), kNoShare, kWholeShare, "root_shade"));
 }
 
-// The blades' look, as Grass.field hands it on: [blades, segments, radius, shortest, longest,
-// width, tilt, curl, root_shade].
+mrb_float share_at(mrb_state* mrb, mrb_value look, LookAt at, const char* name) {
+  return from_to(mrb, look_number(mrb, look, at), kNoShare, kWholeShare, name);
+}
+
+// How many tufts a patch has, how wide they are, how their blades fan out and how their heights differ.
+void read_tufts(mrb_state* mrb, mrb_value look, BladeLook& blades) {
+  blades.tufts =
+      static_cast<int>(std::lround(from_to(mrb, look_number(mrb, look, kTufts), kNothing, kMostTufts, "tufts")));
+  blades.tuft_radius = static_cast<float>(at_least(mrb, look_number(mrb, look, kTuftRadius), kNothing, "tuft_radius"));
+  blades.fan = static_cast<float>(from_to(mrb, look_number(mrb, look, kFan), kNothing, kRightAngle, "fan"));
+  blades.tuft_heights = static_cast<float>(share_at(mrb, look, kTuftHeights, "tuft_heights"));
+}
+
+// How many blades are seed stems, and their heads and length.
+void read_stems(mrb_state* mrb, mrb_value look, BladeLook& blades) {
+  blades.stems = static_cast<float>(share_at(mrb, look, kStems, "stems"));
+  blades.head = static_cast<float>(share_at(mrb, look, kHead, "head"));
+  blades.head_width = static_cast<float>(at_least(mrb, look_number(mrb, look, kHeadWidth), kNothing, "head_width"));
+  blades.stem_length = static_cast<float>(
+      from_to(mrb, look_number(mrb, look, kStemLength), kShortestStems, kLongestStems, "stem_length"));
+}
+
+Vec3 tint_at(mrb_state* mrb, mrb_value look, int first, const char* name) {
+  Vec3 tint;
+  const std::array<float*, kChannels> channels{&tint.x, &tint.y, &tint.z};
+  for (int channel = 0; channel < kChannels; ++channel) {
+    const mrb_float value = mrb_as_float(mrb, mrb_ary_ref(mrb, look, first + channel));
+    *channels[channel] = static_cast<float>(from_to(mrb, value, kNothing, kBrightestTint, name));
+  }
+  return tint;
+}
+
+// How many blades are dry, how dark a tuft's heart is, how blades' brightness differs, and the tints.
+void read_tones(mrb_state* mrb, mrb_value look, BladeLook& blades) {
+  blades.dry = static_cast<float>(share_at(mrb, look, kDry, "dry"));
+  blades.heart = static_cast<float>(share_at(mrb, look, kHeart, "heart"));
+  blades.brightness = static_cast<float>(share_at(mrb, look, kBrightness, "brightness"));
+  blades.head_tint = tint_at(mrb, look, kHeadTint, "head_tint");
+  blades.dry_tint = tint_at(mrb, look, kDryTint, "dry_tint");
+}
+
+// The blades' look, as Grass.field hands it on (Grass.look_numbers: see LookAt).
 BladeLook look_arg(mrb_state* mrb, mrb_value look) {
   if (!is_list(look) || RARRAY_LEN(look) != kLookNumbers)
-    mrb_raise(mrb, E_ARGUMENT_ERROR, "a blade look has 9 numbers");
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "a blade look has 26 numbers");
   BladeLook blades;
   read_counts(mrb, look, blades);
   read_sizes(mrb, look, blades);
   read_bends(mrb, look, blades);
+  read_tufts(mrb, look, blades);
+  read_stems(mrb, look, blades);
+  read_tones(mrb, look, blades);
   return blades;
 }
 

@@ -17,9 +17,14 @@ class Grass
   LEAST_OF_LAYER = 0.5 # the share of a spot layer: needs when least: is not given
   # A blade's look when not given: how many a patch has, their segments (two triangles each, the
   # last one), how far from a patch's middle they stand (meters), how long and wide (at the root),
-  # how far they lean at the root and curl more by the tip (radians), and their roots' shade.
+  # how far they lean at the root and curl more by the tip (radians), and their roots' shade. Then
+  # their tufts (how many a patch has, 0: none; their radius, fan and height spread), seed stems (the
+  # share of blades; their head's share and width, how much longer) and tones (the share dry, a
+  # tuft's heart's root shade, the brightness spread; the heads' and dry blades' tints).
   LOOK = { blades: 60, segments: 5, radius: 0.35, length: 0.3..0.8, width: 0.012, tilt: 0.45, curl: 1.9,
-           root_shade: 0.3 }.freeze
+           root_shade: 0.3, tufts: 0, tuft_radius: 0.12, fan: 0.6, tuft_heights: 0.0, stems: 0.0, head: 0.2,
+           head_width: 0.012, stem_length: 1.25, dry: 0.0, heart: 1.0, brightness: 0.0,
+           head_tint: [0.95, 0.85, 0.6], dry_tint: [1.0, 0.88, 0.6] }.freeze
 
   attr_reader :count
 
@@ -28,7 +33,8 @@ class Grass
   # lods: [[share of the blades, segments, meters], ...] up to three lighter levels, each taking over
   # from its distance (over fade meters), its blades wider by as much as there are fewer.
   # The look (see LOOK): blades:, segments:, radius:, length: (a range or a number), width:, tilt:,
-  # curl:, root_shade:.
+  # curl:, root_shade:, tufts:, tuft_radius:, fan:, tuft_heights:, stems:, head:, head_width:,
+  # stem_length:, dry:, heart:, brightness:, head_tint:, dry_tint: (tints: [r, g, b] or Vector3).
   def self.field(template, area:, ground:, spacing: 1.0, seed: 0, scale: 1.0, layer: nil, least: nil, lods: nil,
                  **options)
     low, high = area
@@ -54,9 +60,24 @@ class Grass
   end
 
   # The look in the order Grass.__field takes it.
-  def self.look_numbers(blades:, segments:, radius:, length:, width:, tilt:, curl:, root_shade:)
+  def self.look_numbers(blades:, segments:, radius:, length:, width:, tilt:, curl:, root_shade:, **kinds)
     shortest, longest = length.is_a?(Range) ? [length.begin, length.end] : [length, length]
-    [blades, segments, radius, shortest, longest, width, tilt, curl, root_shade].map(&:to_f)
+    [blades, segments, radius, shortest, longest, width, tilt, curl, root_shade, *kind_numbers(**kinds)].map(&:to_f)
+  end
+
+  # Tufts, seed stems and tones, in the order Grass.__field takes them.
+  def self.kind_numbers(tufts:, tuft_radius:, fan:, tuft_heights:, stems:, head:, head_width:, stem_length:, dry:,
+                        heart:, brightness:, head_tint:, dry_tint:)
+    [tufts, tuft_radius, fan, tuft_heights, stems, head, head_width, stem_length, dry, heart, brightness,
+     *rgb(head_tint, "head_tint"), *rgb(dry_tint, "dry_tint")]
+  end
+
+  # A tint's red, green and blue: a Vector3 or three numbers.
+  def self.rgb(color, name)
+    return [color.x, color.y, color.z] if color.is_a?(Vector3)
+    return color if color.is_a?(Array) && color.size == 3
+
+    raise ArgumentError, "Grass.field: #{name}: is a Vector3 or [r, g, b]"
   end
 
   def initialize(id, count)

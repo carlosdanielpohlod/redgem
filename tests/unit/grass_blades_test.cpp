@@ -237,3 +237,14 @@ TEST_CASE("drawn nearer by the quality, a level thins nearer: toward a switch al
   CHECK(last.to == doctest::Approx(kEnd * kReach));
   CHECK(last.from == doctest::Approx(kEnd * kReach - kFade));
 }
+
+TEST_CASE("a blade mesh's bounds hold its seed stems and tufts") {
+  BladeLook look = look_of(kBlades, kSegments);
+  look.stems = 0.5f;
+  look.stem_length = 1.5f;
+  look.tufts = 3;
+  look.tuft_radius = 0.1f;
+  const MeshDesc mesh = blade_mesh("Tuft blades", look, kMaterial);
+  CHECK(mesh.bounds.max.y == doctest::Approx(kLongest * 1.5f));
+  CHECK(mesh.bounds.max.x >= kRadius + 0.1f + kLongest * 1.5f);
+}
