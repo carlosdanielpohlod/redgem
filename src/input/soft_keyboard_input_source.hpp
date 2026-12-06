@@ -29,6 +29,7 @@ class SoftKeyboardInputSource final : public InputSource {
   bool is_key_down(Key key) const override { return devices_.is_key_down(key) || holds(key); }
   MouseSample mouse() const override { return devices_.mouse(); }
   bool touch_pointer() const override { return devices_.touch_pointer(); }
+  bool mouse_jumped() const override { return devices_.mouse_jumped(); }
   GamepadSample gamepad(std::size_t pad) const override { return devices_.gamepad(pad); }
   // What the devices typed, then the keyboard's letters this frame takes.
   std::string typed_text() const override;
