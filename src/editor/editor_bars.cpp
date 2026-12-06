@@ -21,7 +21,7 @@ namespace {
 
 using namespace editor_config;
 
-constexpr float kRightButtons = 2.0f;  // Build and the Inspector toggle
+constexpr float kRightButtons = 2.0f;  // Build and the right panel's toggle
 constexpr float kPlayControls = 2.0f;  // Play/Stop and Pause, centered together
 constexpr const char* kToolbarId = "##toolbar";
 constexpr const char* kStatusBarId = "##status";
@@ -104,13 +104,13 @@ void EditorApp::draw_play_controls() {
   ImGui::EndDisabled();
 }
 
-// Right of the toolbar: the game's name, Build and the Inspector toggle.
+// Right of the toolbar: the game's name, Build and the right panel's toggle.
 void EditorApp::draw_game_tools() {
   draw_game_name();
   ImGui::SameLine();
   draw_build_button();
   ImGui::SameLine(0.0f, ui::scaled(kToolbarGroupGap));
-  ui::toggle_button(ICON_FA_TABLE_LIST, tr("editor.toolbar.inspector"), panels_.inspector);
+  ui::toggle_button(ICON_FA_TABLE_LIST, tr("editor.toolbar.side_panel"), panels_.side);
 }
 
 // The game's name (with a dot while the scene has unsaved changes), placed so that the buttons

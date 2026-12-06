@@ -6,6 +6,7 @@
 // ends a conflict on a binary (a scene, a model) with mine or theirs, never a merge. Git runs on a
 // thread of its own (vcs/vcs_job.hpp): the panel shows its step, and its error when it fails.
 
+#include <cstddef>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -51,6 +52,8 @@ class ChangesPanel {
 
   bool busy() const { return job_.busy(); }
   const vcs::RepoView& view() const { return view_; }
+  // How many files changed since the last saved version, as the panel last looked (its rail badge).
+  std::size_t pending_changes() const { return view_.status.files.size(); }
   const std::string& error() const { return error_; }
   // The text key of what is missing (git or git-lfs); empty once both were found.
   const std::string& missing_tool() const { return missing_tool_; }

@@ -66,8 +66,10 @@ void EditorApp::draw_interface() {
   draw_menu_bar();
   draw_toolbar();
   draw_status_bar();
+  draw_rail();
   draw_dockspace();
   draw_panels();
+  draw_agent_tip();
   draw_build_status();
   end_abandoned_gizmo_drag();
   draw_dialogs();

@@ -26,8 +26,21 @@ constexpr int kInputLines = 3;          // how tall the prompt box is, in lines 
 constexpr float kPickerWidth = 150.0f;  // pixels
 constexpr float kEntryGap = 6.0f;       // pixels between entries
 constexpr const char* kWhitespace = " \t\r\n";
-constexpr float kBothSides = 2.0f;       // padding counted above and below
-constexpr float kRowsUnderInput = 2.0f;  // the attachments' row and the buttons' row
+constexpr float kBothSides = 2.0f;              // padding counted above and below
+constexpr float kRowsUnderInput = 2.0f;         // the attachments' row and the buttons' row
+constexpr float kInputBorder = 1.0f;            // pixels of accent around the message box
+constexpr float kWelcomeTitleScale = 1.3f;      // of the font's size
+constexpr ImVec2 kExampleAlign{0.0f, 0.5f};     // example prompts read from the left
+constexpr ImVec2 kExamplePadding{12.0f, 9.0f};  // pixels
+constexpr float kExampleBorder = 1.0f;          // pixels
+constexpr int kExampleStyleVars = 3;
+constexpr int kExampleStyleColors = 2;
+// The empty panel's example prompts: what the agent can be asked, a click puts it in the box.
+constexpr const char* kExampleKeys[kAgentExamples] = {
+    "editor.agent.example_trees",
+    "editor.agent.example_spin",
+    "editor.agent.example_frame_rate",
+};
 // While an answer streams in, its markdown is read again at most this often (seconds): reading a
 // long answer again for every piece would cost the frame more and more.
 constexpr double kReparseEvery = 0.1;
@@ -63,9 +76,10 @@ float input_height() {
   return ImGui::GetTextLineHeight() * kInputLines + ImGui::GetStyle().FramePadding.y * kBothSides;
 }
 
-// The room the prompt box and the buttons under it take.
+// The room the context line, the prompt box and the buttons under it take.
 float composer_height() {
-  return input_height() + ImGui::GetFrameHeightWithSpacing() * kRowsUnderInput + ImGui::GetStyle().ItemSpacing.y;
+  return ImGui::GetTextLineHeightWithSpacing() + input_height() + ImGui::GetFrameHeightWithSpacing() * kRowsUnderInput +
+         ImGui::GetStyle().ItemSpacing.y;
 }
 
 // Whether markdown read when the text was `parsed_length` long is to be read again now.
@@ -86,13 +100,30 @@ bool out_of_sight(float height) {
   return height > kNotMeasured && !ImGui::IsRectVisible(ImVec2(ImGui::GetContentRegionAvail().x, height));
 }
 
-// What the panel is for, before any conversation.
-void draw_no_session() {
-  ImGui::TextColored(palette::kMuted, "%s", ICON_FA_ROBOT);
-  ImGui::SameLine();
-  ImGui::PushStyleColor(ImGuiCol_Text, palette::kMuted);
-  ImGui::TextWrapped("%s", tr("editor.agent.no_session"));
-  ImGui::PopStyleColor();
+// `times` the current font's size, as PushFont takes a size: before the interface's scale.
+float unscaled_font_size(float times) {
+  const ImGuiStyle& style = ImGui::GetStyle();
+  return ImGui::GetFontSize() * times / (style.FontScaleMain * style.FontScaleDpi);
+}
+
+// Example prompts are wide buttons with a border, their text on the left.
+void push_example_style() {
+  ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, kExampleAlign);
+  ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(ui::scaled(kExamplePadding.x), ui::scaled(kExamplePadding.y)));
+  ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, kExampleBorder);
+  ImGui::PushStyleColor(ImGuiCol_Border, palette::kFrameBorder);
+  ImGui::PushStyleColor(ImGuiCol_Button, palette::kFrame);
+}
+
+void pop_example_style() {
+  ImGui::PopStyleColor(kExampleStyleColors);
+  ImGui::PopStyleVar(kExampleStyleVars);
+}
+
+// What the context line says: the selected object, or nothing, and the scene.
+std::string context_text(const AgentContext& context) {
+  if (context.object.empty()) return tr("editor.agent.context_none", {{"scene", context.scene}});
+  return tr("editor.agent.context_object", {{"object", context.object}, {"scene", context.scene}});
 }
 
 // The transcript showed its end when this frame began (before anything new is drawn): it stays there
@@ -105,16 +136,9 @@ AgentPanel::AgentPanel(AgentPanelSetup setup)
     : setup_(std::move(setup)), agents_(agent::read_agents(setup_.agents_file)) {
   if (!setup_.sessions_file.empty()) past_ = agent::read_sessions(setup_.sessions_file, setup_.game);
   // (The conversation the game was left with comes back, so that closing the editor never loses it;
-  // but only once the panel is shown or used: an agent is not started for a panel nobody looks at.)
+  // but only once the user opens the Agent or sends a prompt: an agent is not started unasked.)
   reopen_pending_ = can_reopen_last();
   if (!setup_.voice.settings_file.empty()) voice_ = std::make_unique<voice::VoiceInput>(setup_.voice);
-}
-
-// The panel can be seen: not a docked tab behind another (a docked window is begun before its tab
-// is shown, the first frame).
-bool tab_in_sight() {
-  const ImGuiWindow* window = ImGui::GetCurrentWindow();
-  return !window->DockIsActive || window->DockTabIsVisible;
 }
 
 // There is a last conversation to reopen, with an agent still in the list.
@@ -127,9 +151,19 @@ std::vector<agent::AgentProfile>::const_iterator AgentPanel::agent_named(const s
                       [&](const agent::AgentProfile& agent) { return agent.name == name; });
 }
 
-void AgentPanel::reopen_if_pending() {
-  if (!std::exchange(reopen_pending_, false)) return;
+// True when the last conversation is being brought back now (its agent started).
+bool AgentPanel::reopen_if_pending() {
+  if (!std::exchange(reopen_pending_, false)) return false;
   open_past(agent::PastSession(past_.front()));
+  reopened_ = connection_ != nullptr;
+  return reopened_;
+}
+
+// The conversation brought back failed before taking the prompt: a new one takes it.
+void AgentPanel::start_over() {
+  std::string text = std::move(queued_);
+  start_session();
+  queue(text);
 }
 
 AgentPanel::~AgentPanel() = default;
@@ -173,6 +207,7 @@ void AgentPanel::open_past(const agent::PastSession& session) {
 
 void AgentPanel::end_session() {
   connection_.reset();  // (stops the agent's program)
+  reopened_ = false;
   title_ = {};
   start_error_.clear();
   queued_.clear();
@@ -182,13 +217,21 @@ void AgentPanel::end_session() {
 
 bool AgentPanel::send(const std::string& text) {
   if (blank(text)) return false;
-  reopen_if_pending();  // (the user goes on with the conversation they left)
+  prompted_ = true;
+  // (The user goes on with the conversation they left, once it is back: should it not come back,
+  // a new one takes the prompt.)
+  if (reopen_if_pending()) return queue(text);
   if (!live()) {
     start_session();
-    queued_ = text;
-    return connection_ != nullptr;
+    return queue(text);
   }
   return prompt_now(text);
+}
+
+// The prompt waits for the conversation to be ready (see poll).
+bool AgentPanel::queue(const std::string& text) {
+  queued_ = text;
+  return connection_ != nullptr;
 }
 
 // Sends a prompt to a conversation that is ready, and remembers the conversation for the game.
@@ -231,8 +274,10 @@ void AgentPanel::poll() {
   if (!connection_) return;
   connection_->poll();
   if (queued_.empty()) return;
-  if (connection_->client().state() == AgentState::Failed) return give_back_queued();
+  if (connection_->client().state() == AgentState::Failed)
+    return std::exchange(reopened_, false) ? start_over() : give_back_queued();
   if (connection_->client().state() != AgentState::Ready) return;
+  reopened_ = false;
   prompt_now(queued_);
   queued_.clear();
 }
@@ -254,10 +299,10 @@ void AgentPanel::take_back_returned() {
   cursor_ = std::string::npos;
 }
 
-void AgentPanel::draw() {
+void AgentPanel::draw(const std::function<void()>& header) {
   const bool shown = ImGui::Begin(window_title(editor_config::kAgentTitle, editor_config::kAgentWindow));
-  if (shown && tab_in_sight()) reopen_if_pending();
   if (shown) {
+    if (header) header();
     draw_toolbar();
     draw_problem();
     draw_transcript();
@@ -347,7 +392,7 @@ void AgentPanel::draw_transcript() {
   if (connection_) {
     draw_entries(connection_->client());
   } else if (start_error_.empty()) {
-    draw_no_session();
+    draw_welcome();
   }
   // (Every frame, not only when an entry came: an answer keeps growing after it came, as its markdown
   // is read again and the heights of entries out of sight are measured.)
@@ -440,7 +485,51 @@ const std::vector<agent::Block>& AgentPanel::markdown(std::size_t entry, const s
   return parsed.blocks;
 }
 
+// What the panel is for, before any conversation: what the agent does, and prompts to start from.
+void AgentPanel::draw_welcome() {
+  ImGui::PushFont(nullptr, unscaled_font_size(kWelcomeTitleScale));
+  ImGui::TextColored(palette::kTextBright, "%s", tr("editor.agent.welcome_title"));
+  ImGui::PopFont();
+  ImGui::PushStyleColor(ImGuiCol_Text, palette::kMuted);
+  ImGui::TextWrapped("%s", tr("editor.agent.welcome_text"));
+  ImGui::PopStyleColor();
+  ImGui::Spacing();
+  draw_examples();
+}
+
+void AgentPanel::draw_examples() {
+  ImGui::TextColored(palette::kMuted, "%s", tr("editor.agent.try"));
+  push_example_style();
+  for (std::size_t example = 0; example < kAgentExamples; ++example) {
+    ImGui::PushID(static_cast<int>(example));
+    if (ImGui::Button(tr(kExampleKeys[example]), ImVec2(editor_config::kFillWidth, 0.0f))) use_example(example);
+    ImGui::PopID();
+  }
+  pop_example_style();
+}
+
+void AgentPanel::use_example(std::size_t example) {
+  if (example < kAgentExamples) example_ = tr(kExampleKeys[example]);
+}
+
+// An example picked goes into the box in place of what it held (let go of first, like a prompt
+// given back: see take_back_returned), and the box takes the keyboard.
+void AgentPanel::take_example() {
+  if (example_.empty()) return;
+  if (ImGui::GetActiveID() == ImGui::GetID(kPromptId)) ImGui::ClearActiveID();
+  input_ = std::exchange(example_, std::string());
+  cursor_ = std::string::npos;
+  focus_input_ = true;
+}
+
+// The selected object and the scene: what the agent's tools work on.
+void AgentPanel::draw_context() {
+  const AgentContext context = setup_.context ? setup_.context() : AgentContext{};
+  ImGui::TextColored(palette::kMuted, "%s", context_text(context).c_str());
+}
+
 void AgentPanel::draw_composer() {
+  draw_context();
   draw_attachments();
   draw_input();
   draw_actions();
@@ -464,16 +553,26 @@ void AgentPanel::draw_input() {
   take_back_returned();
   handle_voice_keys();
   take_dictated();
+  take_example();
   if (std::exchange(focus_input_, false)) ImGui::SetKeyboardFocusHere();
-  const float height = input_height();
-  const ImGuiInputTextFlags flags = ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CtrlEnterForNewLine |
-                                    ImGuiInputTextFlags_CallbackAlways;
-  const bool entered =
-      ImGui::InputTextMultiline(kPromptId, &input_, ImVec2(-1.0f, height), flags, &AgentPanel::follow_cursor, this);
+  const bool entered = draw_prompt_box();
   if (shows_hint()) draw_hint(tr("editor.agent.input_hint"));
   if (!entered) return;
   send_input();
   focus_input_ = true;
+}
+
+// The message box, framed in the accent color. True when Enter sent what it holds.
+bool AgentPanel::draw_prompt_box() {
+  const ImGuiInputTextFlags flags = ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CtrlEnterForNewLine |
+                                    ImGuiInputTextFlags_CallbackAlways;
+  ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, kInputBorder);
+  ImGui::PushStyleColor(ImGuiCol_Border, palette::kAccent);
+  const bool entered = ImGui::InputTextMultiline(kPromptId, &input_, ImVec2(editor_config::kFillWidth, input_height()),
+                                                 flags, &AgentPanel::follow_cursor, this);
+  ImGui::PopStyleColor();
+  ImGui::PopStyleVar();
+  return entered;
 }
 
 void AgentPanel::send_input() {

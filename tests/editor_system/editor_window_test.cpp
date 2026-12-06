@@ -688,8 +688,15 @@ namespace {
 
 class PreferencesHome {
  public:
-  explicit PreferencesHome(const std::filesystem::path& directory) { platform::set_user_data_dir(directory); }
-  ~PreferencesHome() { platform::set_user_data_dir({}); }
+  explicit PreferencesHome(const std::filesystem::path& directory) : previous_(platform::user_data_dir()) {
+    platform::set_user_data_dir(directory);
+  }
+  ~PreferencesHome() { platform::set_user_data_dir(previous_); }
+  PreferencesHome(const PreferencesHome&) = delete;
+  PreferencesHome& operator=(const PreferencesHome&) = delete;
+
+ private:
+  std::filesystem::path previous_;
 };
 
 void check_compact_preferences(EditorApp& app) {
