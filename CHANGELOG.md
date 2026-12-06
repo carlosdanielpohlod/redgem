@@ -15,6 +15,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-06
+
 ### Migrating
 
 - Normal maps now show (see Fixed). A game needs no change; one tuned against the flat look may
@@ -182,6 +184,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A quick look down from a tree's crown no longer lays hard-edged dark rectangles on the ground for
+  a frame: the wide strip the turn brought in took the ambient occlusion and contact shadows of
+  what was at its spot of the last picture (the leaves and branches, deep in shade). It now takes
+  them only from a surface as far from the eye, and none otherwise.
 - The strip a turn of the camera brings in at the picture's edge no longer flashes bright for a
   frame with temporal anti-aliasing on: it was left with no ambient occlusion and no contact
   shadows (it was not on the last frame's picture they are read from), so looking around grass
@@ -215,12 +221,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   (16 unless the game sets it) in each room; it held 8. Pass `--max-players 8` to keep rooms of 8.
 - `redgem shot` now exits non-zero when the graphics card runs out of memory (it warned and exited
   0). Scripts that run it see a failure there.
-
-- The network protocol is version 4: machines of 0.7.0 or older cannot join a game of this
-  release, nor it theirs. Games need no change.
-- The AppImage is now `RedGem-x86_64.AppImage` (it was `redgem-linux-x86_64.AppImage`), as the
-  AppImage catalog asks. Update links and scripts that download it by name. The other downloads keep
-  their names. Games need no change.
 
 ### Added
 

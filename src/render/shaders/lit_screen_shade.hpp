@@ -28,21 +28,39 @@ vec2 lastPictureAt() {
 // the blades around keep off, which the shadow map is too coarse to show.)
 float sunInCrease(float open, float sunCosine) { return clamp(abs(sunCosine) + 2.0 * open * open - 1.0, 0.0, 1.0); }
 
-// Where the shade is read: where the fragment was on the last picture; when it was off that picture
-// (a turn of the camera has just brought it into view), where it is now. That spot of the last
-// picture showed what the turn has since moved inward: the surface right beside it, most often of
-// the same kind (grass beside grass), though not checked (its depth is not kept). Left open
-// instead, the strip a turn brings in at the picture's edge flashed bright for a frame, all along
-// the turn.
-vec2 screenShadeAt() {
+// How far the surface the shade was worked out for is from the eye (its b: see
+// ambient_occlusion.hpp, whose encoding these repeat), and how near a surface's own distance must
+// be to it to borrow it: within a factor of 1.5 either way.
+const float SHADE_LOG_NEAREST = -4.0;
+const float SHADE_LOG_SPAN = 16.0;
+const float SAME_SHADE_DISTANCE = 0.585;  // log2 of 1.5
+
+// Whether the shade at a spot of the last picture (`shade`) was worked out for a surface as far
+// from the eye as this fragment.
+bool sameDistance(vec4 shade) {
+  float there = SHADE_LOG_NEAREST + shade.b * SHADE_LOG_SPAN;
+  return abs(log2(length(viewPos - fragPosition)) - there) < SAME_SHADE_DISTANCE;
+}
+
+// The shade here: read where the fragment was on the last picture. When it was off that picture (a
+// turn of the camera has just brought it into view), it is borrowed from the spot it is at now,
+// which showed what the turn has since moved inward: most often the surface right beside it, of
+// the same kind (grass beside grass). Left open instead, the strip a turn brings in at the
+// picture's edge flashed bright for a frame, all along the turn. But a quick turn brings in a wide
+// strip, where that spot showed something else (looking down from a tree's crown, its leaves and
+// branches): borrowed, their deep shade darkened the ground as a dark rectangle. So it is borrowed
+// only from a surface as far from the eye, and left open otherwise.
+vec4 screenShadeRead() {
   vec2 uv = lastPictureAt();
-  return onPicture(uv) ? uv : gl_FragCoord.xy * screenShadeTexel;
+  if (onPicture(uv)) return texture(screenShade, uv);
+  vec4 borrowed = texture(screenShade, gl_FragCoord.xy * screenShadeTexel);
+  return sameDistance(borrowed) ? borrowed : vec4(1.0);
 }
 
 // What the ambient occlusion (x) and the contact shadows (y) leave of each light here.
 vec2 screenShadeHere() {
   if (screenShadeAmount <= 0.0) return vec2(1.0);
-  vec2 shade = texture(screenShade, screenShadeAt()).rg;
+  vec2 shade = screenShadeRead().rg;
   return vec2(mix(1.0, shade.r, screenShadeAmount), shade.g);
 }
 )GLSL";

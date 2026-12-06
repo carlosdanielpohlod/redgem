@@ -7,7 +7,8 @@ namespace redgem::shaders {
 // Screen-space ambient occlusion from the scene's depth: how enclosed each pixel is by the
 // geometry around it (r; white = open, dark = in a crease or under something), and its contact
 // shadow (g): whether a ray toward the sun meets something within a short reach, as the shadow
-// map is too coarse to show (grass at the foot of a rock, a boot on the ground). The view model's
+// map is too coarse to show (grass at the foot of a rock, a boot on the ground), and how far the
+// surface is from the eye (b, as the lit shader reads it: see lit_screen_shade.hpp). The view model's
 // depths are squeezed in front of the world's (see renderer_view_model.cpp), seen through a field of
 // view of its own: its pixels are worked out in its own space, among its own surfaces alone, over a
 // reach the size of hands and a weapon (its own shadow map shows the sun's contacts).
@@ -47,6 +48,8 @@ const float CONTACT_BIAS = 0.02;      // meters: keeps a surface from shadowing 
 const float CONTACT_BIAS_PER_METER = 0.004;  // ... more with distance, as a pixel's depth spans more
 const float CONTACT_FADE_START = 25.0;  // meters: farther, the shadow map shows enough
 const float CONTACT_FADE_END = 40.0;
+const float SHADE_LOG_NEAREST = -4.0;  // log2 of the meters b holds as 0 (lit_screen_shade.hpp)
+const float SHADE_LOG_SPAN = 16.0;     // ... and from there to 1
 const vec2 NOISE_DIRECTION = vec2(12.9898, 78.233);  // the usual one-line hash: a sine too fast to follow
 const float NOISE_SCALE = 43758.5453;
 
@@ -72,6 +75,9 @@ vec3 viewPosition(vec2 uv, bool held) {
   float depth = viewDepth(uv, held);
   return vec3((uv * CLIP_RANGE - 1.0) * vec2(lens(held) * aspect, lens(held)) * depth, -depth);
 }
+
+// How far a surface is from the eye, as b holds it: log2 of its meters, from the nearest held.
+float distanceCode(vec3 position) { return clamp((log2(length(position)) - SHADE_LOG_NEAREST) / SHADE_LOG_SPAN, 0.0, 1.0); }
 
 float noise(vec2 p) { return fract(sin(dot(p, NOISE_DIRECTION)) * NOISE_SCALE); }
 
@@ -156,11 +162,11 @@ void main() {
   float open = 1.0 - occluded / float(SAMPLES);
   open = mix(open, 1.0, smoothstep(FAR_FADE_START, FAR_FADE_END, -position.z));
   float sun = held ? 1.0 : mix(sunOpen(position, normal, noise(gl_FragCoord.yx)), 1.0, smoothstep(CONTACT_FADE_START, CONTACT_FADE_END, -position.z));
-  finalColor = vec4(open, sun, 1.0, 1.0);
+  finalColor = vec4(open, sun, distanceCode(position), 1.0);
 }
 )GLSL";
 
-// One direction of the occlusion's blur (r and g), which keeps to one surface: a texel across a
+// One direction of the occlusion's blur (r and g; b, the distance, is kept), which keeps to one surface: a texel across a
 // jump in depth (an edge) counts for nothing, so that what is behind an edge is not darkened by what
 // is in front of it.
 inline constexpr const char* kOcclusionBlurFragment = R"GLSL(
@@ -199,7 +205,7 @@ void main() {
     sum += texture(texture0, at).rg * weight;
     total += weight;
   }
-  finalColor = vec4(sum / total, 1.0, 1.0);
+  finalColor = vec4(sum / total, texture(texture0, fragTexCoord).b, 1.0);
 }
 )GLSL";
 
