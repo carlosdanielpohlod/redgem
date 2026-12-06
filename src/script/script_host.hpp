@@ -199,6 +199,9 @@ class ScriptHost {
   // Runnable and started: its callbacks are called.
   bool running(const BehaviourSlot& slot) const;
   void disable_failed(std::size_t index, const char* method, const std::string& error);
+  // Stops the characters the behaviour `walker` (its Ruby object) last told to walk: it no longer
+  // runs, and character.move is kept until set again.
+  void stop_walked_by(const void* walker);
   // The result of running a script's code, failed if the code set the engine's constants.
   RubyResult guarded(const RubyResult& result);
   // Puts back the engine's constants a method set while behaviours ran, reported as their error.

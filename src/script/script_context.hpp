@@ -91,6 +91,10 @@ struct ScriptContext {
   // outside a running engine.
   SceneDesc* scene_desc = nullptr;
   PhysicsWorld* physics = nullptr;
+  // The behaviour whose callback runs now (its Ruby object; null outside one), and the one that
+  // last told each character to walk: when that one is disabled, the character stops.
+  const void* running_behaviour = nullptr;
+  std::map<ObjectId, const void*> character_walkers;
   SceneJoints scene_joints;  // made with the scene's bodies, and with those of what is spawned
   InputState* input = nullptr;
   TimeInfo time;

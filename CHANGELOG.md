@@ -175,6 +175,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   frame with temporal anti-aliasing on: it was left with no ambient occlusion and no contact
   shadows (it was not on the last frame's picture they are read from), so looking around grass
   flickered along the edge. It now takes the shade at its spot of that picture.
+- A character stops walking when the behaviour that last told it to walk fails (and is disabled):
+  `character.move` is kept until set again, so a hero whose script stopped running went on walking
+  the last way it was told.
+- Playing in the editor, a first-person view no longer jumps when the Scene view gets the focus: the
+  mouse moves the game only while the view has the focus, the jump of the pointer to the window's
+  middle as the game captures it is no motion, and the click that gives the view the focus is not
+  the game's (it no longer fires a gun).
 - Leaves and grass speckle less with temporal anti-aliasing. Where a leaf's edge lay over another
   layer of leaves, the frames before were thrown away, and that pixel showed one raw sample: a
   bright or dark dot. Those pixels now keep the frames before, held to the colors around them.
