@@ -67,6 +67,7 @@
 #include "render/shaders/lit_fragment.hpp"
 #include "render/shadow_cascades.hpp"
 #include "render/still_casters.hpp"
+#include "render/view_model_shadow.hpp"
 #include "render/sky_harmonics.hpp"
 #include "render/sky_light.hpp"
 #include "render/temporal.hpp"
@@ -110,6 +111,14 @@ inline constexpr int kMultipleSlot = 24;
 inline constexpr int kHighestAirSlot = kMultipleSlot;  // the card needs one texture unit more
 // The camera's ambient occlusion and contact shadows, read by its lit pass (shaders/lit_screen_shade.hpp).
 inline constexpr int kScreenShadeSlot = 25;
+// The view model's own sun shadow, read while it is drawn (render/view_model_shadow.hpp).
+inline constexpr int kViewModelShadowSlot = 26;
+// The share of the depth buffer, at its near end, the view model's depths are squeezed into (see
+// renderer_view_model.cpp). The world's are behind it but for what is closer to the eye than a
+// twentieth of the near distance past the near plane (and is clipped about there anyway). A share
+// this wide keeps the view model's depths a tenth of a millimeter apart: fine enough for the
+// camera's ambient occlusion to work its surfaces out from them.
+inline constexpr float kViewModelDepths = 0.05f;
 // Where the motion resolve reads the lit pass's motion and depth of several samples a pixel (no
 // other texture is read then).
 inline constexpr int kMotionSamplesSlot = 0;
@@ -546,6 +555,14 @@ struct Renderer::Impl {
   std::uint64_t screen_shade_scene = 0;  // the scene (scene_uploads) it was drawn of
   render_detail::FrameSun frame_sun;     // the frame's sun and sky light
   float view_model_fov = 0.0f;           // degrees: the view model's field of view this frame
+  bool view_model_in_frame = false;      // the frame drew a view model (its depths are in the picture's)
+  float sun_shadow_strength = 0.0f;      // how dark the sun's shadows are this frame (0: none drawn)
+  // The view model's own sun shadow: its depth as the sun sees it, made when a frame first draws
+  // one, the matrix into that view, and whether this frame drew it.
+  RenderTexture2D view_model_shadow{};
+  Matrix view_model_light{};
+  bool view_model_shadowed = false;
+  bool view_model_shadow_refused = false;  // the card could not make its target: none is drawn
   std::array<Matrix, render_math::kMaxShadowCascades> light_matrices{};  // into each cascade's view
   // What the shadow map holds of each cascade, for the far ones to be kept (see
   // render_math::keeps_cascade), and the count of the frames drawn.
@@ -1036,9 +1053,18 @@ struct Renderer::Impl {
   // --- The view model (renderer_view_model.cpp) ---------------------------------------------------
 
   // A first-person weapon or hands: drawn after the world, its depths in front of all of it (it
-  // never goes into a wall), with a field of view of its own, the sun unshadowed and a fill light
-  // of its own.
+  // never goes into a wall), with a field of view of its own, in the world's shadow at the eye and
+  // its own shadow, the camera's ambient occlusion, and a fill light of its own.
   void draw_view_model(const Camera3D& camera);
+  // Its own sun shadow (render/view_model_shadow.hpp), drawn with the frame's other shadows.
+  void draw_view_model_shadow(Vec3 viewer);
+  bool view_model_shadow_wanted();
+  bool ensure_view_model_shadow();
+  // Its casters' depth into view_model_shadow, as the sun sees them from `sun`.
+  void draw_view_model_depth(const render_math::ViewModelSunView& sun, Vec3 viewer);
+  void draw_view_model_casters(Vec3 viewer);
+  // Tells the lit shader whether the view model's shadow is read, and where it is.
+  void send_view_model_shadow(bool on);
   // Whether an object is drawn as the view model this frame: it or an object it is under says so,
   // and the view draws view models apart.
   bool drawn_apart(const Scene& scene, const GameObject& object) const;
@@ -1047,7 +1073,8 @@ struct Renderer::Impl {
   void light_view_model(Vec3 viewer);
   // Its objects and their see-through parts; returns where their record numbers start in `slots`.
   std::size_t draw_view_model_objects(Vec3 viewer);
-  void gather_view_model(bool mirrored, Vec3 viewer);
+  // Its objects of one winding into `batches` (in a depth pass, those that cast a shadow).
+  void gather_view_model(bool mirrored, Vec3 viewer, bool depth_pass);
   // Where it covers the picture, into the motion target's alpha: the frames before count for less
   // there (its motion is not the world's).
   void mark_view_model_cover(std::size_t first, Vec3 viewer);
@@ -1179,6 +1206,7 @@ struct Renderer::Impl {
   void post_process(const Environment& env, const RenderTexture2D* output);
   void draw_occlusion(float amount);
   void blur_occlusion();
+  void send_view_model_depths(const Shader& program) const;
   // Whether the camera's lit pass reads the occlusion drawn after the last frame (see screen_shade_amount).
   bool screen_shade_readable() const;
   void begin_screen_shade();

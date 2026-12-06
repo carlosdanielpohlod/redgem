@@ -101,6 +101,7 @@ void Renderer::Impl::draw_shadow_map(const Camera3D& camera, const Environment& 
     draw_sun_depth(camera, to_sun, env, particles);
   else
     forget_kept_cascades();  // (what changes meanwhile is not followed: they are drawn afresh after)
+  sun_shadow_strength = strength;
   send_shadow_strength(shader, lit_uniforms.shadows, strength);
   send_shadow_strength(particle_shader, particle_uniforms.shadows, strength);
   bind_for_the_frame(shader, lit_uniforms.shadows.map, kShadowTextureSlot, shadow.depth.id);

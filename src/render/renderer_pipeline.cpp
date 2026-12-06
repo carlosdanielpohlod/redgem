@@ -126,6 +126,8 @@ void Renderer::Impl::assign_lit_slots(const shaders::LitFeatures& features) {
   assign_slot(shader, lit_uniforms.sky_reflections, kSkyReflectionSlot);
   assign_slot(shader, lit_uniforms.sky_reflectance, kSkyReflectanceSlot);
   assign_slot(shader, lit_uniforms.screen_shade, kScreenShadeSlot);
+  if (has_texture_units(kViewModelShadowSlot + 1))
+    assign_slot(shader, lit_uniforms.view_model_shadow_map, kViewModelShadowSlot);
   assign_terrain_slots(features);
   if (features.atmosphere) assign_air_slots(shader);
 }

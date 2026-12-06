@@ -94,6 +94,7 @@ void Renderer::Impl::prepare_frame(const Scene& scene, const Camera3D& camera, c
 void Renderer::Impl::draw_frame_maps(const Camera3D& camera, const Environment& env, const ParticleSystem* particles) {
   gpu_timers.begin(GpuPass::Shadows);
   draw_shadow_map(camera, env, particles);
+  draw_view_model_shadow(to_vec3(camera.position));
   gpu_timers.begin(GpuPass::Reflection);
   capture_reflection_face(camera);
   send(shader, shader.locs[SHADER_LOC_VECTOR_VIEW], camera.position);

@@ -264,6 +264,18 @@ bool Renderer::Impl::ensure_local_shadow_atlas() {
   return loaded(local_shadow);
 }
 
+bool Renderer::Impl::ensure_view_model_shadow() {
+  if (loaded(view_model_shadow)) return true;
+  if (view_model_shadow_refused) return false;
+  try {
+    view_model_shadow = load_depth_target(render_math::kViewModelShadowSize, render_math::kViewModelShadowSize);
+  } catch (const std::runtime_error&) {
+    view_model_shadow_refused = true;
+    log::warning("the graphics card cannot hold the view model's own shadow: it is left out");
+  }
+  return loaded(view_model_shadow);
+}
+
 bool Renderer::Impl::holds_far_cascades(int cascades) const {
   const int tile = render_math::cascade_texels(cascades);
   const int width = (cascades - render_math::kSoftShadowCascades) * tile;
@@ -336,6 +348,7 @@ void Renderer::Impl::release_fixed_targets() {
   unload_depth_target(shadow);
   release_far_targets();
   unload_depth_target(local_shadow);
+  unload_depth_target(view_model_shadow);
   for (RenderTexture2D* target : {&reflection_face, &panorama, &debug_output, &luminance}) unload(*target);
   for (RenderTexture2D& exposure : exposures) unload(exposure);
 }

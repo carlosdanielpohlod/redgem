@@ -64,7 +64,8 @@ void main() {
 
   vec3 toSun = normalize(-sunDirection);
   vec2 screen = screenShadeHere();
-  float sunLit = sunVisibility(fragPosition, shadowSide(sunSide(flatNormal, toSun), toSun), toSun) * screen.y * sunInCrease(screen.x, dot(n, toSun));
+  vec3 sunFacing = shadowSide(sunSide(flatNormal, toSun), toSun);
+  float sunLit = sunVisibility(fragPosition, sunFacing, toSun) * heldShadow(fragPosition, sunFacing, toSun) * screen.y * sunInCrease(screen.x, dot(n, toSun));
 #ifdef ATMOSPHERE
   sunLit *= cloudShadow(mix(fragPosition, shadowAnchor.xyz, shadowAnchor.w), toSun);
 #endif

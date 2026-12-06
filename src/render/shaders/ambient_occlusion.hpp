@@ -7,7 +7,10 @@ namespace redgem::shaders {
 // Screen-space ambient occlusion from the scene's depth: how enclosed each pixel is by the
 // geometry around it (r; white = open, dark = in a crease or under something), and its contact
 // shadow (g): whether a ray toward the sun meets something within a short reach, as the shadow
-// map is too coarse to show (grass at the foot of a rock, a boot on the ground).
+// map is too coarse to show (grass at the foot of a rock, a boot on the ground). The view model's
+// depths are squeezed in front of the world's (see renderer_view_model.cpp), seen through a field of
+// view of its own: its pixels are worked out in its own space, among its own surfaces alone, over a
+// reach the size of hands and a weapon (its own shadow map shows the sun's contacts).
 inline constexpr const char* kAmbientOcclusionFragment = R"GLSL(
 #version 330
 uniform sampler2D texture0;  // scene depth
@@ -17,10 +20,14 @@ uniform float aspect;
 uniform float nearPlane;
 uniform float farPlane;
 uniform vec3 toSunView;      // toward the sun, in the camera's space
+uniform float viewModelDepths;      // the share of the depth the view model's are squeezed into (0: none drawn)
+uniform float viewModelTanHalfFov;  // the view model's field of view
 out vec4 finalColor;
 const int SAMPLES = 14;
 const float RADIUS = 0.7;            // meters around the surface that can occlude it
 const float BIAS = 0.04;             // meters: keeps flat surfaces from occluding themselves
+const float HELD_RADIUS = 0.06;      // the same for the view model: the gap between fingers and a grip
+const float HELD_BIAS = 0.004;
 const float GOLDEN_ANGLE = 2.39996323;
 const float TWO_PI = 6.28318531;
 const float INNER_REACH = 0.25;      // the first samples stay this close (fraction of the radius)
@@ -43,45 +50,63 @@ const float CONTACT_FADE_END = 40.0;
 const vec2 NOISE_DIRECTION = vec2(12.9898, 78.233);  // the usual one-line hash: a sine too fast to follow
 const float NOISE_SCALE = 43758.5453;
 
-float viewDepth(vec2 uv) {
-  float ndc = texture(texture0, uv).r * CLIP_RANGE - 1.0;
+float linearDepth(float window) {
+  float ndc = window * CLIP_RANGE - 1.0;
   return LINEAR_DEPTH_SCALE * nearPlane * farPlane / (farPlane + nearPlane - ndc * (farPlane - nearPlane));
 }
 
-vec3 viewPosition(vec2 uv) {
-  float depth = viewDepth(uv);
-  return vec3((uv * CLIP_RANGE - 1.0) * vec2(tanHalfFov * aspect, tanHalfFov) * depth, -depth);
+// Whether a depth is the view model's.
+bool heldDepth(float window) { return window < viewModelDepths; }
+
+// Meters from the eye at `uv`, as a pixel of the view model (`held`) or of the world sees them:
+// each sees only its own surfaces, the other's as far away.
+float viewDepth(vec2 uv, bool held) {
+  float window = texture(texture0, uv).r;
+  if (heldDepth(window) != held) return farPlane;
+  return linearDepth(held ? window / viewModelDepths : window);
+}
+
+float lens(bool held) { return held ? viewModelTanHalfFov : tanHalfFov; }
+
+vec3 viewPosition(vec2 uv, bool held) {
+  float depth = viewDepth(uv, held);
+  return vec3((uv * CLIP_RANGE - 1.0) * vec2(lens(held) * aspect, lens(held)) * depth, -depth);
 }
 
 float noise(vec2 p) { return fract(sin(dot(p, NOISE_DIRECTION)) * NOISE_SCALE); }
 
 // Of the steps to the neighbours on either side, the one along the same surface: the smaller in depth.
-vec3 alongSurface(vec3 position, vec2 uv, vec2 step) {
-  vec3 ahead = viewPosition(uv + step) - position;
-  vec3 behind = position - viewPosition(uv - step);
+vec3 alongSurface(vec3 position, vec2 uv, vec2 step, bool held) {
+  vec3 ahead = viewPosition(uv + step, held) - position;
+  vec3 behind = position - viewPosition(uv - step, held);
   return abs(ahead.z) < abs(behind.z) ? ahead : behind;
 }
 
-// The surface's normal from its depth, toward the camera; at an edge, that of the surface the pixel
-// is on, not a blend of the two that meet there.
-vec3 normalAt(vec3 position, vec2 uv) {
-  vec2 texel = 1.0 / targetSize;
-  vec3 normal = normalize(cross(alongSurface(position, uv, vec2(texel.x, 0.0)), alongSurface(position, uv, vec2(0.0, texel.y))));
+// The surface's normal from its steps across and down the picture (alongSurface), toward the camera;
+// at an edge, that of the surface the pixel is on, not a blend of the two that meet there.
+vec3 normalAlong(vec3 across, vec3 down) {
+  vec3 normal = normalize(cross(across, down));
   return normal.z < 0.0 ? -normal : normal;
 }
 
-vec2 pictureAt(vec3 viewPoint) { return viewPoint.xy / (-viewPoint.z * vec2(tanHalfFov * aspect, tanHalfFov)) * HALF + HALF; }
+vec2 pictureAt(vec3 viewPoint, bool held) {
+  return viewPoint.xy / (-viewPoint.z * vec2(lens(held) * aspect, lens(held))) * HALF + HALF;
+}
 
 bool onPicture(vec2 uv) { return all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0))); }
 
+// Whether a probe of the view model's lies off the picture, where nothing is known of its depth (it
+// reaches past the picture's edge, which the weapon often runs into).
+bool heldOffPicture(vec2 uv, bool held) { return held && !onPicture(uv); }
+
 // Whether the depth at the probe's pixel lies just in front of it: something in the ray's way.
 bool blocked(vec3 probe, float bias) {
-  float gap = -viewDepth(pictureAt(probe)) - probe.z;
+  float gap = -viewDepth(pictureAt(probe, false), false) - probe.z;
   return gap > bias && gap < CONTACT_THICKNESS;
 }
 
 // 1 where the sun reaches the surface at `position` past what is right around it, 0 where it does
-// not: a short march toward the sun through the depth.
+// not: a short march toward the sun through the world's depth.
 float sunOpen(vec3 position, vec3 normal, float jitter) {
   if (dot(normal, toSunView) <= 0.0) return 1.0;  // turned away: the sun's own light leaves it dark
   float bias = CONTACT_BIAS + CONTACT_BIAS_PER_METER * -position.z;
@@ -89,7 +114,7 @@ float sunOpen(vec3 position, vec3 normal, float jitter) {
   float step = CONTACT_REACH / float(CONTACT_STEPS);
   for (int i = 0; i < CONTACT_STEPS; ++i) {
     vec3 probe = start + toSunView * step * (float(i) + jitter);
-    if (probe.z > -nearPlane || !onPicture(pictureAt(probe))) return 1.0;
+    if (probe.z > -nearPlane || !onPicture(pictureAt(probe, false))) return 1.0;
     if (blocked(probe, bias)) return 0.0;
   }
   return 1.0;
@@ -97,12 +122,19 @@ float sunOpen(vec3 position, vec3 normal, float jitter) {
 
 void main() {
   vec2 uv = gl_FragCoord.xy / targetSize;
-  if (texture(texture0, uv).r >= SKY_DEPTH) {
+  float window = texture(texture0, uv).r;
+  if (window >= SKY_DEPTH) {
     finalColor = vec4(1.0);  // the sky: open to both
     return;
   }
-  vec3 position = viewPosition(uv);
-  vec3 normal = normalAt(position, uv);
+  bool held = heldDepth(window);
+  float radius = held ? HELD_RADIUS : RADIUS;
+  vec3 position = viewPosition(uv, held);
+  vec2 texel = 1.0 / targetSize;
+  vec3 across = alongSurface(position, uv, vec2(texel.x, 0.0), held);
+  vec3 down = alongSurface(position, uv, vec2(0.0, texel.y), held);
+  vec3 normal = normalAlong(across, down);
+  float bias = held ? HELD_BIAS : BIAS;
   vec3 tangent = normalize(abs(normal.y) < NEARLY_VERTICAL ? cross(normal, vec3(0.0, 1.0, 0.0)) : cross(normal, vec3(1.0, 0.0, 0.0)));
   vec3 bitangent = cross(normal, tangent);
   float spin = noise(gl_FragCoord.xy) * TWO_PI;
@@ -113,16 +145,17 @@ void main() {
     float angle = spin + float(i) * GOLDEN_ANGLE;
     vec3 hemisphere = vec3(cos(angle) * ring, sin(angle) * ring, sqrt(1.0 - fraction));
     vec3 probe = position + (tangent * hemisphere.x + bitangent * hemisphere.y + normal * hemisphere.z) *
-                                RADIUS * mix(INNER_REACH, 1.0, fraction);
+                                radius * mix(INNER_REACH, 1.0, fraction);
     if (probe.z > -nearPlane) continue;  // behind the camera: nothing to compare with
-    vec2 probeUv = pictureAt(probe);
-    float sceneZ = -viewDepth(probeUv);
-    float inRange = smoothstep(0.0, 1.0, RADIUS / max(abs(position.z - sceneZ), MIN_DEPTH_GAP));
-    occluded += (sceneZ >= probe.z + BIAS ? 1.0 : 0.0) * inRange;
+    vec2 probeUv = pictureAt(probe, held);
+    if (heldOffPicture(probeUv, held)) continue;
+    float sceneZ = -viewDepth(probeUv, held);
+    float inRange = smoothstep(0.0, 1.0, radius / max(abs(position.z - sceneZ), MIN_DEPTH_GAP));
+    occluded += (sceneZ >= probe.z + bias ? 1.0 : 0.0) * inRange;
   }
   float open = 1.0 - occluded / float(SAMPLES);
   open = mix(open, 1.0, smoothstep(FAR_FADE_START, FAR_FADE_END, -position.z));
-  float sun = mix(sunOpen(position, normal, noise(gl_FragCoord.yx)), 1.0, smoothstep(CONTACT_FADE_START, CONTACT_FADE_END, -position.z));
+  float sun = held ? 1.0 : mix(sunOpen(position, normal, noise(gl_FragCoord.yx)), 1.0, smoothstep(CONTACT_FADE_START, CONTACT_FADE_END, -position.z));
   finalColor = vec4(open, sun, 1.0, 1.0);
 }
 )GLSL";
@@ -138,6 +171,7 @@ uniform sampler2D depthTexture;  // the scene's depth
 uniform vec2 blurStep;           // one texel along the blur direction
 uniform float nearPlane;
 uniform float farPlane;
+uniform float viewModelDepths;   // the share of the depth the view model's are squeezed into (0: none drawn)
 out vec4 finalColor;
 const int TAPS = 4;                  // texels on each side
 const float TWO_SIGMA_SQUARED = 8.0; // a Gaussian two texels wide
@@ -145,8 +179,11 @@ const float SAME_SURFACE = 0.05;     // share of the depth two texels of one sur
 const float CLIP_RANGE = 2.0;
 const float LINEAR_DEPTH_SCALE = 2.0;
 
+// Meters from the eye, the view model's taken through its own squeeze.
 float viewDepth(vec2 uv) {
-  float ndc = texture(depthTexture, uv).r * CLIP_RANGE - 1.0;
+  float window = texture(depthTexture, uv).r;
+  if (window < viewModelDepths) window /= viewModelDepths;
+  float ndc = window * CLIP_RANGE - 1.0;
   return LINEAR_DEPTH_SCALE * nearPlane * farPlane / (farPlane + nearPlane - ndc * (farPlane - nearPlane));
 }
 

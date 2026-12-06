@@ -6,6 +6,7 @@
 
 #include <raymath.h>
 
+#include <cmath>
 #include <utility>
 
 #include "render/shaders/temporal.hpp"
@@ -85,10 +86,17 @@ void Renderer::Impl::draw_occlusion(float amount) {
   send(occlusion_shader, shaders::kNearPlane, static_cast<float>(rlGetCullDistanceNear()));
   send(occlusion_shader, shaders::kFarPlane, static_cast<float>(rlGetCullDistanceFar()));
   send(occlusion_shader, shaders::kToSunView, render_math::direction_in(camera_view, Vector3Negate(sun_travel)));
+  send_view_model_depths(occlusion_shader);
+  send(occlusion_shader, shaders::kViewModelTanHalfFov, std::tan(view_model_fov * DEG2RAD * kHalf));
   apply_effect(occlusion_a, occlusion_shader, depth_view);
   blur_occlusion();
   screen_shade_amount = amount;
   screen_shade_scene = scene_uploads;
+}
+
+// Where the view model's depths are in the picture's, for a pass that reads them (none: no view model).
+void Renderer::Impl::send_view_model_depths(const Shader& program) const {
+  send(program, shaders::kViewModelDepths, view_model_in_frame ? kViewModelDepths : 0.0f);
 }
 
 // Across, then down, each reading the depth.
@@ -96,6 +104,7 @@ void Renderer::Impl::blur_occlusion() {
   const Shader& blur = occlusion_blur_shader;
   send(blur, shaders::kNearPlane, static_cast<float>(rlGetCullDistanceNear()));
   send(blur, shaders::kFarPlane, static_cast<float>(rlGetCullDistanceFar()));
+  send_view_model_depths(blur);
   const int step = GetShaderLocation(blur, shaders::kBlurStep);
   const int depth = GetShaderLocation(blur, shaders::kDepthTexture);
   send(blur, step, Vector2{texel_of(occlusion_a.texture.width), 0.0f});
