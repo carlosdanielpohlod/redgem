@@ -171,6 +171,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- Playing in the editor, a first-person view no longer jumps when the Scene view gets the focus: the
+  mouse moves the game only while the view has the focus, the jump of the pointer to the window's
+  middle as the game captures it is no motion, and the click that gives the view the focus is not
+  the game's (it no longer fires a gun).
 - Leaves and grass speckle less with temporal anti-aliasing. Where a leaf's edge lay over another
   layer of leaves, the frames before were thrown away, and that pixel showed one raw sample: a
   bright or dark dot. Those pixels now keep the frames before, held to the colors around them.

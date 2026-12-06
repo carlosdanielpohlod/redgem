@@ -32,3 +32,47 @@ TEST_CASE("the game sees the mouse in the Scene view's own pixels") {
   CHECK(whole.x - shifted.x == doctest::Approx(kViewX));
   CHECK(whole.y - shifted.y == doctest::Approx(kViewY));
 }
+
+namespace {
+
+constexpr std::size_t kLeft = 0;
+
+MouseSample pointer_at(float x, float y, bool left_down = false) {
+  MouseSample sample;
+  sample.x = x;
+  sample.y = y;
+  sample.buttons[kLeft] = left_down;
+  return sample;
+}
+
+}  // namespace
+
+TEST_CASE("the mouse moves the game only between frames the Scene view had the focus through") {
+  GatedInputSource input;
+  input.follow(pointer_at(10.0f, 10.0f), false, false);
+  CHECK(input.mouse_jumped());  // the editor has the mouse
+  input.follow(pointer_at(20.0f, 30.0f), true, false);
+  CHECK(input.mouse_jumped());  // the frame the view takes the focus
+  input.follow(pointer_at(25.0f, 30.0f), true, false);
+  CHECK_FALSE(input.mouse_jumped());
+}
+
+TEST_CASE("the jump to the window's middle as the game captures the pointer moves nothing") {
+  GatedInputSource input;
+  input.follow(pointer_at(10.0f, 10.0f), true, false);
+  input.follow(pointer_at(10.0f, 10.0f), true, false);
+  input.follow(pointer_at(640.0f, 360.0f), true, true);
+  CHECK(input.mouse_jumped());
+  input.follow(pointer_at(645.0f, 360.0f), true, true);
+  CHECK_FALSE(input.mouse_jumped());
+}
+
+TEST_CASE("the click that gives the Scene view the focus is not the game's") {
+  GatedInputSource input;
+  input.follow(pointer_at(0.0f, 0.0f, true), false, false);
+  input.follow(pointer_at(0.0f, 0.0f, true), true, false);
+  CHECK_FALSE(input.seen(pointer_at(0.0f, 0.0f, true)).buttons[kLeft]);
+  input.follow(pointer_at(0.0f, 0.0f, false), true, false);
+  input.follow(pointer_at(0.0f, 0.0f, true), true, false);
+  CHECK(input.seen(pointer_at(0.0f, 0.0f, true)).buttons[kLeft]);
+}
