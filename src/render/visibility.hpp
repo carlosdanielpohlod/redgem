@@ -83,11 +83,14 @@ struct View {
   // that is drawn small and blurred (a reflection) leaves out the grass it could not show.
   float copy_min_angle = 0.0f;
   float level_scale = kNoLevelBias;  // how much farther than they are levels of detail judge copies (level_span.hpp)
+  bool blades = true;                // whether it draws blade fields (Grass.field): a reflection does not
 };
 // The smallest angle a scattered copy is drawn at in `view`.
 inline float copy_angle(const View& view) { return std::max(view.min_angle, view.copy_min_angle); }
 // Whether a view draws a caster that is `moving` (see still_casters.hpp) or stands still.
 bool draws_caster(const View& view, bool moving);
+// Whether a view draws a set of copies, `blades` when they are a blade field's.
+bool draws_blades(const View& view, bool blades);
 // Whether a caster known by `key` (an object's slot, a cell's number) is in the view's share.
 bool in_share(const View& view, std::size_t key);
 // True when the sphere is in the view, looks big enough and is within [from, to) meters.

@@ -198,6 +198,15 @@ TEST_CASE("a kept shadow cascade's passes split its casters: what stands still i
   CHECK_FALSE(draws_caster(over, false));
 }
 
+TEST_CASE("a view leaves blade fields out only when it says so, and draws every other set") {
+  View usual;
+  View reflected;
+  reflected.blades = false;
+  for (const bool blades : {false, true}) CHECK(draws_blades(usual, blades));
+  CHECK(draws_blades(reflected, false));
+  CHECK_FALSE(draws_blades(reflected, true));
+}
+
 TEST_CASE("a cascade drawn in parts draws each caster in exactly one of them") {
   constexpr int kParts = 3;
   constexpr std::size_t kKeys = 10;

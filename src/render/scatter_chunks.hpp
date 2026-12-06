@@ -53,6 +53,7 @@ struct ScatterLayout {
   bool switch_in = false;  // whether `visible_from` and `visible_to` hand over to another level (level_span.hpp)
   bool switch_out = false;
   int range = kOwnRange;  // a level drawn from another's records: the number of its distances (instance_batches.hpp)
+  bool blades = false;    // a blade field's cells (Grass.field)
 };
 // The distances a layout is drawn over, and which ends are switches.
 LevelSpan span_of(const ScatterLayout& layout);

@@ -103,3 +103,36 @@ TEST_CASE("the cube's faces are captured in turn, and reflections wait for all s
   CHECK(reflection_strength(kLastFace) == kReflectionsOff);
   CHECK(reflection_strength(kCubeFaces) == kReflectionsOn);
 }
+
+TEST_CASE("a whole cube takes a face every other frame, and every frame while it fills or the eye moves fast") {
+  constexpr float kStill = 0.0f;
+  constexpr float kWalking = 5.0f;  // meters a second
+  constexpr float kDriving = 20.0f;
+  for (int faces = 0; faces < kCubeFaces; ++faces) CHECK(captures_face({faces, 1, kStill}));
+  CHECK_FALSE(captures_face({kCubeFaces, 1, kStill}));
+  CHECK(captures_face({kCubeFaces, kReflectionFrameStep, kStill}));
+  CHECK_FALSE(captures_face({kCubeFaces, 1, kWalking}));
+  CHECK(captures_face({kCubeFaces, 1, kDriving}));
+}
+
+TEST_CASE("over a still eye, a whole cube is captured again in its faces times the frame step") {
+  constexpr int kFrames = kCubeFaces * kReflectionFrameStep * 2;
+  ReflectionPace pace{kCubeFaces, 0, 0.0f};
+  int captured = 0;
+  for (int frame = 0; frame < kFrames; ++frame) {
+    ++pace.frames_since;
+    if (!captures_face(pace)) continue;
+    ++captured;
+    pace.frames_since = 0;
+  }
+  CHECK(captured == kFrames / kReflectionFrameStep);
+}
+
+TEST_CASE("an eye's speed is the meters it moved over the seconds that went by, and none in no time") {
+  constexpr float kMeters = 3.0f;
+  constexpr float kSeconds = 0.5f;
+  constexpr float kSpeed = 6.0f;
+  CHECK(eye_speed(kMeters, kSeconds) == doctest::Approx(kSpeed));
+  CHECK(eye_speed(kMeters, 0.0f) == 0.0f);
+  CHECK(eye_speed(kMeters, -kSeconds) == 0.0f);
+}
