@@ -151,9 +151,19 @@ std::vector<agent::AgentProfile>::const_iterator AgentPanel::agent_named(const s
                       [&](const agent::AgentProfile& agent) { return agent.name == name; });
 }
 
-void AgentPanel::reopen_if_pending() {
-  if (!std::exchange(reopen_pending_, false)) return;
+// True when the last conversation is being brought back now (its agent started).
+bool AgentPanel::reopen_if_pending() {
+  if (!std::exchange(reopen_pending_, false)) return false;
   open_past(agent::PastSession(past_.front()));
+  reopened_ = connection_ != nullptr;
+  return reopened_;
+}
+
+// The conversation brought back failed before taking the prompt: a new one takes it.
+void AgentPanel::start_over() {
+  std::string text = std::move(queued_);
+  start_session();
+  queue(text);
 }
 
 AgentPanel::~AgentPanel() = default;
@@ -197,6 +207,7 @@ void AgentPanel::open_past(const agent::PastSession& session) {
 
 void AgentPanel::end_session() {
   connection_.reset();  // (stops the agent's program)
+  reopened_ = false;
   title_ = {};
   start_error_.clear();
   queued_.clear();
@@ -207,13 +218,20 @@ void AgentPanel::end_session() {
 bool AgentPanel::send(const std::string& text) {
   if (blank(text)) return false;
   prompted_ = true;
-  reopen_if_pending();  // (the user goes on with the conversation they left)
+  // (The user goes on with the conversation they left, once it is back: should it not come back,
+  // a new one takes the prompt.)
+  if (reopen_if_pending()) return queue(text);
   if (!live()) {
     start_session();
-    queued_ = text;
-    return connection_ != nullptr;
+    return queue(text);
   }
   return prompt_now(text);
+}
+
+// The prompt waits for the conversation to be ready (see poll).
+bool AgentPanel::queue(const std::string& text) {
+  queued_ = text;
+  return connection_ != nullptr;
 }
 
 // Sends a prompt to a conversation that is ready, and remembers the conversation for the game.
@@ -256,8 +274,10 @@ void AgentPanel::poll() {
   if (!connection_) return;
   connection_->poll();
   if (queued_.empty()) return;
-  if (connection_->client().state() == AgentState::Failed) return give_back_queued();
+  if (connection_->client().state() == AgentState::Failed)
+    return std::exchange(reopened_, false) ? start_over() : give_back_queued();
   if (connection_->client().state() != AgentState::Ready) return;
+  reopened_ = false;
   prompt_now(queued_);
   queued_.clear();
 }
