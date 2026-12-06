@@ -29,8 +29,8 @@ vec2 lastPictureAt() {
 float sunInCrease(float open, float sunCosine) { return clamp(abs(sunCosine) + 2.0 * open * open - 1.0, 0.0, 1.0); }
 
 // How far the surface the shade was worked out for is from the eye (its b: see
-// ambient_occlusion.hpp), and how near a surface's own distance must be to it to borrow it: as a
-// share, a half (what the shade's own texels blur across an edge stays within it).
+// ambient_occlusion.hpp, whose encoding these repeat), and how near a surface's own distance must
+// be to it to borrow it: within a factor of 1.5 either way.
 const float SHADE_LOG_NEAREST = -4.0;
 const float SHADE_LOG_SPAN = 16.0;
 const float SAME_SHADE_DISTANCE = 0.585;  // log2 of 1.5
