@@ -143,3 +143,22 @@ TEST_CASE("editor fly keys swap conflicts, persist, and fall back from duplicate
   REQUIRE(write_text_file(scratch.file, R"({"fly_keys":{"forward":"a","left":"a"}})", error));
   CHECK(same_fly_bindings(read_editor_preferences(scratch.file).fly_bindings, defaults.fly_bindings));
 }
+
+TEST_CASE("the once-only notes are written, read back, and kept by Restore defaults") {
+  const Scratch scratch;
+  const EditorPreferences defaults;
+  EditorPreferences noted;
+  noted.fly_speed = kFly;
+  noted.agent_tip_dismissed = true;
+  noted.agent_used = true;
+  std::string error;
+  REQUIRE_MESSAGE(write_editor_preferences(scratch.file, defaults, noted, error), error);
+  const auto loaded = read_editor_preferences(scratch.file);
+  CHECK(loaded.agent_tip_dismissed);
+  CHECK_FALSE(loaded.agent_opened);
+  CHECK(loaded.agent_used);
+  const EditorPreferences restored = defaults_keeping_notes(loaded);
+  CHECK(restored.fly_speed == defaults.fly_speed);
+  CHECK(restored.agent_tip_dismissed);
+  CHECK(restored.agent_used);
+}

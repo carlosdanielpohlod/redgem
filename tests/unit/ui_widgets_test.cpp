@@ -6,6 +6,8 @@
 #include <imgui_internal.h>
 
 #include "editor/editor_config.hpp"
+#include "editor/ui/brand_mark.hpp"
+#include "editor/ui/side_rail.hpp"
 #include "editor/ui/style.hpp"
 
 using namespace redgem;
@@ -70,4 +72,34 @@ TEST_CASE("typing in the Agent panel is not using the rest of the editor") {
   CHECK_FALSE(ui::item_active_outside(editor_config::kAgentWindow));
   use_item_in(kInspector);
   CHECK(ui::item_active_outside(editor_config::kAgentWindow));
+}
+
+TEST_CASE("a badge shows counts up to 99, and more as 99+") {
+  CHECK(ui::badge_text(1) == "1");
+  CHECK(ui::badge_text(99) == "99");
+  CHECK(ui::badge_text(100) == "99+");
+}
+
+TEST_CASE("the mark's facets are cut along its slanted line, each half kept on its side") {
+  const ImVec2 top{1.0f, 0.0f};
+  const ImVec2 bottom{1.0f, 2.0f};  // a vertical line at x = 1: its left side is kept
+  const std::vector<ImVec2> square{{0.0f, 0.0f}, {2.0f, 0.0f}, {2.0f, 2.0f}, {0.0f, 2.0f}};
+  const std::vector<ImVec2> left = ui::clip_polygon(square, top, bottom);
+  REQUIRE(left.size() == 4);
+  for (const ImVec2& corner : left) CHECK(corner.x <= 1.0f);
+  const std::vector<ImVec2> right = ui::clip_polygon(square, bottom, top);
+  REQUIRE(right.size() == 4);
+  for (const ImVec2& corner : right) CHECK(corner.x >= 1.0f);
+  CHECK(ui::clip_polygon({{2.0f, 0.0f}, {3.0f, 0.0f}, {3.0f, 1.0f}}, top, bottom).empty());
+}
+
+TEST_CASE("a wireframe edge of the mark stops where the slanted line cuts it") {
+  const ImVec2 top{1.0f, 0.0f};
+  const ImVec2 bottom{1.0f, 2.0f};
+  const auto cut = ui::clip_segment({0.0f, 1.0f}, {3.0f, 1.0f}, top, bottom);
+  REQUIRE(cut.has_value());
+  CHECK(cut->first.x == doctest::Approx(0.0f));
+  CHECK(cut->second.x == doctest::Approx(1.0f));
+  CHECK_FALSE(ui::clip_segment({2.0f, 0.0f}, {3.0f, 1.0f}, top, bottom).has_value());
+  CHECK(ui::clip_segment({0.0f, 0.0f}, {0.5f, 1.0f}, top, bottom).has_value());
 }

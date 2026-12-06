@@ -15,6 +15,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-06
+
 ### Migrating
 
 - Normal maps now show (see Fixed). A game needs no change; one tuned against the flat look may
@@ -90,6 +92,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- The editor's layout finds you the Agent and the Inspector. An activity rail down the left side
+  has Scene, Assets, Changes (with a badge counting the changed files), Agent and Inspect buttons.
+  The right panel has two big tabs, Agent (open first, marked NEW until used) and Inspect, the
+  chosen one underlined in ruby. Before a conversation the Agent says what it does and offers
+  three example prompts that fill its message box, and shows the selected object and scene it
+  works on. A one-time callout points at the Agent tab (Got it closes it for good), and the
+  Inspector's Ask the Agent button switches to the Agent with the object attached. The title bar
+  shows RedGem's ruby mark and wordmark, and the panels are near-black grays around the ruby
+  accent.
 - The distance fog is lit by the sky and the sun, as the air is. It no longer glows at one fixed
   color: it darkens at dusk, in a dim scene and on a dull day, and its far trees no longer turn
   milky. `fog_color` tints it, white by default, and no longer follows `sky_horizon`.
@@ -180,6 +191,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   blade's sides (all of a thin blade) now count as covering a pixel only in some frames, as a
   cut-out's edge does, and keep their history; the inside of a blade drawn wide is still checked
   as an opaque surface.
+- A quick look down from a tree's crown no longer lays hard-edged dark rectangles on the ground for
+  a frame: the wide strip the turn brought in took the ambient occlusion and contact shadows of
+  what was at its spot of the last picture (the leaves and branches, deep in shade). It now takes
+  them only from a surface as far from the eye, and none otherwise.
 - The strip a turn of the camera brings in at the picture's edge no longer flashes bright for a
   frame with temporal anti-aliasing on: it was left with no ambient occlusion and no contact
   shadows (it was not on the last frame's picture they are read from), so looking around grass
@@ -213,12 +228,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   (16 unless the game sets it) in each room; it held 8. Pass `--max-players 8` to keep rooms of 8.
 - `redgem shot` now exits non-zero when the graphics card runs out of memory (it warned and exited
   0). Scripts that run it see a failure there.
-
-- The network protocol is version 4: machines of 0.7.0 or older cannot join a game of this
-  release, nor it theirs. Games need no change.
-- The AppImage is now `RedGem-x86_64.AppImage` (it was `redgem-linux-x86_64.AppImage`), as the
-  AppImage catalog asks. Update links and scripts that download it by name. The other downloads keep
-  their names. Games need no change.
 
 ### Added
 

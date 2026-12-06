@@ -2,7 +2,7 @@
 
 // The editor window: toolbar, Hierarchy, Scene viewport (gizmos, Play mode), Inspector, Project,
 // Console and script tabs, status bar. One class, implemented part by part (editor_frame,
-// editor_commands, editor_builds, editor_input, editor_menus, editor_bars, editor_layout,
+// editor_commands, editor_builds, editor_input, editor_menus, editor_bars, editor_rail, editor_layout,
 // editor_dialogs, editor_viewport, editor_scene_view, editor_scenes). This header stays long because it lists every
 // step of those parts: they all work on the one window's state, which is declared once, here.
 
@@ -20,6 +20,7 @@
 #include "editor/console_log.hpp"
 #include "editor/editor_camera.hpp"
 #include "editor/editor_options.hpp"
+#include "editor/editor_preferences.hpp"
 #include "editor/editor_session.hpp"
 #include "editor/file_drop.hpp"
 #include "editor/gated_input_source.hpp"
@@ -32,6 +33,7 @@
 #include "editor/ui/agent_panel.hpp"
 #include "editor/ui/changes_panel.hpp"
 #include "editor/ui/panels.hpp"
+#include "editor/ui/side_rail.hpp"
 #include "render/device_quality.hpp"
 #include "render/quality.hpp"
 
@@ -100,11 +102,28 @@ class EditorApp {
   // Side and bottom panels can be hidden to give the scene or the code more room.
   struct PanelVisibility {
     bool hierarchy = true;  // left (Ctrl+B)
-    bool inspector = true;  // right (Ctrl+Alt+B)
-    bool bottom = true;     // Project and Console (Ctrl+J)
-    bool agent = true;      // the Agent panel (right, beside the Inspector)
+    bool side = true;       // right: the Agent and Inspect tabs (Ctrl+Alt+B)
+    bool bottom = true;     // Project, Console, Story and Changes (Ctrl+J)
   };
   PanelVisibility& panels() { return panels_; }
+  // What the right panel shows (the Agent at first), and showing one of its tabs (the panel too).
+  ui::SideTab side_tab() const { return side_tab_; }
+  // The right panel shows, with that tab chosen.
+  bool side_shows(ui::SideTab tab) const { return panels_.side && side_tab_ == tab; }
+  void show_side_tab(ui::SideTab tab);
+  // What a button of the activity rail does: shows its panel and brings it forward.
+  void use_rail(ui::RailItem item);
+  // The Inspector's "Ask the Agent about ...": the selection attached to the next prompt, and the
+  // Agent shown with its message box ready.
+  void ask_agent_about_selection();
+  // The first-run callout beside the Agent tab: shown until "Got it" (kept in the editor's
+  // preferences, so it never shows again).
+  bool agent_tip_shown() const { return agent_tip_drawn_; }
+  void dismiss_agent_tip();
+  // The selected object and the open scene, as the Agent panel's context line says them.
+  ui::AgentContext agent_context() const;
+  // The editor's preferences as they stand.
+  const EditorPreferences& preferences() const { return preferences_; }
   // Optional actual-collider overlay during Play/Pause; editor-only and off by default.
   void set_physics_debug(bool enabled) { physics_debug_ = enabled; }
   bool physics_debug_enabled() const { return physics_debug_; }
@@ -270,6 +289,7 @@ class EditorApp {
   void draw_clipboard_items();
   bool selection_editable() const;
   void draw_view_menu();
+  void draw_side_tab_items();
   void draw_physics_debug_menu();
   void draw_game_object_menu();
   void draw_help_menu();
@@ -302,6 +322,20 @@ class EditorApp {
   void draw_game_tools();
   void draw_game_name();
   void draw_build_button();
+  void draw_rail();
+  void draw_rail_button(ui::RailItem item);
+  ui::RailLook rail_look(ui::RailItem item) const;
+  // Shows a panel that may have been hidden, and brings its window forward once drawn.
+  void show_panel(bool& shown, const char* window);
+  void draw_side_panel(ui::PanelContext& context);
+  void draw_side_tabs();
+  bool agent_tab_drawn() const;
+  bool agent_tip_wanted() const;
+  void draw_agent_tip();
+  void draw_agent_tip_body();
+  void draw_agent_tip_arrow();
+  // Keeps one of the once-only notes of the preferences (see EditorPreferences): true from now on.
+  void remember_note(bool EditorPreferences::* note);
   void draw_status_bar();
   void draw_last_message();
   void draw_scene_summary();
@@ -417,6 +451,10 @@ class EditorApp {
   std::unique_ptr<ui::ChangesPanel> changes_panel_;
   std::unique_ptr<ui::AgentPanel> agent_panel_;  // (its agent stops before the session goes)
   PanelVisibility panels_;
+  ui::SideTab side_tab_ = ui::SideTab::Agent;
+  ui::SideTabsResult side_tabs_;         // the right panel's tabs as drawn this frame (none when hidden)
+  const char* pending_focus_ = nullptr;  // a window the rail brings forward once the panels are drawn
+  bool agent_tip_drawn_ = false;         // the callout showed this frame
   ui::PanelState panel_state_;
   ui::TerrainTool terrain_tool_;
   std::uint32_t layer_brush_steps_ = 0;       // how many times the layer brush painted (see LayerBrush::step)

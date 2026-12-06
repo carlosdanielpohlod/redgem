@@ -784,6 +784,7 @@ add_executable(redgem_editor_system_tests editor_system/editor_test_main.cpp edi
                editor_system/dpi_test.cpp
                editor_system/agent_panel_test.cpp
                editor_system/build_progress_test.cpp
+               editor_system/editor_layout_test.cpp
                editor_system/window_picture.cpp
                editor_system/window_mouse.cpp)
 target_link_libraries(redgem_editor_system_tests PRIVATE redgem_project doctest::doctest)

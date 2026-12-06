@@ -822,6 +822,7 @@ if(NOT ANDROID)
     editor/editor_input.cpp
     editor/editor_menus.cpp
     editor/editor_bars.cpp
+    editor/editor_rail.cpp
     editor/editor_layout.cpp
     editor/editor_dialogs.cpp
     editor/editor_viewport.cpp
@@ -869,6 +870,8 @@ if(NOT ANDROID)
     editor/ui/new_script_form.cpp
     editor/ui/create_menu.cpp
     editor/ui/style.cpp
+    editor/ui/side_rail.cpp
+    editor/ui/brand_mark.cpp
     editor/ui/labels.cpp
     editor/ui/theme.cpp
     editor/ui/fonts.cpp

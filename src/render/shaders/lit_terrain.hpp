@@ -57,6 +57,8 @@ const float GROUND_HEIGHT_DEPTH = 0.08;      // how far below the highest layer 
 const float GROUND_TRIPLANAR_POWER = 4.0;    // how quickly projections hand over between axes
 const float GROUND_HEX_SCALE = 3.4641016;    // 2 sqrt(3): hexagons about a repeat across
 const float GROUND_HEX_CONTRAST = 6.0;       // how sharply the three shifted samples hand over
+const float GROUND_SAMPLE_FLOOR = 0.002;     // a shifted sample with less of the mix is not taken
+                                             // (each share gives this up, so none jumps)
 const float GROUND_VARIATION_DARKEST = 0.6;  // a full-strength patch, from this much of the color ...
 const float GROUND_VARIATION_HUE = 0.16;     // ... and each channel shifted by up to half this
 const int GROUND_FIRST_PICTURE_LAYERS = 4;   // the splat's first picture holds the first four
@@ -110,20 +112,39 @@ void groundHexCorners(vec2 uv, out vec3 weights, out vec2 c1, out vec2 c2, out v
   c3 = base + vec2(1.0 - s, s);
 }
 
+// How much of the mix each of the three shifted samples takes: sharpened so that one wins most of
+// the way, and none for one with next to nothing. Every share gives up the floor before they are
+// shared out again, so one that reaches none fades there instead of leaving a seam.
+vec3 groundMixWeights(vec3 near) {
+  vec3 weights = pow(near, vec3(GROUND_HEX_CONTRAST));
+  weights /= max(dot(weights, vec3(1.0)), EPSILON);
+  weights = max(weights - GROUND_SAMPLE_FLOOR, 0.0);
+  return weights / max(dot(weights, vec3(1.0)), EPSILON);
+}
+
+// One shifted sample of a layer added to `color` and `surface` by its share of the mix, when it has
+// one (its pictures are not read otherwise).
+void groundAddShifted(int layer, vec2 uv, vec2 corner, vec2 dx, vec2 dy, float share, inout vec4 color,
+                      inout vec4 surface) {
+  if (share <= 0.0) return;
+  vec4 shiftedColor, shiftedSurface;
+  groundTexels(layer, uv + groundHash(corner), dx, dy, shiftedColor, shiftedSurface);
+  color += shiftedColor * share;
+  surface += shiftedSurface * share;
+}
+
 // A layer's pictures with its repeats broken up: three randomly shifted samples, mixed by how near
-// the pixel is to each of its hexagon's corners, sharpened so that one sample wins most of the way.
+// the pixel is to each of its hexagon's corners (groundMixWeights).
 void groundStochastic(int layer, vec2 uv, vec2 dx, vec2 dy, out vec4 color, out vec4 surface) {
   vec3 near;
   vec2 c1, c2, c3;
   groundHexCorners(uv, near, c1, c2, c3);
-  vec4 color1, color2, color3, surface1, surface2, surface3;
-  groundTexels(layer, uv + groundHash(c1), dx, dy, color1, surface1);
-  groundTexels(layer, uv + groundHash(c2), dx, dy, color2, surface2);
-  groundTexels(layer, uv + groundHash(c3), dx, dy, color3, surface3);
-  vec3 mixWeights = pow(near, vec3(GROUND_HEX_CONTRAST));
-  mixWeights /= max(dot(mixWeights, vec3(1.0)), EPSILON);
-  color = color1 * mixWeights.x + color2 * mixWeights.y + color3 * mixWeights.z;
-  surface = surface1 * mixWeights.x + surface2 * mixWeights.y + surface3 * mixWeights.z;
+  vec3 mixWeights = groundMixWeights(near);
+  color = vec4(0.0);
+  surface = vec4(0.0);
+  groundAddShifted(layer, uv, c1, dx, dy, mixWeights.x, color, surface);
+  groundAddShifted(layer, uv, c2, dx, dy, mixWeights.y, color, surface);
+  groundAddShifted(layer, uv, c3, dx, dy, mixWeights.z, color, surface);
 }
 
 void groundProjected(int layer, vec2 uv, vec2 dx, vec2 dy, out vec4 color, out vec4 surface) {

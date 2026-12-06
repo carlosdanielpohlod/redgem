@@ -5,6 +5,8 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include <utility>
+
 #include "core/log.hpp"
 #include "editor/editor_config.hpp"
 #include "editor/editor_logic.hpp"
@@ -35,20 +37,11 @@ ImGuiID split_to_the_right(const ImGuiDockNode& group, const std::string& window
   return right;
 }
 
-constexpr const char* kTabIdName = "#TAB";  // what ImGui names a docked window's tab, below the window
-
-// The tab a group shows when the layout is made (else it shows the window docked into it last).
-void show_first(ImGuiID group, const char* window_name) {
-  ImGuiDockNode* node = ImGui::DockBuilderGetNode(group);
-  if (node == nullptr) return;
-  node->SelectedTabId = ImGui::GetIDWithSeed(kTabIdName, nullptr, ImHashStr(window_name));
-}
-
-// The Inspector, and the Agent panel as a tab behind it.
+// The Agent and the Inspector share the right: one of them is drawn there at a time, under the
+// tabs they draw themselves (see EditorApp::draw_side_panel).
 void dock_right_tabs(ImGuiID right) {
-  ImGui::DockBuilderDockWindow(kInspectorWindow, right);
   ImGui::DockBuilderDockWindow(kAgentWindow, right);
-  show_first(right, kInspectorWindow);
+  ImGui::DockBuilderDockWindow(kInspectorWindow, right);
 }
 
 void dock_bottom_tabs(ImGuiID bottom) {
@@ -126,12 +119,13 @@ void EditorApp::draw_panels() {
   draw_script_tabs();
   if (context.files_changed) rescan_files();
   take_scene_requests(context);
+  if (pending_focus_ != nullptr) ImGui::SetWindowFocus(std::exchange(pending_focus_, nullptr));
 }
 
 void EditorApp::draw_side_panels(ui::PanelContext& context) {
+  side_tabs_ = {};
   if (panels_.hierarchy) draw_hierarchy_panel(context);
-  if (panels_.agent) agent_panel_->draw();
-  if (panels_.inspector) ui::draw_inspector(context);
+  if (panels_.side) draw_side_panel(context);
   // Whatever is selected, and whether or not the Inspector is shown: a drag is over once its
   // widget is let go.
   panel_state_.inspector.edits.end_frame(ImGui::IsAnyItemActive());
