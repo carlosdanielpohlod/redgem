@@ -99,6 +99,8 @@ bool draws_caster(const View& view, bool moving) {
   return moving == (view.casters == Casters::Moving);
 }
 
+bool draws_blades(const View& view, bool blades) { return view.blades || !blades; }
+
 Sight sight_of(const Bounds& bounds, const Transform& world) {
   if (!bounds.valid) return {{world.position, 0.0f}, false};
   return {world_sphere(bounds, world), true};

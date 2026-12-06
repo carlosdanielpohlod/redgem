@@ -162,6 +162,7 @@ std::size_t Renderer::Impl::draw_objects(bool depth_pass, Vec3 viewer, float det
   render_math::View view = view_of(depth_pass, viewer, detail_angle);
   view.copy_min_angle = copy_angle;
   view.level_scale = level_bias;
+  view.blades = blades_drawn;
   send_level_scale(depth_pass ? depth_shader : shader, depth_pass ? depth_uniforms.levels : lit_uniforms.levels,
                    level_bias);
   gather_copies(view, depth_pass);

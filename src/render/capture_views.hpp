@@ -26,6 +26,11 @@ inline constexpr int kCubeFaces = 6;
 inline constexpr float kReflectionEyeHeight = 1.2f;  // lowest world height (y, meters) the capture is taken from
 inline constexpr float kReflectionsOn = 1.0f;
 inline constexpr float kReflectionsOff = 0.0f;
+// Once all six faces exist, a face is captured every kReflectionFrameStep frames: the surroundings
+// change slowly, and a face costs about as much as the shadow map. While the eye moves faster than
+// kReflectionQuickSpeed meters a second (driving, not running), one is captured every frame again.
+inline constexpr int kReflectionFrameStep = 2;
+inline constexpr float kReflectionQuickSpeed = 10.0f;
 
 // --- Sun shadows -----------------------------------------------------------------------------
 
@@ -74,5 +79,17 @@ Vector3 reflection_eye(Vector3 camera_position);
 int face_after(int face);
 // Reflections switch on once all six faces exist.
 float reflection_strength(int faces_captured);
+// Where the reflections stand: the faces captured so far (up to six), the frames since a face was
+// last captured, and how fast the eye moved since then (meters a second).
+struct ReflectionPace {
+  int faces_captured = 0;
+  int frames_since = 0;
+  float speed = 0.0f;
+};
+// How fast an eye that moved `meters` in `seconds` went; none when no time went by.
+float eye_speed(float meters, float seconds);
+// Whether this frame captures a face: while the cube is not whole, while the eye moves fast, and
+// otherwise every kReflectionFrameStep frames.
+bool captures_face(const ReflectionPace& pace);
 
 }  // namespace redgem::render_math

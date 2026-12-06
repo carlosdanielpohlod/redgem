@@ -621,6 +621,10 @@ struct Renderer::Impl {
   bool any_see_through = false;                          // of any mesh: when none is, nothing is gathered
   int next_face = 0;                                     // the cube face captured this frame
   int faces_captured = 0;                                // reflections switch on once all six exist
+  int frames_since_face = 0;                             // frames since a face was captured
+  Vector3 face_eye{};                                    // where the last face was captured from
+  float face_time = 0.0f;                                // and when (seconds, the renderer's clock)
+  bool blades_drawn = true;                              // whether passes draw blade fields (reflections do not)
 
   // --- What lives as long as the window (renderer_pipeline.cpp) ----------------------------------
 
@@ -978,6 +982,7 @@ struct Renderer::Impl {
   void lay_out_sets(const Scattered& scattered, const render_detail::ScatterQuality& wanted);
   std::size_t lay_out_set(const ScatterSet& authored, std::size_t first);
   std::vector<std::size_t> triangle_counts() const;
+  bool blade_mesh(int mesh) const;
   // Whether the scattered copies are laid out already as they are now, with that quality.
   bool laid_out_as(std::uint64_t version, const render_detail::ScatterQuality& wanted) const;
   // A level of a set: its own records (from `first` on) for one of the set's own levels, else
@@ -1195,7 +1200,9 @@ struct Renderer::Impl {
   // Captures one more face of the camera's surroundings into the panorama the lit shader reflects.
   // Six frames make a full turn, so reflections follow the camera with a short delay.
   void capture_reflection_face(const Camera3D& camera);
+  void capture_face(Vector3 eye);
   void draw_surroundings(const render_math::CubeFace& face, Vector3 eye);
+  std::size_t draw_reflected_objects(Vector3 eye);
   void copy_face_to_panorama(const render_math::CubeFace& face);
   void blur_panorama_levels();
 
