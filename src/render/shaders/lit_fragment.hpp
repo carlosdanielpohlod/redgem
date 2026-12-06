@@ -131,6 +131,7 @@ vec3 shade(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 albedo, vec3 f0, float ro
 // Bends the surface normal by a tangent-space normal map's `detail`, building the tangent frame
 // from the screen-space derivatives of position and UV. Each is first brought to unit length: as
 // they are, the frame's squared length is often under 1e-12, too small for a floor to tell from none.
+// The frame is glTF's: X along +U, Y up the picture, which is along -V (V grows down it).
 vec3 bentNormal(vec3 n, vec3 position, vec2 uv, vec3 detail) {
   vec2 duv1 = dFdx(uv);
   vec2 duv2 = dFdy(uv);
@@ -144,7 +145,7 @@ vec3 bentNormal(vec3 n, vec3 position, vec2 uv, vec3 detail) {
   vec3 dp2perp = cross(dp2 / placeStep, n);
   vec3 dp1perp = cross(n, dp1 / placeStep);
   vec3 tangent = dp2perp * duv1.x + dp1perp * duv2.x;
-  vec3 bitangent = dp2perp * duv1.y + dp1perp * duv2.y;
+  vec3 bitangent = -(dp2perp * duv1.y + dp1perp * duv2.y);
   float frame = max(dot(tangent, tangent), dot(bitangent, bitangent));
   if (frame < FRAME_FLOOR) return n;
   float scale = inversesqrt(frame);

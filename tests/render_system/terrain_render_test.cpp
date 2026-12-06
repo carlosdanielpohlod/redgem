@@ -384,6 +384,72 @@ TEST_CASE("a triplanar layer runs down the sides of steep ground instead of stre
   CHECK(triplanar > from_above + kStripeRows / kTwoLayers);
 }
 
+namespace {
+
+// A normal map's green leaning its normal up the picture (OpenGL style, as glTF's), or down it.
+constexpr std::uint8_t kLeaningUp = 200;
+constexpr std::uint8_t kLeaningDown = 56;
+constexpr std::size_t kSurfaceChannels = 4;
+constexpr std::size_t kGreenChannel = 1;
+constexpr Rgb kGrey{kMiddle, kMiddle, kMiddle};
+// The sun's light travelling down from the terrain's far side, where the pictures' tops lie (their
+// V grows toward the camera), or from its near side.
+constexpr Vec3 kSunFromFar{0.0f, -1.0f, 1.0f};
+constexpr Vec3 kSunFromNear{0.0f, -1.0f, -1.0f};
+constexpr int kClearlyBrighter = 30;  // a pixel's channels add up to this much more, at least
+
+void add_leaning_picture(TerrainPictures& pictures, std::uint8_t green) {
+  add_layer_picture(pictures, flat(kGrey), level_height);
+  const std::size_t texels = static_cast<std::size_t>(kPictureSide) * static_cast<std::size_t>(kPictureSide);
+  const std::size_t first = pictures.surface.size() - texels * kSurfaceChannels;
+  for (std::size_t texel = 0; texel < texels; ++texel) {
+    pictures.surface[first + texel * kSurfaceChannels + kGreenChannel] = green;
+  }
+}
+
+NodeDesc sun_toward(Vec3 travel) {
+  NodeDesc light;
+  light.name = "Sun";
+  light.light = LightDesc{};
+  light.local.rotation = quat_look_rotation(normalize(travel), Vec3::forward());
+  return light;
+}
+
+// Grey ground, its left leaning up its pictures and its right down them, lit along `travel`.
+SceneDesc leaning_ground(bool triplanar, Vec3 travel) {
+  TerrainLayers layers = layers_of({});
+  add_leaning_picture(layers.pictures, kLeaningUp);
+  add_leaning_picture(layers.pictures, kLeaningDown);
+  TerrainLayer layer;
+  layer.triplanar = triplanar;
+  layers.layers = {layer, layer};
+  paint_columns(layers.splat, step_share);
+  SceneDesc desc = layered_terrain(layers);
+  desc.nodes.push_back(sun_toward(travel));
+  return desc;
+}
+
+int light_of(::Color c) { return c.r + c.g + c.b; }
+
+// How much brighter the ground's left is than its right, lit along `travel`. (Its right leans
+// toward the camera, which brightens it whatever the sun: comparing two suns takes that out.)
+int left_over_right(bool triplanar, Vec3 travel) {
+  RenderStage stage;
+  const SceneDesc desc = leaning_ground(triplanar, travel);
+  stage.upload(desc);
+  const Picture drawn = stage.draw(Scene::from_desc(desc), "terrain_layers_leaning");
+  return light_of(drawn.at(kLeft, kGroundRow)) - light_of(drawn.at(kRight, kGroundRow));
+}
+
+}  // namespace
+
+TEST_CASE("a ground layer's normal map leans its light the OpenGL way: green up the picture") {
+  for (const bool triplanar : {false, true}) {
+    INFO("triplanar: ", triplanar);
+    CHECK(left_over_right(triplanar, kSunFromFar) > left_over_right(triplanar, kSunFromNear) + kClearlyBrighter);
+  }
+}
+
 TEST_CASE("a terrain whose mesh another object also draws gets no layers") {
   SceneDesc desc = layered_terrain(layers_of({kRed}));
   NodeDesc copy = terrain_node();
