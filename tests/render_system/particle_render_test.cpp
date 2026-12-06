@@ -353,6 +353,12 @@ TEST_CASE("continuous emitter trail renders between its old and current object p
   constexpr float kLeftOfCenter = 0.4f;
   constexpr std::size_t kVisibleTrailPixels = 20;
   auto desc = wall_scene(kBlack);
+  NodeDesc clear_air;  // no fog or air: lit by the sky and the sun, they would tint the black wall
+  clear_air.name = "Environment";
+  clear_air.props["environment"] = true;
+  clear_air.props["fog_density"] = 0.0;
+  clear_air.props["atmosphere"] = false;
+  desc.nodes.push_back(clear_air);
   NodeDesc source;
   source.name = "Source";
   source.local.position = {-kTravelAcross, 0, kWellInFront};
