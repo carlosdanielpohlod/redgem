@@ -33,12 +33,24 @@ constexpr int kFieldBlocks = 9;                      // blocks along each side o
 constexpr float kFieldSpacing = 1.1f;                // meters from one block to the next
 constexpr Vec3 kFieldBlockSize{0.35f, 0.7f, 0.35f};  // meters
 constexpr Vec3 kFieldCamera{0.0f, 2.5f, 4.5f};       // looking down at the field's middle
+constexpr float kWideGround = 10.0f;                 // times the plane's size: ground to the horizon
 constexpr float kFieldTurn = 0.5f;                   // radians the camera turned in a frame (under a cut)
 constexpr float kIncomingStrip = 0.15f;              // the share of the picture at its left the turn brought in
 constexpr float kSomeOcclusion = 0.03f;              // the field's creases dim that strip by this share, at least
 // ... and by this share of that at least, just turned onto: the shade there is read from another
 // spot of the last picture, so only near it (none was, before: the strip flashed bright).
 constexpr float kKeptOcclusion = 0.4f;
+// The camera pans down onto a dense field below it (a tree's crown, deep in shade) and back up to the
+// open ground beyond it, a frame each, turning less than a cut: the ground it comes back to, as far
+// again from the eye as what was at its spot of the picture looking down, is not shaded by that.
+constexpr Vec3 kOverField{0.0f, 2.5f, 0.0f};  // above the field's middle
+constexpr float kDenseField = 0.5f;           // the field's spacing, as a share of the usual: deep creases
+constexpr float kLookingAhead = -0.35f;       // radians: the ground beyond the field
+constexpr float kLookingDown = -1.05f;        // radians: the field fills the picture
+constexpr float kGroundFrom = 0.1f;           // the rows of the picture, from its top, that show that ground...
+constexpr float kGroundTo = 0.8f;             // ... and were the field looking down
+constexpr double kDimAmbient = 0.3;           // the sky's light, under the sun's
+constexpr float kSteadyGround = 0.01f;        // the most that open ground may dim, as a share of its brightness
 
 MeshDesc plane_mesh() {
   MeshDesc mesh{"Ground", {make_primitive(PrimitiveShape::Plane)}, {}, {}, {}};
@@ -177,7 +189,66 @@ float strip_dimming(float turned_away, const std::string& name) {
   return (open - shut) / open;
 }
 
+// The mean brightness of the rows of a picture that show the ground beyond the field.
+float ground_luma(const Picture& picture) {
+  const auto first = static_cast<int>(static_cast<float>(picture.height) * kGroundFrom);
+  const auto last = static_cast<int>(static_cast<float>(picture.height) * kGroundTo);
+  double total = 0.0;
+  for (int y = first; y < last; ++y) {
+    const std::size_t row_start = static_cast<std::size_t>(y) * static_cast<std::size_t>(picture.width);
+    for (int x = 0; x < picture.width; ++x) total += luma(picture.pixels[row_start + static_cast<std::size_t>(x)]);
+  }
+  return static_cast<float>(total / (static_cast<double>(picture.width) * (last - first)));
+}
+
+// The camera over the field, pitched `radians` up (down when below zero).
+Quat pitched(float radians) { return quat_from_axis_angle(Vec3::right(), radians); }
+
+// The field under the camera (drawn closer together), with the ground to the horizon, a low sun (each block's contact
+// shadow long beside it) and a fixed exposure (the bright field below would darken the view after).
+SceneDesc field_below(double occlusion) {
+  SceneDesc desc = block_field(occlusion);
+  desc.nodes[0].local.position = kOverField;
+  desc.nodes[0].local.rotation = pitched(kLookingAhead);
+  desc.nodes[1].local.scale = {kWideGround, 1.0f, kWideGround};
+  for (std::size_t i = 2; i + 1 < desc.nodes.size(); ++i)
+    desc.nodes[i].local.position = desc.nodes[i].local.position * kDenseField;
+  PropertyMap& environment = desc.nodes.back().props;
+  environment["auto_exposure"] = false;
+  environment["ambient"] = kDimAmbient;
+  desc.nodes.push_back(sun_of(kSunStrength));
+  return desc;
+}
+
+// The ground ahead, the camera having just panned down onto the field and back up to it.
+Picture panned_over_field() {
+  RenderStage stage;
+  stage.set_clock(0.0);
+  const SceneDesc desc = field_below(1.0);
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  const ObjectId camera = scene.find("Camera");
+  stage.draw(scene, "pan_settle");
+  stage.draw(scene, "pan_still");
+  scene.set_world_rotation(camera, pitched(kLookingDown));
+  stage.draw(scene, "pan_down");
+  scene.set_world_rotation(camera, pitched(kLookingAhead));
+  return stage.draw(scene, "pan_back_up");
+}
+
+// The ground ahead with no ambient occlusion at all: nothing around it shades it.
+Picture unshaded_ground() {
+  RenderStage stage;
+  stage.set_clock(0.0);
+  return settled(stage, field_below(0.0), "pan_unshaded");
+}
+
 }  // namespace
+
+TEST_CASE("the ground a quick pan up brings back is not darkened by the shade of what was in view") {
+  const float open = ground_luma(unshaded_ground());
+  CHECK((open - ground_luma(panned_over_field())) / open < kSteadyGround);
+}
 
 TEST_CASE("ambient occlusion is as dark where a turn of the camera has just brought the view") {
   const float still = strip_dimming(0.0f, "turn_still");

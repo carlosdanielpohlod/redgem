@@ -182,6 +182,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A quick look down from a tree's crown no longer lays hard-edged dark rectangles on the ground for
+  a frame: the wide strip the turn brought in took the ambient occlusion and contact shadows of
+  what was at its spot of the last picture (the leaves and branches, deep in shade). It now takes
+  them only from a surface as far from the eye, and none otherwise.
 - The strip a turn of the camera brings in at the picture's edge no longer flashes bright for a
   frame with temporal anti-aliasing on: it was left with no ambient occlusion and no contact
   shadows (it was not on the last frame's picture they are read from), so looking around grass
