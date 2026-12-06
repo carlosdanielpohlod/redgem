@@ -170,7 +170,9 @@ void EditorApp::show_panel(bool& shown, const char* window) {
 void EditorApp::show_side_tab(ui::SideTab tab) {
   panels_.side = true;
   side_tab_ = tab;
-  if (tab == ui::SideTab::Agent) remember_note(&EditorPreferences::agent_opened);
+  if (tab != ui::SideTab::Agent) return;
+  remember_note(&EditorPreferences::agent_opened);
+  agent_panel_->reopen_last();
 }
 
 void EditorApp::ask_agent_about_selection() {

@@ -74,6 +74,12 @@ void merge_fly_bindings(nlohmann::json& json, const FlyBindings& previous, const
 
 }  // namespace
 
+EditorPreferences defaults_keeping_notes(const EditorPreferences& current) {
+  EditorPreferences defaults;
+  for (const EditorNote& entry : kEditorNotes) defaults.*entry.field = current.*entry.field;
+  return defaults;
+}
+
 std::filesystem::path editor_preferences_file() { return platform::user_data_dir() / kPreferencesFile; }
 
 EditorPreferences read_editor_preferences(const std::filesystem::path& file) {

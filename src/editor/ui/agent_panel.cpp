@@ -136,16 +136,9 @@ AgentPanel::AgentPanel(AgentPanelSetup setup)
     : setup_(std::move(setup)), agents_(agent::read_agents(setup_.agents_file)) {
   if (!setup_.sessions_file.empty()) past_ = agent::read_sessions(setup_.sessions_file, setup_.game);
   // (The conversation the game was left with comes back, so that closing the editor never loses it;
-  // but only once the panel is shown or used: an agent is not started for a panel nobody looks at.)
+  // but only once the user opens the Agent or sends a prompt: an agent is not started unasked.)
   reopen_pending_ = can_reopen_last();
   if (!setup_.voice.settings_file.empty()) voice_ = std::make_unique<voice::VoiceInput>(setup_.voice);
-}
-
-// The panel can be seen: not a docked tab behind another (a docked window is begun before its tab
-// is shown, the first frame).
-bool tab_in_sight() {
-  const ImGuiWindow* window = ImGui::GetCurrentWindow();
-  return !window->DockIsActive || window->DockTabIsVisible;
 }
 
 // There is a last conversation to reopen, with an agent still in the list.
@@ -288,7 +281,6 @@ void AgentPanel::take_back_returned() {
 
 void AgentPanel::draw(const std::function<void()>& header) {
   const bool shown = ImGui::Begin(window_title(editor_config::kAgentTitle, editor_config::kAgentWindow));
-  if (shown && tab_in_sight()) reopen_if_pending();
   if (shown) {
     if (header) header();
     draw_toolbar();

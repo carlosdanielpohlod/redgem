@@ -147,7 +147,7 @@ inline constexpr const char* kKeysPaste = "editor.keys.paste";
 inline constexpr const char* kKeysPasteInto = "editor.keys.paste_into";
 inline constexpr const char* kKeysFrame = "editor.keys.frame";
 inline constexpr const char* kKeysHierarchy = "editor.keys.hierarchy";
-inline constexpr const char* kKeysInspector = "editor.keys.inspector";
+inline constexpr const char* kKeysSidePanel = "editor.keys.side_panel";
 inline constexpr const char* kKeysBottomPanel = "editor.keys.bottom_panel";
 
 // Drag and drop payloads.

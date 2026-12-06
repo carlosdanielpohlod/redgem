@@ -361,7 +361,7 @@
   "editor.keys.frame": "F",
   "editor.keys.gizmo_modes": "W / E / R",
   "editor.keys.hierarchy": "Ctrl+B",
-  "editor.keys.inspector": "Ctrl+Alt+B",
+  "editor.keys.side_panel": "Ctrl+Alt+B",
   "editor.keys.paste": "Ctrl+V",
   "editor.keys.paste_into": "Ctrl+Shift+V",
   "editor.keys.play": "Ctrl+P",

@@ -42,6 +42,10 @@ inline constexpr EditorNote kEditorNotes[] = {
     {&EditorPreferences::agent_used, "agent_used"},
 };
 
+// The default preferences, with the once-only notes of `current` kept (Restore defaults never
+// brings a dismissed callout back).
+EditorPreferences defaults_keeping_notes(const EditorPreferences& current);
+
 std::filesystem::path editor_preferences_file();
 EditorPreferences read_editor_preferences(const std::filesystem::path& file);
 bool write_editor_preferences(const std::filesystem::path& file, const EditorPreferences& previous,

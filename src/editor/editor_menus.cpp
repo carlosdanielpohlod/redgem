@@ -162,7 +162,7 @@ bool EditorApp::selection_editable() const { return editing() && session_->selec
 
 void EditorApp::draw_view_menu() {
   ImGui::MenuItem(ui::icon_label(ICON_FA_LIST, "editor.menu.hierarchy_panel"), tr(kKeysHierarchy), &panels_.hierarchy);
-  ImGui::MenuItem(ui::icon_label(ICON_FA_TABLE_COLUMNS, "editor.menu.side_panel"), tr(kKeysInspector), &panels_.side);
+  ImGui::MenuItem(ui::icon_label(ICON_FA_TABLE_COLUMNS, "editor.menu.side_panel"), tr(kKeysSidePanel), &panels_.side);
   ImGui::MenuItem(ui::icon_label(ICON_FA_TERMINAL, "editor.menu.bottom_panels"), tr(kKeysBottomPanel), &panels_.bottom);
   draw_side_tab_items();
   draw_physics_debug_menu();

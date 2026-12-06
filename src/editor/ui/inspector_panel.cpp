@@ -1,5 +1,6 @@
 #include <imgui.h>
 
+#include <cstddef>
 #include <string>
 
 #include "core/log.hpp"
@@ -74,11 +75,17 @@ void push_ask_agent_style() {
   ImGui::PushStyleColor(ImGuiCol_Text, palette::kAccentText);
 }
 
+// A name as a label's text: "##" in it would end the text there and start the label's id.
+std::string label_text(std::string name) {
+  for (std::size_t at = name.find("##"); at != std::string::npos; at = name.find("##", at)) name.insert(at + 1, " ");
+  return name;
+}
+
 // "Ask the Agent about <object>": the editor shows the Agent, the object attached.
 void draw_ask_agent(PanelContext& context, int index) {
   const std::string name = context.session.document().node(index).name;
-  const std::string label =
-      std::string(ICON_FA_WAND_MAGIC "  ") + tr("editor.inspector.ask_agent", {{"object", name}}) + kAskAgentId;
+  const std::string label = std::string(ICON_FA_WAND_MAGIC "  ") +
+                            tr("editor.inspector.ask_agent", {{"object", label_text(name)}}) + kAskAgentId;
   ImGui::Spacing();
   keep_at_bottom(ImGui::GetFrameHeight());
   push_ask_agent_style();
@@ -150,8 +157,8 @@ void open_script(ScriptWorkspace& scripts, const std::string& file_name) {
 }
 
 void draw_inspector(PanelContext& context, const std::function<void()>& header) {
-  ImGui::Begin(window_title(kInspectorTitle, kInspectorWindow));
-  if (header) header();
+  const bool shown = ImGui::Begin(window_title(kInspectorTitle, kInspectorWindow));
+  if (shown && header) header();
   const ObjectId index = context.session.selection();
   if (index == kNoObject) {
     if (!draw_asset_settings(context))

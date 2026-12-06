@@ -99,6 +99,8 @@ class AgentPanel {
   void use_example(std::size_t example);
   // The message box takes the keyboard when it is next drawn.
   void focus_input() { focus_input_ = true; }
+  // The game's last conversation comes back now, if it is still to (the user opened the Agent).
+  void reopen_last() { reopen_if_pending(); }
   // A prompt was sent from this panel since it was made.
   bool prompted() const { return prompted_; }
 
@@ -196,7 +198,7 @@ class AgentPanel {
     std::string text;
   };
   Title title_;
-  bool reopen_pending_ = false;  // the game's last conversation comes back when the panel is first shown or used
+  bool reopen_pending_ = false;  // the game's last conversation comes back when the Agent is first opened or used
   AgentSettings settings_;
   bool settings_open_ = false;
   std::unique_ptr<voice::VoiceInput> voice_;
