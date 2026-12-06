@@ -18,6 +18,7 @@ void EditorApp::make_agent_panel(const AgentHooks& hooks) {
     setup.tool_servers = [this, servers = hooks.tool_servers](std::string& error) { return servers(*this, error); };
   }
   setup.selection_text = [this, describe = hooks.describe_object] { return selection_text(describe); };
+  setup.context = [this] { return agent_context(); };
   agent_panel_ = std::make_unique<ui::AgentPanel>(std::move(setup));
 }
 
@@ -34,6 +35,12 @@ void EditorApp::make_changes_panel() {
     if (session_->document().dirty()) save();
   };
   changes_panel_ = std::make_unique<ui::ChangesPanel>(std::move(setup));
+}
+
+ui::AgentContext EditorApp::agent_context() const {
+  const ObjectId selected = session_->selection();
+  const std::string object = selected == kNoObject ? std::string() : session_->document().node(selected).name;
+  return {object, session_->scene_name()};
 }
 
 std::vector<std::string> EditorApp::selection_text(

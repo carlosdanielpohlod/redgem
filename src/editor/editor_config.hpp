@@ -31,6 +31,7 @@ inline constexpr const char* kProjectWindow = "###project";
 inline constexpr const char* kAgentWindow = "###agent";
 inline constexpr const char* kStoryWindow = "###story";
 inline constexpr const char* kChangesWindow = "###changes";
+inline constexpr const char* kAgentTipWindow = "###agent_tip";
 // The keys of their titles.
 inline constexpr const char* kViewportTitle = "editor.scene.title";
 inline constexpr const char* kHierarchyTitle = "editor.hierarchy.title";
@@ -47,6 +48,22 @@ inline constexpr float kToolbarHeight = 42.0f;
 inline constexpr float kStatusBarHeight = 26.0f;
 inline constexpr float kToolbarGroupGap = 18.0f;
 inline constexpr float kIconButtonWidth = 1.3f;  // icon buttons are this many frame heights wide
+
+// The activity rail down the left side (pixels): a button per panel, icon over its name.
+inline constexpr float kRailWidth = 64.0f;
+inline constexpr float kRailTop = 10.0f;  // above the first button
+inline constexpr float kRailButtonWidth = 54.0f;
+inline constexpr float kRailButtonHeight = 52.0f;
+inline constexpr float kRailButtonGap = 4.0f;
+inline constexpr float kRailDividerWidth = 36.0f;
+inline constexpr float kRailDividerGap = 6.0f;  // above and below the divider
+
+// The right panel's tabs, Agent and Inspect (pixels).
+inline constexpr float kSideTabHeight = 40.0f;
+inline constexpr float kSideTabGap = 6.0f;
+// The first-run callout beside the Agent tab (pixels).
+inline constexpr float kTipWidth = 250.0f;
+inline constexpr float kTipArrow = 8.0f;  // how far its arrow reaches out toward the tab
 
 inline constexpr float kDefaultFlySpeed = 8.0f;  // meters per second
 

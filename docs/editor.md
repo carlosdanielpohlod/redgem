@@ -12,6 +12,15 @@ description: "The editor's panels, tools and shortcuts: placing objects, the Ins
 The editor is built with Dear ImGui (dark theme, Inter and JetBrains Mono fonts, Font Awesome
 icons):
 
+* **Activity rail**: the strip down the left side has a button for each place you work in, icon
+  over name. **Scene** shows the Hierarchy, **Assets** the Project panel, **Changes** the Changes
+  panel (its badge counts the files changed since the last saved version), then, under a line,
+  **Agent** and **Inspect** pick the right panel's tab. Each button shows its panel when it was
+  hidden and brings it forward. The Agent's button has a dot until you first open it.
+* **Right panel**: two big tabs at its top, **Agent** (chosen when the editor opens, marked NEW
+  until you send it a first prompt) and **Inspect** (the Inspector). The chosen tab is underlined.
+  The first time the editor opens, a callout beside the Agent tab says what it is; **Got it**
+  closes it for good (kept in the editor's preferences, `editor-preferences.json`).
 * **Toolbar**: move / rotate / scale gizmos, local or world axes, the pivot several selected objects
   turn and scale around (their middle, or the first one selected), grid snapping (or hold Ctrl
   while dragging), Play / Pause / Stop, and Build.
@@ -24,7 +33,7 @@ icons):
   selection, click to pick objects (Ctrl or Shift + click adds or takes away), drag a rectangle to
   select what shows inside it (with Ctrl or Shift held, added to the selection), W / E / R switch
   the gizmo. Drop a model on the ground to place it there, or a script on an object to attach it.
-* **Inspector**: name, tag, visible, *Template* (hidden in the game, copied with `Scene.spawn`), then
+* **Inspector** (the **Inspect** tab): name, tag, visible, *Template* (hidden in the game, copied with `Scene.spawn`), then
   one card per component: Transform, Mesh with its materials (color, metallic, roughness, emission
   and their pictures, see [Material pictures](#material-pictures)), Pose preview (see
   [Pose preview](#pose-preview)),
@@ -36,7 +45,8 @@ icons):
   or a property. The Scene view draws each joint: a ball at its anchor, its axis, its limits as an
   arc and a line to what it holds to. With several objects
   selected it shows what they have in common: tag, visible, *Template* and the Transform, a dash
-  where their values differ. An edit applies to all of them.
+  where their values differ. An edit applies to all of them. **Ask the Agent about** *object*, at
+  the bottom, switches to the Agent tab with the object attached to the next prompt.
 * **GameObject menu**: terrain you sculpt with a brush (see [Levels](levels.md#terrain)), empty
   objects, cube / sphere / plane / cylinder / capsule (with colliders),
   directional / point / spot lights, cameras, and the game's models.
@@ -62,11 +72,14 @@ icons):
   color of the editor's theme. Ctrl+S saves and checks
   the syntax (errors show the line); *Open externally* uses your default editor. Play saves all
   open scripts and reloads them.
-* **Agent**: a chat with a coding agent (Claude Code, Codex or one of your own), in a tab beside
-  the Inspector. It works in the game's folder and sees and changes the open scene through the
-  editor's tools; see [The Agent panel](assistants.md#the-agent-panel).
-* **View menu**: hide the Hierarchy (Ctrl+B), the Inspector (Ctrl+Alt+B) or the bottom panels
-  (Ctrl+J) to give the scene or the code more room; the toolbar's outer buttons toggle the sides.
+* **Agent**: a chat with a coding agent (Claude Code, Codex or one of your own), the right panel's
+  first tab. It works in the game's folder and sees and changes the open scene through the
+  editor's tools; see [The Agent panel](assistants.md#the-agent-panel). Before a conversation it
+  says what it does and offers three example prompts: a click puts one in the message box, to send
+  or change. The line over the box shows the context: the selected object and the open scene.
+* **View menu**: hide the Hierarchy (Ctrl+B), the right panel (Ctrl+Alt+B) or the bottom panels
+  (Ctrl+J) to give the scene or the code more room, or pick the Agent or Inspect tab; the toolbar's
+  outer buttons toggle the sides.
 * **Play / Pause / Stop** (Ctrl+P, Esc): runs the game inside the Scene view with the current edits
   and fresh scripts; Stop restores the scene exactly as it was. The game is drawn at the quality
   its own window would use: the one picked for the graphics card, or the one `game.json` or its

@@ -33,6 +33,21 @@ std::optional<float> read_interface_scale(const nlohmann::json& json) {
   return scale > 0 ? std::optional<float>{scale} : std::nullopt;
 }
 
+// A once-only note is kept as true; anything else there reads as not yet.
+bool note(const nlohmann::json& json, const char* key) {
+  return json.is_object() && json.contains(key) && json.at(key).is_boolean() && json.at(key).get<bool>();
+}
+
+void read_notes(const nlohmann::json& json, EditorPreferences& values) {
+  for (const EditorNote& entry : kEditorNotes) values.*entry.field = note(json, entry.setting);
+}
+
+void merge_notes(nlohmann::json& json, const EditorPreferences& previous, const EditorPreferences& values) {
+  for (const EditorNote& entry : kEditorNotes) {
+    if (previous.*entry.field != values.*entry.field) json[entry.setting] = values.*entry.field;
+  }
+}
+
 FlyBindings read_fly_bindings(const nlohmann::json& json) {
   FlyBindings bindings;
   if (!json.is_object()) return bindings;
@@ -70,6 +85,7 @@ EditorPreferences read_editor_preferences(const std::filesystem::path& file) {
   values.scale_snap = number(json, kScale, values.scale_snap, kMinSnapStep, kMaxSnapStep);
   if (json.contains(kFlyKeys)) values.fly_bindings = read_fly_bindings(json.at(kFlyKeys));
   values.interface_scale = read_interface_scale(json);
+  read_notes(json, values);
   return values;
 }
 
@@ -143,6 +159,7 @@ bool write_editor_preferences(const std::filesystem::path& file, const EditorPre
   merge_changes(*json, previous, values);
   merge_fly_bindings(*json, previous.fly_bindings, values.fly_bindings);
   merge_interface_scale(*json, previous.interface_scale, values.interface_scale);
+  merge_notes(*json, previous, values);
   return write_json_file(file, *json, error);
 }
 

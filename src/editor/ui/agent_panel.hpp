@@ -25,6 +25,15 @@ struct ImGuiInputTextCallbackData;
 
 namespace redgem::ui {
 
+// What the agent is working on, as the line over the message box says it.
+struct AgentContext {
+  std::string object;  // the selected object's name; empty when nothing is selected
+  std::string scene;   // the open scene's name
+};
+
+// The example prompts the empty panel offers (see AgentPanel::use_example).
+inline constexpr std::size_t kAgentExamples = 3;
+
 // What the panel is given by the editor.
 struct AgentPanelSetup {
   std::filesystem::path game;         // the folder the agent works in
@@ -34,6 +43,8 @@ struct AgentPanelSetup {
   std::function<std::vector<agent::McpServer>(std::string& error)> tool_servers;
   // The selected objects as `redgem scene get` describes them, one text each.
   std::function<std::vector<std::string>()> selection_text;
+  // What the line over the message box tells of the selection and the scene.
+  std::function<AgentContext()> context;
   agent::ProgramFinder find = agent::find_program;
   // Where the game's past conversations are kept (empty: none are, and there is no history).
   std::filesystem::path sessions_file;
@@ -70,8 +81,8 @@ class AgentPanel {
 
   // Takes in what the agent sent; once a frame, whether the panel is shown or not.
   void poll();
-  // The dockable window.
-  void draw();
+  // The dockable window; `header` draws first in it (the right panel's tabs).
+  void draw(const std::function<void()>& header = {});
 
   // What its buttons do, for the editor's tests as much as for the buttons.
   void pick(std::size_t agent);
@@ -84,6 +95,12 @@ class AgentPanel {
   void stop();
   void attach_selection();
   void end_session();
+  // Puts one of the empty panel's example prompts into the message box, to send or change.
+  void use_example(std::size_t example);
+  // The message box takes the keyboard when it is next drawn.
+  void focus_input() { focus_input_ = true; }
+  // A prompt was sent from this panel since it was made.
+  bool prompted() const { return prompted_; }
 
   const std::vector<agent::AgentProfile>& agents() const { return agents_; }
   std::size_t picked() const { return picked_; }
@@ -124,6 +141,11 @@ class AgentPanel {
   void forget_heights_if_resized();
   static void draw_text_entry(const agent::Entry& entry);
   static void answer(agent::AgentClient& client, std::size_t index, const std::optional<std::string>& option);
+  void draw_welcome();
+  void take_example();
+  bool draw_prompt_box();
+  void draw_examples();
+  void draw_context();
   void draw_composer();
   void draw_attachments();
   void draw_input();
@@ -182,6 +204,8 @@ class AgentPanel {
   std::size_t cursor_ = std::string::npos;   // where the box's cursor was last (npos: at its end)
   std::optional<std::size_t> place_cursor_;  // where it goes as the box is next edited
   bool shortcut_held_ = false;               // Ctrl+Space pressed and not let go yet
+  bool prompted_ = false;
+  std::string example_;  // an example prompt picked, put into the box when it is next drawn
 };
 
 }  // namespace redgem::ui

@@ -74,7 +74,7 @@ constexpr ThemeColor kThemeColors[] = {
     {ImGuiCol_TabDimmedSelected, kWindow},
     {ImGuiCol_TabDimmedSelectedOverline, kBorder},
     {ImGuiCol_DockingPreview, kAccentSoft},
-    {ImGuiCol_DockingEmptyBg, kPanelDark},
+    {ImGuiCol_DockingEmptyBg, kBackground},
     {ImGuiCol_TableHeaderBg, kHeader},
     {ImGuiCol_TableBorderStrong, kBorder},
     {ImGuiCol_TableBorderLight, kBorder},

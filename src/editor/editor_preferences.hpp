@@ -24,6 +24,22 @@ struct EditorPreferences {
   float scale_snap = editor_config::kScaleSnap;
   FlyBindings fly_bindings{};
   std::optional<float> interface_scale = std::nullopt;
+  // What the editor showed once and keeps quiet about since: the first-run callout beside the
+  // Agent tab was dismissed, the Agent was opened (its rail button's dot), and used (its tab's NEW).
+  bool agent_tip_dismissed = false;
+  bool agent_opened = false;
+  bool agent_used = false;
+};
+
+// The once-only notes above, as a list (to read and write them all alike).
+struct EditorNote {
+  bool EditorPreferences::* field;
+  const char* setting;
+};
+inline constexpr EditorNote kEditorNotes[] = {
+    {&EditorPreferences::agent_tip_dismissed, "agent_tip_dismissed"},
+    {&EditorPreferences::agent_opened, "agent_opened"},
+    {&EditorPreferences::agent_used, "agent_used"},
 };
 
 std::filesystem::path editor_preferences_file();

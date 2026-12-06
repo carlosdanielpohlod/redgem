@@ -232,8 +232,8 @@ chooses another scene and `--limit` caps the details; see [the command line](com
 
 ## The Agent panel
 
-The editor has a chat with a coding agent: the **Agent** tab beside the Inspector (View > Agent
-shows or hides it). You talk to the agent there as you would in its own terminal chat. It works in
+The editor has a chat with a coding agent: the **Agent** tab of the right panel, beside Inspect
+(the rail's **Agent** button or View > Agent shows it). You talk to the agent there as you would in its own terminal chat. It works in
 the game's folder, and it gets the editor's MCP tools ([MCP tools](mcp.md#live-editor)), so it can
 list, select, move, add and remove objects in the open scene, play and stop the game, read the
 editor's events and errors, and look at the viewport.

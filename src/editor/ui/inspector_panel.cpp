@@ -1,5 +1,7 @@
 #include <imgui.h>
 
+#include <string>
+
 #include "core/log.hpp"
 #include "core/translations.hpp"
 #include "editor/editor_config.hpp"
@@ -7,6 +9,7 @@
 #include "editor/inspector_logic.hpp"
 #include "editor/ui/inspector_cards.hpp"
 #include "editor/ui/labels.hpp"
+#include "editor/ui/palette.hpp"
 #include "editor/ui/panels.hpp"
 #include "editor/ui/style.hpp"
 #include "scene/props.hpp"
@@ -19,6 +22,11 @@ using namespace inspector;
 
 constexpr float kAddComponentWidth = 0.7f;  // of the panel width
 constexpr const char* kAddComponentPopup = "add_component";
+constexpr const char* kAskAgentId = "###ask_agent";
+constexpr ImVec2 kAskAgentAlign{0.0f, 0.5f};  // its text reads from the left
+constexpr float kAskAgentBorder = 1.0f;       // pixels
+constexpr int kAskAgentColors = 4;
+constexpr int kAskAgentVars = 2;
 
 // What the Add Component button offers.
 void draw_component_choices(PanelContext& context, int index) {
@@ -49,6 +57,34 @@ void draw_add_component(PanelContext& context, int index) {
     ImGui::OpenPopup(kAddComponentPopup);
   }
   popup(kAddComponentPopup, [&context, index] { draw_component_choices(context, index); });
+}
+
+// What follows takes the window's last `height` pixels, when the window is taller than its content.
+void keep_at_bottom(float height) {
+  const float bottom = ImGui::GetWindowHeight() - ImGui::GetStyle().WindowPadding.y - height;
+  if (ImGui::GetCursorPosY() < bottom) ImGui::SetCursorPosY(bottom);
+}
+
+void push_ask_agent_style() {
+  ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, kAskAgentAlign);
+  ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, kAskAgentBorder);
+  ImGui::PushStyleColor(ImGuiCol_Button, palette::kAccentTab);
+  ImGui::PushStyleColor(ImGuiCol_ButtonHovered, palette::kAccentRail);
+  ImGui::PushStyleColor(ImGuiCol_Border, palette::kAccentBorder);
+  ImGui::PushStyleColor(ImGuiCol_Text, palette::kAccentText);
+}
+
+// "Ask the Agent about <object>": the editor shows the Agent, the object attached.
+void draw_ask_agent(PanelContext& context, int index) {
+  const std::string name = context.session.document().node(index).name;
+  const std::string label =
+      std::string(ICON_FA_WAND_MAGIC "  ") + tr("editor.inspector.ask_agent", {{"object", name}}) + kAskAgentId;
+  ImGui::Spacing();
+  keep_at_bottom(ImGui::GetFrameHeight());
+  push_ask_agent_style();
+  if (ImGui::Button(label.c_str(), ImVec2(kFillWidth, 0.0f))) context.ask_agent = true;
+  ImGui::PopStyleColor(kAskAgentColors);
+  ImGui::PopStyleVar(kAskAgentVars);
 }
 
 // Where the running game has the object now.
@@ -96,6 +132,7 @@ void draw_selection(PanelContext& context, int index) {
   EditorSession& session = context.session;
   if (session.editing()) {
     draw_components(context, index);
+    draw_ask_agent(context, index);
   } else {
     ImGui::TextUnformatted(session.document().node(index).name.c_str());
     draw_runtime_view(session, index);
@@ -112,8 +149,9 @@ void open_script(ScriptWorkspace& scripts, const std::string& file_name) {
   if (scripts.open(file_name, error) == nullptr) log::error(error);
 }
 
-void draw_inspector(PanelContext& context) {
+void draw_inspector(PanelContext& context, const std::function<void()>& header) {
   ImGui::Begin(window_title(kInspectorTitle, kInspectorWindow));
+  if (header) header();
   const ObjectId index = context.session.selection();
   if (index == kNoObject) {
     if (!draw_asset_settings(context))
