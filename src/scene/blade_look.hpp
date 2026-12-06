@@ -42,7 +42,9 @@ inline constexpr Vec3 kDryTint{1.0f, 0.88f, 0.6f};
 // `head_width` wide tinted `head_tint`. With `spikelets`, each stem takes that many blades after it
 // as its head's branches (a panicle): `spikelet_length` of its length, splayed `spread` from
 // upright, `head_width` wide and tinted as its head. `dry` of them are tinted `dry_tint`, their brightness
-// differs by `brightness`, and a tuft's heart is `heart` as bright at the root as its edge.
+// differs by `brightness`, and a tuft's heart is `heart` as bright at the root as its edge. The
+// others' tips dry: up to `dry_tips` of a blade's length (each its own share) turns to `dry_tint`
+// toward its tip.
 struct BladeLook {
   int blades = kNoBlades;
   int segments = 1;
@@ -73,6 +75,7 @@ struct BladeLook {
   float dry = 0.0f;
   float heart = 1.0f;
   float brightness = 0.0f;
+  float dry_tips = 0.0f;
   Vec3 head_tint = kSeedHeadTint;
   Vec3 dry_tint = kDryTint;
 

@@ -26,7 +26,7 @@ namespace {
 using namespace binding;
 
 constexpr int kFieldArgs = 17;
-constexpr int kLookNumbers = 29;  // see LookAt
+constexpr int kLookNumbers = 30;  // see LookAt
 constexpr int kLevelParts = 3;    // a share of the blades, their segments, and the distance it takes over
 constexpr int kMostLevels = 3;
 constexpr int kAnswerParts = 2;  // an id and how many copies (cells) were placed
@@ -71,6 +71,7 @@ enum LookAt {
   kDry,
   kHeart,
   kBrightness,
+  kDryTips,
   kHeadTint,
   kDryTint = kHeadTint + kChannels
 };
@@ -146,11 +147,13 @@ Vec3 tint_at(mrb_state* mrb, mrb_value look, int first, const char* name) {
   return tint;
 }
 
-// How many blades are dry, how dark a tuft's heart is, how blades' brightness differs, and the tints.
+// How many blades are dry, how dark a tuft's heart is, how blades' brightness differs, how much of
+// the others' tips is dry, and the tints.
 void read_tones(mrb_state* mrb, mrb_value look, BladeLook& blades) {
   blades.dry = static_cast<float>(share_at(mrb, look, kDry, "dry"));
   blades.heart = static_cast<float>(share_at(mrb, look, kHeart, "heart"));
   blades.brightness = static_cast<float>(share_at(mrb, look, kBrightness, "brightness"));
+  blades.dry_tips = static_cast<float>(share_at(mrb, look, kDryTips, "dry_tips"));
   blades.head_tint = tint_at(mrb, look, kHeadTint, "head_tint");
   blades.dry_tint = tint_at(mrb, look, kDryTint, "dry_tint");
 }
@@ -158,7 +161,7 @@ void read_tones(mrb_state* mrb, mrb_value look, BladeLook& blades) {
 // The blades' look, as Grass.field hands it on (Grass.look_numbers: see LookAt).
 BladeLook look_arg(mrb_state* mrb, mrb_value look) {
   if (!is_list(look) || RARRAY_LEN(look) != kLookNumbers)
-    mrb_raise(mrb, E_ARGUMENT_ERROR, "a blade look has 29 numbers");
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "a blade look has 30 numbers");
   BladeLook blades;
   read_counts(mrb, look, blades);
   read_sizes(mrb, look, blades);

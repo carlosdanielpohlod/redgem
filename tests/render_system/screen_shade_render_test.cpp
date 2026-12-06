@@ -28,6 +28,17 @@ constexpr std::size_t kSomeCrease = 50;               // pixels the occlusion da
 constexpr int kDarkened = 10;                         // ... each by this much at least
 constexpr float kUnchanged = 0.01f;                   // a mean dimming below this is none, but for the noise
 constexpr std::size_t kSomeContact = 20;              // pixels the contact shadows darken, at least
+// A field of small blocks, every one with a crease at its foot, seen as the camera turns onto it.
+constexpr int kFieldBlocks = 9;                      // blocks along each side of the field
+constexpr float kFieldSpacing = 1.1f;                // meters from one block to the next
+constexpr Vec3 kFieldBlockSize{0.35f, 0.7f, 0.35f};  // meters
+constexpr Vec3 kFieldCamera{0.0f, 2.5f, 4.5f};       // looking down at the field's middle
+constexpr float kFieldTurn = 0.5f;                   // radians the camera turned in a frame (under a cut)
+constexpr float kIncomingStrip = 0.15f;              // the share of the picture at its left the turn brought in
+constexpr float kSomeOcclusion = 0.03f;              // the field's creases dim that strip by this share, at least
+// ... and by this share of that at least, just turned onto: the shade there is read from another
+// spot of the last picture, so only near it (none was, before: the strip flashed bright).
+constexpr float kKeptOcclusion = 0.4f;
 
 MeshDesc plane_mesh() {
   MeshDesc mesh{"Ground", {make_primitive(PrimitiveShape::Plane)}, {}, {}, {}};
@@ -100,7 +111,80 @@ PropertyMap with_occlusion(PropertyMap environment, double amount) {
   return environment;
 }
 
+// The `index`th small block of the field, row by row.
+NodeDesc field_block(int index) {
+  const float first = -kFieldSpacing * static_cast<float>(kFieldBlocks - 1) * kHalf;
+  NodeDesc block;
+  block.name = "Block" + std::to_string(index);
+  block.mesh = 1;
+  const int whole_rows = index / kFieldBlocks;
+  const auto column = static_cast<float>(index % kFieldBlocks);
+  const auto row = static_cast<float>(whole_rows);
+  block.local.position = {first + column * kFieldSpacing, kFieldBlockSize.y * kHalf, first + row * kFieldSpacing};
+  block.local.scale = kFieldBlockSize;
+  return block;
+}
+
+// A white field of small blocks on white ground, lit by the environment's ambient light alone,
+// drawn with temporal anti-aliasing (whose motion the occlusion is read by).
+SceneDesc block_field(double occlusion) {
+  SceneDesc desc;
+  desc.materials = {MaterialDesc{}};
+  desc.meshes = {plane_mesh(), test::cube_mesh(0)};
+  NodeDesc ground;
+  ground.name = "Ground";
+  ground.mesh = 0;
+  desc.nodes = {test::camera_at(kFieldCamera), ground};
+  for (int i = 0; i < kFieldBlocks * kFieldBlocks; ++i) desc.nodes.push_back(field_block(i));
+  PropertyMap environment{{"ambient", 1.0}, {"shadows", 0.0}, {"ambient_occlusion", occlusion}};
+  environment["antialias"] = std::string("temporal");
+  desc.nodes.push_back(environment_of(std::move(environment)));
+  return desc;
+}
+
+// The field's second frame, the camera looking at it; the first frame it looked `turned_away`
+// radians to the right of that, so the left of the picture was not on the first.
+Picture turned_onto_field(double occlusion, float turned_away, const std::string& name) {
+  RenderStage stage;
+  stage.set_clock(0.0);
+  const SceneDesc desc = block_field(occlusion);
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  const ObjectId camera = scene.find("Camera");
+  const Quat facing = desc.nodes[0].local.rotation;
+  scene.set_world_rotation(camera, quat_from_axis_angle(Vec3::up(), -turned_away) * facing);
+  stage.draw(scene, name);
+  scene.set_world_rotation(camera, facing);
+  return stage.draw(scene, name);
+}
+
+// The mean brightness of the strip at the picture's left that a turn brings in.
+float incoming_strip_luma(const Picture& picture) {
+  const auto strip = static_cast<int>(static_cast<float>(picture.width) * kIncomingStrip);
+  double total = 0.0;
+  for (int y = 0; y < picture.height; ++y) {
+    const std::size_t row_start = static_cast<std::size_t>(y) * static_cast<std::size_t>(picture.width);
+    for (int x = 0; x < strip; ++x) total += luma(picture.pixels[row_start + static_cast<std::size_t>(x)]);
+  }
+  return static_cast<float>(total / (static_cast<double>(strip) * picture.height));
+}
+
+// How much the occlusion dims the strip a turn of `turned_away` brings in, as a share of its
+// brightness without it.
+float strip_dimming(float turned_away, const std::string& name) {
+  const float open = incoming_strip_luma(turned_onto_field(0.0, turned_away, name + "_off"));
+  const float shut = incoming_strip_luma(turned_onto_field(1.0, turned_away, name + "_on"));
+  return (open - shut) / open;
+}
+
 }  // namespace
+
+TEST_CASE("ambient occlusion is as dark where a turn of the camera has just brought the view") {
+  const float still = strip_dimming(0.0f, "turn_still");
+  const float turned = strip_dimming(kFieldTurn, "turn_turned");
+  REQUIRE(still > kSomeOcclusion);
+  CHECK(turned > still * kKeptOcclusion);
+}
 
 TEST_CASE("ambient occlusion leaves the sunlit ground away from creases as bright as it was") {
   RenderStage stage;
