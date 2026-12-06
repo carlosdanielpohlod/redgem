@@ -84,6 +84,7 @@ struct View {
   float copy_min_angle = 0.0f;
   float level_scale = kNoLevelBias;  // how much farther than they are levels of detail judge copies (level_span.hpp)
   bool blades = true;                // whether it draws blade fields (Grass.field): a reflection does not
+  float sway = 0.0f;                 // meters the wind may carry a copy past its bounds
 };
 // The smallest angle a scattered copy is drawn at in `view`.
 inline float copy_angle(const View& view) { return std::max(view.min_angle, view.copy_min_angle); }
