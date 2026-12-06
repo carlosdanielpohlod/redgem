@@ -22,11 +22,21 @@ PhysicsWorld& physics(mrb_state* mrb) { return *context(mrb).physics; }
 
 // --- CharacterController ---------------------------------------------------------------
 
+// Who told the character to walk last: the behaviour running now, or code outside any behaviour
+// (a scene script's, a test's), which no behaviour's failure stops.
+void note_walker(ScriptContext& context, ObjectId id) {
+  if (context.running_behaviour == nullptr) {
+    context.character_walkers.erase(id);
+  } else {
+    context.character_walkers[id] = context.running_behaviour;
+  }
+}
+
 mrb_value character_move(mrb_state* mrb, mrb_value self) {
   const mrb_value velocity = single_arg(mrb);
   const ObjectId id = alive_id(mrb, self);
   physics(mrb).set_character_move(id, to_vec3(mrb, velocity));
-  context(mrb).character_walkers[id] = context(mrb).running_behaviour;
+  note_walker(context(mrb), id);
   return mrb_nil_value();
 }
 

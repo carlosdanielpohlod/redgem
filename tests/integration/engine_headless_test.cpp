@@ -185,6 +185,21 @@ TEST_CASE("a character keeps walking when a behaviour that never walked it fails
   CHECK(position_of(*engine, "Hero").x > went_from + 1.0f);
 }
 
+TEST_CASE("a character walked from another object stops when that object is destroyed") {
+  constexpr int kHalfSecond = 30;
+  constexpr float kStandsStill = 0.1f;  // meters it may still slide once stopped
+  auto engine = sandbox();
+  frames(*engine, kOneSecondOfFrames);
+  ruby(*engine, "class Driver < Behaviour; def update(_dt) = Scene.find('Hero').character.move(Vector3.new(3, 0, 0)); end");
+  ruby(*engine, "Scene.find('Crate').add_component(Driver)");
+  frames(*engine, kHalfSecond);
+  ruby(*engine, "Scene.find('Crate').destroy");
+  frames(*engine, 1);
+  const float stopped_at = position_of(*engine, "Hero").x;
+  frames(*engine, kHalfSecond);
+  CHECK(std::fabs(position_of(*engine, "Hero").x - stopped_at) < kStandsStill);
+}
+
 TEST_CASE("dynamic bodies fall and land") {
   auto engine = sandbox();
   frames(*engine, kSettleFrames);

@@ -158,7 +158,9 @@ void ScriptHost::on_destroyed(ObjectId object) {
 void ScriptHost::detach(ObjectId object) {
   // Never called while the behaviours are being walked (only between the steps of a frame), so
   // their slots can go: a destroyed object leaves nothing behind for a game that keeps spawning.
+  context_.character_walkers.erase(object);
   if (behaviours_by_object_.count(object) != 0) {
+    for (const std::size_t i : behaviours_of(object)) stop_walked_by(mrb_ptr(behaviours_[i].instance));
     behaviours_.erase(std::remove_if(behaviours_.begin(), behaviours_.end(),
                                      [object](const BehaviourSlot& slot) { return slot.object.id == object; }),
                       behaviours_.end());
