@@ -2,7 +2,6 @@
 // shadows only the sun, each read by the next frame's lit pass, drawn in a real window.
 #include <doctest/doctest.h>
 
-#include <cmath>
 #include <cstddef>
 #include <string>
 #include <utility>

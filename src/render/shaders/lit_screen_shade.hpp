@@ -29,9 +29,11 @@ vec2 lastPictureAt() {
 float sunInCrease(float open, float sunCosine) { return clamp(abs(sunCosine) + 2.0 * open * open - 1.0, 0.0, 1.0); }
 
 // Where the shade is read: where the fragment was on the last picture; when it was off that picture
-// (a turn of the camera has just brought it into view), where it is now. That is another surface
-// of the last frame's, but near and of the same kind (grass beside grass): left open instead, the
-// strip a turn brings in at the picture's edge would flash bright for a frame, all along the turn.
+// (a turn of the camera has just brought it into view), where it is now. That spot of the last
+// picture showed what the turn has since moved inward: the surface right beside it, most often of
+// the same kind (grass beside grass), though not checked (its depth is not kept). Left open
+// instead, the strip a turn brings in at the picture's edge flashed bright for a frame, all along
+// the turn.
 vec2 screenShadeAt() {
   vec2 uv = lastPictureAt();
   return onPicture(uv) ? uv : gl_FragCoord.xy * screenShadeTexel;
