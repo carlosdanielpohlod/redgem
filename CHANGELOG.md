@@ -28,6 +28,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `Grass.field(..., dry_tips: 0.3)`: green blades dry toward their tips, each up to that share of its
+  length turning to `dry_tint`, as meadow grass does in summer. Without it, blades look as before.
 - Grass blades the graphics card grows (experimental): `Grass.field("GrassTuft", area: ..., ground: ...,
   spacing: 0.9, blades: 60, length: 0.3..0.8, lods: [[0.5, 2, 18.0]])` lays a patch of blades in
   each cell of a grid over the ground. Each blade is a few triangles the vertex shader shapes from

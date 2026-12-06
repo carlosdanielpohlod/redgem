@@ -266,6 +266,22 @@ TEST_CASE("dry blades take their tint") {
   CHECK(green_over_red(dried, fresh) < green_over_red(fresh, fresh) * kMostOfDried);
 }
 
+TEST_CASE("green blades' tips dry toward the dry tint, the rest of them staying green") {
+  RenderStage stage;
+  BladeLook tipped = look_of(kBlades, 1.0f);
+  tipped.dry_tips = 1.0f;
+  tipped.dry_tint = Vec3::one() * kDarkTint;
+  BladeLook dry = tipped;
+  dry.dry = 1.0f;
+  const Picture fresh = draw_lit_patch(stage, look_of(kBlades, 1.0f), "grass_blades_green_tips");
+  const Picture tips = draw_lit_patch(stage, tipped, "grass_blades_dry_tips");
+  const Picture dried = draw_lit_patch(stage, dry, "grass_blades_all_dry");
+  REQUIRE(green_over_red(fresh, fresh) > 0.0);
+  // (only each blade's top share dries, so less of the green goes than of the wholly dry patch's)
+  CHECK(green_over_red(tips, fresh) < green_over_red(fresh, fresh));
+  CHECK(green_over_red(tips, fresh) > green_over_red(dried, fresh));
+}
+
 TEST_CASE("a seed head branches into spikelets that splay out from it") {
   RenderStage stage;
   constexpr int kSpikelets = 5;
