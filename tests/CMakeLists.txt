@@ -156,6 +156,7 @@ unit/temp_dirs_test.cpp
   unit/auto_exposure_test.cpp
   unit/scene_lights_test.cpp
   unit/local_shadows_test.cpp
+  unit/view_model_shadow_test.cpp
   unit/gpu_select_test.cpp
   unit/window_test.cpp
   unit/display_settings_test.cpp

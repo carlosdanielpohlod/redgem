@@ -645,6 +645,7 @@ redgem_add_library(redgem_runtime
   render/material_emission.cpp
   render/scene_lights.cpp
   render/local_shadows.cpp
+  render/view_model_shadow.cpp
   render/renderer_local_shadows.cpp
   render/gpu_select.cpp
   render/window.cpp

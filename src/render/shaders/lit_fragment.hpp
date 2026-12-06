@@ -2,7 +2,7 @@
 
 // The fragment shader every surface of a scene is lit by. It is one GLSL program, kept in parts
 // that share its uniforms and constants: this head (what it takes, how light meets a surface),
-// the shadows of the sun and of point and spot lights (lit_shadows.hpp), leaves lit from behind
+// the shadows of the sun, of the view model and of point and spot lights (lit_shadows.hpp), leaves lit from behind
 // (lit_foliage.hpp), the light from all around (lit_sky.hpp), the air on the way to the eye
 // (lit_air.hpp), skin (lit_skin.hpp) and its main (lit_main.hpp). lit_fragment() puts them together in that order,
 // with copies fading by distance (copy_fade.hpp) and which texels are drawn after the head.
@@ -224,7 +224,8 @@ inline std::string lit_switches(const LitFeatures& features) {
 inline std::string lit_fragment(const LitFeatures& features = {}) {
   const std::string switches = lit_switches(features);
   std::string source = std::string(kLitHead) + kCopyFade + kLitAlpha + kLitMotionFragment + kLitScreenShade +
-                       kMotionOf + kLitShadows + kLitLocalShadows + kLitFoliage + fast_trig() + kLitSky;
+                       kMotionOf + kLitShadows + kLitLocalShadows + kLitViewModelShadow + kLitFoliage + fast_trig() +
+                       kLitSky;
   if (features.atmosphere) source += std::string(kAtmosphereCommon) + kAtmosphereReading + kCloudLayer;
   source += std::string(kLitAir) + kLitClearcoat + kLitSkin;
   if (features.water) source += std::string(kWaterWaves) + kWaterFilter + kLitWater;

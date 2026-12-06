@@ -251,4 +251,58 @@ float localReach(int i, vec3 position, vec3 n) {
 }
 )GLSL";
 
+// The part that knows the view model's own sun shadow (render/view_model_shadow.hpp): the view model
+// alone, seen from the sun in a small, sharp picture around the eye, looked up where each of its
+// points is. It is what the weapon and the hands cast on each other and on themselves; what the
+// world casts on them is the sun's shadow map, looked up at the eye (shadowAnchor).
+inline constexpr const char* kLitViewModelShadow = R"GLSL(
+const float HELD_NORMAL_OFFSET = 1.5;  // texels the lookup moves off the surface (prevents acne)
+const float HELD_MIN_BIAS = 1.0;       // texels of depth...
+const float HELD_SLOPE_BIAS = 2.0;     // ... and this many more on surfaces edge-on to the sun
+const int HELD_KERNEL = 1;             // (2k+1)^2 taps, each filtered between its texels
+const int HELD_TAPS_ACROSS = HELD_KERNEL + 1 + HELD_KERNEL;
+
+uniform sampler2D viewModelShadowMap;  // the view model's depth as the sun sees it
+uniform mat4 viewModelLight;           // the world into the sun's view of it
+uniform float viewModelShadowOn;       // on: the view model is being drawn and casts its own shadow
+uniform float viewModelShadowTexel;    // meters one of its texels covers
+uniform float viewModelDepthRange;     // meters between its near and far planes
+
+bool castsHeldShadow() { return viewModelShadowOn > SWITCH_ON && shadowStrength > 0.0; }
+
+// Whether a point is behind what the view model's texel at `texel` (kept on its picture) holds: 1
+// lit, 0 shadowed.
+float heldTexelLit(vec2 texel, float depth) {
+  ivec2 at = clamp(ivec2(texel), ivec2(0), textureSize(viewModelShadowMap, 0) - 1);
+  return depth > texelFetch(viewModelShadowMap, at, 0).r ? 0.0 : 1.0;
+}
+
+// The share of the four texels around `uv` the point is not behind, weighed by how near each is:
+// edges as smooth as the texels are small, with no steps.
+float heldBilinear(vec2 uv, float depth) {
+  vec2 texel = uv * vec2(textureSize(viewModelShadowMap, 0)) - HALF;
+  vec2 corner = floor(texel);
+  vec2 share = texel - corner;
+  float low = mix(heldTexelLit(corner, depth), heldTexelLit(corner + vec2(1.0, 0.0), depth), share.x);
+  float high = mix(heldTexelLit(corner + vec2(0.0, 1.0), depth), heldTexelLit(corner + vec2(1.0), depth), share.x);
+  return mix(low, high, share.y);
+}
+
+// How much of the sun the view model leaves a point of it facing `n`: 1 = all of it.
+float heldShadow(vec3 position, vec3 n, vec3 toSun) {
+  if (!castsHeldShadow()) return 1.0;
+  vec4 clip = viewModelLight * vec4(position + n * viewModelShadowTexel * HELD_NORMAL_OFFSET, 1.0);
+  vec3 coords = clip.xyz / clip.w * HALF + HALF;
+  if (!onPicture(coords.xy) || coords.z > 1.0) return 1.0;
+  float facing = max(dot(n, toSun), 0.0);
+  float bias = viewModelShadowTexel * (HELD_MIN_BIAS + HELD_SLOPE_BIAS * (1.0 - facing)) / viewModelDepthRange;
+  float step = 1.0 / float(textureSize(viewModelShadowMap, 0).x);
+  float lit = 0.0;
+  for (int x = -HELD_KERNEL; x <= HELD_KERNEL; ++x) {
+    for (int y = -HELD_KERNEL; y <= HELD_KERNEL; ++y) lit += heldBilinear(coords.xy + vec2(x, y) * step, coords.z - bias);
+  }
+  return mix(1.0, lit / float(HELD_TAPS_ACROSS * HELD_TAPS_ACROSS), shadowStrength);
+}
+)GLSL";
+
 }  // namespace redgem::shaders

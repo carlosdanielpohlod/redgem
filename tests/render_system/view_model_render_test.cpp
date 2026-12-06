@@ -1,7 +1,8 @@
 // System test: the view model (a first-person weapon) in a real window. Pressed against a wall,
 // the weapon is drawn over it instead of going into it; its field of view is its own, apart from
 // the world's; a muzzle under it is drawn with it; it is lit in a dark room, and by a lamp there;
-// it lies in the shadows the world casts on it; and it casts no shadow on the world.
+// it lies in the shadows the world casts on it, and in its own (one part shadows another); the
+// camera's ambient occlusion darkens its creases; and it casts no shadow on the world.
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -68,7 +69,9 @@ constexpr std::size_t kSomeShadow = 100;
 constexpr float kMiddle = 0.5f;
 
 // The shade test: the weapon under a wide roof, the sun above it.
+constexpr int kWeaponNode = 1;          // stage_scene's camera, then weapon
 constexpr std::size_t kBarrelNode = 2;  // stage_scene's camera, weapon, then barrel
+constexpr std::size_t kMuzzleNode = 3;
 constexpr Vec3 kRoofAt{0.0f, 3.0f, 0.0f};
 constexpr Vec3 kRoofSize{80.0f, 0.2f, 80.0f};
 constexpr int kVisible = 30;              // the sum of a pixel's channels on the barrel, at least
@@ -79,6 +82,20 @@ constexpr Vec3 kLampAt{0.6f, 0.3f, -0.5f};
 constexpr float kLampWatts = 300.0f;
 constexpr float kLampRange = 5.0f;
 constexpr float kLampOverFill = 1.5f;  // the barrel's brightest face by the lamp, over by the fill alone
+
+// The self-shadow test: a plate held over the weapon, between it and the default sun (which shines
+// from +x, +y, +z down), above the eye so that it is seen only in the picture's upper half.
+constexpr Vec3 kVisorAt{0.125f, 0.25f, 0.125f};  // from the weapon: along its light, toward the sun
+constexpr Vec3 kVisorSize{0.4f, 0.02f, 0.7f};
+
+// The crease test: the barrel lying on a board held with it, lit by the sky alone.
+constexpr Vec3 kBoardAt{0.0f, -0.05f, 0.0f};  // from the weapon: right under the barrel
+constexpr Vec3 kBoardSize{0.3f, 0.02f, 0.45f};
+constexpr double kSkyLight = 1.0;
+constexpr double kFullOcclusion = 1.0;
+constexpr float kCreaseDimming = 0.05f;  // the mean dimming of the weapon's pixels in the crease scene, at least
+constexpr float kOpenShare = 0.25f;      // ... and of the barrel alone, at most this share of that
+constexpr int kSettleFrames = 3;         // the occlusion of a frame is read by the next one
 
 int luma(::Color c) { return c.r + c.g + c.b; }
 bool over(int a, int b, int c) { return a > b + kStrongly && a > c + kStrongly; }
@@ -113,12 +130,12 @@ int add(SceneDesc& scene, NodeDesc desc) {
   return index;
 }
 
-NodeDesc environment(double ambient) {
+NodeDesc environment(double ambient, double occlusion = 0.0) {
   NodeDesc node;
   node.name = "Environment";
   node.props = {{props::environment::kAmbient, ambient},
                 {props::environment::kFogDensity, 0.0},
-                {props::environment::kAmbientOcclusion, 0.0},
+                {props::environment::kAmbientOcclusion, occlusion},
                 {props::environment::kBloom, 0.0},
                 {"environment", true}};
   return node;
@@ -219,6 +236,25 @@ SceneDesc weapon_in_the_sun(bool roofed) {
   return scene;
 }
 
+// The plain weapon out in the sun with no sky light, a plate held over it in the sun's way or not.
+SceneDesc weapon_under_a_visor(bool visor) {
+  SceneDesc scene = weapon_in_the_sun(false);
+  if (visor) add(scene, node("Visor", kPlainMaterial, kVisorAt, kVisorSize, kWeaponNode));
+  return scene;
+}
+
+// The plain barrel alone (no muzzle on it: no crease of its own), lit by the sky alone (no sun),
+// lying on a board held with it or not, with the camera's ambient occlusion on or off.
+SceneDesc weapon_on_a_board(bool board, double occlusion) {
+  SceneDesc scene = stage_scene(true);
+  scene.nodes[kBarrelNode].mesh = kPlainMaterial;
+  scene.nodes[kMuzzleNode].mesh = kNoIndex;
+  if (board) add(scene, node("Board", kPlainMaterial, kBoardAt, kBoardSize, kWeaponNode));
+  add(scene, dark_sun());
+  add(scene, environment(kSkyLight, occlusion));
+  return scene;
+}
+
 // A pixel of the plain barrel: gray, and lit at least by the fill.
 bool barrel_pixel(::Color c) { return gray(c) && luma(c) >= kVisible; }
 
@@ -253,6 +289,36 @@ int brightest_barrel(const Picture& picture) {
 Picture draw(RenderStage& stage, const SceneDesc& desc, const std::string& name) {
   stage.upload(desc);
   return stage.draw(Scene::from_desc(desc), name);
+}
+
+// The scene drawn a few frames running: what the camera's occlusion drew is read by the next.
+Picture settled(RenderStage& stage, const SceneDesc& desc, const std::string& name) {
+  stage.upload(desc);
+  const Scene scene = Scene::from_desc(desc);
+  for (int frame = 1; frame < kSettleFrames; ++frame) stage.draw(scene, name);
+  return stage.draw(scene, name);
+}
+
+// The mean of the channels of the picture's lower right, where the weapon is held.
+float held_brightness(const Picture& picture) {
+  long total = 0;
+  long pixels = 0;
+  for (int y = picture.height / 2; y < picture.height; ++y) {
+    for (int x = picture.width / 2; x < picture.width; ++x) {
+      total += luma(picture.pixels[static_cast<std::size_t>(y * picture.width + x)]);
+      ++pixels;
+    }
+  }
+  return static_cast<float>(total) / static_cast<float>(pixels);
+}
+
+// How much darker the picture's lower right, where the weapon is, gets with the occlusion than
+// without, as a share of its brightness without it (the sky there is the same in both).
+float occlusion_dimming(RenderStage& stage, bool board, const std::string& name) {
+  const float open = held_brightness(settled(stage, weapon_on_a_board(board, 0.0), name + "_open"));
+  const float shut = held_brightness(settled(stage, weapon_on_a_board(board, kFullOcclusion), name));
+  REQUIRE(open > 0.0f);
+  return (open - shut) / open;
 }
 
 Picture draw_with_fovs(RenderStage& stage, float world_degrees, float view_model_degrees, const std::string& name) {
@@ -315,6 +381,22 @@ TEST_CASE("the view model lies in the shadows the world casts on it") {
   const float shaded = barrel_brightness(draw(stage, weapon_in_the_sun(true), "view_model_in_shade"));
   REQUIRE(shaded > 0.0f);  // the fill light still shows it
   CHECK(sunlit > shaded * kSunlitOverShade);
+}
+
+TEST_CASE("the view model shadows itself: a part held in the sun's way darkens another") {
+  RenderStage stage;
+  const float sunlit = barrel_brightness(draw(stage, weapon_under_a_visor(false), "view_model_unshaded"));
+  const float shaded = barrel_brightness(draw(stage, weapon_under_a_visor(true), "view_model_self_shadow"));
+  REQUIRE(shaded > 0.0f);  // the fill light still shows it
+  CHECK(sunlit > shaded * kSunlitOverShade);
+}
+
+TEST_CASE("the camera's ambient occlusion darkens the view model's creases, not its open faces") {
+  RenderStage stage;
+  const float crease = occlusion_dimming(stage, true, "view_model_crease");
+  const float open = occlusion_dimming(stage, false, "view_model_open");
+  CHECK(crease > kCreaseDimming);
+  CHECK(open < crease * kOpenShare);
 }
 
 TEST_CASE("the world's lamps light the view model") {
