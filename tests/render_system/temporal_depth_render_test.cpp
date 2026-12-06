@@ -281,6 +281,17 @@ TEST_CASE("temporal depth validation preserves deliberately stochastic coverage 
   CHECK(resolved_depth_pixel(input).r > kDepthColorByte + kDepthPixelTolerance);
 }
 
+// A leaf's edge over a leaf farther back: the jitter moves each across the pixel, and no texel
+// around held this one's depth last frame. Its history is kept, or one sample would stand out.
+TEST_CASE("temporal depth validation keeps a cut-out edge's history over another layer of cut-outs") {
+  DepthInput input;
+  input.expected = -encoded_depth(kDepthForeground);
+  input.held = -encoded_depth(kDepthBackground);
+  CHECK(resolved_depth_pixel(input).r > kDepthColorByte + kDepthPixelTolerance);
+  input.held = encoded_depth(kDepthBackground);  // never an opaque surface's history
+  check_current_depth_pixel(resolved_depth_pixel(input));
+}
+
 TEST_CASE("temporal depth validation rejects an invalid center even beside stochastic history") {
   DepthInput input;
   input.expected = -encoded_depth(kDepthForeground);
