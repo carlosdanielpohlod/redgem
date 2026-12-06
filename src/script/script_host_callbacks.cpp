@@ -29,7 +29,10 @@ void ScriptHost::invoke(std::size_t index, const char* method, std::initializer_
   // Callbacks may spawn objects, which appends behaviours: never hold a reference across the call.
   const mrb_value instance = behaviours_[index].instance;
   const int arena = mrb_gc_arena_save(vm_.state());
+  const void* caller = context_.running_behaviour;
+  context_.running_behaviour = mrb_ptr(instance);
   const RubyResult result = vm_.call(instance, method, args);
+  context_.running_behaviour = caller;
   mrb_gc_arena_restore(vm_.state(), arena);
   if (!result.ok) disable_failed(index, method, result.error);
 }
@@ -38,11 +41,24 @@ void ScriptHost::invoke(std::size_t index, const char* method, std::initializer_
 void ScriptHost::disable_failed(std::size_t index, const char* method, const std::string& error) {
   BehaviourSlot& slot = behaviours_[index];
   slot.enabled = false;
+  stop_walked_by(mrb_ptr(slot.instance));
   if (std::string(method) == kStartEntry) slot.start_failed = true;
   // (Timers and the behaviour's update run through one entry point: to the user it is "update".)
   const std::string shown = std::string(method) == kUpdateEntry ? "update" : method;
   const std::string& object_name = context_.scene->at(slot.object.id).name;
   report_error(slot.class_name + "#" + shown + " on '" + object_name + "' (behaviour disabled)", error);
+}
+
+void ScriptHost::stop_walked_by(const void* walker) {
+  auto& walkers = context_.character_walkers;
+  for (auto it = walkers.begin(); it != walkers.end();) {
+    if (it->second != walker) {
+      ++it;
+      continue;
+    }
+    if (context_.physics != nullptr) context_.physics->set_character_move(it->first, Vec3::zero());
+    it = walkers.erase(it);
+  }
 }
 
 std::vector<std::size_t> ScriptHost::behaviours_of(ObjectId object) const {

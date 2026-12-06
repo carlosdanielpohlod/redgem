@@ -171,6 +171,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A character stops walking when the behaviour that last told it to walk fails (and is disabled):
+  `character.move` is kept until set again, so a hero whose script stopped running went on walking
+  the last way it was told.
 - Leaves and grass speckle less with temporal anti-aliasing. Where a leaf's edge lay over another
   layer of leaves, the frames before were thrown away, and that pixel showed one raw sample: a
   bright or dark dot. Those pixels now keep the frames before, held to the colors around them.

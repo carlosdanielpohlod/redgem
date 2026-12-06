@@ -24,7 +24,9 @@ PhysicsWorld& physics(mrb_state* mrb) { return *context(mrb).physics; }
 
 mrb_value character_move(mrb_state* mrb, mrb_value self) {
   const mrb_value velocity = single_arg(mrb);
-  physics(mrb).set_character_move(alive_id(mrb, self), to_vec3(mrb, velocity));
+  const ObjectId id = alive_id(mrb, self);
+  physics(mrb).set_character_move(id, to_vec3(mrb, velocity));
+  context(mrb).character_walkers[id] = context(mrb).running_behaviour;
   return mrb_nil_value();
 }
 
