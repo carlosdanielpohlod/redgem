@@ -75,6 +75,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- Textures are sharper on the ground and on walls seen at a slant: they are filtered sixteen
+  times along the slant, up from eight, or as many as the graphics card takes (it no longer logs
+  a warning for each texture where it takes fewer).
 - Leaves let the sky's light through as well as the sun's (`foliage_translucency`): seen from
   under a canopy they glow green instead of going grey. Light through a leaf takes a deeper,
   more saturated tint than the leaf's color.

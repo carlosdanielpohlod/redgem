@@ -42,4 +42,12 @@ struct TextureLimitsReading {
 };
 TextureLimitsReading texture_limits_from_json(const nlohmann::json& textures);
 
+// How many times over a scene's textures are filtered along a slant (anisotropic filtering), so
+// ground and walls seen at a low angle stay sharp: as many as wanted, or as the card takes.
+inline constexpr int kSceneAnisotropy = 16;
+inline constexpr int kLeastAnisotropy = 2;  // fewer is no filtering along a slant at all
+// What a card that filters at most `largest` times along a slant (0: not at all) is asked for: 0
+// for none.
+int scene_anisotropy(float largest);
+
 }  // namespace redgem

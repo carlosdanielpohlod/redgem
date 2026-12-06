@@ -1,5 +1,7 @@
 #include "render/texture_limits.hpp"
 
+#include <algorithm>
+
 #include <nlohmann/json.hpp>
 
 namespace redgem {
@@ -39,6 +41,11 @@ void read_compression(const nlohmann::json& textures, TextureLimitsReading& read
 }
 
 }  // namespace
+
+int scene_anisotropy(float largest) {
+  if (largest < static_cast<float>(kLeastAnisotropy)) return 0;
+  return std::min(static_cast<int>(largest), kSceneAnisotropy);
+}
 
 TextureLimitsReading texture_limits_from_json(const nlohmann::json& textures) {
   TextureLimitsReading reading;

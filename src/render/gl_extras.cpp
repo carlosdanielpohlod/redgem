@@ -25,6 +25,8 @@ constexpr bool kMobileContext = false;
 #endif
 // GL_TEXTURE_LOD_BIAS, desktop OpenGL's alone (no OpenGL ES header names it).
 constexpr GLenum kLevelBias = 0x8501;
+// GL_MAX_TEXTURE_MAX_ANISOTROPY (EXT_texture_filter_anisotropic, core in OpenGL 4.6).
+constexpr GLenum kLargestAnisotropy = 0x84FF;
 constexpr GLenum kDepthFormat = GL_DEPTH_COMPONENT24;  // of every depth the scene's pictures share
 // The longest a frame is waited for: past it the card is taken to be stuck, and drawing goes on.
 constexpr int kLongestFenceWaitSeconds = 10;
@@ -175,6 +177,14 @@ DeviceDescription device_description() {
   device.mobile = kMobileContext;
   device.extensions = extension_names();
   return device;
+}
+
+float largest_anisotropy() {
+  GLfloat largest = 0.0f;
+  glGetFloatv(kLargestAnisotropy, &largest);
+  while (glGetError() != GL_NO_ERROR) {
+  }  // a card without it refuses the question
+  return largest;
 }
 
 int largest_target_side() {
