@@ -25,6 +25,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- Grass blades the graphics card grows (experimental): `Grass.field("GrassTuft", area: ..., ground: ...,
+  spacing: 0.9, blades: 60, length: 0.3..0.8, lods: [[0.5, 2, 18.0]])` lays a patch of blades in
+  each cell of a grid over the ground. Each blade is a few triangles the vertex shader shapes from
+  the field's look (length, width, lean, curl) and where its patch stands, drawn with one blade of
+  the template material's picture. They sway, are lit through, cast shadows and take part in
+  temporal anti-aliasing as scattered copies do. Lighter levels draw fewer, wider blades. A field
+  costs a fraction of the scanned clumps it replaces. See [Grass blades](docs/levels.md#grass-blades-experimental).
 - Contact shadows: where something stands within about 0.6 m in the sun's way (a boot on the
   ground, grass at the foot of a rock), the sun is shadowed, as the shadow map is too coarse to
   show. They come with `ambient_occlusion` above 0.

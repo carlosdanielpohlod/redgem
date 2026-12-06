@@ -28,6 +28,22 @@ constexpr int kShortNumbers = 0x1403;  // GL_UNSIGNED_SHORT, which rlgl has no n
 // its config.h, which its headers do not show).
 constexpr int kJointsLocation = 7;
 
+// The image index of a material's color picture, or kNoIndex.
+int base_image_of(const SceneDesc& desc, int material) {
+  if (!is_index_of(material, desc.materials.size())) return kNoIndex;
+  const int image = desc.materials[static_cast<std::size_t>(material)].base_color_image;
+  return is_index_of(image, desc.images.size()) ? image : kNoIndex;
+}
+
+// A material's color picture as RGBA bytes; an invalid image when it has none or it cannot be read.
+Image base_picture(const SceneDesc& desc, int material) {
+  const int image = base_image_of(desc, material);
+  if (image == kNoIndex) return Image{};
+  Image picture = decode_picture(desc.images[static_cast<std::size_t>(image)].encoded);
+  if (IsImageValid(picture)) ImageFormat(&picture, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+  return picture;
+}
+
 // A skinned piece's joints, where the lit shader takes them (vertexBoneIds), 16 bits each. The
 // mesh keeps the buffer: releasing the mesh releases it.
 void upload_joints(Mesh& mesh, const std::vector<std::uint16_t>& joints) {
@@ -201,6 +217,7 @@ void Renderer::Impl::adopt_staged(const SceneDesc& desc) {
   meshes = std::move(staged.meshes);
   morph_deltas = std::move(staged.morph_deltas);
   for (std::size_t m = 0; m < meshes.size(); ++m) mesh_bounds.push_back(render_math::drawn_bounds(desc.meshes[m]));
+  note_blade_meshes(desc, 0);
   staged = {};
 }
 
@@ -264,11 +281,35 @@ void Renderer::Impl::refresh_material_values(const SceneDesc& desc) {
 }
 
 void Renderer::Impl::upload_new_meshes(const SceneDesc& desc) {
+  const std::size_t first = meshes.size();
   for (std::size_t m = meshes.size(); m < desc.meshes.size(); ++m) {
     meshes.push_back(upload_mesh(desc.meshes[m], morph_deltas));
     mesh_bounds.push_back(render_math::drawn_bounds(desc.meshes[m]));
   }
+  note_blade_meshes(desc, first);
   if (morph_deltas.size() != morph_texture_floats) remake_morph_texture();
+}
+
+void Renderer::Impl::note_blade_meshes(const SceneDesc& desc, std::size_t first) {
+  for (std::size_t m = first; m < meshes.size() && m < desc.meshes.size(); ++m) {
+    if (!desc.meshes[m].blades.any()) continue;
+    for (GpuPrimitive& part : meshes[m]) {
+      blade_looks.push_back({desc.meshes[m].blades, columns_of(desc, part.material)});
+      part.blades = static_cast<int>(blade_looks.size() - 1);
+    }
+  }
+}
+
+// Where the blades of a material's picture run, worked out once (one column, the whole picture,
+// for a material without one, or one that cannot be read).
+const std::vector<float>& Renderer::Impl::columns_of(const SceneDesc& desc, int material) {
+  const auto known = blade_columns.find(material);
+  if (known != blade_columns.end()) return known->second;
+  Image picture = base_picture(desc, material);
+  const auto* pixels = IsImageValid(picture) ? static_cast<const std::uint8_t*>(picture.data) : nullptr;
+  const auto columns = render_math::blade_columns(pixels, picture.width, picture.height);
+  UnloadImage(picture);
+  return blade_columns.emplace(material, render_math::column_floats(columns)).first->second;
 }
 
 void Renderer::Impl::remake_morph_texture() {
@@ -305,6 +346,8 @@ void Renderer::Impl::release_meshes() {
   }
   meshes.clear();
   mesh_bounds.clear();
+  blade_looks.clear();
+  blade_columns.clear();
   if (morph_texture != 0) rlUnloadTexture(morph_texture);
   morph_texture = 0;
   morph_deltas.clear();

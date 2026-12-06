@@ -6,6 +6,7 @@
 #include <string>
 
 #include "render/instance_records.hpp"
+#include "render/shaders/grass_blades.hpp"
 
 #include "render/shaders/water_waves.hpp"
 
@@ -149,8 +150,8 @@ vec4 placed(sampler2D texels, int record, float clock, bool previous) {
   vec4 look = texelOf(texels, record + LOOK_TEXEL);
   mat4 toWorld = matrixOf(texels, record);
   float ground = toWorld[3].y;
+  vec3 position = shaped(meshVertex(toWorld[3].xz), texels, shapeKeysOf(texels, record), POSITION_DELTA);
   if (posed(look)) toWorld = skeletonPose(texels, int(look.a));
-  vec3 position = shaped(vertexPosition, texels, shapeKeysOf(texels, record), POSITION_DELTA);
   return placedBy(toWorld, position, ground, texels, record, clock, previous);
 }
 
@@ -230,18 +231,20 @@ void main() {
   fragCopy = vec4(keptOf(copy, length(toWorld[3].xyz - viewPos)), copy.w, 0.0);
   fragUp = copy.w > 0.0 ? normalize(mat3(toWorld) * UP) : UP;  // (only grass asks for it)
   float ground = toWorld[3].y;
+  Blade blade = Blade(vertexPosition, vertexNormal, vertexTexCoord, 1.0);
+  if (drawsBlades()) blade = bladeAt(vertexPosition, toWorld[3].xz);
   if (posed(look)) {
     toWorld = skeletonPose(frameTexels, int(look.a));  // (worked out once, for the position and the normals)
     normalToWorld = mat3(toWorld);  // good enough for normals: they are normalized, and rigs are not sheared
   }
   float shapes = shapeKeysOf(frameTexels, record);
-  vec3 position = shaped(vertexPosition, frameTexels, shapes, POSITION_DELTA);
+  vec3 position = shaped(blade.position, frameTexels, shapes, POSITION_DELTA);
   vec4 world = placedBy(toWorld, position, ground, frameTexels, record, time, false);
   fragPosition = world.xyz;
   fragLocal = position;
-  fragTexCoord = vertexTexCoord;
-  fragColor = vertexColor;
-  fragNormal = normalize(normalToWorld * shaped(vertexNormal, frameTexels, shapes, NORMAL_DELTA));
+  fragTexCoord = blade.uv;
+  fragColor = drawsBlades() ? vec4(vec3(blade.shade), BLADE_SOLID) : vertexColor;
+  fragNormal = normalize(normalToWorld * shaped(blade.normal, frameTexels, shapes, NORMAL_DELTA));
   fragTint = look.rgb;
   noteMotion(world, record, toWorld, position, ground);
   gl_Position = matProjection * matView * world;
@@ -264,8 +267,8 @@ inline std::string shape_key_limits() {
 
 // The lit (and depth) pass's vertex shader, whole.
 inline std::string lit_vertex() {
-  return std::string(kVertexHead) + kWaterWaves + shape_key_limits() + kVertexPlacement + kLitMotionVertex +
-         kLitVertexMain;
+  return std::string(kVertexHead) + kWaterWaves + shape_key_limits() + blade_limits() + kGrassBlades +
+         kVertexPlacement + kLitMotionVertex + kLitVertexMain;
 }
 
 }  // namespace redgem::shaders

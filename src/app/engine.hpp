@@ -167,6 +167,8 @@ class Engine {
   bool finished() const;
 
   Scene& scene() { return scene_; }
+  // What the running scene is made of, with what scripts added to it (Grass.field's blade meshes).
+  const SceneDesc& scene_desc() const { return scene_desc_; }
   PhysicsWorld& physics() { return *physics_; }
   ScriptHost& scripts() { return *scripts_; }
   ScriptContext& script_context() { return context_; }

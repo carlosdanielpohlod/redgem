@@ -436,6 +436,41 @@ mesh named by a hash of its content: the second time a game loads they are read,
 log says how many meshes got levels and how long it took. Deleting the folder only makes the next
 load slower.
 
+### Grass blades (experimental)
+
+Scanned grass clumps carry tens of thousands of triangles each. A grass field instead grows its
+blades on the graphics card: each blade is a few triangles the vertex shader shapes from the
+field's look and from where its patch stands, so a field costs a fraction of the clumps it
+replaces and needs no model of its own:
+
+```ruby
+field = Grass.field("GrassTuft", area: [Vector3[-60, 0, -60], Vector3[60, 0, 60]], ground: find("Island"),
+                    layer: "grass", spacing: 0.9, seed: 7,
+                    blades: 60, length: 0.3..0.8, width: 0.02, tilt: 0.45, curl: 2.0,  # the look
+                    lods: [[0.5, 2, 18.0], [0.25, 1, 40.0]], fade: 6.0, cover_from: 55.0)
+```
+
+A patch of `blades` blades stands in each cell of a grid about `spacing` meters a side (the cells
+divide the area evenly), leaning with the ground; on a layer, only where it weighs at least
+`least`. Each blade stands within `radius` of its patch's middle, is between the `length`'s
+ends long and `width` wide at its root, narrowing to a point. It leans up to `tilt` from upright
+at its root and bends `curl` more by its tip (radians), along an even arc. Its root is
+`root_shade` as bright as its tip. `segments` are how many pieces it bends in (two triangles
+each, the tip one).
+
+The blades are drawn with the template's material: each takes one blade of its picture (the
+columns of the picture's solid texels that run longest), so a field shows the colors of the
+grass card or scan it replaces. With such a material (foliage: textured and cut out or blended)
+they sway in the wind and are lit through as foliage is. Any blades cast and take shadows, and
+work with ambient occlusion and temporal anti-aliasing as other objects do.
+`scale`, `tints`, `tint_variation`, `fade`, `normals_up` and `cover_from` are as `Scatter.place`'s.
+
+`lods` are up to three lighter levels: `[share, segments, meters]` draws that share of the blades,
+in that many segments, from that distance on, cross-faded over `fade` meters. Their blades are
+wider by the square root of how many fewer there are, so the field thins little as it recedes. The
+same seed grows the same blades on every machine. `field.count` is how many patches found ground,
+and `field.remove` takes the field away. The look's numbers may still change.
+
 ## Terrain
 
 **GameObject > Terrain** adds a square of ground, 100 m across, that you shape with a brush. It

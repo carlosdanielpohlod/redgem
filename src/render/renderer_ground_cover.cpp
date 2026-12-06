@@ -75,7 +75,8 @@ std::vector<render_math::CoverShare>& shares_of(int node, std::vector<std::vecto
 }  // namespace
 
 void Renderer::Impl::load_mean_pass() {
-  mean_shader = compile_shader(nullptr, shaders::kMeshMeanFragment, "mesh mean");
+  mean_shader = compile_shader(shaders::mesh_mean_vertex().c_str(), shaders::kMeshMeanFragment, "mesh mean");
+  mean_blades = find_blade_uniforms(mean_shader);
   mean_target = LoadRenderTexture(kMeanSide, kMeanSide);
   rlUnloadTexture(mean_target.texture.id);
   mean_target.texture.id = rlLoadTexture(nullptr, kMeanSide, kMeanSide, kMeanFormat, kOneLevel);
@@ -96,16 +97,21 @@ void Renderer::Impl::draw_mesh_mean(int mesh, int side) {
   ClearBackground(::Color{0, 0, 0, 0});
   BeginMode3D(grazing_camera(mesh_bounds[static_cast<std::size_t>(mesh)], side));
   rlDisableBackfaceCulling();  // cards and leaves are seen from both sides
-  for (const GpuPrimitive& part : meshes[static_cast<std::size_t>(mesh)]) {
-    if (!is_index_of(part.material, materials.size())) continue;
-    Material seen = materials[static_cast<std::size_t>(part.material)];
-    seen.shader = mean_shader;
-    send(mean_shader, shaders::kMeanCutoff, drawn_cutoff(factors_of(part.material)));
-    DrawMesh(part.mesh, seen, MatrixIdentity());
-  }
+  for (const GpuPrimitive& part : meshes[static_cast<std::size_t>(mesh)]) draw_part_mean(part);
   rlEnableBackfaceCulling();
   EndMode3D();
   EndTextureMode();
+}
+
+// One part of a mesh drawn for its mean color: with its blades, for a blade mesh.
+void Renderer::Impl::draw_part_mean(const GpuPrimitive& part) {
+  if (!is_index_of(part.material, materials.size())) return;
+  Material seen = materials[static_cast<std::size_t>(part.material)];
+  seen.shader = mean_shader;
+  send(mean_shader, shaders::kMeanCutoff, drawn_cutoff(factors_of(part.material)));
+  rlEnableShader(mean_shader.id);
+  send_blades(part, mean_blades);
+  DrawMesh(part.mesh, seen, MatrixIdentity());
 }
 
 // The mean linear color a mesh shows seen low from around it, where it is opaque; none when

@@ -15,6 +15,7 @@
 #include "render_system/render_stage.hpp"
 #include "scene/ground/ground_brush.hpp"
 #include "scene/ground/ground_rules.hpp"
+#include "scene/blade_mesh.hpp"
 #include "scene/ground/splat_map.hpp"
 #include "scene/props.hpp"
 #include "scene/shapes/terrain.hpp"
@@ -442,4 +443,50 @@ TEST_CASE("past where its copies end, a ground layer takes their color") {
 
 TEST_CASE("where its copies are still drawn, a ground layer keeps its own color") {
   CHECK(reddish(draw_covered(kCoversFar, "terrain_cover_near").at(kCenter, kGroundRow)));
+}
+
+namespace {
+
+constexpr int kPictureWide = 8;
+constexpr int kPictureHigh = 8;
+constexpr int kBladeColumn = 4;  // the picture's one blade: elsewhere it is clear
+constexpr int kCoverBlades = 32;
+
+// A cut-out picture clear but for one green blade down its middle: copies drawn by their own
+// texture coordinates (none: its corner) show nothing of it, blades show the blade.
+ImageData one_blade_picture() {
+  constexpr const char* kPng = ".png";
+  Image image = GenImageColor(kPictureWide, kPictureHigh, ::Color{255, 0, 0, 0});
+  for (int y = 0; y < kPictureHigh; ++y) ImageDrawPixel(&image, kBladeColumn, y, ::Color{25, 200, 25, 255});
+  int count = 0;
+  unsigned char* bytes = ExportImageToMemory(image, kPng, &count);
+  ImageData data{{bytes, bytes + count}, kPng};
+  MemFree(bytes);
+  UnloadImage(image);
+  return data;
+}
+
+// The red layer, with blades in place of the copies' cube.
+SceneDesc bladed_terrain() {
+  SceneDesc desc = covered_terrain();
+  desc.images.push_back(one_blade_picture());
+  MaterialDesc& blades = desc.materials[static_cast<std::size_t>(kCopyMaterial)];
+  blades.base_color = {1.0f, 1.0f, 1.0f, 1.0f};
+  blades.base_color_image = static_cast<int>(desc.images.size()) - 1;
+  blades.alpha_mode = AlphaMode::Mask;
+  BladeLook look;
+  look.blades = kCoverBlades;
+  desc.meshes[static_cast<std::size_t>(kCopyMesh)] = blade_mesh("Blades", look, kCopyMaterial);
+  return desc;
+}
+
+}  // namespace
+
+TEST_CASE("past where a grass field ends, its ground layer takes the color of its blades") {
+  RenderStage stage;
+  const SceneDesc desc = bladed_terrain();
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  scene.scattered().add(covering_set(kCoversNear));
+  CHECK(green_over(stage.draw(scene, "terrain_cover_blades").at(kCenter, kGroundRow)));
 }

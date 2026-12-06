@@ -38,6 +38,16 @@ struct ShadowUniforms {
 };
 ShadowUniforms find_shadow_uniforms(const Shader& program);
 
+// Where a shader that draws objects takes a blade mesh's look (shaders/grass_blades.hpp).
+struct BladeUniforms {
+  int count = kNoLocation;
+  int shape = kNoLocation;
+  int bend = kNoLocation;
+  int columns = kNoLocation;
+  int column_count = kNoLocation;
+};
+BladeUniforms find_blade_uniforms(const Shader& program);
+
 // Where a shader that draws objects takes how it chooses levels of detail (render/level_span.hpp):
 // the pass's level scale, and the distances of a level drawn from another's records.
 struct LevelUniforms {
@@ -50,6 +60,7 @@ LevelUniforms find_level_uniforms(const Shader& program);
 struct LitUniforms {
   ShadowUniforms shadows;
   LevelUniforms levels;
+  BladeUniforms blades;
   // Per object and per material.
   int has_normal_map = kNoLocation;
   int normal_scale = kNoLocation;
@@ -138,6 +149,7 @@ struct TerrainUniforms {
 // Where the shadow map's depth shader takes its values.
 struct DepthUniforms {
   LevelUniforms levels;
+  BladeUniforms blades;
   int alpha_cutoff = kNoLocation;
   int view_position = kNoLocation;
   int wind = kNoLocation;
@@ -153,6 +165,7 @@ struct DepthUniforms {
 // once per frame.
 struct MotionUniforms {
   LevelUniforms levels;
+  BladeUniforms blades;
   int alpha_cutoff = kNoLocation;
   int alpha_ceiling = kNoLocation;
   int covering = kNoLocation;

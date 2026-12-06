@@ -51,6 +51,7 @@ The scripting API of RedGem games: the classes and methods scripts use. Generate
 | [`Decals`](#decals) | Marks laid on the scene's surfaces: bullet holes, scorches, cracks. | [Experimental](stability.md) |
 | [`Hitboxes`](#hitboxes) | Hit boxes on an animated character's bones, and the body part a shot hit. | [Experimental](stability.md) |
 | [`Scatter`](#scatter) | Great numbers of copies of a mesh (grass, trees, rocks), drawn only. | [Stable](stability.md) |
+| [`Grass`](#grass) | Fields of grass blades the graphics card grows over the ground, a few triangles each, far cheaper than scanned clumps. | [Experimental](stability.md) |
 | [`Save`](#save) | What the game keeps between runs. | [Stable](stability.md) |
 | [`HTTP`](#http) | Web requests; the answer comes to the block. | [Stable](stability.md) |
 | [`HTTP::Response`](#httpresponse) | What a web request's block is given. | [Stable](stability.md) |
@@ -912,6 +913,14 @@ Great numbers of copies of a mesh (grass, trees, rocks), drawn only. See [../lev
 - `Scatter.clear -> void`: removes every set
 - `count -> Integer`: how many copies a set placed
 - `remove -> void`: removes a set
+
+## Grass
+
+Fields of grass blades the graphics card grows over the ground, a few triangles each, far cheaper than scanned clumps. *Experimental.* See [../levels.md#grass-forests-and-cities](../levels.md#grass-forests-and-cities).
+
+- `Grass.field(String | GameObject template, area: [Vector3, Vector3], ground: GameObject, spacing: Numeric = 1.0, seed: Integer = 0, scale: Numeric | Range[Numeric] = 1.0, layer: String | Symbol | nil = nil, least: Numeric | nil = nil, lods: Array[[Numeric, Integer, Numeric]] | nil = nil, **untyped options) -> Grass`: lays a patch of blades in each cell of a grid about spacing meters a side over the ground (leaning with it), drawn with the template mesh's material, each blade coloured by one of the blades of its picture. The look: blades:, segments:, radius:, length: (a range), width:, tilt:, curl:, root_shade: (see Grass::LOOK). lods: [[share of the blades, segments, meters], ...] lighter levels of fewer, wider blades. tints:, tint_variation:, fade:, normals_up:, cover_from: as Scatter.place's *Experimental.*
+- `count -> Integer`: how many patches found ground to stand on *Experimental.*
+- `remove -> bool`: takes the blades away; true the first time *Experimental.*
 
 ## Save
 
