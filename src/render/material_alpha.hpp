@@ -10,8 +10,9 @@
 //     what is behind it, object by object, the farthest first, writing no depth. A dithered one
 //     (MaterialDesc::dithered) is drawn once instead, with the opaque surfaces: its texels are
 //     left out in a fine pattern that thins with their alpha, which needs no sorting.
-// Textured cut-out and blended materials are foliage: drawn on both sides, swaying in the wind
-// (on objects that sway: see props::kSway), and lit through by the sun from behind.
+// Foliage (MaterialDesc::foliage) is drawn on both sides, sways in the wind (on objects that sway:
+// see props::kSway), and is lit through by the sun from behind. A texture's alpha alone does not
+// make a material foliage: fur and glass have one too (see with_found_foliage).
 
 #include <cstddef>
 #include <vector>
@@ -58,6 +59,23 @@ enum class DepthStage { Whole, DepthOnly, OnDrawnDepth };
 // How much sunlight comes through a material lit from behind: the environment's
 // `foliage_translucency` (0 to 1) for foliage, none for everything else.
 float translucency_of(const MaterialDesc& material, float foliage_translucency);
+// How a scene draws a material: with scattered copies (a plant's), and on parts a skeleton moves.
+struct MaterialUse {
+  bool planted = false;
+  bool skinned = false;
+};
+// For each of a scene's materials, whether a part a skeleton moves is drawn with it.
+std::vector<bool> skinned_materials(const SceneDesc& scene);
+// The materials as drawn. One nothing said of (no custom property `foliage`) is foliage when it is
+// on no part a skeleton moves (`skinned`: a deer's fur, a character's hair), and cut out by its
+// texture (a tree's leaves, scattered or placed by hand), or blended by it and `planted` (grass
+// cards scattered). Glass, blended, is not. (`planted` and `skinned`: one per material. A material
+// drawn more ways than one takes them all: scattered anywhere, it is a plant's; on a skeleton
+// anywhere, it is not foliage unless it says so.)
+std::vector<MaterialDesc> with_found_foliage(std::vector<MaterialDesc> materials, const std::vector<bool>& planted,
+                                             const std::vector<bool>& skinned);
+// Whether any material became foliage or stopped being it, or materials came or went.
+bool foliage_changed(const std::vector<MaterialDesc>& was, const std::vector<MaterialDesc>& now);
 // Whether a material is drawn again after the opaque surfaces, mixed with what is behind them.
 bool drawn_see_through(const MaterialDesc& material);
 

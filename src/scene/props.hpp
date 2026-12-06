@@ -65,8 +65,9 @@ inline constexpr const char* kLodMade = "lod_made";
 // False keeps an object out of the shadows (a sky dome, a glow): it is still drawn. On a point
 // or spot light, true makes it cast shadows (off unless said).
 inline constexpr const char* kCastShadow = "cast_shadow";
-// Whether wind sways an object's foliage (its textured see-through materials). Not said, it does
-// unless a skeleton moves the object (a character's hair follows its head, not the wind).
+// Whether wind sways an object's foliage (its foliage materials: see kFoliage). Not said, it does
+// unless a skeleton moves the object (a character's hair follows its head, not the wind). On such
+// an object only a material that says foliage = true is foliage (render_math::with_found_foliage).
 inline constexpr const char* kSway = "sway";
 // True draws an object, and everything under it, as the view model: a first-person weapon or
 // hands, drawn over the world (it never goes into a wall), with the view model's field of view,
@@ -81,6 +82,9 @@ inline constexpr const char* kDithered = "dithered";
 // How a material answers light: as plain surfaces do (the default), or `kSkin` (see MaterialDesc::skin).
 inline constexpr const char* kShading = "shading";
 inline constexpr const char* kSkin = "skin";
+// Whether a material is foliage (see MaterialDesc::foliage): true or false. Not said, the engine
+// tells from how it is drawn.
+inline constexpr const char* kFoliage = "foliage";
 inline constexpr const char* kWater = "water";
 inline constexpr const char* kWaveHeight = "wave_height";
 inline constexpr const char* kWavelength = "wavelength";
