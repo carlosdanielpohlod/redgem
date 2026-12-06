@@ -26,7 +26,7 @@ namespace {
 using namespace binding;
 
 constexpr int kFieldArgs = 17;
-constexpr int kLookNumbers = 26;  // see LookAt
+constexpr int kLookNumbers = 29;  // see LookAt
 constexpr int kLevelParts = 3;    // a share of the blades, their segments, and the distance it takes over
 constexpr int kMostLevels = 3;
 constexpr int kAnswerParts = 2;  // an id and how many copies (cells) were placed
@@ -41,6 +41,7 @@ constexpr mrb_float kHalfTurn = kPi;
 constexpr mrb_float kLeastBlade = 0.01;  // meters
 constexpr auto kMostCopies = static_cast<int>(kMaxScatteredCopies);
 constexpr mrb_float kMostTufts = 64.0;
+constexpr mrb_float kMostSpikelets = 16.0;
 constexpr mrb_float kShortestStems = 1.0;  // times the blades' length: stems stand no lower
 constexpr mrb_float kLongestStems = 3.0;
 constexpr mrb_float kBrightestTint = 2.0;
@@ -64,6 +65,9 @@ enum LookAt {
   kHead,
   kHeadWidth,
   kStemLength,
+  kSpikelets,
+  kSpikeletLength,
+  kSpread,
   kDry,
   kHeart,
   kBrightness,
@@ -124,6 +128,14 @@ void read_stems(mrb_state* mrb, mrb_value look, BladeLook& blades) {
       from_to(mrb, look_number(mrb, look, kStemLength), kShortestStems, kLongestStems, "stem_length"));
 }
 
+// How many spikelets a stem's head branches into, how long they are and how far they splay.
+void read_heads(mrb_state* mrb, mrb_value look, BladeLook& blades) {
+  blades.spikelets = static_cast<int>(
+      std::lround(from_to(mrb, look_number(mrb, look, kSpikelets), kNothing, kMostSpikelets, "spikelets")));
+  blades.spikelet_length = static_cast<float>(share_at(mrb, look, kSpikeletLength, "spikelet_length"));
+  blades.spread = static_cast<float>(from_to(mrb, look_number(mrb, look, kSpread), kNothing, kRightAngle, "spread"));
+}
+
 Vec3 tint_at(mrb_state* mrb, mrb_value look, int first, const char* name) {
   Vec3 tint;
   const std::array<float*, kChannels> channels{&tint.x, &tint.y, &tint.z};
@@ -146,13 +158,14 @@ void read_tones(mrb_state* mrb, mrb_value look, BladeLook& blades) {
 // The blades' look, as Grass.field hands it on (Grass.look_numbers: see LookAt).
 BladeLook look_arg(mrb_state* mrb, mrb_value look) {
   if (!is_list(look) || RARRAY_LEN(look) != kLookNumbers)
-    mrb_raise(mrb, E_ARGUMENT_ERROR, "a blade look has 26 numbers");
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "a blade look has 29 numbers");
   BladeLook blades;
   read_counts(mrb, look, blades);
   read_sizes(mrb, look, blades);
   read_bends(mrb, look, blades);
   read_tufts(mrb, look, blades);
   read_stems(mrb, look, blades);
+  read_heads(mrb, look, blades);
   read_tones(mrb, look, blades);
   return blades;
 }

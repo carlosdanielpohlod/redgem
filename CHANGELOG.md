@@ -37,7 +37,7 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   nothing pops where one takes over: the blades it leaves out shrink away one by one before it, and
   at the field's end all do, as the ground layer takes their color. Blades can grow in arching
   tufts of differing heights, darker at the heart (`tufts:`), with seed stems carrying tinted
-  heads (`stems:`), some dry and each brighter or darker (`dry:`, `brightness:`). A field costs a fraction of the scanned clumps it replaces. See [Grass blades](docs/levels.md#grass-blades-experimental).
+  heads that branch into spikelets (`stems:`, `spikelets:`), some dry and each brighter or darker (`dry:`, `brightness:`). A field costs a fraction of the scanned clumps it replaces. See [Grass blades](docs/levels.md#grass-blades-experimental).
 - Contact shadows: where something stands within about 0.6 m in the sun's way (a boot on the
   ground, grass at the foot of a rock), the sun is shadowed, as the shadow map is too coarse to
   show. They come with `ambient_occlusion` above 0.

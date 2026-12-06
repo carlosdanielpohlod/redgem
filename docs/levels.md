@@ -465,7 +465,12 @@ is `heart` as bright at the root as its edge. A `stems` share of the blades are 
 `stem_length` times as long, thin and nearly upright, their last `head` (a share) a seed head
 `head_width` wide tinted `head_tint` (a stem's last segment is its head, so it looks the same in
 every level of two segments or more; a level of one segment draws stems without heads, and they
-shrink away toward it). A `dry` share of the blades are tinted `dry_tint`, and each
+shrink away toward it). With `spikelets:`, each stem's head branches like a panicle: the stem takes that many blades after it as its
+spikelets, springing from along its head (the higher ones shorter), `spikelet_length` of its length,
+splayed `spread` from upright (radians) and drooping a little, as thin as the head and of its tint
+(`stems` is then the share of these groups of blades that are stems with their spikelets; in a level
+of one segment, which draws stems without heads, the spikelets stand off the straight stem a little).
+A `dry` share of the blades are tinted `dry_tint`, and each
 blade's brightness differs by up to `brightness`. Tints are `[r, g, b]` or a `Vector3`.
 
 ```ruby

@@ -48,6 +48,7 @@ struct BladeUniforms {
   int tufts = kNoLocation;
   int stems = kNoLocation;
   int tones = kNoLocation;
+  int heads = kNoLocation;
   int head_tint = kNoLocation;
   int dry_tint = kNoLocation;
   int columns = kNoLocation;

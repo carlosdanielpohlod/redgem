@@ -172,7 +172,8 @@ TEST_CASE("a field's tufts, seed stems and tones reach its blade mesh") {
   ruby(*engine,
        "Grass.field('Tuft', area: [Vector3[-2, 0, -2], Vector3[2, 0, 2]], ground: Scene.find('Ground'), "
        "tufts: 4, tuft_radius: 0.1, fan: 0.5, tuft_heights: 0.3, stems: 0.2, head: 0.25, head_width: 0.02, "
-       "stem_length: 1.4, dry: 0.1, heart: 0.5, brightness: 0.2, head_tint: [0.9, 0.8, 0.5], "
+       "stem_length: 1.4, spikelets: 6, spikelet_length: 0.2, spread: 0.7, dry: 0.1, heart: 0.5, brightness: 0.2, "
+       "head_tint: [0.9, 0.8, 0.5], "
        "dry_tint: Vector3[1.0, 0.9, 0.7])");
   const BladeLook& look = mesh_of(*engine, engine->scene().scattered().sets().front().mesh).blades;
   CHECK(look.tufts == 4);
@@ -183,6 +184,9 @@ TEST_CASE("a field's tufts, seed stems and tones reach its blade mesh") {
   CHECK(look.head == doctest::Approx(0.25f));
   CHECK(look.head_width == doctest::Approx(0.02f));
   CHECK(look.stem_length == doctest::Approx(1.4f));
+  CHECK(look.spikelets == 6);
+  CHECK(look.spikelet_length == doctest::Approx(0.2f));
+  CHECK(look.spread == doctest::Approx(0.7f));
   CHECK(look.dry == doctest::Approx(0.1f));
   CHECK(look.heart == doctest::Approx(0.5f));
   CHECK(look.brightness == doctest::Approx(0.2f));
@@ -201,5 +205,7 @@ TEST_CASE("Grass.field refuses tufts, stems or tones out of their range") {
   CHECK(fails(*engine, start + ", head_tint: [3.0, 0.0, 0.0])"));
   CHECK(fails(*engine, start + ", head_tint: [0.9, 0.8])"));
   CHECK(fails(*engine, start + ", stem_length: 0.5)"));
+  CHECK(fails(*engine, start + ", spikelets: 40)"));
+  CHECK(fails(*engine, start + ", spread: 2.0)"));
   CHECK(engine->scene().scattered().sets().empty());
 }

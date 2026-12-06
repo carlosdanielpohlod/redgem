@@ -248,3 +248,13 @@ TEST_CASE("a blade mesh's bounds hold its seed stems and tufts") {
   CHECK(mesh.bounds.max.y == doctest::Approx(kLongest * 1.5f));
   CHECK(mesh.bounds.max.x >= kRadius + 0.1f + kLongest * 1.5f);
 }
+
+TEST_CASE("a blade mesh's bounds hold its stems' spikelets") {
+  BladeLook look = look_of(kBlades, kSegments);
+  look.stems = 0.5f;
+  look.stem_length = 1.5f;
+  look.spikelets = 4;
+  look.spikelet_length = 0.2f;
+  const MeshDesc mesh = blade_mesh("Panicles", look, kMaterial);
+  CHECK(mesh.bounds.max.y == doctest::Approx(kLongest * 1.5f * 1.2f));
+}

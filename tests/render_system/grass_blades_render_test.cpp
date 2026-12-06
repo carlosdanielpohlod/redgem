@@ -265,3 +265,19 @@ TEST_CASE("dry blades take their tint") {
   REQUIRE(green_over_red(fresh, fresh) > 0.0);
   CHECK(green_over_red(dried, fresh) < green_over_red(fresh, fresh) * kMostOfDried);
 }
+
+TEST_CASE("a seed head branches into spikelets that splay out from it") {
+  RenderStage stage;
+  constexpr int kSpikelets = 5;
+  constexpr float kWideSplay = 1.2f;  // radians
+  constexpr float kLongSpikelets = 0.3f;
+  BladeLook stems = look_of(kBlades, 1.0f);
+  stems.stems = 1.0f;
+  stems.spikelets = kSpikelets;
+  stems.spread = kWideSplay;
+  stems.spikelet_length = 0.0f;  // the same stems, their spikelets of no length
+  const Picture bare = draw_patch(stage, stems, 0.0f, "grass_blades_bare_heads");
+  stems.spikelet_length = kLongSpikelets;
+  const Picture branched = draw_patch(stage, stems, 0.0f, "grass_blades_panicles");
+  CHECK(branched.find(green).count > bare.find(green).count);
+}

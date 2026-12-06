@@ -226,6 +226,20 @@ WaterUniforms find_water_uniforms(const Shader& program) {
   return found;
 }
 
+namespace {
+
+// Where a blade program takes its blades' tufts, seed stems, heads and tones.
+void find_blade_kinds(const Shader& program, BladeUniforms& found) {
+  found.tufts = GetShaderLocation(program, shaders::kBladeTufts);
+  found.stems = GetShaderLocation(program, shaders::kBladeStems);
+  found.tones = GetShaderLocation(program, shaders::kBladeTones);
+  found.heads = GetShaderLocation(program, shaders::kBladeHeads);
+  found.head_tint = GetShaderLocation(program, shaders::kBladeHeadTint);
+  found.dry_tint = GetShaderLocation(program, shaders::kBladeDryTint);
+}
+
+}  // namespace
+
 BladeUniforms find_blade_uniforms(const Shader& program) {
   BladeUniforms found;
   found.count = GetShaderLocation(program, shaders::kBladeCount);
@@ -233,13 +247,9 @@ BladeUniforms find_blade_uniforms(const Shader& program) {
   found.shape = GetShaderLocation(program, shaders::kBladeShape);
   found.bend = GetShaderLocation(program, shaders::kBladeBend);
   found.levels = GetShaderLocation(program, shaders::kBladeLevels);
-  found.tufts = GetShaderLocation(program, shaders::kBladeTufts);
-  found.stems = GetShaderLocation(program, shaders::kBladeStems);
-  found.tones = GetShaderLocation(program, shaders::kBladeTones);
-  found.head_tint = GetShaderLocation(program, shaders::kBladeHeadTint);
-  found.dry_tint = GetShaderLocation(program, shaders::kBladeDryTint);
   found.columns = GetShaderLocation(program, shaders::kBladeColumns);
   found.column_count = GetShaderLocation(program, shaders::kBladeColumnCount);
+  find_blade_kinds(program, found);
   return found;
 }
 

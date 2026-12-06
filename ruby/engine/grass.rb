@@ -19,12 +19,13 @@ class Grass
   # last one), how far from a patch's middle they stand (meters), how long and wide (at the root),
   # how far they lean at the root and curl more by the tip (radians), and their roots' shade. Then
   # their tufts (how many a patch has, 0: none; their radius, fan and height spread), seed stems (the
-  # share of blades; their head's share and width, how much longer) and tones (the share dry, a
+  # share of blades; their head's share and width, how much longer; the spikelets their heads branch
+  # into, their length share and splay) and tones (the share dry, a
   # tuft's heart's root shade, the brightness spread; the heads' and dry blades' tints).
   LOOK = { blades: 60, segments: 5, radius: 0.35, length: 0.3..0.8, width: 0.012, tilt: 0.45, curl: 1.9,
            root_shade: 0.3, tufts: 0, tuft_radius: 0.12, fan: 0.6, tuft_heights: 0.0, stems: 0.0, head: 0.2,
-           head_width: 0.012, stem_length: 1.25, dry: 0.0, heart: 1.0, brightness: 0.0,
-           head_tint: [0.95, 0.85, 0.6], dry_tint: [1.0, 0.88, 0.6] }.freeze
+           head_width: 0.012, stem_length: 1.25, spikelets: 0, spikelet_length: 0.15, spread: 0.5, dry: 0.0,
+           heart: 1.0, brightness: 0.0, head_tint: [0.95, 0.85, 0.6], dry_tint: [1.0, 0.88, 0.6] }.freeze
 
   attr_reader :count
 
@@ -34,7 +35,8 @@ class Grass
   # from its distance (over fade meters), its blades wider by as much as there are fewer.
   # The look (see LOOK): blades:, segments:, radius:, length: (a range or a number), width:, tilt:,
   # curl:, root_shade:, tufts:, tuft_radius:, fan:, tuft_heights:, stems:, head:, head_width:,
-  # stem_length:, dry:, heart:, brightness:, head_tint:, dry_tint: (tints: [r, g, b] or Vector3).
+  # stem_length:, spikelets:, spikelet_length:, spread:, dry:, heart:, brightness:, head_tint:, dry_tint:
+  # (tints: [r, g, b] or Vector3).
   def self.field(template, area:, ground:, spacing: 1.0, seed: 0, scale: 1.0, layer: nil, least: nil, lods: nil,
                  **options)
     low, high = area
@@ -65,11 +67,11 @@ class Grass
     [blades, segments, radius, shortest, longest, width, tilt, curl, root_shade, *kind_numbers(**kinds)].map(&:to_f)
   end
 
-  # Tufts, seed stems and tones, in the order Grass.__field takes them.
-  def self.kind_numbers(tufts:, tuft_radius:, fan:, tuft_heights:, stems:, head:, head_width:, stem_length:, dry:,
-                        heart:, brightness:, head_tint:, dry_tint:)
-    [tufts, tuft_radius, fan, tuft_heights, stems, head, head_width, stem_length, dry, heart, brightness,
-     *rgb(head_tint, "head_tint"), *rgb(dry_tint, "dry_tint")]
+  # Tufts, seed stems, their heads and tones, in the order Grass.__field takes them.
+  def self.kind_numbers(tufts:, tuft_radius:, fan:, tuft_heights:, stems:, head:, head_width:, stem_length:,
+                        spikelets:, spikelet_length:, spread:, dry:, heart:, brightness:, head_tint:, dry_tint:)
+    [tufts, tuft_radius, fan, tuft_heights, stems, head, head_width, stem_length, spikelets, spikelet_length, spread,
+     dry, heart, brightness, *rgb(head_tint, "head_tint"), *rgb(dry_tint, "dry_tint")]
   end
 
   # A tint's red, green and blue: a Vector3 or three numbers.

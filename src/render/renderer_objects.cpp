@@ -302,7 +302,7 @@ void Renderer::Impl::send_blade_look(const BladeLook& look, const BladeUniforms&
   send_blade_kinds(look, uniforms);
 }
 
-// A blade mesh's tufts, seed stems and tones (see shaders/grass_blades.hpp).
+// A blade mesh's tufts, seed stems, their heads and tones (see shaders/grass_blades.hpp).
 void Renderer::Impl::send_blade_kinds(const BladeLook& look, const BladeUniforms& uniforms) {
   const std::array<float, kVec4> tufts{static_cast<float>(look.tufts), look.tuft_radius, look.fan, look.tuft_heights};
   const std::array<float, kVec4> stems{look.stems, look.head, look.head_width, look.stem_length};
@@ -310,6 +310,8 @@ void Renderer::Impl::send_blade_kinds(const BladeLook& look, const BladeUniforms
   rlSetUniform(uniforms.tufts, tufts.data(), SHADER_UNIFORM_VEC4, 1);
   rlSetUniform(uniforms.stems, stems.data(), SHADER_UNIFORM_VEC4, 1);
   rlSetUniform(uniforms.tones, tones.data(), SHADER_UNIFORM_VEC4, 1);
+  const std::array<float, kVec4> heads{static_cast<float>(look.spikelets), look.spikelet_length, look.spread, 0.0f};
+  rlSetUniform(uniforms.heads, heads.data(), SHADER_UNIFORM_VEC4, 1);
   rlSetUniform(uniforms.head_tint, &look.head_tint.x, SHADER_UNIFORM_VEC3, 1);
   rlSetUniform(uniforms.dry_tint, &look.dry_tint.x, SHADER_UNIFORM_VEC3, 1);
 }
