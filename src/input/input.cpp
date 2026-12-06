@@ -100,6 +100,7 @@ void InputState::update(const InputSource& source) {
 void InputState::read_mouse(const InputSource& source) {
   previous_mouse_ = mouse_;
   mouse_ = source.mouse();
+  if (source.mouse_jumped()) previous_mouse_.x = mouse_.x, previous_mouse_.y = mouse_.y;
   touch_pointer_ = source.touch_pointer();
   forget_let_go(mouse_);
   hide_swallowed_mouse();

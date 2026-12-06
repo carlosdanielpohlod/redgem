@@ -118,7 +118,7 @@ bool EditorApp::reloaded_from_disk() { return time_to(kReloadCheckFrames) && ses
 void EditorApp::feed_game() {
   if (game_view_) game_view_->set_physics_debug(physics_debug_ ? session_->runtime() : nullptr);
   if (game_view_) game_view_->set_gizmo_lines(npc_gizmo_debug_lines(selected_npc_gizmos()));
-  game_input_.enabled = game_has_input();
+  game_input_.next_frame(game_has_input(), IsCursorHidden());
   game_input_.origin_x = viewport_->screen_x;
   game_input_.origin_y = viewport_->screen_y;
   // Nobody playing asks for the pointer: it goes back to the person at the machine.
