@@ -15,6 +15,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-06
+
 ### Migrating
 
 - Normal maps now show (see Fixed). A game needs no change; one tuned against the flat look may
@@ -219,12 +221,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   (16 unless the game sets it) in each room; it held 8. Pass `--max-players 8` to keep rooms of 8.
 - `redgem shot` now exits non-zero when the graphics card runs out of memory (it warned and exited
   0). Scripts that run it see a failure there.
-
-- The network protocol is version 4: machines of 0.7.0 or older cannot join a game of this
-  release, nor it theirs. Games need no change.
-- The AppImage is now `RedGem-x86_64.AppImage` (it was `redgem-linux-x86_64.AppImage`), as the
-  AppImage catalog asks. Update links and scripts that download it by name. The other downloads keep
-  their names. Games need no change.
 
 ### Added
 
