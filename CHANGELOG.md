@@ -22,6 +22,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - A game whose `game.json` names no `"quality"` no longer starts at `ultra`: it starts at the
   quality picked for the player's graphics card (`high` on most cards of their own). To keep
   `ultra` as the game's start, add `"quality": "ultra"` to `game.json`.
+- `fog_color` is now the fog's tint, not its color: the sky and the sun light the fog. A scene
+  that set `fog_color` to its horizon's color will see a tinted fog: set it to white (`#ffffff`,
+  the default) or a pale tint. A dark `fog_color` makes a dark fog.
 
 ### Added
 
@@ -75,6 +78,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- The distance fog is lit by the sky and the sun, as the air is. It no longer glows at one fixed
+  color: it darkens at dusk, in a dim scene and on a dull day, and its far trees no longer turn
+  milky. `fog_color` tints it, white by default, and no longer follows `sky_horizon`.
 - Leaves let the sky's light through as well as the sun's (`foliage_translucency`): seen from
   under a canopy they glow green instead of going grey. Light through a leaf takes a deeper,
   more saturated tint than the leaf's color.

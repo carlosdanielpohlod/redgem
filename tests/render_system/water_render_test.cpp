@@ -236,7 +236,10 @@ SceneDesc foggy_pond() {
   desc.materials[1] = redgem::test::glowing_material(kBlackMaterial, 0.0f);
   constexpr double kVisibleFog = 0.15;
   desc.nodes[kEnvironmentNode].props["fog_density"] = kVisibleFog;
+  constexpr double kLightFromBelow = 2.0;  // a white ground under a black sky: the fog's light, half of it
   desc.nodes[kEnvironmentNode].props["fog_color"] = std::string("#ff0000");
+  desc.nodes[kEnvironmentNode].props["ground_color"] = std::string("#ffffff");
+  desc.nodes[kEnvironmentNode].props["ambient"] = kLightFromBelow;
   return desc;
 }
 SceneDesc silhouette_pond() {

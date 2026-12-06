@@ -71,13 +71,18 @@ vec3 pictureReflection(vec3 mirror, float rough) {
   return textureLod(skyReflections, intoPicture(mirror), rough * SKY_ROUGHEST_LEVEL).rgb * skyIntensity;
 }
 
+// The sky's light a matte surface facing `n` takes (as bright as the sky it sees, on average).
+vec3 skyAround(vec3 n) {
+#ifdef SKY_PICTURE
+  return pictureIrradiance(n);
+#else
+  return sky(n, ROUGH_SKY_BLUR);
+#endif
+}
+
 // The light from all around (the sky, and what the reflections saw) a matte surface facing `n` takes.
 vec3 lightAround(vec3 n) {
-#ifdef SKY_PICTURE
-  vec3 fromAround = pictureIrradiance(n);
-#else
-  vec3 fromAround = sky(n, ROUGH_SKY_BLUR);
-#endif
+  vec3 fromAround = skyAround(n);
   if (reflectionStrength <= 0.0) return fromAround;
   return mix(fromAround, surroundings(n, REFLECTION_DIFFUSE_LOD), REFLECTION_DIFFUSE_MIX * reflectionStrength);
 }

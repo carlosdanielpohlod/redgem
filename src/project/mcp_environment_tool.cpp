@@ -25,8 +25,7 @@ constexpr const char* kNoEnvironment =
     "no environment object: the scene has the defaults of a clear day (set makes one holding what it sets)";
 
 // Whose value it is: the scene's ("set", with what it gave when the renderer reads it otherwise:
-// held to its range, say), or the default, which follows the scene's other settings (fog_color
-// follows sky_horizon).
+// held to its range, say), or the default.
 std::string source_text(const std::string& key, const PropertyMap& own, const std::string& shown) {
   const auto found = own.find(key);
   if (found == own.end()) return "(default)";

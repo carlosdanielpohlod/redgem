@@ -21,7 +21,7 @@ constexpr float kLampIntensity = 500.0f;              // watts, like Blender's d
 constexpr std::pair<const char*, const char*> kSunsetColors[] = {{props::environment::kSkyTop, "#33457f"},
                                                                  {props::environment::kSkyHorizon, "#ffab73"},
                                                                  {props::environment::kGroundColor, "#4a3c3a"},
-                                                                 {props::environment::kFogColor, "#e8a988"}};
+                                                                 {props::environment::kFogColor, "#fff2ea"}};
 constexpr std::pair<const char*, double> kSunsetNumbers[] = {
     {props::environment::kFogDensity, 0.003}, {props::environment::kAmbient, 0.8},
     {props::environment::kExposure, 1.0},     {props::environment::kBloom, 0.45},

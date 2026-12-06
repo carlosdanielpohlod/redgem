@@ -3,7 +3,7 @@
 # (:orange), [r, g, b] from 0 to 255, or "#rrggbb"; nil gives a setting back to its default.
 #
 #   Environment[:sky_intensity] = 0.2
-#   Environment.set(fog_color: [40, 50, 70], fog_density: 0.004, sky_image: "night_sky")
+#   Environment.set(fog_color: [200, 210, 235], fog_density: 0.004, sky_image: "night_sky")
 #
 # Each machine keeps its own: over the network, change it on every machine.
 module Environment

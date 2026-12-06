@@ -1,13 +1,14 @@
 #pragma once
 
 // The lit fragment shader's air (see lit_fragment.hpp): what hides a surface on the way to the eye.
-// A fog that can lie low and thin out going up, lit by the sun the eye looks toward, and a thin
-// haze over long distances that takes blue out of the light first.
+// A fog that can lie low and thin out going up, and a thin haze over long distances that takes blue
+// out of the light first. Both are lit as the air is: by the sky's light from all around, and by the
+// sun, most looking toward it; tinted by the fog's color.
 
 namespace redgem::shaders {
 
 inline constexpr const char* kLitAir = R"GLSL(
-uniform vec3 fogColor;
+uniform vec3 fogColor;        // the air's tint: the share of each color of the light it throws on
 uniform float fogDensity;     // per meter, at fogHeight
 uniform float fogHeight;      // meters: where the fog is fogDensity thick
 uniform float fogFalloff;     // per meter up, the fog thins by e this many times (0: as thick everywhere)
@@ -53,14 +54,31 @@ struct Air {
   vec3 glow;
 };
 
+const vec3 AIR_UP = vec3(0.0, 1.0, 0.0);
+const vec3 AIR_EAST = vec3(1.0, 0.0, 0.0);
+const vec3 AIR_NORTH = vec3(0.0, 0.0, 1.0);
+const float AIR_SIDES = 6.0;
+// A grain of fog takes the sun as a white surface does on average over all its sides: a quarter.
+const float AIR_SUN_AROUND = 0.25;
+
+// The sky's light from every side, averaged: overhead, the horizon all around, and the ground.
+vec3 skyAllAround() {
+  vec3 level = skyAround(AIR_EAST) + skyAround(-AIR_EAST) + skyAround(AIR_NORTH) + skyAround(-AIR_NORTH);
+  return (skyAround(AIR_UP) + skyAround(-AIR_UP) + level) / AIR_SIDES;
+}
+
+// The light the air throws toward the eye from all around it: the sky's and the ground's, and the
+// sun's, as bright as a white surface they light.
+vec3 airAround() { return skyAllAround() * ambientStrength + sunColor * AIR_SUN_AROUND; }
+
 Air airBetween(vec3 from, vec3 to) {
   float fog = layerDepth(fogDensity, fogFalloff, fogHeight, from, to);
   vec3 haze = HAZE_SPECTRUM * layerDepth(hazeDensity, HAZE_FALLOFF, 0.0, from, to);
   vec3 depth = vec3(fog) + haze;
   // Only the fog is lit by the sun toward the eye: its share of the air, color by color.
   vec3 fogShare = fog / max(depth, vec3(EPSILON));
-  vec3 sunlit = sunColor * fogSunScatter * sunPhase(to - from) * fogShare;
-  return Air(exp(-depth), fogColor + sunlit);
+  vec3 sunlit = sunColor * fogSunScatter * sunPhase(to - from) * fogShare;  // on top of airAround's
+  return Air(exp(-depth), fogColor * (airAround() + sunlit));
 }
 
 Air airTo(vec3 point) { return airBetween(viewPos, point); }

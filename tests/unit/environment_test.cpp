@@ -32,7 +32,7 @@ TEST_CASE("an environment object overrides only what it sets") {
   props["sky_top"] = std::string("oops");  // malformed: keeps the default
   const Environment env = environment_from_props(props);
   CHECK(env.sky_horizon.x == doctest::Approx(1.0f));
-  CHECK(approx_equal(env.fog_color, env.sky_horizon, kTolerance));  // fog follows the horizon
+  CHECK(approx_equal(env.fog_color, kWhiteFog, kTolerance));  // the fog is lit by the sky: white unless given
   CHECK(env.fog_density == doctest::Approx(kFog));
   CHECK(env.bloom == doctest::Approx(kBloom));
   CHECK(env.exposure == doctest::Approx(0.0f));

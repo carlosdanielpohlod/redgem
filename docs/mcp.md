@@ -326,7 +326,8 @@ environment object (the one with `environment = true`; see
 
 The height fog is `fog_density` (per meter, at `fog_height`), `fog_height` (meters, any sign),
 `fog_falloff` (how fast it thins per meter up; 0 is as thick at every height) and
-`fog_sun_scatter` (sunlight the fog throws toward the eye). `haze` is the thin air of long
+`fog_sun_scatter` (sunlight the fog throws toward the eye). The sky and the sun light the fog;
+`fog_color` only tints it (white is the default). `haze` is the thin air of long
 distances. In a live editor, `set` is one undo step and selects the environment object, unsaved
 until `save`. On files the scene is saved at once. Lights are objects: change them with
 `scene_edit` (`light_color`, `light_intensity`), then look with `game_shot`. `--read-only`

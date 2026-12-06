@@ -106,7 +106,7 @@ TEST_CASE("environment set makes an environment object holding only the height f
   CHECK(has(game.settings(), "bloom = 0.6  (set)"));
   CHECK_FALSE(has(Game::text_of(game.call(set({{env::kBloom, 0.7}}))), "made"));
   REQUIRE(ok(game.call(set({{env::kFogColor, nullptr}, {env::kSkyHorizon, "#ff8040"}, {env::kAntialias, ""}}))));
-  CHECK(has(game.settings(), "fog_color = #ff8040  (default)"));  // (the fog takes the horizon's color)
+  CHECK(has(game.settings(), "fog_color = #ffffff  (default)"));  // (a tint: no longer the horizon's color)
 }
 
 TEST_CASE("environment settings says when the renderer reads a value otherwise than it was given") {

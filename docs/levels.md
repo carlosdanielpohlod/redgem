@@ -34,7 +34,7 @@ Environment in the editor, or a Blender empty) sets the mood through its propert
 | `aerial_perspective` | the world's distances times this as they cross the air (1, the default, is as they are): a small world looks as deep as a large one with 5 to 20; 0 puts no haze on things |
 | `clouds`, `cloud_height` | a layer of clouds lit by the sun, 0 (a clear sky, unless given) to 1 (overcast), its underside `cloud_height` meters up (1500 unless given); they drift with the wind and their shadows sweep the ground |
 | `sky_top`, `sky_horizon`, `ground_color` | colors of the sky gradient, as `#rrggbb`; they also light the scene (with `atmosphere`, only `ground_color` counts: the ground the air's light bounces off far away) |
-| `fog_color`, `fog_density` | distance fog (it follows the horizon color unless given its own) |
+| `fog_color`, `fog_density` | distance fog. The sky and the sun light it, so it darkens at dusk and in a dim scene. `fog_color` is its tint: white (the default) throws back their light as it comes, `#d0d8ff` a cooler fog |
 | `fog_height`, `fog_falloff` | experimental: fog that lies low. `fog_density` is its thickness at `fog_height` meters, and it thins by e every 1/`fog_falloff` meters up (0, the default, keeps it as thick at any height) |
 | `fog_sun_scatter` | experimental: how much sunlight the fog throws toward the eye: looking toward the sun, fog glows (0, the default, is none; 1 is a lot) |
 | `haze` | experimental: the thin air of long distances, per meter (0, the default, is none; 0.0002 to 0.001 suits open land): far hills turn pale and blue, as it takes blue out of their light first. It thins with height too, by e every 1200 m |
@@ -89,8 +89,8 @@ shows them: a day that turns to night, fog rolling in, a flash of lightning.
 ```ruby
 Environment[:sky_intensity] = 0.15                      # dusk: the sky picture and its light dim
 Environment.set(sky_image: "night_sky", ambient: 0.5,   # a picture of its own for the night
-                fog_color: [20, 26, 40], fog_density: 0.004)
-Environment[:fog_color]                                 # => "#141a28"
+                fog_color: [200, 210, 235], fog_density: 0.004)
+Environment[:fog_color]                                 # => "#c8d2eb"
 Environment[:bloom] = nil                               # back to the default
 ```
 
