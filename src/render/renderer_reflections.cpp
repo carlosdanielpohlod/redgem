@@ -25,6 +25,20 @@ constexpr float kMinReflectedAngle = 0.03f;  // radians: only sizeable things ar
 constexpr float kMinReflectedCopyAngle = 0.05f;
 constexpr int kPanoramaMipsWanted = 1;  // rlGenTextureMipmaps answers how many levels it made
 
+// Leaves blade fields out of what is drawn while it lives.
+class WithoutBlades {
+ public:
+  explicit WithoutBlades(bool& drawn) : drawn_(drawn) { drawn_ = false; }
+  ~WithoutBlades() { drawn_ = true; }
+  WithoutBlades(const WithoutBlades&) = delete;
+  WithoutBlades& operator=(const WithoutBlades&) = delete;
+  WithoutBlades(WithoutBlades&&) = delete;
+  WithoutBlades& operator=(WithoutBlades&&) = delete;
+
+ private:
+  bool& drawn_;
+};
+
 // What `eye` sees in the direction of one cube face.
 Camera3D face_view(const render_math::CubeFace& face, Vector3 eye) {
   Camera3D view{};
@@ -38,15 +52,26 @@ Camera3D face_view(const render_math::CubeFace& face, Vector3 eye) {
 
 }  // namespace
 
+// A face of the cube when one is due (render_math::captures_face); the panorama is read either way.
 void Renderer::Impl::capture_reflection_face(const Camera3D& camera) {
+  const Vector3 eye = render_math::reflection_eye(camera.position);
+  ++frames_since_face;
+  const float speed = render_math::eye_speed(Vector3Distance(eye, face_eye), now() - face_time);
+  if (render_math::captures_face({faces_captured, frames_since_face, speed})) capture_face(eye);
+  send(shader, lit_uniforms.reflection_strength, render_math::reflection_strength(faces_captured));
+  bind_for_the_frame(shader, lit_uniforms.reflection_map, kReflectionTextureSlot, panorama.texture.id);
+}
+
+void Renderer::Impl::capture_face(Vector3 eye) {
   const render_math::CubeFace& face = render_math::kCubeFaceViews[next_face];
-  draw_surroundings(face, render_math::reflection_eye(camera.position));
+  draw_surroundings(face, eye);
   copy_face_to_panorama(face);
   blur_panorama_levels();
   next_face = render_math::face_after(next_face);
   faces_captured = std::min(faces_captured + 1, kCubeFaces);
-  send(shader, lit_uniforms.reflection_strength, render_math::reflection_strength(faces_captured));
-  bind_for_the_frame(shader, lit_uniforms.reflection_map, kReflectionTextureSlot, panorama.texture.id);
+  frames_since_face = 0;
+  face_eye = eye;
+  face_time = now();
 }
 
 // What is around `eye` in the direction of one cube face: the sky and the sizeable objects, their
@@ -57,11 +82,18 @@ void Renderer::Impl::draw_surroundings(const render_math::CubeFace& face, Vector
   ClearBackground(kBlack);
   BeginMode3D(view);
   draw_sky(view);
-  const std::size_t first = draw_objects(false, to_vec3(eye), kMinReflectedAngle,
-                                         level_detail_of(quality).reflection_bias, kMinReflectedCopyAngle);
-  draw_see_through(first, to_vec3(eye));
+  draw_see_through(draw_reflected_objects(eye), to_vec3(eye));
   EndMode3D();
   EndTextureMode();
+}
+
+// The sizeable objects around `eye`, without blade fields: a face 256 pixels across shows nothing of
+// single blades, and the ground's green under them stands in for them. The index of the first
+// see-through one is returned.
+std::size_t Renderer::Impl::draw_reflected_objects(Vector3 eye) {
+  const WithoutBlades without(blades_drawn);
+  return draw_objects(false, to_vec3(eye), kMinReflectedAngle, level_detail_of(quality).reflection_bias,
+                      kMinReflectedCopyAngle);
 }
 
 void Renderer::Impl::copy_face_to_panorama(const render_math::CubeFace& face) {

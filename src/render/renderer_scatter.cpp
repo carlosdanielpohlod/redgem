@@ -3,6 +3,7 @@
 
 #include "render/renderer_impl.hpp"
 
+#include <algorithm>
 #include <tuple>
 
 #include "render/instance_records.hpp"
@@ -19,10 +20,12 @@ Vec3 copy_tint(const ScatterSet& set, std::size_t copy) {
   return copy < set.tints.size() ? hadamard(set.tint, set.tints[copy]) : set.tint;
 }
 
-// Whether a pass draws a set's copies: it casts a shadow when the pass is the shadow map's, and is
-// among the casters a kept cascade's pass draws (scattered copies stand still).
+// Whether a pass draws a set's copies: it casts a shadow when the pass is the shadow map's, is
+// among the casters a kept cascade's pass draws (scattered copies stand still), and is no blade
+// field when the pass leaves those out.
 bool set_seen(const render_math::ScatterLayout& layout, const render_math::View& view, bool depth_pass) {
-  return render_detail::casts_into(layout.cast_shadow, depth_pass) && render_math::draws_caster(view, false);
+  return render_detail::casts_into(layout.cast_shadow, depth_pass) && render_math::draws_caster(view, false) &&
+         render_math::draws_blades(view, layout.blades);
 }
 
 // The distances of a level drawn from another's records, as the shaders take them.
@@ -49,7 +52,7 @@ render_math::ScatterLayout made_layout(render_math::ScatterLayout layout, const 
   layout.switch_in = level.span.switch_in;
   layout.switch_out = level.span.switch_out;
   layout.range = range;
-  return layout;
+  return layout;  // (a blade field's made level is the field's too: `blades` stays)
 }
 
 }  // namespace
@@ -89,6 +92,12 @@ std::size_t Renderer::Impl::lay_out_set(const ScatterSet& authored, std::size_t 
     first = lay_out_level(set, level, first, own);
   }
   return first;
+}
+
+// Whether a mesh is a blade field's: the card shapes blades from its vertices.
+bool Renderer::Impl::blade_mesh(int mesh) const {
+  const std::vector<GpuPrimitive>& parts = meshes[static_cast<std::size_t>(mesh)];
+  return std::any_of(parts.begin(), parts.end(), [](const GpuPrimitive& part) { return part.blades != kNoIndex; });
 }
 
 std::vector<std::size_t> Renderer::Impl::triangle_counts() const {
@@ -137,6 +146,7 @@ std::size_t Renderer::Impl::lay_out_records(const ScatterSet& set, const render_
   scatter_layouts.push_back(render_math::lay_out_level(set, own, bounds, first, order));
   scatter_layouts.back().switch_in = level.span.switch_in;
   scatter_layouts.back().switch_out = level.span.switch_out;
+  scatter_layouts.back().blades = blade_mesh(level.mesh);
   return write_copies(set, level_look(set, level.span), first, order);
 }
 

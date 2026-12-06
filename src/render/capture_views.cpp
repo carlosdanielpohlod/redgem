@@ -55,4 +55,16 @@ float reflection_strength(int faces_captured) {
   return faces_captured >= kCubeFaces ? kReflectionsOn : kReflectionsOff;
 }
 
+namespace {
+
+bool cube_whole(const ReflectionPace& pace) { return pace.faces_captured >= kCubeFaces; }
+bool moves_fast(const ReflectionPace& pace) { return pace.speed > kReflectionQuickSpeed; }
+bool face_due(const ReflectionPace& pace) { return pace.frames_since >= kReflectionFrameStep; }
+
+}  // namespace
+
+float eye_speed(float meters, float seconds) { return seconds > 0.0f ? meters / seconds : 0.0f; }
+
+bool captures_face(const ReflectionPace& pace) { return !cube_whole(pace) || moves_fast(pace) || face_due(pace); }
+
 }  // namespace redgem::render_math
