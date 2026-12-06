@@ -38,6 +38,9 @@ uniform vec4 bladeStems;
 // Tones: the share of blades dry, how bright a tuft's heart is at its root, how much blades'
 // brightness differs, and nothing.
 uniform vec4 bladeTones;
+// Seed heads' branches: how many spikelets a stem has (0: none; each takes a blade after it), how
+// long (a share of its stem's length), how far they splay from upright (radians), and nothing.
+uniform vec4 bladeHeads;
 uniform vec3 bladeHeadTint;
 uniform vec3 bladeDryTint;
 uniform vec3 bladeColumns[MAX_BLADE_COLUMNS];  // a picture's blades: u, v at the tip, v at the root
@@ -59,6 +62,11 @@ const float BLADE_TUFTS = 4096.0;      // tufts are numbered past every blade
 const float BLADE_HEAD_EDGE = 1e-4;    // (a vertex at the head's foot is in the head)
 const float BLADE_OWN_FACING = 0.35;   // how much a tuft's blade keeps its own facing, leaning out of it
 const float BLADE_MOST_TILT = 1.4;     // radians: a tuft's edge blade leans no lower, nor into the ground
+const float BLADE_SPIKELET_DROOP = 0.6;  // of its splay, how much more a spikelet curls by its tip
+const float BLADE_TOP_SPIKELET = 0.5;    // of the lowest spikelet's length, the highest's
+const float BLADE_GROUPS = 8192.0;       // stem groups are numbered past every blade and tuft
+const float BLADE_NEVER = 0.0;           // a stem chance: never one
+const float BLADE_ALWAYS = 2.0;          // a stem chance: always one
 
 struct Blade {
   vec3 position;
@@ -71,6 +79,7 @@ struct Blade {
 // leans and curls, and which blade of the picture it shows.
 struct BladeForm {
   vec2 root;
+  float rise;       // how high its root stands: a spikelet's, on its stem's head
   vec3 facing;
   vec3 across;
   float size;
@@ -136,13 +145,15 @@ void bladeAsStem(inout BladeForm form) {
   form.curl = max(form.curl * BLADE_STEM_LEAN, BLADE_LEAST_CURL);
 }
 
-BladeForm bladeForm(float blade, vec2 origin) {
+// The blade's own form; a seed stem when its hash falls under `stemChance`.
+BladeForm bladeOwnForm(float blade, vec2 origin, float stemChance) {
   uint state = bladeSeed(origin, blade);
   float reach = bladeRandom(state);
   float around = bladeRandom(state);
   float yaw = BLADE_TAU * bladeRandom(state);
   BladeForm form;
   form.root = bladeSpot(bladeShape.x, reach, around);
+  form.rise = 0.0;
   form.facing = vec3(cos(yaw), 0.0, sin(yaw));
   form.across = vec3(-form.facing.z, 0.0, form.facing.x);
   form.size = mix(bladeShape.y, bladeShape.z, bladeRandom(state));
@@ -157,8 +168,52 @@ BladeForm bladeForm(float blade, vec2 origin) {
   float bright = 1.0 + bladeTones.z * (2.0 * bladeRandom(state) - 1.0);
   form.tint = (dry < bladeTones.x ? bladeDryTint : vec3(1.0)) * bright;
   if (bladeTufts.x > 0.5) bladeInTuft(form, state, origin);
-  if (bladeRandom(state) < bladeStems.x) bladeAsStem(form);
+  if (bladeRandom(state) < stemChance) bladeAsStem(form);
   return form;
+}
+
+// How far out (x) and up (y) a blade `size` long has come at `t` of its length, leaning `tilt`
+// from upright at its root and bending `curl` more by its tip at a steady rate.
+vec2 bladeArc(float size, float tilt, float curl, float t) {
+  float bend = tilt + curl * t;
+  return size / curl * vec2(cos(tilt) - cos(bend), sin(bend) - sin(tilt));
+}
+
+// The `nth` (from 1) spikelet of `stem`'s head, from the spikelet blade's own hash: it springs
+// from a point along the head as drawn (its last segment, a straight one, the same in every level
+// of two segments or more), the higher ones shorter, splays out from upright any way round and
+// droops a little by its tip, as thin as the head and of its color.
+BladeForm bladeSpikelet(BladeForm stem, float nth, float blade, vec2 origin) {
+  uint state = bladeSeed(origin, blade);
+  float up = (nth - 1.0 + bladeRandom(state)) / bladeHeads.x;
+  float yaw = BLADE_TAU * bladeRandom(state);
+  vec2 foot = bladeArc(stem.size, stem.tilt, stem.curl, 1.0 - bladeStems.y);
+  vec2 spine = mix(foot, bladeArc(stem.size, stem.tilt, stem.curl, 1.0), up);
+  BladeForm form = stem;
+  form.root = stem.root + vec2(stem.facing.x, stem.facing.z) * spine.x;
+  form.rise = spine.y;
+  form.facing = vec3(cos(yaw), 0.0, sin(yaw));
+  form.across = vec3(-form.facing.z, 0.0, form.facing.x);
+  form.size = stem.size * bladeHeads.y * mix(1.0, BLADE_TOP_SPIKELET, up);
+  form.tilt = bladeHeads.z;
+  form.curl = max(bladeHeads.z * BLADE_SPIKELET_DROOP, BLADE_LEAST_CURL);
+  form.halfWidth = 0.5 * bladeStems.z * bladeBend.w;
+  form.stem = 0.0;
+  form.tint = stem.tint * bladeHeadTint;
+  form.rootShade = 1.0;
+  return form;
+}
+
+// The blade's form. With spikelets, blades stand in groups, a `stems` share of them (by the group's
+// own hash) a seed stem and its head's spikelets; the others are blades of their own.
+BladeForm bladeForm(float blade, vec2 origin) {
+  if (bladeHeads.x < 0.5) return bladeOwnForm(blade, origin, bladeStems.x);
+  int group = int(bladeHeads.x + 0.5) + 1;
+  float first = float(int(blade + 0.5) / group * group);  // (in whole numbers: no group's blade slips to the one before)
+  uint groupState = bladeSeed(origin, BLADE_GROUPS + first);
+  if (bladeRandom(groupState) >= bladeStems.x) return bladeOwnForm(blade, origin, BLADE_NEVER);
+  BladeForm stem = bladeOwnForm(first, origin, BLADE_ALWAYS);
+  return blade < first + 0.5 ? stem : bladeSpikelet(stem, blade - first, blade, origin);
 }
 
 // Whether `t` along a stem is in its head.
@@ -181,20 +236,14 @@ float bladeHalfWidth(BladeForm form, float t) {
   return 0.5 * bladeStems.z * bladeBend.w * clamp((1.0 - t) / head, 0.0, 1.0);
 }
 
-// How far out (x) and up (y) a blade `size` long has come at `t` of its length, leaning `tilt`
-// from upright at its root and bending `curl` more by its tip at a steady rate.
-vec2 bladeArc(float size, float tilt, float curl, float t) {
-  float bend = tilt + curl * t;
-  return size / curl * vec2(cos(tilt) - cos(bend), sin(bend) - sin(tilt));
-}
-
 // The blade's point `t` along it on `side`, `grown` of its size and `widened` its width.
 Blade bladePoint(BladeForm form, float t, float side, float grown, float widened) {
   vec2 spine = bladeArc(form.size * grown, form.tilt, form.curl, t);
   float bend = form.tilt + form.curl * t;
   float halfWidth = bladeHalfWidth(form, t) * grown * widened;
   Blade blade;
-  blade.position = vec3(form.root.x, spine.y, form.root.y) + form.facing * spine.x + form.across * (halfWidth * side);
+  blade.position = vec3(form.root.x, form.rise + spine.y, form.root.y) + form.facing * spine.x +
+                   form.across * (halfWidth * side);
   blade.normal = cross(form.across, form.facing * sin(bend) + vec3(0.0, cos(bend), 0.0));
   blade.uv = vec2(form.picture.x, mix(form.picture.z, form.picture.y, t));
   blade.color = form.tint * mix(form.rootShade, 1.0, pow(t, BLADE_SHADE_RISE)) *

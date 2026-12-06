@@ -23,6 +23,8 @@ inline constexpr float kTuftFan = 0.6f;
 inline constexpr float kSeedHead = 0.2f;
 inline constexpr float kSeedHeadWidth = 0.012f;
 inline constexpr float kStemLength = 1.25f;
+inline constexpr float kSpikeletLength = 0.15f;           // of its stem's length
+inline constexpr float kSpikeletSpread = 0.5f;            // radians from upright
 inline constexpr Vec3 kSeedHeadTint{0.95f, 0.85f, 0.6f};  // ripe seed, straw-colored
 inline constexpr Vec3 kDryTint{1.0f, 0.88f, 0.6f};
 
@@ -37,7 +39,9 @@ inline constexpr Vec3 kDryTint{1.0f, 0.88f, 0.6f};
 // The blades may stand in `tufts` tufts a patch, `tuft_radius` from each tuft's middle, leaning
 // `fan` more at its edge, the tufts' heights `tuft_heights` apart (a share); `stems` of them are
 // seed stems `stem_length` times as long, nearly upright and thin, their last `head` a seed head
-// `head_width` wide tinted `head_tint`. `dry` of them are tinted `dry_tint`, their brightness
+// `head_width` wide tinted `head_tint`. With `spikelets`, each stem takes that many blades after it
+// as its head's branches (a panicle): `spikelet_length` of its length, splayed `spread` from
+// upright, `head_width` wide and tinted as its head. `dry` of them are tinted `dry_tint`, their brightness
 // differs by `brightness`, and a tuft's heart is `heart` as bright at the root as its edge.
 struct BladeLook {
   int blades = kNoBlades;
@@ -63,6 +67,9 @@ struct BladeLook {
   float head = kSeedHead;
   float head_width = kSeedHeadWidth;
   float stem_length = kStemLength;
+  int spikelets = 0;
+  float spikelet_length = kSpikeletLength;
+  float spread = kSpikeletSpread;
   float dry = 0.0f;
   float heart = 1.0f;
   float brightness = 0.0f;

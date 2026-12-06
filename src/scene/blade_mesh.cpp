@@ -53,10 +53,15 @@ float longest_of(const BladeLook& look) {
   return look.stems > 0.0f ? look.longest * std::max(1.0f, look.stem_length) : look.longest;
 }
 
-// Every blade reaches no farther than its roots' circle (and its tuft's), its length and half its
-// width (or its head's) beyond, nor higher than its length.
+// How long a stem's spikelets may be: none without stems.
+float spikelet_of(const BladeLook& look) {
+  return look.stems > 0.0f && look.spikelets > 0 ? longest_of(look) * look.spikelet_length : 0.0f;
+}
+
+// Every blade reaches no farther than its roots' circle (and its tuft's), its length (and a
+// spikelet's) and half its width (or its head's) beyond, nor higher than its length (and a spikelet's).
 Bounds blade_bounds(const BladeLook& look) {
-  const float longest = longest_of(look);
+  const float longest = longest_of(look) + spikelet_of(look);
   const float roots = look.radius + (look.tufts > 0 ? look.tuft_radius : 0.0f);
   const float reach = roots + longest + kHalf * std::max(look.width, look.head_width) * look.widen;
   Bounds bounds;

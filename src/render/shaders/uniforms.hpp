@@ -35,6 +35,7 @@ inline constexpr const char* kBladeLevels = "bladeLevels";
 inline constexpr const char* kBladeTufts = "bladeTufts";
 inline constexpr const char* kBladeStems = "bladeStems";
 inline constexpr const char* kBladeTones = "bladeTones";
+inline constexpr const char* kBladeHeads = "bladeHeads";
 inline constexpr const char* kBladeHeadTint = "bladeHeadTint";
 inline constexpr const char* kBladeDryTint = "bladeDryTint";
 inline constexpr const char* kBladeShape = "bladeShape";
