@@ -15,6 +15,16 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+### Fixed
+
+- Close-up blade grass (`Grass.field`) no longer looks jagged and shimmers with temporal
+  anti-aliasing on. Its blades, thinner than a pixel, were checked as opaque surfaces: as the
+  jitter moved a blade on and off a pixel, the pixel's last depth seldom matched, so about one
+  grass pixel in thirty threw the frames before away each frame and showed a single sample. A
+  blade's sides (all of a thin blade) now count as covering a pixel only in some frames, as a
+  cut-out's edge does, and keep their history; the inside of a blade drawn wide is still checked
+  as an opaque surface.
+
 ## [0.8.1] - 2026-12-06
 
 ### Migrating
@@ -184,13 +194,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
-- Close-up blade grass (`Grass.field`) no longer looks jagged and shimmers with temporal
-  anti-aliasing on. Its blades, thinner than a pixel, were checked as opaque surfaces: as the
-  jitter moved a blade on and off a pixel, the pixel's last depth seldom matched, so about one
-  grass pixel in thirty threw the frames before away each frame and showed a single sample. A
-  blade's sides (all of a thin blade) now count as covering a pixel only in some frames, as a
-  cut-out's edge does, and keep their history; the inside of a blade drawn wide is still checked
-  as an opaque surface.
 - A quick look down from a tree's crown no longer lays hard-edged dark rectangles on the ground for
   a frame: the wide strip the turn brought in took the ambient occlusion and contact shadows of
   what was at its spot of the last picture (the leaves and branches, deep in shade). It now takes

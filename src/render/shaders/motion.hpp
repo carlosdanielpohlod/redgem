@@ -86,11 +86,15 @@ const float CUT_OUT_SOLID = 1.0;  // a texel this opaque lies inside a cut-out, 
 // Whether `alpha`, a cut-out's texel as filtered, lies on its edge: only partly opaque.
 bool cutOutEdge(float alpha) { return alphaCutoff > 0.0 && alpha < CUT_OUT_SOLID; }
 const float BLADE_EDGE_PIXELS = 1.0;  // a blade's fragment this near its side covers the pixel only in some frames
-// Pixels from the fragment to its blade's side (Blade's across over how fast it changes from pixel
-// to pixel), worked out by noteBladeEdge first thing in main, while every fragment still runs.
+const float BLADE_LEAST_RATE = 1e-6;  // of the share across a blade, the least it changes from pixel to pixel
+// Pixels from the fragment to its blade's side, worked out by noteBladeEdge first thing in main,
+// while every fragment still runs: the share of the way out to its side it stands (Blade's across,
+// offset over half width: -1 or 1 all along a side, even by the tip, and the same up the blade),
+// and how fast that changes from pixel to pixel.
 float bladeEdgePixels = 0.0;
 void noteBladeEdge() {
-  bladeEdgePixels = (fragBladeAcross.y - abs(fragBladeAcross.x)) / max(fwidth(fragBladeAcross.x), NOWHERE);
+  float share = fragBladeAcross.x / max(fragBladeAcross.y, NOWHERE);
+  bladeEdgePixels = (1.0 - abs(share)) / max(fwidth(share), BLADE_LEAST_RATE);
 }
 // Whether the fragment is of a grass blade (grass_blades.hpp's bladesCopy) and within
 // BLADE_EDGE_PIXELS of its side: all of a blade thinner than that, and its tip. The inside of a
