@@ -26,6 +26,7 @@ constexpr double kLowFog = 0.5;         // per meter up: gone a few meters above
 constexpr double kFogFarBelow = -20.0;  // meters: the camera and the wall are well above it
 constexpr double kSunScatter = 1.0;
 constexpr double kSkyLight = 1.0;  // the sky's light on the fog
+constexpr int kTakenAway = 2;      // a channel a tint takes out of the fog's light: under half left
 constexpr double kThickHaze = 0.03;
 constexpr float kSunStrength = 3.0f;
 constexpr Vec3 kSunFacingTheCamera{0.0f, 180.0f, 0.0f};  // degrees: it shines from behind the wall
@@ -127,8 +128,8 @@ TEST_CASE("fog's tint takes its share of the light it throws on") {
   red_fog["fog_color"] = std::string("#ff0000");
   const ::Color white = middle_of(stage, wall_through(kDark, white_fog), "fog_white_tint");
   const ::Color red = middle_of(stage, wall_through(kDark, red_fog), "fog_red_tint");
-  CHECK(red.g + kNoticeably < white.g);  // the tint takes green away
-  CHECK(red.r > kNoticeably);            // and lets red through
+  CHECK(red.g * kTakenAway < white.g);   // the tint takes most of the green away
+  CHECK(red.r + kNoticeably > white.r);  // and lets the red through
 }
 
 TEST_CASE("haze takes blue out of the light before red") {
