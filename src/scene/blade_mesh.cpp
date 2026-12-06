@@ -48,13 +48,20 @@ void add_blade_triangles(PrimitiveDesc& part, std::uint32_t first, int segments)
 
 int segments_of(const BladeLook& look) { return std::clamp(look.segments, 1, kMostBladeSegments); }
 
-// Every blade reaches no farther than its roots' circle, its length and half its width beyond, nor
-// higher than its length.
+// How long the longest blade may be: a seed stem's, when it has them.
+float longest_of(const BladeLook& look) {
+  return look.stems > 0.0f ? look.longest * std::max(1.0f, look.stem_length) : look.longest;
+}
+
+// Every blade reaches no farther than its roots' circle (and its tuft's), its length and half its
+// width (or its head's) beyond, nor higher than its length.
 Bounds blade_bounds(const BladeLook& look) {
-  const float reach = look.radius + look.longest + kHalf * look.width * look.widen;
+  const float longest = longest_of(look);
+  const float roots = look.radius + (look.tufts > 0 ? look.tuft_radius : 0.0f);
+  const float reach = roots + longest + kHalf * std::max(look.width, look.head_width) * look.widen;
   Bounds bounds;
   bounds.min = {-reach, 0.0f, -reach};
-  bounds.max = {reach, look.longest, reach};
+  bounds.max = {reach, longest, reach};
   bounds.valid = true;
   return bounds;
 }

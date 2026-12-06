@@ -29,6 +29,17 @@ uniform vec4 bladeBend;      // the most tilt and curl (radians), the color at t
 // levels, judged as the pass judges them), the share of them kept at the end, and the next level's
 // segments (0: none; at the field's end, none kept).
 uniform vec4 bladeLevels;
+// Tufts: how many a patch has (0: its blades stand anywhere in it), how far from a tuft's middle
+// its blades stand, how far more they lean out at its edge (radians), how much tufts' heights differ.
+uniform vec4 bladeTufts;
+// Seed stems: the share of blades that are, how much of a stem its head is, how wide the head is
+// (meters), how much longer stems are than blades.
+uniform vec4 bladeStems;
+// Tones: the share of blades dry, how bright a tuft's heart is at its root, how much blades'
+// brightness differs, and nothing.
+uniform vec4 bladeTones;
+uniform vec3 bladeHeadTint;
+uniform vec3 bladeDryTint;
 uniform vec3 bladeColumns[MAX_BLADE_COLUMNS];  // a picture's blades: u, v at the tip, v at the root
 uniform float bladeColumnCount;
 
@@ -41,12 +52,19 @@ const float BLADE_TAPER = 0.5;         // how a blade's width falls toward its t
 const float BLADE_SHADE_RISE = 0.8;    // how its color rises from the root's
 const float BLADE_UNIT = 1.0 / 16777216.0;
 const float BLADE_SOLID = BLADE_CEILING * 0.95;  // just under the alpha left out as too opaque
+const float BLADE_STEM_WIDTH = 0.35;   // of a blade's width, a seed stem's
+const float BLADE_STEM_LEAN = 0.3;     // of a blade's lean and curl, a stem's: it stands nearly upright
+const float BLADE_EDGE_SIZE = 0.75;    // of its middle blades' length, a tuft's outer ones'
+const float BLADE_TUFTS = 4096.0;      // tufts are numbered past every blade
+const float BLADE_HEAD_EDGE = 1e-4;    // (a vertex at the head's foot is in the head)
+const float BLADE_OWN_FACING = 0.35;   // how much a tuft's blade keeps its own facing, leaning out of it
+const float BLADE_MOST_TILT = 1.4;     // radians: a tuft's edge blade leans no lower, nor into the ground
 
 struct Blade {
   vec3 position;
   vec3 normal;
   vec2 uv;
-  float shade;
+  vec3 color;
 };
 
 // What a blade is, from its hash: where it stands and which way it faces, how long it is, how it
@@ -60,6 +78,9 @@ struct BladeForm {
   float curl;
   float halfWidth;  // at the root
   vec3 picture;
+  float stem;       // 1: a seed stem, with a head
+  vec3 tint;        // its own color: dry or green, brighter or darker
+  float rootShade;  // its color at the root: darker in a tuft's heart
 };
 
 uint bladeMix(uint x) {
@@ -82,13 +103,46 @@ uint bladeSeed(vec2 origin, float blade) {
   return bladeMix(uint(cell.x) * 73856093u ^ uint(cell.y) * 19349663u ^ uint(blade + 0.5) * 83492791u);
 }
 
+// A point `reach` of the way out to `radius` from the middle, `around` of a turn round it.
+vec2 bladeSpot(float radius, float reach, float around) {
+  return radius * sqrt(reach) * vec2(cos(BLADE_TAU * around), sin(BLADE_TAU * around));
+}
+
+// The blade stands in a tuft (when the patch has them): around the tuft's middle, leaning out from
+// it more the farther out it stands, shorter there, and darker at its root toward the heart. The
+// tuft's own height is its own.
+void bladeInTuft(inout BladeForm form, inout uint state, vec2 origin) {
+  float tuft = floor(bladeRandom(state) * bladeTufts.x);
+  uint tuftState = bladeSeed(origin, BLADE_TUFTS + tuft);
+  vec2 middle = bladeSpot(bladeShape.x, bladeRandom(tuftState), bladeRandom(tuftState));
+  float height = mix(1.0 - bladeTufts.w, 1.0, bladeRandom(tuftState));
+  vec2 offset = bladeSpot(bladeTufts.y, bladeRandom(state), bladeRandom(state));
+  float edge = bladeTufts.y > 0.0 ? length(offset) / bladeTufts.y : 0.0;
+  form.root = middle + offset;
+  vec2 away = edge > 0.0 ? normalize(offset) : vec2(form.facing.x, form.facing.z);
+  form.facing = normalize(vec3(away.x, 0.0, away.y) + BLADE_OWN_FACING * form.facing);
+  form.across = vec3(-form.facing.z, 0.0, form.facing.x);
+  form.tilt = min(form.tilt + bladeTufts.z * edge, BLADE_MOST_TILT);
+  form.size *= height * mix(1.0, BLADE_EDGE_SIZE, edge);
+  form.rootShade *= mix(bladeTones.y, 1.0, edge);
+}
+
+// A seed stem: thinner, longer, nearly upright, its head tinted.
+void bladeAsStem(inout BladeForm form) {
+  form.stem = 1.0;
+  form.halfWidth *= BLADE_STEM_WIDTH;
+  form.size *= bladeStems.w;
+  form.tilt *= BLADE_STEM_LEAN;
+  form.curl = max(form.curl * BLADE_STEM_LEAN, BLADE_LEAST_CURL);
+}
+
 BladeForm bladeForm(float blade, vec2 origin) {
   uint state = bladeSeed(origin, blade);
-  float reach = bladeShape.x * sqrt(bladeRandom(state));
-  float around = BLADE_TAU * bladeRandom(state);
+  float reach = bladeRandom(state);
+  float around = bladeRandom(state);
   float yaw = BLADE_TAU * bladeRandom(state);
   BladeForm form;
-  form.root = reach * vec2(cos(around), sin(around));
+  form.root = bladeSpot(bladeShape.x, reach, around);
   form.facing = vec3(cos(yaw), 0.0, sin(yaw));
   form.across = vec3(-form.facing.z, 0.0, form.facing.x);
   form.size = mix(bladeShape.y, bladeShape.z, bladeRandom(state));
@@ -97,7 +151,34 @@ BladeForm bladeForm(float blade, vec2 origin) {
                   BLADE_LEAST_CURL);
   form.picture = bladeColumns[int(min(floor(bladeRandom(state) * bladeColumnCount), bladeColumnCount - 1.0))];
   form.halfWidth = 0.5 * bladeShape.w * bladeBend.w;
+  form.stem = 0.0;
+  form.rootShade = bladeBend.z;
+  float dry = bladeRandom(state);
+  float bright = 1.0 + bladeTones.z * (2.0 * bladeRandom(state) - 1.0);
+  form.tint = (dry < bladeTones.x ? bladeDryTint : vec3(1.0)) * bright;
+  if (bladeTufts.x > 0.5) bladeInTuft(form, state, origin);
+  if (bladeRandom(state) < bladeStems.x) bladeAsStem(form);
   return form;
+}
+
+// Whether `t` along a stem is in its head.
+bool inHead(BladeForm form, float t) { return form.stem > 0.5 && t >= 1.0 - bladeStems.y - BLADE_HEAD_EDGE; }
+
+// How far along the blade its vertex `s` (of its `segments`) stands: a stem's last segment is its
+// head, its others share the rest, so its head is the same in every level.
+float bladeAlong(BladeForm form, float s, float segments) {
+  if (form.stem < 0.5 || segments < 2.0) return s;
+  float foot = (segments - 1.0) / segments;
+  float stalk = 1.0 - bladeStems.y;
+  return s <= foot ? s / foot * stalk : stalk + (s - foot) * segments * bladeStems.y;
+}
+
+// How wide a blade is `t` along it: narrowing to its point; a stem thin, then its head as wide as
+// it is, narrowing to its own point.
+float bladeHalfWidth(BladeForm form, float t) {
+  if (!inHead(form, t)) return form.halfWidth * pow(1.0 - t, BLADE_TAPER);
+  float head = max(bladeStems.y, BLADE_HEAD_EDGE);
+  return 0.5 * bladeStems.z * bladeBend.w * clamp((1.0 - t) / head, 0.0, 1.0);
 }
 
 // How far out (x) and up (y) a blade `size` long has come at `t` of its length, leaning `tilt`
@@ -111,18 +192,19 @@ vec2 bladeArc(float size, float tilt, float curl, float t) {
 Blade bladePoint(BladeForm form, float t, float side, float grown, float widened) {
   vec2 spine = bladeArc(form.size * grown, form.tilt, form.curl, t);
   float bend = form.tilt + form.curl * t;
-  float halfWidth = form.halfWidth * grown * widened * pow(1.0 - t, BLADE_TAPER);
+  float halfWidth = bladeHalfWidth(form, t) * grown * widened;
   Blade blade;
   blade.position = vec3(form.root.x, spine.y, form.root.y) + form.facing * spine.x + form.across * (halfWidth * side);
   blade.normal = cross(form.across, form.facing * sin(bend) + vec3(0.0, cos(bend), 0.0));
   blade.uv = vec2(form.picture.x, mix(form.picture.z, form.picture.y, t));
-  blade.shade = mix(bladeBend.z, 1.0, pow(t, BLADE_SHADE_RISE));
+  blade.color = form.tint * mix(form.rootShade, 1.0, pow(t, BLADE_SHADE_RISE)) *
+                (inHead(form, t) ? bladeHeadTint : vec3(1.0));
   return blade;
 }
 
 Blade bladeBetween(Blade one, Blade other, float share) {
   return Blade(mix(one.position, other.position, share), mix(one.normal, other.normal, share),
-               mix(one.uv, other.uv, share), mix(one.shade, other.shade, share));
+               mix(one.uv, other.uv, share), mix(one.color, other.color, share));
 }
 
 // How far the copy standing at `origin` has gone from here toward the next level (0 to 1).
@@ -135,13 +217,14 @@ float bladeThinning(vec3 origin) {
   return clamp((judged - from) / (to - from), 0.0, 1.0);
 }
 
-// The point at `t` as the next level, with fewer segments, has it: on the straight line between
-// its two nearest vertices.
-Blade bladeCoarse(BladeForm form, float t, float side, float grown, float widened, float segments) {
-  float before = min(floor(t * segments), segments - 1.0) / segments;
+// The vertex `s` as the next level, with fewer segments, has it: on the straight line between its
+// two nearest vertices.
+Blade bladeCoarse(BladeForm form, float s, float side, float grown, float widened, float segments) {
+  float before = min(floor(s * segments), segments - 1.0) / segments;
   float after = before + 1.0 / segments;
-  float share = (t - before) * segments;
-  return bladeBetween(bladePoint(form, before, side, grown, widened), bladePoint(form, after, side, grown, widened), share);
+  float share = (s - before) * segments;
+  Blade one = bladePoint(form, bladeAlong(form, before, segments), side, grown, widened);
+  return bladeBetween(one, bladePoint(form, bladeAlong(form, after, segments), side, grown, widened), share);
 }
 
 // The blade vertex `encoded` (its blade, how far along it, its side) of the copy standing at
@@ -154,7 +237,7 @@ Blade bladeAt(vec3 encoded, vec3 origin) {
   float kept = mix(1.0, bladeLevels.z, thinning) * bladeCount;
   float grown = clamp(kept - encoded.x, 0.0, 1.0);
   float widened = bladeLevels.z > 0.0 ? mix(1.0, inversesqrt(bladeLevels.z), thinning) : 1.0;
-  Blade blade = bladePoint(form, encoded.y, encoded.z, grown, widened);
+  Blade blade = bladePoint(form, bladeAlong(form, encoded.y, bladeSegments), encoded.z, grown, widened);
   float next = bladeLevels.w;
   if (next > 0.0 && next < bladeSegments)
     blade = bladeBetween(blade, bladeCoarse(form, encoded.y, encoded.z, grown, widened, next), thinning);

@@ -232,7 +232,7 @@ void main() {
   fragCopy.x = bladesKept(fragCopy.x);
   fragUp = copy.w > 0.0 ? normalize(mat3(toWorld) * UP) : UP;  // (only grass asks for it)
   float ground = toWorld[3].y;
-  Blade blade = Blade(vertexPosition, vertexNormal, vertexTexCoord, 1.0);
+  Blade blade = Blade(vertexPosition, vertexNormal, vertexTexCoord, vec3(1.0));
   if (drawsBlades()) blade = bladeAt(vertexPosition, toWorld[3].xyz);
   if (posed(look)) {
     toWorld = skeletonPose(frameTexels, int(look.a));  // (worked out once, for the position and the normals)
@@ -244,7 +244,7 @@ void main() {
   fragPosition = world.xyz;
   fragLocal = position;
   fragTexCoord = blade.uv;
-  fragColor = drawsBlades() ? vec4(vec3(blade.shade), BLADE_SOLID) : vertexColor;
+  fragColor = drawsBlades() ? vec4(blade.color, BLADE_SOLID) : vertexColor;
   fragNormal = normalize(normalToWorld * shaped(blade.normal, frameTexels, shapes, NORMAL_DELTA));
   fragTint = look.rgb;
   noteMotion(world, record, toWorld, position, ground);

@@ -36,10 +36,10 @@ void main() {
   mat4 toWorld = matrixOf(frameTexels, record);
   fragCopy = vec4(keptOf(copyOf(record), length(toWorld[3].xyz - viewPos)), 0.0, 0.0);
   fragCopy.x = bladesKept(fragCopy.x);
-  Blade blade = Blade(vertexPosition, vertexNormal, vertexTexCoord, 1.0);
+  Blade blade = Blade(vertexPosition, vertexNormal, vertexTexCoord, vec3(1.0));
   if (drawsBlades()) blade = bladeAt(vertexPosition, toWorld[3].xyz);
   fragTexCoord = blade.uv;
-  fragColor = drawsBlades() ? vec4(vec3(blade.shade), BLADE_SOLID) : vertexColor;
+  fragColor = drawsBlades() ? vec4(blade.color, BLADE_SOLID) : vertexColor;
   vec4 look = texelOf(frameTexels, record + LOOK_TEXEL);
   float ground = toWorld[3].y;
   if (posed(look)) toWorld = skeletonPose(frameTexels, int(look.a));

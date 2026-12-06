@@ -808,6 +808,7 @@ struct Renderer::Impl {
   void send_part(const GpuPrimitive& primitive, const ObjectPass& pass) const;
   void send_blades(const GpuPrimitive& primitive, const BladeUniforms& uniforms) const;
   static void send_blade_look(const BladeLook& look, const BladeUniforms& uniforms, float reach);
+  static void send_blade_kinds(const BladeLook& look, const BladeUniforms& uniforms);
   MorphLocations motion_morph_locations() const {
     return MorphLocations{motion_uniforms.morph_first, motion_uniforms.morph_vertices, motion_uniforms.blades};
   }

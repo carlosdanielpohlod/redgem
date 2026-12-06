@@ -227,10 +227,20 @@ WaterUniforms find_water_uniforms(const Shader& program) {
 }
 
 BladeUniforms find_blade_uniforms(const Shader& program) {
-  return {GetShaderLocation(program, shaders::kBladeCount),      GetShaderLocation(program, shaders::kBladeSegments),
-          GetShaderLocation(program, shaders::kBladeShape),      GetShaderLocation(program, shaders::kBladeBend),
-          GetShaderLocation(program, shaders::kBladeLevels),     GetShaderLocation(program, shaders::kBladeColumns),
-          GetShaderLocation(program, shaders::kBladeColumnCount)};
+  BladeUniforms found;
+  found.count = GetShaderLocation(program, shaders::kBladeCount);
+  found.segments = GetShaderLocation(program, shaders::kBladeSegments);
+  found.shape = GetShaderLocation(program, shaders::kBladeShape);
+  found.bend = GetShaderLocation(program, shaders::kBladeBend);
+  found.levels = GetShaderLocation(program, shaders::kBladeLevels);
+  found.tufts = GetShaderLocation(program, shaders::kBladeTufts);
+  found.stems = GetShaderLocation(program, shaders::kBladeStems);
+  found.tones = GetShaderLocation(program, shaders::kBladeTones);
+  found.head_tint = GetShaderLocation(program, shaders::kBladeHeadTint);
+  found.dry_tint = GetShaderLocation(program, shaders::kBladeDryTint);
+  found.columns = GetShaderLocation(program, shaders::kBladeColumns);
+  found.column_count = GetShaderLocation(program, shaders::kBladeColumnCount);
+  return found;
 }
 
 LevelUniforms find_level_uniforms(const Shader& program) {

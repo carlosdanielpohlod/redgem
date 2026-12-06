@@ -5880,7 +5880,7 @@
             {"name": "options", "type": "untyped", "keyword": true, "rest": true}
           ],
           "returns": {"type": "Grass"},
-          "about": "lays a patch of blades in each cell of a grid about spacing meters a side over the ground (leaning with it), drawn with the template mesh's material, each blade coloured by one of the blades of its picture. The look: blades:, segments:, radius:, length: (a range), width:, tilt:, curl:, root_shade: (see Grass::LOOK). lods: [[share of the blades, segments, meters], ...] lighter levels of fewer, wider blades. tints:, tint_variation:, fade:, normals_up:, cover_from: as Scatter.place's"
+          "about": "lays a patch of blades in each cell of a grid about spacing meters a side over the ground (leaning with it), drawn with the template mesh's material, each blade coloured by one of the blades of its picture. The look: blades:, segments:, radius:, length: (a range), width:, tilt:, curl:, root_shade:, tufts:, tuft_radius:, fan:, tuft_heights:, stems:, head:, head_width:, stem_length:, dry:, heart:, brightness:, head_tint:, dry_tint: (see Grass::LOOK): arching tufts, seed stems with heads, dry blades and brightness spread. lods: [[share of the blades, segments, meters], ...] lighter levels of fewer, wider blades. tints:, tint_variation:, fade:, normals_up:, cover_from: as Scatter.place's"
         },
         {
           "name": "count",
@@ -5900,7 +5900,9 @@
       "internal": [
         "split_options",
         "layer_share",
-        "look_numbers"
+        "look_numbers",
+        "kind_numbers",
+        "rgb"
       ],
       "guide": "../levels.md#grass-forests-and-cities"
     },

@@ -299,6 +299,19 @@ void Renderer::Impl::send_blade_look(const BladeLook& look, const BladeUniforms&
   rlSetUniform(uniforms.shape, shape.data(), SHADER_UNIFORM_VEC4, 1);
   rlSetUniform(uniforms.bend, bend.data(), SHADER_UNIFORM_VEC4, 1);
   rlSetUniform(uniforms.levels, levels.data(), SHADER_UNIFORM_VEC4, 1);
+  send_blade_kinds(look, uniforms);
+}
+
+// A blade mesh's tufts, seed stems and tones (see shaders/grass_blades.hpp).
+void Renderer::Impl::send_blade_kinds(const BladeLook& look, const BladeUniforms& uniforms) {
+  const std::array<float, kVec4> tufts{static_cast<float>(look.tufts), look.tuft_radius, look.fan, look.tuft_heights};
+  const std::array<float, kVec4> stems{look.stems, look.head, look.head_width, look.stem_length};
+  const std::array<float, kVec4> tones{look.dry, look.heart, look.brightness, 0.0f};
+  rlSetUniform(uniforms.tufts, tufts.data(), SHADER_UNIFORM_VEC4, 1);
+  rlSetUniform(uniforms.stems, stems.data(), SHADER_UNIFORM_VEC4, 1);
+  rlSetUniform(uniforms.tones, tones.data(), SHADER_UNIFORM_VEC4, 1);
+  rlSetUniform(uniforms.head_tint, &look.head_tint.x, SHADER_UNIFORM_VEC3, 1);
+  rlSetUniform(uniforms.dry_tint, &look.dry_tint.x, SHADER_UNIFORM_VEC3, 1);
 }
 
 // A blade mesh's look, or that the part draws no blades.

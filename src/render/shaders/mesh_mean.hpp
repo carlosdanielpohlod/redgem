@@ -25,10 +25,10 @@ out vec4 fragColor;
 // The blades of a patch standing at the middle of the mesh's bounds, or the mesh's own vertices.
 inline constexpr const char* kMeshMeanVertexMain = R"GLSL(
 void main() {
-  Blade blade = Blade(vertexPosition, vertexNormal, vertexTexCoord, 1.0);
+  Blade blade = Blade(vertexPosition, vertexNormal, vertexTexCoord, vec3(1.0));
   if (drawsBlades()) blade = bladeAt(vertexPosition, vec3(0.0));
   fragTexCoord = blade.uv;
-  fragColor = drawsBlades() ? vec4(vec3(blade.shade), BLADE_SOLID) : vertexColor;
+  fragColor = drawsBlades() ? vec4(blade.color, BLADE_SOLID) : vertexColor;
   gl_Position = mvp * vec4(blade.position, 1.0);
 }
 )GLSL";

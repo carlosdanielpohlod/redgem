@@ -39,10 +39,13 @@ BladeLook look_of(int blades, float widen) {
   return look;
 }
 
+// A green material that glows: the blades are seen whatever the light (their own colors aside).
+MaterialDesc glowing_green() { return test::glowing_material({0.0f, 1.0f, 0.0f, 1.0f}, kGlow); }
+
 Picture draw_patches(RenderStage& stage, const BladeLook& look, const std::vector<Vec3>& places, Vec3 camera,
-                     const std::string& name) {
+                     const std::string& name, const MaterialDesc& material = glowing_green()) {
   SceneDesc desc;
-  desc.materials = {test::glowing_material({0.0f, 1.0f, 0.0f, 1.0f}, kGlow)};
+  desc.materials = {material};
   desc.meshes = {blade_mesh("Blades", look, kMaterial)};
   desc.nodes = {test::camera_at(camera)};
   stage.upload(desc);
@@ -180,4 +183,85 @@ TEST_CASE("at the field's end its blades have thinned out to none") {
   RenderStage stage;
   CHECK(green_count(draw_patch(stage, thinned_look(1.0f, 0.0f, 0), 0.0f, "grass_blades_ended")) == 0);
   CHECK(green_count(draw_patch(stage, thinned_look(0.5f, 0.0f, 0), 0.0f, "grass_blades_ending")) > 0);
+}
+
+namespace {
+
+constexpr int kTufts = 3;
+constexpr float kTightTuft = 0.04f;  // meters
+constexpr float kDarkTint = 0.3f;
+constexpr double kMostOfDried = 0.9;  // of the fresh patch's green, the darkly tinted one keeps less
+
+// The rows of the picture with any blade in them, from the top: where the highest blade reaches.
+int top_row(const Picture& picture) {
+  for (int row = 0; row < picture.height; ++row) {
+    for (int column = 0; column < picture.width; ++column) {
+      if (green(picture.pixels[static_cast<std::size_t>(row * picture.width + column)])) return row;
+    }
+  }
+  return picture.height;
+}
+
+// How many columns of the picture have a blade in them: how widely the blades are spread.
+int columns_with_blades(const Picture& picture) {
+  int columns = 0;
+  for (int column = 0; column < picture.width; ++column) {
+    for (int row = 0; row < picture.height; ++row) {
+      if (green(picture.pixels[static_cast<std::size_t>(row * picture.width + column)])) {
+        ++columns;
+        break;
+      }
+    }
+  }
+  return columns;
+}
+
+// How much greener than red `picture` is where `blades` shows green blades (the same blades, in
+// another color): exposure follows the whole picture, so its ground is no measure.
+double green_over_red(const Picture& picture, const Picture& blades) {
+  double sum = 0.0;
+  for (std::size_t at = 0; at < blades.pixels.size(); ++at) {
+    if (green(blades.pixels[at])) sum += picture.pixels[at].g - picture.pixels[at].r;
+  }
+  return sum;
+}
+
+// A patch drawn lit, not glowing: its blades' own colors show.
+Picture draw_lit_patch(RenderStage& stage, const BladeLook& look, const std::string& name) {
+  MaterialDesc lit;
+  lit.base_color = {0.0f, 1.0f, 0.0f, 1.0f};
+  return draw_patches(stage, look, {{0.0f, 0.0f, 0.0f}}, kCamera, name, lit);
+}
+
+}  // namespace
+
+TEST_CASE("seed stems stand taller than the blades around them") {
+  RenderStage stage;
+  const Picture blades = draw_patch(stage, look_of(kBlades, 1.0f), 0.0f, "grass_blades_no_stems");
+  BladeLook stems = look_of(kBlades, 1.0f);
+  stems.stems = 1.0f;
+  const Picture stemmed = draw_patch(stage, stems, 0.0f, "grass_blades_stems");
+  CHECK(top_row(stemmed) < top_row(blades));
+}
+
+TEST_CASE("blades in tufts stand together, not all over the patch") {
+  RenderStage stage;
+  const Picture spread = draw_patch(stage, look_of(kBlades, 1.0f), 0.0f, "grass_blades_spread");
+  BladeLook tufted = look_of(kBlades, 1.0f);
+  tufted.tufts = kTufts;
+  tufted.tuft_radius = kTightTuft;
+  tufted.fan = 0.0f;
+  const Picture tufts = draw_patch(stage, tufted, 0.0f, "grass_blades_tufts");
+  CHECK(columns_with_blades(tufts) < columns_with_blades(spread));
+}
+
+TEST_CASE("dry blades take their tint") {
+  RenderStage stage;
+  BladeLook dry = look_of(kBlades, 1.0f);
+  dry.dry = 1.0f;
+  dry.dry_tint = Vec3::one() * kDarkTint;
+  const Picture fresh = draw_lit_patch(stage, look_of(kBlades, 1.0f), "grass_blades_fresh");
+  const Picture dried = draw_lit_patch(stage, dry, "grass_blades_dry");
+  REQUIRE(green_over_red(fresh, fresh) > 0.0);
+  CHECK(green_over_red(dried, fresh) < green_over_red(fresh, fresh) * kMostOfDried);
 }
