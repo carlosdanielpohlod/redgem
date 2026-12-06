@@ -68,13 +68,17 @@ const float BLADE_TOP_SPIKELET = 0.5;    // of the lowest spikelet's length, the
 const float BLADE_GROUPS = 8192.0;       // stem groups are numbered past every blade and tuft
 const float BLADE_NEVER = 0.0;           // a stem chance: never one
 const float BLADE_ALWAYS = 2.0;          // a stem chance: always one
+const float BLADE_KEPT = 1.0;            // a blade copy is all kept: its blades thin out themselves
+const float BLADE_COPY = 1.0;            // fragCopy.w of a blade copy
 
 struct Blade {
   vec3 position;
   vec3 normal;
   vec2 uv;
   vec3 color;
+  vec2 across;  // meters from its middle line toward its side (signed), and to the side: its half width there
 };
+const vec2 NOT_ACROSS = vec2(0.0);  // (a vertex not of a blade)
 
 // What a blade is, from its hash: where it stands and which way it faces, how long it is, how it
 // leans and curls, and which blade of the picture it shows.
@@ -259,6 +263,7 @@ Blade bladePoint(BladeForm form, float t, float side, float grown, float widened
                    form.across * (halfWidth * side);
   blade.normal = cross(form.across, form.facing * sin(bend) + vec3(0.0, cos(bend), 0.0));
   blade.uv = vec2(form.picture.x, mix(form.picture.z, form.picture.y, t));
+  blade.across = vec2(halfWidth * side, halfWidth);
   blade.color = form.tint * mix(form.rootShade, 1.0, pow(t, BLADE_SHADE_RISE)) *
                 (inHead(form, t) ? bladeHeadTint : mix(vec3(1.0), bladeDryTint, bladeTipDryness(form, t)));
   return blade;
@@ -266,7 +271,7 @@ Blade bladePoint(BladeForm form, float t, float side, float grown, float widened
 
 Blade bladeBetween(Blade one, Blade other, float share) {
   return Blade(mix(one.position, other.position, share), mix(one.normal, other.normal, share),
-               mix(one.uv, other.uv, share), mix(one.color, other.color, share));
+               mix(one.uv, other.uv, share), mix(one.color, other.color, share), mix(one.across, other.across, share));
 }
 
 // How far the copy standing at `origin` has gone from here toward the next level (0 to 1).
@@ -312,9 +317,11 @@ bool drawsBlades() { return bladeCount > 0.5; }
 // Where a vertex of the copy standing at `origin` is in its mesh: its blade's, or its own.
 vec3 meshVertex(vec3 origin) { return drawsBlades() ? bladeAt(vertexPosition, origin).position : vertexPosition; }
 
-// How much of a copy is kept as it fades out (keptOf's): a blade mesh's all of it, as its blades
-// thin out themselves.
-float bladesKept(float kept) { return drawsBlades() ? 1.0 : kept; }
+// A copy's fade (x: kept as it fades out, keptOf's) and whether it is of blades (w): a blade
+// mesh's all of it kept, as its blades thin out themselves, and w on. Near its sides a blade
+// covers a pixel only in some frames, as the jitter moves it on and off: motion.hpp's
+// onBladeEdge, from Blade's across.
+vec4 bladesCopy(vec4 copy) { return drawsBlades() ? vec4(BLADE_KEPT, copy.yz, BLADE_COPY) : copy; }
 )GLSL";
 
 // The numbers the blade shader and the engine agree on, as GLSL constants.

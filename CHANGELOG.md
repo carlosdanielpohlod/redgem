@@ -173,6 +173,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- Close-up blade grass (`Grass.field`) no longer looks jagged and shimmers with temporal
+  anti-aliasing on. Its blades, thinner than a pixel, were checked as opaque surfaces: as the
+  jitter moved a blade on and off a pixel, the pixel's last depth seldom matched, so about one
+  grass pixel in thirty threw the frames before away each frame and showed a single sample. A
+  blade's sides (all of a thin blade) now count as covering a pixel only in some frames, as a
+  cut-out's edge does, and keep their history; the inside of a blade drawn wide is still checked
+  as an opaque surface.
 - The strip a turn of the camera brings in at the picture's edge no longer flashes bright for a
   frame with temporal anti-aliasing on: it was left with no ambient occlusion and no contact
   shadows (it was not on the last frame's picture they are read from), so looking around grass
