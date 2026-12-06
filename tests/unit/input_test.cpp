@@ -10,6 +10,16 @@ using namespace redgem;
 namespace {
 constexpr float kStickHalfway = 0.5f;
 constexpr float kStickDrift = 0.1f;  // inside the dead zone
+
+// A mouse whose pointer jumps where it is told to (as the editor's does when its game captures it).
+class JumpingMouse final : public InputSource {
+ public:
+  bool is_key_down(Key) const override { return false; }
+  MouseSample mouse() const override { return at; }
+  bool mouse_jumped() const override { return jumped; }
+  MouseSample at;
+  bool jumped = false;
+};
 }  // namespace
 
 TEST_CASE("key names map to keys") {
@@ -210,4 +220,21 @@ TEST_CASE("a new key is read as any other") {
   source.set_key(Key::F5, false);
   input.update(source);
   CHECK(input.released(Key::F5));
+}
+
+TEST_CASE("a mouse that jumped gives the game no motion that frame") {
+  JumpingMouse source;
+  InputState input;
+  source.at.x = 10.0f, source.at.y = 10.0f;
+  input.update(source);
+  source.at.x = 400.0f, source.at.y = 300.0f;
+  source.jumped = true;
+  input.update(source);
+  CHECK(input.mouse_dx() == 0.0f);
+  CHECK(input.mouse_dy() == 0.0f);
+  source.at.x = 405.0f, source.at.y = 290.0f;
+  source.jumped = false;
+  input.update(source);
+  CHECK(input.mouse_dx() == doctest::Approx(5.0f));
+  CHECK(input.mouse_dy() == doctest::Approx(-10.0f));
 }

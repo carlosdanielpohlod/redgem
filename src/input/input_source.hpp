@@ -25,6 +25,9 @@ class InputSource {
   virtual ~InputSource() = default;
   virtual bool is_key_down(Key key) const = 0;
   virtual MouseSample mouse() const { return {}; }
+  // Whether the mouse's move since the last frame is no move of the player's (the pointer was put
+  // somewhere else for them): the game sees no motion this frame.
+  virtual bool mouse_jumped() const { return false; }
   // Whether the mouse is a finger on a touch screen (a tap is its left button): a capture then
   // leaves it out, so that a tap still works the screen it is on.
   virtual bool touch_pointer() const { return false; }
