@@ -171,6 +171,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- The strip a turn of the camera brings in at the picture's edge no longer flashes bright for a
+  frame with temporal anti-aliasing on: it was left with no ambient occlusion and no contact
+  shadows (it was not on the last frame's picture they are read from), so looking around grass
+  flickered along the edge. It now takes the shade at its spot of that picture.
 - A character stops walking when the behaviour that last told it to walk fails (and is disabled):
   `character.move` is kept until set again, so a hero whose script stopped running went on walking
   the last way it was told.

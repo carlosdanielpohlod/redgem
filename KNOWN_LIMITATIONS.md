@@ -38,7 +38,9 @@ the same pull request.
 
 - Ambient occlusion and contact shadows are drawn from the camera's depth after a frame and read by
   the next one, where each surface was then. A surface that has just come into view (behind a
-  moving edge) takes the shade of what hid it for that one frame. Without temporal anti-aliasing,
+  moving edge) takes the shade of what hid it for that one frame, and one a turn of the camera has
+  just brought in at the picture's edge takes the shade of what was at that spot of the picture
+  (another surface nearby). Without temporal anti-aliasing,
   or where the lit pass does not write its own motion (OpenGL ES with `msaa`), the shade is read
   where the surface is now, so it trails a frame behind a moving camera, and the first frame after a
   camera cut takes the last view's.
