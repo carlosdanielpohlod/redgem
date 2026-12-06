@@ -149,6 +149,11 @@ the same pull request.
   among each other. A picture changed in place, under the same image, is not measured again.
   Copies on ground whose terrain has no ground layers drawn
   (phones without the texture units for them) end at `cover_from:` with no meadow beyond.
+- Grass blades (`Grass.field`) are shaped by a few numbers, the same for every blade of a field:
+  no seed heads, clumps of their own or tufts that arch together yet. A blade takes one column of
+  its material's picture, not a whole blade cut out of it. A field's lighter levels switch by
+  cross-fade, not by blades thinning out one by one. A removed field's blade meshes stay loaded
+  until the scene changes.
 - Temporal anti-aliasing (`antialias = "temporal"`) smears detail when the camera moves fast,
   such as a chase camera behind a fast car. Local high-motion and opening-edge rejection reduces
   history accumulation. Previous-frame depth rejects history from hidden or newly revealed

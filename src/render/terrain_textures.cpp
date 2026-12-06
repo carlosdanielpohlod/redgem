@@ -6,6 +6,7 @@
 #include <cstring>
 #include <vector>
 
+#include "render/texture_limits.hpp"
 #include "scene/ground/splat_map.hpp"
 
 #if defined(GRAPHICS_API_OPENGL_ES3)
@@ -21,7 +22,7 @@ namespace {
 // low angle stays sharp. Asked for, and its errors forgotten, where the card does not have it.
 constexpr GLenum kMaxAnisotropy = 0x84FE;
 constexpr GLenum kLargestAnisotropy = 0x84FF;
-constexpr GLfloat kWantedAnisotropy = 8.0f;
+constexpr auto kWantedAnisotropy = static_cast<GLfloat>(kSceneAnisotropy);
 
 constexpr const char* kAnisotropyExtension = "GL_EXT_texture_filter_anisotropic";
 constexpr const char* kCoreAnisotropyExtension = "GL_ARB_texture_filter_anisotropic";

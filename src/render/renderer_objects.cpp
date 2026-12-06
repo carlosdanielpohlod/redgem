@@ -7,6 +7,7 @@
 #include <raymath.h>
 
 #include <algorithm>
+#include <array>
 
 #include "render/culling.hpp"
 
@@ -17,6 +18,8 @@ using namespace render_detail;
 using render_math::kOff;
 using render_math::kOn;
 using render_math::to_raylib;
+
+constexpr std::size_t kVec4 = 4;
 
 // A switch of the lit shader: on for a material that has that texture.
 float on_with(int image) { return image != kNoIndex ? kOn : kOff; }
@@ -224,8 +227,7 @@ Renderer::Impl::ObjectPass Renderer::Impl::object_pass(bool depth_pass, const re
   return ObjectPass{
       begin_mesh_pass(depth_pass ? depth_shader : shader, depth_pass ? depth_instance_slot : lit_instance_slot),
       depth_pass ? depth_uniforms.skinned : lit_uniforms.skinned,
-      depth_pass ? MorphLocations{depth_uniforms.morph_first, depth_uniforms.morph_vertices}
-                 : MorphLocations{lit_uniforms.morph_first, lit_uniforms.morph_vertices},
+      depth_pass ? depth_morph_locations() : lit_morph_locations(),
       depth_pass ? render_math::AlphaPass::Shadow : render_math::AlphaPass::Opaque, view};
 }
 
@@ -272,7 +274,7 @@ void Renderer::Impl::draw_primitive(const GpuPrimitive& primitive, const Instanc
   if (two_sided) rlEnableBackfaceCulling();
 }
 
-void Renderer::Impl::send_part(const GpuPrimitive& primitive, const ObjectPass& pass) {
+void Renderer::Impl::send_part(const GpuPrimitive& primitive, const ObjectPass& pass) const {
   // Per part: a skinned object may still have parts without bone weights, which stay rigid. (So
   // does a copy whose skeleton could not be posed: it has no first bone.)
   const float skinning = primitive.skinned ? kOn : kOff;
@@ -281,6 +283,25 @@ void Renderer::Impl::send_part(const GpuPrimitive& primitive, const ObjectPass& 
   const auto vertices = static_cast<float>(primitive.mesh.vertexCount);
   rlSetUniform(pass.morph.first, &primitive.morph_first, SHADER_UNIFORM_FLOAT, 1);
   rlSetUniform(pass.morph.vertices, &vertices, SHADER_UNIFORM_FLOAT, 1);
+  send_blades(primitive, pass.morph.blades);
+}
+
+// A blade mesh's look, or that the part draws no blades.
+void Renderer::Impl::send_blades(const GpuPrimitive& primitive, const BladeUniforms& uniforms) const {
+  const bool blades = is_index_of(primitive.blades, blade_looks.size());
+  const float count = blades ? kOn : kOff;
+  rlSetUniform(uniforms.count, &count, SHADER_UNIFORM_FLOAT, 1);
+  if (!blades) return;
+  const GpuBlades& gpu = blade_looks[static_cast<std::size_t>(primitive.blades)];
+  const BladeLook& look = gpu.look;
+  const std::array<float, kVec4> shape{look.radius, look.shortest, look.longest, look.width};
+  const std::array<float, kVec4> bend{look.tilt, look.curl, look.root_shade, look.widen};
+  rlSetUniform(uniforms.shape, shape.data(), SHADER_UNIFORM_VEC4, 1);
+  rlSetUniform(uniforms.bend, bend.data(), SHADER_UNIFORM_VEC4, 1);
+  const auto columns = static_cast<int>(gpu.columns.size() / render_math::kFloatsPerBladeColumn);
+  const auto column_count = static_cast<float>(columns);
+  rlSetUniform(uniforms.columns, gpu.columns.data(), SHADER_UNIFORM_VEC3, columns);
+  rlSetUniform(uniforms.column_count, &column_count, SHADER_UNIFORM_FLOAT, 1);
 }
 
 }  // namespace redgem

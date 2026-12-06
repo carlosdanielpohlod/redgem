@@ -33,12 +33,14 @@
 #include <cstdint>
 #include <filesystem>
 #include <future>
+#include <map>
 #include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 #include "render/atmosphere.hpp"
+#include "render/blade_columns.hpp"
 #include "render/game_fonts.hpp"
 #include "render/capture_views.hpp"
 #include "render/environment.hpp"
@@ -129,12 +131,21 @@ struct GpuPrimitive {
   // Where its shape keys' deltas start in the morph texels (render_math::kNoMorphs: it has none).
   float morph_first = render_math::kNoMorphs;
   int terrain = kNoIndex;  // the terrain with ground layers it is a part of (Impl::terrains)
+  int blades = kNoIndex;   // the look of the blades it draws (Impl::blade_looks), or none
 };
 
-// Where a pass's shader takes what it needs of a mesh part's shape keys.
+// Where a pass's shader takes what it needs of a mesh part: its shape keys, and its blades.
 struct MorphLocations {
   int first = kNoLocation;     // morphFirst
   int vertices = kNoLocation;  // morphVertices
+  BladeUniforms blades{};
+};
+
+// A blade mesh's look as its shaders take it (shaders/grass_blades.hpp): the look, and where the
+// blades of its material's picture run (render_math::column_floats).
+struct GpuBlades {
+  BladeLook look;
+  std::vector<float> columns;
 };
 
 // The next of a kept far cascade, drawn aside a part a frame: the cascades and the nearer ones'
@@ -323,6 +334,8 @@ struct Renderer::Impl {
   using ObjectPass = render_detail::ObjectPass;
   using ObjectSight = render_detail::ObjectSight;
   using MorphLocations = render_detail::MorphLocations;
+  using GpuBlades = render_detail::GpuBlades;
+  using BladeUniforms = render_detail::BladeUniforms;
 
   // Shaders, and where the ones drawn with all frame long take their values.
   Shader shader{};
@@ -341,6 +354,7 @@ struct Renderer::Impl {
   std::unordered_map<int, std::optional<Vec3>> mesh_colors;
   bool covers_stale = false;
   Shader mean_shader{};
+  BladeUniforms mean_blades{};
   RenderTexture2D mean_target{};
   WaterRippleSnapshot water_ripples;
   WaterRippleSnapshot previous_water_ripples;
@@ -435,10 +449,12 @@ struct Renderer::Impl {
   EmissionOverrides emission_overrides;        // what scripts change of their glow, by name
   const MaterialDesc fallback_factors;         // of parts without a material: white dielectric
   Material fallback_material{};
-  std::vector<std::vector<GpuPrimitive>> meshes;  // per MeshDesc
-  std::vector<Bounds> mesh_bounds;                // per MeshDesc, in the mesh's own space
-  std::vector<SkinDesc> skins;                    // skeletons of the uploaded scene
-  std::vector<float> morph_deltas;                // every part's shape-key deltas, as morph_texture holds them
+  std::vector<std::vector<GpuPrimitive>> meshes;    // per MeshDesc
+  std::vector<Bounds> mesh_bounds;                  // per MeshDesc, in the mesh's own space
+  std::vector<GpuBlades> blade_looks;               // of the blade meshes' parts (GpuPrimitive::blades)
+  std::map<int, std::vector<float>> blade_columns;  // per material, where its picture's blades run
+  std::vector<SkinDesc> skins;                      // skeletons of the uploaded scene
+  std::vector<float> morph_deltas;                  // every part's shape-key deltas, as morph_texture holds them
   unsigned int morph_texture = 0;
   std::size_t morph_texture_floats = 0;  // of morph_deltas when the texture was last made
   // What Renderer::stage readied of the scene to be shown next, the first ones of its images and
@@ -698,6 +714,7 @@ struct Renderer::Impl {
   std::optional<Vec3> mean_color(int mesh);
   std::optional<Vec3> measure_mesh_color(int mesh);
   void draw_mesh_mean(int mesh, int side);
+  void draw_part_mean(const GpuPrimitive& part);
   void load_mean_pass();
   void release_mean_pass();
   // A scene image as a texture: from its decoded pixels when it has them.
@@ -788,10 +805,20 @@ struct Renderer::Impl {
   void send_frame_texels();
   void remake_texel_texture();
   // What the shader needs of a part being drawn: whether bones move it, and its shape keys.
-  static void send_part(const GpuPrimitive& primitive, const ObjectPass& pass);
+  void send_part(const GpuPrimitive& primitive, const ObjectPass& pass) const;
+  void send_blades(const GpuPrimitive& primitive, const BladeUniforms& uniforms) const;
   MorphLocations motion_morph_locations() const {
-    return MorphLocations{motion_uniforms.morph_first, motion_uniforms.morph_vertices};
+    return MorphLocations{motion_uniforms.morph_first, motion_uniforms.morph_vertices, motion_uniforms.blades};
   }
+  MorphLocations lit_morph_locations() const {
+    return MorphLocations{lit_uniforms.morph_first, lit_uniforms.morph_vertices, lit_uniforms.blades};
+  }
+  MorphLocations depth_morph_locations() const {
+    return MorphLocations{depth_uniforms.morph_first, depth_uniforms.morph_vertices, depth_uniforms.blades};
+  }
+  // The blades of the scene's blade meshes after `first`, their looks and their pictures' blades.
+  void note_blade_meshes(const SceneDesc& desc, std::size_t first);
+  const std::vector<float>& columns_of(const SceneDesc& desc, int material);
   void upload_changed_rows();
 
   // --- Lights, atmosphere and the sky (renderer_environment.cpp) --------------------------------

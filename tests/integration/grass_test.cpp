@@ -1,0 +1,161 @@
+// Grass.field, as scripts use it: patches of blades the graphics card grows, laid on the ground of
+// a running game.
+
+#include <doctest/doctest.h>
+
+#include <memory>
+#include <string>
+#include <variant>
+
+#include <mruby.h>
+#include <mruby/string.h>
+
+#include "app/engine.hpp"
+#include "core/config.hpp"
+#include "scene/props.hpp"
+#include "scene/shapes/primitives.hpp"
+#include "temp_dirs.hpp"
+#include "test_support.hpp"
+
+using namespace redgem;
+using redgem::test::fixture;
+
+namespace {
+
+constexpr float kGroundHeight = 2.0f;  // meters: where the ground lies
+constexpr float kGroundScale = 4.0f;   // of the 10 m plane: from -20 to 20 m
+constexpr int kGroundMesh = 0;
+constexpr int kTuftMesh = 1;
+constexpr int kTuftMaterial = 0;
+constexpr const char* kField =
+    "Grass.field('Tuft', area: [Vector3[-10, 0, -10], Vector3[10, 0, 10]], ground: Scene.find('Ground'), "
+    "spacing: 2.0, seed: 3, blades: 40, segments: 4, length: 0.2..0.6, width: 0.01, "
+    "lods: [[0.5, 2, 10.0], [0.25, 1, 20.0]], fade: 2.0)";
+constexpr std::size_t kCells = 100;  // 20 m by 20 m of 2 m cells
+constexpr int kBlades = 40;
+constexpr float kTolerance = 1e-3f;
+
+// A camera, a ground with a collider and a tuft whose material the blades are drawn with.
+SceneDesc meadow() {
+  SceneDesc desc;
+  MaterialDesc grass;
+  grass.name = "Grass";
+  desc.materials = {grass};
+  PrimitiveDesc tuft = make_primitive(PrimitiveShape::Cube);
+  tuft.material = kTuftMaterial;
+  desc.meshes = {MeshDesc{"Ground", {make_primitive(PrimitiveShape::Plane)}, {}, {}, {}},
+                 MeshDesc{"Tuft", {tuft}, {}, {}, {}}};
+  NodeDesc camera;
+  camera.name = "Camera";
+  camera.camera = CameraDesc{};
+  NodeDesc ground;
+  ground.name = "Ground";
+  ground.mesh = kGroundMesh;
+  ground.local.position = {0.0f, kGroundHeight, 0.0f};
+  ground.local.scale = Vec3::one() * kGroundScale;
+  ground.props = {{props::kCollider, std::string(props::kColliderMesh)}};
+  NodeDesc template_node;
+  template_node.name = "Tuft";
+  template_node.mesh = kTuftMesh;
+  template_node.props = {{props::kPrefab, true}};
+  desc.nodes = {camera, ground, template_node};
+  return desc;
+}
+
+std::unique_ptr<Engine> engine_for(const SceneDesc& scene) {
+  EngineOptions options;
+  options.game_dir = fixture("games/sandbox");
+  options.fixed_step = true;
+  options.scene = &scene;
+  options.save_file = redgem::test::temp_root() / "redgem-grass-test" / "save.json";  // never written
+  auto created = Engine::create(options);
+  if (auto* error = std::get_if<std::string>(&created)) FAIL(*error);
+  auto engine = std::move(std::get<std::unique_ptr<Engine>>(created));
+  engine->frame(config::kDefaultFixedDeltaSeconds);
+  return engine;
+}
+
+std::string ruby(Engine& engine, const std::string& code) {
+  const RubyResult result = engine.scripts().eval(code, "test.rb");
+  REQUIRE_MESSAGE(result.ok, result.error);
+  mrb_state* mrb = engine.scripts().vm().state();
+  return RSTRING_PTR(mrb_obj_as_string(mrb, result.value));
+}
+
+bool fails(Engine& engine, const std::string& code) { return !engine.scripts().eval(code, "bad.rb").ok; }
+
+const MeshDesc& mesh_of(Engine& engine, int mesh) {
+  return engine.scene_desc().meshes.at(static_cast<std::size_t>(mesh));
+}
+
+}  // namespace
+
+TEST_CASE("Grass.field lays a patch of blades in every cell of the ground, and says how many") {
+  const SceneDesc scene = meadow();
+  auto engine = engine_for(scene);
+  CHECK(ruby(*engine, std::string("$field = ") + kField + "; $field.count") == std::to_string(kCells));
+  REQUIRE(engine->scene().scattered().sets().size() == 1);
+  const ScatterSet& set = engine->scene().scattered().sets().front();
+  CHECK(set.places.size() == kCells);
+  for (const Transform& place : set.places)
+    CHECK(place.position.y == doctest::Approx(kGroundHeight).epsilon(kTolerance));
+  const MeshDesc& blades = mesh_of(*engine, set.mesh);
+  CHECK(blades.blades.blades == kBlades);
+  CHECK(blades.blades.segments == 4);
+  CHECK(blades.blades.shortest == doctest::Approx(0.2f));
+  CHECK(blades.blades.longest == doctest::Approx(0.6f));
+  CHECK(blades.primitives.front().material == kTuftMaterial);
+}
+
+TEST_CASE("a field's lighter levels draw fewer blades, each wider, from their distances") {
+  const SceneDesc scene = meadow();
+  auto engine = engine_for(scene);
+  ruby(*engine, kField);
+  const ScatterSet& set = engine->scene().scattered().sets().front();
+  REQUIRE(set.lods.size() == 2);
+  CHECK(set.lods[0].from == doctest::Approx(10.0f));
+  const MeshDesc& half = mesh_of(*engine, set.lods[0].mesh);
+  CHECK(half.blades.blades == kBlades / 2);
+  CHECK(half.blades.segments == 2);
+  CHECK(half.blades.widen == doctest::Approx(1.41421f).epsilon(kTolerance));
+  const MeshDesc& quarter = mesh_of(*engine, set.lods[1].mesh);
+  CHECK(quarter.blades.blades == kBlades / 4);
+  CHECK(quarter.blades.widen == doctest::Approx(2.0f).epsilon(kTolerance));
+}
+
+TEST_CASE("a field is taken away as a scatter set is") {
+  const SceneDesc scene = meadow();
+  auto engine = engine_for(scene);
+  CHECK(ruby(*engine, std::string("f = ") + kField + "; f.remove") == "true");
+  CHECK(engine->scene().scattered().sets().empty());
+}
+
+TEST_CASE("Grass.field refuses a look or levels out of their range, before laying anything") {
+  const SceneDesc scene = meadow();
+  auto engine = engine_for(scene);
+  const std::string start =
+      "Grass.field('Tuft', area: [Vector3[-1, 0, -1], Vector3[1, 0, 1]], ground: Scene.find('Ground')";
+  CHECK(fails(*engine, start + ", blades: 0)"));
+  CHECK(fails(*engine, start + ", segments: 20)"));
+  CHECK(fails(*engine, start + ", length: 0.8..0.2)"));
+  CHECK(fails(*engine, start + ", width: 0)"));
+  CHECK(fails(*engine, start + ", curl: 5.0)"));
+  CHECK(fails(*engine, start + ", lods: [[0.0, 1, 10.0]])"));
+  CHECK(fails(*engine, start + ", lods: [[0.5, 1, 10.0], [0.25, 1, 5.0]])"));
+  CHECK(fails(*engine, start + ", spacing: 0.0)"));
+  CHECK(fails(*engine, "Grass.field('Tuft', area: [Vector3.zero, Vector3.one], ground: nil)"));
+  CHECK(fails(*engine, start + ", least: 0.3)"));
+  CHECK(engine->scene().scattered().sets().empty());
+}
+
+TEST_CASE("a field with more cells than the scene can draw is refused before any is placed") {
+  const SceneDesc scene = meadow();
+  auto engine = engine_for(scene);
+  const std::size_t meshes = engine->scene_desc().meshes.size();
+  // 20,000 by 20,000 cells: placing them first would take minutes and gigabytes.
+  CHECK(fails(*engine,
+              "Grass.field('Tuft', area: [Vector3[-500, 0, -500], Vector3[500, 0, 500]], "
+              "ground: Scene.find('Ground'), spacing: 0.05)"));
+  CHECK(engine->scene().scattered().sets().empty());
+  CHECK(engine->scene_desc().meshes.size() == meshes);  // no blade meshes left behind
+}

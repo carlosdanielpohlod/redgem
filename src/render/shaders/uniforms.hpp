@@ -28,6 +28,12 @@ inline constexpr const char* kFogSunScatter = "fogSunScatter";
 inline constexpr const char* kHazeDensity = "hazeDensity";
 inline constexpr const char* kViewPosition = "viewPos";
 inline constexpr const char* kLevelScale = "levelScale";
+// A blade mesh's look (see grass_blades.hpp).
+inline constexpr const char* kBladeCount = "bladeCount";
+inline constexpr const char* kBladeShape = "bladeShape";
+inline constexpr const char* kBladeBend = "bladeBend";
+inline constexpr const char* kBladeColumns = "bladeColumns";
+inline constexpr const char* kBladeColumnCount = "bladeColumnCount";
 inline constexpr const char* kLevelRange = "levelRange";
 inline constexpr const char* kMetallic = "metallic";
 inline constexpr const char* kRoughness = "roughness";

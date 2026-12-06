@@ -107,6 +107,14 @@ using GroundProbe = std::function<std::optional<GroundHit>(Vec3 above, float dep
 // Every try takes its random numbers whether or not it is placed: the others stay where they were.
 std::vector<Transform> scatter_places(const ScatterRequest& request, const GroundProbe& ground);
 
+// Copies over the box one to each cell of a grid about `spacing` meters a side (the cells divide
+// the box evenly), somewhere in it at random, turned and scaled as scatter_places turns and
+// scales them (`request.count` is not used): ground covered evenly, without the clusters and
+// gaps of copies placed anywhere.
+std::vector<Transform> grid_places(const ScatterRequest& request, float spacing, const GroundProbe& ground);
+// How many cells that grid has: the most copies it may place.
+std::size_t grid_cells(const ScatterRequest& request, float spacing);
+
 // Every place scaled by the template's own scale, on top of its own.
 void scale_places(std::vector<Transform>& places, Vec3 scale);
 

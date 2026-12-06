@@ -39,3 +39,16 @@ TEST_CASE("what cannot be used of the textures section keeps its default, with a
   CHECK(unknown.warnings.size() == 1);
   CHECK(texture_limits_from_json(nlohmann::json::array()).warnings.size() == 1);
 }
+
+TEST_CASE("scene textures are filtered along a slant as far as the card takes, up to sixteen times") {
+  constexpr float kNone = 0.0f;
+  constexpr float kOne = 1.0f;
+  constexpr float kEight = 8.0f;
+  constexpr float kSixteen = 16.0f;
+  constexpr float kThirtyTwo = 32.0f;
+  CHECK(scene_anisotropy(kNone) == 0);  // a card without it is not asked
+  CHECK(scene_anisotropy(kOne) == 0);
+  CHECK(scene_anisotropy(kEight) == static_cast<int>(kEight));  // never past what the card takes
+  CHECK(scene_anisotropy(kSixteen) == kSceneAnisotropy);
+  CHECK(scene_anisotropy(kThirtyTwo) == kSceneAnisotropy);
+}

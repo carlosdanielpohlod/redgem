@@ -67,6 +67,9 @@ class Renderer {
   // Sends the weights of the terrains' ground layers that changed since they were sent (a script
   // painted them): cheap enough to call every frame.
   void follow_terrain_weights(const SceneDesc& desc);
+  // Puts on the card the meshes a script added to the running scene since (Grass.field's blades):
+  // cheap enough to call every frame.
+  void follow_new_meshes(const SceneDesc& desc);
   // Camera of the scene's main camera object (or a default one).
   Camera3D scene_camera(const Scene& scene) const;
   // Draws the scene with its environment (sky, fog) and post-processing (bloom, tone mapping,

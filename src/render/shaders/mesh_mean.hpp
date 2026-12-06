@@ -1,9 +1,39 @@
 #pragma once
 
-// A mesh's linear color as it is seen from afar: raylib's default vertex shader feeds it
-// (fragTexCoord, fragColor), drawn into a small target (see Renderer::Impl::measure_mesh_color).
+// A mesh's linear color as it is seen from afar, drawn into a small target (see
+// Renderer::Impl::measure_mesh_color): its own vertices, or the blades a blade mesh grows.
+
+#include <string>
+
+#include "render/shaders/grass_blades.hpp"
 
 namespace redgem::shaders {
+
+inline constexpr const char* kMeshMeanVertexHead = R"GLSL(
+#version 330
+in vec3 vertexPosition;
+in vec2 vertexTexCoord;
+in vec3 vertexNormal;
+in vec4 vertexColor;
+uniform mat4 mvp;
+out vec2 fragTexCoord;
+out vec4 fragColor;
+)GLSL";
+
+// The blades of a patch standing at the middle of the mesh's bounds, or the mesh's own vertices.
+inline constexpr const char* kMeshMeanVertexMain = R"GLSL(
+void main() {
+  Blade blade = Blade(vertexPosition, vertexNormal, vertexTexCoord, 1.0);
+  if (drawsBlades()) blade = bladeAt(vertexPosition, vec2(0.0));
+  fragTexCoord = blade.uv;
+  fragColor = drawsBlades() ? vec4(vec3(blade.shade), BLADE_SOLID) : vertexColor;
+  gl_Position = mvp * vec4(blade.position, 1.0);
+}
+)GLSL";
+
+inline std::string mesh_mean_vertex() {
+  return std::string(kMeshMeanVertexHead) + blade_limits() + kGrassBlades + kMeshMeanVertexMain;
+}
 
 inline constexpr const char* kMeanCutoff = "alphaCutoff";
 

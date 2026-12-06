@@ -35,12 +35,14 @@ void main() {
   int record = int(instanceSlot) * TEXELS_PER_INSTANCE;
   mat4 toWorld = matrixOf(frameTexels, record);
   fragCopy = vec4(keptOf(copyOf(record), length(toWorld[3].xyz - viewPos)), 0.0, 0.0);
-  fragTexCoord = vertexTexCoord;
-  fragColor = vertexColor;
+  Blade blade = Blade(vertexPosition, vertexNormal, vertexTexCoord, 1.0);
+  if (drawsBlades()) blade = bladeAt(vertexPosition, toWorld[3].xz);
+  fragTexCoord = blade.uv;
+  fragColor = drawsBlades() ? vec4(vec3(blade.shade), BLADE_SOLID) : vertexColor;
   vec4 look = texelOf(frameTexels, record + LOOK_TEXEL);
   float ground = toWorld[3].y;
   if (posed(look)) toWorld = skeletonPose(frameTexels, int(look.a));
-  vec3 position = shaped(vertexPosition, frameTexels, shapeKeysOf(frameTexels, record), POSITION_DELTA);
+  vec3 position = shaped(blade.position, frameTexels, shapeKeysOf(frameTexels, record), POSITION_DELTA);
   vec4 world = placedBy(toWorld, position, ground, frameTexels, record, time, false);
   nowClip = viewProjection * world;
   beforeClip = previousViewProjection * placedBefore(toWorld, position, ground, record, previousTime);
@@ -165,7 +167,8 @@ inline std::string motion_fragment() {
 
 // The motion pass's vertex shader, whole: the lit pass's placement, done twice.
 inline std::string motion_vertex() {
-  return std::string(kVertexHead) + kWaterWaves + shape_key_limits() + kVertexPlacement + kMotionVertexMain;
+  return std::string(kVertexHead) + kWaterWaves + shape_key_limits() + blade_limits() + kGrassBlades +
+         kVertexPlacement + kMotionVertexMain;
 }
 
 }  // namespace redgem::shaders

@@ -28,6 +28,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- Grass blades the graphics card grows (experimental): `Grass.field("GrassTuft", area: ..., ground: ...,
+  spacing: 0.9, blades: 60, length: 0.3..0.8, lods: [[0.5, 2, 18.0]])` lays a patch of blades in
+  each cell of a grid over the ground. Each blade is a few triangles the vertex shader shapes from
+  the field's look (length, width, lean, curl) and where its patch stands, drawn with one blade of
+  the template material's picture. They sway, are lit through, cast shadows and take part in
+  temporal anti-aliasing as scattered copies do. Lighter levels draw fewer, wider blades. A field
+  costs a fraction of the scanned clumps it replaces. See [Grass blades](docs/levels.md#grass-blades-experimental).
 - Contact shadows: where something stands within about 0.6 m in the sun's way (a boot on the
   ground, grass at the foot of a rock), the sun is shadowed, as the shadow map is too coarse to
   show. They come with `ambient_occlusion` above 0.
@@ -81,6 +88,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - The distance fog is lit by the sky and the sun, as the air is. It no longer glows at one fixed
   color: it darkens at dusk, in a dim scene and on a dull day, and its far trees no longer turn
   milky. `fog_color` tints it, white by default, and no longer follows `sky_horizon`.
+- Textures are sharper on the ground and on walls seen at a slant: they are filtered sixteen
+  times along the slant, up from eight, or as many as the graphics card takes (it no longer logs
+  a warning for each texture where it takes fewer).
 - Leaves let the sky's light through as well as the sun's (`foliage_translucency`): seen from
   under a canopy they glow green instead of going grey. Light through a leaf takes a deeper,
   more saturated tint than the leaf's color.
