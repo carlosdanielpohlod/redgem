@@ -71,19 +71,28 @@ vec3 pictureReflection(vec3 mirror, float rough) {
   return textureLod(skyReflections, intoPicture(mirror), rough * SKY_ROUGHEST_LEVEL).rgb * skyIntensity;
 }
 
+// The light from all around (the sky, and what the reflections saw) a matte surface facing `n` takes.
+vec3 lightAround(vec3 n) {
+#ifdef SKY_PICTURE
+  vec3 fromAround = pictureIrradiance(n);
+#else
+  vec3 fromAround = sky(n, ROUGH_SKY_BLUR);
+#endif
+  if (reflectionStrength <= 0.0) return fromAround;
+  return mix(fromAround, surroundings(n, REFLECTION_DIFFUSE_LOD), REFLECTION_DIFFUSE_MIX * reflectionStrength);
+}
+
 // What a surface reflects of the light around it, besides the sun and the lamps.
 vec3 ambientLight(vec3 n, vec3 v, vec3 albedo, vec3 f0, float rough, float metal) {
   vec3 f = fresnel(max(dot(n, v), 0.0), f0);
   vec3 mirror = reflect(-v, n);
+  vec3 fromAround = lightAround(n);
 #ifdef SKY_PICTURE
-  vec3 fromAround = pictureIrradiance(n);
   vec3 reflected = pictureReflection(mirror, rough);
 #else
-  vec3 fromAround = sky(n, ROUGH_SKY_BLUR);
   vec3 reflected = sky(mirror, rough * ROUGH_SKY_BLUR);
 #endif
   if (reflectionStrength > 0.0) {
-    fromAround = mix(fromAround, surroundings(n, REFLECTION_DIFFUSE_LOD), REFLECTION_DIFFUSE_MIX * reflectionStrength);
     reflected = mix(reflected, surroundings(mirror, rough * REFLECTION_MAX_LOD), reflectionStrength);
   }
   vec3 diffuseAmbient = (1.0 - f) * (1.0 - metal) * albedo * fromAround;

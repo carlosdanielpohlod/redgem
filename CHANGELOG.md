@@ -75,6 +75,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- Leaves let the sky's light through as well as the sun's (`foliage_translucency`): seen from
+  under a canopy they glow green instead of going grey. Light through a leaf takes a deeper,
+  more saturated tint than the leaf's color.
 - Ambient occlusion darkens only the ambient light (the sky's and the reflections'), as the lit
   surfaces are drawn, instead of the whole finished picture. Sunlit grass and leaves keep their
   light, and fog and haze are no longer darkened. In a crease, the sun is dimmed a little more the

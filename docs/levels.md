@@ -56,7 +56,7 @@ Environment in the editor, or a Blender empty) sets the mood through its propert
 | `exposure_min_ev`, `exposure_max_ev` | the darkest and brightest scene auto exposure adapts to, in EV (doublings of brightness: 0 is a scene whose average is middle grey; -4 and 4 unless given) |
 | `exposure_speed_up`, `exposure_speed_down` | how fast it adapts, per second (0 to 100), when the scene got brighter and when it got darker (3 and 1 unless given: eyes adapt to light faster than to the dark) |
 | `exposure_compensation` | EV the adapted picture is brightened by (negative: darkened; 0 unless given) |
-| `foliage_translucency` | how much sunlight comes through leaves lit from behind, 0 to 1 (0.5 unless given): foliage between the camera and the sun glows with its own color |
+| `foliage_translucency` | how much light comes through leaves lit from behind, 0 to 1 (0.5 unless given): foliage between the camera and the sun, or under the sky, glows with its own color |
 | `glow_limit` | the brightest glowing particles together make a pixel, in linear light (2 to 4 suits fire): many flames or sparks over each other come near it and keep their color instead of washing out to white (0, the default, sets no limit) |
 
 Without one, scenes get a clear day. Other things worth knowing: the 16 point and spot lights
@@ -136,7 +136,10 @@ with the environment's `wind`. An object whose foliage must stay still gives its
 false`; objects moved by a skeleton (characters, and so their hair) do not sway unless they say
 `sway = true`. Copies scattered from an object sway as it does. Foliage between the camera and
 the sun lets some of its light through (the environment's `foliage_translucency`), most of it
-looking straight into the sun, held back where something shades the leaf from the sun.
+looking straight into the sun, held back where something shades the leaf from the sun. The sky's
+light comes through the same way, from a leaf's far side, so leaves seen from under a canopy glow
+green instead of going grey. Light through a leaf takes a deeper, more saturated tint than the
+leaf's own color.
 
 **Auto exposure.** With `auto_exposure = true`, each frame the graphics card measures the
 picture's average brightness (of the log of each pixel's, so that a few very bright pixels do not

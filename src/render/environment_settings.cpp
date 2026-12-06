@@ -69,7 +69,7 @@ constexpr EnvironmentSetting kSettings[] = {
     {env::kExposureCompensation, Kind::Number, -kWidestEv, kWidestEv, "EV the adapted picture is brightened by"},
     {env::kExposureSpeedUp, Kind::Number, kNoExposureSpeed, kFastest, "per second, when the scene got brighter"},
     {env::kExposureSpeedDown, Kind::Number, kNoExposureSpeed, kFastest, "per second, when the scene got darker"},
-    {env::kFoliageTranslucency, Kind::Number, 0, kFull, "sunlight through leaves lit from behind"},
+    {env::kFoliageTranslucency, Kind::Number, 0, kFull, "sunlight and skylight through leaves lit from behind"},
     {env::kAtmosphere, Kind::Flag, 0, 0,
      "the sky, its light, the sun's color and the haze on far things come from the air"},
     {env::kAtmosphereHaze, Kind::Number, 0, kNoEnd, "the air's aerosols: 1 a clear day, more a hazier one"},
