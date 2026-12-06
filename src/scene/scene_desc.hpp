@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/math.hpp"
+#include "scene/blade_look.hpp"
 #include "scene/ground/terrain_layers.hpp"
 #include "scene/property.hpp"
 #include "scene/transform.hpp"
@@ -157,6 +158,8 @@ struct MeshDesc {
   // the file does not name) and how much of each an object of the mesh starts with.
   std::vector<std::string> target_names;
   std::vector<float> target_weights;
+  // Grass blades the graphics card shapes from its vertices (Grass.field), or none.
+  BladeLook blades{};
 };
 
 struct CameraDesc {

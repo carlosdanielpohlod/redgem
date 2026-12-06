@@ -13,6 +13,7 @@ void install_object_bindings(mrb_state* mrb) {
   install_transform_bindings(mrb);
   install_scene_bindings(mrb);
   install_scatter_bindings(mrb);
+  install_grass_bindings(mrb);
   install_camera_bindings(mrb);
   install_exposure_bindings(mrb);
 }

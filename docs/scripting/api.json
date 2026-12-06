@@ -5858,6 +5858,53 @@
       "guide": "../levels.md#grass-forests-and-cities"
     },
     {
+      "name": "Grass",
+      "stability": "experimental",
+      "kind": "class",
+      "about": "Fields of grass blades the graphics card grows over the ground, a few triangles each, far cheaper than scanned clumps.",
+      "methods": [
+        {
+          "name": "field",
+          "stability": "experimental",
+          "static": true,
+          "params": [
+            {"name": "template", "type": "String | GameObject"},
+            {"name": "area", "type": "[Vector3, Vector3]", "keyword": true},
+            {"name": "ground", "type": "GameObject", "keyword": true},
+            {"name": "spacing", "type": "Numeric", "keyword": true, "optional": true, "default": "1.0"},
+            {"name": "seed", "type": "Integer", "keyword": true, "optional": true, "default": "0"},
+            {"name": "scale", "type": "Numeric | Range[Numeric]", "keyword": true, "optional": true, "default": "1.0"},
+            {"name": "layer", "type": "String | Symbol | nil", "keyword": true, "optional": true, "default": "nil"},
+            {"name": "least", "type": "Numeric | nil", "keyword": true, "optional": true, "default": "nil"},
+            {"name": "lods", "type": "Array[[Numeric, Integer, Numeric]] | nil", "keyword": true, "optional": true, "default": "nil"},
+            {"name": "options", "type": "untyped", "keyword": true, "rest": true}
+          ],
+          "returns": {"type": "Grass"},
+          "about": "lays a patch of blades in each cell of a grid about spacing meters a side over the ground (leaning with it), drawn with the template mesh's material, each blade coloured by one of the blades of its picture. The look: blades:, segments:, radius:, length: (a range), width:, tilt:, curl:, root_shade: (see Grass::LOOK). lods: [[share of the blades, segments, meters], ...] lighter levels of fewer, wider blades. tints:, tint_variation:, fade:, normals_up:, cover_from: as Scatter.place's"
+        },
+        {
+          "name": "count",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "Integer"},
+          "about": "how many patches found ground to stand on"
+        },
+        {
+          "name": "remove",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "bool"},
+          "about": "takes the blades away; true the first time"
+        }
+      ],
+      "internal": [
+        "split_options",
+        "layer_share",
+        "look_numbers"
+      ],
+      "guide": "../levels.md#grass-forests-and-cities"
+    },
+    {
       "name": "Save",
       "stability": "stable",
       "kind": "module",

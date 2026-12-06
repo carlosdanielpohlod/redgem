@@ -42,6 +42,7 @@ set(REDGEM_PRELUDE_SOURCES
   ${CMAKE_SOURCE_DIR}/ruby/engine/particles.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/decals.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/scatter.rb
+  ${CMAKE_SOURCE_DIR}/ruby/engine/grass.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/camera.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/camera_follow.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/camera_orbit.rb
@@ -372,6 +373,7 @@ redgem_add_library(redgem_runtime
   scene/scene_from_desc.cpp
   scene/scene_copies.cpp
   scene/scatter.cpp
+  scene/blade_mesh.cpp
   scene/scatter_looks.cpp
   scene/animation/animation.cpp
   scene/animation/animation_blend.cpp
@@ -505,6 +507,8 @@ redgem_add_library(redgem_runtime
   script/bindings/transform_bindings.cpp
   script/bindings/scene_bindings.cpp
   script/bindings/scatter_bindings.cpp
+  script/bindings/scatter_args.cpp
+  script/bindings/grass_bindings.cpp
   script/bindings/camera_bindings.cpp
   script/bindings/exposure_bindings.cpp
   script/bindings/physics_bindings.cpp
@@ -600,6 +604,7 @@ redgem_add_library(redgem_runtime
   render/renderer_ground_cover.cpp
   render/terrain_textures.cpp
   render/terrain_look.cpp
+  render/blade_columns.cpp
   render/ground_cover.cpp
   render/renderer_water.cpp
   render/renderer_view_model.cpp

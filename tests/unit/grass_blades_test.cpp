@@ -1,0 +1,178 @@
+// Grass blades the graphics card shapes: their meshes, the blades of a picture, and the grid their
+// patches are laid on.
+
+#include <doctest/doctest.h>
+
+#include <cmath>
+#include <cstdint>
+#include <optional>
+#include <set>
+#include <utility>
+#include <vector>
+
+#include "render/blade_columns.hpp"
+#include "scene/blade_mesh.hpp"
+#include "scene/scatter.hpp"
+
+using namespace redgem;
+
+namespace {
+
+constexpr int kBlades = 7;
+constexpr int kSegments = 4;
+constexpr int kMaterial = 3;
+constexpr std::size_t kPerPosition = 3;
+constexpr float kRadius = 0.4f;
+constexpr float kLongest = 0.9f;
+
+BladeLook look_of(int blades, int segments) {
+  BladeLook look;
+  look.blades = blades;
+  look.segments = segments;
+  look.radius = kRadius;
+  look.longest = kLongest;
+  return look;
+}
+
+constexpr int kWidth = 8;
+constexpr int kHeight = 10;
+constexpr std::size_t kChannels = 4;
+constexpr std::uint8_t kSolid = 255;
+constexpr int kBladeColumn = 2;
+constexpr int kShortColumn = 5;
+constexpr int kBladeTop = 1;
+constexpr int kBladeRows = 8;  // rows 1 to 8
+constexpr int kShortRows = 1;  // too short to be a blade
+
+// A picture clear but for a long blade down one column and a speck in another.
+std::vector<std::uint8_t> picture() {
+  std::vector<std::uint8_t> rgba(static_cast<std::size_t>(kWidth * kHeight) * kChannels, 0);
+  const auto paint = [&rgba](int x, int y) {
+    rgba[(static_cast<std::size_t>(y * kWidth + x)) * kChannels + 3] = kSolid;
+  };
+  for (int y = kBladeTop; y < kBladeTop + kBladeRows; ++y) paint(kBladeColumn, y);
+  for (int y = 0; y < kShortRows; ++y) paint(kShortColumn, y);
+  return rgba;
+}
+
+constexpr float kCell = 2.0f;
+constexpr std::uint32_t kSeed = 5;
+
+ScatterRequest field_box() {
+  ScatterRequest request;
+  request.low = {-4.0f, 0.0f, -2.0f};
+  request.high = {4.0f, 0.0f, 2.0f};  // 4 x 2 cells of 2 m
+  request.seed = kSeed;
+  return request;
+}
+
+}  // namespace
+
+TEST_CASE("a blade mesh holds each blade's vertices and triangles, its blades numbered in its positions") {
+  const MeshDesc mesh = blade_mesh("Tuft blades", look_of(kBlades, kSegments), kMaterial);
+  REQUIRE(mesh.primitives.size() == 1);
+  const PrimitiveDesc& part = mesh.primitives.front();
+  CHECK(part.material == kMaterial);
+  CHECK(part.positions.size() / kPerPosition == kBlades * blade_vertices(kSegments));
+  CHECK(part.indices.size() / 3 == kBlades * blade_triangles(kSegments));
+  CHECK(primitive_shape_problem(part).empty());
+  CHECK(mesh.blades.any());
+  const BladeVertex root = blade_vertex(part, 0);
+  CHECK(root.blade == 0);
+  CHECK(root.along == doctest::Approx(0.0f));
+  CHECK(root.side == doctest::Approx(-1.0f));
+  const BladeVertex tip = blade_vertex(part, part.positions.size() / kPerPosition - 1);
+  CHECK(tip.blade == kBlades - 1);
+  CHECK(tip.along == doctest::Approx(1.0f));
+  CHECK(tip.side == doctest::Approx(0.0f));
+}
+
+TEST_CASE("a one-segment blade is a single triangle to its tip") {
+  CHECK(blade_vertices(1) == 3);
+  CHECK(blade_triangles(1) == 1);
+  CHECK(blade_triangles(kSegments) == 2 * (kSegments - 1) + 1);
+}
+
+TEST_CASE("a blade mesh's bounds hold every blade it may grow, and its segments stay within the limit") {
+  const MeshDesc mesh = blade_mesh("Tuft blades", look_of(kBlades, kMostBladeSegments + 3), kMaterial);
+  CHECK(mesh.blades.segments == kMostBladeSegments);
+  CHECK(mesh.bounds.valid);
+  CHECK(mesh.bounds.max.y == doctest::Approx(kLongest));
+  const float reach = kRadius + kLongest + 0.5f * kBladeWidth;  // and half a blade's width
+  CHECK(mesh.bounds.max.x == doctest::Approx(reach));
+  CHECK(mesh.bounds.min.z == doctest::Approx(-reach));
+}
+
+TEST_CASE("the blades of a picture are its long runs of solid texels, a column each") {
+  const std::vector<std::uint8_t> rgba = picture();
+  const auto columns = render_math::blade_columns(rgba.data(), kWidth, kHeight);
+  REQUIRE(columns.size() == 1);
+  CHECK(columns.front().u == doctest::Approx((kBladeColumn + 0.5f) / kWidth));
+  CHECK(columns.front().v_tip == doctest::Approx(static_cast<float>(kBladeTop) / kHeight));
+  CHECK(columns.front().v_root == doctest::Approx(static_cast<float>(kBladeTop + kBladeRows) / kHeight));
+  CHECK(render_math::column_floats(columns).size() == render_math::kFloatsPerBladeColumn);
+}
+
+TEST_CASE("a picture without blades gives one column, the whole of it") {
+  const std::vector<std::uint8_t> clear(static_cast<std::size_t>(kWidth * kHeight) * kChannels, 0);
+  const auto columns = render_math::blade_columns(clear.data(), kWidth, kHeight);
+  REQUIRE(columns.size() == 1);
+  CHECK(columns.front().v_tip == doctest::Approx(0.0f));
+  CHECK(columns.front().v_root == doctest::Approx(1.0f));
+  CHECK(render_math::blade_columns(nullptr, 0, 0).size() == 1);
+}
+
+TEST_CASE("a picture with more blades than the shader takes keeps them spread over all of it") {
+  constexpr int kWide = render_math::kMostBladeColumns * 3;
+  std::vector<std::uint8_t> rgba(static_cast<std::size_t>(kWide * kHeight) * kChannels, kSolid);
+  const auto columns = render_math::blade_columns(rgba.data(), kWide, kHeight);
+  REQUIRE(columns.size() == render_math::kMostBladeColumns);
+  CHECK(columns.front().u < 0.1f);
+  CHECK(columns.back().u > 0.9f);
+}
+
+TEST_CASE("a grid of patches puts one in each cell, the same for the same seed") {
+  const std::vector<Transform> places = grid_places(field_box(), kCell, {});
+  REQUIRE(places.size() == 8);
+  std::set<std::pair<int, int>> cells;
+  for (const Transform& place : places) {
+    cells.insert({static_cast<int>(std::floor((place.position.x + 4.0f) / kCell)),
+                  static_cast<int>(std::floor((place.position.z + 2.0f) / kCell))});
+  }
+  CHECK(cells.size() == places.size());
+  const std::vector<Transform> again = grid_places(field_box(), kCell, {});
+  CHECK(again.front().position.x == doctest::Approx(places.front().position.x));
+}
+
+TEST_CASE("a grid leaves out the cells with no ground under them") {
+  const GroundProbe west_only = [](Vec3 above, float) -> std::optional<GroundHit> {
+    if (above.x > 0.0f) return std::nullopt;
+    return GroundHit{{above.x, 0.0f, above.z}, Vec3::up()};
+  };
+  const std::vector<Transform> places = grid_places(field_box(), kCell, west_only);
+  CHECK(places.size() == 4);
+  for (const Transform& place : places) CHECK(place.position.x <= 0.0f);
+}
+
+TEST_CASE("a grid's cells divide the box evenly: no copies crowd its far edges") {
+  ScatterRequest request = field_box();
+  request.high.x = 6.0f;  // 10 m across: 11 cells of about 0.9 m
+  constexpr float kAbout = 0.9f;
+  const std::size_t cells = grid_cells(request, kAbout);
+  const std::vector<Transform> places = grid_places(request, kAbout, {});
+  CHECK(places.size() == cells);
+  std::size_t on_edge = 0;
+  for (const Transform& place : places) {
+    CHECK(place.position.x >= request.low.x);
+    CHECK(place.position.x <= request.high.x);
+    on_edge += place.position.x == request.high.x ? 1 : 0;
+  }
+  CHECK(on_edge == 0);
+}
+
+TEST_CASE("a grid far too fine for any budget is counted without overflowing") {
+  ScatterRequest request = field_box();
+  request.low = {-1.0e9f, 0.0f, -1.0e9f};
+  request.high = {1.0e9f, 0.0f, 1.0e9f};
+  CHECK(grid_cells(request, 1.0e-3f) > kMaxScatteredCopies);
+}

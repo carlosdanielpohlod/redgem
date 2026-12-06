@@ -174,6 +174,7 @@ unit/temp_dirs_test.cpp
   unit/instance_records_test.cpp
   unit/morph_shapes_test.cpp
   unit/scatter_test.cpp
+  unit/grass_blades_test.cpp
   unit/decals_test.cpp
   unit/triangle_index_test.cpp
   unit/capture_views_test.cpp
@@ -328,6 +329,7 @@ unit/temp_dirs_test.cpp
   integration/gameplay_api_test.cpp
   integration/animation_events_api_test.cpp
   integration/scatter_test.cpp
+  integration/grass_test.cpp
   integration/native_arguments_test.cpp
   integration/game_translations_test.cpp
   integration/game_languages_test.cpp
@@ -814,7 +816,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/atmosphere_render_test.cpp
                render_system/render_look_test.cpp render_system/screen_shade_render_test.cpp render_system/water_render_test.cpp render_system/scatter_lod_render_test.cpp render_system/screen_lod_render_test.cpp render_system/particle_render_test.cpp
                render_system/see_through_render_test.cpp render_system/temporal_render_test.cpp
-               render_system/cut_out_render_test.cpp
+               render_system/cut_out_render_test.cpp render_system/grass_blades_render_test.cpp
                render_system/mirrored_render_test.cpp
                render_system/view_model_render_test.cpp
                render_system/decals_render_test.cpp

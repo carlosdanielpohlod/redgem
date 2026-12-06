@@ -15,6 +15,7 @@ void install_shape_key_bindings(mrb_state* mrb);
 void install_transform_bindings(mrb_state* mrb);
 void install_scene_bindings(mrb_state* mrb);
 void install_scatter_bindings(mrb_state* mrb);
+void install_grass_bindings(mrb_state* mrb);
 void install_camera_bindings(mrb_state* mrb);
 void install_exposure_bindings(mrb_state* mrb);
 void install_physics_bindings(mrb_state* mrb);
