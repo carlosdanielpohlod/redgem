@@ -171,6 +171,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A character stops walking when the behaviour that last told it to walk fails (and is disabled):
+  `character.move` is kept until set again, so a hero whose script stopped running went on walking
+  the last way it was told.
 - Playing in the editor, a first-person view no longer jumps when the Scene view gets the focus: the
   mouse moves the game only while the view has the focus, the jump of the pointer to the window's
   middle as the game captures it is no motion, and the click that gives the view the focus is not

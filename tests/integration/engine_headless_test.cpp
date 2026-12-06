@@ -4,6 +4,7 @@
 #include <mruby/string.h>
 #include <nlohmann/json.hpp>
 
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -155,6 +156,48 @@ TEST_CASE("a failing behaviour is disabled and the game keeps going") {
   CHECK(capture.contains("boom from Broken"));
   CHECK(engine->scripts().error_count() == kExpectedScriptErrors);
   CHECK(ruby(*engine, "$probe[:updates]") == std::to_string(kBrokenRunFrames));
+}
+
+TEST_CASE("a character whose behaviour fails stops walking, whatever it was told before") {
+  constexpr int kHalfSecond = 30;
+  constexpr float kStandsStill = 0.1f;  // meters it may still slide once stopped
+  auto engine = sandbox();
+  frames(*engine, kOneSecondOfFrames);
+  engine->scripted_input().set_key(Key::D, true);
+  frames(*engine, kHalfSecond);
+  ruby(*engine, "Probe.class_eval { def update(_dt) = raise('stuck') }");
+  frames(*engine, 1);
+  const float stopped_at = position_of(*engine, "Hero").x;
+  frames(*engine, kOneSecondOfFrames);
+  engine->scripted_input().release_all();
+  CHECK(std::fabs(position_of(*engine, "Hero").x - stopped_at) < kStandsStill);
+}
+
+TEST_CASE("a character keeps walking when a behaviour that never walked it fails") {
+  constexpr int kHalfSecond = 30;
+  auto engine = sandbox();
+  frames(*engine, kOneSecondOfFrames);
+  ruby(*engine, "$hero = Scene.find('Hero'); $hero.character.move(Vector3.new(3, 0, 0))");
+  ruby(*engine, "Probe.class_eval { def update(_dt) = raise('stuck') }");
+  frames(*engine, 1);
+  const float went_from = position_of(*engine, "Hero").x;
+  frames(*engine, kHalfSecond);
+  CHECK(position_of(*engine, "Hero").x > went_from + 1.0f);
+}
+
+TEST_CASE("a character walked from another object stops when that object is destroyed") {
+  constexpr int kHalfSecond = 30;
+  constexpr float kStandsStill = 0.1f;  // meters it may still slide once stopped
+  auto engine = sandbox();
+  frames(*engine, kOneSecondOfFrames);
+  ruby(*engine, "class Driver < Behaviour; def update(_dt) = Scene.find('Hero').character.move(Vector3.new(3, 0, 0)); end");
+  ruby(*engine, "Scene.find('Crate').add_component(Driver)");
+  frames(*engine, kHalfSecond);
+  ruby(*engine, "Scene.find('Crate').destroy");
+  frames(*engine, 1);
+  const float stopped_at = position_of(*engine, "Hero").x;
+  frames(*engine, kHalfSecond);
+  CHECK(std::fabs(position_of(*engine, "Hero").x - stopped_at) < kStandsStill);
 }
 
 TEST_CASE("dynamic bodies fall and land") {

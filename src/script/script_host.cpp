@@ -64,6 +64,7 @@ ScriptHost::ScriptHost(ScriptContext& context, std::filesystem::path scripts_dir
       scripts_dir_(std::move(scripts_dir)),
       locales_(locales_around(scripts_dir_)),
       locale_(starting_locale(locales_)) {
+  context_.character_walkers.clear();  // (the walkers of a host before are gone)
   mrb_state* mrb = vm_.state();
   mrb->ud = this;
   start_roots();
