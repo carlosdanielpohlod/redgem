@@ -73,25 +73,30 @@ out vec4 finalColor;
 
 // Where a pixel moved from (see kMotionMain's output), as the motion pass and the lit pass both
 // work it out: from the vertex's place now and the last frame's (nowClip, beforeClip), with the
-// last frame's depth signed for copies drawn in a pattern of their pixels. Needs SWITCH_ON,
-// alphaDithered and fragCopy before it.
+// last frame's depth signed for surfaces that cover a pixel only in some frames: copies drawn in a
+// pattern of their pixels, and a cut-out's edge (a leaf's), which the jitter moves across the
+// pixel. Needs SWITCH_ON, alphaDithered, alphaCutoff and fragCopy before it.
 inline constexpr const char* kMotionOf = R"GLSL(
 const float NDC_TO_TEXTURE = 0.5;   // normalized device coordinates span 2 across, a texture 1
 const float NOWHERE = 0.0001;       // a w this small was behind the last frame's camera
 const float INVALID_DEPTH = -1024.0;  // the surface was behind the previous camera
-bool stochasticCoverage() {
-  return alphaDithered > SWITCH_ON || min(fragCopy.x, fragCopy.y) < 1.0;
+const float CUT_OUT_SOLID = 1.0;  // a texel this opaque lies inside a cut-out, off its edge
+// Whether `alpha`, a cut-out's texel as filtered, lies on its edge: only partly opaque.
+bool cutOutEdge(float alpha) { return alphaCutoff > 0.0 && alpha < CUT_OUT_SOLID; }
+bool stochasticCoverage(float alpha) {
+  return alphaDithered > SWITCH_ON || cutOutEdge(alpha) || min(fragCopy.x, fragCopy.y) < 1.0;
 }
-float previousDepth() {
+float previousDepth(float alpha) {
   if (beforeClip.w <= NOWHERE) return INVALID_DEPTH;
   float depth = log2(1.0 + beforeClip.w);
-  return stochasticCoverage() ? -depth : depth;
+  return stochasticCoverage(alpha) ? -depth : depth;
 }
-// What moved (rg), its previous depth (b) and whether it is water (a's 0: what the opaque write).
-vec4 movedFrom() {
+// What moved (rg), its previous depth (b) and whether it is water (a's 0: what the opaque write),
+// of a surface `alpha` opaque here.
+vec4 movedFrom(float alpha) {
   vec2 now = nowClip.xy / nowClip.w;
   vec2 before = beforeClip.w > NOWHERE ? beforeClip.xy / beforeClip.w : now;
-  return vec4((now - before) * NDC_TO_TEXTURE, previousDepth(), 0.0);
+  return vec4((now - before) * NDC_TO_TEXTURE, previousDepth(alpha), 0.0);
 }
 )GLSL";
 
@@ -111,7 +116,7 @@ void main() {
     finalColor = vec4(0.0, 0.0, 0.0, alpha);
     return;
   }
-  vec4 moved = movedFrom();
+  vec4 moved = movedFrom(alpha);
   finalColor = vec4(moved.rgb, waterEnabled > SWITCH_ON ? 1.0 : 0.0);
 }
 )GLSL";

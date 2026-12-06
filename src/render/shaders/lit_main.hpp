@@ -18,7 +18,8 @@ void main() {
   }
 #endif
   vec4 texel = texture(texture0, fragTexCoord);
-  float alpha = colDiffuse.a * texel.a * fragColor.a;
+  float opacity = colDiffuse.a * texel.a * fragColor.a;
+  float alpha = opacity;
   bool covering = alphaToCoverage > SWITCH_ON;
   if (covering) alpha = coverage(alpha);
   if (covering ? alpha < EPSILON : leftOut(alpha)) discard;
@@ -99,7 +100,7 @@ void main() {
   color = throughAir(color, fragPosition);
   bool shown = covering || alphaMixed > SWITCH_ON;  // its alpha says how much of the pixel it covers
   finalColor = vec4(color, shown ? min(alpha, 1.0) : 1.0);
-  motionColor = writesMotion > SWITCH_ON ? movedFrom() : vec4(0.0);
+  motionColor = writesMotion > SWITCH_ON ? movedFrom(opacity) : vec4(0.0);
 }
 )GLSL";
 

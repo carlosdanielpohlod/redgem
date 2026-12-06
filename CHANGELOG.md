@@ -171,6 +171,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- Leaves and grass speckle less with temporal anti-aliasing. Where a leaf's edge lay over another
+  layer of leaves, the frames before were thrown away, and that pixel showed one raw sample: a
+  bright or dark dot. Those pixels now keep the frames before, held to the colors around them.
+  On the island's views the dots drop by about half (a quarter over water).
 - Normal maps bend the light again. The tangent frame built from a pixel's derivatives was
   floored far above its usual size, so almost every normal map lit its surface as a flat one.
   Bumps, grooves, folds in cloth and grain in leather now show. A surface whose UV does not change

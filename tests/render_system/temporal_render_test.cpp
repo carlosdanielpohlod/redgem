@@ -942,3 +942,85 @@ TEST_CASE("smoothed with the frames before, a slowly moving cube's silhouette ke
     CHECK(soft > hard + kDriftSoftenedLeast);
   }
 }
+
+namespace {
+
+// A card of thin cut-out blades facing the camera, glowing dimly: a leaf's cut-out edges.
+constexpr float kCardDistance = 4.0f;  // meters in front of the camera
+constexpr float kBladesCardSide = 4.0f;
+constexpr int kCutOutSoftenedLeast = 100;  // partly covered pixels beyond a single sample's, at least
+
+SceneDesc cut_out_card(PropertyMap environment, double samples, redgem::Color glow = {0.0f, 1.0f, 0.0f, 1.0f}) {
+  SceneDesc desc;
+  desc.images = {blades_picture()};
+  MaterialDesc blades = test::glowing_material(glow, kDimGlow);
+  blades.base_color_image = 0;
+  blades.alpha_mode = AlphaMode::Mask;
+  blades.alpha_cutoff = kBladeCutoff;
+  desc.materials = {blades};
+  desc.meshes = {test::cube_mesh(0)};
+  desc.meshes[0].primitives[0] = make_primitive(PrimitiveShape::Plane);
+  desc.meshes[0].primitives[0].material = 0;
+  NodeDesc card;
+  card.name = "Cube";  // (what drifted moves)
+  card.mesh = 0;
+  card.local.position = {0.0f, 0.0f, kCameraAt.z - kCardDistance};
+  card.local.rotation = quat_from_axis_angle(Vec3{1.0f, 0.0f, 0.0f}, kPi * kHalf);
+  card.local.scale = Vec3::one() * (kBladesCardSide / kPlaneSide);
+  environment["msaa"] = samples;
+  desc.nodes = {test::camera_at(kCameraAt), card, dark_environment(std::move(environment))};
+  return desc;
+}
+
+// The thin green pole in front of a blue cut-out card: what moves past leaves.
+SceneDesc pole_over_cut_out() {
+  SceneDesc desc = cut_out_card(temporal(), 0.0, redgem::Color{0.0f, 0.0f, 1.0f, 1.0f});
+  desc.nodes[1].name = "Card";
+  desc.materials.push_back(test::glowing_material(redgem::Color{0.0f, 1.0f, 0.0f, 1.0f}, kGlow));
+  desc.meshes.push_back(test::cube_mesh(1));
+  NodeDesc pole;
+  pole.name = "Cube";  // (what drifted moves)
+  pole.mesh = 1;
+  pole.local.scale = kPoleSize;
+  desc.nodes.push_back(pole);
+  return desc;
+}
+
+// The last of `frames` pictures of `desc`, held still.
+Picture held_still(const SceneDesc& desc, int frames, const std::string& name) {
+  RenderStage stage;
+  stage.set_clock(0.0);
+  stage.upload(desc);
+  const Scene scene = Scene::from_desc(desc);
+  Picture picture;
+  for (int frame = 0; frame < frames; ++frame) picture = stage.draw(scene, name);
+  return picture;
+}
+
+}  // namespace
+
+// Leaves and grass are cut out of their pictures: the frames before soften their edges as they do
+// a solid silhouette's, with or without several samples a pixel.
+TEST_CASE("smoothed with the frames before, a cut-out's edges are softened, still or drifting") {
+  for (const double samples : {0.0, kSamples}) {
+    const SceneDesc desc = cut_out_card(temporal(), samples);
+    const int hard = partly_covered_pixels(held_still(desc, 1, "temporal_cut_out_one_sample"));
+    const int still = partly_covered_pixels(held_still(desc, kStillFrames, "temporal_cut_out_smoothed"));
+    const int drifting = partly_covered_pixels(drifted(desc, kSlowStride, kDriftFrames, "temporal_cut_out_drifting"));
+    MESSAGE("samples " << samples << ": partly covered pixels " << hard << " one sample, " << still << " still, "
+                       << drifting << " drifting");
+    CHECK(still > hard + kCutOutSoftenedLeast);
+    CHECK(drifting > hard + kCutOutSoftenedLeast);
+  }
+}
+
+// The frames before are kept across cut-outs' edges, but never an opaque surface's: what moves
+// past the leaves leaves no trail on them.
+TEST_CASE("smoothed with the frames before, a thin pole drifting in front of cut-outs leaves no trail") {
+  const SceneDesc desc = pole_over_cut_out();
+  const int still = green_columns(drifted(desc, 0.0f, kDriftFrames, "temporal_pole_over_cut_out_still"));
+  REQUIRE(still > 0);
+  const int drifting = green_columns(drifted(desc, kSlowStride, kDriftFrames, "temporal_pole_over_cut_out_drifting"));
+  MESSAGE("pole columns over the cut-out: still " << still << ", drifting " << drifting);
+  CHECK(drifting <= still + kPoleLooseColumns);
+}
