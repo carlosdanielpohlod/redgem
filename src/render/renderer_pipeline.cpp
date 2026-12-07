@@ -87,8 +87,7 @@ void Renderer::Impl::compile_post_shaders() {
   bright_shader =
       compile_shader(nullptr, shaders::with_adapted_scale(shaders::kBrightFragment).c_str(), "bloom threshold");
   blur_shader = compile_shader(nullptr, shaders::kBlurFragment, "blur");
-  composite_shader =
-      compile_shader(nullptr, shaders::with_adapted_scale(shaders::kCompositeFragment).c_str(), "tone mapping");
+  composite_shader = compile_shader(nullptr, shaders::composite_fragment().c_str(), "tone mapping");
   luminance_shader = compile_shader(nullptr, shaders::kLuminanceFragment, "brightness measure");
   adapt_shader = compile_shader(nullptr, shaders::kAdaptFragment, "exposure adaptation");
 }

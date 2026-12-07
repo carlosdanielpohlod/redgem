@@ -120,8 +120,8 @@ Image with_linear_mipmaps(const Image& picture, int channels) {
   const std::size_t size = srgb_chain_bytes(picture.width, picture.height, channels);
   auto* bytes = static_cast<std::uint8_t*>(RL_MALLOC(size));
   if (bytes == nullptr) return Image{};
-  const int levels = write_srgb_mip_chain(static_cast<const std::uint8_t*>(picture.data), picture.width,
-                                          picture.height, channels, bytes);
+  const int levels = write_srgb_mip_chain(static_cast<const std::uint8_t*>(picture.data), picture.width, picture.height,
+                                          channels, bytes);
   return Image{bytes, picture.width, picture.height, levels, picture.format};
 }
 

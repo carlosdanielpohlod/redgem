@@ -5,6 +5,7 @@
 
 #include "render/srgb_mipmaps.hpp"
 #include "scene/color_space.hpp"
+#include "scene/scene_desc.hpp"
 
 using namespace redgem;
 using namespace redgem::render_detail;
@@ -28,6 +29,11 @@ constexpr float kNearBlack = 0.02f;        // on the curve's straight part
 constexpr float kStraightSlope = 12.92f;
 constexpr double kClose = 0.0001;
 constexpr int kLevels = 255;
+constexpr int kBaseColor = 0;
+constexpr int kGlow = 1;
+constexpr int kReflectionTint = 2;
+constexpr int kNormals = 3;
+constexpr std::size_t kPictures = 4;
 
 }  // namespace
 
@@ -66,4 +72,20 @@ TEST_CASE("the sRGB curve is the standard one, straight near black, and comes ba
     const float shown = static_cast<float>(level) / static_cast<float>(kLevels);
     CHECK(srgb_from_linear(linear_from_srgb(shown)) == doctest::Approx(shown).epsilon(kClose));
   }
+}
+
+TEST_CASE("base color, glow and reflection tint pictures are colors; the others are numbers") {
+  MaterialDesc material;
+  material.base_color_image = kBaseColor;
+  material.emissive_image = kGlow;
+  material.specular.color_image = kReflectionTint;
+  material.normal_image = kNormals;
+  const std::vector<MaterialDesc> materials = {material};
+  const std::vector<PictureUse> uses = picture_uses(materials, kPictures);
+  for (const int color : {kBaseColor, kGlow, kReflectionTint}) {
+    CHECK(uses[static_cast<std::size_t>(color)] == PictureUse::Color);
+    CHECK(picture_use(materials, color) == PictureUse::Color);
+  }
+  CHECK(uses[kNormals] == PictureUse::Data);
+  CHECK(picture_use(materials, kNormals) == PictureUse::Data);
 }

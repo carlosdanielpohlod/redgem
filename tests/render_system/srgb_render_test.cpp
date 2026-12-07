@@ -22,16 +22,20 @@ namespace {
 constexpr float kMiddle = 0.5f;
 constexpr Vec3 kCamera{0.0f, 0.0f, 10.0f};
 constexpr Vec3 kCardTurn{90.0f, 0.0f, 0.0f};  // degrees: the plane, turned to face the camera
-constexpr Vec3 kCardSize{4.0f, 1.0f, 4.0f};
+// The plane is 10 m across: the card is 4 m, about 120 pixels of the picture from the camera.
+constexpr Vec3 kCardSize{0.4f, 1.0f, 0.4f};
 constexpr float kGlow = 4.0f;
-constexpr float kTiles = 256.0f;  // the checker repeats this often across the card: seen shrunk
+// The checker repeats this often across the card: about eight texels to a pixel, so every pixel
+// reads its smallest copy, the 1 by 1 one. (Seen any closer, the full-size checker's texels are
+// blended as sRGB values by the card and the test would not be about the smaller copies.)
+constexpr float kTiles = 512.0f;
 constexpr int kCheckerSide = 2;
-constexpr unsigned char kDarkLevel = 20;     // an sRGB level whose 2.2 power is far under its curve's
-constexpr unsigned char kHalfLightLevel = 188;  // sRGB of half the light
+constexpr unsigned char kDarkLevel = 20;           // an sRGB level whose 2.2 power is far under its curve's
+constexpr unsigned char kHalfLightLevel = 188;     // sRGB of half the light
 constexpr unsigned char kPlainAverageLevel = 128;  // black and white averaged as sRGB values: darker
-constexpr float kCheckerGlow = 1.0f;  // half of it stays well under white, so darker shows
-constexpr int kAlike = 6;        // of 765: as bright, but for rounding
-constexpr int kNoticeably = 20;  // of 765
+constexpr float kCheckerGlow = 1.0f;               // half of it stays well under white, so darker shows
+constexpr int kAlike = 6;                          // of 765: as bright, but for rounding
+constexpr int kNoticeably = 20;                    // of 765
 constexpr double kStill = 0.0;
 constexpr redgem::Color kBlack{0.0f, 0.0f, 0.0f, 1.0f};
 constexpr unsigned char kOpaque = 255;
@@ -84,8 +88,8 @@ SceneDesc glowing_card(const std::vector<ImageData>& images, int picture, Vec3 g
   sun.name = "Sun";
   sun.light = LightDesc{};
   sun.light->intensity = 0.0f;
-  const PropertyMap look = {{"ambient", kStill},   {"fog_density", kStill},  {"bloom", kStill},
-                            {"sun_glow", kStill},  {"auto_exposure", false}, {"vignette", kStill}};
+  const PropertyMap look = {{"ambient", kStill},  {"fog_density", kStill},  {"bloom", kStill},
+                            {"sun_glow", kStill}, {"auto_exposure", false}, {"vignette", kStill}};
   desc.nodes = {test::camera_at(kCamera), node, sun, environment_of(look)};
   return desc;
 }
@@ -103,7 +107,8 @@ TEST_CASE("a dark color picture glows as much as its sRGB level's linear light")
   const std::vector<ImageData> dark = {png_of(GenImageColor(1, 1, level))};
   const ::Color pictured = middle_of(stage, glowing_card(dark, 0, Vec3::one() * kGlow, 1.0f), "srgb_dark_picture");
   const float linear = linear_from_srgb(static_cast<float>(kDarkLevel) / kMaxColorChannel);
-  const ::Color said = middle_of(stage, glowing_card({}, kNoIndex, Vec3::one() * (kGlow * linear), 1.0f), "srgb_dark_factor");
+  const ::Color said =
+      middle_of(stage, glowing_card({}, kNoIndex, Vec3::one() * (kGlow * linear), 1.0f), "srgb_dark_factor");
   CHECK(luma(pictured) > kNoticeably);  // (dark, but not black: the test means something)
   CHECK(std::abs(luma(pictured) - luma(said)) <= kAlike);
 }
@@ -120,6 +125,7 @@ TEST_CASE("a fine black and white checker seen shrunk glows as half the light, n
   const ::Color shrunk = middle_of(stage, glowing_card(checker, 0, glow, kTiles), "srgb_checker_shrunk");
   const ::Color even = middle_of(stage, glowing_card(grey, 0, glow, kTiles), "srgb_half_grey");
   const ::Color averaged_shown = middle_of(stage, glowing_card(darker, 0, glow, kTiles), "srgb_plain_average");
+  CHECK(luma(even) - luma(averaged_shown) > kNoticeably);  // (the test tells the two apart)
+  // Copies averaged as sRGB values (the card's own) would show the darker plain average here.
   CHECK(std::abs(luma(shrunk) - luma(even)) <= kAlike);
-  CHECK(luma(shrunk) - luma(averaged_shown) > kNoticeably);  // (the test tells the two apart)
 }

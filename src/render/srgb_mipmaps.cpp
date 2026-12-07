@@ -10,9 +10,9 @@
 namespace redgem::render_detail {
 namespace {
 
-constexpr int kShrink = 2;          // each level is half the one before, each way
-constexpr int kAlphaChannel = 3;    // RGBA's last, averaged as it is
-constexpr float kQuarter = 0.25f;   // each of a 2 by 2 block's share of its average
+constexpr int kShrink = 2;         // each level is half the one before, each way
+constexpr int kAlphaChannel = 3;   // RGBA's last, averaged as it is
+constexpr float kQuarter = 0.25f;  // each of a 2 by 2 block's share of its average
 constexpr float kRounding = 0.5f;
 constexpr std::size_t kValues = config::kMaxColorByte + 1;
 // Linear light back to sRGB through a table this fine: steps of 1/16383 keep every dark level apart.
@@ -35,7 +35,8 @@ const EncodeTable& encode_table() {
     EncodeTable values(kEncodeSteps);
     const auto last = static_cast<float>(kEncodeSteps - 1);
     for (std::size_t i = 0; i < kEncodeSteps; ++i)
-      values[i] = static_cast<std::uint8_t>(srgb_from_linear(static_cast<float>(i) / last) * kMaxColorChannel + kRounding);
+      values[i] =
+          static_cast<std::uint8_t>(srgb_from_linear(static_cast<float>(i) / last) * kMaxColorChannel + kRounding);
     return values;
   }();
   return table;
@@ -84,7 +85,8 @@ std::uint8_t* write_smaller(const Level& from, std::uint8_t* out) {
   const int height = smaller(from.height);
   for (int y = 0; y < height; ++y) {
     for (int x = 0; x < width; ++x) {
-      for (int channel = 0; channel < from.channels; ++channel) *out++ = averaged(from, x * kShrink, y * kShrink, channel);
+      for (int channel = 0; channel < from.channels; ++channel)
+        *out++ = averaged(from, x * kShrink, y * kShrink, channel);
     }
   }
   return out;

@@ -948,7 +948,9 @@ namespace {
 // A card of thin cut-out blades facing the camera, glowing dimly: a leaf's cut-out edges.
 constexpr float kCardDistance = 4.0f;  // meters in front of the camera
 constexpr float kBladesCardSide = 4.0f;
-constexpr int kCutOutSoftenedLeast = 100;  // partly covered pixels beyond a single sample's, at least
+// Partly covered pixels beyond a single sample's, at least. With four samples a pixel the edges are
+// already soft: the frames before add about 90 more on the screen's sRGB curve.
+constexpr int kCutOutSoftenedLeast = 50;
 
 SceneDesc cut_out_card(PropertyMap environment, double samples, redgem::Color glow = {0.0f, 1.0f, 0.0f, 1.0f}) {
   SceneDesc desc;

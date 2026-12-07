@@ -52,7 +52,7 @@ struct DecodedPicture {
 enum class AlphaMode { Opaque, Mask, Blend };
 
 // How a scene's picture is read: as numbers (normals, roughness, occlusion), or as sRGB colors
-// (base color, emission), whose smaller copies are then made in linear light.
+// (base color, emission, specular tint), whose smaller copies are then made in linear light.
 enum class PictureUse { Data, Color };
 
 // A transparent dielectric coating above the base material (KHR_materials_clearcoat).
@@ -156,9 +156,9 @@ struct MorphTarget {
 };
 
 struct PrimitiveDesc {
-  std::vector<float> positions;        // xyz
-  std::vector<float> normals;          // xyz, same count as positions
-  std::vector<float> texcoords;        // uv, empty when absent
+  std::vector<float> positions;  // xyz
+  std::vector<float> normals;    // xyz, same count as positions
+  std::vector<float> texcoords;  // uv, empty when absent
   // uv of the second set (TEXCOORD_1); empty when absent, or when no slot of its material reads it.
   std::vector<float> texcoords1;
   std::vector<std::uint8_t> colors;    // rgba, empty when absent

@@ -35,8 +35,8 @@ namespace redgem::shaders {
 // nearest point lights, light from the sky all around (a gradient, or a sky picture), emission
 // (factor x map) and fog and haze. Normal maps (no tangents needed: the frame comes from
 // screen-space derivatives), roughness/metallic maps (glTF: G and B), occlusion maps (R) and soft
-// sun shadows. Base colors from glTF are linear; color textures are sRGB (shaders/srgb_decode.hpp). The output is linear HDR:
-// exposure, bloom, tone mapping and gamma happen in the post-processing passes.
+// sun shadows. Base colors from glTF are linear; color textures are sRGB (shaders/srgb_decode.hpp). The output is
+// linear HDR: exposure, bloom, tone mapping and gamma happen in the post-processing passes.
 inline constexpr const char* kLitHead = R"GLSL(
 #version 330
 in vec3 fragPosition;
@@ -140,6 +140,8 @@ float specularStrengthHere() {
   if (hasSpecularMap < SWITCH_ON) return specularWeight;
   return specularWeight * texture(specularMap, uvOf(FIRST_UV_SET)).a;
 }
+
+vec3 linearFromSrgb(vec3 shown);  // shaders/srgb_decode.hpp, which comes after this part
 
 // What the dielectric part reflects head-on, its color map in (no channel past all of it).
 vec3 dielectricF0Here() {
@@ -254,9 +256,9 @@ inline std::string lit_switches(const LitFeatures& features) {
 // after its version line.
 inline std::string lit_fragment(const LitFeatures& features = {}) {
   const std::string switches = lit_switches(features);
-  std::string source = std::string(kLitHead) + kSrgbDecode + kCopyFade + kLitAlpha + kLitMotionFragment + kLitScreenShade +
-                       kMotionOf + kLitShadows + kLitLocalShadows + kLitViewModelShadow + kLitFoliage + fast_trig() +
-                       kLitSky;
+  std::string source = std::string(kLitHead) + kSrgbDecode + kCopyFade + kLitAlpha + kLitMotionFragment +
+                       kLitScreenShade + kMotionOf + kLitShadows + kLitLocalShadows + kLitViewModelShadow +
+                       kLitFoliage + fast_trig() + kLitSky;
   if (features.atmosphere) source += std::string(kAtmosphereCommon) + kAtmosphereReading + kCloudLayer;
   source += std::string(kLitAir) + kLitClearcoat + kLitSkin;
   if (features.water) source += std::string(kWaterWaves) + kWaterFilter + kLitWater;

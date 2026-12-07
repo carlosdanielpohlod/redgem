@@ -1,9 +1,13 @@
 #pragma once
 
-// How shaders turn a picture's sRGB values (base colors, emission, ground colors) into linear light:
-// the sRGB curve itself, a straight part near black and a 2.4 power above it, as image editors and
-// offline renderers decode them. (A plain 2.2 power darkens the darkest tones by several levels.)
-// render/srgb_mipmaps.hpp keeps the same numbers for the smaller copies made on the CPU.
+// How shaders turn a picture's sRGB values (base colors, emission, ground colors) into linear light,
+// and the finished picture's linear light into the screen's sRGB values: the sRGB curve itself, a
+// straight part near black and a 2.4 power above it, as image editors and offline renderers use it.
+// (A plain 2.2 power darkens the darkest tones by several levels.) Decode and encode are exact
+// inverses, so a picture's color shows on screen as it was painted. scene/color_space.hpp keeps the
+// same numbers on the CPU.
+
+#include <string>
 
 namespace redgem::shaders {
 
@@ -20,5 +24,18 @@ vec3 linearFromSrgb(vec3 shown) {
   return mix(shown / SRGB_STRAIGHT_SLOPE, curved, step(SRGB_STRAIGHT_BELOW, shown));
 }
 )GLSL";
+
+// The other way, for the picture sent to the screen (light from 0 to 1 -> the values it shows).
+inline constexpr const char* kSrgbEncode = R"GLSL(
+const float LINEAR_STRAIGHT_BELOW = 0.0031308;  // the linear light at the curve's bend
+
+vec3 srgbFromLinear(vec3 linear) {
+  vec3 curved = SRGB_SCALE * pow(max(linear, 0.0), vec3(1.0 / SRGB_POWER)) - SRGB_OFFSET;
+  return mix(linear * SRGB_STRAIGHT_SLOPE, curved, step(LINEAR_STRAIGHT_BELOW, linear));
+}
+)GLSL";
+
+// Both, for a shader that reads the curve each way. (kSrgbEncode needs kSrgbDecode's constants.)
+inline std::string srgb_curves() { return std::string(kSrgbDecode) + kSrgbEncode; }
 
 }  // namespace redgem::shaders
