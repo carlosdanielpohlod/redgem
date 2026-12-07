@@ -254,7 +254,9 @@ void Renderer::Impl::bind_textures(Material& material, const MaterialDesc& sourc
                                       {MATERIAL_MAP_OCCLUSION, source.occlusion_image},
                                       {render_detail::kCoatFactorMap, source.clearcoat.factor_image},
                                       {render_detail::kCoatRoughnessMap, source.clearcoat.roughness_image},
-                                      {render_detail::kCoatNormalMap, source.clearcoat.normal_image}};
+                                      {render_detail::kCoatNormalMap, source.clearcoat.normal_image},
+                                      {render_detail::kSpecularMap, source.specular.factor_image},
+                                      {render_detail::kSpecularColorMap, source.specular.color_image}};
   for (const auto& [slot, image] : maps) {
     material.maps[slot].texture =
         has_texture(textures, image) ? textures[static_cast<std::size_t>(image)] : blank_map(slot);

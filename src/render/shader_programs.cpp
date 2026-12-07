@@ -26,6 +26,8 @@ constexpr std::pair<int, const char*> kKnownUniforms[] = {
     {SHADER_LOC_MAP_DIFFUSE + kCoatFactorMap, shaders::kCoatFactorMap},
     {SHADER_LOC_MAP_DIFFUSE + kCoatRoughnessMap, shaders::kCoatRoughnessMap},
     {SHADER_LOC_MAP_DIFFUSE + kCoatNormalMap, shaders::kCoatNormalMap},
+    {SHADER_LOC_MAP_DIFFUSE + kSpecularMap, shaders::kSpecularMap},
+    {SHADER_LOC_MAP_DIFFUSE + kSpecularColorMap, shaders::kSpecularColorMap},
 };
 
 constexpr std::pair<int TerrainUniforms::*, const char*> kTerrainUniforms[] = {
@@ -77,6 +79,10 @@ constexpr LitUniform kLitUniforms[] = {
     {&LitUniforms::has_coat_roughness_map, shaders::kHasCoatRoughnessMap},
     {&LitUniforms::has_coat_normal_map, shaders::kHasCoatNormalMap},
     {&LitUniforms::coat_normal_scale, shaders::kCoatNormalScale},
+    {&LitUniforms::specular_f0, shaders::kSpecularF0},
+    {&LitUniforms::specular_weight, shaders::kSpecularWeight},
+    {&LitUniforms::has_specular_map, shaders::kHasSpecularMap},
+    {&LitUniforms::has_specular_color_map, shaders::kHasSpecularColorMap},
     {&LitUniforms::has_normal_map, shaders::kHasNormalMap},
     {&LitUniforms::normal_scale, shaders::kNormalScale},
     {&LitUniforms::has_surface_map, shaders::kHasSurfaceMap},

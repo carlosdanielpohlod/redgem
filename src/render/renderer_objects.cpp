@@ -11,6 +11,8 @@
 #include <array>
 
 #include "render/culling.hpp"
+#include "render/material_specular.hpp"
+#include "render/terrain_textures.hpp"
 
 namespace redgem {
 namespace {
@@ -24,6 +26,10 @@ constexpr std::size_t kVec4 = 4;
 
 // A switch of the lit shader: on for a material that has that texture.
 float on_with(int image) { return image != kNoIndex ? kOn : kOff; }
+// On for a specular map the material has, when the card has the high units they are bound to.
+float specular_map_on(int image) {
+  return has_texture_units(render_detail::kSpecularColorUnit + 1) ? on_with(image) : kOff;
+}
 
 // Whether a view of the world draws an object: one the frame has a record of, not the view
 // model's (drawn apart), that casts a shadow when the pass is the shadow map's (and is among the
@@ -136,6 +142,15 @@ void Renderer::Impl::send_surface(const MaterialDesc& factors) {
   send(shader, lit_uniforms.has_emissive_map, on_with(factors.emissive_image));
   send(shader, lit_uniforms.foliage_translucency, render_math::translucency_of(factors, foliage_translucency));
   send(shader, lit_uniforms.skin, factors.skin ? kOn : kOff);
+  send_specular(factors.specular);
+}
+
+// How strongly, and in what color, its dielectric part reflects (render/material_specular.hpp).
+void Renderer::Impl::send_specular(const SpecularDesc& specular) {
+  send(shader, lit_uniforms.specular_f0, to_raylib(render_math::dielectric_f0(specular)));
+  send(shader, lit_uniforms.specular_weight, render_math::specular_weight(specular));
+  send(shader, lit_uniforms.has_specular_map, specular_map_on(specular.factor_image));
+  send(shader, lit_uniforms.has_specular_color_map, specular_map_on(specular.color_image));
 }
 
 void Renderer::Impl::send_clearcoat(const ClearcoatDesc& coat) {

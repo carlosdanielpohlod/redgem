@@ -49,6 +49,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   blade's sides (all of a thin blade) now count as covering a pixel only in some frames, as a
   cut-out's edge does, and keep their history; the inside of a blade drawn wide is still checked
   as an opaque surface.
+- Materials now reflect as their `KHR_materials_specular` and `KHR_materials_ior` say: the
+  specular factor (and its map) scales all a dielectric reflects, and the index of refraction and
+  the specular color (and its map) set what it reflects head-on. Before, every dielectric reflected
+  4 % head-on: smooth leaves exported with no specular showed a grey, bluish sheen of the sky.
 - A texture slot reads the UV set its glTF material says (`texCoord`): `TEXCOORD_1` as well as
   `TEXCOORD_0`, for the base color, metallic-roughness, normal, occlusion and emissive maps.
   Before, every map read `TEXCOORD_0`: a bark whose roughness map is laid out on the second set

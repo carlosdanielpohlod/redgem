@@ -29,10 +29,7 @@ std::uint64_t primitive_bytes(const PrimitiveDesc& primitive) {
 }
 int shifted(int index, int offset) { return index == kNoIndex ? kNoIndex : index + offset; }
 void move_material(SceneDesc& target, MaterialDesc material, int offset) {
-  for (int* image : {&material.base_color_image, &material.metallic_roughness_image, &material.normal_image,
-                     &material.occlusion_image, &material.emissive_image, &material.clearcoat.factor_image,
-                     &material.clearcoat.roughness_image, &material.clearcoat.normal_image})
-    *image = shifted(*image, offset);
+  for (int* image : material_images(material)) *image = shifted(*image, offset);
   target.materials.push_back(std::move(material));
 }
 void move_mesh(SceneDesc& target, MeshDesc mesh, int offset) {

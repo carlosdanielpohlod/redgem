@@ -28,6 +28,14 @@ std::string primitive_shape_problem(const PrimitiveDesc& primitive) {
   return {};
 }
 
+std::array<int*, kMaterialImages> material_images(MaterialDesc& material) {
+  ClearcoatDesc& coat = material.clearcoat;
+  return {&material.base_color_image, &material.metallic_roughness_image, &material.normal_image,
+          &material.occlusion_image,  &material.emissive_image,           &coat.factor_image,
+          &coat.roughness_image,      &coat.normal_image,                 &material.specular.factor_image,
+          &material.specular.color_image};
+}
+
 bool reads_second_uv_set(const MaterialDesc& material) {
   const UvSets& sets = material.uv_sets;
   const int slots[] = {sets.base_color, sets.metallic_roughness, sets.normal, sets.occlusion, sets.emissive};
