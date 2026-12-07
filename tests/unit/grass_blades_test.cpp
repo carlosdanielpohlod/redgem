@@ -104,6 +104,60 @@ TEST_CASE("a blade mesh's bounds hold every blade it may grow, and its segments 
   CHECK(mesh.bounds.min.z == doctest::Approx(-reach));
 }
 
+namespace {
+
+constexpr int kAtlasColumns = 4;
+constexpr int kAtlasRows = 2;
+constexpr float kCardAspect = 0.5f;
+constexpr float kCardWiden = 2.0f;
+constexpr float kCardKept = 0.25f;  // of its cards a level keeps toward the next: the rest grow twice as long
+
+BladeLook card_look(int cards, int segments) {
+  BladeLook look = look_of(cards, segments);
+  look.cards = {kAtlasColumns, kAtlasRows, kCardAspect, 0.0f};
+  return look;
+}
+
+}  // namespace
+
+TEST_CASE("a card mesh holds two vertices at each segment's start and two at its tip, two triangles a segment") {
+  const MeshDesc mesh = blade_mesh("Litter cards", card_look(kBlades, kSegments), kMaterial);
+  REQUIRE(mesh.primitives.size() == 1);
+  const PrimitiveDesc& part = mesh.primitives.front();
+  CHECK(mesh.blades.draws_cards());
+  CHECK(part.positions.size() / kPerPosition == kBlades * card_vertices(kSegments));
+  CHECK(part.indices.size() / 3 == kBlades * card_triangles(kSegments));
+  CHECK(primitive_shape_problem(part).empty());
+  const std::size_t last = part.positions.size() / kPerPosition - 1;
+  const BladeVertex root = blade_vertex(part, 0);
+  CHECK(root.along == doctest::Approx(0.0f));
+  CHECK(root.side == doctest::Approx(-1.0f));
+  const BladeVertex tip = blade_vertex(part, last);
+  CHECK(tip.blade == kBlades - 1);
+  CHECK(tip.along == doctest::Approx(1.0f));
+  CHECK(tip.side == doctest::Approx(1.0f));  // (a card's tip is as wide as its root)
+  CHECK(blade_vertex(part, last - 1).side == doctest::Approx(-1.0f));
+}
+
+TEST_CASE("a one-segment card is a quad") {
+  CHECK(card_vertices(1) == 4);
+  CHECK(card_triangles(1) == 2);
+  CHECK(card_triangles(kSegments) == 2 * kSegments);
+}
+
+TEST_CASE("a card mesh's bounds hold its longest, widest cards, grown as its level is and as it thins") {
+  BladeLook look = card_look(kBlades, kSegments);
+  look.widen = kCardWiden;
+  look.kept = kCardKept;
+  const MeshDesc mesh = blade_mesh("Litter cards", look, kMaterial);
+  const float longest = kLongest * kCardWiden * 2.0f;  // (1 / sqrt(kCardKept): twice)
+  CHECK(mesh.bounds.max.y == doctest::Approx(longest));
+  CHECK(mesh.bounds.min.y == doctest::Approx(-longest));  // (curled into the ground)
+  const float reach = kRadius + longest * (1.0f + 0.5f * kCardAspect);
+  CHECK(mesh.bounds.max.x == doctest::Approx(reach));
+  CHECK(mesh.bounds.min.z == doctest::Approx(-reach));
+}
+
 TEST_CASE("the blades of a picture are its long runs of solid texels, a column each") {
   const std::vector<std::uint8_t> rgba = picture();
   const auto columns = render_math::blade_columns(rgba.data(), kWidth, kHeight);

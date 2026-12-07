@@ -253,7 +253,7 @@ void main() {
   fragLocal = position;
   fragTexCoord = blade.uv;
   fragOtherTexCoord = drawsBlades() ? blade.uv : otherUv();
-  fragColor = drawsBlades() ? vec4(blade.color, BLADE_SOLID) : vertexColor;
+  fragColor = drawsBlades() ? bladeColor(blade) : vertexColor;
   fragNormal = normalize(normalToWorld * shaped(blade.normal, frameTexels, shapes, NORMAL_DELTA));
   fragTint = look.rgb;
   fragBladeAcross = blade.across;

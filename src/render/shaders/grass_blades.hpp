@@ -7,6 +7,8 @@
 // picture all see the same blade. A blade bends at a steady rate along its length (an arc), and
 // narrows to a point. Its picture is one blade of its material's own picture (bladeColumns: where
 // a blade of it runs, found when the mesh was put on the card, render/blade_columns.hpp).
+// A mesh of cards (bladeCards) draws flat cards in place of blades: each shows a cell of its
+// picture, an atlas, and grows whole, not only wider, as its level thins.
 
 #include <string>
 
@@ -45,6 +47,9 @@ uniform vec3 bladeHeadTint;
 uniform vec3 bladeDryTint;
 uniform vec3 bladeColumns[MAX_BLADE_COLUMNS];  // a picture's blades: u, v at the tip, v at the root
 uniform float bladeColumnCount;
+// Cards in place of blades: the picture's columns and rows of cells (0 columns: blades), how wide a
+// card is for its length, and the least it leans (radians; bladeBend.x the most).
+uniform vec4 bladeCards;
 
 const float BLADE_TAU = 6.2831853;
 const float BLADE_LEAST_CURL = 1e-3; // radians: straighter blades are bent this little
@@ -70,6 +75,9 @@ const float BLADE_NEVER = 0.0;           // a stem chance: never one
 const float BLADE_ALWAYS = 2.0;          // a stem chance: always one
 const float BLADE_KEPT = 1.0;            // a blade copy is all kept: its blades thin out themselves
 const float BLADE_COPY = 1.0;            // fragCopy.w of a blade copy
+const float CARD_SOLID = 1.0;            // a card's alpha, times its cell's: its cut-out edges as drawn
+const float CARD_LEAST_CURL_SHARE = 0.3; // of the most curl, the least a card curls
+const float CARD_INSET = 0.01;           // of a cell, kept off each side: no neighbor's texels filter in
 
 struct Blade {
   vec3 position;
@@ -97,6 +105,8 @@ struct BladeForm {
   float rootShade;  // its color at the root: darker in a tuft's heart
   float dryTip;     // the share of its length dry at its tip (0: none, or the whole blade is dry)
 };
+
+bool drawsCards() { return bladeCards.x > 0.5; }
 
 uint bladeMix(uint x) {
   x ^= x >> 16u;
@@ -215,9 +225,52 @@ BladeForm bladeSpikelet(BladeForm stem, float nth, float blade, vec2 origin) {
   return form;
 }
 
+// The cell of the picture a card shows, `pick` (0 up to 1) of the way through them: its left u, v
+// at its top (the card's tip) and v at its bottom (its root).
+vec3 cardCell(float pick) {
+  int columns = int(bladeCards.x + 0.5);
+  int cells = columns * int(bladeCards.y + 0.5);
+  int cell = min(int(pick * float(cells)), cells - 1);  // (in whole numbers: no cell slips into the next row)
+  float row = float(cell / columns);
+  float column = float(cell - (cell / columns) * columns);
+  return vec3(column / bladeCards.x, row / bladeCards.y, (row + 1.0) / bladeCards.y);
+}
+
+// How a card curls, from its hash: some of the most curl, the way it says (no less than the least).
+float cardCurl(inout uint state) {
+  float curl = bladeBend.y * mix(CARD_LEAST_CURL_SHARE, 1.0, bladeRandom(state));
+  return abs(curl) < BLADE_LEAST_CURL ? BLADE_LEAST_CURL : curl;
+}
+
+// A card's form, from its hash: where it stands and faces, how long it is (as wide as bladeCards
+// says), how it leans and curls, its cell of the picture, and its tone (dry or not, brighter or darker).
+BladeForm cardForm(float card, vec2 origin) {
+  uint state = bladeSeed(origin, card);
+  float reach = bladeRandom(state);
+  float around = bladeRandom(state);
+  float yaw = BLADE_TAU * bladeRandom(state);
+  BladeForm form;
+  form.root = bladeSpot(bladeShape.x, reach, around);
+  form.rise = 0.0;
+  form.facing = vec3(cos(yaw), 0.0, sin(yaw));
+  form.across = vec3(-form.facing.z, 0.0, form.facing.x);
+  form.size = mix(bladeShape.y, bladeShape.z, bladeRandom(state)) * bladeBend.w;
+  form.tilt = mix(bladeCards.w, bladeBend.x, bladeRandom(state));
+  form.curl = cardCurl(state);
+  form.picture = cardCell(bladeRandom(state));
+  form.halfWidth = 0.5 * bladeCards.z * form.size;
+  form.stem = 0.0;
+  form.rootShade = bladeBend.z;
+  float bright = 1.0 + bladeTones.z * (2.0 * bladeRandom(state) - 1.0);
+  form.tint = (bladeRandom(state) < bladeTones.x ? bladeDryTint : vec3(1.0)) * bright;
+  form.dryTip = 0.0;
+  return form;
+}
+
 // The blade's form. With spikelets, blades stand in groups, a `stems` share of them (by the group's
 // own hash) a seed stem and its head's spikelets; the others are blades of their own.
 BladeForm bladeForm(float blade, vec2 origin) {
+  if (drawsCards()) return cardForm(blade, origin);
   if (bladeHeads.x < 0.5) return bladeOwnForm(blade, origin, bladeStems.x);
   int group = int(bladeHeads.x + 0.5) + 1;
   float first = float(int(blade + 0.5) / group * group);  // (in whole numbers: no group's blade slips to the one before)
@@ -246,24 +299,37 @@ float bladeAlong(BladeForm form, float s, float segments) {
 }
 
 // How wide a blade is `t` along it: narrowing to its point; a stem thin, then its head as wide as
-// it is, narrowing to its own point.
+// it is, narrowing to its own point. A card does not narrow.
 float bladeHalfWidth(BladeForm form, float t) {
+  if (drawsCards()) return form.halfWidth;
   if (!inHead(form, t)) return form.halfWidth * pow(1.0 - t, BLADE_TAPER);
   float head = max(bladeStems.y, BLADE_HEAD_EDGE);
   return 0.5 * bladeStems.z * bladeBend.w * clamp((1.0 - t) / head, 0.0, 1.0);
 }
 
-// The blade's point `t` along it on `side`, `grown` of its size and `widened` its width.
+// Where a card's point `t` along it on `side` is in its cell of the picture, CARD_INSET in from its
+// sides.
+vec2 cardUv(BladeForm form, float t, float side) {
+  vec2 inset = CARD_INSET / bladeCards.xy;
+  float across = mix(inset.x, 1.0 / bladeCards.x - inset.x, 0.5 + 0.5 * side);
+  return vec2(form.picture.x + across, mix(form.picture.z - inset.y, form.picture.y + inset.y, t));
+}
+
+// The blade's point `t` along it on `side`, `grown` of its size and `widened` its width (a card's
+// whole size: it grows longer as much as wider).
 Blade bladePoint(BladeForm form, float t, float side, float grown, float widened) {
-  vec2 spine = bladeArc(form.size * grown, form.tilt, form.curl, t);
+  float lengthened = drawsCards() ? widened : 1.0;
+  vec2 spine = bladeArc(form.size * grown * lengthened, form.tilt, form.curl, t);
   float bend = form.tilt + form.curl * t;
   float halfWidth = bladeHalfWidth(form, t) * grown * widened;
+  bool card = drawsCards();
   Blade blade;
   blade.position = vec3(form.root.x, form.rise + spine.y, form.root.y) + form.facing * spine.x +
                    form.across * (halfWidth * side);
   blade.normal = cross(form.across, form.facing * sin(bend) + vec3(0.0, cos(bend), 0.0));
-  blade.uv = vec2(form.picture.x, mix(form.picture.z, form.picture.y, t));
-  blade.across = vec2(halfWidth * side, halfWidth);
+  blade.uv = card ? cardUv(form, t, side) : vec2(form.picture.x, mix(form.picture.z, form.picture.y, t));
+  // (a card's sides are no edges: its picture's cut-out is, as any cut-out's)
+  blade.across = card ? NOT_ACROSS : vec2(halfWidth * side, halfWidth);
   blade.color = form.tint * mix(form.rootShade, 1.0, pow(t, BLADE_SHADE_RISE)) *
                 (inHead(form, t) ? bladeHeadTint : mix(vec3(1.0), bladeDryTint, bladeTipDryness(form, t)));
   return blade;
@@ -313,6 +379,10 @@ Blade bladeAt(vec3 encoded, vec3 origin) {
 }
 
 bool drawsBlades() { return bladeCount > 0.5; }
+
+// A blade vertex's color: its own, and an alpha that times its picture's (a blade's so high that
+// its picture never cuts it out, a card's cut out by its cell).
+vec4 bladeColor(Blade blade) { return vec4(blade.color, drawsCards() ? CARD_SOLID : BLADE_SOLID); }
 
 // Where a vertex of the copy standing at `origin` is in its mesh: its blade's, or its own.
 vec3 meshVertex(vec3 origin) { return drawsBlades() ? bladeAt(vertexPosition, origin).position : vertexPosition; }

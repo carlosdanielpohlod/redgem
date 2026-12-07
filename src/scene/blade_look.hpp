@@ -28,6 +28,19 @@ inline constexpr float kSpikeletSpread = 0.5f;            // radians from uprigh
 inline constexpr Vec3 kSeedHeadTint{0.95f, 0.85f, 0.6f};  // ripe seed, straw-colored
 inline constexpr Vec3 kDryTint{1.0f, 0.88f, 0.6f};
 
+// Cards in place of blades (GroundCover.field): each "blade" is a flat card showing one cell of its
+// material's picture, an atlas of `columns` by `rows` cells (a fallen leaf, clover, moss, a small
+// fern), its root at the cell's bottom edge. A card is `aspect` times as wide as it is long and does
+// not narrow; it leans `least_tilt` to the look's `tilt` radians from upright (a right angle: lying
+// on the ground) and curls the look's `curl` more by its tip (below zero: its tip curls up). Fewer,
+// lighter levels grow their cards whole, not only wider. No columns: blades.
+struct CardAtlas {
+  int columns = 0;
+  int rows = 0;
+  float aspect = 1.0f;
+  float least_tilt = 0.0f;
+};
+
 // How the blades of a blade mesh grow: a copy's blades stand within `radius` meters of its origin,
 // each `shortest` to `longest` meters long, `width` meters wide at its root and narrowing to a
 // point. A blade leans up to `tilt` radians from upright at its root and curls up to `curl` more
@@ -78,8 +91,10 @@ struct BladeLook {
   float dry_tips = 0.0f;
   Vec3 head_tint = kSeedHeadTint;
   Vec3 dry_tint = kDryTint;
+  CardAtlas cards{};
 
   bool any() const { return blades > kNoBlades; }
+  bool draws_cards() const { return cards.columns > 0; }
 };
 
 }  // namespace redgem

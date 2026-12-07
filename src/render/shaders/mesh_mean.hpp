@@ -29,7 +29,7 @@ void main() {
   Blade blade = Blade(vertexPosition, vertexNormal, vertexTexCoord, vec3(1.0), NOT_ACROSS);
   if (drawsBlades()) blade = bladeAt(vertexPosition, vec3(0.0));
   fragTexCoord = blade.uv;
-  fragColor = drawsBlades() ? vec4(blade.color, BLADE_SOLID) : vertexColor;
+  fragColor = drawsBlades() ? bladeColor(blade) : vertexColor;
   gl_Position = mvp * vec4(blade.position, 1.0);
 }
 )GLSL";

@@ -43,6 +43,7 @@ set(REDGEM_PRELUDE_SOURCES
   ${CMAKE_SOURCE_DIR}/ruby/engine/decals.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/scatter.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/grass.rb
+  ${CMAKE_SOURCE_DIR}/ruby/engine/ground_cover.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/camera.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/camera_follow.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/camera_orbit.rb

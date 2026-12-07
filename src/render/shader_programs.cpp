@@ -242,7 +242,7 @@ WaterUniforms find_water_uniforms(const Shader& program) {
 
 namespace {
 
-// Where a blade program takes its blades' tufts, seed stems, heads and tones.
+// Where a blade program takes its blades' tufts, seed stems, heads and tones, and its cards.
 void find_blade_kinds(const Shader& program, BladeUniforms& found) {
   found.tufts = GetShaderLocation(program, shaders::kBladeTufts);
   found.stems = GetShaderLocation(program, shaders::kBladeStems);
@@ -250,6 +250,7 @@ void find_blade_kinds(const Shader& program, BladeUniforms& found) {
   found.heads = GetShaderLocation(program, shaders::kBladeHeads);
   found.head_tint = GetShaderLocation(program, shaders::kBladeHeadTint);
   found.dry_tint = GetShaderLocation(program, shaders::kBladeDryTint);
+  found.cards = GetShaderLocation(program, shaders::kBladeCards);
 }
 
 }  // namespace

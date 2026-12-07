@@ -53,6 +53,7 @@ struct BladeUniforms {
   int dry_tint = kNoLocation;
   int columns = kNoLocation;
   int column_count = kNoLocation;
+  int cards = kNoLocation;
 };
 BladeUniforms find_blade_uniforms(const Shader& program);
 

@@ -212,3 +212,65 @@ TEST_CASE("Grass.field refuses tufts, stems or tones out of their range") {
   CHECK(fails(*engine, start + ", spread: 2.0)"));
   CHECK(engine->scene().scattered().sets().empty());
 }
+
+namespace {
+
+constexpr const char* kCover =
+    "GroundCover.field('Tuft', area: [Vector3[-10, 0, -10], Vector3[10, 0, 10]], ground: Scene.find('Ground'), "
+    "spacing: 2.0, seed: 3, cards: 12, atlas: [4, 2], size: 0.1..0.3, aspect: 0.8, lie: 0.5..1.4, curl: -0.3, "
+    "lods: [[0.5, 1, 10.0]], fade: 2.0)";
+constexpr int kCards = 12;
+constexpr float kAspect = 0.8f;  // kCover's look, as it says it
+constexpr float kLeastLean = 0.5f;
+constexpr float kMostLean = 1.4f;
+constexpr float kCurlUp = -0.3f;
+constexpr float kSmallest = 0.1f;
+constexpr float kLargest = 0.3f;
+
+}  // namespace
+
+TEST_CASE("GroundCover.field lays a patch of atlas cards in every cell of the ground, and says how many") {
+  const SceneDesc scene = meadow();
+  auto engine = engine_for(scene);
+  CHECK(ruby(*engine, std::string("$cover = ") + kCover + "; $cover.count") == std::to_string(kCells));
+  REQUIRE(engine->scene().scattered().sets().size() == 1);
+  const ScatterSet& set = engine->scene().scattered().sets().front();
+  CHECK(set.places.size() == kCells);
+  const BladeLook& look = mesh_of(*engine, set.mesh).blades;
+  CHECK(look.draws_cards());
+  CHECK(look.blades == kCards);
+  CHECK(look.cards.columns == 4);
+  CHECK(look.cards.rows == 2);
+  CHECK(look.cards.aspect == doctest::Approx(kAspect));
+  CHECK(look.cards.least_tilt == doctest::Approx(kLeastLean));
+  CHECK(look.tilt == doctest::Approx(kMostLean));
+  CHECK(look.curl == doctest::Approx(kCurlUp));  // (a card's tip may curl up)
+  CHECK(look.shortest == doctest::Approx(kSmallest));
+  CHECK(look.longest == doctest::Approx(kLargest));
+  REQUIRE(set.lods.size() == 1);
+  const BladeLook& half = mesh_of(*engine, set.lods[0].mesh).blades;
+  CHECK(half.draws_cards());
+  CHECK(half.blades == kCards / 2);
+  CHECK(ruby(*engine, "$cover.remove") == "true");
+  CHECK(engine->scene().scattered().sets().empty());
+}
+
+TEST_CASE("GroundCover.field refuses an atlas or a lean out of their range, and blades never curl up") {
+  const SceneDesc scene = meadow();
+  auto engine = engine_for(scene);
+  const std::string start =
+      "GroundCover.field('Tuft', area: [Vector3[-1, 0, -1], Vector3[1, 0, 1]], ground: Scene.find('Ground')";
+  CHECK(fails(*engine, start + ", atlas: [4])"));
+  CHECK(fails(*engine, start + ", atlas: [0, 2])"));
+  CHECK(fails(*engine, start + ", atlas: [40, 2])"));
+  CHECK(fails(*engine, start + ", lie: 1.4..0.5)"));  // (the least lean over the most)
+  CHECK(fails(*engine, start + ", lie: 0.0..2.0)"));
+  CHECK(fails(*engine, start + ", aspect: 0.0)"));
+  CHECK(fails(*engine, start + ", curl: -5.0)"));
+  CHECK(fails(*engine, start + ", tilt: 0.3)"));   // (lie: says it)
+  CHECK(fails(*engine, start + ", blades: 60)"));  // (cards: says it)
+  CHECK(fails(*engine,
+              "Grass.field('Tuft', area: [Vector3[-1, 0, -1], Vector3[1, 0, 1]], ground: Scene.find('Ground'), "
+              "curl: -0.3)"));
+  CHECK(engine->scene().scattered().sets().empty());
+}

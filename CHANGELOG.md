@@ -31,6 +31,17 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   light a little brighter. A game tuned by eye in deep shade may want to raise its `ambient` or
   `exposure` a little.
 
+### Added
+
+- Ground cover (`GroundCover.field`, experimental): dense, low cover for a forest's floor, so its
+  ground picture no longer shows flat between the plants at eye level. It is a grass field whose
+  blades are cards, each showing one cell of the template material's picture, an atlas of fallen
+  leaves, clover, moss or small ferns. The graphics card lays every card from a hash of where its
+  patch stands: a card is two triangles a segment and needs no memory of its own. Cards lie flat,
+  arch over or stand (`lie:`), curl down or up at the tip (`curl:`), and take the field's layers,
+  lighter levels, fade, wind, shadows and hand-over to the ground layer's color (`cover_from:`).
+  See [Ground cover](docs/levels.md#ground-cover-experimental).
+
 ### Changed
 
 - Foliage (it sways in the wind, is drawn on both sides and is lit through from behind) is told
