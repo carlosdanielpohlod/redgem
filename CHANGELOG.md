@@ -24,6 +24,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   layer's), and make a negative glTF `normalTexture.scale` positive again.
 - A hand-placed plant whose leaves are blended by their texture (not cut out) no longer sways or
   lets the sun through unless its material says `foliage = true` (see Changed).
+- The screen now shows light with the sRGB curve, not a 2.2 power (see Fixed). A game needs no
+  change: a picture's colors still show as painted, and the overall brightness is the same (within
+  one level of 255 on average in the city showcase and a forest scene). Lit shadows and dim light
+  show a few levels darker (the darkest twentieth of a forest picture by 5 to 7 levels) and bright
+  light a little brighter. A game tuned by eye in deep shade may want to raise its `ambient` or
+  `exposure` a little.
 
 ### Changed
 
@@ -49,6 +55,14 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   blade's sides (all of a thin blade) now count as covering a pixel only in some frames, as a
   cut-out's edge does, and keep their history; the inside of a blade drawn wide is still checked
   as an opaque surface.
+- Colors follow the sRGB curve both ways. Color pictures (base color, emission, specular color,
+  ground layers, particles) and picked colors (`#rrggbb`, a light's or a glow's color) decode with
+  it, as image editors and offline renderers do, and the finished picture is sent to the screen
+  with it. Before, both used a plain 2.2 power, which made the darkest picked colors several levels
+  too dark. A material's color pictures of 8-bit RGB or RGBA (base color, emission, specular color)
+  get their smaller copies made in linear light (on the loading thread when the scene is decoded
+  ahead): a fine pattern of dark and light texels seen from afar shows the grey it averages to, not
+  a darker one.
 - Materials now reflect as their `KHR_materials_specular` and `KHR_materials_ior` say: the
   specular factor (and its map) scales all a dielectric reflects, and the index of refraction and
   the specular color (and its map) set what it reflects head-on. Before, every dielectric reflected

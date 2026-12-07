@@ -44,11 +44,16 @@ struct DecodedPicture {
   int format = 0;
   std::vector<std::uint8_t> pixels{};
   bool unreadable = false;  // decoding was tried and failed: it is not tried again
+  int levels = 1;           // `pixels` holds this many: the picture, then its smaller copies
 
   bool empty() const { return pixels.empty(); }
 };
 
 enum class AlphaMode { Opaque, Mask, Blend };
+
+// How a scene's picture is read: as numbers (normals, roughness, occlusion), or as sRGB colors
+// (base color, emission, specular tint), whose smaller copies are then made in linear light.
+enum class PictureUse { Data, Color };
 
 // A transparent dielectric coating above the base material (KHR_materials_clearcoat).
 struct ClearcoatDesc {
@@ -151,9 +156,9 @@ struct MorphTarget {
 };
 
 struct PrimitiveDesc {
-  std::vector<float> positions;        // xyz
-  std::vector<float> normals;          // xyz, same count as positions
-  std::vector<float> texcoords;        // uv, empty when absent
+  std::vector<float> positions;  // xyz
+  std::vector<float> normals;    // xyz, same count as positions
+  std::vector<float> texcoords;  // uv, empty when absent
   // uv of the second set (TEXCOORD_1); empty when absent, or when no slot of its material reads it.
   std::vector<float> texcoords1;
   std::vector<std::uint8_t> colors;    // rgba, empty when absent
@@ -166,6 +171,11 @@ struct PrimitiveDesc {
   std::vector<MorphTarget> targets;
   int material = kNoIndex;
 };
+
+// How a scene's image is read: as a color when a material's color slot shows it.
+PictureUse picture_use(const std::vector<MaterialDesc>& materials, int image);
+// The same for each of `images` images.
+std::vector<PictureUse> picture_uses(const std::vector<MaterialDesc>& materials, std::size_t images);
 
 // Whether a shape key moves each of a primitive's vertices (and turns each normal, or none).
 bool fits_primitive(const MorphTarget& target, const PrimitiveDesc& primitive);

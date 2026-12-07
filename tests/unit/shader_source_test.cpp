@@ -59,7 +59,7 @@ const std::string kEngineShaders[] = {shaders::lit_vertex(),
                                       shaders::kAmbientOcclusionFragment,
                                       shaders::with_adapted_scale(shaders::kBrightFragment),
                                       shaders::kBlurFragment,
-                                      shaders::with_adapted_scale(shaders::kCompositeFragment),
+                                      shaders::composite_fragment(),
                                       shaders::kAntialiasFragment,
                                       shaders::motion_vertex(),
                                       shaders::motion_fragment(),
@@ -287,6 +287,20 @@ TEST_CASE("the tone mapping pass takes auto exposure's adapted brightness, and t
   CHECK(contains(shaders::kAdaptFragment, std::string("uniform sampler2D ") + shaders::kLuminanceTexture));
   CHECK(contains(shaders::kLuminanceFragment, std::string("uniform vec2 ") + shaders::kCellSize));
   CHECK(contains(shaders::lit_fragment(), std::string("uniform float ") + shaders::kFoliageTranslucency));
+}
+
+TEST_CASE("the screen's picture is encoded with the same sRGB curve color pictures are decoded with") {
+  const std::string composite = shaders::composite_fragment();
+  CHECK(contains(composite, "vec3 srgbFromLinear("));
+  CHECK(contains(composite, "color = srgbFromLinear(color);"));
+  CHECK(contains(composite, "return linearFromSrgb(shown);"));  // AgX's screen values, back to light
+  CHECK_FALSE(contains(composite, "GAMMA"));
+  CHECK(composite.find(kVersionWord) < composite.find("SRGB_POWER"));  // after its version line
+  const std::string lit = shaders::lit_fragment();
+  const std::size_t tint = lit.find("linearFromSrgb(texture(specularColorMap");
+  REQUIRE(tint != std::string::npos);
+  CHECK(lit.find("vec3 linearFromSrgb(vec3 shown);") < tint);  // declared before the tint reads it
+  CHECK(contains(lit, shaders::kSrgbDecode));                  // and defined
 }
 
 TEST_CASE("the adaptation shader exposes for middle grey as the engine's math does") {

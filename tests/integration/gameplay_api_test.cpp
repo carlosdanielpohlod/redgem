@@ -565,7 +565,7 @@ TEST_CASE("scripts change both spotlight cone angles atomically in degrees") {
 }
 
 TEST_CASE("a light brighter than white shows its color as a script can give it back") {
-  constexpr Color kBrighterThanWhite{2.0f, 0.5f, -0.25f, 1.0f};  // linear light, past either end
+  constexpr Color kBrighterThanWhite{2.0f, 0.5f, -0.25f, 1.0f};  // linear light, past either end (0.5: sRGB 188)
   const TempSave temp;
   SceneDesc scene = small_scene();
   NodeDesc lamp;
@@ -574,7 +574,7 @@ TEST_CASE("a light brighter than white shows its color as a script can give it b
   scene.nodes.push_back(lamp);
   auto engine = engine_for(scene, temp.file);
   frames(*engine, 1);
-  CHECK(ruby(*engine, "Scene.find('Lamp').light.color.inspect") == "[255, 186, 0]");
+  CHECK(ruby(*engine, "Scene.find('Lamp').light.color.inspect") == "[255, 188, 0]");
   CHECK_FALSE(fails(*engine, "light = Scene.find('Lamp').light; light.color = light.color"));
 }
 

@@ -75,7 +75,7 @@ std::vector<render_math::CoverShare>& shares_of(int node, std::vector<std::vecto
 }  // namespace
 
 void Renderer::Impl::load_mean_pass() {
-  mean_shader = compile_shader(shaders::mesh_mean_vertex().c_str(), shaders::kMeshMeanFragment, "mesh mean");
+  mean_shader = compile_shader(shaders::mesh_mean_vertex().c_str(), shaders::mesh_mean_fragment().c_str(), "mesh mean");
   mean_blades = find_blade_uniforms(mean_shader);
   mean_target = LoadRenderTexture(kMeanSide, kMeanSide);
   rlUnloadTexture(mean_target.texture.id);

@@ -4,6 +4,7 @@
 
 #include "render/shaders/copy_fade.hpp"
 #include "render/shaders/lit_shadows.hpp"
+#include "render/shaders/srgb_decode.hpp"
 
 namespace redgem::shaders {
 
@@ -89,7 +90,6 @@ uniform sampler2D sceneDepth;
 uniform float nearPlane;
 uniform float farPlane;
 out vec4 finalColor;
-const float GAMMA = 2.2;
 const float HALF = 0.5;
 const float TWO_PI = 6.28318531;
 const float SOFT_FROM = 0.55;  // share of the radius where the dot starts fading out
@@ -130,12 +130,12 @@ void main() {
     float fromCenter = length(fragTexCoord - CENTER) / RADIUS;
     shape = vec4(1.0, 1.0, 1.0, 1.0 - smoothstep(SOFT_FROM, 1.0, fromCenter));
   }
-  finalColor = vec4(pow(shape.rgb * fragColor.rgb, vec3(GAMMA)) * shadowedLight(), fragColor.a * shape.a * softness());
+  finalColor = vec4(linearFromSrgb(shape.rgb * fragColor.rgb) * shadowedLight(), fragColor.a * shape.a * softness());
 }
 )GLSL";
 
 inline std::string particle_fragment() {
-  return std::string(kParticleFragmentHead) + "\n#define SOFT_SHADOWS\n" + kCopyFade + kLitShadows +
+  return std::string(kParticleFragmentHead) + "\n#define SOFT_SHADOWS\n" + kSrgbDecode + kCopyFade + kLitShadows +
          kParticleFragmentMain;
 }
 

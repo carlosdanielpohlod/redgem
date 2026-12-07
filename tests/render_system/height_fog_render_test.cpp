@@ -34,6 +34,7 @@ constexpr Vec3 kSunFacingTheCamera{0.0f, 180.0f, 0.0f};  // degrees: it shines f
 // at the wall inside it.
 constexpr Vec3 kHighAbove{0.0f, 250.0f, 30.0f};
 constexpr int kNoticeably = 20;  // brighter by more than this, of 765 for white
+constexpr int kNotBlack = 6;     // of 765: the dim fog seen from high above shows about 12
 
 int luma(::Color c) { return c.r + c.g + c.b; }
 
@@ -146,5 +147,5 @@ TEST_CASE("looking down from high above into low fog shows the fog, not a broken
                                {"fog_falloff", kLowFog},
                                {"ambient", kSkyLight}};
   const ::Color seen = middle_of(stage, wall_through(kDark, low_fog, kHighAbove), "low_fog_from_high_above");
-  CHECK(luma(seen) > kNoticeably);  // the white fog over the black wall (a broken pixel is black)
+  CHECK(luma(seen) > kNotBlack);  // the white fog over the black wall (a broken pixel is black)
 }

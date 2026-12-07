@@ -10,6 +10,8 @@
 namespace redgem {
 namespace {
 
+constexpr std::size_t kColorImages = 3;  // base color, glow, reflection tint
+
 bool whole_triangles_of(const std::vector<std::uint32_t>& indices, std::size_t vertex_count) {
   if (indices.size() % config::kVerticesPerTriangle != 0) return false;
   return std::all_of(indices.begin(), indices.end(),
@@ -28,12 +30,43 @@ std::string primitive_shape_problem(const PrimitiveDesc& primitive) {
   return {};
 }
 
+namespace {
+
+// The pictures a material reads as sRGB colors: its base color, its glow and its reflection's tint.
+std::array<int, kColorImages> color_images(const MaterialDesc& material) {
+  return {material.base_color_image, material.emissive_image, material.specular.color_image};
+}
+
+bool shows_as_color(const MaterialDesc& material, int image) {
+  const std::array<int, kColorImages> colors = color_images(material);
+  return std::find(colors.begin(), colors.end(), image) != colors.end();
+}
+
+}  // namespace
+
+PictureUse picture_use(const std::vector<MaterialDesc>& materials, int image) {
+  const bool color = std::any_of(materials.begin(), materials.end(),
+                                 [image](const MaterialDesc& material) { return shows_as_color(material, image); });
+  return color ? PictureUse::Color : PictureUse::Data;
+}
+
+std::vector<PictureUse> picture_uses(const std::vector<MaterialDesc>& materials, std::size_t images) {
+  std::vector<PictureUse> uses(images, PictureUse::Data);
+  for (const MaterialDesc& material : materials) {
+    for (const int image : color_images(material)) {
+      if (is_index_of(image, images)) uses[static_cast<std::size_t>(image)] = PictureUse::Color;
+    }
+  }
+  return uses;
+}
+
 std::array<int*, kMaterialImages> material_images(MaterialDesc& material) {
   ClearcoatDesc& coat = material.clearcoat;
-  return {&material.base_color_image, &material.metallic_roughness_image, &material.normal_image,
-          &material.occlusion_image,  &material.emissive_image,           &coat.factor_image,
-          &coat.roughness_image,      &coat.normal_image,                 &material.specular.factor_image,
-          &material.specular.color_image};
+  return {&material.base_color_image,      &material.metallic_roughness_image,
+          &material.normal_image,          &material.occlusion_image,
+          &material.emissive_image,        &coat.factor_image,
+          &coat.roughness_image,           &coat.normal_image,
+          &material.specular.factor_image, &material.specular.color_image};
 }
 
 bool reads_second_uv_set(const MaterialDesc& material) {

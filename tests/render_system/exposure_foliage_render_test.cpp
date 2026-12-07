@@ -26,10 +26,13 @@ constexpr float kDimGlow = 0.02f;              // far darker than middle grey
 constexpr float kBrighterGlow = 0.32f;         // sixteen times that
 constexpr Vec3 kWallSize{40.0f, 40.0f, 0.1f};  // fills the view
 constexpr double kStill = 0.0;
-constexpr float kFrame = 1.0f / 60.0f;        // seconds
-constexpr float kSettleStep = 0.25f;          // seconds a frame while it settles
-constexpr int kSettleFrames = 40;             // ten seconds: settled at any speed it has
-constexpr int kNoticeably = 20;               // brighter by more than this, of 765 for white
+constexpr float kFrame = 1.0f / 60.0f;  // seconds
+constexpr float kSettleStep = 0.25f;    // seconds a frame while it settles
+constexpr int kSettleFrames = 40;       // ten seconds: settled at any speed it has
+constexpr int kNoticeably = 20;         // brighter by more than this, of 765 for white
+// Green brighter by more than this, of 255: the sun through a leaf is dim, about 15 on the screen's
+// sRGB curve (where an opaque leaf shows 0).
+constexpr int kSeenThrough = 10;
 constexpr Vec3 kLeafTurn{90.0f, 0.0f, 0.0f};  // degrees: a plane, turned to face the camera
 constexpr Vec3 kLeafSize{4.0f, 1.0f, 4.0f};
 constexpr Vec3 kSunFacingTheCamera{0.0f, 180.0f, 0.0f};  // degrees: it shines from behind the leaf
@@ -173,7 +176,7 @@ TEST_CASE("sunlight comes through a leaf between the camera and the sun") {
   RenderStage stage;
   const ::Color opaque = middle_of(stage, leaf_against_the_sun(0.0), "foliage_opaque");
   const ::Color translucent = middle_of(stage, leaf_against_the_sun(1.0), "foliage_translucent");
-  CHECK(translucent.g > opaque.g + kNoticeably);
+  CHECK(translucent.g > opaque.g + kSeenThrough);
   CHECK(translucent.g > translucent.r);  // the leaf's own color
 }
 
@@ -181,7 +184,7 @@ TEST_CASE("the sky's light comes through a leaf from its far side, in the leaf's
   RenderStage stage;
   const ::Color opaque = middle_of(stage, leaf_against_the_sun(0.0, false, kFullSky), "foliage_sky_opaque");
   const ::Color translucent = middle_of(stage, leaf_against_the_sun(1.0, false, kFullSky), "foliage_sky_translucent");
-  CHECK(translucent.g > opaque.g + kNoticeably);
+  CHECK(translucent.g > opaque.g + kSeenThrough);
   CHECK(translucent.g - opaque.g > translucent.r - opaque.r);  // lit in the leaf's green
 }
 
@@ -190,7 +193,7 @@ TEST_CASE("sunlight comes through an unsaid leaf placed by hand, not through one
   const std::optional<bool> unsaid;
   const ::Color opaque = middle_of(stage, leaf_against_the_sun(0.0, true, kStill, unsaid), "cut_out_opaque");
   const ::Color lit = middle_of(stage, leaf_against_the_sun(1.0, true, kStill, unsaid), "cut_out_translucent");
-  CHECK(lit.g > opaque.g + kNoticeably);  // a hand-placed tree's leaves
+  CHECK(lit.g > opaque.g + kSeenThrough);  // a hand-placed tree's leaves
   const ::Color said = middle_of(stage, leaf_against_the_sun(1.0, true, kStill, false), "cut_out_said_not");
   CHECK(luma(said) == luma(opaque));  // a net, a grille
 }
@@ -209,9 +212,9 @@ TEST_CASE("a plant's scattered copies are foliage, blended or cut out, though th
   const SceneDesc dark = leaf_against_the_sun(0.0, true, kStill, unsaid);
   const SceneDesc lit = leaf_against_the_sun(1.0, true, kStill, unsaid);
   const ::Color opaque = middle_of_planted(stage, dark, "plant_opaque");
-  CHECK(middle_of_planted(stage, lit, "plant_translucent").g > opaque.g + kNoticeably);
+  CHECK(middle_of_planted(stage, lit, "plant_translucent").g > opaque.g + kSeenThrough);
   CHECK(middle_of_planted(stage, blended(lit), "plant_blend_translucent").g >
-        middle_of_planted(stage, blended(dark), "plant_blend_opaque").g + kNoticeably);
+        middle_of_planted(stage, blended(dark), "plant_blend_opaque").g + kSeenThrough);
   const ::Color said = middle_of_planted(stage, leaf_against_the_sun(1.0, true, kStill, false), "plant_said_not");
   CHECK(luma(said) == luma(opaque));
 }
