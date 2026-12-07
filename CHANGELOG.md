@@ -20,8 +20,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - Normal maps now bend the light the way glTF says (see Fixed): bumps that showed as dents show
   as bumps. A game whose normal maps are OpenGL style (green up, as glTF and most tools export)
   needs no change. A game that worked around the dents must undo the workaround, or its bumps
-  now show as dents: give back the green it flipped in a normal map, and make a negative strength
-  (glTF `normalTexture.scale`, a ground layer's `normal_scale`) positive again.
+  now show as dents: give back the green it flipped in a normal map (an object's or a ground
+  layer's), and make a negative glTF `normalTexture.scale` positive again.
 
 ### Fixed
 

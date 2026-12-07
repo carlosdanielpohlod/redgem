@@ -397,6 +397,7 @@ constexpr Rgb kGrey{kMiddle, kMiddle, kMiddle};
 constexpr Vec3 kSunFromFar{0.0f, -1.0f, 1.0f};
 constexpr Vec3 kSunFromNear{0.0f, -1.0f, -1.0f};
 constexpr int kClearlyBrighter = 30;  // a pixel's channels add up to this much more, at least
+constexpr float kSunStrength = 1.0f;
 
 void add_leaning_picture(TerrainPictures& pictures, std::uint8_t green) {
   add_layer_picture(pictures, flat(kGrey), level_height);
@@ -411,6 +412,7 @@ NodeDesc sun_toward(Vec3 travel) {
   NodeDesc light;
   light.name = "Sun";
   light.light = LightDesc{};
+  light.light->intensity = kSunStrength;
   light.local.rotation = quat_look_rotation(normalize(travel), Vec3::forward());
   return light;
 }
