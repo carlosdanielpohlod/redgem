@@ -194,6 +194,13 @@ the same pull request.
   Refraction sees opaque geometry on screen
   only; overlapping water layers and transparent objects are not captured. Absorption affects
   the path from the bottom to the camera; incident lighting of submerged objects is not attenuated by water.
+- Only a material's color pictures of 8-bit RGB or RGBA get smaller copies made in linear light.
+  Gray color pictures, KTX2 pictures that bring their own copies, ground layers and particle
+  pictures take the card's copies, averaged as sRGB values: a fine light and dark pattern on them
+  looks a little darker from afar. A picture is sorted as color or data when it is first sent to
+  the card: one that a material starts reading as a color later (in the editor) keeps its copies
+  until the scene loads again. A scene that is not decoded ahead makes these copies on the main
+  thread, after decoding the picture there.
 - Images support PNG, JPEG and static WebP, at most 8192 pixels a side (a sky picture may also
   be Radiance `.hdr`). Animated WebP is not read. WebP is decoded on the CPU and uploaded as
   ordinary pixels. Scene textures may also be KTX2 (Basis Universal ETC1S or UASTC, through

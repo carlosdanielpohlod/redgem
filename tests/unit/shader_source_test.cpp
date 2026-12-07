@@ -299,7 +299,8 @@ TEST_CASE("the screen's picture is encoded with the same sRGB curve color pictur
   const std::string lit = shaders::lit_fragment();
   const std::size_t tint = lit.find("linearFromSrgb(texture(specularColorMap");
   REQUIRE(tint != std::string::npos);
-  CHECK(lit.find("vec3 linearFromSrgb(") < tint);  // declared before the reflection's tint reads it
+  CHECK(lit.find("vec3 linearFromSrgb(vec3 shown);") < tint);  // declared before the tint reads it
+  CHECK(contains(lit, shaders::kSrgbDecode));                  // and defined
 }
 
 TEST_CASE("the adaptation shader exposes for middle grey as the engine's math does") {

@@ -167,6 +167,11 @@ Texture2D card_texture(const Image& picture) {
   return plain_texture(picture);
 }
 
+// Whether a picture gets its smaller copies made in linear light: a color one of 8-bit RGB or RGBA
+// texels (`channels` from byte_channels). Other formats, gray or deeper than 8 bits, keep theirs
+// and get the card's copies.
+bool gets_linear_mipmaps(PictureUse use, int channels) { return use == PictureUse::Color && channels != 0; }
+
 // A scene's picture decoded on the CPU, no bigger than the game's cap, with its smaller copies
 // made in linear light when it is a color one (nothing when it cannot be read). Caller releases it.
 Image decoded_scene_picture(const ImageData& image, PictureUse use) {
@@ -174,8 +179,7 @@ Image decoded_scene_picture(const ImageData& image, PictureUse use) {
   if (!IsImageValid(decoded)) return decoded;
   fit_picture(decoded, texture_cap().load());
   const int channels = byte_channels(decoded.format);
-  // (Other formats, gray or deeper than 8 bits, keep theirs and get the card's copies.)
-  if (use == PictureUse::Data || channels == 0) return decoded;
+  if (!gets_linear_mipmaps(use, channels)) return decoded;
   const Image chain = with_linear_mipmaps(decoded, channels);
   if (!IsImageValid(chain)) return decoded;  // (the card's copies, then)
   UnloadImage(decoded);
