@@ -170,8 +170,8 @@ the same pull request.
   blade's sides (all of a blade under a pixel wide, and its tip) count as such an edge, so blades
   swaying past blades may smear a little too; the inside of a blade drawn wide is checked as an
   opaque surface. An opaque surface's history is never taken there: the ground the jitter shows
-  between thin blades still drops it and may shimmer a little. Thin cut-outs and fast details can trade smear for
-  shimmer when too few valid temporal samples remain.
+  between thin blades still drops it and may shimmer a little. Thin cut-outs and fast details can
+  trade smear for shimmer when too few valid temporal samples remain.
   It is off in the editor's scene view, and turns itself
   off, with a warning, on graphics cards that cannot draw into float textures. On OpenGL ES with
   `msaa`, the lit pass cannot keep motion per sample, so the scene's opaque objects are drawn a
