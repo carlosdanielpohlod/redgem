@@ -30,15 +30,16 @@ out vec4 fragColor;
 flat out vec4 fragCopy;
 out vec4 nowClip;
 out vec4 beforeClip;
+out vec2 fragBladeAcross;
 
 void main() {
   int record = int(instanceSlot) * TEXELS_PER_INSTANCE;
   mat4 toWorld = matrixOf(frameTexels, record);
-  fragCopy = vec4(keptOf(copyOf(record), length(toWorld[3].xyz - viewPos)), 0.0, 0.0);
-  fragCopy.x = bladesKept(fragCopy.x);
-  Blade blade = Blade(vertexPosition, vertexNormal, vertexTexCoord, vec3(1.0));
+  fragCopy = bladesCopy(vec4(keptOf(copyOf(record), length(toWorld[3].xyz - viewPos)), 0.0, 0.0));
+  Blade blade = Blade(vertexPosition, vertexNormal, vertexTexCoord, vec3(1.0), NOT_ACROSS);
   if (drawsBlades()) blade = bladeAt(vertexPosition, toWorld[3].xyz);
   fragTexCoord = blade.uv;
+  fragBladeAcross = blade.across;
   fragColor = drawsBlades() ? vec4(blade.color, BLADE_SOLID) : vertexColor;
   vec4 look = texelOf(frameTexels, record + LOOK_TEXEL);
   float ground = toWorld[3].y;
@@ -61,6 +62,7 @@ in vec4 fragColor;
 flat in vec4 fragCopy;
 in vec4 nowClip;
 in vec4 beforeClip;
+in vec2 fragBladeAcross;
 uniform sampler2D texture0;
 uniform vec4 colDiffuse;
 uniform float alphaCutoff;
@@ -74,8 +76,8 @@ out vec4 finalColor;
 // Where a pixel moved from (see kMotionMain's output), as the motion pass and the lit pass both
 // work it out: from the vertex's place now and the last frame's (nowClip, beforeClip), with the
 // last frame's depth signed for surfaces that cover a pixel only in some frames: copies drawn in a
-// pattern of their pixels, and a cut-out's edge (a leaf's), which the jitter moves across the
-// pixel. Needs SWITCH_ON, alphaDithered, alphaCutoff and fragCopy before it.
+// pattern of their pixels, a cut-out's edge (a leaf's) and grass blades, which the jitter moves
+// across the pixel. Needs SWITCH_ON, alphaDithered, alphaCutoff and fragCopy before it.
 inline constexpr const char* kMotionOf = R"GLSL(
 const float NDC_TO_TEXTURE = 0.5;   // normalized device coordinates span 2 across, a texture 1
 const float NOWHERE = 0.0001;       // a w this small was behind the last frame's camera
@@ -83,8 +85,27 @@ const float INVALID_DEPTH = -1024.0;  // the surface was behind the previous cam
 const float CUT_OUT_SOLID = 1.0;  // a texel this opaque lies inside a cut-out, off its edge
 // Whether `alpha`, a cut-out's texel as filtered, lies on its edge: only partly opaque.
 bool cutOutEdge(float alpha) { return alphaCutoff > 0.0 && alpha < CUT_OUT_SOLID; }
+const float BLADE_EDGE_PIXELS = 1.0;  // a blade's fragment this near its side covers the pixel only in some frames
+const float BLADE_LEAST_RATE = 1e-6;  // of the share across a blade, the least it changes from pixel to pixel
+const float BLADE_LEAST_HALF_WIDTH = 1e-12;  // meters: only a blade's very tip (or no blade) is narrower
+const float BLADE_OFF_EDGE = 1e6;            // pixels from a side: until noteBladeEdge runs, no edge
+// Pixels from the fragment to its blade's side, worked out by noteBladeEdge first thing in main,
+// while every fragment still runs: the share of the way out to its side it stands (Blade's across,
+// offset over half width: -1 or 1 all along a side, even by the tip, and the same up the blade),
+// and how fast that changes from pixel to pixel (the length of its gradient, whichever way the
+// blade runs on screen).
+float bladeEdgePixels = BLADE_OFF_EDGE;
+void noteBladeEdge() {
+  float share = fragBladeAcross.x / max(fragBladeAcross.y, BLADE_LEAST_HALF_WIDTH);
+  float rate = length(vec2(dFdx(share), dFdy(share)));
+  bladeEdgePixels = (1.0 - abs(share)) / max(rate, BLADE_LEAST_RATE);
+}
+// Whether the fragment is of a grass blade (grass_blades.hpp's bladesCopy) and within
+// BLADE_EDGE_PIXELS of its side: all of a blade thinner than that, and its tip. The inside of a
+// blade drawn wide (close up) is an opaque surface's.
+bool onBladeEdge() { return fragCopy.w > SWITCH_ON && bladeEdgePixels < BLADE_EDGE_PIXELS; }
 bool stochasticCoverage(float alpha) {
-  return alphaDithered > SWITCH_ON || cutOutEdge(alpha) || min(fragCopy.x, fragCopy.y) < 1.0;
+  return alphaDithered > SWITCH_ON || cutOutEdge(alpha) || min(fragCopy.x, fragCopy.y) < 1.0 || onBladeEdge();
 }
 float previousDepth(float alpha) {
   if (beforeClip.w <= NOWHERE) return INVALID_DEPTH;
@@ -108,6 +129,7 @@ bool leftOut(float alpha) {
   return alphaDithered > SWITCH_ON ? alpha <= pixelNoise() : alpha < alphaCutoff;
 }
 void main() {
+  noteBladeEdge();
   if (fadedAway(fragCopy)) discard;
   float alpha = colDiffuse.a * texture(texture0, fragTexCoord).a * fragColor.a;
   if (waterEnabled > SWITCH_ON) alpha = 1.0;
@@ -128,6 +150,7 @@ inline constexpr const char* kWritesMotion = "writesMotion";
 inline constexpr const char* kLitMotionFragment = R"GLSL(
 in vec4 nowClip;
 in vec4 beforeClip;
+in vec2 fragBladeAcross;  // a blade's across (grass_blades.hpp's Blade)
 uniform float writesMotion;
 layout(location = 1) out vec4 motionColor;
 )GLSL";

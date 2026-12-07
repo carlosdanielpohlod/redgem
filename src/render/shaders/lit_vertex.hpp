@@ -200,6 +200,7 @@ uniform mat4 previousViewProjection;   // the last frame's
 uniform float writesMotion;
 out vec4 nowClip;
 out vec4 beforeClip;
+out vec2 fragBladeAcross;  // a blade's across (grass_blades.hpp's Blade)
 
 // Where the vertex (at `world` now, of the copy whose record starts at `record`; at `position`,
 // placed by `toWorld` over `ground`) is seen now and was the frame before, when the pass writes motion.
@@ -217,7 +218,7 @@ out vec2 fragTexCoord;
 out vec4 fragColor;
 out vec3 fragNormal;
 flat out vec3 fragTint;
-flat out vec4 fragCopy;                  // kept as it fades out (x) and in (y), lit as facing up (z)
+flat out vec4 fragCopy;                  // kept as it fades out (x) and in (y), lit as facing up (z), of blades (w)
 flat out vec3 fragUp;
 out vec3 fragLocal;                      // the vertex in its mesh's own space (terrains' weights are laid over it)
 
@@ -228,11 +229,10 @@ void main() {
   mat3 normalToWorld = mat3(texelOf(frameTexels, record + NORMAL_TEXEL).xyz, texelOf(frameTexels, record + NORMAL_TEXEL + 1).xyz,
                             texelOf(frameTexels, record + NORMAL_TEXEL + 2).xyz);
   vec4 copy = copyOf(record);
-  fragCopy = vec4(keptOf(copy, length(toWorld[3].xyz - viewPos)), copy.w, 0.0);
-  fragCopy.x = bladesKept(fragCopy.x);
+  fragCopy = bladesCopy(vec4(keptOf(copy, length(toWorld[3].xyz - viewPos)), copy.w, 0.0));
   fragUp = copy.w > 0.0 ? normalize(mat3(toWorld) * UP) : UP;  // (only grass asks for it)
   float ground = toWorld[3].y;
-  Blade blade = Blade(vertexPosition, vertexNormal, vertexTexCoord, vec3(1.0));
+  Blade blade = Blade(vertexPosition, vertexNormal, vertexTexCoord, vec3(1.0), NOT_ACROSS);
   if (drawsBlades()) blade = bladeAt(vertexPosition, toWorld[3].xyz);
   if (posed(look)) {
     toWorld = skeletonPose(frameTexels, int(look.a));  // (worked out once, for the position and the normals)
@@ -247,6 +247,7 @@ void main() {
   fragColor = drawsBlades() ? vec4(blade.color, BLADE_SOLID) : vertexColor;
   fragNormal = normalize(normalToWorld * shaped(blade.normal, frameTexels, shapes, NORMAL_DELTA));
   fragTint = look.rgb;
+  fragBladeAcross = blade.across;
   noteMotion(world, record, toWorld, position, ground);
   gl_Position = matProjection * matView * world;
 }
