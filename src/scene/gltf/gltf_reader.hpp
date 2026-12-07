@@ -85,6 +85,7 @@ class GltfReader {
   std::optional<PrimitiveDesc> load_primitive(const cgltf_primitive& primitive, const std::string& mesh_name);
   std::nullopt_t dropped(const std::string& mesh_name, const std::string& why);
   // A mesh exported without normals is lit as if it faced up everywhere.
+  void fit_second_uv_set(PrimitiveDesc& primitive, const std::string& mesh_name);
   void ensure_normals(PrimitiveDesc& primitive, const std::string& mesh_name);
   // The shape keys of a mesh's parts, their names and starting weights. Keys that do not fit
   // every part alike (a different number of them, or not one delta per vertex) are left out of

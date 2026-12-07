@@ -39,6 +39,9 @@ inline constexpr Vector3 kForwardAxis{0.0f, 0.0f, 1.0f};
 ::Color to_raylib(redgem::Color color);
 Vector3 to_raylib(Vec3 v);
 Vec3 to_vec3(Vector3 v);
+// The UV sets of a material's metallic-roughness, normal, occlusion and emissive maps, as the lit
+// shader's uvSets takes them (x, y, z, w).
+Vector4 uv_sets_vector(const UvSets& sets);
 // A color's four channels as the 0..1 numbers shaders take.
 std::array<float, kColorChannels> color_floats(::Color color);
 // A glTF matrix (16 floats, column by column) as a raylib Matrix (whose fields are declared row by row).

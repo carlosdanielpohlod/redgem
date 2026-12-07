@@ -131,6 +131,22 @@ TEST_CASE("the pieces of a split primitive keep every vertex's own color and ski
   }
 }
 
+TEST_CASE("the pieces of a split primitive keep every vertex's second UV set") {
+  PrimitiveDesc strip = numbered_strip();
+  const std::size_t vertices = strip.positions.size() / config::kFloatsPerPosition;
+  for (std::size_t vertex = 0; vertex < vertices; ++vertex) {
+    strip.texcoords1.insert(strip.texcoords1.end(), {static_cast<float>(vertex), 0.0f});
+  }
+  for (const PrimitiveDesc& piece : split_primitive(strip, kSplitMaxVertices)) {
+    const std::size_t count = piece.positions.size() / config::kFloatsPerPosition;
+    REQUIRE(piece.texcoords1.size() == count * config::kFloatsPerTexcoord);
+    for (std::size_t vertex = 0; vertex < count; ++vertex) {
+      CHECK(piece.texcoords1[vertex * config::kFloatsPerTexcoord] ==
+            doctest::Approx(piece.positions[vertex * config::kFloatsPerPosition]));
+    }
+  }
+}
+
 TEST_CASE("the triangles of a split primitive still join the same points, in the same order") {
   const PrimitiveDesc strip = numbered_strip();
   std::vector<std::uint32_t> rebuilt;
@@ -150,6 +166,7 @@ TEST_CASE("a split primitive without optional data gets none made up") {
   for (const PrimitiveDesc& piece : split_primitive(strip, kSplitMaxVertices)) {
     CHECK(piece.colors.empty());
     CHECK(piece.texcoords.empty());
+    CHECK(piece.texcoords1.empty());
     CHECK(piece.joints.empty());
     CHECK(piece.weights.empty());
   }

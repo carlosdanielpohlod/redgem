@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <limits>
 
 #include "scene/scene_config.hpp"
@@ -25,6 +26,12 @@ std::string primitive_shape_problem(const PrimitiveDesc& primitive) {
   if (!whole_vertices) return "primitive has vertices without a whole position and normal";
   if (!whole_triangles_of(primitive.indices, vertex_count)) return "primitive has invalid triangle indices";
   return {};
+}
+
+bool reads_second_uv_set(const MaterialDesc& material) {
+  const UvSets& sets = material.uv_sets;
+  const int slots[] = {sets.base_color, sets.metallic_roughness, sets.normal, sets.occlusion, sets.emissive};
+  return std::find(std::begin(slots), std::end(slots), kSecondUvSet) != std::end(slots);
 }
 
 bool fits_primitive(const MorphTarget& target, const PrimitiveDesc& primitive) {

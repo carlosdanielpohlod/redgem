@@ -664,3 +664,93 @@ TEST_CASE("a caller's smaller glTF budget is enforced before accessor data is re
   CHECK(loaded.error.find("loading byte budget") != std::string::npos);
   CHECK(loaded.scene.meshes.empty());
 }
+
+namespace {
+
+constexpr int kSecondSet = 1;
+
+// The triangle with both UV sets, and materials: one whose metallic-roughness map reads the
+// second set, one whose slots all read the first.
+Gltf triangle_with_two_uv_sets() {
+  Gltf file = triangle();
+  const std::vector<float> first = {0, 0, 1, 0, 0, 1};
+  const std::vector<float> second = {0.5f, 0.5f, 1, 0.5f, 0.5f, 1};
+  file.primitive()["attributes"]["TEXCOORD_0"] =
+      file.add_accessor(file.add_view(first), kFloatComponent, kTriangleCorners, "VEC2");
+  file.primitive()["attributes"]["TEXCOORD_1"] =
+      file.add_accessor(file.add_view(second), kFloatComponent, kTriangleCorners, "VEC2");
+  file.doc["images"] = json::array({{{"uri", "bark.png"}}});
+  file.doc["textures"] = json::array({{{"source", 0}}});
+  const json second_set = {{"index", 0}, {"texCoord", kSecondSet}};
+  const json first_set = {{"index", 0}};
+  file.doc["materials"] =
+      json::array({{{"name", "Bark"}, {"pbrMetallicRoughness", {{"metallicRoughnessTexture", second_set}}}},
+                   {{"name", "Plain"}, {"pbrMetallicRoughness", {{"metallicRoughnessTexture", first_set}}}}});
+  return file;
+}
+
+}  // namespace
+
+TEST_CASE("a texture slot reads the UV set its material says, and a part keeps the second set it reads") {
+  const Scratch scratch;
+  Gltf file = triangle_with_two_uv_sets();
+  file.primitive()["material"] = 0;
+  const LoadResult result = load_gltf_scene(written(scratch, file));
+  REQUIRE_MESSAGE(result.ok, result.error);
+  CHECK(result.scene.materials[0].uv_sets.metallic_roughness == kSecondUvSet);
+  CHECK(result.scene.materials[0].uv_sets.base_color == kFirstUvSet);
+  CHECK(result.scene.materials[1].uv_sets.metallic_roughness == kFirstUvSet);
+  const PrimitiveDesc& part = result.scene.meshes[0].primitives[0];
+  CHECK(part.texcoords1 == std::vector<float>{0.5f, 0.5f, 1, 0.5f, 0.5f, 1});
+  CHECK(part.texcoords == std::vector<float>{0, 0, 1, 0, 0, 1});
+}
+
+TEST_CASE("a part whose material reads no second UV set does not keep one") {
+  const Scratch scratch;
+  Gltf file = triangle_with_two_uv_sets();
+  file.primitive()["material"] = 1;
+  const LoadResult result = load_gltf_scene(written(scratch, file));
+  REQUIRE_MESSAGE(result.ok, result.error);
+  CHECK(result.scene.meshes[0].primitives[0].texcoords1.empty());
+}
+
+TEST_CASE("a part whose material reads a second UV set it has not reads the first there, with a warning") {
+  const Scratch scratch;
+  Gltf file = triangle_with_two_uv_sets();
+  file.primitive()["material"] = 0;
+  file.primitive()["attributes"].erase("TEXCOORD_1");
+  const LoadResult result = load_gltf_scene(written(scratch, file));
+  REQUIRE_MESSAGE(result.ok, result.error);
+  const PrimitiveDesc& part = result.scene.meshes[0].primitives[0];
+  CHECK(part.texcoords1 == part.texcoords);
+  CHECK(warned(result, "TEXCOORD_1"));
+}
+
+TEST_CASE("a part with only a second UV set keeps it for the material that reads it") {
+  const Scratch scratch;
+  Gltf file = triangle_with_two_uv_sets();
+  file.primitive()["material"] = 0;
+  file.primitive()["attributes"].erase("TEXCOORD_0");
+  const LoadResult result = load_gltf_scene(written(scratch, file));
+  REQUIRE_MESSAGE(result.ok, result.error);
+  const PrimitiveDesc& part = result.scene.meshes[0].primitives[0];
+  CHECK(part.texcoords1 == std::vector<float>{0.5f, 0.5f, 1, 0.5f, 0.5f, 1});
+  CHECK_FALSE(warned(result, "TEXCOORD_1"));
+}
+
+TEST_CASE("a second UV set of the wrong kind leaves the part in, reading its first set") {
+  const Scratch scratch;
+  Gltf file = triangle_with_two_uv_sets();
+  const std::vector<float> wrong = {0, 0, 0, 1, 0, 0, 0, 1, 0};
+  file.primitive()["attributes"]["TEXCOORD_1"] =
+      file.add_accessor(file.add_view(wrong), kFloatComponent, kTriangleCorners, "VEC3");
+  for (const int material : {0, 1}) {
+    file.primitive()["material"] = material;
+    const LoadResult result = load_gltf_scene(written(scratch, file));
+    REQUIRE_MESSAGE(result.ok, result.error);
+    REQUIRE(result.scene.meshes.size() == 1);
+    REQUIRE(result.scene.meshes[0].primitives.size() == 1);
+    const PrimitiveDesc& part = result.scene.meshes[0].primitives[0];
+    CHECK((material == 0 ? part.texcoords1 == part.texcoords : part.texcoords1.empty()));
+  }
+}

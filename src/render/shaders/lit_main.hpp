@@ -33,7 +33,7 @@ void main() {
   float rough = roughness;
   float metal = metallic;
   if (hasSurfaceMap > SWITCH_ON) {
-    vec3 surface = texture(surfaceMap, fragTexCoord).rgb;
+    vec3 surface = texture(surfaceMap, uvOf(uvSets.x)).rgb;
     rough *= surface.g;
     metal *= surface.b;
   }
@@ -43,7 +43,7 @@ void main() {
   if (!gl_FrontFacing) n = -n;  // double-sided surfaces (leaves) are lit on both sides
   if (fragCopy.z > 0.0) n = normalize(mix(n, fragUp, fragCopy.z));  // grass lit as the meadow it stands in
   vec3 flatNormal = n;
-  if (hasNormalMap > SWITCH_ON) n = mappedNormal(n, fragPosition, fragTexCoord);
+  if (hasNormalMap > SWITCH_ON) n = mappedNormal(n, fragPosition, uvOf(uvSets.y));
 #ifdef TERRAIN
   float groundOcclusion = 1.0;
   if (terrainLayers > 0) {
@@ -84,7 +84,7 @@ void main() {
     color += lightSurface(n, v, l, pointLightColors[i] * falloff * cone * PI, albedo, f0, rough, metal) * throughShadow(shadow);
   }
 
-  float occlusion = mix(1.0, max(texture(occlusionMap, fragTexCoord).r, MIN_OCCLUSION), occlusionStrength);
+  float occlusion = mix(1.0, max(texture(occlusionMap, uvOf(uvSets.z)).r, MIN_OCCLUSION), occlusionStrength);
 #ifdef TERRAIN
   occlusion *= groundOcclusion;
 #endif
@@ -93,7 +93,7 @@ void main() {
   color += aroundThroughLeaf(flatNormal, albedo) * ambientStrength * occlusion;
 
   vec3 glow = emissive;
-  if (hasEmissiveMap > SWITCH_ON) glow *= pow(texture(emissiveMap, fragTexCoord).rgb, vec3(GAMMA));
+  if (hasEmissiveMap > SWITCH_ON) glow *= pow(texture(emissiveMap, uvOf(uvSets.w)).rgb, vec3(GAMMA));
 #ifdef CLEARCOAT
   if (coatWeight > 0.0) glow *= 1.0 - coatBlend(v);
 #endif

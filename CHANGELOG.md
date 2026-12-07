@@ -49,6 +49,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   blade's sides (all of a thin blade) now count as covering a pixel only in some frames, as a
   cut-out's edge does, and keep their history; the inside of a blade drawn wide is still checked
   as an opaque surface.
+- A texture slot reads the UV set its glTF material says (`texCoord`): `TEXCOORD_1` as well as
+  `TEXCOORD_0`, for the base color, metallic-roughness, normal, occlusion and emissive maps.
+  Before, every map read `TEXCOORD_0`: a bark whose roughness map is laid out on the second set
+  showed the wrong part of it. A part keeps its second set only when its material reads it.
 
 ## [0.8.1] - 2026-12-06
 

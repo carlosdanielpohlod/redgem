@@ -39,7 +39,8 @@ namespace redgem::shaders {
 inline constexpr const char* kLitHead = R"GLSL(
 #version 330
 in vec3 fragPosition;
-in vec2 fragTexCoord;
+in vec2 fragTexCoord;                // the base color's UV set
+in vec2 fragOtherTexCoord;           // the other one
 in vec4 fragColor;
 in vec3 fragNormal;
 flat in vec3 fragTint;             // per copy of the mesh, multiplies the base color
@@ -55,6 +56,8 @@ uniform float normalScale;
 uniform sampler2D surfaceMap;      // glTF metallic-roughness: G = roughness, B = metallic
 uniform float hasSurfaceMap;
 uniform sampler2D occlusionMap;    // R = ambient occlusion
+uniform float baseColorSet;        // the UV set the base color reads (0 or 1)
+uniform vec4 uvSets;               // and the metallic-roughness (x), normal (y), occlusion (z) and emissive (w) maps
 uniform float occlusionStrength;   // 0 when the material has no occlusion map
 uniform vec4 colDiffuse;
 uniform float metallic;
@@ -113,6 +116,10 @@ float geometrySmith(float nv, float nl, float rough) {
   float k = (rough + 1.0) * (rough + 1.0) / SMITH_K_DIVISOR;
   return (nv / (nv * (1.0 - k) + k)) * (nl / (nl * (1.0 - k) + k));
 }
+
+const float FIRST_UV_SET = 0.0;  // TEXCOORD_0: the coat's maps read it
+// The UVs of a texture slot reading UV set `set` (0 or 1).
+vec2 uvOf(float set) { return abs(set - baseColorSet) < HALF ? fragTexCoord : fragOtherTexCoord; }
 
 // (Clamped: rounding can push the cosine of two unit vectors past 1, and pow of a negative is undefined.)
 vec3 fresnel(float cosTheta, vec3 f0) { return f0 + (1.0 - f0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), FRESNEL_POWER); }

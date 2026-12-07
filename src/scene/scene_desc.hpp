@@ -79,6 +79,18 @@ struct WaterDesc {
 };
 
 // glTF metallic-roughness material. Image fields index SceneDesc::images (kNoIndex when absent).
+// The UV set (glTF texCoord) each of a material's main texture slots reads: 0 (TEXCOORD_0) or
+// kSecondUvSet (TEXCOORD_1). The coat's and other slots read the first.
+inline constexpr int kFirstUvSet = 0;
+inline constexpr int kSecondUvSet = 1;
+struct UvSets {
+  int base_color = kFirstUvSet;
+  int metallic_roughness = kFirstUvSet;
+  int normal = kFirstUvSet;
+  int occlusion = kFirstUvSet;
+  int emissive = kFirstUvSet;
+};
+
 struct MaterialDesc {
   std::string name;
   Color base_color;
@@ -102,6 +114,7 @@ struct MaterialDesc {
   // Lit as skin: light wraps past its shadow edge, reddened, as it does in the flesh under it, and it
   // shines with two soft highlights of its own (the material's custom property `shading = "skin"`).
   bool skin = false;
+  UvSets uv_sets;
   // Leaves, grass, ferns: swaying in the wind, drawn on both sides and lit through by the sun from
   // behind (the material's custom property `foliage`). Not said, the engine tells from the material
   // and how it is drawn (see render_math::with_found_foliage).
@@ -109,6 +122,9 @@ struct MaterialDesc {
   ClearcoatDesc clearcoat;
   WaterDesc water;
 };
+
+// Whether a slot of a material reads the second UV set (TEXCOORD_1).
+bool reads_second_uv_set(const MaterialDesc& material);
 
 // A shape key (glTF morph target) of a primitive: how far each of its vertices moves, and how its
 // normal turns, when the key is applied whole (weight 1).
@@ -121,6 +137,8 @@ struct PrimitiveDesc {
   std::vector<float> positions;        // xyz
   std::vector<float> normals;          // xyz, same count as positions
   std::vector<float> texcoords;        // uv, empty when absent
+  // uv of the second set (TEXCOORD_1); empty when absent, or when no slot of its material reads it.
+  std::vector<float> texcoords1;
   std::vector<std::uint8_t> colors;    // rgba, empty when absent
   std::vector<std::uint32_t> indices;  // triangle list
   // Skinning (both empty on rigid meshes): for each vertex, up to 4 joints of the node's skin and
