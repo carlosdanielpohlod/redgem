@@ -2,7 +2,8 @@
 
 // The meshes of grass blades the graphics card shapes (see blade_look.hpp): each vertex holds, in
 // place of a position, the number of its blade, how far along the blade it is (0 at the root, 1 at
-// the tip) and its side (-1 or 1 across the blade, 0 for the tip). Pure: no window needed.
+// the tip) and its side (-1 or 1 across the blade, 0 for the tip). A card's (a look with cards) are
+// the same, but its tip has two sides, as its root does. Pure: no window needed.
 
 #include <cstddef>
 #include <string>
@@ -19,6 +20,10 @@ inline constexpr int kMostBlades = 4096;
 // tip; two triangles a segment but the last, which narrows to the tip in one.
 std::size_t blade_vertices(int segments);
 std::size_t blade_triangles(int segments);
+// A card's (BladeLook::cards): two vertices at the start of each segment and two at its tip, and
+// two triangles a segment.
+std::size_t card_vertices(int segments);
+std::size_t card_triangles(int segments);
 
 // The mesh drawing `look`'s blades with `material`, its bounds wide and high enough for every
 // blade it may grow (so its copies are culled right).

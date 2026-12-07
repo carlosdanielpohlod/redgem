@@ -332,6 +332,7 @@ void Renderer::Impl::send_blade_look(const BladeLook& look, const BladeUniforms&
   rlSetUniform(uniforms.bend, bend.data(), SHADER_UNIFORM_VEC4, 1);
   rlSetUniform(uniforms.levels, levels.data(), SHADER_UNIFORM_VEC4, 1);
   send_blade_kinds(look, uniforms);
+  send_blade_cards(look.cards, uniforms);
 }
 
 // A blade mesh's tufts, seed stems, their heads and tones (see shaders/grass_blades.hpp).
@@ -346,6 +347,13 @@ void Renderer::Impl::send_blade_kinds(const BladeLook& look, const BladeUniforms
   rlSetUniform(uniforms.heads, heads.data(), SHADER_UNIFORM_VEC4, 1);
   rlSetUniform(uniforms.head_tint, &look.head_tint.x, SHADER_UNIFORM_VEC3, 1);
   rlSetUniform(uniforms.dry_tint, &look.dry_tint.x, SHADER_UNIFORM_VEC3, 1);
+}
+
+// A card mesh's atlas, or that its mesh draws blades (no columns; see shaders/grass_blades.hpp).
+void Renderer::Impl::send_blade_cards(const CardAtlas& atlas, const BladeUniforms& uniforms) {
+  const std::array<float, kVec4> cards{static_cast<float>(atlas.columns), static_cast<float>(atlas.rows), atlas.aspect,
+                                       atlas.least_tilt};
+  rlSetUniform(uniforms.cards, cards.data(), SHADER_UNIFORM_VEC4, 1);
 }
 
 // A blade mesh's look, or that the part draws no blades.

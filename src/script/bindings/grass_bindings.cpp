@@ -26,7 +26,7 @@ namespace {
 using namespace binding;
 
 constexpr int kFieldArgs = 17;
-constexpr int kLookNumbers = 30;  // see LookAt
+constexpr int kLookNumbers = 34;  // see LookAt
 constexpr int kLevelParts = 3;    // a share of the blades, their segments, and the distance it takes over
 constexpr int kMostLevels = 3;
 constexpr int kAnswerParts = 2;  // an id and how many copies (cells) were placed
@@ -45,7 +45,11 @@ constexpr mrb_float kMostSpikelets = 16.0;
 constexpr mrb_float kShortestStems = 1.0;  // times the blades' length: stems stand no lower
 constexpr mrb_float kLongestStems = 3.0;
 constexpr mrb_float kBrightestTint = 2.0;
-constexpr int kChannels = 3;  // a tint's red, green and blue
+constexpr int kChannels = 3;                // a tint's red, green and blue
+constexpr mrb_float kMostCardCells = 16.0;  // columns or rows of an atlas
+constexpr mrb_float kOneCell = 1.0;         // the fewest rows of an atlas
+constexpr mrb_float kNarrowestCard = 0.01;  // times its length
+constexpr mrb_float kWidestCard = 8.0;
 // Where each of the look's numbers is (Grass.look_numbers).
 enum LookAt {
   kBlades,
@@ -73,7 +77,11 @@ enum LookAt {
   kBrightness,
   kDryTips,
   kHeadTint,
-  kDryTint = kHeadTint + kChannels
+  kDryTint = kHeadTint + kChannels,
+  kCardColumns = kDryTint + kChannels,
+  kCardRows,
+  kCardAspect,
+  kLeastTilt
 };
 
 SceneDesc& scene_desc(mrb_state* mrb) {
@@ -99,10 +107,11 @@ void read_sizes(mrb_state* mrb, mrb_value look, BladeLook& blades) {
   blades.width = static_cast<float>(more_than(mrb, look_number(mrb, look, kWidth), kNothing, "width"));
 }
 
-// How they lean and curl, and how dark their roots are.
+// How they lean and curl (a card either way), and how dark their roots are.
 void read_bends(mrb_state* mrb, mrb_value look, BladeLook& blades) {
+  const mrb_float least_curl = blades.draws_cards() ? -kHalfTurn : kNothing;
   blades.tilt = static_cast<float>(from_to(mrb, look_number(mrb, look, kTilt), kNothing, kRightAngle, "tilt"));
-  blades.curl = static_cast<float>(from_to(mrb, look_number(mrb, look, kCurl), kNothing, kHalfTurn, "curl"));
+  blades.curl = static_cast<float>(from_to(mrb, look_number(mrb, look, kCurl), least_curl, kHalfTurn, "curl"));
   blades.root_shade =
       static_cast<float>(from_to(mrb, look_number(mrb, look, kRootShade), kNoShare, kWholeShare, "root_shade"));
 }
@@ -158,14 +167,32 @@ void read_tones(mrb_state* mrb, mrb_value look, BladeLook& blades) {
   blades.dry_tint = tint_at(mrb, look, kDryTint, "dry_tint");
 }
 
+// How many columns and rows of cells an atlas has: none (blades), or at least one of each.
+int cells_at(mrb_state* mrb, mrb_value look, LookAt at, mrb_float least, const char* name) {
+  return static_cast<int>(std::lround(from_to(mrb, look_number(mrb, look, at), least, kMostCardCells, name)));
+}
+
+// The rest of a card look's atlas (its columns read first: they say whether the look draws cards):
+// its rows, the cards' width for their length, and the least they lean (no more than the most, tilt).
+void read_cards(mrb_state* mrb, mrb_value look, BladeLook& blades) {
+  CardAtlas& atlas = blades.cards;
+  if (!blades.draws_cards()) return;
+  atlas.rows = cells_at(mrb, look, kCardRows, kOneCell, "atlas rows");
+  atlas.aspect =
+      static_cast<float>(from_to(mrb, look_number(mrb, look, kCardAspect), kNarrowestCard, kWidestCard, "aspect"));
+  atlas.least_tilt = static_cast<float>(from_to(mrb, look_number(mrb, look, kLeastTilt), kNothing, blades.tilt, "lie"));
+}
+
 // The blades' look, as Grass.field hands it on (Grass.look_numbers: see LookAt).
 BladeLook look_arg(mrb_state* mrb, mrb_value look) {
   if (!is_list(look) || RARRAY_LEN(look) != kLookNumbers)
-    mrb_raise(mrb, E_ARGUMENT_ERROR, "a blade look has 30 numbers");
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "a blade look has 34 numbers");
   BladeLook blades;
+  blades.cards.columns = cells_at(mrb, look, kCardColumns, kNothing, "atlas columns");
   read_counts(mrb, look, blades);
   read_sizes(mrb, look, blades);
   read_bends(mrb, look, blades);
+  read_cards(mrb, look, blades);
   read_tufts(mrb, look, blades);
   read_stems(mrb, look, blades);
   read_heads(mrb, look, blades);

@@ -35,6 +35,23 @@ void add_blade_vertices(PrimitiveDesc& part, int blade, int segments) {
   add_vertex(part, blade, 1.0f, kTip);
 }
 
+// A card's vertices: a left and a right one at the start of each segment, and at its tip.
+void add_card_vertices(PrimitiveDesc& part, int card, int segments) {
+  for (int row = 0; row <= segments; ++row) {
+    const float along = static_cast<float>(row) / static_cast<float>(segments);
+    add_vertex(part, card, along, kLeft);
+    add_vertex(part, card, along, kRight);
+  }
+}
+
+// A card's triangles, its first vertex at `first`: a quad a segment.
+void add_card_triangles(PrimitiveDesc& part, std::uint32_t first, int segments) {
+  for (std::uint32_t quad = 0; quad < static_cast<std::uint32_t>(segments); ++quad) {
+    const std::uint32_t at = first + quad * kSidesPerSegment;
+    part.indices.insert(part.indices.end(), {at, at + 1, at + kNextRight, at, at + kNextRight, at + kNextLeft});
+  }
+}
+
 // A blade's triangles, its first vertex at `first`: a quad a segment, the last a triangle to the tip.
 void add_blade_triangles(PrimitiveDesc& part, std::uint32_t first, int segments) {
   const auto quads = static_cast<std::uint32_t>(segments - 1);
@@ -58,6 +75,22 @@ float spikelet_of(const BladeLook& look) {
   return look.stems > 0.0f && look.spikelets > 0 ? longest_of(look) * look.spikelet_length : 0.0f;
 }
 
+// How much longer a card grows as its level thins toward the next (the shader's `widened`): all its
+// kept cards grow to cover what the left out ones did.
+float thinning_growth(const BladeLook& look) { return look.kept > 0.0f ? 1.0f / std::sqrt(look.kept) : 1.0f; }
+
+// Every card reaches no farther than its roots' circle, its length and half its width beyond (both
+// grown as a lighter level's are), nor higher than its length, nor lower (curled into the ground).
+Bounds card_bounds(const BladeLook& look) {
+  const float longest = look.longest * look.widen * thinning_growth(look);
+  const float reach = look.radius + longest * (1.0f + kHalf * look.cards.aspect);
+  Bounds bounds;
+  bounds.min = {-reach, -longest, -reach};
+  bounds.max = {reach, longest, reach};
+  bounds.valid = true;
+  return bounds;
+}
+
 // Every blade reaches no farther than its roots' circle (and its tuft's), its length (and a
 // spikelet's) and half its width (or its head's) beyond, nor higher than its length (and a spikelet's).
 Bounds blade_bounds(const BladeLook& look) {
@@ -71,13 +104,18 @@ Bounds blade_bounds(const BladeLook& look) {
   return bounds;
 }
 
-PrimitiveDesc blade_part(int blades, int segments, int material) {
+PrimitiveDesc blade_part(int blades, int segments, int material, bool cards) {
   PrimitiveDesc part;
   part.material = material;
   for (int blade = 0; blade < blades; ++blade) {
     const auto first = static_cast<std::uint32_t>(part.positions.size() / kPerPosition);
-    add_blade_vertices(part, blade, segments);
-    add_blade_triangles(part, first, segments);
+    if (cards) {
+      add_card_vertices(part, blade, segments);
+      add_card_triangles(part, first, segments);
+    } else {
+      add_blade_vertices(part, blade, segments);
+      add_blade_triangles(part, first, segments);
+    }
   }
   return part;
 }
@@ -88,13 +126,17 @@ std::size_t blade_vertices(int segments) { return static_cast<std::size_t>(segme
 
 std::size_t blade_triangles(int segments) { return static_cast<std::size_t>(segments - 1) * kTrianglesPerQuad + 1; }
 
+std::size_t card_vertices(int segments) { return static_cast<std::size_t>(segments + 1) * kSidesPerSegment; }
+
+std::size_t card_triangles(int segments) { return static_cast<std::size_t>(segments) * kTrianglesPerQuad; }
+
 MeshDesc blade_mesh(const std::string& name, const BladeLook& look, int material) {
   const int segments = segments_of(look);
   const int blades = std::clamp(look.blades, 0, kMostBlades);
   MeshDesc mesh;
   mesh.name = name;
-  mesh.primitives.push_back(blade_part(blades, segments, material));
-  mesh.bounds = blade_bounds(look);
+  mesh.primitives.push_back(blade_part(blades, segments, material, look.draws_cards()));
+  mesh.bounds = look.draws_cards() ? card_bounds(look) : blade_bounds(look);
   mesh.blades = look;
   mesh.blades.segments = segments;
   mesh.blades.blades = blades;

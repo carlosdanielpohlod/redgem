@@ -159,6 +159,10 @@ the same pull request.
   level move without telling temporal anti-aliasing how (only the camera's and the wind's motion
   is told), which may smear them a little while the camera moves. A removed field's blade meshes
   stay loaded until the scene changes.
+- Ground cover cards (`GroundCover.field`) are flat pictures: seen edge on, a standing card is a
+  line. A field takes its cells at random from one atlas, every cell as often and all leaning
+  within the same `lie:`; lying litter and standing sprouts are two fields. Far off, a cell's
+  cut-out thins as its picture's smaller mipmaps blur its alpha.
 - Temporal anti-aliasing (`antialias = "temporal"`) smears detail when the camera moves fast,
   such as a chase camera behind a fast car. Local high-motion and opening-edge rejection reduces
   history accumulation. Previous-frame depth rejects history from hidden or newly revealed

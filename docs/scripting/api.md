@@ -52,6 +52,7 @@ The scripting API of RedGem games: the classes and methods scripts use. Generate
 | [`Hitboxes`](#hitboxes) | Hit boxes on an animated character's bones, and the body part a shot hit. | [Experimental](stability.md) |
 | [`Scatter`](#scatter) | Great numbers of copies of a mesh (grass, trees, rocks), drawn only. | [Stable](stability.md) |
 | [`Grass`](#grass) | Fields of grass blades the graphics card grows over the ground, a few triangles each, far cheaper than scanned clumps. | [Experimental](stability.md) |
+| [`GroundCover`](#groundcover) | Dense, low ground cover the graphics card grows over a forest's floor (fallen leaves, clover, moss, small ferns): a grass field whose blades are cards showing the cells of an atlas. | [Experimental](stability.md) |
 | [`Save`](#save) | What the game keeps between runs. | [Stable](stability.md) |
 | [`HTTP`](#http) | Web requests; the answer comes to the block. | [Stable](stability.md) |
 | [`HTTP::Response`](#httpresponse) | What a web request's block is given. | [Stable](stability.md) |
@@ -918,9 +919,17 @@ Great numbers of copies of a mesh (grass, trees, rocks), drawn only. See [../lev
 
 Fields of grass blades the graphics card grows over the ground, a few triangles each, far cheaper than scanned clumps. *Experimental.* See [../levels.md#grass-forests-and-cities](../levels.md#grass-forests-and-cities).
 
-- `Grass.field(String | GameObject template, area: [Vector3, Vector3], ground: GameObject, spacing: Numeric = 1.0, seed: Integer = 0, scale: Numeric | Range[Numeric] = 1.0, layer: String | Symbol | nil = nil, least: Numeric | nil = nil, lods: Array[[Numeric, Integer, Numeric]] | nil = nil, **untyped options) -> Grass`: lays a patch of blades in each cell of a grid about spacing meters a side over the ground (leaning with it), drawn with the template mesh's material, each blade coloured by one of the blades of its picture. The look: blades:, segments:, radius:, length: (a range), width:, tilt:, curl:, root_shade:, tufts:, tuft_radius:, fan:, tuft_heights:, stems:, head:, head_width:, stem_length:, spikelets:, spikelet_length:, spread:, dry:, heart:, brightness:, dry_tips:, head_tint:, dry_tint: (see Grass::LOOK): arching tufts, seed stems with branching heads, dry blades, dry tips and brightness spread. lods: [[share of the blades, segments, meters], ...] lighter levels of fewer, wider blades. tints:, tint_variation:, fade:, normals_up:, cover_from: as Scatter.place's *Experimental.*
+- `Grass.field(String | GameObject template, area: [Vector3, Vector3], ground: GameObject, spacing: Numeric = 1.0, seed: Integer = 0, scale: Numeric | Range[Numeric] = 1.0, layer: String | Symbol | nil = nil, least: Numeric | nil = nil, lods: Array[[Numeric, Integer, Numeric]] | nil = nil, **untyped options) -> Grass`: lays a patch of blades in each cell of a grid about spacing meters a side over the ground (leaning with it), drawn with the template mesh's material, each blade coloured by one of the blades of its picture. The look: blades:, segments:, radius:, length: (a range), width:, tilt:, curl:, root_shade:, tufts:, tuft_radius:, fan:, tuft_heights:, stems:, head:, head_width:, stem_length:, spikelets:, spikelet_length:, spread:, dry:, heart:, brightness:, dry_tips:, head_tint:, dry_tint: (see Grass::LOOK): arching tufts, seed stems with branching heads, dry blades, dry tips and brightness spread. lods: [[share of the blades, segments, meters], ...] lighter levels of fewer, wider blades. tints:, tint_variation:, fade:, normals_up:, cover_from: as Scatter.place's. cards: is GroundCover.field's *Experimental.*
 - `count -> Integer`: how many patches found ground to stand on *Experimental.*
 - `remove -> bool`: takes the blades away; true the first time *Experimental.*
+
+## GroundCover
+
+Dense, low ground cover the graphics card grows over a forest's floor (fallen leaves, clover, moss, small ferns): a grass field whose blades are cards showing the cells of an atlas. *Experimental.* See [../levels.md#ground-cover-experimental](../levels.md#ground-cover-experimental).
+
+- `GroundCover.field(String | GameObject template, area: [Vector3, Vector3], ground: GameObject, spacing: Numeric = 0.5, **untyped options) -> GroundCover`: lays a patch of cards in each cell of a grid about spacing meters a side over the ground, each card one cell of the template material's picture, an atlas (a cut-out plant or leaf standing on its cell's bottom edge). The look: cards:, segments:, radius:, atlas: [columns, rows], size: (a range), aspect:, lie: (a range of radians from upright; half a pi lies flat), curl: (below zero: tips curl up), root_shade:, brightness:, dry:, dry_tint: (see GroundCover::LOOK). seed:, scale:, layer:, least:, lods: [[share of the cards, segments, meters], ...] (fewer, bigger cards), tints:, tint_variation:, fade:, normals_up:, cover_from: as Grass.field's *Experimental.*
+- `count -> Integer`: how many patches found ground to stand on *Experimental.*
+- `remove -> bool`: takes the cards away; true the first time *Experimental.*
 
 ## Save
 

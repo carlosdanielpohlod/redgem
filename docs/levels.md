@@ -504,6 +504,37 @@ ends (`cover_from`, or the template's `visible_to`) the blades shrink away the s
 ground layer takes their color. The same seed grows the same blades on every machine. `field.count` is how many patches found ground,
 and `field.remove` takes the field away. The look's numbers may still change.
 
+### Ground cover (experimental)
+
+A forest's floor seen at eye level shows its ground picture lying flat between the plants, and
+scattering enough plant meshes to hide it costs too much. Ground cover grows the low layer on
+the graphics card as a grass field grows its blades, but each blade is a card showing one cell of
+an atlas: fallen leaves, clover, moss tufts, small ferns, seedlings. A card is a few triangles the
+vertex shader places, so a field of tens of thousands of patches costs no memory a card:
+
+```ruby
+GroundCover.field("LitterAtlas", area: [Vector3[-40, 0, -40], Vector3[40, 0, 40]], ground: find("Ground"),
+                  layer: "forest", spacing: 0.5, seed: 3,
+                  cards: 24, atlas: [2, 2], size: 0.12..0.3, lie: 1.1..1.5, curl: -0.4,  # the look
+                  lods: [[0.5, 1, 8.0], [0.25, 1, 18.0]], fade: 4.0, cover_from: 30.0)
+```
+
+The template's material holds the atlas: its picture is `atlas: [columns, rows]` cells, each a
+cut-out plant or leaf standing on the cell's bottom edge (make the material a two-sided cut-out).
+Each card takes a cell at random, is between the `size`'s ends long (meters) and `aspect` times as
+wide, and leans from upright between the `lie`'s ends (radians: `0` stands up, `1.57` lies flat).
+It bends `curl` more by its tip, over `segments` pieces: above zero it droops, as a fern's frond
+arches over; below zero its tip curls up, as a dry leaf's. `root_shade` darkens it toward its
+root, `brightness` spreads the cards' brightness, and a `dry` share of them is tinted `dry_tint`.
+A patch of `cards` cards stands within `radius` of each cell of the grid, `spacing` meters apart.
+
+Everything else is a grass field's: `layer`, `least`, `seed`, `scale`, `tints`,
+`tint_variation`, `fade`, `normals_up` and `cover_from` work as `Grass.field`'s, and so do `lods`
+(`[share, segments, meters]`), except that a lighter level's cards grow longer as well as wider,
+so a level covers as much ground as the one before. Make two fields from two atlases to mix lying
+litter with standing sprouts. Cards sway with the wind, cast and take shadows (unless the template
+does not cast them) and work with temporal anti-aliasing as the blades do.
+
 ## Terrain
 
 **GameObject > Terrain** adds a square of ground, 100 m across, that you shape with a brush. It

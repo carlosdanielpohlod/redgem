@@ -821,6 +821,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/render_look_test.cpp render_system/screen_shade_render_test.cpp render_system/water_render_test.cpp render_system/scatter_lod_render_test.cpp render_system/screen_lod_render_test.cpp render_system/particle_render_test.cpp
                render_system/see_through_render_test.cpp render_system/temporal_render_test.cpp
                render_system/cut_out_render_test.cpp render_system/grass_blades_render_test.cpp
+               render_system/ground_cover_render_test.cpp
                render_system/mirrored_render_test.cpp
                render_system/view_model_render_test.cpp
                render_system/decals_render_test.cpp

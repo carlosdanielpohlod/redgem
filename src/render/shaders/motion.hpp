@@ -40,7 +40,7 @@ void main() {
   if (drawsBlades()) blade = bladeAt(vertexPosition, toWorld[3].xyz);
   fragTexCoord = blade.uv;
   fragBladeAcross = blade.across;
-  fragColor = drawsBlades() ? vec4(blade.color, BLADE_SOLID) : vertexColor;
+  fragColor = drawsBlades() ? bladeColor(blade) : vertexColor;
   vec4 look = texelOf(frameTexels, record + LOOK_TEXEL);
   float ground = toWorld[3].y;
   if (posed(look)) toWorld = skeletonPose(frameTexels, int(look.a));
