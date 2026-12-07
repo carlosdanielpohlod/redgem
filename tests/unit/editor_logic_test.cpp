@@ -257,3 +257,21 @@ TEST_CASE("framing several objects takes a ball around all of them") {
   CHECK(two.radius == doctest::Approx(5.0f));  // the far edge of the bigger one
   CHECK(editor_logic::enclosing({}).radius == 0.0f);
 }
+
+TEST_CASE("Esc is seen whether it is still down or was tapped within one slow frame") {
+  constexpr int kEscape = 256;  // raylib's KEY_ESCAPE
+  constexpr int kOther = 65;
+  CHECK(editor_logic::key_went_down(kEscape, true, {}));
+  CHECK(editor_logic::key_went_down(kEscape, false, {kOther, kEscape}));  // down and up between two frames
+  CHECK_FALSE(editor_logic::key_went_down(kEscape, false, {kOther}));
+  CHECK_FALSE(editor_logic::key_went_down(kEscape, false, {}));
+}
+
+TEST_CASE("Esc stops the game unless the user is busy in the editor, and always while the game holds the pointer") {
+  using editor_logic::EscapeState;
+  CHECK(editor_logic::escape_stops_game(EscapeState{true, false, false}));
+  CHECK(editor_logic::escape_stops_game(EscapeState{true, true, false}));
+  CHECK(editor_logic::escape_stops_game(EscapeState{true, true, true}));  // the only way back
+  CHECK_FALSE(editor_logic::escape_stops_game(EscapeState{true, false, true}));
+  CHECK_FALSE(editor_logic::escape_stops_game(EscapeState{false, true, false}));  // nothing runs
+}

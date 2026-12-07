@@ -124,14 +124,17 @@ void EditorApp::feed_game() {
   game_input_.origin_x = viewport_->screen_x;
   game_input_.origin_y = viewport_->screen_y;
   // Nobody playing asks for the pointer: it goes back to the person at the machine.
-  if (!game_input_.enabled) window_->set_cursor_locked(false);
+  if (!game_input_.enabled) release_pointer();
 }
+
+void EditorApp::release_pointer() { window_->set_cursor_locked(false); }
 
 bool EditorApp::game_has_input() const { return viewport_->focused && session_->play_state() == PlayState::Playing; }
 
 void EditorApp::retire_game_view() {
   if (!game_view_) return;
-  if (game_view_->switched_scene()) upload_preview_assets();  // back to the edited scene's assets
+  release_pointer();  // (before anything that takes time: the user is never left without it)
+  if (game_view_->switched_scene()) begin_preview_restore();  // back to the edited scene's assets
   game_view_.reset();
 }
 

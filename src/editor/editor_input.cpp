@@ -5,6 +5,7 @@
 #include <imgui.h>
 #include <raylib.h>
 
+#include "editor/editor_logic.hpp"
 #include "editor/keyboard.hpp"
 #include "editor/scene_viewport.hpp"
 
@@ -19,18 +20,27 @@ bool keys_fly_camera() { return ctrl_down() || IsMouseButtonDown(MOUSE_BUTTON_RI
 }  // namespace
 
 void EditorApp::handle_shortcuts() {
+  // Esc is the only key the game does not own while playing.
+  if (!editing() && escape_pressed() && escape_stops_game()) {
+    stop();
+    return;
+  }
   if (shortcuts_blocked()) return;
   const bool was_editing = editing();  // Play and Stop below take effect on the next frame's shortcuts
   if (ctrl_down()) handle_window_shortcuts(was_editing);
-  if (was_editing) {
-    handle_editing_shortcuts();
-  } else if (IsKeyPressed(KEY_ESCAPE)) {
-    stop();  // the only key the game does not own while playing
-  }
+  if (was_editing) handle_editing_shortcuts();
 }
 
 // Shortcuts stay out of what is typed into a field, and of a drag or a dialog.
 bool EditorApp::shortcuts_blocked() const { return ImGui::GetIO().WantTextInput || editing_blocked(); }
+
+bool EditorApp::escape_pressed() const {
+  return editor_logic::key_went_down(KEY_ESCAPE, IsKeyPressed(KEY_ESCAPE), take_pressed_keys());
+}
+
+bool EditorApp::escape_stops_game() const {
+  return editor_logic::escape_stops_game({!editing(), IsCursorHidden(), shortcuts_blocked()});
+}
 
 // Ctrl + a key, whether a game runs or not: Play / Stop and the panel toggles (as in VS Code).
 void EditorApp::handle_window_shortcuts(bool was_editing) {

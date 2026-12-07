@@ -6,6 +6,7 @@
 #include <imgui.h>
 #include <raylib.h>
 
+#include "core/frame_budget.hpp"
 #include "editor/editor_config.hpp"
 #include "editor/editor_logic.hpp"
 #include "editor/scene_overlays.hpp"
@@ -43,8 +44,12 @@ constexpr Hint kViewportHints[] = {
 }  // namespace
 
 void EditorApp::render_viewport_texture() {
-  if (viewport_->target.id == 0) return;
   Engine* runtime = session_->runtime();
+  if (runtime == nullptr && restoring_preview()) {
+    restore_preview_share();  // (with or without a view to show it in)
+    return;
+  }
+  if (viewport_->target.id == 0) return;
   if (runtime == nullptr) {
     draw_edited_scene();
   } else if (session_->play_state() == PlayState::Paused) {
@@ -93,9 +98,48 @@ void EditorApp::aim_viewport_camera() {
 }
 
 void EditorApp::upload_preview_assets() {
-  renderer_->upload(session_->preview_desc());
+  preview_restore_.cancel();
+  renderer_->upload(session_->preview_desc());  // (drops what a restore readied)
+  note_preview_uploaded();
+}
+
+void EditorApp::upload_restored_preview() {
+  preview_restore_.cancel();
+  renderer_->upload(session_->preview_desc(), kPreviewStagedScene);
+  note_preview_uploaded();
+}
+
+void EditorApp::note_preview_uploaded() {
   preview_upload_ = renderer_->scene_upload_count();
   preview_generation_ = session_->preview_generation();
+}
+
+void EditorApp::clear_viewport() {
+  if (viewport_->target.id == 0) return;
+  BeginTextureMode(viewport_->target);
+  ClearBackground(rgba(kViewportBackground));
+  EndTextureMode();
+}
+
+// The game's assets go first, so the card never holds both scenes at once.
+void EditorApp::begin_preview_restore() {
+  renderer_->upload(SceneDesc{});
+  preview_restore_.begin(session_->preview_generation());
+}
+
+void EditorApp::drop_preview_restore() {
+  if (!restoring_preview()) return;
+  preview_restore_.cancel();
+  renderer_->drop_staged();
+}
+
+void EditorApp::restore_preview_share() {
+  clear_viewport();
+  session_->sync_preview_assets({});  // (an edit meanwhile makes a new preview: it is readied instead)
+  if (preview_restore_.restart_for(session_->preview_generation())) renderer_->drop_staged();
+  const FrameBudget budget({}, kPreviewRestoreSecondsPerFrame);
+  const auto& desc = session_->preview_desc();
+  if (renderer_->stage(desc, kPreviewStagedScene, kPreviewRestoreBytesPerFrame, budget)) upload_restored_preview();
 }
 
 // Objects and materials created in the editor, and terrain that was sculpted.
