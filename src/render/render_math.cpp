@@ -30,6 +30,11 @@ Vector3 to_raylib(Vec3 v) { return {v.x, v.y, v.z}; }
 
 Vec3 to_vec3(Vector3 v) { return {v.x, v.y, v.z}; }
 
+Vector4 uv_sets_vector(const UvSets& sets) {
+  return {static_cast<float>(sets.metallic_roughness), static_cast<float>(sets.normal),
+          static_cast<float>(sets.occlusion), static_cast<float>(sets.emissive)};
+}
+
 std::array<float, kColorChannels> color_floats(::Color color) {
   const float full = static_cast<float>(config::kMaxColorByte);
   return {static_cast<float>(color.r) / full, static_cast<float>(color.g) / full, static_cast<float>(color.b) / full,

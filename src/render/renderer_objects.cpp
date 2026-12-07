@@ -70,6 +70,7 @@ const MaterialDesc& Renderer::Impl::factors_of(int material) const {
 bool Renderer::Impl::apply_material(int index, render_math::AlphaPass pass) {
   const MaterialDesc& factors = factors_of(index);
   send_water(factors.water, pass);
+  send_uv_sets(factors.uv_sets, pass);
   const render_math::AlphaTest test = render_math::alpha_test(factors, wind, pass);
   if (pass == render_math::AlphaPass::Shadow) {
     send(depth_shader, depth_uniforms.alpha_cutoff, test.cutoff);
@@ -96,6 +97,20 @@ void Renderer::Impl::send_alpha(const render_math::AlphaTest& test) {
   send(shader, lit_uniforms.alpha_dithered, test.dithered ? kOn : kOff);
   send(shader, lit_uniforms.alpha_mixed, test.mixed ? kOn : kOff);
   send(shader, lit_uniforms.wind, test.sway);
+}
+
+// Which UV set each texture slot reads: the base color's in every pass (it cuts the alpha), the
+// others' in the lit one.
+void Renderer::Impl::send_uv_sets(const UvSets& sets, render_math::AlphaPass pass) {
+  const auto base = static_cast<float>(sets.base_color);
+  if (pass == render_math::AlphaPass::Shadow) {
+    send(depth_shader, depth_uniforms.base_color_set, base);
+  } else if (for_temporal(pass)) {
+    send(motion_shader, motion_uniforms.base_color_set, base);
+  } else {
+    send(shader, lit_uniforms.base_color_set, base);
+    send(shader, lit_uniforms.uv_sets, render_math::uv_sets_vector(sets));
+  }
 }
 
 // What of a material the motion pass leaves out, and how it sways: as the lit pass.

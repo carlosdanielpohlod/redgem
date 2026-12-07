@@ -36,7 +36,7 @@ void main() {
   int record = int(instanceSlot) * TEXELS_PER_INSTANCE;
   mat4 toWorld = matrixOf(frameTexels, record);
   fragCopy = bladesCopy(vec4(keptOf(copyOf(record), length(toWorld[3].xyz - viewPos)), 0.0, 0.0));
-  Blade blade = Blade(vertexPosition, vertexNormal, vertexTexCoord, vec3(1.0), NOT_ACROSS);
+  Blade blade = Blade(vertexPosition, vertexNormal, baseUv(), vec3(1.0), NOT_ACROSS);
   if (drawsBlades()) blade = bladeAt(vertexPosition, toWorld[3].xyz);
   fragTexCoord = blade.uv;
   fragBladeAcross = blade.across;

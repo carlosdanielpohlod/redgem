@@ -837,6 +837,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/camera_marker_render_test.cpp
                render_system/local_shadow_render_test.cpp
                render_system/exposure_foliage_render_test.cpp
+               render_system/uv_sets_render_test.cpp
                render_system/terrain_render_test.cpp
                render_system/auto_lod_render_test.cpp
                render_system/render_stage.cpp)
