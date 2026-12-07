@@ -66,6 +66,7 @@ class PrimitiveSplitter {
     append_vertex_values(piece_.positions, source_.positions, vertex, config::kFloatsPerPosition);
     append_vertex_values(piece_.normals, source_.normals, vertex, config::kFloatsPerNormal);
     if (has_.texcoords) append_vertex_values(piece_.texcoords, source_.texcoords, vertex, config::kFloatsPerTexcoord);
+    if (has_.texcoords1) append_vertex_values(piece_.texcoords1, source_.texcoords1, vertex, config::kFloatsPerTexcoord);
     if (has_.colors) append_vertex_values(piece_.colors, source_.colors, vertex, config::kChannelsPerColor);
     copy_target_deltas(vertex);
     if (!has_.skin) return;
@@ -102,6 +103,7 @@ VertexData vertex_data_of(const PrimitiveDesc& primitive) {
   const std::size_t influences = vertex_count * config::kJointsPerVertex;
   VertexData has;
   has.texcoords = primitive.texcoords.size() == vertex_count * config::kFloatsPerTexcoord;
+  has.texcoords1 = primitive.texcoords1.size() == vertex_count * config::kFloatsPerTexcoord;
   has.colors = primitive.colors.size() == vertex_count * config::kChannelsPerColor;
   has.skin = primitive.joints.size() == influences && primitive.weights.size() == influences;
   return has;

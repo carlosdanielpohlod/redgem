@@ -146,7 +146,8 @@ std::size_t bytes_of(const std::vector<Element>& elements) {
 std::size_t mesh_bytes(const MeshDesc& mesh) {
   std::size_t bytes = 0;
   for (const PrimitiveDesc& piece : mesh.primitives) {
-    bytes += bytes_of(piece.positions) + bytes_of(piece.normals) + bytes_of(piece.texcoords) + bytes_of(piece.colors) +
+    bytes += bytes_of(piece.positions) + bytes_of(piece.normals) + bytes_of(piece.texcoords) + bytes_of(piece.texcoords1) +
+             bytes_of(piece.colors) +
              bytes_of(piece.indices) + bytes_of(piece.joints) + bytes_of(piece.weights);
   }
   return bytes;
@@ -259,7 +260,9 @@ void Renderer::Impl::bind_textures(Material& material, const MaterialDesc& sourc
                                       {MATERIAL_MAP_OCCLUSION, source.occlusion_image},
                                       {render_detail::kCoatFactorMap, source.clearcoat.factor_image},
                                       {render_detail::kCoatRoughnessMap, source.clearcoat.roughness_image},
-                                      {render_detail::kCoatNormalMap, source.clearcoat.normal_image}};
+                                      {render_detail::kCoatNormalMap, source.clearcoat.normal_image},
+                                      {render_detail::kSpecularMap, source.specular.factor_image},
+                                      {render_detail::kSpecularColorMap, source.specular.color_image}};
   for (const auto& [slot, image] : maps) {
     material.maps[slot].texture =
         has_texture(textures, image) ? textures[static_cast<std::size_t>(image)] : blank_map(slot);
@@ -282,7 +285,8 @@ void Renderer::Impl::refresh_material_values(const SceneDesc& desc) {
     forget_kept_cascades();  // (they cast their shadows by the old ones)
   }
   loaded_factors = desc.materials;
-  material_factors = with_emission(loaded_factors, emission_overrides);
+  skinned_materials = render_math::skinned_materials(desc);
+  refresh_material_factors();
   skins = desc.skins;
 }
 
@@ -294,6 +298,9 @@ void Renderer::Impl::upload_new_meshes(const SceneDesc& desc) {
   }
   note_blade_meshes(desc, first);
   if (morph_deltas.size() != morph_texture_floats) remake_morph_texture();
+  if (meshes.size() == first) return;
+  skinned_materials = render_math::skinned_materials(desc);  // (a new mesh may have a skeleton)
+  refresh_material_factors();                                // (or be a plant's)
 }
 
 void Renderer::Impl::note_blade_meshes(const SceneDesc& desc, std::size_t first) {
@@ -344,6 +351,8 @@ void Renderer::Impl::release_assets() {
   materials.clear();
   material_factors.clear();
   loaded_factors.clear();
+  skinned_materials.clear();
+  planted_meshes.clear();  // (the next scene's meshes are other ones)
 }
 
 void Renderer::Impl::release_meshes() {

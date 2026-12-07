@@ -21,7 +21,7 @@ std::uint64_t node_bytes(const NodeDesc& node) {
          bytes(node.children) + property_bytes(node.props);
 }
 std::uint64_t primitive_bytes(const PrimitiveDesc& primitive) {
-  std::uint64_t size = bytes(primitive.positions) + bytes(primitive.normals) + bytes(primitive.texcoords) +
+  std::uint64_t size = bytes(primitive.positions) + bytes(primitive.normals) + bytes(primitive.texcoords) + bytes(primitive.texcoords1) +
                        bytes(primitive.colors) + bytes(primitive.indices) + bytes(primitive.joints) +
                        bytes(primitive.weights) + bytes(primitive.targets);
   for (const auto& target : primitive.targets) size += bytes(target.positions) + bytes(target.normals);
@@ -29,10 +29,7 @@ std::uint64_t primitive_bytes(const PrimitiveDesc& primitive) {
 }
 int shifted(int index, int offset) { return index == kNoIndex ? kNoIndex : index + offset; }
 void move_material(SceneDesc& target, MaterialDesc material, int offset) {
-  for (int* image : {&material.base_color_image, &material.metallic_roughness_image, &material.normal_image,
-                     &material.occlusion_image, &material.emissive_image, &material.clearcoat.factor_image,
-                     &material.clearcoat.roughness_image, &material.clearcoat.normal_image})
-    *image = shifted(*image, offset);
+  for (int* image : material_images(material)) *image = shifted(*image, offset);
   target.materials.push_back(std::move(material));
 }
 void move_mesh(SceneDesc& target, MeshDesc mesh, int offset) {

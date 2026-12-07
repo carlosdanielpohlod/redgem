@@ -18,10 +18,26 @@ inline constexpr int kCoatFactorMap = MATERIAL_MAP_METALNESS;
 inline constexpr int kCoatRoughnessMap = MATERIAL_MAP_HEIGHT;
 inline constexpr int kCoatNormalMap = MATERIAL_MAP_CUBEMAP;
 
-// The texture maps materials use (base color, emission, normal, metallic-roughness, occlusion).
-inline constexpr int kMaterialMaps[] = {MATERIAL_MAP_ALBEDO,    MATERIAL_MAP_EMISSION,  MATERIAL_MAP_NORMAL,
-                                        MATERIAL_MAP_ROUGHNESS, MATERIAL_MAP_OCCLUSION, kCoatFactorMap,
-                                        kCoatRoughnessMap,      kCoatNormalMap};
+// The specular strength and color maps (KHR_materials_specular) take two more unused entries, but
+// their texture units are past every frame slot (renderer_impl.hpp): 8 and 9 are the frame's.
+inline constexpr int kSpecularMap = MATERIAL_MAP_IRRADIANCE;
+inline constexpr int kSpecularColorMap = MATERIAL_MAP_PREFILTER;
+inline constexpr int kSpecularUnit = 27;
+inline constexpr int kSpecularColorUnit = 28;
+
+// A texture map of materials and the texture unit it is bound to.
+struct MaterialMap {
+  int map;
+  int unit;
+};
+// The texture maps materials use (base color, emission, normal, metallic-roughness, occlusion,
+// the coat's and the specular ones).
+inline constexpr MaterialMap kMaterialMaps[] = {
+    {MATERIAL_MAP_ALBEDO, MATERIAL_MAP_ALBEDO},       {MATERIAL_MAP_EMISSION, MATERIAL_MAP_EMISSION},
+    {MATERIAL_MAP_NORMAL, MATERIAL_MAP_NORMAL},       {MATERIAL_MAP_ROUGHNESS, MATERIAL_MAP_ROUGHNESS},
+    {MATERIAL_MAP_OCCLUSION, MATERIAL_MAP_OCCLUSION}, {kCoatFactorMap, kCoatFactorMap},
+    {kCoatRoughnessMap, kCoatRoughnessMap},           {kCoatNormalMap, kCoatNormalMap},
+    {kSpecularMap, kSpecularUnit},                    {kSpecularColorMap, kSpecularColorUnit}};
 
 // Meshes being drawn through one shader, from the view raylib is in (between BeginMode3D and
 // EndMode3D).

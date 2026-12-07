@@ -86,6 +86,12 @@ bool skin(const cgltf_material& material) {
   return get_string(parsed.properties, props::kShading).value_or("") == props::kSkin;
 }
 
+// What a material's custom properties say of whether it is foliage (nothing when they do not).
+std::optional<bool> foliage(const cgltf_material& material) {
+  if (material.extras.data == nullptr) return std::nullopt;
+  return get_bool(parse_extras(material.extras.data).properties, props::kFoliage);
+}
+
 // Limits also keep malformed custom properties from creating invalid shader arithmetic.
 constexpr double kMaxWaveHeight = 10.0;
 constexpr double kMinWavelength = 0.05;
@@ -114,6 +120,19 @@ WaterDesc water_of(const cgltf_material& material) {
   water.absorption.y = water_number(properties, props::kAbsorptionGreen, water.absorption.y, 0.0, kMaxAbsorption);
   water.absorption.z = water_number(properties, props::kAbsorptionBlue, water.absorption.z, 0.0, kMaxAbsorption);
   return water;
+}
+
+// The UV set a texture slot reads: glTF's texCoord, when it is one the engine keeps (else the first).
+int uv_set_of(const cgltf_texture_view& view) { return view.texcoord == kSecondUvSet ? kSecondUvSet : kFirstUvSet; }
+
+UvSets uv_sets_of(const cgltf_material& material) {
+  UvSets sets;
+  sets.base_color = uv_set_of(material.pbr_metallic_roughness.base_color_texture);
+  sets.metallic_roughness = uv_set_of(material.pbr_metallic_roughness.metallic_roughness_texture);
+  sets.normal = uv_set_of(material.normal_texture);
+  sets.occlusion = uv_set_of(material.occlusion_texture);
+  sets.emissive = uv_set_of(material.emissive_texture);
+  return sets;
 }
 
 }  // namespace
@@ -169,6 +188,16 @@ void GltfReader::read_clearcoat(const cgltf_material& material, MaterialDesc& ou
   if (out.clearcoat.normal_image != kNoIndex) out.clearcoat.normal_scale = coat.clearcoat_normal_texture.scale;
 }
 
+void GltfReader::read_specular(const cgltf_material& material, MaterialDesc& out) const {
+  if (material.has_ior) out.specular.ior = material.ior.ior;
+  if (!material.has_specular) return;
+  const cgltf_specular& specular = material.specular;
+  out.specular.factor = specular.specular_factor;
+  out.specular.color = vec3_from(specular.specular_color_factor);
+  out.specular.factor_image = image_of(specular.specular_texture);
+  out.specular.color_image = image_of(specular.specular_color_texture);
+}
+
 void GltfReader::read_detail_textures(const cgltf_material& material, MaterialDesc& out) const {
   out.normal_image = image_of(material.normal_texture);
   if (out.normal_image != kNoIndex) out.normal_scale = material.normal_texture.scale;
@@ -183,6 +212,8 @@ MaterialDesc GltfReader::load_material(const cgltf_material& material) const {
   read_pbr(material, out);
   read_detail_textures(material, out);
   read_clearcoat(material, out);
+  read_specular(material, out);
+  out.uv_sets = uv_sets_of(material);
   out.water = water_of(material);
   out.emissive = emissive_of(material);
   out.alpha_mode = alpha_mode_of(material.alpha_mode);
@@ -190,6 +221,7 @@ MaterialDesc GltfReader::load_material(const cgltf_material& material) const {
   out.double_sided = material.double_sided;
   out.dithered = dithered(material);
   out.skin = skin(material);
+  out.foliage = foliage(material);
   return out;
 }
 

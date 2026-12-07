@@ -19,6 +19,9 @@ bool switches_levels(const ScatterSet& set) { return !set.lods.empty() || !set.d
 using Cell = std::pair<int, int>;  // which cell, along x and along z
 
 constexpr float kBehindEverything = std::numeric_limits<float>::max();  // a copy of no known cell
+// A copy lies within twice its cell's largest radius of the center it is judged by: its sphere's
+// center, or its origin, which its sphere encloses (see lay_out_level).
+constexpr float kCopyReach = 2.0f;
 
 Cell cell_of(Vec3 position) {
   return {static_cast<int>(std::floor(position.x / kScatterCell)),
@@ -63,20 +66,30 @@ bool partly_too_small(const View& view, const ScatterChunk& chunk) {
   return chunk.largest_copy < copy_angle(view) * farthest;
 }
 
-// Whether every copy of a cell is drawn: all in range, and big enough to see from its far side.
+// Whether every copy of a cell is drawn: all in range and in view, and big enough to see from its
+// far side.
 bool drawn_whole(const View& view, const ScatterChunk& chunk, Reach reach) {
-  return reach == Reach::All && !partly_too_small(view, chunk);
+  if (reach != Reach::All) return false;
+  return sphere_inside_frustum(view.frustum, chunk.sphere.center, chunk.sphere.radius) &&
+         !partly_too_small(view, chunk);
+}
+
+// Whether any of a copy may show in the view, swaying in the wind as it does.
+bool copy_in_view(const View& view, const ScatterChunk& chunk, Vec3 center) {
+  return sphere_in_frustum(view.frustum, center, chunk.largest_copy * kCopyReach + view.sway);
 }
 
 // Whether the copy at `center` (its place: for a set with levels of detail, its pivot) is in the
-// set's range (`span`, as the view judges it) and, as large as the cell's largest copy, big enough to see.
+// set's range (`span`, as the view judges it), in view, and, as large as the cell's largest copy,
+// big enough to see.
 bool copy_drawn(const View& view, const LevelSpan& span, const ScatterChunk& chunk, Vec3 center) {
   if (outside_distance_range(center, view.viewer, span.from, span.to)) return false;
+  if (!copy_in_view(view, chunk, center)) return false;
   return !too_small_to_see(center, chunk.largest_copy, view.viewer, copy_angle(view));
 }
 
 // The copies of one cell the view draws (see gather_set): all of them at once when all are in
-// range and big enough, else one by one.
+// range and in view, and big enough, else one by one.
 void gather_cell(InstanceBatches& batches, const View& view, const ScatterLayout& layout, const ScatterChunk& chunk,
                  const LevelSpan& span) {
   const Reach reach = reach_of(view, chunk, span.from, span.to);

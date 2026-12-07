@@ -22,6 +22,19 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   needs no change. A game that worked around the dents must undo the workaround, or its bumps
   now show as dents: give back the green it flipped in a normal map (an object's or a ground
   layer's), and make a negative glTF `normalTexture.scale` positive again.
+- A hand-placed plant whose leaves are blended by their texture (not cut out) no longer sways or
+  lets the sun through unless its material says `foliage = true` (see Changed).
+
+### Changed
+
+- Foliage (it sways in the wind, is drawn on both sides and is lit through from behind) is told
+  apart from other see-through materials. A material's custom property `foliage` says it; unsaid,
+  a material cut out by its texture is foliage unless a skeleton moves what it is on, and one
+  blended by its texture is foliage only when copies are scattered with it (`Scatter.place`,
+  `Grass.field`). Before, every textured cut-out or blended material was foliage: a deer's fur
+  glowed with the sun behind it, and window glass swayed and glowed. Cut-out trees and plants,
+  scattered or placed by hand, are foliage as before. A cut-out that is no plant (a net, a grille) can say
+  `foliage = false`.
 
 ### Fixed
 
@@ -41,6 +54,14 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   Before, a plain 2.2 power made the darkest tones several levels too dark. A color picture's
   smaller copies are made in linear light (on the loading thread when the scene is decoded ahead):
   a fine pattern of dark and light texels seen from afar shows the grey it averages to, not a darker one.
+- Materials now reflect as their `KHR_materials_specular` and `KHR_materials_ior` say: the
+  specular factor (and its map) scales all a dielectric reflects, and the index of refraction and
+  the specular color (and its map) set what it reflects head-on. Before, every dielectric reflected
+  4 % head-on: smooth leaves exported with no specular showed a grey, bluish sheen of the sky.
+- A texture slot reads the UV set its glTF material says (`texCoord`): `TEXCOORD_1` as well as
+  `TEXCOORD_0`, for the base color, metallic-roughness, normal, occlusion and emissive maps.
+  Before, every map read `TEXCOORD_0`: a bark whose roughness map is laid out on the second set
+  showed the wrong part of it. A part keeps its second set only when its material reads it.
 
 ## [0.8.1] - 2026-12-06
 

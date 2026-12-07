@@ -7,6 +7,7 @@
 #include "render/gpu_timers.hpp"
 #include "render/render_math.hpp"
 #include "render/shader_programs.hpp"
+#include "render/terrain_textures.hpp"
 #include "scene/scene_config.hpp"
 
 namespace redgem::render_detail {
@@ -18,10 +19,17 @@ constexpr int kOnePerCopy = 1;      // the vertex attribute divisor: the next nu
 // Whether the pass's shader samples that kind of texture.
 bool samples(const MeshPass& pass, int map) { return takes(pass.shader, SHADER_LOC_MAP_DIFFUSE + map); }
 
+// Whether the card has the texture unit a map is bound to (the specular maps' are high ones).
+bool card_has(const MaterialMap& entry) { return has_texture_units(entry.unit + 1); }
+
+// Whether the pass binds that map: its shader samples it, on a unit the card has.
+bool binds(const MeshPass& pass, const MaterialMap& entry) { return samples(pass, entry.map) && card_has(entry); }
+
 // Each kind of texture has its own slot, the same for every material.
 void name_texture_slots(const MeshPass& pass) {
-  for (const int map : kMaterialMaps) {
-    if (samples(pass, map)) rlSetUniform(pass.shader.locs[SHADER_LOC_MAP_DIFFUSE + map], &map, SHADER_UNIFORM_INT, 1);
+  for (const MaterialMap& entry : kMaterialMaps) {
+    if (binds(pass, entry))
+      rlSetUniform(pass.shader.locs[SHADER_LOC_MAP_DIFFUSE + entry.map], &entry.unit, SHADER_UNIFORM_INT, 1);
   }
 }
 
@@ -84,8 +92,8 @@ MeshPass begin_mesh_pass(const Shader& shader, int instance_slot) {
 }
 
 void bind_material(const MeshPass& pass, const Material& material) {
-  for (const int map : kMaterialMaps) {
-    if (samples(pass, map)) bind_texture(map, material.maps[map].texture.id);
+  for (const MaterialMap& entry : kMaterialMaps) {
+    if (binds(pass, entry)) bind_texture(entry.unit, material.maps[entry.map].texture.id);
   }
   if (!takes(pass.shader, SHADER_LOC_COLOR_DIFFUSE)) return;
   const auto color = render_math::color_floats(material.maps[MATERIAL_MAP_DIFFUSE].color);
@@ -107,8 +115,9 @@ void draw_instances(const MeshPass& pass, const Mesh& mesh, const InstanceRun& r
 
 void end_mesh_pass() {
   rlDisableVertexArray();
-  for (const int map : kMaterialMaps) {
-    rlActiveTextureSlot(map);
+  for (const MaterialMap& entry : kMaterialMaps) {
+    if (!card_has(entry)) continue;
+    rlActiveTextureSlot(entry.unit);
     rlDisableTexture();
   }
   rlActiveTextureSlot(0);

@@ -11,6 +11,8 @@
 #include <array>
 
 #include "render/culling.hpp"
+#include "render/material_specular.hpp"
+#include "render/terrain_textures.hpp"
 
 namespace redgem {
 namespace {
@@ -24,6 +26,10 @@ constexpr std::size_t kVec4 = 4;
 
 // A switch of the lit shader: on for a material that has that texture.
 float on_with(int image) { return image != kNoIndex ? kOn : kOff; }
+// On for a specular map the material has, when the card has the high units they are bound to.
+float specular_map_on(int image) {
+  return has_texture_units(render_detail::kSpecularColorUnit + 1) ? on_with(image) : kOff;
+}
 
 // Whether a view of the world draws an object: one the frame has a record of, not the view
 // model's (drawn apart), that casts a shadow when the pass is the shadow map's (and is among the
@@ -70,6 +76,7 @@ const MaterialDesc& Renderer::Impl::factors_of(int material) const {
 bool Renderer::Impl::apply_material(int index, render_math::AlphaPass pass) {
   const MaterialDesc& factors = factors_of(index);
   send_water(factors.water, pass);
+  send_uv_sets(factors.uv_sets, pass);
   const render_math::AlphaTest test = render_math::alpha_test(factors, wind, pass);
   if (pass == render_math::AlphaPass::Shadow) {
     send(depth_shader, depth_uniforms.alpha_cutoff, test.cutoff);
@@ -98,6 +105,20 @@ void Renderer::Impl::send_alpha(const render_math::AlphaTest& test) {
   send(shader, lit_uniforms.wind, test.sway);
 }
 
+// Which UV set each texture slot reads: the base color's in every pass (it cuts the alpha), the
+// others' in the lit one.
+void Renderer::Impl::send_uv_sets(const UvSets& sets, render_math::AlphaPass pass) {
+  const auto base = static_cast<float>(sets.base_color);
+  if (pass == render_math::AlphaPass::Shadow) {
+    send(depth_shader, depth_uniforms.base_color_set, base);
+  } else if (for_temporal(pass)) {
+    send(motion_shader, motion_uniforms.base_color_set, base);
+  } else {
+    send(shader, lit_uniforms.base_color_set, base);
+    send(shader, lit_uniforms.uv_sets, render_math::uv_sets_vector(sets));
+  }
+}
+
 // What of a material the motion pass leaves out, and how it sways: as the lit pass.
 void Renderer::Impl::send_motion_alpha(const render_math::AlphaTest& test, bool covering) {
   send(motion_shader, motion_uniforms.covering, covering ? kOn : kOff);
@@ -121,6 +142,15 @@ void Renderer::Impl::send_surface(const MaterialDesc& factors) {
   send(shader, lit_uniforms.has_emissive_map, on_with(factors.emissive_image));
   send(shader, lit_uniforms.foliage_translucency, render_math::translucency_of(factors, foliage_translucency));
   send(shader, lit_uniforms.skin, factors.skin ? kOn : kOff);
+  send_specular(factors.specular);
+}
+
+// How strongly, and in what color, its dielectric part reflects (render/material_specular.hpp).
+void Renderer::Impl::send_specular(const SpecularDesc& specular) {
+  send(shader, lit_uniforms.specular_f0, to_raylib(render_math::dielectric_f0(specular)));
+  send(shader, lit_uniforms.specular_weight, render_math::specular_weight(specular));
+  send(shader, lit_uniforms.has_specular_map, specular_map_on(specular.factor_image));
+  send(shader, lit_uniforms.has_specular_color_map, specular_map_on(specular.color_image));
 }
 
 void Renderer::Impl::send_clearcoat(const ClearcoatDesc& coat) {
@@ -163,6 +193,7 @@ std::size_t Renderer::Impl::draw_objects(bool depth_pass, Vec3 viewer, float det
   view.copy_min_angle = copy_angle;
   view.level_scale = level_bias;
   view.blades = blades_drawn;
+  view.sway = render_math::kSwayPerWind * wind;
   send_level_scale(depth_pass ? depth_shader : shader, depth_pass ? depth_uniforms.levels : lit_uniforms.levels,
                    level_bias);
   gather_copies(view, depth_pass);

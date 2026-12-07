@@ -46,6 +46,13 @@ bool sphere_in_frustum(const Frustum& frustum, Vec3 center, float radius) {
   return true;
 }
 
+bool sphere_inside_frustum(const Frustum& frustum, Vec3 center, float radius) {
+  for (const Frustum::Plane& plane : frustum.planes) {
+    if (dot(plane.normal, center) + plane.distance < radius) return false;
+  }
+  return true;
+}
+
 bool too_small_to_see(Vec3 center, float radius, Vec3 viewer, float min_angle) {
   const float distance = length(center - viewer);
   return distance > radius && radius < distance * min_angle;

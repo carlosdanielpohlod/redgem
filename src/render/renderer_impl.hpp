@@ -456,6 +456,8 @@ struct Renderer::Impl {
   std::vector<MaterialDesc> material_factors;  // per material, read at draw time
   std::vector<MaterialDesc> loaded_factors;    // the same, as the scene's file has them
   EmissionOverrides emission_overrides;        // what scripts change of their glow, by name
+  std::vector<int> planted_meshes;             // the meshes scattered copies may be drawn with
+  std::vector<bool> skinned_materials;         // per material: a part a skeleton moves is drawn with it
   const MaterialDesc fallback_factors;         // of parts without a material: white dielectric
   Material fallback_material{};
   std::vector<std::vector<GpuPrimitive>> meshes;    // per MeshDesc
@@ -917,7 +919,9 @@ struct Renderer::Impl {
   // true when it must be drawn without backface culling.
   bool apply_material(int index, render_math::AlphaPass pass);
   void send_surface(const MaterialDesc& factors);
+  void send_uv_sets(const UvSets& sets, render_math::AlphaPass pass);
   void send_clearcoat(const ClearcoatDesc& coat);
+  void send_specular(const SpecularDesc& specular);
   void cover_edges(bool cut_out);
   void send_alpha(const render_math::AlphaTest& test);
   // A material's uniforms for the lit pass: its surface, its alpha test and its depth stage.
@@ -981,6 +985,13 @@ struct Renderer::Impl {
   // One set's, from record `first` on. Returns the record after its last.
   void lay_out_sets(const Scattered& scattered, const render_detail::ScatterQuality& wanted);
   std::size_t lay_out_set(const ScatterSet& authored, std::size_t first);
+  // Forgets what was laid out of the sets before, and what was drawn by it.
+  void forget_layouts();
+  // Notes the materials of a mesh scattered copies are drawn with (see render_math::with_found_foliage).
+  void plant_set(const ScatterSet& set);
+  std::vector<bool> planted_materials() const;
+  // The materials as drawn: as loaded, with what scripts changed of their glow and the plants found.
+  void refresh_material_factors();
   std::vector<std::size_t> triangle_counts() const;
   bool blade_mesh(int mesh) const;
   // Whether the scattered copies are laid out already as they are now, with that quality.

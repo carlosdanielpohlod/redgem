@@ -65,6 +65,17 @@ struct ClearcoatDesc {
   float normal_scale = 1.0f;
 };
 
+// How strongly a material's dielectric part reflects, and in what color (KHR_materials_specular),
+// and its index of refraction (KHR_materials_ior), which sets how much it reflects head-on.
+inline constexpr float kDefaultIor = 1.5f;  // glTF's: 4 % reflected head-on
+struct SpecularDesc {
+  float factor = 1.0f;          // 0: the dielectric reflects nothing, even at grazing angles
+  Vec3 color = Vec3::one();     // linear RGB, tints what is reflected head-on
+  int factor_image = kNoIndex;  // A channel, times `factor`
+  int color_image = kNoIndex;   // sRGB RGB, times `color`
+  float ior = kDefaultIor;
+};
+
 // Calm-water defaults, in world meters and inverse meters for absorption.
 inline constexpr float kWaterWaveHeight = 0.08f;
 inline constexpr float kWaterWavelength = 3.0f;
@@ -84,6 +95,18 @@ struct WaterDesc {
 };
 
 // glTF metallic-roughness material. Image fields index SceneDesc::images (kNoIndex when absent).
+// The UV set (glTF texCoord) each of a material's main texture slots reads: 0 (TEXCOORD_0) or
+// kSecondUvSet (TEXCOORD_1). The coat's and other slots read the first.
+inline constexpr int kFirstUvSet = 0;
+inline constexpr int kSecondUvSet = 1;
+struct UvSets {
+  int base_color = kFirstUvSet;
+  int metallic_roughness = kFirstUvSet;
+  int normal = kFirstUvSet;
+  int occlusion = kFirstUvSet;
+  int emissive = kFirstUvSet;
+};
+
 struct MaterialDesc {
   std::string name;
   Color base_color;
@@ -107,9 +130,23 @@ struct MaterialDesc {
   // Lit as skin: light wraps past its shadow edge, reddened, as it does in the flesh under it, and it
   // shines with two soft highlights of its own (the material's custom property `shading = "skin"`).
   bool skin = false;
+  UvSets uv_sets;
+  // Leaves, grass, ferns: swaying in the wind, drawn on both sides and lit through by the sun from
+  // behind (the material's custom property `foliage`). Not said, the engine tells from the material
+  // and how it is drawn (see render_math::with_found_foliage).
+  std::optional<bool> foliage;
   ClearcoatDesc clearcoat;
+  SpecularDesc specular;
   WaterDesc water;
 };
+
+// How many images a material may show: one for each of its texture slots.
+inline constexpr std::size_t kMaterialImages = 10;
+// Every image index a material holds (kNoIndex for an empty slot), to renumber them all at once.
+std::array<int*, kMaterialImages> material_images(MaterialDesc& material);
+
+// Whether a slot of a material reads the second UV set (TEXCOORD_1).
+bool reads_second_uv_set(const MaterialDesc& material);
 
 // A shape key (glTF morph target) of a primitive: how far each of its vertices moves, and how its
 // normal turns, when the key is applied whole (weight 1).
@@ -122,6 +159,8 @@ struct PrimitiveDesc {
   std::vector<float> positions;        // xyz
   std::vector<float> normals;          // xyz, same count as positions
   std::vector<float> texcoords;        // uv, empty when absent
+  // uv of the second set (TEXCOORD_1); empty when absent, or when no slot of its material reads it.
+  std::vector<float> texcoords1;
   std::vector<std::uint8_t> colors;    // rgba, empty when absent
   std::vector<std::uint32_t> indices;  // triangle list
   // Skinning (both empty on rigid meshes): for each vertex, up to 4 joints of the node's skin and

@@ -11,10 +11,11 @@ namespace redgem {
 namespace {
 
 // Where the floats of an attribute are kept; null for the attributes that are not kept as floats.
-std::vector<float>* floats_of(cgltf_attribute_type type, PrimitiveDesc& primitive) {
+std::vector<float>* floats_of(const cgltf_attribute& attribute, PrimitiveDesc& primitive) {
+  const cgltf_attribute_type type = attribute.type;
   if (type == cgltf_attribute_type_position) return &primitive.positions;
   if (type == cgltf_attribute_type_normal) return &primitive.normals;
-  if (type == cgltf_attribute_type_texcoord) return &primitive.texcoords;
+  if (type == cgltf_attribute_type_texcoord) return attribute.index == 0 ? &primitive.texcoords : &primitive.texcoords1;
   return type == cgltf_attribute_type_weights ? &primitive.weights : nullptr;
 }
 
@@ -105,11 +106,23 @@ float target_weight(const cgltf_mesh& source, std::size_t index) {
   return index < source.weights_count ? source.weights[index] : 0.0f;
 }
 
-// Only the first set of each attribute is kept (TEXCOORD_0, COLOR_0...).
-bool is_first_set(const cgltf_attribute& attribute) { return attribute.index == 0; }
+bool second_texcoords(const cgltf_attribute& attribute) {
+  return attribute.type == cgltf_attribute_type_texcoord && attribute.index == kSecondUvSet;
+}
+
+// The first set of each attribute is kept (TEXCOORD_0, COLOR_0...), and the second UV set when the
+// part's material reads it (`second_wanted`).
+bool kept_set(const cgltf_attribute& attribute, bool second_wanted) {
+  return attribute.index == 0 || (second_wanted && second_texcoords(attribute));
+}
+
+// A second UV set of the wrong kind is left out, as if the part had none: it reads its first set.
+bool unreadable_second_set(const cgltf_attribute& attribute) {
+  return second_texcoords(attribute) && !right_kind(attribute);
+}
 
 void read_attribute(const cgltf_attribute& attribute, PrimitiveDesc& out) {
-  if (std::vector<float>* floats = floats_of(attribute.type, out)) {
+  if (std::vector<float>* floats = floats_of(attribute, out)) {
     *floats = gltf_accessors::unpack_floats(attribute.data);
   }
   if (attribute.type == cgltf_attribute_type_color) out.colors = gltf_accessors::rgba_bytes(attribute.data);
@@ -117,10 +130,10 @@ void read_attribute(const cgltf_attribute& attribute, PrimitiveDesc& out) {
 }
 
 // False when one of the attributes that are read is not of the kind glTF gives it.
-bool read_attributes(const cgltf_primitive& primitive, PrimitiveDesc& out) {
+bool read_attributes(const cgltf_primitive& primitive, bool second_wanted, PrimitiveDesc& out) {
   for (cgltf_size a = 0; a < primitive.attributes_count; ++a) {
     const cgltf_attribute& attribute = primitive.attributes[a];
-    if (!is_first_set(attribute)) continue;
+    if (!kept_set(attribute, second_wanted) || unreadable_second_set(attribute)) continue;
     if (!right_kind(attribute)) return false;
     read_attribute(attribute, out);
   }
@@ -129,6 +142,11 @@ bool read_attributes(const cgltf_primitive& primitive, PrimitiveDesc& out) {
 
 std::size_t vertex_count_of(const PrimitiveDesc& primitive) {
   return primitive.positions.size() / config::kFloatsPerPosition;
+}
+
+// Whether `material` (a number of `materials`, perhaps none) reads the second UV set.
+bool reads_second_set(const std::vector<MaterialDesc>& materials, int material) {
+  return is_index_of(material, materials.size()) && reads_second_uv_set(materials[static_cast<std::size_t>(material)]);
 }
 
 void keep_primitive(MeshDesc& mesh, PrimitiveDesc& primitive) {
@@ -181,15 +199,29 @@ std::optional<PrimitiveDesc> GltfReader::load_primitive(const cgltf_primitive& p
                                                         const std::string& mesh_name) {
   PrimitiveDesc out;
   out.material = index_of(primitive.material, data_.materials);
-  if (!read_attributes(primitive, out)) return dropped(mesh_name, "an attribute is not of the kind glTF gives it");
+  const bool second_wanted = reads_second_set(result_.scene.materials, out.material);
+  if (!read_attributes(primitive, second_wanted, out)) return dropped(mesh_name, "an attribute is not of the kind glTF gives it");
   if (out.positions.empty()) return dropped(mesh_name, "its positions cannot be read");
   ensure_normals(out, mesh_name);
+  fit_second_uv_set(out, mesh_name);
   out.targets = read_targets(primitive, out.positions.size());
   out.indices = gltf_accessors::triangle_corners(primitive.indices, vertex_count_of(out));
   if (out.indices.empty()) return dropped(mesh_name, "its triangles cannot be read");
   const std::string problem = primitive_shape_problem(out);
   if (!problem.empty()) return dropped(mesh_name, problem);
   return out;
+}
+
+// A part keeps its second UV set only when its material reads it; one whose material reads it
+// but has none reads the first set there instead.
+void GltfReader::fit_second_uv_set(PrimitiveDesc& primitive, const std::string& mesh_name) {
+  if (!reads_second_set(result_.scene.materials, primitive.material)) {
+    primitive.texcoords1.clear();
+    return;
+  }
+  if (primitive.texcoords1.size() == vertex_count_of(primitive) * config::kFloatsPerTexcoord) return;
+  warn("mesh '" + mesh_name + "': its material reads TEXCOORD_1, which it has not; reading TEXCOORD_0");
+  primitive.texcoords1 = primitive.texcoords;
 }
 
 void GltfReader::ensure_normals(PrimitiveDesc& primitive, const std::string& mesh_name) {

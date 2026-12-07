@@ -89,7 +89,8 @@ vec3 lightAround(vec3 n) {
 
 // What a surface reflects of the light around it, besides the sun and the lamps.
 vec3 ambientLight(vec3 n, vec3 v, vec3 albedo, vec3 f0, float rough, float metal) {
-  vec3 f = fresnel(max(dot(n, v), 0.0), f0);
+  float share = specularShare(metal);
+  vec3 f = share * fresnel(max(dot(n, v), 0.0), f0);
   vec3 mirror = reflect(-v, n);
   vec3 fromAround = lightAround(n);
 #ifdef SKY_PICTURE
@@ -104,7 +105,7 @@ vec3 ambientLight(vec3 n, vec3 v, vec3 albedo, vec3 f0, float rough, float metal
   // With a picture, the share reflected is the split sum's table; without, an estimate of it.
 #ifdef SKY_PICTURE
   vec2 table = texture(skyReflectance, vec2(max(dot(n, v), 0.0), rough)).rg;
-  return diffuseAmbient + reflected * (f0 * table.x + table.y);
+  return diffuseAmbient + reflected * share * (f0 * table.x + table.y);
 #else
   return diffuseAmbient + f * reflected * (1.0 - rough * ROUGH_SPECULAR_DAMPING);
 #endif

@@ -51,6 +51,14 @@ Json clearcoat(const ClearcoatDesc& value, const std::vector<std::string>& image
           {"normal_image", image(images, value.normal_image)}};
 }
 
+Json specular(const SpecularDesc& value, const std::vector<std::string>& images) {
+  return {{"factor", value.factor},
+          {"color", vector(value.color)},
+          {"ior", value.ior},
+          {"factor_image", image(images, value.factor_image)},
+          {"color_image", image(images, value.color_image)}};
+}
+
 Json surface_parameters(const MaterialDesc& value) {
   return {{"name", value.name},
           {"color", color(value.base_color)},
@@ -63,7 +71,8 @@ Json surface_parameters(const MaterialDesc& value) {
           {"cutoff", value.alpha_cutoff},
           {"double_sided", value.double_sided},
           {"dithered", value.dithered},
-          {"skin", value.skin}};
+          {"skin", value.skin},
+          {"foliage", value.foliage ? Json(*value.foliage) : Json(nullptr)}};
 }
 
 Json texture_parameters(const MaterialDesc& value, const std::vector<std::string>& images) {
@@ -78,6 +87,7 @@ Json material(const MaterialDesc& value, const std::vector<std::string>& images)
   Json out = surface_parameters(value);
   out["images"] = texture_parameters(value, images);
   out["clearcoat"] = clearcoat(value.clearcoat, images);
+  out["specular"] = specular(value.specular, images);
   out["water"] = water(value.water);
   return out;
 }

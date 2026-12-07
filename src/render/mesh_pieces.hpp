@@ -17,6 +17,7 @@ std::size_t vertex_count_of(const PrimitiveDesc& primitive);
 // is as good as none).
 struct VertexData {
   bool texcoords = false;
+  bool texcoords1 = false;  // the second UV set (see PrimitiveDesc::texcoords1)
   bool colors = false;
   bool skin = false;
 };

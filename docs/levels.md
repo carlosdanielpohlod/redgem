@@ -131,10 +131,15 @@ clearcoat (oiled or sweaty skin) still lies over it. Give
 skin a material of its own: a model whose one material covers sleeves, gloves and hands lights
 them all as skin.
 
-**Wind.** Textured cut-out and blended materials are foliage: drawn on both sides, and swaying
-with the environment's `wind`. An object whose foliage must stay still gives itself `sway =
-false`; objects moved by a skeleton (characters, and so their hair) do not sway unless they say
-`sway = true`. Copies scattered from an object sway as it does. Foliage between the camera and
+**Wind.** Foliage is drawn on both sides and sways with the environment's `wind`. A material is
+foliage when its custom property says `foliage = true`. Unsaid, it is when its texture cuts it out
+(a tree's leaves, scattered or placed by hand) and no skeleton moves what it is on, or when its
+texture blends it and copies are scattered with it (`Scatter.place`, `Grass.field`: grass cards).
+A deer's fur (on a skeleton) and window glass (blended, placed by hand) are not. A cut-out that is
+no plant (a net, a grille) says `foliage = false`. An object whose foliage must stay still gives itself `sway =
+false`; objects moved by a skeleton (characters) do not sway unless they say `sway = true`, and
+then only what is said foliage (hair whose material says `foliage = true`). A material drawn both
+ways takes both: scattered anywhere, it is a plant's; on a skeleton anywhere, it says. Copies scattered from an object sway as it does. Foliage between the camera and
 the sun lets some of its light through (the environment's `foliage_translucency`), most of it
 looking straight into the sun, held back where something shades the leaf from the sun. The sky's
 light comes through the same way, from a leaf's far side, so leaves seen from under a canopy glow
@@ -484,7 +489,7 @@ Grass.field("Wild", area: area, ground: island, layer: "grass", spacing: 0.8,
 
 The blades are drawn with the template's material: each takes one blade of its picture (the
 columns of the picture's solid texels that run longest), so a field shows the colors of the
-grass card or scan it replaces. With such a material (foliage: textured and cut out or blended)
+grass card or scan it replaces. With such a material (cut out or blended by its texture: scattered, it is foliage)
 they sway in the wind and are lit through as foliage is. Any blades cast and take shadows, and
 work with ambient occlusion and temporal anti-aliasing as other objects do.
 `scale`, `tints`, `tint_variation`, `fade`, `normals_up` and `cover_from` are as `Scatter.place`'s.

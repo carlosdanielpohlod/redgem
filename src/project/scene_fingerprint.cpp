@@ -101,6 +101,7 @@ void add_primitive(Hash& hash, const PrimitiveDesc& primitive) {
   hash.range(primitive.positions);
   hash.range(primitive.normals);
   hash.range(primitive.texcoords);
+  hash.range(primitive.texcoords1);
   hash.range(primitive.colors);
   hash.range(primitive.indices);
   hash.range(primitive.joints);

@@ -26,6 +26,8 @@ constexpr std::pair<int, const char*> kKnownUniforms[] = {
     {SHADER_LOC_MAP_DIFFUSE + kCoatFactorMap, shaders::kCoatFactorMap},
     {SHADER_LOC_MAP_DIFFUSE + kCoatRoughnessMap, shaders::kCoatRoughnessMap},
     {SHADER_LOC_MAP_DIFFUSE + kCoatNormalMap, shaders::kCoatNormalMap},
+    {SHADER_LOC_MAP_DIFFUSE + kSpecularMap, shaders::kSpecularMap},
+    {SHADER_LOC_MAP_DIFFUSE + kSpecularColorMap, shaders::kSpecularColorMap},
 };
 
 constexpr std::pair<int TerrainUniforms::*, const char*> kTerrainUniforms[] = {
@@ -77,10 +79,16 @@ constexpr LitUniform kLitUniforms[] = {
     {&LitUniforms::has_coat_roughness_map, shaders::kHasCoatRoughnessMap},
     {&LitUniforms::has_coat_normal_map, shaders::kHasCoatNormalMap},
     {&LitUniforms::coat_normal_scale, shaders::kCoatNormalScale},
+    {&LitUniforms::specular_f0, shaders::kSpecularF0},
+    {&LitUniforms::specular_weight, shaders::kSpecularWeight},
+    {&LitUniforms::has_specular_map, shaders::kHasSpecularMap},
+    {&LitUniforms::has_specular_color_map, shaders::kHasSpecularColorMap},
     {&LitUniforms::has_normal_map, shaders::kHasNormalMap},
     {&LitUniforms::normal_scale, shaders::kNormalScale},
     {&LitUniforms::has_surface_map, shaders::kHasSurfaceMap},
     {&LitUniforms::occlusion_strength, shaders::kOcclusionStrength},
+    {&LitUniforms::base_color_set, shaders::kBaseColorSet},
+    {&LitUniforms::uv_sets, shaders::kUvSets},
     {&LitUniforms::metallic, shaders::kMetallic},
     {&LitUniforms::roughness, shaders::kRoughness},
     {&LitUniforms::emissive, shaders::kEmissive},
@@ -166,6 +174,7 @@ constexpr ParticleUniform kParticleUniforms[] = {
 constexpr std::pair<int MotionUniforms::*, const char*> kMotionUniforms[] = {
     {&MotionUniforms::alpha_cutoff, shaders::kAlphaCutoff},
     {&MotionUniforms::alpha_ceiling, shaders::kAlphaCeiling},
+    {&MotionUniforms::base_color_set, shaders::kBaseColorSet},
     {&MotionUniforms::covering, shaders::kCovering},
     {&MotionUniforms::alpha_dithered, shaders::kAlphaDithered},
     {&MotionUniforms::wind, shaders::kWindAmount},
@@ -267,6 +276,7 @@ DepthUniforms find_depth_uniforms(const Shader& depth) {
   found.levels = find_level_uniforms(depth);
   found.blades = find_blade_uniforms(depth);
   found.alpha_cutoff = GetShaderLocation(depth, shaders::kAlphaCutoff);
+  found.base_color_set = GetShaderLocation(depth, shaders::kBaseColorSet);
   found.view_position = GetShaderLocation(depth, shaders::kViewPosition);
   found.wind = GetShaderLocation(depth, shaders::kWindAmount);
   found.time = GetShaderLocation(depth, shaders::kTime);
