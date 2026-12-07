@@ -27,6 +27,14 @@ std::string primitive_shape_problem(const PrimitiveDesc& primitive) {
   return {};
 }
 
+std::array<int*, kMaterialImages> material_images(MaterialDesc& material) {
+  ClearcoatDesc& coat = material.clearcoat;
+  return {&material.base_color_image, &material.metallic_roughness_image, &material.normal_image,
+          &material.occlusion_image,  &material.emissive_image,           &coat.factor_image,
+          &coat.roughness_image,      &coat.normal_image,                 &material.specular.factor_image,
+          &material.specular.color_image};
+}
+
 bool fits_primitive(const MorphTarget& target, const PrimitiveDesc& primitive) {
   const bool turns_normals_alike = target.normals.empty() || target.normals.size() == primitive.positions.size();
   return target.positions.size() == primitive.positions.size() && turns_normals_alike;

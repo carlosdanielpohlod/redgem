@@ -130,6 +130,12 @@ inline constexpr const char* kCoatNormalScale = "coatNormalScale";
 inline constexpr const char* kCoatFactorMap = "coatFactorMap";
 inline constexpr const char* kCoatRoughnessMap = "coatRoughnessMap";
 inline constexpr const char* kCoatNormalMap = "coatNormalMap";
+inline constexpr const char* kSpecularF0 = "specularF0";
+inline constexpr const char* kSpecularWeight = "specularWeight";
+inline constexpr const char* kHasSpecularMap = "hasSpecularMap";
+inline constexpr const char* kHasSpecularColorMap = "hasSpecularColorMap";
+inline constexpr const char* kSpecularMap = "specularMap";
+inline constexpr const char* kSpecularColorMap = "specularColorMap";
 // Post-processing.
 inline constexpr const char* kThreshold = "threshold";
 inline constexpr const char* kBlurStep = "blurStep";

@@ -169,6 +169,16 @@ void GltfReader::read_clearcoat(const cgltf_material& material, MaterialDesc& ou
   if (out.clearcoat.normal_image != kNoIndex) out.clearcoat.normal_scale = coat.clearcoat_normal_texture.scale;
 }
 
+void GltfReader::read_specular(const cgltf_material& material, MaterialDesc& out) const {
+  if (material.has_ior) out.specular.ior = material.ior.ior;
+  if (!material.has_specular) return;
+  const cgltf_specular& specular = material.specular;
+  out.specular.factor = specular.specular_factor;
+  out.specular.color = vec3_from(specular.specular_color_factor);
+  out.specular.factor_image = image_of(specular.specular_texture);
+  out.specular.color_image = image_of(specular.specular_color_texture);
+}
+
 void GltfReader::read_detail_textures(const cgltf_material& material, MaterialDesc& out) const {
   out.normal_image = image_of(material.normal_texture);
   if (out.normal_image != kNoIndex) out.normal_scale = material.normal_texture.scale;
@@ -183,6 +193,7 @@ MaterialDesc GltfReader::load_material(const cgltf_material& material) const {
   read_pbr(material, out);
   read_detail_textures(material, out);
   read_clearcoat(material, out);
+  read_specular(material, out);
   out.water = water_of(material);
   out.emissive = emissive_of(material);
   out.alpha_mode = alpha_mode_of(material.alpha_mode);

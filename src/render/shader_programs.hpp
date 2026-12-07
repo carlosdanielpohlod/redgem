@@ -86,6 +86,10 @@ struct LitUniforms {
   int has_coat_roughness_map = kNoLocation;
   int has_coat_normal_map = kNoLocation;
   int coat_normal_scale = kNoLocation;
+  int specular_f0 = kNoLocation;
+  int specular_weight = kNoLocation;
+  int has_specular_map = kNoLocation;
+  int has_specular_color_map = kNoLocation;
   int metallic = kNoLocation;
   int roughness = kNoLocation;
   int emissive = kNoLocation;

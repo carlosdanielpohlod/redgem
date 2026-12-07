@@ -29,8 +29,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   was read as down it. Objects' normal maps and ground layers' now light as they do in the
   modeling tools they were made in. On the island's rocks, stumps and logs, the engine's shading
   now follows the reference renders more closely.
-### Fixed
-
 - Close-up blade grass (`Grass.field`) no longer looks jagged and shimmers with temporal
   anti-aliasing on. Its blades, thinner than a pixel, were checked as opaque surfaces: as the
   jitter moved a blade on and off a pixel, the pixel's last depth seldom matched, so about one
@@ -38,6 +36,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   blade's sides (all of a thin blade) now count as covering a pixel only in some frames, as a
   cut-out's edge does, and keep their history; the inside of a blade drawn wide is still checked
   as an opaque surface.
+- Materials now reflect as their `KHR_materials_specular` and `KHR_materials_ior` say: the
+  specular factor (and its map) scales all a dielectric reflects, and the index of refraction and
+  the specular color (and its map) set what it reflects head-on. Before, every dielectric reflected
+  4 % head-on: smooth leaves exported with no specular showed a grey, bluish sheen of the sky.
 
 ## [0.8.1] - 2026-12-06
 

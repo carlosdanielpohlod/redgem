@@ -918,6 +918,7 @@ struct Renderer::Impl {
   bool apply_material(int index, render_math::AlphaPass pass);
   void send_surface(const MaterialDesc& factors);
   void send_clearcoat(const ClearcoatDesc& coat);
+  void send_specular(const SpecularDesc& specular);
   void cover_edges(bool cut_out);
   void send_alpha(const render_math::AlphaTest& test);
   // A material's uniforms for the lit pass: its surface, its alpha test and its depth stage.

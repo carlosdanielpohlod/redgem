@@ -61,7 +61,8 @@ void main() {
   rough = skinRoughness(rough);
   metal = skinMetal(metal);
   vec3 v = normalize(viewPos - fragPosition);
-  vec3 f0 = skinF0(mix(vec3(DIELECTRIC_F0), albedo, metal));
+  dielectricWeight = specularStrengthHere();
+  vec3 f0 = skinF0(mix(dielectricF0Here(), albedo, metal));
 
   vec3 toSun = normalize(-sunDirection);
   vec2 screen = screenShadeHere();

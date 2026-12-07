@@ -60,6 +60,12 @@ uniform vec4 colDiffuse;
 uniform float metallic;
 uniform float roughness;
 uniform vec3 emissive;
+uniform vec3 specularF0;           // what the dielectric part reflects head-on (render/material_specular.hpp)
+uniform float specularWeight;      // how strongly it reflects at all, at grazing angles too
+uniform sampler2D specularMap;     // A: times specularWeight
+uniform float hasSpecularMap;
+uniform sampler2D specularColorMap;  // sRGB RGB: times specularF0
+uniform float hasSpecularColorMap;
 uniform float alphaCutoff;
 uniform float alphaToCoverage;     // 1: cut-out edges are smoothed by the picture's samples
 uniform float alphaCeiling;        // at or above: not drawn (see material_alpha.hpp)
@@ -117,11 +123,28 @@ float geometrySmith(float nv, float nl, float rough) {
 // (Clamped: rounding can push the cosine of two unit vectors past 1, and pow of a negative is undefined.)
 vec3 fresnel(float cosTheta, vec3 f0) { return f0 + (1.0 - f0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), FRESNEL_POWER); }
 
+// The surface's specular strength (KHR_materials_specular), set by main: its dielectric part
+// reflects this share of what Fresnel says, head-on and at grazing angles alike.
+float dielectricWeight = 1.0;
+// The share of Fresnel's reflection a surface of that metalness keeps: all of it for a metal.
+float specularShare(float metal) { return mix(dielectricWeight, 1.0, metal); }
+
+float specularStrengthHere() {
+  if (hasSpecularMap < SWITCH_ON) return specularWeight;
+  return specularWeight * texture(specularMap, fragTexCoord).a;
+}
+
+// What the dielectric part reflects head-on, its color map in (no channel past all of it).
+vec3 dielectricF0Here() {
+  if (hasSpecularColorMap < SWITCH_ON) return min(specularF0, vec3(1.0));
+  return min(specularF0 * pow(texture(specularColorMap, fragTexCoord).rgb, vec3(GAMMA)), vec3(1.0));
+}
+
 vec3 shade(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 albedo, vec3 f0, float rough, float metal) {
   vec3 h = normalize(v + l + vec3(EPSILON));  // never the zero vector (light exactly behind the eye)
   float nl = max(dot(n, l), 0.0);
   float nv = max(dot(n, v), EPSILON);
-  vec3 f = fresnel(max(dot(h, v), 0.0), f0);
+  vec3 f = specularShare(metal) * fresnel(max(dot(h, v), 0.0), f0);
   float a = rough * rough;
   vec3 specular = distributionGGX(max(dot(n, h), 0.0), a) * geometrySmith(nv, nl, rough) * f / (SPECULAR_DIVISOR * nv * nl + EPSILON);
   vec3 diffuse = (1.0 - f) * (1.0 - metal) * albedo / PI;
