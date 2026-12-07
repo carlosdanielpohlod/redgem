@@ -74,6 +74,8 @@ struct LitUniforms {
   int normal_scale = kNoLocation;
   int has_surface_map = kNoLocation;
   int occlusion_strength = kNoLocation;
+  int base_color_set = kNoLocation;
+  int uv_sets = kNoLocation;
   int water_ready = kNoLocation;
   int water_absorption = kNoLocation;
   int water_surface = kNoLocation;
@@ -169,6 +171,7 @@ struct DepthUniforms {
   LevelUniforms levels;
   BladeUniforms blades;
   int alpha_cutoff = kNoLocation;
+  int base_color_set = kNoLocation;
   int view_position = kNoLocation;
   int wind = kNoLocation;
   int time = kNoLocation;
@@ -186,6 +189,7 @@ struct MotionUniforms {
   BladeUniforms blades;
   int alpha_cutoff = kNoLocation;
   int alpha_ceiling = kNoLocation;
+  int base_color_set = kNoLocation;
   int covering = kNoLocation;
   int alpha_dithered = kNoLocation;
   int wind = kNoLocation;

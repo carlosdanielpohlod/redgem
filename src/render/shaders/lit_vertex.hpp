@@ -33,6 +33,7 @@ in vec3 vertexNormal;
 in vec4 vertexColor;
 in vec4 vertexBoneIds;
 in vec4 vertexBoneWeights;
+in vec2 vertexTexCoord2;  // the second UV set (TEXCOORD_1), on parts whose material reads it
 // Past every place raylib binds a mesh's attributes to (rlgl.h): a shader that leaves some of
 // those unused (the motion pass, its normals) must not have its record number put in their place,
 // where drawing the copies would take the mesh's own attribute away from the other passes.
@@ -54,6 +55,12 @@ uniform float time;
 // distances (from, to, faded over) instead of its record's.
 uniform float levelScale;
 uniform vec4 levelRange;
+// The UV set the material's base color reads (0 or 1), and so the one every pass cuts its alpha by.
+uniform float baseColorSet;
+const float SECOND_UV_SET = 0.5;  // a set above this is the second
+
+vec2 baseUv() { return baseColorSet > SECOND_UV_SET ? vertexTexCoord2 : vertexTexCoord; }
+vec2 otherUv() { return baseColorSet > SECOND_UV_SET ? vertexTexCoord : vertexTexCoord2; }
 )GLSL";
 
 // Where a copy's vertex is, read from a texture of records and bones (this frame's, or in
@@ -214,7 +221,8 @@ void noteMotion(vec4 world, int record, mat4 toWorld, vec3 position, float groun
 
 inline constexpr const char* kLitVertexMain = R"GLSL(
 out vec3 fragPosition;
-out vec2 fragTexCoord;
+out vec2 fragTexCoord;                   // the base color's UV set
+out vec2 fragOtherTexCoord;              // the other one
 out vec4 fragColor;
 out vec3 fragNormal;
 flat out vec3 fragTint;
@@ -232,7 +240,7 @@ void main() {
   fragCopy = bladesCopy(vec4(keptOf(copy, length(toWorld[3].xyz - viewPos)), copy.w, 0.0));
   fragUp = copy.w > 0.0 ? normalize(mat3(toWorld) * UP) : UP;  // (only grass asks for it)
   float ground = toWorld[3].y;
-  Blade blade = Blade(vertexPosition, vertexNormal, vertexTexCoord, vec3(1.0), NOT_ACROSS);
+  Blade blade = Blade(vertexPosition, vertexNormal, baseUv(), vec3(1.0), NOT_ACROSS);
   if (drawsBlades()) blade = bladeAt(vertexPosition, toWorld[3].xyz);
   if (posed(look)) {
     toWorld = skeletonPose(frameTexels, int(look.a));  // (worked out once, for the position and the normals)
@@ -244,6 +252,7 @@ void main() {
   fragPosition = world.xyz;
   fragLocal = position;
   fragTexCoord = blade.uv;
+  fragOtherTexCoord = drawsBlades() ? blade.uv : otherUv();
   fragColor = drawsBlades() ? vec4(blade.color, BLADE_SOLID) : vertexColor;
   fragNormal = normalize(normalToWorld * shaped(blade.normal, frameTexels, shapes, NORMAL_DELTA));
   fragTint = look.rgb;

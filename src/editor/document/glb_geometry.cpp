@@ -115,6 +115,9 @@ nlohmann::json append_attributes(GlbFile& glb, const PrimitiveDesc& primitive, c
   if (!primitive.texcoords.empty()) {
     attributes[kTexcoordAttribute] = append_vertex_stream(glb, primitive.texcoords, vertices, kVec2Type);
   }
+  if (!primitive.texcoords1.empty()) {
+    attributes[kSecondTexcoordAttribute] = append_vertex_stream(glb, primitive.texcoords1, vertices, kVec2Type);
+  }
   return attributes;
 }
 

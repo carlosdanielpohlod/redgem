@@ -40,6 +40,7 @@ bool weldable(const PrimitiveDesc& primitive) {
   const std::size_t vertices = vertex_count_of(primitive);
   return !primitive.indices.empty() && primitive_shape_problem(primitive).empty() && targets_fit(primitive) &&
          whole_or_absent(primitive.texcoords, config::kFloatsPerTexcoord, vertices) &&
+         whole_or_absent(primitive.texcoords1, config::kFloatsPerTexcoord, vertices) &&
          whole_or_absent(primitive.colors, config::kChannelsPerColor, vertices) &&
          whole_or_absent(primitive.joints, config::kJointsPerVertex, vertices) &&
          whole_or_absent(primitive.weights, kFloatsPerWeight, vertices);
@@ -55,6 +56,7 @@ Streams same_streams(const PrimitiveDesc& primitive) {
   Streams streams;
   add_stream(streams, primitive.positions, config::kFloatsPerPosition);
   add_stream(streams, primitive.texcoords, config::kFloatsPerTexcoord);
+  add_stream(streams, primitive.texcoords1, config::kFloatsPerTexcoord);
   add_stream(streams, primitive.colors, config::kChannelsPerColor);
   add_stream(streams, primitive.joints, config::kJointsPerVertex);
   add_stream(streams, primitive.weights, kFloatsPerWeight);
@@ -143,6 +145,7 @@ void remap_vertices(PrimitiveDesc& primitive, const Remap& remap, std::size_t co
   remap_values(primitive.positions, config::kFloatsPerPosition, remap, count);
   remap_values(primitive.normals, kFloatsPerNormal, remap, count);
   remap_values(primitive.texcoords, config::kFloatsPerTexcoord, remap, count);
+  remap_values(primitive.texcoords1, config::kFloatsPerTexcoord, remap, count);
   remap_values(primitive.colors, config::kChannelsPerColor, remap, count);
   remap_values(primitive.joints, config::kJointsPerVertex, remap, count);
   remap_values(primitive.weights, kFloatsPerWeight, remap, count);

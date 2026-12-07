@@ -26,11 +26,11 @@ void prepareCoat(vec3 geometricNormal) {
   coatNormal = geometricNormal;
   coatRough = coatRoughness;
   if (coatWeight <= 0.0) return;
-  if (hasCoatFactorMap > SWITCH_ON) coatWeight *= texture(coatFactorMap, fragTexCoord).r;
-  if (hasCoatRoughnessMap > SWITCH_ON) coatRough *= texture(coatRoughnessMap, fragTexCoord).g;
+  if (hasCoatFactorMap > SWITCH_ON) coatWeight *= texture(coatFactorMap, uvOf(FIRST_UV_SET)).r;
+  if (hasCoatRoughnessMap > SWITCH_ON) coatRough *= texture(coatRoughnessMap, uvOf(FIRST_UV_SET)).g;
   coatRough = clamp(coatRough, MIN_ROUGHNESS, 1.0);
   if (hasCoatNormalMap > SWITCH_ON) {
-    coatNormal = mappedNormal(geometricNormal, fragPosition, fragTexCoord, coatNormalMap, coatNormalScale);
+    coatNormal = mappedNormal(geometricNormal, fragPosition, uvOf(FIRST_UV_SET), coatNormalMap, coatNormalScale);
   }
 }
 

@@ -99,6 +99,7 @@ inline constexpr const char* kZnear = "znear";
 inline constexpr const char* kPositionAttribute = "POSITION";
 inline constexpr const char* kNormalAttribute = "NORMAL";
 inline constexpr const char* kTexcoordAttribute = "TEXCOORD_0";
+inline constexpr const char* kSecondTexcoordAttribute = "TEXCOORD_1";
 inline constexpr const char* kVec3Type = "VEC3";
 inline constexpr const char* kVec2Type = "VEC2";
 inline constexpr const char* kScalarType = "SCALAR";

@@ -122,6 +122,19 @@ WaterDesc water_of(const cgltf_material& material) {
   return water;
 }
 
+// The UV set a texture slot reads: glTF's texCoord, when it is one the engine keeps (else the first).
+int uv_set_of(const cgltf_texture_view& view) { return view.texcoord == kSecondUvSet ? kSecondUvSet : kFirstUvSet; }
+
+UvSets uv_sets_of(const cgltf_material& material) {
+  UvSets sets;
+  sets.base_color = uv_set_of(material.pbr_metallic_roughness.base_color_texture);
+  sets.metallic_roughness = uv_set_of(material.pbr_metallic_roughness.metallic_roughness_texture);
+  sets.normal = uv_set_of(material.normal_texture);
+  sets.occlusion = uv_set_of(material.occlusion_texture);
+  sets.emissive = uv_set_of(material.emissive_texture);
+  return sets;
+}
+
 }  // namespace
 
 ImageData GltfReader::load_image(const cgltf_image& image, const std::filesystem::path& file) const {
@@ -200,6 +213,7 @@ MaterialDesc GltfReader::load_material(const cgltf_material& material) const {
   read_detail_textures(material, out);
   read_clearcoat(material, out);
   read_specular(material, out);
+  out.uv_sets = uv_sets_of(material);
   out.water = water_of(material);
   out.emissive = emissive_of(material);
   out.alpha_mode = alpha_mode_of(material.alpha_mode);

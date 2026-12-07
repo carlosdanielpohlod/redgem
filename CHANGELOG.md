@@ -53,6 +53,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   specular factor (and its map) scales all a dielectric reflects, and the index of refraction and
   the specular color (and its map) set what it reflects head-on. Before, every dielectric reflected
   4 % head-on: smooth leaves exported with no specular showed a grey, bluish sheen of the sky.
+- A texture slot reads the UV set its glTF material says (`texCoord`): `TEXCOORD_1` as well as
+  `TEXCOORD_0`, for the base color, metallic-roughness, normal, occlusion and emissive maps.
+  Before, every map read `TEXCOORD_0`: a bark whose roughness map is laid out on the second set
+  showed the wrong part of it. A part keeps its second set only when its material reads it.
 
 ## [0.8.1] - 2026-12-06
 

@@ -21,7 +21,7 @@ std::uint64_t node_bytes(const NodeDesc& node) {
          bytes(node.children) + property_bytes(node.props);
 }
 std::uint64_t primitive_bytes(const PrimitiveDesc& primitive) {
-  std::uint64_t size = bytes(primitive.positions) + bytes(primitive.normals) + bytes(primitive.texcoords) +
+  std::uint64_t size = bytes(primitive.positions) + bytes(primitive.normals) + bytes(primitive.texcoords) + bytes(primitive.texcoords1) +
                        bytes(primitive.colors) + bytes(primitive.indices) + bytes(primitive.joints) +
                        bytes(primitive.weights) + bytes(primitive.targets);
   for (const auto& target : primitive.targets) size += bytes(target.positions) + bytes(target.normals);
