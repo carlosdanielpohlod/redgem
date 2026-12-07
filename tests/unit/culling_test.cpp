@@ -22,6 +22,17 @@ TEST_CASE("spheres outside the view volume are culled, touching ones are kept") 
   CHECK_FALSE(sphere_in_frustum(frustum, {0.0f, 0.0f, 5.0f}, 0.1f));
 }
 
+TEST_CASE("a sphere is wholly inside the view volume only when it reaches past none of its sides") {
+  constexpr float kRadius = 0.5f;
+  constexpr Vec3 kByTheRightSide{0.8f, 0.0f, 0.0f};  // reaches past the right side, but is partly in
+  constexpr Vec3 kBeyondTheFar{0.0f, 0.0f, 3.0f};
+  const Frustum frustum = frustum_from_matrix(kIdentity);
+  CHECK(sphere_inside_frustum(frustum, Vec3::zero(), kRadius));
+  CHECK_FALSE(sphere_inside_frustum(frustum, kByTheRightSide, kRadius));
+  CHECK(sphere_in_frustum(frustum, kByTheRightSide, kRadius));
+  CHECK_FALSE(sphere_inside_frustum(frustum, kBeyondTheFar, kRadius));
+}
+
 TEST_CASE("a translated view volume moves with its matrix") {
   // Column-major translation by -10 on x: the visible cube is now centered at x = 10.
   constexpr float kShifted[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -10, 0, 0, 1};

@@ -115,6 +115,10 @@ struct MaterialDesc {
   // shines with two soft highlights of its own (the material's custom property `shading = "skin"`).
   bool skin = false;
   UvSets uv_sets;
+  // Leaves, grass, ferns: swaying in the wind, drawn on both sides and lit through by the sun from
+  // behind (the material's custom property `foliage`). Not said, the engine tells from the material
+  // and how it is drawn (see render_math::with_found_foliage).
+  std::optional<bool> foliage;
   ClearcoatDesc clearcoat;
   WaterDesc water;
 };

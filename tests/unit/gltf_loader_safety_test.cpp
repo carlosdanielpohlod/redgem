@@ -553,6 +553,20 @@ TEST_CASE("a material's custom property says whether it is lit as skin") {
   CHECK_FALSE(result.scene.materials[2].skin);
 }
 
+TEST_CASE("a material's custom property says whether it is foliage; unsaid, the engine tells") {
+  const Scratch scratch;
+  Gltf file = triangle();
+  file.doc["materials"] = json::array({{{"name", "Leaves"}, {"extras", {{"foliage", true}}}},
+                                       {{"name", "Fur"}, {"alphaMode", "MASK"}, {"extras", {{"foliage", false}}}},
+                                       {{"name", "Plain"}, {"alphaMode", "MASK"}}});
+  const LoadResult result = load_gltf_scene(written(scratch, file));
+  REQUIRE_MESSAGE(result.ok, result.error);
+  REQUIRE(result.scene.materials.size() == 3);
+  CHECK(result.scene.materials[0].foliage == std::optional<bool>(true));
+  CHECK(result.scene.materials[1].foliage == std::optional<bool>(false));
+  CHECK_FALSE(result.scene.materials[2].foliage.has_value());
+}
+
 TEST_CASE("clearcoat imports its factors and three independent texture slots") {
   constexpr float kCoat = 0.8f;
   constexpr float kRoughness = 0.2f;

@@ -277,7 +277,8 @@ void Renderer::Impl::refresh_material_values(const SceneDesc& desc) {
     forget_kept_cascades();  // (they cast their shadows by the old ones)
   }
   loaded_factors = desc.materials;
-  material_factors = with_emission(loaded_factors, emission_overrides);
+  skinned_materials = render_math::skinned_materials(desc);
+  refresh_material_factors();
   skins = desc.skins;
 }
 
@@ -289,6 +290,9 @@ void Renderer::Impl::upload_new_meshes(const SceneDesc& desc) {
   }
   note_blade_meshes(desc, first);
   if (morph_deltas.size() != morph_texture_floats) remake_morph_texture();
+  if (meshes.size() == first) return;
+  skinned_materials = render_math::skinned_materials(desc);  // (a new mesh may have a skeleton)
+  refresh_material_factors();                                // (or be a plant's)
 }
 
 void Renderer::Impl::note_blade_meshes(const SceneDesc& desc, std::size_t first) {
@@ -339,6 +343,8 @@ void Renderer::Impl::release_assets() {
   materials.clear();
   material_factors.clear();
   loaded_factors.clear();
+  skinned_materials.clear();
+  planted_meshes.clear();  // (the next scene's meshes are other ones)
 }
 
 void Renderer::Impl::release_meshes() {

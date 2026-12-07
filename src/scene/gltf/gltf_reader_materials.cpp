@@ -86,6 +86,12 @@ bool skin(const cgltf_material& material) {
   return get_string(parsed.properties, props::kShading).value_or("") == props::kSkin;
 }
 
+// What a material's custom properties say of whether it is foliage (nothing when they do not).
+std::optional<bool> foliage(const cgltf_material& material) {
+  if (material.extras.data == nullptr) return std::nullopt;
+  return get_bool(parse_extras(material.extras.data).properties, props::kFoliage);
+}
+
 // Limits also keep malformed custom properties from creating invalid shader arithmetic.
 constexpr double kMaxWaveHeight = 10.0;
 constexpr double kMinWavelength = 0.05;
@@ -204,6 +210,7 @@ MaterialDesc GltfReader::load_material(const cgltf_material& material) const {
   out.double_sided = material.double_sided;
   out.dithered = dithered(material);
   out.skin = skin(material);
+  out.foliage = foliage(material);
   return out;
 }
 

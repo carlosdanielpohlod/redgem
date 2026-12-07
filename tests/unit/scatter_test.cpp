@@ -278,7 +278,7 @@ TEST_CASE("a cell that a larger angle for copies cuts across keeps only its near
   constexpr float kClump = 0.3f;                 // meters: seen up to 3 m at 0.1 rad
   constexpr Vec3 kCellMiddle{0.0f, 0.0f, 1.0f};  // 2 m from the near viewer
   constexpr float kCellRadius = 1.5f;            // reaches 0.5 m to 3.5 m from it
-  constexpr Vec3 kNearClump{0.0f, 0.0f, 2.0f};   // 1 m away
+  constexpr Vec3 kNearClump{0.0f, 0.0f, 0.8f};   // 2.2 m away, in the view
   constexpr Vec3 kFarClump{0.0f, 0.0f, -0.4f};   // 3.4 m away: seen by the camera only
   View reflected = identity_view(kNearViewer);
   reflected.copy_min_angle = kReflectedAngle;
@@ -290,6 +290,54 @@ TEST_CASE("a cell that a larger angle for copies cuts across keeps only its near
   CHECK(batches.slots() == std::vector<float>{0.0f});
   batches.start();
   gather_set(batches, identity_view(kNearViewer), set);
+  CHECK(batches.slots() == std::vector<float>{0.0f, 1.0f});
+}
+
+TEST_CASE("a cell the edge of the view cuts across draws only the copies in view, or near enough to its edge") {
+  constexpr float kCopy = 0.3f;                  // meters: within 0.6 m of its center (kCopyReach)
+  constexpr Vec3 kCellMiddle{1.0f, 0.0f, 0.0f};  // on the view's right side (the identity view: x up to 1)
+  constexpr float kCellRadius = 2.0f;
+  constexpr Vec3 kInView{0.5f, 0.0f, 0.0f};
+  constexpr Vec3 kReachingIn{1.5f, 0.0f, 0.0f};  // its center outside, but it may reach in
+  constexpr Vec3 kOutOfView{2.5f, 0.0f, 0.0f};   // all of it outside
+  const ScatterChunk cell{0, 3, {kCellMiddle, kCellRadius}, kCopy};
+  const ScatterLayout set{kNearMesh, 0.0f, kForever, true, 0, {cell}, {kInView, kReachingIn, kOutOfView}};
+  InstanceBatches batches;
+  batches.start();
+  gather_set(batches, identity_view(kNearViewer), set);
+  CHECK(batches.slots() == std::vector<float>{0.0f, 1.0f});
+}
+
+TEST_CASE("a copy just out of view is kept when the wind may sway it in") {
+  constexpr float kCopy = 0.3f;
+  constexpr Vec3 kCellMiddle{1.0f, 0.0f, 0.0f};
+  constexpr float kCellRadius = 2.0f;
+  constexpr Vec3 kJustOut{1.8f, 0.0f, 0.0f};  // 0.8 m past the right side, out of its own 0.6 m
+  constexpr float kWindSway = 0.5f;           // meters
+  const ScatterChunk cell{0, 1, {kCellMiddle, kCellRadius}, kCopy};
+  const ScatterLayout set{kNearMesh, 0.0f, kForever, true, 0, {cell}, {kJustOut}};
+  InstanceBatches batches;
+  batches.start();
+  gather_set(batches, identity_view(kNearViewer), set);
+  CHECK(batches.slots().empty());
+  View windy = identity_view(kNearViewer);
+  windy.sway = kWindSway;
+  batches.start();
+  gather_set(batches, windy, set);
+  CHECK(batches.slots() == std::vector<float>{0.0f});
+}
+
+TEST_CASE("a cell wholly in view and in range is drawn as one run") {
+  constexpr Vec3 kFirst{-0.2f, 0.0f, 0.0f};
+  constexpr Vec3 kSecond{0.2f, 0.0f, 0.0f};
+  const std::vector<Vec3> copies{kFirst, kSecond};
+  ScatterChunk cell = small_chunk_in_the_middle();
+  cell.count = copies.size();
+  const ScatterLayout set{kNearMesh, 0.0f, kForever, true, 0, {cell}, copies};
+  InstanceBatches batches;
+  batches.start();
+  gather_set(batches, identity_view(kNearViewer), set);
+  REQUIRE(batches.batches().size() == 1);
   CHECK(batches.slots() == std::vector<float>{0.0f, 1.0f});
 }
 
