@@ -130,6 +130,7 @@ unit/temp_dirs_test.cpp
   unit/undo_history_test.cpp
   unit/model_import_test.cpp
   unit/editor_logic_test.cpp
+  unit/preview_restore_test.cpp
   unit/story_preview_test.cpp
   unit/npc_gizmo_test.cpp
   unit/inspector_logic_test.cpp

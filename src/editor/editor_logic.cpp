@@ -183,4 +183,13 @@ TerrainBrush local_brush(const Transform& terrain_world, Vec3 world_point, float
           moves_ground(mode) ? amount / std::fabs(terrain_world.scale.y) : amount, mode};
 }
 
+bool key_went_down(int key, bool pressed_now, const std::vector<int>& queued) {
+  return pressed_now || std::find(queued.begin(), queued.end(), key) != queued.end();
+}
+
+bool escape_stops_game(const EscapeState& state) {
+  const bool keyboard_free = state.pointer_captured || !state.typing;
+  return state.playing && keyboard_free;
+}
+
 }  // namespace redgem::editor_logic

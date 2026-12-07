@@ -60,13 +60,13 @@ bool EditorApp::interaction_active() const {
 void EditorApp::play() {
   save_scripts();  // like an IDE "save all": the game must run the code on screen
   rescan_files();
-  std::string error;
-  const bool unchanged_assets = !prefabs::has_references(session_->document().desc());
+  const bool was_restoring = restoring_preview();
+  const bool unchanged_assets = game_finds_preview_uploaded();
+  drop_preview_restore();  // (the game sends its own scene; what was readied would be in its way)
   game_view_ =
       std::make_unique<GameView>(*window_, *renderer_, *viewport_, game_input_, card_quality_, unchanged_assets);
-  if (!session_->play({game_input_, audio_.get(), game_view_.get()}, error)) {
-    log::error("cannot play: " + error);
-    game_view_.reset();
+  if (!start_game()) {
+    if (was_restoring) begin_preview_restore();
     return;
   }
   // The game gets the keyboard right away, unless the user is typing somewhere: Play an agent pressed
@@ -74,7 +74,22 @@ void EditorApp::play() {
   if (!ImGui::GetIO().WantTextInput) ImGui::SetWindowFocus(kViewportWindow);
 }
 
+bool EditorApp::start_game() {
+  std::string error;
+  if (session_->play({game_input_, audio_.get(), game_view_.get()}, error)) return true;
+  log::error("cannot play: " + error);
+  game_view_.reset();
+  return false;
+}
+
+// Whether the edited scene's assets are on the card as the game would send them first: no prefab
+// expands when it starts, and they are not still being sent back after an earlier game.
+bool EditorApp::game_finds_preview_uploaded() const {
+  return !prefabs::has_references(session_->document().desc()) && !restoring_preview();
+}
+
 void EditorApp::stop() {
+  if (session_->runtime() != nullptr) release_pointer();  // first: tearing a big game down takes time
   session_->stop();
   retire_game_view();
 }

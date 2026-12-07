@@ -166,6 +166,29 @@ TEST_CASE("prefabs render in the editor through selection play stop and same-cou
   CHECK(std::get<SceneDocument>(saved).desc().meshes.empty());
   std::filesystem::remove_all(game);
 }
+TEST_CASE("leaving Play gives the pointer back first, then sends the edited scene back while the editor draws") {
+  const auto game = game_files();
+  EditorOptions options = editor_options(GpuChoice::Auto);
+  options.clock = [] { return config::kDefaultFixedDeltaSeconds; };
+  auto created = EditorApp::create(game, options);
+  if (const auto* error = std::get_if<std::string>(&created)) FAIL(*error);
+  auto& app = *std::get<std::unique_ptr<EditorApp>>(created);
+  frames(app);
+  ui::PanelContext context{app.session(), app.scripts(), app.files(), app.panel_state(), kPlacement};
+  ui::project::info_of(ui::ProjectFolder::Prefabs).open(context, "shape.glb");  // the game expands it
+  app.session().select(kNoObject);
+  app.play();
+  frames(app);
+  DisableCursor();  // as a first-person game holds it
+  app.stop();
+  CHECK_FALSE(IsCursorHidden());   // before the first frame after Stop
+  CHECK(app.restoring_preview());  // not sent back in one long frame
+  for (int frame = 0; frame < kFrames && app.restoring_preview(); ++frame) app.frame();
+  CHECK_FALSE(app.restoring_preview());
+  frames(app);
+  CHECK(silhouette(app, false).pixels > kVisiblePixels);
+  std::filesystem::remove_all(game);
+}
 TEST_CASE("the Inspector's Prefab card shows a placement's overrides and reverts them") {
   const auto game = game_files();
   EditorOptions options = editor_options(GpuChoice::Auto);

@@ -4,6 +4,8 @@
 
 #include <raylib.h>
 
+#include <vector>
+
 #include "editor/editor_camera.hpp"
 #include "editor/editor_fly_bindings.hpp"
 
@@ -12,6 +14,13 @@ namespace redgem::keyboard {
 inline bool ctrl_down() { return IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL); }
 inline bool shift_down() { return IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT); }
 inline bool alt_down() { return IsKeyDown(KEY_LEFT_ALT) || IsKeyDown(KEY_RIGHT_ALT); }
+
+// The keys pressed since the last frame, in order, taken from raylib's queue (which they leave).
+inline std::vector<int> take_pressed_keys() {
+  std::vector<int> keys;
+  for (int key = GetKeyPressed(); key != KEY_NULL; key = GetKeyPressed()) keys.push_back(key);
+  return keys;
+}
 
 // The fly camera's keys, as the keyboard has them now.
 inline FlyKeys fly_keys(const FlyBindings& bindings) {

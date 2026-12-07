@@ -113,4 +113,18 @@ Vec3 to_world(const Transform& world, Vec3 point);
 // A brush given in the world (meters) as the terrain's own grid sees it, whatever its scale.
 TerrainBrush local_brush(const Transform& terrain_world, Vec3 world_point, float radius, float amount, SculptMode mode);
 
+// --- Play ------------------------------------------------------------------------------------
+
+// Whether `key` went down since the last frame: the keyboard says it was pressed, or it is among
+// the presses queued since then (a quick tap, down and up within one slow frame, leaves only that).
+bool key_went_down(int key, bool pressed_now, const std::vector<int>& queued);
+// Esc stops a running game unless the user is typing in a field; while the game holds the pointer
+// it always does, since Esc is then the only way back to the editor.
+struct EscapeState {
+  bool playing = false;
+  bool pointer_captured = false;
+  bool typing = false;  // a text field has the keyboard
+};
+bool escape_stops_game(const EscapeState& state);
+
 }  // namespace redgem::editor_logic

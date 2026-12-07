@@ -26,6 +26,7 @@
 #include "editor/gated_input_source.hpp"
 #include "editor/gizmo.hpp"
 #include "editor/npc_gizmo.hpp"
+#include "editor/preview_restore.hpp"
 #include "editor/group_transform.hpp"
 #include "editor/project_files.hpp"
 #include "editor/scripts/script_workspace.hpp"
@@ -157,7 +158,11 @@ class EditorApp {
 
   // Commands, the same ones the menus and shortcuts use.
   void play();
+  // Ends the game: the pointer goes back to the user first, then the game is torn down; the
+  // edited scene's assets go back to the graphics card over the next frames.
   void stop();
+  // Whether the edited scene's assets are still being sent back after a game replaced them.
+  bool restoring_preview() const { return preview_restore_.pending(); }
   void toggle_pause();
   void save();
   void open_preferences() { preferences_requested_ = true; }
@@ -253,6 +258,9 @@ class EditorApp {
   void report_drop(const DropReport& report);
   void handle_shortcuts();
   bool shortcuts_blocked() const;
+  // Whether Esc went down since the last frame (read once a frame: it empties raylib's key queue).
+  bool escape_pressed() const;
+  bool escape_stops_game() const;
   void handle_window_shortcuts(bool was_editing);
   void handle_editing_shortcuts();
   void handle_document_shortcuts();
@@ -261,6 +269,8 @@ class EditorApp {
   // Editing, with the mouse over the Scene view.
   bool mouse_steers_camera() const;
   void feed_game();
+  // The pointer is free again, whatever the game asked: the first thing leaving Play does.
+  void release_pointer();
   // The game reads the keys and the mouse: it runs, and the Scene view has the focus.
   bool game_has_input() const;
   // The view the game was shown in is done with: the renderer goes back to the edited scene.
@@ -268,12 +278,23 @@ class EditorApp {
   // The Scene view's picture.
   void render_viewport_texture();
   void draw_edited_scene();
+  // One frame's share of sending the edited scene's assets back, the Scene view blank meanwhile.
+  void restore_preview_share();
+  void begin_preview_restore();
+  void drop_preview_restore();
+  bool game_finds_preview_uploaded() const;
+  // The game made and shown in the Scene view; false, and why in the console, when it cannot start.
+  bool start_game();
   // How the renderer draws the edited scene: templates shown, none of the game's camera effects,
   // and all the level asks for (a game runs at its own quality).
   void set_editor_look();
   void aim_viewport_camera();
   void sync_renderer_assets();
+  // Sends the edited scene's assets, whole (a restore under way is dropped)...
   void upload_preview_assets();
+  // ... or taking those a restore readied.
+  void upload_restored_preview();
+  void note_preview_uploaded();
   // The interface, top to bottom.
   void draw_interface();
   void draw_menu_bar();
@@ -443,6 +464,7 @@ class EditorApp {
   QualityPreset card_quality_ = kUnknownDeviceQuality;  // what a game runs at until one is named
   std::uint64_t preview_generation_ = 0;
   std::uint64_t preview_upload_ = 0;
+  PreviewRestore preview_restore_;
   std::unique_ptr<ui::Interface> interface_;
   std::unique_ptr<AudioSystem> audio_;
   std::unique_ptr<EditorSession> session_;

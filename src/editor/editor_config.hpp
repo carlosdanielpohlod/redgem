@@ -97,6 +97,14 @@ inline constexpr float kSelectionRectBorder = 1.0f;
 inline constexpr int kReloadCheckFrames = 30;
 inline constexpr int kAssetScanFrames = 60;
 
+// After a game replaced the edited scene's assets, they go back to the graphics card a share a
+// frame: about this much time and this many bytes each frame (at least one asset).
+inline constexpr double kPreviewRestoreSecondsPerFrame = 0.008;
+inline constexpr unsigned long long kPreviewRestoreBytesPerFrame = 32ull * 1024 * 1024;
+// What the editor calls the edited scene when it stages it (Renderer::stage): not -1 (no staged
+// scene), nor a game's scene generation (0 and up), so a game never takes it for one of its own.
+inline constexpr int kPreviewStagedScene = -2;
+
 // Inspector widgets.
 inline constexpr float kDragSpeedPosition = 0.05f;
 inline constexpr float kDragSpeedRotation = 0.5f;
