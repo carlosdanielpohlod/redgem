@@ -68,17 +68,55 @@ void Renderer::Impl::lay_out_scattered(const Scattered& scattered) {
 void Renderer::Impl::lay_out_sets(const Scattered& scattered, const render_detail::ScatterQuality& wanted) {
   scatter_version = scattered.version();
   scatter_quality = wanted;
-  level_ranges.clear();
   if (view_tan_half_fov > 0.0f) laid_out_tan = view_tan_half_fov;
   mesh_triangles = triangle_counts();
+  forget_layouts();
+  planted_meshes.clear();
+  std::size_t next = 0;
+  for (const ScatterSet& set : scattered.sets()) {
+    plant_set(set);
+    next = lay_out_set(set, next);
+  }
+  scattered_records = next;
+  refresh_material_factors();
+}
+
+void Renderer::Impl::forget_layouts() {
+  level_ranges.clear();
   temporal.history_valid = false;  // every object's record moves: none would find its last frame's
   forget_kept_cascades();          // nor would the shadows they held
   scatter_layouts.clear();
   cover_sources.clear();
   covers_stale = true;
-  std::size_t next = 0;
-  for (const ScatterSet& set : scattered.sets()) next = lay_out_set(set, next);
-  scattered_records = next;
+}
+
+// Every mesh a set may draw, at any quality: its own, its lighter ones, and their levels of detail.
+void Renderer::Impl::plant_set(const ScatterSet& set) {
+  planted_meshes.push_back(set.mesh);
+  for (const ScatterDetail& detail : set.details) planted_meshes.push_back(detail.mesh);
+  for (const ScatterLod& lod : set.lods) {
+    planted_meshes.push_back(lod.mesh);
+    for (const ScatterDetail& detail : lod.details) planted_meshes.push_back(detail.mesh);
+  }
+}
+
+// The materials of the planted meshes uploaded so far (one uploaded later is planted then).
+std::vector<bool> Renderer::Impl::planted_materials() const {
+  std::vector<bool> planted(loaded_factors.size(), false);
+  for (const int mesh : planted_meshes) {
+    if (!is_index_of(mesh, meshes.size())) continue;
+    for (const GpuPrimitive& part : meshes[static_cast<std::size_t>(mesh)]) {
+      if (is_index_of(part.material, planted.size())) planted[static_cast<std::size_t>(part.material)] = true;
+    }
+  }
+  return planted;
+}
+
+void Renderer::Impl::refresh_material_factors() {
+  std::vector<MaterialDesc> drawn = render_math::with_found_foliage(with_emission(loaded_factors, emission_overrides),
+                                                                    planted_materials(), skinned_materials);
+  if (render_math::foliage_changed(material_factors, drawn)) forget_kept_cascades();  // (they sway as drawn)
+  material_factors = std::move(drawn);
 }
 
 std::size_t Renderer::Impl::lay_out_set(const ScatterSet& authored, std::size_t first) {

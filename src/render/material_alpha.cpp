@@ -15,8 +15,39 @@ bool with_the_opaque(AlphaPass pass) { return pass == AlphaPass::Opaque || pass 
 // The see-through surfaces' passes: the lit one, and the one of how much they cover.
 bool mixed_in(AlphaPass pass) { return pass == AlphaPass::SeeThrough || pass == AlphaPass::Cover; }
 
-// Leaves, grass, fences: a texture's alpha cuts or blends their shape.
-bool foliage(const MaterialDesc& material) { return textured(material) && (masked(material) || blended(material)); }
+// Leaves, grass, ferns: as the material says, or as with_found_foliage found it (nothing else is).
+bool foliage(const MaterialDesc& material) { return material.foliage.value_or(false); }
+
+// Blended by its texture's alpha: a card (hair, a leaf, a pane's dirt), seen from both sides.
+bool blended_card(const MaterialDesc& material) { return textured(material) && blended(material); }
+
+bool unsaid(const MaterialDesc& material) { return !material.foliage.has_value(); }
+
+bool marked(const std::vector<bool>& marks, std::size_t material) {
+  return material < marks.size() && marks[material];
+}
+
+// Cut out by its texture (leaves, a hand-placed tree's too), or blended and a plant's (grass cards).
+bool leaf_like(const MaterialDesc& material, bool planted) {
+  return textured(material) && (masked(material) || (blended(material) && planted));
+}
+
+// A material nothing said of that looks like a leaf, on nothing a skeleton moves (fur, hair).
+bool found_foliage(const MaterialDesc& material, const MaterialUse& use) {
+  return unsaid(material) && !use.skinned && leaf_like(material, use.planted);
+}
+
+// A node whose mesh a skeleton of the scene bends (joints on a mesh no skin poses do not count).
+bool posed_by_a_skeleton(const NodeDesc& node, const SceneDesc& scene) {
+  return is_index_of(node.mesh, scene.meshes.size()) && is_index_of(node.skin, scene.skins.size());
+}
+
+// Marks the materials of a mesh a skeleton bends.
+void mark_skinned(const MeshDesc& mesh, std::vector<bool>& skinned) {
+  for (const PrimitiveDesc& part : mesh.primitives) {
+    if (is_index_of(part.material, skinned.size())) skinned[static_cast<std::size_t>(part.material)] = true;
+  }
+}
 
 float blended_cutoff(const MaterialDesc& material, AlphaPass pass) {
   if (with_the_opaque(pass)) return kBlendCore;
@@ -46,7 +77,7 @@ AlphaTest alpha_test(const MaterialDesc& material, float wind, AlphaPass pass) {
   test.cutoff = cutoff_of(material, pass);
   test.ceiling = mixed_in(pass) ? kBlendCore : kNoCeiling;
   test.sway = foliage(material) ? wind : kNoWind;
-  test.two_sided = material.double_sided || masked(material) || foliage(material);
+  test.two_sided = material.double_sided || masked(material) || blended_card(material) || foliage(material);
   test.dithered = with_the_opaque(pass) && blended(material) && material.dithered;
   test.mixed = mixed_in(pass);
   return test;
@@ -60,6 +91,31 @@ float translucency_of(const MaterialDesc& material, float foliage_translucency) 
 
 bool drawn_see_through(const MaterialDesc& material) {
   return material.water.enabled || (blended(material) && !material.dithered);
+}
+
+std::vector<bool> skinned_materials(const SceneDesc& scene) {
+  std::vector<bool> skinned(scene.materials.size(), false);
+  for (const NodeDesc& node : scene.nodes) {
+    if (posed_by_a_skeleton(node, scene)) mark_skinned(scene.meshes[static_cast<std::size_t>(node.mesh)], skinned);
+  }
+  return skinned;
+}
+
+std::vector<MaterialDesc> with_found_foliage(std::vector<MaterialDesc> materials, const std::vector<bool>& planted,
+                                             const std::vector<bool>& skinned) {
+  for (std::size_t i = 0; i < materials.size(); ++i) {
+    const MaterialUse use{marked(planted, i), marked(skinned, i)};
+    if (found_foliage(materials[i], use)) materials[i].foliage = true;
+  }
+  return materials;
+}
+
+bool foliage_changed(const std::vector<MaterialDesc>& was, const std::vector<MaterialDesc>& now) {
+  if (was.size() != now.size()) return true;
+  for (std::size_t i = 0; i < now.size(); ++i) {
+    if (foliage(was[i]) != foliage(now[i])) return true;
+  }
+  return false;
 }
 
 void sort_back_to_front(std::vector<SeeThroughDraw>& draws) { std::sort(draws.begin(), draws.end(), farther); }

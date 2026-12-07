@@ -170,7 +170,7 @@ void Renderer::set_decals(const DecalSystem* decals) { impl_->decals = decals; }
 void Renderer::set_material_emission(const EmissionOverrides& overrides) {
   if (same_emission(overrides, impl_->emission_overrides)) return;
   impl_->emission_overrides = overrides;
-  impl_->material_factors = with_emission(impl_->loaded_factors, overrides);
+  impl_->refresh_material_factors();
 }
 
 void Renderer::set_underwater(const UnderwaterView& view) { impl_->underwater = view; }

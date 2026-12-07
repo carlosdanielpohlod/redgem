@@ -3,6 +3,7 @@
 // bright for a moment, then settles; a leaf between the camera and the sun glows green.
 #include <doctest/doctest.h>
 
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -79,14 +80,17 @@ ImageData picture(const char* file, const char* extension) {
   return ImageData{*bytes, extension};
 }
 
-// A green cut-out leaf (foliage) between the camera and the sun, lit by nothing else (or, with
-// `sun` off, by the sky's light around it alone).
-SceneDesc leaf_against_the_sun(double translucency, bool sun_on = true, double ambient = kStill) {
+// A green cut-out card between the camera and the sun, lit by nothing else (or, with `sun` off,
+// by the sky's light around it alone): a leaf (its material says it is foliage), unless `foliage`
+// says otherwise.
+SceneDesc leaf_against_the_sun(double translucency, bool sun_on = true, double ambient = kStill,
+                               std::optional<bool> foliage = true) {
   SceneDesc desc;
   desc.images = {picture("sniff.png", ".png")};  // all green
   MaterialDesc leaf;
   leaf.base_color_image = 0;
   leaf.alpha_mode = AlphaMode::Mask;
+  leaf.foliage = foliage;
   desc.materials = {leaf};
   MeshDesc plane{"Leaf", {make_primitive(PrimitiveShape::Plane)}, {}};
   plane.primitives[0].material = 0;
@@ -113,6 +117,26 @@ SceneDesc leaf_against_the_sun(double translucency, bool sun_on = true, double a
                             {"vignette", kStill}};
   desc.nodes = {test::camera_at(kCameraAt), card, sun, environment_of(look)};
   return desc;
+}
+
+// A scene made by leaf_against_the_sun with its card blended instead of cut out.
+SceneDesc blended(SceneDesc desc) {
+  desc.materials[0].alpha_mode = AlphaMode::Blend;
+  return desc;
+}
+
+// The card of a scene made by leaf_against_the_sun, drawn as one scattered copy instead (a plant).
+::Color middle_of_planted(RenderStage& stage, SceneDesc desc, const std::string& name) {
+  constexpr std::size_t kCard = 1;  // (after the camera)
+  const NodeDesc card = desc.nodes[kCard];
+  desc.nodes.erase(desc.nodes.begin() + kCard);
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  ScatterSet set;
+  set.mesh = card.mesh;
+  set.places = {card.local};
+  scene.scattered().add(set);
+  return stage.draw(scene, name).at(kMiddle, kMiddle);
 }
 
 }  // namespace
@@ -159,4 +183,35 @@ TEST_CASE("the sky's light comes through a leaf from its far side, in the leaf's
   const ::Color translucent = middle_of(stage, leaf_against_the_sun(1.0, false, kFullSky), "foliage_sky_translucent");
   CHECK(translucent.g > opaque.g + kNoticeably);
   CHECK(translucent.g - opaque.g > translucent.r - opaque.r);  // lit in the leaf's green
+}
+
+TEST_CASE("sunlight comes through an unsaid leaf placed by hand, not through one said not foliage") {
+  RenderStage stage;
+  const std::optional<bool> unsaid;
+  const ::Color opaque = middle_of(stage, leaf_against_the_sun(0.0, true, kStill, unsaid), "cut_out_opaque");
+  const ::Color lit = middle_of(stage, leaf_against_the_sun(1.0, true, kStill, unsaid), "cut_out_translucent");
+  CHECK(lit.g > opaque.g + kNoticeably);  // a hand-placed tree's leaves
+  const ::Color said = middle_of(stage, leaf_against_the_sun(1.0, true, kStill, false), "cut_out_said_not");
+  CHECK(luma(said) == luma(opaque));  // a net, a grille
+}
+
+TEST_CASE("no sunlight comes through a textured blended card placed by hand (a window's glass)") {
+  RenderStage stage;
+  const std::optional<bool> unsaid;
+  const ::Color opaque = middle_of(stage, blended(leaf_against_the_sun(0.0, true, kStill, unsaid)), "blend_opaque");
+  const ::Color lit = middle_of(stage, blended(leaf_against_the_sun(1.0, true, kStill, unsaid)), "blend_translucent");
+  CHECK(luma(lit) == luma(opaque));
+}
+
+TEST_CASE("a plant's scattered copies are foliage, blended or cut out, though their material says nothing of it") {
+  RenderStage stage;
+  const std::optional<bool> unsaid;
+  const SceneDesc dark = leaf_against_the_sun(0.0, true, kStill, unsaid);
+  const SceneDesc lit = leaf_against_the_sun(1.0, true, kStill, unsaid);
+  const ::Color opaque = middle_of_planted(stage, dark, "plant_opaque");
+  CHECK(middle_of_planted(stage, lit, "plant_translucent").g > opaque.g + kNoticeably);
+  CHECK(middle_of_planted(stage, blended(lit), "plant_blend_translucent").g >
+        middle_of_planted(stage, blended(dark), "plant_blend_opaque").g + kNoticeably);
+  const ::Color said = middle_of_planted(stage, leaf_against_the_sun(1.0, true, kStill, false), "plant_said_not");
+  CHECK(luma(said) == luma(opaque));
 }
