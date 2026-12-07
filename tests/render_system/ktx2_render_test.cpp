@@ -62,8 +62,8 @@ TEST_CASE("KTX2 scene textures stay compressed with their own mipmaps where the 
   RenderStage stage;
   const GpuTextureSupport& support = render_detail::gpu_texture_support();
   MESSAGE("compressed formats: BCn " << support.bc << ", ASTC " << support.astc << ", ETC2 " << support.etc2);
-  const Texture2D opaque = render_detail::load_scene_texture(ImageData{ktx2_bytes("etc1s_opaque"), ".ktx2"});
-  const Texture2D clear = render_detail::load_scene_texture(ImageData{ktx2_bytes("uastc_alpha"), ".ktx2"});
+  const Texture2D opaque = render_detail::load_scene_texture(ImageData{ktx2_bytes("etc1s_opaque"), ".ktx2"}, PictureUse::Color);
+  const Texture2D clear = render_detail::load_scene_texture(ImageData{ktx2_bytes("uastc_alpha"), ".ktx2"}, PictureUse::Color);
   REQUIRE(opaque.id != 0);
   REQUIRE(clear.id != 0);
   CHECK(opaque.width == kOpaqueWidth);

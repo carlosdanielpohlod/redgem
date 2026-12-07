@@ -145,7 +145,7 @@ TEST_CASE("PNG and JPEG bytes use their sniffed decoder despite WebP filenames a
     CHECK(green(first_texel(render_detail::load_picture_file(files.folder, destination.filename().string()))));
     const auto bytes = read_file_up_to(source, kMaxEncodedImageBytes);
     REQUIRE(bytes.has_value());
-    CHECK(green(first_texel(render_detail::load_scene_texture(ImageData{*bytes, ".webp"}))));
+    CHECK(green(first_texel(render_detail::load_scene_texture(ImageData{*bytes, ".webp"}, PictureUse::Color))));
     const auto sky = render_detail::load_sky_picture(files.folder, destination.filename().string(), kSide);
     REQUIRE(sky.has_value());
     CHECK(sky->at(0, 0).y > kHalf);

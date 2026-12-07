@@ -29,8 +29,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   was read as down it. Objects' normal maps and ground layers' now light as they do in the
   modeling tools they were made in. On the island's rocks, stumps and logs, the engine's shading
   now follows the reference renders more closely.
-### Fixed
-
 - Close-up blade grass (`Grass.field`) no longer looks jagged and shimmers with temporal
   anti-aliasing on. Its blades, thinner than a pixel, were checked as opaque surfaces: as the
   jitter moved a blade on and off a pixel, the pixel's last depth seldom matched, so about one
@@ -38,6 +36,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   blade's sides (all of a thin blade) now count as covering a pixel only in some frames, as a
   cut-out's edge does, and keep their history; the inside of a blade drawn wide is still checked
   as an opaque surface.
+- Color pictures (base color, emission, ground layers, particles) and picked colors (`#rrggbb`, a
+  light's or a glow's color) decode with the sRGB curve, as image editors and offline renderers do.
+  Before, a plain 2.2 power made the darkest tones several levels too dark. A color picture's
+  smaller copies are made in linear light (on the loading thread when the scene is decoded ahead):
+  a fine pattern of dark and light texels seen from afar shows the grey it averages to, not a darker one.
 
 ## [0.8.1] - 2026-12-06
 

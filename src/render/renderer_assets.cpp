@@ -152,6 +152,12 @@ std::size_t mesh_bytes(const MeshDesc& mesh) {
   return bytes;
 }
 
+// What a decoded picture sends: its pixels, and the smaller copies it holds or the card makes.
+std::size_t decoded_bytes(const DecodedPicture& picture) {
+  if (picture.levels > 1) return picture.pixels.size();
+  return picture.pixels.size() * kMipChainNumerator / kMipChainDenominator;
+}
+
 bool has_decoded(const SceneDesc& desc, std::size_t image) {
   return image < desc.decoded_images.size() && !desc.decoded_images[image].empty();
 }
@@ -159,8 +165,7 @@ bool has_decoded(const SceneDesc& desc, std::size_t image) {
 // Roughly what a picture sends: its pixels and their smaller copies, or its file's bytes when it
 // was not decoded yet.
 std::size_t picture_bytes(const SceneDesc& desc, std::size_t image) {
-  if (has_decoded(desc, image))
-    return desc.decoded_images[image].pixels.size() * kMipChainNumerator / kMipChainDenominator;
+  if (has_decoded(desc, image)) return decoded_bytes(desc.decoded_images[image]);
   return desc.images[image].encoded.size();
 }
 
@@ -189,7 +194,8 @@ void Renderer::Impl::upload_new_textures(const SceneDesc& desc) {
 Texture2D Renderer::Impl::scene_picture(const SceneDesc& desc, std::size_t image) {
   static const DecodedPicture kNotDecoded;
   const bool decoded = image < desc.decoded_images.size();
-  return load_scene_texture(desc.images[image], decoded ? desc.decoded_images[image] : kNotDecoded);
+  const PictureUse use = picture_use(desc.materials, static_cast<int>(image));
+  return load_scene_texture(desc.images[image], decoded ? desc.decoded_images[image] : kNotDecoded, use);
 }
 
 bool Renderer::Impl::staged_all(const SceneDesc& desc) const {

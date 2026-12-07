@@ -29,7 +29,7 @@ ImageData picture(const char* name, const char* extension) {
 SceneDesc two_pictures_two_meshes() {
   SceneDesc desc;
   desc.images = {picture("lossless.webp", ".webp"), picture("sniff.png", ".png")};
-  desc.decoded_images = {render_detail::decode_scene_picture(desc.images[0]), DecodedPicture{}};
+  desc.decoded_images = {render_detail::decode_scene_picture(desc.images[0], PictureUse::Color), DecodedPicture{}};
   MaterialDesc material;
   material.base_color_image = 0;
   desc.materials = {material};
@@ -80,10 +80,10 @@ TEST_CASE("a staged KTX2 picture goes up as it would unstaged, compressed where 
   RenderStage stage;
   SceneDesc desc;
   desc.images = {picture("etc1s_opaque.ktx2", ".ktx2")};
-  desc.decoded_images = {render_detail::decode_scene_picture(desc.images[0])};
+  desc.decoded_images = {render_detail::decode_scene_picture(desc.images[0], PictureUse::Color)};
   CHECK(calls_until_staged(stage, desc, kEverything) == 1);
   stage.upload(desc, kStagedScene);
-  const Texture2D unstaged = render_detail::load_scene_texture(desc.images[0]);
+  const Texture2D unstaged = render_detail::load_scene_texture(desc.images[0], PictureUse::Color);
   CHECK(stage.scene_texture(0).format == unstaged.format);
   CHECK(stage.scene_texture(0).mipmaps == unstaged.mipmaps);
   UnloadTexture(unstaged);

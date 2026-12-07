@@ -27,6 +27,7 @@
 #include "render/shaders/lit_shadows.hpp"
 #include "render/shaders/lit_skin.hpp"
 #include "render/shaders/lit_sky.hpp"
+#include "render/shaders/srgb_decode.hpp"
 
 namespace redgem::shaders {
 
@@ -34,7 +35,7 @@ namespace redgem::shaders {
 // nearest point lights, light from the sky all around (a gradient, or a sky picture), emission
 // (factor x map) and fog and haze. Normal maps (no tangents needed: the frame comes from
 // screen-space derivatives), roughness/metallic maps (glTF: G and B), occlusion maps (R) and soft
-// sun shadows. Base colors from glTF are linear; textures are sRGB. The output is linear HDR:
+// sun shadows. Base colors from glTF are linear; color textures are sRGB (shaders/srgb_decode.hpp). The output is linear HDR:
 // exposure, bloom, tone mapping and gamma happen in the post-processing passes.
 inline constexpr const char* kLitHead = R"GLSL(
 #version 330
@@ -79,7 +80,6 @@ layout(location = 0) out vec4 finalColor;
 
 const float PI = 3.14159265;
 const float TWO_PI = 6.28318531;
-const float GAMMA = 2.2;
 const float MIN_ROUGHNESS = 0.045;
 const float DIELECTRIC_F0 = 0.04;
 const float EPSILON = 0.0001;
@@ -224,7 +224,7 @@ inline std::string lit_switches(const LitFeatures& features) {
 // after its version line.
 inline std::string lit_fragment(const LitFeatures& features = {}) {
   const std::string switches = lit_switches(features);
-  std::string source = std::string(kLitHead) + kCopyFade + kLitAlpha + kLitMotionFragment + kLitScreenShade +
+  std::string source = std::string(kLitHead) + kSrgbDecode + kCopyFade + kLitAlpha + kLitMotionFragment + kLitScreenShade +
                        kMotionOf + kLitShadows + kLitLocalShadows + kLitViewModelShadow + kLitFoliage + fast_trig() +
                        kLitSky;
   if (features.atmosphere) source += std::string(kAtmosphereCommon) + kAtmosphereReading + kCloudLayer;

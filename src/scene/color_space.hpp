@@ -9,11 +9,24 @@
 
 namespace redgem {
 
-inline constexpr float kSrgbGamma = 2.2f;  // the plain curve, close to sRGB's own
 inline constexpr float kMaxColorChannel = static_cast<float>(config::kMaxColorByte);  // as a picker shows it
 
+// The sRGB curve (as shaders/srgb_decode.hpp has it): straight near black, a 2.4 power above.
+inline constexpr float kSrgbStraightBelow = 0.04045f;  // shown values under this are on the straight part
+inline constexpr float kLinearStraightBelow = 0.0031308f;  // and the linear ones they become
+inline constexpr float kSrgbStraightSlope = 12.92f;
+inline constexpr float kSrgbOffset = 0.055f;
+inline constexpr float kSrgbScale = 1.055f;
+inline constexpr float kSrgbPower = 2.4f;
+
 // A channel as a picker shows it (0 to 1) in linear light, and back.
-inline float linear_from_srgb(float shown) { return std::pow(shown, kSrgbGamma); }
-inline float srgb_from_linear(float linear) { return std::pow(linear, 1.0f / kSrgbGamma); }
+inline float linear_from_srgb(float shown) {
+  if (shown < kSrgbStraightBelow) return shown / kSrgbStraightSlope;
+  return std::pow((shown + kSrgbOffset) / kSrgbScale, kSrgbPower);
+}
+inline float srgb_from_linear(float linear) {
+  if (linear < kLinearStraightBelow) return linear * kSrgbStraightSlope;
+  return kSrgbScale * std::pow(linear, 1.0f / kSrgbPower) - kSrgbOffset;
+}
 
 }  // namespace redgem

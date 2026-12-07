@@ -27,6 +27,26 @@ std::string primitive_shape_problem(const PrimitiveDesc& primitive) {
   return {};
 }
 
+bool shows_as_color(const MaterialDesc& material, int image) {
+  return material.base_color_image == image || material.emissive_image == image;
+}
+
+PictureUse picture_use(const std::vector<MaterialDesc>& materials, int image) {
+  const bool color = std::any_of(materials.begin(), materials.end(),
+                                 [image](const MaterialDesc& material) { return shows_as_color(material, image); });
+  return color ? PictureUse::Color : PictureUse::Data;
+}
+
+std::vector<PictureUse> picture_uses(const std::vector<MaterialDesc>& materials, std::size_t images) {
+  std::vector<PictureUse> uses(images, PictureUse::Data);
+  for (const MaterialDesc& material : materials) {
+    for (const int image : {material.base_color_image, material.emissive_image}) {
+      if (is_index_of(image, images)) uses[static_cast<std::size_t>(image)] = PictureUse::Color;
+    }
+  }
+  return uses;
+}
+
 bool fits_primitive(const MorphTarget& target, const PrimitiveDesc& primitive) {
   const bool turns_normals_alike = target.normals.empty() || target.normals.size() == primitive.positions.size();
   return target.positions.size() == primitive.positions.size() && turns_normals_alike;

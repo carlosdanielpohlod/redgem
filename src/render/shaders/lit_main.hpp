@@ -29,7 +29,7 @@ void main() {
     motionColor = vec4(0.0);
     return;
   }
-  vec3 albedo = pow(texel.rgb, vec3(GAMMA)) * colDiffuse.rgb * fragColor.rgb * fragTint;
+  vec3 albedo = linearFromSrgb(texel.rgb) * colDiffuse.rgb * fragColor.rgb * fragTint;
   float rough = roughness;
   float metal = metallic;
   if (hasSurfaceMap > SWITCH_ON) {
@@ -93,7 +93,7 @@ void main() {
   color += aroundThroughLeaf(flatNormal, albedo) * ambientStrength * occlusion;
 
   vec3 glow = emissive;
-  if (hasEmissiveMap > SWITCH_ON) glow *= pow(texture(emissiveMap, fragTexCoord).rgb, vec3(GAMMA));
+  if (hasEmissiveMap > SWITCH_ON) glow *= linearFromSrgb(texture(emissiveMap, fragTexCoord).rgb);
 #ifdef CLEARCOAT
   if (coatWeight > 0.0) glow *= 1.0 - coatBlend(v);
 #endif

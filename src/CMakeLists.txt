@@ -627,6 +627,7 @@ redgem_add_library(redgem_runtime
   render/shader_programs.cpp
   render/render_math.cpp
   render/material_alpha.cpp
+  render/srgb_mipmaps.cpp
   render/particle_layout.cpp
   render/visibility.cpp
   render/screen_levels.cpp
