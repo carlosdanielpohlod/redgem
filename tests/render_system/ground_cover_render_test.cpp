@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "render_system/render_stage.hpp"
@@ -56,6 +57,32 @@ ImageData two_cell_atlas() {
   return data;
 }
 
+// An atlas of two cells, one over the other: the top one red, the bottom one blue. As one cell
+// (`rows` 1), a picture whose top half is red and bottom half blue.
+ImageData two_row_atlas() {
+  constexpr const char* kPng = ".png";
+  Image image = GenImageColor(kCellSide, kCellSide * kTwoCells, kRedCell);
+  ImageDrawRectangle(&image, 0, kCellSide, kCellSide, kCellSide, kBlueCell);
+  int count = 0;
+  unsigned char* bytes = ExportImageToMemory(image, kPng, &count);
+  ImageData data{{bytes, bytes + count}, kPng};
+  MemFree(bytes);
+  UnloadImage(image);
+  return data;
+}
+
+// How far down the picture the pixels `wanted` picks are, on average (0 at its top, 1 at its bottom).
+float mean_down(const Picture& picture, bool (*wanted)(::Color)) {
+  double rows = 0.0;
+  std::size_t count = 0;
+  for (std::size_t at = 0; at < picture.pixels.size(); ++at) {
+    if (!wanted(picture.pixels[at])) continue;
+    rows += static_cast<double>(at / static_cast<std::size_t>(picture.width));
+    ++count;
+  }
+  return count == 0 ? 0.0f : static_cast<float>(rows / static_cast<double>(count)) / static_cast<float>(picture.height);
+}
+
 // A cut-out material that shines with its atlas's colors: seen the same whatever the light.
 MaterialDesc glowing_atlas(int image) {
   MaterialDesc material = test::glowing_material({1.0f, 1.0f, 1.0f, 1.0f}, kGlow);
@@ -91,9 +118,10 @@ std::vector<Vec3> field_places() {
   return places;
 }
 
-Picture draw_cover(RenderStage& stage, const BladeLook& look, const std::string& name, Vec3 camera = kAbove) {
+Picture draw_cover(RenderStage& stage, const BladeLook& look, const std::string& name, Vec3 camera = kAbove,
+                   ImageData atlas = two_cell_atlas()) {
   SceneDesc desc;
-  desc.images = {two_cell_atlas()};
+  desc.images = {std::move(atlas)};
   desc.materials = {glowing_atlas(0)};
   desc.meshes = {blade_mesh("Cards", look, kMaterial)};
   desc.nodes = {test::camera_at(camera)};
@@ -135,4 +163,20 @@ TEST_CASE("a lighter level's cards are fewer but bigger: they cover about as muc
   const auto whole = static_cast<float>(full.find(covered).count);
   REQUIRE(whole > 0.0f);
   CHECK(static_cast<float>(light.find(covered).count) > whole * kCoverSlack);
+}
+
+TEST_CASE("an atlas's rows are cells too, and a standing card shows its cell's top at its tip") {
+  RenderStage stage;
+  BladeLook rows = cards_lying(kUpright, kUpright);
+  rows.cards.columns = 1;
+  rows.cards.rows = kTwoCells;
+  const Picture cells = draw_cover(stage, rows, "ground_cover_rows", kLow, two_row_atlas());
+  CHECK(cells.find(reddish).count > 0);
+  CHECK(cells.find(bluish).count > 0);
+  BladeLook one = rows;
+  one.cards.rows = 1;  // (the whole picture, red over blue)
+  const Picture halves = draw_cover(stage, one, "ground_cover_upright_halves", kLow, two_row_atlas());
+  REQUIRE(halves.find(reddish).count > 0);
+  REQUIRE(halves.find(bluish).count > 0);
+  CHECK(mean_down(halves, reddish) < mean_down(halves, bluish));  // (red up at the tips, blue at the roots)
 }

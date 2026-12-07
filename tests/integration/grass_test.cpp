@@ -267,6 +267,8 @@ TEST_CASE("GroundCover.field refuses an atlas or a lean out of their range, and 
   CHECK(fails(*engine, start + ", lie: 0.0..2.0)"));
   CHECK(fails(*engine, start + ", aspect: 0.0)"));
   CHECK(fails(*engine, start + ", curl: -5.0)"));
+  CHECK(fails(*engine, start + ", tilt: 0.3)"));   // (lie: says it)
+  CHECK(fails(*engine, start + ", blades: 60)"));  // (cards: says it)
   CHECK(fails(*engine,
               "Grass.field('Tuft', area: [Vector3[-1, 0, -1], Vector3[1, 0, 1]], ground: Scene.find('Ground'), "
               "curl: -0.3)"));

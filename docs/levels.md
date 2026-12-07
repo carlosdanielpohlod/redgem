@@ -520,7 +520,9 @@ GroundCover.field("LitterAtlas", area: [Vector3[-40, 0, -40], Vector3[40, 0, 40]
 ```
 
 The template's material holds the atlas: its picture is `atlas: [columns, rows]` cells, each a
-cut-out plant or leaf standing on the cell's bottom edge (make the material a two-sided cut-out).
+cut-out plant or leaf standing on the cell's bottom edge, with a clear margin round it (a card
+leaves a hundredth of its cell off each side, and smaller mipmaps blur neighbors together); make
+the material a two-sided cut-out.
 Each card takes a cell at random, is between the `size`'s ends long (meters) and `aspect` times as
 wide, and leans from upright between the `lie`'s ends (radians: `0` stands up, `1.57` lies flat).
 It bends `curl` more by its tip, over `segments` pieces: above zero it droops, as a fern's frond

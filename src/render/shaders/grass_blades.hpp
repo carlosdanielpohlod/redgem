@@ -77,6 +77,7 @@ const float BLADE_KEPT = 1.0;            // a blade copy is all kept: its blades
 const float BLADE_COPY = 1.0;            // fragCopy.w of a blade copy
 const float CARD_SOLID = 1.0;            // a card's alpha, times its cell's: its cut-out edges as drawn
 const float CARD_LEAST_CURL_SHARE = 0.3; // of the most curl, the least a card curls
+const float CARD_INSET = 0.01;           // of a cell, kept off each side: no neighbor's texels filter in
 
 struct Blade {
   vec3 position;
@@ -227,14 +228,15 @@ BladeForm bladeSpikelet(BladeForm stem, float nth, float blade, vec2 origin) {
 // The cell of the picture a card shows, `pick` (0 up to 1) of the way through them: its left u, v
 // at its top (the card's tip) and v at its bottom (its root).
 vec3 cardCell(float pick) {
-  float cells = bladeCards.x * bladeCards.y;
-  float cell = min(floor(pick * cells), cells - 1.0);
-  float row = floor(cell / bladeCards.x);
-  float column = cell - row * bladeCards.x;
+  int columns = int(bladeCards.x + 0.5);
+  int cells = columns * int(bladeCards.y + 0.5);
+  int cell = min(int(pick * float(cells)), cells - 1);  // (in whole numbers: no cell slips into the next row)
+  float row = float(cell / columns);
+  float column = float(cell - (cell / columns) * columns);
   return vec3(column / bladeCards.x, row / bladeCards.y, (row + 1.0) / bladeCards.y);
 }
 
-// How a card curls, from its hash: some of the most curl, either way (no less than the least).
+// How a card curls, from its hash: some of the most curl, the way it says (no less than the least).
 float cardCurl(inout uint state) {
   float curl = bladeBend.y * mix(CARD_LEAST_CURL_SHARE, 1.0, bladeRandom(state));
   return abs(curl) < BLADE_LEAST_CURL ? BLADE_LEAST_CURL : curl;
@@ -305,9 +307,12 @@ float bladeHalfWidth(BladeForm form, float t) {
   return 0.5 * bladeStems.z * bladeBend.w * clamp((1.0 - t) / head, 0.0, 1.0);
 }
 
-// Where a card's point `t` along it on `side` is in its cell of the picture.
+// Where a card's point `t` along it on `side` is in its cell of the picture, CARD_INSET in from its
+// sides.
 vec2 cardUv(BladeForm form, float t, float side) {
-  return vec2(form.picture.x + (0.5 + 0.5 * side) / bladeCards.x, mix(form.picture.z, form.picture.y, t));
+  vec2 inset = CARD_INSET / bladeCards.xy;
+  float across = mix(inset.x, 1.0 / bladeCards.x - inset.x, 0.5 + 0.5 * side);
+  return vec2(form.picture.x + across, mix(form.picture.z - inset.y, form.picture.y + inset.y, t));
 }
 
 // The blade's point `t` along it on `side`, `grown` of its size and `widened` its width (a card's

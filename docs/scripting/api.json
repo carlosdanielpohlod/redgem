@@ -5946,7 +5946,8 @@
         "blade_look",
         "cells",
         "atlas?",
-        "cells?"
+        "cells?",
+        "own?"
       ],
       "guide": "../levels.md#ground-cover-experimental"
     },

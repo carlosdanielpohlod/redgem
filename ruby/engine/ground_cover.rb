@@ -21,14 +21,19 @@ class GroundCover
   # its root's shade, brightness spread, share dry and dry tint.
   LOOK = { cards: 16, segments: 2, radius: 0.4, atlas: [1, 1], size: 0.15..0.3, aspect: 1.0, lie: 0.3..1.2,
            curl: 0.4, root_shade: 0.6, brightness: 0.2, dry: 0.0, dry_tint: [1.0, 0.8, 0.55] }.freeze
+  OWN = %i[blades length tilt width].freeze # Grass.field's look that cards:, size:, lie: and aspect: set
 
   # area, ground, spacing, seed, scale, layer, least, lods, tints, tint_variation, fade, normals_up,
   # cover_from: as Grass.field's (lods: [[share of the cards, segments, meters], ...]). The look:
   # see LOOK (size: and lie: a range or a number).
   def self.field(template, area:, ground:, spacing: 0.5, **options)
+    raise ArgumentError, "GroundCover.field: cards:, size:, lie: and aspect: set #{OWN.join(", ")}" if own?(options)
+
     look, rest = split_options(options)
     new(Grass.field(template, area: area, ground: ground, spacing: spacing, **blade_look(**look), **rest))
   end
+
+  def self.own?(options) = OWN.any? { |key| options.key?(key) }
 
   # The options naming the cards' look (with LOOK's for those not given), and the rest.
   def self.split_options(options)
