@@ -118,12 +118,12 @@ TerrainBrush local_brush(const Transform& terrain_world, Vec3 world_point, float
 // Whether `key` went down since the last frame: the keyboard says it was pressed, or it is among
 // the presses queued since then (a quick tap, down and up within one slow frame, leaves only that).
 bool key_went_down(int key, bool pressed_now, const std::vector<int>& queued);
-// Esc stops a running game unless the user is typing in a field; while the game holds the pointer
-// it always does, since Esc is then the only way back to the editor.
+// Esc stops a running game unless the user is busy in the editor (typing in a field, a drag, a
+// dialog); while the game holds the pointer it always does: Esc is then the only way back.
 struct EscapeState {
   bool playing = false;
   bool pointer_captured = false;
-  bool typing = false;  // a text field has the keyboard
+  bool busy = false;
 };
 bool escape_stops_game(const EscapeState& state);
 

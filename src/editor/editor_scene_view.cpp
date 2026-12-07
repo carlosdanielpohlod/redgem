@@ -44,11 +44,13 @@ constexpr Hint kViewportHints[] = {
 }  // namespace
 
 void EditorApp::render_viewport_texture() {
-  if (viewport_->target.id == 0) return;
   Engine* runtime = session_->runtime();
   if (runtime == nullptr && restoring_preview()) {
-    restore_preview_share();
-  } else if (runtime == nullptr) {
+    restore_preview_share();  // (with or without a view to show it in)
+    return;
+  }
+  if (viewport_->target.id == 0) return;
+  if (runtime == nullptr) {
     draw_edited_scene();
   } else if (session_->play_state() == PlayState::Paused) {
     runtime->present();
@@ -112,6 +114,13 @@ void EditorApp::note_preview_uploaded() {
   preview_generation_ = session_->preview_generation();
 }
 
+void EditorApp::clear_viewport() {
+  if (viewport_->target.id == 0) return;
+  BeginTextureMode(viewport_->target);
+  ClearBackground(rgba(kViewportBackground));
+  EndTextureMode();
+}
+
 // The game's assets go first, so the card never holds both scenes at once.
 void EditorApp::begin_preview_restore() {
   renderer_->upload(SceneDesc{});
@@ -125,9 +134,8 @@ void EditorApp::drop_preview_restore() {
 }
 
 void EditorApp::restore_preview_share() {
-  BeginTextureMode(viewport_->target);
-  ClearBackground(rgba(kViewportBackground));
-  EndTextureMode();
+  clear_viewport();
+  session_->sync_preview_assets({});  // (an edit meanwhile makes a new preview: it is readied instead)
   if (preview_restore_.restart_for(session_->preview_generation())) renderer_->drop_staged();
   const FrameBudget budget({}, kPreviewRestoreSecondsPerFrame);
   const auto& desc = session_->preview_desc();

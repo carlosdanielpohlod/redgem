@@ -280,6 +280,7 @@ class EditorApp {
   void draw_edited_scene();
   // One frame's share of sending the edited scene's assets back, the Scene view blank meanwhile.
   void restore_preview_share();
+  void clear_viewport();
   void begin_preview_restore();
   void drop_preview_restore();
   bool game_finds_preview_uploaded() const;

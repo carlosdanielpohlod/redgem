@@ -267,7 +267,7 @@ TEST_CASE("Esc is seen whether it is still down or was tapped within one slow fr
   CHECK_FALSE(editor_logic::key_went_down(kEscape, false, {}));
 }
 
-TEST_CASE("Esc stops the game unless the user types, and always while the game holds the pointer") {
+TEST_CASE("Esc stops the game unless the user is busy in the editor, and always while the game holds the pointer") {
   using editor_logic::EscapeState;
   CHECK(editor_logic::escape_stops_game(EscapeState{true, false, false}));
   CHECK(editor_logic::escape_stops_game(EscapeState{true, true, false}));

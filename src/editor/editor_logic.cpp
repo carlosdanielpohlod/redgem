@@ -188,7 +188,7 @@ bool key_went_down(int key, bool pressed_now, const std::vector<int>& queued) {
 }
 
 bool escape_stops_game(const EscapeState& state) {
-  const bool keyboard_free = state.pointer_captured || !state.typing;
+  const bool keyboard_free = state.pointer_captured || !state.busy;
   return state.playing && keyboard_free;
 }
 

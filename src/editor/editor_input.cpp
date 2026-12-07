@@ -20,8 +20,8 @@ bool keys_fly_camera() { return ctrl_down() || IsMouseButtonDown(MOUSE_BUTTON_RI
 }  // namespace
 
 void EditorApp::handle_shortcuts() {
-  // Esc is the only key the game does not own while playing, and no drag or dialog holds it back.
-  if (escape_pressed() && escape_stops_game()) {
+  // Esc is the only key the game does not own while playing.
+  if (!editing() && escape_pressed() && escape_stops_game()) {
     stop();
     return;
   }
@@ -39,7 +39,7 @@ bool EditorApp::escape_pressed() const {
 }
 
 bool EditorApp::escape_stops_game() const {
-  return editor_logic::escape_stops_game({!editing(), IsCursorHidden(), ImGui::GetIO().WantTextInput});
+  return editor_logic::escape_stops_game({!editing(), IsCursorHidden(), shortcuts_blocked()});
 }
 
 // Ctrl + a key, whether a game runs or not: Play / Stop and the panel toggles (as in VS Code).

@@ -18,7 +18,8 @@
 
 using namespace redgem;
 namespace {
-constexpr int kFrames = 5;  // let layout and swapped buffers settle
+constexpr int kFrames = 5;          // let layout and swapped buffers settle
+constexpr int kRestoreFrames = 60;  // at least an asset a frame: far more than the few a prefab has
 constexpr int kCaptureSide = 400;
 constexpr std::size_t kCaptureBytes = 1024 * 1024;
 constexpr int kColorMargin = 64;
@@ -183,7 +184,7 @@ TEST_CASE("leaving Play gives the pointer back first, then sends the edited scen
   app.stop();
   CHECK_FALSE(IsCursorHidden());   // before the first frame after Stop
   CHECK(app.restoring_preview());  // not sent back in one long frame
-  for (int frame = 0; frame < kFrames && app.restoring_preview(); ++frame) app.frame();
+  for (int frame = 0; frame < kRestoreFrames && app.restoring_preview(); ++frame) app.frame();
   CHECK_FALSE(app.restoring_preview());
   frames(app);
   CHECK(silhouette(app, false).pixels > kVisiblePixels);
