@@ -156,10 +156,11 @@ void groundProjected(int layer, vec2 uv, vec2 dx, vec2 dy, out vec4 color, out v
 }
 
 // A normal map's X and Y bent onto the world normal `n` (whiteout blending), for pictures laid
-// along an axis: `across` and `along` are the world directions of the picture's U and V.
+// along an axis: `across` and `along` are the world directions of the picture's U and V. Its green
+// leans up the picture (OpenGL style, as glTF's), which is against V: V grows down the picture.
 vec3 groundBent(vec3 n, vec4 surface, vec3 across, vec3 along) {
   vec2 tilt = surface.xy * NORMAL_MAP_RANGE - 1.0;
-  return n + across * tilt.x + along * tilt.y;
+  return n + across * tilt.x - along * tilt.y;
 }
 
 // A layer seen from above alone, its normal in the world.

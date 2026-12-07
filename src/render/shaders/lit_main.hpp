@@ -9,6 +9,7 @@ inline constexpr const char* kLitMain = R"GLSL(
 const float MIN_OCCLUSION = 0.0;
 
 void main() {
+  noteBladeEdge();
   if (fadedAway(fragCopy)) discard;
 #ifdef WATER
   if (waterEnabled > SWITCH_ON) {

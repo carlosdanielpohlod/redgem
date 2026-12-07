@@ -1,10 +1,13 @@
 // Blade meshes: the vertex shader grows each blade from the patch's look and where it stands.
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cstddef>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
+#include "render/temporal.hpp"
 #include "render_system/render_stage.hpp"
 #include "scene/blade_mesh.hpp"
 
@@ -61,14 +64,19 @@ Picture draw_patch(RenderStage& stage, const BladeLook& look, float x, const std
   return draw_patches(stage, look, {{x, 0.0f, 0.0f}}, kCamera, name);
 }
 
-Picture draw_field(RenderStage& stage, const BladeLook& look, const std::string& name) {
+// A field's patches: kRows by kRows, kRowStep apart, around the middle.
+std::vector<Vec3> field_places() {
   std::vector<Vec3> places;
   for (int row = 0; row < kRows; ++row) {
     for (int column = 0; column < kRows; ++column)
       places.push_back(
           {(static_cast<float>(column) - 1.0f) * kRowStep, 0.0f, (static_cast<float>(row) - 1.0f) * kRowStep});
   }
-  return draw_patches(stage, look, places, kFieldCamera, name);
+  return places;
+}
+
+Picture draw_field(RenderStage& stage, const BladeLook& look, const std::string& name) {
+  return draw_patches(stage, look, field_places(), kFieldCamera, name);
 }
 
 std::size_t differing(const Picture& one, const Picture& other) {
@@ -296,4 +304,142 @@ TEST_CASE("a seed head branches into spikelets that splay out from it") {
   stems.spikelet_length = kLongSpikelets;
   const Picture branched = draw_patch(stage, stems, 0.0f, "grass_blades_panicles");
   CHECK(branched.find(green).count > bare.find(green).count);
+}
+
+namespace {
+
+// A dense field of blades thinner than a pixel, smoothed with the frames before: seen from low
+// against the sky, or from above over a ground.
+constexpr int kDenseBlades = 160;
+constexpr float kThinWidth = 0.008f;              // meters at the root: under a pixel from the cameras
+constexpr double kTwoSamples = 2.0;               // high quality's samples a pixel
+constexpr Vec3 kSkylineCamera{0.0f, 0.3f, 3.5f};  // at the blades' height: their tips against the sky
+constexpr int kGroundMaterial = 1;
+constexpr int kPoleMaterial = 2;
+constexpr int kGroundMesh = 1;
+constexpr int kPoleMesh = 2;
+constexpr redgem::Color kGroundColor{0.5f, 0.25f, 0.1f, 1.0f};  // a dim brown, told apart from the blades
+constexpr redgem::Color kPoleColor{0.0f, 0.0f, 1.0f, 1.0f};
+constexpr float kGroundGlow = 0.5f;
+constexpr float kGroundScale = 0.4f;  // of the 10 meter plane: under the whole field
+constexpr int kSettleCycles = 3;      // jitter cycles after which the frames before have settled
+constexpr int kSettleFrames = kSettleCycles * render_math::kJitterPhases;
+// A pixel whose green changes this much from one frame to the next flickers: it shows the
+// jitter's own sample of a blade, not the blade smoothed with the frames before.
+constexpr int kFlicker = 64;
+// Settled, at most this share of the pixels flickers (about 0.0006; with the blades' history
+// thrown away, about 0.005).
+constexpr float kMostFlickering = 0.002f;
+// A thin pole drifting slowly in front of the field, as temporal_render_test.cpp's past cut-outs.
+constexpr Vec3 kPoleSize{0.03f, 3.0f, 0.03f};  // meters
+constexpr Vec3 kPoleStart{-0.5f, 0.0f, 1.5f};  // in front of the field, seen from kFieldCamera
+constexpr float kPoleStride = 0.004f;          // meters a frame: under half a pixel
+constexpr int kPoleLooseColumns = 2;           // columns the drifting pole may cover beyond the still one's
+
+NodeDesc temporal_environment() {
+  NodeDesc node;
+  node.name = "Environment";
+  node.props["antialias"] = std::string("temporal");
+  node.props["msaa"] = kTwoSamples;
+  for (const char* off : {"bloom", "vignette", "grain", "ambient_occlusion"}) node.props[off] = 0.0;
+  node.props["environment"] = true;
+  return node;
+}
+
+NodeDesc mesh_node(const char* name, int mesh, Vec3 position, Vec3 scale) {
+  NodeDesc node;
+  node.name = name;
+  node.mesh = mesh;
+  node.local.position = position;
+  node.local.scale = scale;
+  return node;
+}
+
+// The dense field over a ground (seen from kFieldCamera) with a blue pole before it, or alone
+// against the sky (seen from kSkylineCamera).
+SceneDesc dense_field_scene(bool ground) {
+  BladeLook look = look_of(kDenseBlades, 1.0f);
+  look.width = kThinWidth;
+  SceneDesc desc;
+  desc.materials = {glowing_green(), test::glowing_material(kGroundColor, kGroundGlow),
+                    test::glowing_material(kPoleColor, kGlow)};
+  desc.meshes = {blade_mesh("Blades", look, kMaterial)};
+  desc.nodes = {test::camera_at(ground ? kFieldCamera : kSkylineCamera), temporal_environment()};
+  if (!ground) return desc;
+  desc.meshes.push_back(test::shape_mesh(PrimitiveShape::Plane, kGroundMaterial));
+  desc.meshes.push_back(test::cube_mesh(kPoleMaterial));
+  desc.nodes.push_back(mesh_node("Ground", kGroundMesh, Vec3::zero(), Vec3::one() * kGroundScale));
+  desc.nodes.push_back(mesh_node("Pole", kPoleMesh, kPoleStart, kPoleSize));
+  return desc;
+}
+
+ScatterSet field_set() {
+  ScatterSet set;
+  set.mesh = 0;
+  for (const Vec3& place : field_places()) set.places.push_back(redgem::Transform{place, {}, Vec3::one()});
+  return set;
+}
+
+// The field, its pole drifting `stride` meters a frame (over a ground), frame after frame.
+std::vector<Picture> field_frames(bool ground, float stride, int frames) {
+  RenderStage stage;
+  const SceneDesc desc = dense_field_scene(ground);
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  scene.scattered().add(field_set());
+  const ObjectId pole = scene.find("Pole");
+  std::vector<Picture> pictures;
+  pictures.reserve(static_cast<std::size_t>(frames));
+  for (int frame = 0; frame < frames; ++frame) {
+    if (ground) scene.set_world_position(pole, kPoleStart + Vec3{stride * static_cast<float>(frame), 0.0f, 0.0f});
+    pictures.push_back(stage.draw(scene, ground ? "grass_blades_field_ground" : "grass_blades_field_sky"));
+  }
+  return pictures;
+}
+
+// The share of the pixels whose green changes by over kFlicker from `one` to `other`.
+float flickering(const Picture& one, const Picture& other) {
+  std::size_t count = 0;
+  for (std::size_t i = 0; i < one.pixels.size(); ++i)
+    count += std::abs(static_cast<int>(one.pixels[i].g) - static_cast<int>(other.pixels[i].g)) > kFlicker ? 1 : 0;
+  return static_cast<float>(count) / static_cast<float>(one.pixels.size());
+}
+
+bool blue(::Color c) { return c.b > c.g + kClearly && c.b > c.r + kClearly; }
+
+// How many columns of the picture have a blue (the pole's) pixel.
+int blue_columns(const Picture& picture) {
+  int columns = 0;
+  for (int column = 0; column < picture.width; ++column) {
+    bool found = false;
+    for (int row = 0; row < picture.height && !found; ++row)
+      found = blue(picture.pixels[static_cast<std::size_t>(row) * static_cast<std::size_t>(picture.width) +
+                                  static_cast<std::size_t>(column)]);
+    columns += found ? 1 : 0;
+  }
+  return columns;
+}
+
+}  // namespace
+
+// Near their sides blades cover a pixel only in some of the jittered frames, as a cut-out's edge
+// does: the frames before are kept for them, so that a still field settles into smooth blades
+// instead of showing each frame's stair-steps.
+TEST_CASE("smoothed with the frames before, a still field of thin blades settles instead of shimmering") {
+  const std::vector<Picture> frames = field_frames(false, 0.0f, kSettleFrames);
+  REQUIRE(green_count(frames.back()) > 0);
+  float most = 0.0f;
+  for (std::size_t frame = frames.size() - render_math::kJitterPhases; frame < frames.size(); ++frame)
+    most = std::max(most, flickering(frames[frame - 1], frames[frame]));
+  MESSAGE("most pixels flickering from frame to frame, settled: " << most);
+  CHECK(most < kMostFlickering);
+}
+
+// What moves past the blades leaves no trail on them, nor on the ground between them.
+TEST_CASE("smoothed with the frames before, a thin pole drifting in front of thin blades leaves no trail") {
+  const int still = blue_columns(field_frames(true, 0.0f, kSettleFrames).back());
+  REQUIRE(still > 0);
+  const int drifting = blue_columns(field_frames(true, kPoleStride, kSettleFrames).back());
+  MESSAGE("pole columns: still " << still << ", drifting " << drifting);
+  CHECK(drifting <= still + kPoleLooseColumns);
 }
