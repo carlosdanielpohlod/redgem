@@ -6,6 +6,7 @@
 #include <string>
 
 #include "render/shaders/grass_blades.hpp"
+#include "render/shaders/srgb_decode.hpp"
 
 namespace redgem::shaders {
 
@@ -40,7 +41,7 @@ inline std::string mesh_mean_vertex() {
 inline constexpr const char* kMeanCutoff = "alphaCutoff";
 
 // What the mesh shows of its material where it is opaque (rgb), and that it covers the pixel (a).
-inline constexpr const char* kMeshMeanFragment = R"GLSL(
+inline constexpr const char* kMeshMeanFragmentHead = R"GLSL(
 #version 330
 in vec2 fragTexCoord;
 in vec4 fragColor;  // the mesh's vertex colors
@@ -48,12 +49,18 @@ uniform sampler2D texture0;
 uniform vec4 colDiffuse;
 uniform float alphaCutoff;  // the material's: below it, a texel is not drawn (0: every one is)
 out vec4 finalColor;
-const float GAMMA = 2.2;
+)GLSL";
+
+inline constexpr const char* kMeshMeanFragmentMain = R"GLSL(
 void main() {
   vec4 texel = textureLod(texture0, fragTexCoord, 0.0);  // smaller copies lose thin blades' alpha
   if (texel.a * colDiffuse.a * fragColor.a < alphaCutoff) discard;
-  finalColor = vec4(pow(texel.rgb, vec3(GAMMA)) * colDiffuse.rgb * fragColor.rgb, 1.0);
+  finalColor = vec4(linearFromSrgb(texel.rgb) * colDiffuse.rgb * fragColor.rgb, 1.0);
 }
 )GLSL";
+
+inline std::string mesh_mean_fragment() {
+  return std::string(kMeshMeanFragmentHead) + kSrgbDecode + kMeshMeanFragmentMain;
+}
 
 }  // namespace redgem::shaders

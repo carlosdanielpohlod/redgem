@@ -19,8 +19,9 @@ const GpuTextureSupport& gpu_texture_support();
 Texture2D upload_compressed(const TranscodedPicture& picture);
 
 // An RGB8 or RGBA8 picture the driver compresses as it goes up (BC1 or BC3), with smaller copies
-// made on the CPU (the card makes none for a compressed texture); an empty texture (id 0) for any
-// other format, when the card takes no BC formats, on OpenGL ES, or when the driver refused it.
+// made on the CPU (the card makes none for a compressed texture; a picture holding them keeps its
+// own); an empty texture (id 0) for any other format, when the card takes no BC formats, on OpenGL
+// ES, or when the driver refused it.
 Texture2D upload_driver_compressed(const Image& picture);
 
 }  // namespace redgem::render_detail

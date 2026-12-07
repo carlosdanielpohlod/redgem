@@ -27,6 +27,7 @@
 #include "render/shaders/lit_shadows.hpp"
 #include "render/shaders/lit_skin.hpp"
 #include "render/shaders/lit_sky.hpp"
+#include "render/shaders/srgb_decode.hpp"
 
 namespace redgem::shaders {
 
@@ -34,8 +35,8 @@ namespace redgem::shaders {
 // nearest point lights, light from the sky all around (a gradient, or a sky picture), emission
 // (factor x map) and fog and haze. Normal maps (no tangents needed: the frame comes from
 // screen-space derivatives), roughness/metallic maps (glTF: G and B), occlusion maps (R) and soft
-// sun shadows. Base colors from glTF are linear; textures are sRGB. The output is linear HDR:
-// exposure, bloom, tone mapping and gamma happen in the post-processing passes.
+// sun shadows. Base colors from glTF are linear; color textures are sRGB (shaders/srgb_decode.hpp). The output is
+// linear HDR: exposure, bloom, tone mapping and gamma happen in the post-processing passes.
 inline constexpr const char* kLitHead = R"GLSL(
 #version 330
 in vec3 fragPosition;
@@ -88,7 +89,6 @@ layout(location = 0) out vec4 finalColor;
 
 const float PI = 3.14159265;
 const float TWO_PI = 6.28318531;
-const float GAMMA = 2.2;
 const float MIN_ROUGHNESS = 0.045;
 const float DIELECTRIC_F0 = 0.04;
 const float EPSILON = 0.0001;
@@ -141,10 +141,12 @@ float specularStrengthHere() {
   return specularWeight * texture(specularMap, uvOf(FIRST_UV_SET)).a;
 }
 
+vec3 linearFromSrgb(vec3 shown);  // shaders/srgb_decode.hpp, which comes after this part
+
 // What the dielectric part reflects head-on, its color map in (no channel past all of it).
 vec3 dielectricF0Here() {
   if (hasSpecularColorMap < SWITCH_ON) return min(specularF0, vec3(1.0));
-  return min(specularF0 * pow(texture(specularColorMap, uvOf(FIRST_UV_SET)).rgb, vec3(GAMMA)), vec3(1.0));
+  return min(specularF0 * linearFromSrgb(texture(specularColorMap, uvOf(FIRST_UV_SET)).rgb), vec3(1.0));
 }
 
 vec3 shade(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 albedo, vec3 f0, float rough, float metal) {
@@ -254,9 +256,9 @@ inline std::string lit_switches(const LitFeatures& features) {
 // after its version line.
 inline std::string lit_fragment(const LitFeatures& features = {}) {
   const std::string switches = lit_switches(features);
-  std::string source = std::string(kLitHead) + kCopyFade + kLitAlpha + kLitMotionFragment + kLitScreenShade +
-                       kMotionOf + kLitShadows + kLitLocalShadows + kLitViewModelShadow + kLitFoliage + fast_trig() +
-                       kLitSky;
+  std::string source = std::string(kLitHead) + kSrgbDecode + kCopyFade + kLitAlpha + kLitMotionFragment +
+                       kLitScreenShade + kMotionOf + kLitShadows + kLitLocalShadows + kLitViewModelShadow +
+                       kLitFoliage + fast_trig() + kLitSky;
   if (features.atmosphere) source += std::string(kAtmosphereCommon) + kAtmosphereReading + kCloudLayer;
   source += std::string(kLitAir) + kLitClearcoat + kLitSkin;
   if (features.water) source += std::string(kWaterWaves) + kWaterFilter + kLitWater;

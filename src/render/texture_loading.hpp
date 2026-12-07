@@ -34,15 +34,17 @@ class SceneTextureLimitsInForce {
   SceneTextureLimitsInForce& operator=(const SceneTextureLimitsInForce&) = delete;
 };
 
-// A scene's image as a texture surfaces are drawn with, smaller copies of itself included. Its
-// missing or undecodable data becomes an opaque checkerboard, with a warning.
-Texture2D load_scene_texture(const ImageData& image);
+// A scene's image as a texture surfaces are drawn with, smaller copies of itself included: made in
+// linear light for a color picture (`use`, see render/srgb_mipmaps.hpp), by the card for the
+// others. Its missing or undecodable data becomes an opaque checkerboard, with a warning.
+Texture2D load_scene_texture(const ImageData& image, PictureUse use);
 // The same from a picture already decoded (see decode_scene_picture); `image` when it is empty.
-Texture2D load_scene_texture(const ImageData& image, const DecodedPicture& decoded);
+Texture2D load_scene_texture(const ImageData& image, const DecodedPicture& decoded, PictureUse use);
 
-// A scene's image decoded on the CPU, on any thread: marked unreadable when it cannot be, and
-// left empty (for load_scene_texture to do) when it is a KTX2 picture that may stay compressed.
-DecodedPicture decode_scene_picture(const ImageData& image);
+// A scene's image decoded on the CPU, on any thread (a color one with its smaller copies): marked
+// unreadable when it cannot be, and left empty (for load_scene_texture to do) when it is a KTX2
+// picture that may stay compressed.
+DecodedPicture decode_scene_picture(const ImageData& image, PictureUse use);
 
 // The first file of `folder` that `name` can mean (as it is, or with a picture's extension), as
 // a texture. Missing, refused and undecodable files become an opaque checkerboard, with a warning.

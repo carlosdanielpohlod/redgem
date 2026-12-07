@@ -212,7 +212,7 @@ float groundCovered(int layer) {
 // The copies' color, with the layer's own texel lighter or darker than its picture's mean on it:
 // the far meadow keeps the grain the ground has.
 vec3 groundCoverColor(int layer, vec3 texel, vec2 uv) {
-  vec3 mean = pow(textureLod(terrainColors, vec3(uv, float(layer)), GROUND_COARSEST).rgb, vec3(GAMMA));
+  vec3 mean = linearFromSrgb(textureLod(terrainColors, vec3(uv, float(layer)), GROUND_COARSEST).rgb);
   float detail = dot(texel, GROUND_LUMA) / max(dot(mean, GROUND_LUMA), EPSILON);
   return terrainCover[layer].rgb * clamp(detail, GROUND_COVER_DETAIL.x, GROUND_COVER_DETAIL.y);
 }
@@ -229,7 +229,7 @@ GroundSample groundCovering(int layer, GroundSample ground, vec3 texel, vec3 n, 
 GroundSample groundLayer(int layer, vec3 n, vec3 dpx, vec3 dpy, float covered) {
   GroundSample ground = terrainTriplanar[layer] > SWITCH_ON ? groundTriplanar(layer, n, dpx, dpy)
                                                             : groundFromAbove(layer, n, dpx, dpy);
-  vec3 texel = pow(ground.color.rgb, vec3(GAMMA));
+  vec3 texel = linearFromSrgb(ground.color.rgb);
   ground.color.rgb = groundVaried(layer, texel);
   return covered > 0.0 ? groundCovering(layer, ground, texel, n, covered) : ground;
 }

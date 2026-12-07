@@ -2,14 +2,19 @@
 
 // A full-screen pass: raylib's default vertex shader feeds it (fragTexCoord, fragColor).
 
+#include <string>
+
+#include "render/shaders/exposure.hpp"
+#include "render/shaders/srgb_decode.hpp"
+
 namespace redgem::shaders {
 
 // HDR scene + bloom -> exposure (the environment's, times the adapted one when auto exposure is on:
 // see exposure.hpp, whose adaptedScale with_adapted_scale puts in), the grade (saturation, and
-// contrast around middle grey, in linear light), a filmic tone curve (Environment::tone_curve), vignette, gamma.
-// Alpha carries the luma, which the anti-aliasing pass reads.
-// Under water (underwater > 0) the picture wobbles a little and fades with distance into the
-// water's own color, what its absorption leaves of the light (render/underwater.hpp).
+// contrast around middle grey, in linear light), a filmic tone curve (Environment::tone_curve), vignette, the sRGB
+// curve (shaders/srgb_decode.hpp). Alpha carries the luma, which the anti-aliasing pass reads. Under water (underwater
+// > 0) the picture wobbles a little and fades with distance into the water's own color, what its absorption leaves of
+// the light (render/underwater.hpp).
 inline constexpr const char* kCompositeFragment = R"GLSL(
 #version 330
 in vec2 fragTexCoord;
@@ -32,7 +37,6 @@ uniform sampler2D depthTexture;      // the scene's depth, to know how much wate
 uniform float nearPlane;
 uniform float farPlane;
 out vec4 finalColor;
-const float GAMMA = 2.2;
 const int BLUR_TAPS = 10;
 const float BLUR_REACH = 0.07;        // of the way to the center, at full motion blur
 const float BLUR_CLEAR_RADIUS = 0.3;  // the middle of the picture stays sharp
@@ -80,7 +84,6 @@ const float AGX_C3 = -6.868;
 const float AGX_C2 = 0.4298;
 const float AGX_C1 = 0.1191;
 const float AGX_C0 = -0.00232;
-const float AGX_DISPLAY_GAMMA = 2.2;  // its curve gives the display's values: back to linear light
 const float LINEAR_MID_GREY = 0.18;
 const vec3 LINEAR_LUMA = vec3(0.2126, 0.7152, 0.0722);  // Rec. 709, of linear light
 const float VIGNETTE_START = 0.35;  // distance from the center where the darkening begins
@@ -106,7 +109,7 @@ vec3 agxCurve(vec3 x) {
 vec3 agx(vec3 color) {
   vec3 stops = clamp(log2(max(AGX_INSET * color * AGX_MID_GREY_SCALE, AGX_TINY)), AGX_MIN_EV, AGX_MAX_EV);
   vec3 shown = AGX_OUTSET * agxCurve((stops - AGX_MIN_EV) / (AGX_MAX_EV - AGX_MIN_EV));
-  return pow(max(shown, 0.0), vec3(AGX_DISPLAY_GAMMA));
+  return linearFromSrgb(shown);  // its curve gives the screen's values: back to linear light
 }
 
 float filmicCurve(float x) {
@@ -198,11 +201,19 @@ void main() {
                 0.0, 1.0);
   float fromCenter = length(fragTexCoord - MIDDLE) * EDGE_DISTANCE;
   color *= 1.0 - vignette * smoothstep(VIGNETTE_START, VIGNETTE_END + VIGNETTE_START, fromCenter);
-  color = pow(color, vec3(1.0 / GAMMA));
+  color = srgbFromLinear(color);
   color += (noise(gl_FragCoord.xy + fract(time) * NOISE_DRIFT) - NOISE_MIDDLE) * grain * GRAIN_SCALE;
   color = clamp(color, 0.0, 1.0);
   finalColor = vec4(color, dot(color, LUMA));
 }
 )GLSL";
+
+// The tone mapping pass's whole source: kCompositeFragment with the adapted exposure and the sRGB
+// curves after its version line.
+inline std::string composite_fragment() {
+  std::string text = with_adapted_scale(kCompositeFragment);
+  const std::size_t line_end = text.find('\n', text.find(kVersionDirective));
+  return text.insert(line_end + 1, srgb_curves());
+}
 
 }  // namespace redgem::shaders

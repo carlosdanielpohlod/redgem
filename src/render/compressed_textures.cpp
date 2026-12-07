@@ -180,7 +180,7 @@ Texture2D upload_driver_compressed(const Image& picture) {
   const std::optional<DriverFormat> format = driver_format(picture.format);
   if (!format || !driver_compresses()) return Texture2D{};
   Image chain = ImageCopy(picture);
-  ImageMipmaps(&chain);
+  if (chain.mipmaps <= 1) ImageMipmaps(&chain);  // (a color picture brings its own: render/srgb_mipmaps.hpp)
   const unsigned int id = driver_compressed_texture(chain, *format);
   const int levels = chain.mipmaps;
   UnloadImage(chain);

@@ -2,6 +2,7 @@
 
 #include <rlgl.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <cstdlib>
@@ -18,6 +19,7 @@
 #include "render/compressed_textures.hpp"
 #include "render/frame_hitches.hpp"
 #include "render/gl_extras.hpp"
+#include "render/srgb_mipmaps.hpp"
 
 namespace redgem::render_detail {
 namespace {
@@ -26,6 +28,7 @@ namespace {
 constexpr const char* kPictureExtensions[] = {"", ".png", ".jpg", ".jpeg", ".webp", ".ktx2"};
 constexpr int kMissingPictureSide = 64;  // a small, opaque diagnostic pattern
 constexpr int kMissingPictureCell = 8;
+constexpr int kMipShrink = 2;  // each smaller copy is half the one before, each way
 constexpr ::Color kMissingPink{255, 0, 255, 255};
 constexpr ::Color kMissingBlack{0, 0, 0, 255};
 
@@ -40,7 +43,6 @@ Texture2D texture_or_placeholder(const Image& decoded) {
   return IsImageValid(decoded) ? LoadTextureFromImage(decoded) : missing_picture_texture();
 }
 
-constexpr int kRgbaChannels = 4;
 Image decode_webp_picture(const EncodedImage& encoded) {
   const ImageSize size = encoded.dimensions();
   const int width = static_cast<int>(size.width);
@@ -93,6 +95,42 @@ Texture2D with_smaller_copies(Texture2D texture) {
   return filtered(texture);
 }
 
+// The channels of a picture of 8-bit RGB or RGBA texels; 0 for any other format.
+int byte_channels(int format) {
+  if (format == PIXELFORMAT_UNCOMPRESSED_R8G8B8) return kRgbChannels;
+  return format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 ? kRgbaChannels : 0;
+}
+
+// The bytes of a picture and the smaller copies it holds.
+int chain_size(const Image& picture) {
+  int bytes = 0;
+  int width = picture.width;
+  int height = picture.height;
+  for (int level = 0; level < picture.mipmaps; ++level) {
+    bytes += GetPixelDataSize(width, height, picture.format);
+    width = std::max(1, width / kMipShrink);
+    height = std::max(1, height / kMipShrink);
+  }
+  return bytes;
+}
+
+// A color picture of 8-bit RGB or RGBA texels with its smaller copies made in linear light
+// (render/srgb_mipmaps.hpp); empty when there is no memory for them. Caller releases it.
+Image with_linear_mipmaps(const Image& picture, int channels) {
+  const std::size_t size = srgb_chain_bytes(picture.width, picture.height, channels);
+  auto* bytes = static_cast<std::uint8_t*>(RL_MALLOC(size));
+  if (bytes == nullptr) return Image{};
+  const int levels = write_srgb_mip_chain(static_cast<const std::uint8_t*>(picture.data), picture.width, picture.height,
+                                          channels, bytes);
+  return Image{bytes, picture.width, picture.height, levels, picture.format};
+}
+
+// On the card as it is, with the smaller copies it brought, or the card's own.
+Texture2D plain_texture(const Image& picture) {
+  if (picture.mipmaps > 1) return filtered(LoadTextureFromImage(picture));
+  return with_smaller_copies(LoadTextureFromImage(picture));
+}
+
 // A KTX2 picture that brought its own mipmaps, on a card that takes a compressed format: it stays
 // compressed there. (A single level would get no mipmaps: the card makes none for compressed
 // textures, so that picture goes up decoded, as any other.)
@@ -126,17 +164,35 @@ Texture2D card_texture(const Image& picture) {
     const Texture2D compressed = upload_driver_compressed(picture);
     if (compressed.id != 0) return filtered(compressed);
   }
-  return with_smaller_copies(LoadTextureFromImage(picture));
+  return plain_texture(picture);
 }
 
-// The texture of a picture decoded on the CPU, no bigger than the game's cap.
-Texture2D decoded_scene_texture(const ImageData& image) {
+// Whether a picture gets its smaller copies made in linear light: a color one of 8-bit RGB or RGBA
+// texels (`channels` from byte_channels). Other formats, gray or deeper than 8 bits, keep theirs
+// and get the card's copies.
+bool gets_linear_mipmaps(PictureUse use, int channels) { return use == PictureUse::Color && channels != 0; }
+
+// A scene's picture decoded on the CPU, no bigger than the game's cap, with its smaller copies
+// made in linear light when it is a color one (nothing when it cannot be read). Caller releases it.
+Image decoded_scene_picture(const ImageData& image, PictureUse use) {
   Image decoded = decode_picture(image.encoded);
+  if (!IsImageValid(decoded)) return decoded;
+  fit_picture(decoded, texture_cap().load());
+  const int channels = byte_channels(decoded.format);
+  if (!gets_linear_mipmaps(use, channels)) return decoded;
+  const Image chain = with_linear_mipmaps(decoded, channels);
+  if (!IsImageValid(chain)) return decoded;  // (the card's copies, then)
+  UnloadImage(decoded);
+  return chain;
+}
+
+// The texture of a picture decoded on the CPU.
+Texture2D decoded_scene_texture(const ImageData& image, PictureUse use) {
+  Image decoded = decoded_scene_picture(image, use);
   if (!IsImageValid(decoded)) {
     log::warning("scene picture is unreadable; using a checkerboard");
     return with_smaller_copies(missing_picture_texture());
   }
-  fit_picture(decoded, texture_cap().load());
   const Texture2D texture = card_texture(decoded);
   UnloadImage(decoded);
   return texture;
@@ -162,34 +218,34 @@ Image decode_picture(const std::vector<std::uint8_t>& encoded) {
   return LoadImageFromMemory(hint, encoded.data(), static_cast<int>(encoded.size()));
 }
 
-Texture2D load_scene_texture(const ImageData& image) {
+Texture2D load_scene_texture(const ImageData& image, PictureUse use) {
   count_frame_event(FrameEvent::TextureUpload);
   Texture2D texture = compressed_scene_texture(image.encoded);
-  if (texture.id == 0) texture = decoded_scene_texture(image);
+  if (texture.id == 0) texture = decoded_scene_texture(image, use);
   return filtered(texture);
 }
 
-Texture2D load_scene_texture(const ImageData& image, const DecodedPicture& decoded) {
-  if (decoded.empty() && !decoded.unreadable) return load_scene_texture(image);
+Texture2D load_scene_texture(const ImageData& image, const DecodedPicture& decoded, PictureUse use) {
+  if (decoded.empty() && !decoded.unreadable) return load_scene_texture(image, use);
   count_frame_event(FrameEvent::TextureUpload);
   if (decoded.unreadable) {
     log::warning("scene picture is unreadable; using a checkerboard");
     return with_smaller_copies(missing_picture_texture());
   }
   // (raylib only reads the pixels of an image it uploads.)
-  const Image rows{const_cast<std::uint8_t*>(decoded.pixels.data()), decoded.width, decoded.height, 1, decoded.format};
+  const Image rows{const_cast<std::uint8_t*>(decoded.pixels.data()), decoded.width, decoded.height, decoded.levels,
+                   decoded.format};
   return card_texture(rows);
 }
 
-DecodedPicture decode_scene_picture(const ImageData& image) {
+DecodedPicture decode_scene_picture(const ImageData& image, PictureUse use) {
   // (One that may stay compressed on the card is left to the thread that knows the card.)
   if (brings_mipmaps(image.encoded)) return {};
-  Image decoded = decode_picture(image.encoded);
+  Image decoded = decoded_scene_picture(image, use);
   if (!IsImageValid(decoded)) return DecodedPicture{0, 0, 0, {}, true};
-  fit_picture(decoded, texture_cap().load());
   const auto* first = static_cast<const std::uint8_t*>(decoded.data);
-  const auto bytes = static_cast<std::size_t>(GetPixelDataSize(decoded.width, decoded.height, decoded.format));
-  DecodedPicture picture{decoded.width, decoded.height, decoded.format, {first, first + bytes}, false};
+  const auto bytes = static_cast<std::size_t>(chain_size(decoded));
+  DecodedPicture picture{decoded.width, decoded.height, decoded.format, {first, first + bytes}, false, decoded.mipmaps};
   UnloadImage(decoded);
   return picture;
 }

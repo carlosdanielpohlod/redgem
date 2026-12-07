@@ -85,7 +85,7 @@ Pictures in `images/` (`.png`, `.jpg`, `.jpeg`, `.webp`, `.ktx2`).
 
 | Field | Default | What it does |
 |-------|---------|--------------|
-| `color_space` | `"auto"` | `"srgb"` for colors, `"linear"` for data such as roughness. With `"auto"` the material slot decides: base color and emission read sRGB, the others linear. |
+| `color_space` | `"auto"` | `"srgb"` for colors, `"linear"` for data such as roughness. With `"auto"` the material slot decides: base color, emission and specular color read sRGB, the others linear. |
 | `normal_map` | `false` | Marks a normal map. |
 | `max_size` | `0` | The longest side, up to `16384`; `0` keeps the picture's own size. A bigger picture is scaled down, in proportion. |
 | `mipmaps` | `false` | Smaller copies of a picture drawn on screen (`UI.image`, particles), so it stays smooth when drawn smaller than it is. Textures of a scene always have them. |

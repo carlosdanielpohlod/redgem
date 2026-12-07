@@ -170,6 +170,7 @@ unit/temp_dirs_test.cpp
   unit/font_chain_test.cpp
   unit/bidi_text_test.cpp
   unit/material_alpha_test.cpp
+  unit/srgb_mipmaps_test.cpp
   unit/material_specular_test.cpp
   unit/material_emission_test.cpp
   unit/visibility_test.cpp
@@ -839,6 +840,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/camera_marker_render_test.cpp
                render_system/local_shadow_render_test.cpp
                render_system/exposure_foliage_render_test.cpp
+               render_system/srgb_render_test.cpp
                render_system/material_specular_render_test.cpp
                render_system/uv_sets_render_test.cpp
                render_system/terrain_render_test.cpp

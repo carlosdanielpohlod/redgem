@@ -10,6 +10,7 @@
 #include "core/log.hpp"
 #include "core/radiance_image.hpp"
 #include "core/safe_path.hpp"
+#include "scene/color_space.hpp"
 #include "scene/scene_config.hpp"
 #include "render/texture_loading.hpp"
 
@@ -17,10 +18,8 @@ namespace redgem::render_detail {
 namespace {
 
 constexpr const char* kSkyExtensions[] = {"", ".hdr", ".png", ".jpg", ".jpeg", ".webp", ".ktx2"};
-constexpr float kGamma = 2.2f;  // the curve sRGB pictures are stored with, as the shaders take it
-
 float linear(unsigned char channel) {
-  return std::pow(static_cast<float>(channel) / static_cast<float>(config::kMaxColorByte), kGamma);
+  return linear_from_srgb(static_cast<float>(channel) / static_cast<float>(config::kMaxColorByte));
 }
 
 Vec3 linear_pixel(const unsigned char* pixel) {

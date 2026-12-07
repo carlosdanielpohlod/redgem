@@ -158,8 +158,9 @@ LoadResult read_scene_data(const std::filesystem::path& game, const std::string&
 void decode_scene_pictures(SceneDesc& scene) {
   scene.decoded_images.clear();
   scene.decoded_images.reserve(scene.images.size());
-  for (const ImageData& image : scene.images)
-    scene.decoded_images.push_back(render_detail::decode_scene_picture(image));
+  const std::vector<PictureUse> uses = picture_uses(scene.materials, scene.images.size());
+  for (std::size_t i = 0; i < scene.images.size(); ++i)
+    scene.decoded_images.push_back(render_detail::decode_scene_picture(scene.images[i], uses[i]));
 }
 
 SceneLoader& shared_scene_loader() {
