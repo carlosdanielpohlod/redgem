@@ -22,6 +22,19 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   needs no change. A game that worked around the dents must undo the workaround, or its bumps
   now show as dents: give back the green it flipped in a normal map (an object's or a ground
   layer's), and make a negative glTF `normalTexture.scale` positive again.
+- A hand-placed plant whose leaves are blended by their texture (not cut out) no longer sways or
+  lets the sun through unless its material says `foliage = true` (see Changed).
+
+### Changed
+
+- Foliage (it sways in the wind, is drawn on both sides and is lit through from behind) is told
+  apart from other see-through materials. A material's custom property `foliage` says it; unsaid,
+  a material cut out by its texture is foliage unless a skeleton moves what it is on, and one
+  blended by its texture is foliage only when copies are scattered with it (`Scatter.place`,
+  `Grass.field`). Before, every textured cut-out or blended material was foliage: a deer's fur
+  glowed with the sun behind it, and window glass swayed and glowed. Cut-out trees and plants,
+  scattered or placed by hand, are foliage as before. A cut-out that is no plant (a net, a grille) can say
+  `foliage = false`.
 
 ### Fixed
 

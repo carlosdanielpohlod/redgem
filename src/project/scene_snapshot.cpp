@@ -71,7 +71,8 @@ Json surface_parameters(const MaterialDesc& value) {
           {"cutoff", value.alpha_cutoff},
           {"double_sided", value.double_sided},
           {"dithered", value.dithered},
-          {"skin", value.skin}};
+          {"skin", value.skin},
+          {"foliage", value.foliage ? Json(*value.foliage) : Json(nullptr)}};
 }
 
 Json texture_parameters(const MaterialDesc& value, const std::vector<std::string>& images) {
