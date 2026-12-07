@@ -24,6 +24,9 @@ Frustum frustum_from_matrix(const float* column_major);
 // False only when the sphere is certainly outside the view volume.
 bool sphere_in_frustum(const Frustum& frustum, Vec3 center, float radius);
 
+// True only when all of the sphere is inside the view volume.
+bool sphere_inside_frustum(const Frustum& frustum, Vec3 center, float radius);
+
 // True when a sphere looks smaller than `min_angle` (radians, radius over distance) from the
 // viewer: small parts of far objects are not worth drawing.
 bool too_small_to_see(Vec3 center, float radius, Vec3 viewer, float min_angle);
