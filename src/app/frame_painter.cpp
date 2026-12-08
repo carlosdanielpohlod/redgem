@@ -31,7 +31,12 @@ void FramePainter::follow_game(const FrameView& view) {
   renderer_.set_auto_exposure(view.auto_exposure);
   if (view.material_emission != nullptr) renderer_.set_material_emission(*view.material_emission);
   renderer_.follow_terrain_weights(view.scene_desc);  // (Terrain.paint_by_rules)
-  renderer_.follow_new_meshes(view.scene_desc);       // (Grass.field)
+  // (Scene.spawn_prefab, Grass.field: the scene's own assets are not sent again.)
+  if (renderer_.follow_new_assets(view.scene_desc)) took_added_assets_ = true;
+}
+
+std::size_t FramePainter::pictures_on_card(int generation) const {
+  return generation == uploaded_generation_ ? renderer_.scene_texture_count() : 0;
 }
 
 void FramePainter::paint(const FrameView& view, const RenderTexture2D* output) {

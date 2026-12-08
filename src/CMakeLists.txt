@@ -598,6 +598,7 @@ redgem_add_library(redgem_runtime
   render/mesh_pieces.cpp
   render/compressed_textures.cpp
   render/texture_loading.cpp
+  render/texture_readback.cpp
   render/debug_draw.cpp
   render/renderer_debug.cpp
   render/renderer.cpp

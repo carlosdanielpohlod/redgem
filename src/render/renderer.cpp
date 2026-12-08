@@ -122,14 +122,16 @@ void Renderer::sync(const SceneDesc& desc) {
 
 void Renderer::follow_terrain_weights(const SceneDesc& desc) { impl_->follow_terrain_weights(desc); }
 
-void Renderer::follow_new_meshes(const SceneDesc& desc) {
-  if (desc.meshes.size() <= impl_->meshes.size()) return;
+bool Renderer::follow_new_assets(const SceneDesc& desc) {
+  if (desc.meshes.size() <= impl_->meshes.size()) return false;
+  impl_->upload_new_textures(desc);                       // (a spawned prefab's pictures)
   if (desc.materials.size() > impl_->materials.size()) {  // (River.new's and Waterfall.new's water)
     impl_->upload_new_materials(desc);
     impl_->refresh_material_values(desc);
   }
   impl_->upload_new_meshes(desc);
   impl_->note_see_through_meshes();
+  return true;
 }
 
 void Renderer::refresh_mesh(const SceneDesc& desc, int mesh) {

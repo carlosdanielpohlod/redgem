@@ -86,6 +86,7 @@ class WindowPresenter final : public Presenter {
   }
   void drop_prepared_scene() override { painter_.drop_prepared(); }
   bool draws_pictures() const override { return true; }
+  std::size_t pictures_on_card(int generation) const override { return painter_.pictures_on_card(generation); }
   void apply_display(const DisplaySettings& display) override;
   std::vector<SurfaceSize> display_modes() const override;
   std::optional<QualityPreset> device_quality() const override { return device_quality_; }

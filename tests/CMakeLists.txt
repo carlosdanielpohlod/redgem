@@ -304,6 +304,7 @@ unit/temp_dirs_test.cpp
   integration/engine_headless_test.cpp
   integration/scene_parts_test.cpp
   integration/presenter_test.cpp
+  integration/picture_memory_test.cpp
   integration/water_interaction_test.cpp
   integration/story_preview_test.cpp
   integration/npc_settings_test.cpp
@@ -817,6 +818,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/profile_overlay_render_test.cpp
                render_system/async_scene_render_test.cpp
                render_system/staged_upload_render_test.cpp
+               render_system/texture_readback_render_test.cpp
                render_system/normal_map_render_test.cpp
                render_system/skin_render_test.cpp
                render_system/specular_brdf_render_test.cpp

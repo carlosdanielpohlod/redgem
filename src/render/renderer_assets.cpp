@@ -15,6 +15,7 @@
 #include "render/morph_shapes.hpp"
 #include "render/render_config.hpp"
 #include "render/texture_loading.hpp"
+#include "render/texture_readback.hpp"
 #include "scene/scene_config.hpp"
 
 namespace redgem {
@@ -35,11 +36,19 @@ int base_image_of(const SceneDesc& desc, int material) {
   return is_index_of(image, desc.images.size()) ? image : kNoIndex;
 }
 
+// A scene's picture on the CPU: decoded from its file's bytes, or read back from its texture once
+// they were let go (see release_picture_files).
+Image cpu_picture(const SceneDesc& desc, const std::vector<Texture2D>& textures, int image) {
+  const ImageData& data = desc.images[static_cast<std::size_t>(image)];
+  if (!data.released()) return decode_picture(data.encoded);
+  return is_index_of(image, textures.size()) ? picture_from_card(textures[static_cast<std::size_t>(image)]) : Image{};
+}
+
 // A material's color picture as RGBA bytes; an invalid image when it has none or it cannot be read.
-Image base_picture(const SceneDesc& desc, int material) {
+Image base_picture(const SceneDesc& desc, const std::vector<Texture2D>& textures, int material) {
   const int image = base_image_of(desc, material);
   if (image == kNoIndex) return Image{};
-  Image picture = decode_picture(desc.images[static_cast<std::size_t>(image)].encoded);
+  Image picture = cpu_picture(desc, textures, image);
   if (IsImageValid(picture)) ImageFormat(&picture, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
   return picture;
 }
@@ -177,6 +186,8 @@ Texture2D Renderer::scene_texture(int image) const {
   if (!has_texture(textures, image)) return {};
   return textures[static_cast<std::size_t>(image)];
 }
+
+std::size_t Renderer::scene_texture_count() const { return impl_->textures.size(); }
 
 std::uint64_t Renderer::scene_upload_count() const { return impl_->scene_uploads; }
 
@@ -318,7 +329,7 @@ void Renderer::Impl::note_blade_meshes(const SceneDesc& desc, std::size_t first)
 const std::vector<float>& Renderer::Impl::columns_of(const SceneDesc& desc, int material) {
   const auto known = blade_columns.find(material);
   if (known != blade_columns.end()) return known->second;
-  Image picture = base_picture(desc, material);
+  Image picture = base_picture(desc, textures, material);
   const auto* pixels = IsImageValid(picture) ? static_cast<const std::uint8_t*>(picture.data) : nullptr;
   const auto columns = render_math::blade_columns(pixels, picture.width, picture.height);
   UnloadImage(picture);

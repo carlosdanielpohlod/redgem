@@ -129,6 +129,7 @@ class ShotPresenter final : public Presenter {
   void capture_cursor(bool) override {}
   bool open() const override { return !taken_; }
   float frame_seconds() const override { return step_seconds_; }
+  std::size_t pictures_on_card(int generation) const override { return painter_.pictures_on_card(generation); }
   // A game's scripts may set its quality (a settings menu restoring a choice), as in its window.
   void apply_display(const DisplaySettings& display) override {
     if (!quality_held_) draw_at(display);

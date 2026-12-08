@@ -117,6 +117,11 @@ void Engine::drop_activation() {
   presenter_->drop_prepared_scene();
 }
 
+void Engine::forget_pictures_on_card() {
+  forget_decoded_pictures();  // (the presenter has the scene's pictures by now)
+  release_picture_files(scene_desc_.images, presenter_->pictures_on_card(scene_generation_));
+}
+
 void Engine::forget_decoded_pictures() {
   // (The terrains' layer pictures too: the presenter has them on the graphics card by now.)
   for (TerrainLayers& terrain : scene_desc_.terrains) {

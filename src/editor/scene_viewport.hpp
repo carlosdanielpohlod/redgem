@@ -73,10 +73,12 @@ class GameView final : public Presenter {
   // The view is there for as long as the editor is: closing the window is the editor's business.
   bool open() const override { return true; }
   float frame_seconds() const override;
+  std::size_t pictures_on_card(int generation) const override { return painter_.pictures_on_card(generation); }
 
-  // Whether runtime loading replaced the edited scene's assets.
+  // Whether runtime loading replaced the edited scene's assets, or added some to them.
   bool switched_scene() const {
-    return initial_assets_changed_ || painter_.uploaded_generation() != kFirstSceneGeneration;
+    return initial_assets_changed_ || painter_.uploaded_generation() != kFirstSceneGeneration ||
+           painter_.took_added_assets();
   }
 
  private:
