@@ -170,6 +170,7 @@ bool water_teleport_write(const PhysicsWorld& physics, ObjectId id, TransformWri
 
 void update_scene_water(WaterInteractions& water, const Scene& scene, const SceneDesc& desc,
                         const PhysicsWorld& physics, float delta) {
+  water.notice_water(desc);
   if (!water.enabled()) return;
   water.step(scene, desc, water_bodies(scene, desc, physics), delta);
 }

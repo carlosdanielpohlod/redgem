@@ -32,6 +32,10 @@ struct WaterNormal {
   vec3 direction;
   float variance;
 };
+// Flowing water's (water_flow.hpp, after this): whether it flows, its normal, and its foam.
+bool waterFlows();
+WaterNormal waterFlowNormal();
+float waterFlowFoam(float footprint);
 WaterNormal waterNormal() {
   vec2 p = fragPosition.xz;
   float wind = clamp(waterWaves.x / max(waterWaves.y, WATER_MIN_LENGTH) * WATER_WIND_SCALE, 0.0, WATER_MAX_RIPPLE_SLOPE);
@@ -486,9 +490,7 @@ float waterFoamCoverage(float distance, float footprint) {
   return band * WATER_FOAM_MAX_COVERAGE * pores;
 }
 
-vec3 waterCompose(vec3 n, vec3 v, WaterTransmission optics, WaterSurfaceLight light,
-                  float shoreDistance, float foamFootprint) {
-  float foam = waterFoamCoverage(shoreDistance, foamFootprint);
+vec3 waterCompose(vec3 n, vec3 v, WaterTransmission optics, WaterSurfaceLight light, float foam) {
   vec3 foamLight = waterFoamLight(n, v);
   vec3 surface = mix(light.surface, foamLight, foam);
   vec3 transmitted = light.transmitted;
@@ -554,14 +556,16 @@ vec3 waterColor() {
   vec3 geometryDx = dFdx(fragPosition);
   vec3 geometryDy = dFdy(fragPosition);
   float foamFootprint = max(length(geometryDx.xz), length(geometryDy.xz));
-  WaterNormal normal = waterNormal();
+  WaterNormal normal = waterFlows() ? waterFlowNormal() : waterNormal();
   float rough = waterRoughness(normal);
   float shoreDistance = waterFoamShoreDistance(cross(geometryDx, geometryDy));
   vec3 n = normal.direction;
   vec3 v = normalize(viewPos - fragPosition);
   WaterTransmission optics = waterSampleTransmission(n, v);
   WaterSurfaceLight light = waterSurfaceLight(n, v, optics.transmission, rough);
-  return waterCompose(n, v, optics, light, shoreDistance, foamFootprint);
+  float foam = waterFoamCoverage(shoreDistance, foamFootprint);
+  if (waterFlows()) foam = max(foam, waterFlowFoam(foamFootprint));
+  return waterCompose(n, v, optics, light, foam);
 }
 #endif
 )GLSL";

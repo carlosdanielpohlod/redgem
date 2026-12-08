@@ -23,8 +23,14 @@ bool valid_body(const Scene& scene, const WaterBodySample& body) {
          finite_water_point(body.bounds.max) && finite_water_point(body.velocity);
 }
 
+// The water's height under a body: a river's slopes, so the middle of its bounds will not do.
+float level_under(const WaterSurface& surface, const Bounds& bounds) {
+  const Vec3 middle = bounds.center();
+  return water_surface_height(surface, middle.x, middle.z).value_or(surface.bounds.center().y);
+}
+
 bool touches_plane(const WaterSurface& surface, const Bounds& bounds) {
-  const float plane = surface.bounds.center().y;
+  const float plane = level_under(surface, bounds);
   return bounds.min.y <= plane + kWaterContactSkin && bounds.max.y >= plane - kWaterContactSkin;
 }
 
@@ -94,11 +100,18 @@ float ripple_radius(const Bounds& body) {
 
 void WaterInteractions::reset(const SceneDesc& desc) {
   enabled_ = std::any_of(desc.materials.begin(), desc.materials.end(), is_water);
+  materials_seen_ = desc.materials.size();
   snapshot_ = WaterRippleSnapshot{};
   next_serial_ = 1;
   previous_.clear();
   contacts_.clear();
   geometry_.clear();
+}
+
+void WaterInteractions::notice_water(const SceneDesc& desc) {
+  if (enabled_ || desc.materials.size() == materials_seen_) return;
+  materials_seen_ = desc.materials.size();
+  enabled_ = std::any_of(desc.materials.begin(), desc.materials.end(), is_water);
 }
 
 void WaterInteractions::forget(ObjectHandle body) {
@@ -163,7 +176,7 @@ WaterInteractions::Contact* WaterInteractions::contact_for(const WaterSurface& s
   contact.body = before.object;
   contact.surface = surface.object;
   contact.primitive = surface.primitive;
-  contact.wet = before.bounds.min.y <= surface.bounds.center().y;
+  contact.wet = before.bounds.min.y <= level_under(surface, before.bounds);
   contact.wake_origin = before.bounds.center();
   contacts_.push_back(contact);
   return &contacts_.back();
@@ -193,7 +206,7 @@ void WaterInteractions::wake(Contact& contact, const WaterSurface& surface, cons
 
 void WaterInteractions::respond(Contact& contact, const WaterSurface& surface, const WaterBodySample& before,
                                 const WaterBodySample& body, const WaterSweep& sweep, float speed) {
-  const bool wet = below_plane(contact.wet, body.bounds.min.y, surface.bounds.center().y);
+  const bool wet = below_plane(contact.wet, body.bounds.min.y, level_under(surface, body.bounds));
   const bool changed = wet != contact.wet;
   const bool rising_exit = contact.wet && !wet;
   contact.wet = wet;

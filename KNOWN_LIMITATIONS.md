@@ -198,6 +198,15 @@ the same pull request.
   Refraction sees opaque geometry on screen
   only; overlapping water layers and transparent objects are not captured. Absorption affects
   the path from the bottom to the camera; incident lighting of submerged objects is not attenuated by water.
+- Rivers and waterfalls (`River.new`, `Waterfall.new`) are looks over a path, not a fluid: a river's
+  current does not carry what floats in it, its flow follows the path (not the rocks in it: foam
+  rings them, the water does not part round them), and its surface is a ribbon of the given width
+  that the level's banks must hold. A falling sheet and its foam pool are layers over the water they
+  land in: nothing floats or swims in them, objects do not pass through the sheet's water, and the
+  sheet is not seen in water reflections. Sheets and pools are drawn after every other see-through
+  thing, so glass or leaf cards in front of a waterfall show behind it. Removing a river or a
+  waterfall keeps its material and mesh until the scene loads again. They are made by scripts
+  while the game runs, not placed in the editor.
 - Only a material's color pictures of 8-bit RGB or RGBA get smaller copies made in linear light.
   Gray color pictures, KTX2 pictures that bring their own copies, ground layers and particle
   pictures take the card's copies, averaged as sRGB values: a fine light and dark pattern on them

@@ -621,6 +621,7 @@ struct Renderer::Impl {
   std::vector<render_math::SeeThroughDraw> see_through;  // the frame's, in the order they are drawn
   std::vector<bool> see_through_meshes;                  // by mesh: whether a part of it is drawn see-through
   bool any_see_through = false;                          // of any mesh: when none is, nothing is gathered
+  std::vector<bool> water_layer_meshes;                  // by mesh: whether it has a falling sheet or foam pool
   int next_face = 0;                                     // the cube face captured this frame
   int faces_captured = 0;                                // reflections switch on once all six exist
   int frames_since_face = 0;                             // frames since a face was captured
@@ -979,6 +980,8 @@ struct Renderer::Impl {
   void note_see_through_meshes();
   // The gathered see-through draws, in the order they were sorted in.
   void draw_sorted_see_through(ObjectPass& pass);
+  // How far a see-through draw is, to sort them back to front (water layers go last).
+  float see_through_distance(int mesh, Vec3 middle, Vec3 viewer) const;
   void draw_see_through_copies(const render_math::SeeThroughDraw& draw, ObjectPass& pass);
 
   // --- Scattered copies (renderer_scatter.cpp) -------------------------------------------------

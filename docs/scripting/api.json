@@ -6009,6 +6009,106 @@
       "guide": "../levels.md#ground-cover-experimental"
     },
     {
+      "name": "River",
+      "stability": "experimental",
+      "kind": "class",
+      "about": "Water that runs along a path: downhill where it goes down, faster and whiter where it is steep, fast or narrow, its ripples and foam running with the flow.",
+      "methods": [
+        {
+          "name": "new",
+          "stability": "experimental",
+          "static": true,
+          "params": [
+            {"name": "points", "type": "Array[Vector3 | Array[Numeric]]", "keyword": true},
+            {"name": "width", "type": "Numeric | Array[Numeric]", "keyword": true},
+            {"name": "speed", "type": "Numeric", "keyword": true, "optional": true, "default": "River::SPEED"},
+            {"name": "foam", "type": "Numeric", "keyword": true, "optional": true, "default": "River::FOAM"},
+            {"name": "sound", "type": "String | Symbol | nil", "keyword": true, "optional": true, "default": "nil"},
+            {"name": "volume", "type": "Numeric", "keyword": true, "optional": true, "default": "River::VOLUME"},
+            {"name": "name", "type": "String", "keyword": true, "optional": true, "default": "\"River\""},
+            {"name": "color", "type": "Color", "keyword": true, "optional": true, "default": "River::COLOR"},
+            {"name": "absorption", "type": "Array[Numeric]", "keyword": true, "optional": true, "default": "River::ABSORPTION"},
+            {"name": "ripple", "type": "Numeric", "keyword": true, "optional": true, "default": "River::RIPPLE"},
+            {"name": "ripple_length", "type": "Numeric", "keyword": true, "optional": true, "default": "River::RIPPLE_LENGTH"}
+          ],
+          "returns": {"type": "River"},
+          "about": "a river through points (the middle of its surface, upstream first; 2 to 256), width: meters (one for all or one for each point), speed: m/s where level (0 to 20), foam: 0 to 1 white water everywhere, color: its deep color, absorption: [r, g, b] per meter, ripple: and ripple_length: meters, sound: a looping sound of sounds/ every 15 meters along it at volume:",
+          "example": "River.new(points: [Vector3[0, 12, 0], Vector3[2, 11, 20], Vector3[6, 7, 34]], width: 4.0, speed: 1.2)"
+        },
+        {
+          "name": "object",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "GameObject"},
+          "about": "the object showing it, at its first point"
+        },
+        {
+          "name": "remove",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "bool"},
+          "about": "takes it and its sounds away; true the first time"
+        }
+      ],
+      "internal": [
+        "look",
+        "vectors",
+        "spaced",
+        "sounds"
+      ],
+      "guide": "../levels.md#rivers-and-waterfalls-experimental",
+      "notes": "A river is water like a lake's (refraction, reflections, shore foam round the rocks in it, `Water.height_at`, buoyancy), but its surface may slope: it heaves with no waves, only ripples. Its mesh and material are added to the running scene, so it is made in a scene script or a behaviour, never in the editor's file."
+    },
+    {
+      "name": "Waterfall",
+      "stability": "experimental",
+      "kind": "class",
+      "about": "A sheet of water falling from a lip, streaked and whiter the faster it falls, with a foam pool, mist and spray where it lands.",
+      "methods": [
+        {
+          "name": "new",
+          "stability": "experimental",
+          "static": true,
+          "params": [
+            {"name": "points", "type": "Array[Vector3 | Array[Numeric]]", "keyword": true},
+            {"name": "width", "type": "Numeric", "keyword": true},
+            {"name": "speed", "type": "Numeric", "keyword": true, "optional": true, "default": "Waterfall::SPEED"},
+            {"name": "pool", "type": "Numeric | nil", "keyword": true, "optional": true, "default": "nil"},
+            {"name": "mist", "type": "bool", "keyword": true, "optional": true, "default": "true"},
+            {"name": "sound", "type": "String | Symbol | nil", "keyword": true, "optional": true, "default": "nil"},
+            {"name": "volume", "type": "Numeric", "keyword": true, "optional": true, "default": "River::VOLUME"},
+            {"name": "name", "type": "String", "keyword": true, "optional": true, "default": "\"Waterfall\""},
+            {"name": "color", "type": "Color", "keyword": true, "optional": true, "default": "River::COLOR"},
+            {"name": "absorption", "type": "Array[Numeric]", "keyword": true, "optional": true, "default": "River::ABSORPTION"},
+            {"name": "ripple", "type": "Numeric", "keyword": true, "optional": true, "default": "River::RIPPLE"},
+            {"name": "ripple_length", "type": "Numeric", "keyword": true, "optional": true, "default": "River::RIPPLE_LENGTH"}
+          ],
+          "returns": {"type": "Waterfall"},
+          "about": "a waterfall from its lip down to its foot (two points: the arc thrown water follows; more: the curve it falls along; they must lead away from the lip, not all straight under it, and the sheet bends over the lip in a round curve), width: meters at the lip, speed: m/s it leaves the lip at, pool: the foam pool's radius (its width unless given; 0 for none), mist: false for no mist and spray, sound: a looping sound of sounds/ at its foot; the look as River.new's",
+          "example": "Waterfall.new(points: [Vector3[6, 7, 34], Vector3[6, 2, 36]], width: 3.0, sound: :waterfall)"
+        },
+        {
+          "name": "object",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "GameObject"},
+          "about": "the object showing it, at its lip"
+        },
+        {
+          "name": "remove",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "bool"},
+          "about": "takes it, its mist and its sound away; true the first time"
+        }
+      ],
+      "internal": [
+        "mist"
+      ],
+      "guide": "../levels.md#rivers-and-waterfalls-experimental",
+      "notes": "The sheet and the pool are layers over what is behind them: not water to swim or float in, and drawn after the water they fall into."
+    },
+    {
       "name": "Save",
       "stability": "stable",
       "kind": "module",

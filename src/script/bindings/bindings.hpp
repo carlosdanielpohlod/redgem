@@ -26,6 +26,7 @@ void install_joint_bindings(mrb_state* mrb);
 void install_light_bindings(mrb_state* mrb);
 void install_navigation_bindings(mrb_state* mrb);
 void install_water_bindings(mrb_state* mrb);
+void install_flowing_water_bindings(mrb_state* mrb);
 void install_environment_bindings(mrb_state* mrb);
 void install_material_bindings(mrb_state* mrb);
 void install_terrain_bindings(mrb_state* mrb);

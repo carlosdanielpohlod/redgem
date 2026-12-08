@@ -83,7 +83,13 @@ inline constexpr Vec3 kWaterAbsorption{0.35f, 0.08f, 0.035f};
 inline constexpr float kWaterFoamWidth = 0.12f;
 inline constexpr float kWaterRefraction = 0.035f;  // scale giving the physical IOR-based refraction
 
-// A horizontal water surface. Distances are world meters, absorption is per meter.
+// How water moves: still (a lake, the sea: waves only), a river running along its mesh, a falling
+// sheet, or the foam pool where one lands. Flowing meshes (scene/flowing_water.hpp) carry their flow in their UV sets:
+// the first is meters across and along the flow, the second the speed (m/s) and how white it is.
+enum class WaterFlow { Still, River, Fall, Pool };
+
+// A water surface: a horizontal one, unless it flows. Distances are world meters, absorption is
+// per meter. A flowing one's wave_height and wavelength are its ripples', and it does not heave.
 struct WaterDesc {
   bool enabled = false;
   float wave_height = kWaterWaveHeight;
@@ -92,6 +98,7 @@ struct WaterDesc {
   Vec3 absorption = kWaterAbsorption;
   float foam_width = kWaterFoamWidth;  // local horizontal shore width in world meters
   float refraction = kWaterRefraction;
+  WaterFlow flow = WaterFlow::Still;
 };
 
 // glTF metallic-roughness material. Image fields index SceneDesc::images (kNoIndex when absent).
