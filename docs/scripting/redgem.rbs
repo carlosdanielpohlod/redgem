@@ -441,6 +441,9 @@ end
 # Sets a level up from Ruby when it loads: scripts/<scene>_scene.rb.
 %a{redgem:stable}
 class SceneScript
+  # lays what is only drawn (Scatter.place's trees and plants) before setup; the editor runs it too, before Play, where Scene.spawn gives nil and Grass.field places none
+  %a{redgem:experimental}
+  def scenery: () -> void
   # runs when the level loads, before any behaviour starts
   %a{redgem:stable}
   def setup: () -> void

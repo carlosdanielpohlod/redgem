@@ -41,7 +41,9 @@ constexpr mrb_int kAerationAt = 1;
 constexpr mrb_int kBodyNumbers = 2;
 constexpr mrb_float kWholeSheet = 1.0;  // the most density: whole down to its foot
 
+// (Every water adds its mesh and material to it: none in the editor's scenery.)
 SceneDesc& scene_desc(mrb_state* mrb) {
+  refuse_in_scenery(mrb, "River.new and Waterfall.new");
   return required(mrb, context(mrb).scene_desc, "River.new and Waterfall.new need a running game");
 }
 

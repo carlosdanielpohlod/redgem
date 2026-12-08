@@ -87,6 +87,11 @@ struct ScriptContext {
   std::function<nlohmann::json(ObjectHandle)> capture_object_state;
   std::function<void(ObjectHandle, const nlohmann::json&)> restore_object_state;
   Scene* scene = nullptr;
+  // Only a scene script's scenery runs, in the editor before Play (SceneScript#scenery): on a copy
+  // of the scene, whose description it must not change. Scene.spawn and Scene.spawn_prefab give
+  // nil, Grass.field places none, and what would change the description raises
+  // (binding::refuse_in_scenery).
+  bool scenery_only = false;
   // What the running scene is made of: its terrains' ground layers and weights (Terrain). Null
   // outside a running engine.
   SceneDesc* scene_desc = nullptr;

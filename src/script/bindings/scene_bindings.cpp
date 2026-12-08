@@ -82,6 +82,7 @@ mrb_value scene_spawn(mrb_state* mrb, mrb_value) {
   mrb_value source, position, rotation, name, parent;
   mrb_bool physics = true;
   mrb_get_args(mrb, "oooboo", &source, &position, &rotation, &physics, &name, &parent);
+  if (context(mrb).scenery_only) return mrb_nil_value();  // (the editor's scenery spawns nothing)
   if (!context(mrb).spawn) mrb_raise(mrb, E_RUNTIME_ERROR, "Scene.spawn only works while the game runs");
   SpawnRequest request;
   request.source = spawn_source(mrb, source);
@@ -127,6 +128,7 @@ mrb_value scene_spawn_prefab(mrb_state* mrb, mrb_value) {
   mrb_value file, position, rotation, name, parent;
   mrb_bool physics = true;
   mrb_get_args(mrb, "oooboo", &file, &position, &rotation, &physics, &name, &parent);
+  if (context(mrb).scenery_only) return mrb_nil_value();
   if (!context(mrb).spawn_prefab) mrb_raise(mrb, E_RUNTIME_ERROR, "Scene.spawn_prefab only works while the game runs");
   bool failed = false;
   const mrb_value result =

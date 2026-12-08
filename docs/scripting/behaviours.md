@@ -108,6 +108,30 @@ end
 `find!` is `find` that stops with a clear error when the object is missing. With a scene script
 the level file says what is there and where, and Ruby says what it does.
 
+### Scenery the editor shows
+
+What a level only draws, such as the trees, ferns and stones of `Scatter.place`, goes in the scene
+script's `scenery`. It runs just before `setup` in the game. The editor runs it too, without Play,
+as the scene opens, so you see the forest while you build the level:
+
+```ruby
+class MainScene < SceneScript
+  WOOD = [Vector3[-80, -10, -80], Vector3[80, 60, 80]].freeze
+
+  def scenery
+    Scatter.place("Fir", count: 3_000, area: WOOD, ground: find!("Ground"), seed: 7, impostor_from: 120.0)
+  end
+
+  def setup = find!("Player").add_component(Player)
+end
+```
+
+In the editor nothing else of the game runs. The scenery works on a copy of the scene, its
+`setup` never runs, and the copies are never saved in the scene file. `Scene.spawn` and
+`Scene.spawn_prefab` give `nil` and `Grass.field` places nothing. `River.new`, `Waterfall.new`
+and `Terrain.paint_by_rules` stop it with an error: call them from `setup`. The editor lays the
+scenery again when the scene is read again or a script changes.
+
 ## Keeping spawned objects in the save
 
 A behaviour of an object `Scene.spawn` made can ask for the object to be saved, with the fields

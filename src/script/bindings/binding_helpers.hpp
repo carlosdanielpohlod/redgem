@@ -61,6 +61,10 @@ Part& required(mrb_state* mrb, Part* part, const char* unavailable) {
   return *part;
 }
 
+// Raises when only a scene script's scenery runs (ScriptContext::scenery_only): `what` would change
+// the scene's description, which the editor's scenery only reads.
+void refuse_in_scenery(mrb_state* mrb, const char* what);
+
 // The handle a wrapper keeps (its @id and @serial); raises for a value that is no wrapper. Its
 // object is scene(mrb).resolve(handle): nothing once destroyed, or once the scene was switched.
 ObjectHandle wrapped_handle(mrb_state* mrb, mrb_value self);

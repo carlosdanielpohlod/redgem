@@ -43,6 +43,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   cell leans: lying litter and standing sprouts in one field) and `crossed: true` (standing cards
   in crossed pairs, so one seen edge on still shows the other).
 
+- A scene script's `scenery` (`SceneScript#scenery`, experimental): what the level only draws,
+  such as `Scatter.place`'s trees, ferns and stones. It runs just before `setup` in the game, and
+  the editor runs it too as the scene opens, so the scattered copies show before Play, stay after
+  Stop and are laid again when a script changes. In the editor only the scenery runs, on a copy of
+  the scene: `setup` never runs, nothing is spawned, the physics world is only searched by the
+  copies' rays and never steps, and the copies are not saved in the scene. The river showcase
+  lays its forest there.
 - Impostors for far trees and large props (`impostor_from:` and `impostor_atlas:` on
   `Scatter.place`, and the `impostor_from` / `impostor_atlas` properties of an object): past that
   distance each copy is one quad showing pictures of its mesh, taken from 64 directions above it the

@@ -70,6 +70,11 @@ Scene& scene(mrb_state* mrb) { return *context(mrb).scene; }
 ScriptBudget& script_budget(mrb_state* mrb) { return script_host(mrb).vm().budget_keeper(); }
 mrb_sym symbol(mrb_state* mrb, const char* name) { return script_host(mrb).vm().symbol(name); }
 
+void refuse_in_scenery(mrb_state* mrb, const char* what) {
+  if (!context(mrb).scenery_only) return;
+  mrb_raisef(mrb, E_RUNTIME_ERROR, "%s: not in a scene's scenery, which the editor runs too: call it from setup", what);
+}
+
 ObjectHandle wrapped_handle(mrb_state* mrb, mrb_value self) {
   const mrb_value id = mrb_iv_get(mrb, self, symbol(mrb, kIdVariable));
   const mrb_value serial = mrb_iv_get(mrb, self, symbol(mrb, kSerialVariable));

@@ -72,6 +72,7 @@ mrb_value terrain_paint(mrb_state* mrb, mrb_value) {
   mrb_value object = mrb_nil_value();
   mrb_value given = mrb_nil_value();
   mrb_get_args(mrb, "oo", &object, &given);
+  refuse_in_scenery(mrb, "Terrain.paint_by_rules");
   const GameObject& terrain = alive_object(mrb, object);
   TerrainLayers* layers = terrain_layers_of(mrb, terrain);
   const MeshDesc* mesh = terrain_mesh_of(mrb, terrain);

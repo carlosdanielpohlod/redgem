@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "app/engine.hpp"
+#include "app/scenery_run.hpp"
 #include "editor/document/scene_document.hpp"
 #include "editor/inspector_logic.hpp"
 #include "editor/new_object_kinds.hpp"
@@ -230,6 +231,12 @@ class EditorSession {
   // unsaved edits. With unsaved edits the change stays pending for the user to decide.
   // Returns true when it reloaded.
   bool reload_if_changed_on_disk();
+  // Lays the scene script's scenery on the preview (app/scenery_run.hpp): the copies Scatter.place
+  // lays in the game, drawn before Play. As the scene opens, is read again or saved as another, and
+  // (lay_scenery_if_stale, which says whether it did) when the game's scripts changed or an edit
+  // renumbered the meshes or objects the copies name, while the scene is edited.
+  void lay_scenery();
+  bool lay_scenery_if_stale();
   bool external_change_pending() const { return external_change_pending_; }
   // Throws away the edits and loads the file from disk.
   bool reload_from_disk();
@@ -264,6 +271,9 @@ class EditorSession {
   // followed for changes others make to it.
   void begin_editing();
   void apply_layer_settings();
+  std::pair<std::size_t, std::size_t> preview_numbering() const;
+  // The copies of the preview before it was made again, kept when they still name what it holds.
+  void keep_scenery(Scattered scenery);
   // Reads the ground layers the objects name and the document does not hold yet (a layers file
   // that cannot be read is warned of once, and its object keeps its own material).
   void follow_terrain_layers();
@@ -328,7 +338,12 @@ class EditorSession {
   std::optional<std::pair<std::filesystem::file_time_type, std::uintmax_t>> layer_settings_stamp_;
   SceneDocument document_;
   std::string scene_name_;  // of the document's file, kept as it opens or is saved as another
-  Scene preview_;
+  Scene preview_;  // its scattered copies are the scenery's (lay_scenery), kept as it is made again
+  ScriptsStamp scenery_scripts_;  // the scripts the scenery was laid with
+  // How many meshes and objects the preview had when the scenery was laid: its copies name them
+  // by number, so an edit that changes either leaves the scenery to be laid again.
+  std::pair<std::size_t, std::size_t> scenery_numbering_{};
+  bool scenery_stale_ = false;
   PrefabPreview prefab_preview_;
   std::optional<pose_preview::Pose> pose_;
   PoseMarks pose_marks_;
