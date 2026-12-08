@@ -20,8 +20,11 @@ using namespace render_detail;
 using render_math::kOff;
 using render_math::kOn;
 
-// Bloom: what is brighter than the threshold (in linear light) glows.
-constexpr float kBloomThreshold = 1.0f;
+// Bloom: what is brighter than the threshold (in linear light, as exposed) glows: what shows more
+// than kBloomStartEv over middle grey, nearly white on every tone curve. A bright sky below that
+// keeps its clouds and does not glow over the leaves in front of it.
+constexpr float kBloomStartEv = 3.0f;
+float bloom_threshold() { return std::exp2(render_math::kMiddleGreyLog2 + kBloomStartEv); }
 constexpr int kBloomBlurPasses = 3;
 constexpr float kSharpness = 0.25f;  // how much a picture smoothed with the frames before is sharpened
 
@@ -139,7 +142,7 @@ bool Renderer::Impl::screen_shade_readable() const {
 void Renderer::Impl::draw_bloom(const AutoExposure& exposure) {
   BeginTextureMode(bloom_a);
   BeginShaderMode(bright_shader);
-  send(bright_shader, shaders::kThreshold, kBloomThreshold);
+  send(bright_shader, shaders::kThreshold, bloom_threshold());
   send_exposure(bright_shader, exposure);
   draw_full(lit_picture(), bloom_a.texture.width, bloom_a.texture.height);
   EndShaderMode();

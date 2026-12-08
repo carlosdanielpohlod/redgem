@@ -4,6 +4,9 @@
 // light, slowly, as eyes adapt. Each frame the graphics card measures the scene's average
 // brightness (the mean of the log2 of each pixel's luminance, so that a few very bright pixels do
 // not darken everything), and the exposure moves toward what makes that average a middle grey.
+// It also measures how bright the brightest share of the picture is, and darkens the picture by
+// part of what that share would pass the tone curve's room by: a bright sky seen through a dark
+// forest keeps its clouds instead of turning white.
 // Brightness is counted in EV, steps of a doubling: EV 0 is a scene whose average is middle grey,
 // EV 1 one twice as bright. The settings and the math the shaders follow are here; no window and
 // no graphics card needed, so they can be tested.
@@ -52,6 +55,25 @@ namespace render_math {
 
 // log2 of middle grey: the average a picture is exposed for.
 inline constexpr float kMiddleGreyLog2 = -2.473931f;  // log2(0.18)
+// The highlights: the brightest kHighlightShare of the picture's cells should sit no more than
+// kHighlightRoom EV above middle grey, where the tone curves still show detail. The exposure
+// darkens by kHighlightGuard of what they pass that by: not all of it, or a forest seen against
+// the sky would turn black.
+inline constexpr float kHighlightShare = 0.05f;  // HIGHLIGHT_SHARE
+inline constexpr float kHighlightRoom = 2.5f;    // HIGHLIGHT_ROOM, EV
+inline constexpr float kHighlightGuard = 0.7f;   // HIGHLIGHT_GUARD
+// How the adaptation shader counts its cells' brightness to find the highlights: in bins of
+// kHighlightBinWidth log2 luminance from kHighlightBinLow, kHighlightBins of them.
+inline constexpr int kHighlightBins = 64;          // HIGHLIGHT_BINS
+inline constexpr float kHighlightBinLow = -16.0f;  // HIGHLIGHT_BIN_LOW
+inline constexpr float kHighlightBinWidth = 0.5f;  // HIGHLIGHT_BIN_WIDTH
+
+// What the graphics card measured of a picture: the mean log2 luminance of its cells, and the
+// log2 luminance its brightest kHighlightShare reaches.
+struct Metered {
+  float mean_log2 = kMiddleGreyLog2;
+  float bright_log2 = kMiddleGreyLog2;
+};
 // The longest step the exposure adapts by in one frame, in seconds: a long stall (loading) must
 // not jump it.
 inline constexpr float kLongestAdaptStep = 0.25f;
@@ -59,9 +81,9 @@ inline constexpr float kLongestAdaptStep = 0.25f;
 // cell, before it is averaged.
 inline constexpr int kLuminanceSide = 32;
 
-// The brightness of a scene whose pixels' mean log2 luminance is `mean_log2`, held to the settings'
-// range: what the exposure adapts toward.
-float target_ev(float mean_log2, const AutoExposure& settings);
+// The brightness of a scene measured as `metered`: its mean, darkened for its highlights (see
+// kHighlightRoom), held to the settings' range. What the exposure adapts toward.
+float target_ev(const Metered& metered, const AutoExposure& settings);
 // The brightness the exposure is adapted to after `seconds` more (held to kLongestAdaptStep),
 // from `current` toward `target`: it closes the same share of the gap every moment, at the
 // settings' speed up when the scene got brighter and down when it got darker.

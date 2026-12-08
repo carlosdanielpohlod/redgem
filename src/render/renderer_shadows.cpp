@@ -26,8 +26,7 @@ using render_math::to_vec3;
 
 // The camera as the cascades see it.
 render_math::CascadeCamera cascade_camera(const Camera3D& camera, float tan_half_fov, float aspect) {
-  return {camera.position, camera.target, Vector3Normalize(Vector3Subtract(camera.target, camera.position)),
-          tan_half_fov,    aspect,        static_cast<float>(rlGetCullDistanceNear())};
+  return {camera.position, tan_half_fov, aspect, static_cast<float>(rlGetCullDistanceNear())};
 }
 
 // The sun's view only needs the depth range that can hold casters and receivers; a tight range

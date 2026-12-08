@@ -269,6 +269,10 @@ the same pull request.
   that reports OpenGL 4.3 but lacks one of the compute tier's functions draws at the basic tier.
   A Mac is always the basic tier (its OpenGL stops at 4.1), and so is a phone, even one with
   OpenGL ES 3.1.
+- Each shadow cascade covers the ground all around the camera, behind it too, so that turning
+  changes no shadow. Its texels are about a third wider than those of a cascade fitted to the view
+  alone (at a 60 degree view, 16:9; more for a wider view). The single map of one cascade reaches
+  45 m every way, where it reached about 70 m ahead.
 - With three or four shadow cascades, the ones after the second are kept from frame to frame.
   Their foliage keeps the sway it had when they were drawn, until they are drawn again: in a wind
   that sways it by two of their texels or more, that is every few frames, and its shadow there

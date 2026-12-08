@@ -39,7 +39,7 @@ Environment in the editor, or a Blender empty) sets the mood through its propert
 | `fog_sun_scatter` | experimental: how much sunlight the fog throws toward the eye: looking toward the sun, fog glows (0, the default, is none; 1 is a lot) |
 | `haze` | experimental: the thin air of long distances, per meter (0, the default, is none; 0.0002 to 0.001 suits open land): far hills turn pale and blue, as it takes blue out of their light first. It thins with height too, by e every 1200 m |
 | `ambient`, `exposure` | strength of the sky's light, overall brightness |
-| `bloom`, `vignette`, `sun_glow` | glow around bright things, dark corners, the sun's disc and halo (0 turns each off) |
+| `bloom`, `vignette`, `sun_glow` | glow around bright things (what shows over 3 EV above middle grey, past where the tone curve keeps detail), dark corners, the sun's disc and halo (0 turns each off) |
 | `wind` | how much foliage sways |
 | `shadows` | darkness of the sun's shadows (0 = none, 1 = full) |
 | `ambient_occlusion` | darkening of the ambient light in creases and contact areas (0 = none, 1 = full); above 0, small contact shadows of the sun too |
@@ -49,7 +49,7 @@ Environment in the editor, or a Blender empty) sets the mood through its propert
 | `sky_image`, `sky_rotation`, `sky_intensity` | a picture of the sky in the game's `images/` folder, drawn behind everything and lighting the scene (see "A sky picture"), the degrees it is turned around the vertical, and its brightness (1 = as the picture is) |
 | `msaa` | samples per pixel of the scene's picture (2, 4 or 8; 0, the default, is one): smoother edges, and grass and leaves whose cut-out edges are smoothed too |
 | `antialias` | `"temporal"` smooths edges with the frames before (see "Large outdoor scenes"); anything else, the default, smooths them after the picture is drawn |
-| `shadow_cascades`, `shadow_distance` | sun shadows over a large area: 1 to 4 maps, each farther from the camera, reaching `shadow_distance` meters (150 unless given) |
+| `shadow_cascades`, `shadow_distance` | sun shadows over a large area: 1 to 4 maps around the camera, each reaching farther, the last `shadow_distance` meters (150 unless given) |
 | `shadow_softness` | how wide the sun is, in degrees: shadows grow softer the farther they fall from what casts them (the real sun is about 0.5; 0, the default, keeps every edge equally soft) |
 | `local_shadows` | how many point and spot lights may cast shadows at once, 0 to 4 (4 unless given; the player's quality may allow fewer): of the lights whose `cast_shadow` is on, those that matter most to the camera |
 | `auto_exposure` | `true` adapts the exposure to how bright the scene is, as eyes do: brighter in the dark, darker in bright light, over a moment (see "Auto exposure"; off unless given) |
@@ -149,8 +149,11 @@ leaf's own color.
 **Auto exposure.** With `auto_exposure = true`, each frame the graphics card measures the
 picture's average brightness (of the log of each pixel's, so that a few very bright pixels do not
 darken everything) and the exposure moves toward what shows that average as middle grey, within
-`exposure_min_ev` and `exposure_max_ev`: walking out of a dark cave, the daylight is blinding for
-a moment, then settles. The environment's `exposure` still multiplies the result, and
+`exposure_min_ev` and `exposure_max_ev`. It also measures how bright the brightest twentieth of
+the picture is: when that is more than 2.5 EV brighter than the average, past where the tone curve
+still shows detail once the average is middle grey, the exposure darkens by part of the
+difference, so a bright sky seen through a dark forest keeps its clouds and the forest stays
+readable. Walking out of a dark cave, the daylight is blinding for a moment, then settles. The environment's `exposure` still multiplies the result, and
 `exposure_compensation` brightens or darkens what it settles on. A cut to another camera, or a
 new scene, starts settled. Scripts can change each setting for the game's camera:
 `Camera.auto_exposure`, `Camera.exposure_compensation`, `Camera.exposure_range` and
@@ -197,9 +200,12 @@ smaller copy when the scene is loaded (a fraction of a second).
 **Large outdoor scenes.** With `shadow_cascades = 4` the sun's shadows reach `shadow_distance`
 meters, sharp up close and coarser far away; `shadow_softness = 1.5` widens their edges with the
 distance to what casts them (a tree's shadow is sharp at its trunk and soft at its crown). Each
+cascade covers the ground all around the camera, so turning in place changes no shadow, and a
+shadow passes from one cascade to the next through a blend, with no seam. Each
 cascade draws the scene's casters once more: a forest of tens of thousands of copies costs more
 with four than with one. The cascades after the second are kept as they were drawn
-while the view, the sun and what stands still in them stay where they were. What moves is drawn
+while the camera, the sun and what stands still in them stay where they were (turning the camera
+keeps them). What moves is drawn
 over a copy of them every frame. As the camera moves, the next of each is drawn aside a share of
 its casters a frame and takes the kept one's place when whole, so a walk or a flight costs about
 the same every frame; a turning sun, or a still object that moves, goes or comes to rest draws

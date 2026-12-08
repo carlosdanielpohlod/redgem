@@ -27,8 +27,11 @@ constexpr std::uint64_t kScene = 2;  // scenes uploaded so far
 // EV: past the default range of scene brightness
 constexpr float kAboveBrightest = kBrightestExposureEv + 2.0f;
 
-// The mean log2 luminance of a scene `ev` doublings brighter than middle grey.
-float mean_log2_of(float ev) { return kMiddleGreyLog2 + ev; }
+// The log2 luminance of what is `ev` doublings brighter than middle grey.
+float log2_of(float ev) { return kMiddleGreyLog2 + ev; }
+
+// A scene whose mean is `ev` doublings brighter than middle grey, its highlights no brighter.
+Metered even_scene(float ev) { return {log2_of(ev), log2_of(ev)}; }
 
 // Where the exposure is after `frames` frames of `seconds` each, from `from` toward `target`.
 float after(float from, float target, const AutoExposure& settings, int frames, float seconds = kFrame) {
@@ -41,8 +44,8 @@ float after(float from, float target, const AutoExposure& settings, int frames, 
 
 TEST_CASE("a scene whose average is middle grey asks for no change, brighter ones for less light") {
   const AutoExposure settings;
-  CHECK(target_ev(kMiddleGreyLog2, settings) == doctest::Approx(0.0f));
-  CHECK(target_ev(mean_log2_of(2.0f), settings) == doctest::Approx(2.0f));
+  CHECK(target_ev(even_scene(0.0f), settings) == doctest::Approx(0.0f));
+  CHECK(target_ev(even_scene(2.0f), settings) == doctest::Approx(2.0f));
   CHECK(exposure_scale(0.0f, 0.0f) == doctest::Approx(1.0f));
   CHECK(exposure_scale(1.0f, 0.0f) == doctest::Approx(0.5f));   // twice as bright: half the light
   CHECK(exposure_scale(-2.0f, 0.0f) == doctest::Approx(4.0f));  // four times as dark: four times the light
@@ -53,12 +56,30 @@ TEST_CASE("the brightness adapted to stays within the scene's range, and a broke
   AutoExposure settings;
   settings.min_ev = -1.0f;
   settings.max_ev = 1.5f;
-  CHECK(target_ev(mean_log2_of(kBrightScene), settings) == doctest::Approx(settings.max_ev));
-  CHECK(target_ev(mean_log2_of(kDarkScene), settings) == doctest::Approx(settings.min_ev));
-  CHECK(target_ev(std::numeric_limits<float>::quiet_NaN(), settings) == doctest::Approx(0.0f));
-  CHECK(target_ev(-std::numeric_limits<float>::infinity(), settings) == doctest::Approx(0.0f));
+  CHECK(target_ev(even_scene(kBrightScene), settings) == doctest::Approx(settings.max_ev));
+  CHECK(target_ev(even_scene(kDarkScene), settings) == doctest::Approx(settings.min_ev));
+  const float broken = std::numeric_limits<float>::quiet_NaN();
+  CHECK(target_ev({broken, broken}, settings) == doctest::Approx(0.0f));
+  const float endless = -std::numeric_limits<float>::infinity();
+  CHECK(target_ev({endless, endless}, settings) == doctest::Approx(0.0f));
   settings.max_ev = -2.0f;  // below the darkest: it is the darkest
-  CHECK(target_ev(mean_log2_of(kBrightScene), settings) == doctest::Approx(settings.min_ev));
+  CHECK(target_ev(even_scene(kBrightScene), settings) == doctest::Approx(settings.min_ev));
+}
+
+TEST_CASE("highlights past the tone curve's room darken the picture by part of what they pass it by") {
+  const AutoExposure settings;
+  // A dark forest under a sky: its mean dark, its brightest share far brighter.
+  constexpr float kForest = -2.0f;  // EV
+  constexpr float kPast = 2.0f;     // EV the sky's highlights pass the room by
+  const Metered within{log2_of(kForest), log2_of(kForest + kHighlightRoom)};
+  CHECK(target_ev(within, settings) == doctest::Approx(kForest));  // they fit: the mean alone
+  const Metered past{log2_of(kForest), log2_of(kForest + kHighlightRoom + kPast)};
+  const float darkened = target_ev(past, settings);
+  CHECK(darkened == doctest::Approx(kForest + kHighlightGuard * kPast));
+  CHECK(darkened > kForest);
+  CHECK(darkened < kForest + kPast);  // a part only: the forest is not made black
+  // A broken measure of the highlights leaves the mean alone.
+  CHECK(target_ev({log2_of(kForest), std::numeric_limits<float>::quiet_NaN()}, settings) == doctest::Approx(kForest));
 }
 
 TEST_CASE("the exposure adapts smoothly, faster to light than to the dark, and never overshoots") {

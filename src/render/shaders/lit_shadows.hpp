@@ -2,9 +2,9 @@
 
 // The lit fragment shader's part that knows the sun's shadows (see lit_fragment.hpp). The shadow
 // map holds one picture of the scene's depth as the sun sees it, or several (cascades: tiles of
-// the map, each covering a larger stretch farther from the camera); a point is looked up in the
-// first one it lies well inside. Shadows as soft as the sun is wide are compiled in only when a
-// scene asks for them (SOFT_SHADOWS).
+// the map, each covering a larger stretch around the camera); a point is looked up in the first
+// one it lies well inside, blended into the next one near that one's border. Shadows as soft as the sun is wide are
+// compiled in only when a scene asks for them (SOFT_SHADOWS).
 
 namespace redgem::shaders {
 
@@ -16,6 +16,7 @@ const float SHADOW_SLOPE_BIAS = 0.12;    // meters more on surfaces edge-on to t
 const int SHADOW_KERNEL = 2;             // (2k+1)^2 taps for soft edges
 const int SHADOW_TAPS_ACROSS = SHADOW_KERNEL + 1 + SHADOW_KERNEL;  // the texel itself and its neighbours on both sides
 const float SHADOW_FADE = 0.08;          // fraction of the map's border where shadows fade out
+const float CASCADE_BLEND = 0.06;        // fraction of a cascade's tile, inside its fade, blended into the next
 const float SHADOW_BASE_EXTENT = 90.0;   // meters across the whole map when it is one picture (render_math::kShadowExtent)
 const int SOFT_TAPS = 16;
 const int SEARCH_TAPS = 8;               // every other tap of the disc, for casters
@@ -53,11 +54,16 @@ float edgeDistance(vec3 coords) {
   return min(border.x, border.y);
 }
 
-// The first cascade a point lies well inside (the last one takes everything else).
-int cascadeOf(vec3 position) {
+// The first cascade a point lies well inside (the last one takes everything else), and how much
+// of the next one it takes instead (`toNext`): 0 well inside, up to 1 where it fades out.
+int cascadeOf(vec3 position, out float toNext) {
+  toNext = 0.0;
   for (int i = 0; i < shadowCascades - 1; ++i) {
     vec3 coords = shadowCoords(i, position);
-    if (edgeDistance(coords) > SHADOW_FADE && coords.z <= 1.0) return i;
+    float edge = edgeDistance(coords);
+    if (edge <= SHADOW_FADE || coords.z > 1.0) continue;
+    toNext = 1.0 - smoothstep(SHADOW_FADE, SHADOW_FADE + CASCADE_BLEND, edge);
+    return i;
   }
   return shadowCascades - 1;
 }
@@ -115,13 +121,9 @@ float softShadow(vec2 uv, float depth, int cascade, float slope) {
   return lit / float(SOFT_TAPS);
 }
 
-// How much of the sun reaches a point: 1 = fully lit, 0 = in shadow. Outside the shadow map
-// everything is lit.
-float sunVisibility(vec3 position, vec3 n, vec3 toSun) {
-  if (shadowStrength <= 0.0) return 1.0;
-  position = mix(position, shadowAnchor.xyz, shadowAnchor.w);
-  n = normalize(mix(n, toSun, shadowAnchor.w));  // anchored: every face looks the same point up
-  int cascade = cascadeOf(position);
+// How much of the sun reaches a point as one cascade sees it: 1 = fully lit, 0 = in shadow.
+// Outside its picture everything is lit.
+float cascadeLit(int cascade, vec3 position, vec3 n, vec3 toSun) {
   float scale = shadowScales[cascade];
   vec3 coords = shadowCoords(cascade, position + n * SHADOW_NORMAL_OFFSET * scale);
   if (coords.z > 1.0) return 1.0;
@@ -137,7 +139,20 @@ float sunVisibility(vec3 position, vec3 n, vec3 toSun) {
 #else
   float lit = filteredShadow(uv, coords.z - bias);
 #endif
-  return mix(1.0, lit, shadowStrength * inside);
+  return mix(1.0, lit, inside);
+}
+
+// How much of the sun reaches a point: 1 = fully lit, 0 = in shadow. Outside the shadow map
+// everything is lit.
+float sunVisibility(vec3 position, vec3 n, vec3 toSun) {
+  if (shadowStrength <= 0.0) return 1.0;
+  position = mix(position, shadowAnchor.xyz, shadowAnchor.w);
+  n = normalize(mix(n, toSun, shadowAnchor.w));  // anchored: every face looks the same point up
+  float toNext;
+  int cascade = cascadeOf(position, toNext);
+  float lit = cascadeLit(cascade, position, n, toSun);
+  if (toNext > 0.0) lit = mix(lit, cascadeLit(cascade + 1, position, n, toSun), toNext);
+  return mix(1.0, lit, shadowStrength);
 }
 )GLSL";
 
