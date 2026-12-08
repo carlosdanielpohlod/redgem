@@ -403,6 +403,7 @@ redgem_add_library(redgem_runtime
   scene/decals.cpp
   scene/triangle_index.cpp
   scene/flow_path.cpp
+  scene/fall_mist.cpp
   scene/flowing_water.cpp
   scene/water_geometry.cpp
   scene/water_interactions.cpp

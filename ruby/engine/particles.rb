@@ -21,7 +21,7 @@ module Particles
   # glow: true makes them shine (sparks, magic); otherwise they cover what is behind (dust, smoke).
   # image: a picture from the game's images/ folder drawn on each particle (image: :smoke draws
   # images/smoke.png), tinted by the color; without one they are soft round dots. spin: degrees
-  # per second each picture turns. size, color and alpha may each be a list of up to 4 values the
+  # per second each picture turns. size, color and alpha may each be a list of up to 8 values the
   # particle goes through over its life (see docs/scripting/gameplay.md).
   def self.parameters(position, count: DEFAULT_COUNT, color: :white, alpha: UI::OPAQUE, speed: DEFAULT_SPEED,
                       spread: DEFAULT_SPREAD, direction: Vector3.up, life: DEFAULT_LIFE, size: DEFAULT_SIZE,

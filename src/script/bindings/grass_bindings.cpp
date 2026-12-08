@@ -285,7 +285,9 @@ void check_level(mrb_state* mrb, const BladeLevel& level, const BladeLevel& befo
     mrb_raise(mrb, E_ARGUMENT_ERROR, "a Grass level has more blades or segments than the one before");
   const float all_drawn = before.from > 0.0f ? before.from + fade : before.from;
   if (level.from <= all_drawn)
-    mrb_raise(mrb, E_ARGUMENT_ERROR, "a Grass level starts within the fade of the one before");
+    mrb_raise(mrb, E_ARGUMENT_ERROR,
+              "a Grass level starts within the fade: of the one before (a level fades in over fade: meters, and "
+              "the next may take over only once it has: no more than two levels cross-fade at once)");
   if (level.from + fade >= end) mrb_raise(mrb, E_ARGUMENT_ERROR, "a Grass level starts too near where the field ends");
 }
 

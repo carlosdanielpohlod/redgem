@@ -400,7 +400,14 @@ and dimensions. The base template's `visible_from` and `visible_to` bound the wh
 At 40 meters the middle mesh begins appearing; over the next 8 meters it replaces the near
 mesh through complementary dithered pixels. The far mesh takes over from 120 to 128 meters.
 A zero `fade` switches immediately. Up to three replacements are supported. Distances must
-increase, leaving more than `fade` meters between transitions and before `visible_to`.
+increase, each more than `fade` meters past the one before (the first only past `visible_from`,
+and by `fade` only when that is above zero), and the last more than `fade` before `visible_to`.
+The gap is what the cross-fade needs, not a rule of its own: a level fades in over `fade` meters
+from where it starts, and the pixels it leaves out there are exactly those the level before
+keeps. If the next level took over before that fade-in ended, three levels would share those
+distances, and the dither, which pairs two levels' pixels, would leave holes. With `fade: 8.0`
+and no `visible_from`, `TreeMid` may take over at any distance, and `TreeFar` more than 8 meters
+after it.
 
 `count` reports placed copies and `remove` removes the whole chain. A scene holds at most
 262,144 scattered copies; replacements take none of that budget, as every level draws the same

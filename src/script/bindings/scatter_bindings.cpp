@@ -99,12 +99,21 @@ PlaceArgs place_args(mrb_state* mrb) {
   return args;
 }
 
+// Where the level before a replacement is fully drawn: it fades in over `fade` meters from where
+// it starts (`previous`), unless it starts at the camera. A replacement may take over only past
+// that, or the level before would fade in and out at once: the dither keeps complementary pixels
+// of two levels, so three cross-fading at one distance would leave holes.
+float fully_drawn_from(float previous, float fade) { return previous > 0.0f ? previous + fade : previous; }
+
+constexpr const char* kLodDistance =
+    "lod distance (each level fades in over fade: meters, and the next may take over only once it has)";
+
 // One replacement, checked before any copies are placed.
 ScatterLod lod_arg(mrb_state* mrb, mrb_value pair, float previous, float end, float fade) {
   if (!is_list(pair)) mrb_raise(mrb, E_ARGUMENT_ERROR, "each lod must be a [template, distance] pair");
   if (RARRAY_LEN(pair) != kLodParts) mrb_raise(mrb, E_ARGUMENT_ERROR, "each lod must have two entries");
   const auto distance = static_cast<float>(mrb_as_float(mrb, mrb_ary_ref(mrb, pair, 1)));
-  const auto from = static_cast<float>(more_than(mrb, distance, previous + fade, "lod distance"));
+  const auto from = static_cast<float>(more_than(mrb, distance, fully_drawn_from(previous, fade), kLodDistance));
   if (from + fade >= end) mrb_raise(mrb, E_ARGUMENT_ERROR, "lod transition exceeds visible_to");
   const GameObject& level = template_arg(mrb, mrb_ary_ref(mrb, pair, 0));
   return {level.mesh, from, scatter_details(scene(mrb), level)};

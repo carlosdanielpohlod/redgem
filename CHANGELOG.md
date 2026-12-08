@@ -82,8 +82,26 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   glowed with the sun behind it, and window glass swayed and glowed. Cut-out trees and plants,
   scattered or placed by hand, are foliage as before. A cut-out that is no plant (a net, a grille) can say
   `foliage = false`.
+- A particle's size, color and alpha may each go through up to 8 values over its life (were 4),
+  for slower fades in and out and smoother growth.
+- A waterfall's mist is the engine's own now: big, faint puffs that fade in, grow and thin out as
+  they drift up, fading where they meet the water and the rocks, so many over each other make a
+  haze, not a white blob. Its spray is a little fainter.
+- `Scatter.place`'s first `lods` level may take over at any distance when the template has no
+  `visible_from` (it had to be more than `fade` meters out). The gap of more than `fade` meters
+  between later levels stays, and its error now says why: a level fades in over `fade` meters,
+  and the next one taking over before that ends would cross-fade three levels at once, which the
+  dither cannot do without holes. `Grass.field`'s error for its levels says the same.
 
 ### Fixed
+
+- `Water.height_at`, `Water.depth_at` and `Water.under?` find a River's and a Waterfall basin's
+  water the moment `River.new` or `Waterfall.new` returns. In a scene that already had water,
+  the new surface was only found at the next physics step, so a script asking at once (or a
+  splash, a float or the underwater look in the same step) missed it.
+- Lit particles (`lit: true`) send back the sun's and the lights' light as a matte surface does
+  (their color over pi, as everything else is lit): they were pi times too bright in direct light,
+  so white smoke and mist blew out to white.
 
 - A character (`body = "character"`) left standing on a slope it can walk on no longer slides
   slowly down it. Each step, the ground took only the part of gravity that went into the slope

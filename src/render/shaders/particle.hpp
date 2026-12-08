@@ -10,7 +10,9 @@ namespace redgem::shaders {
 
 // Particles: squares that face the camera, each corner given in the world (see particle_layout).
 // One that takes the light (lit) is lit at its corners by the sun, the sky and the point lights,
-// as a puff that is lit on about half of it whichever way the light comes from;
+// as a puff that is lit on about half of it whichever way the light comes from, sending the direct
+// light back as a matte surface does (its color over pi, as the lit shader's diffuse): no brighter
+// than the ground beside it under the same sun, so a white one does not blow out;
 // the others shine with their own color, `boost` times brighter when they glow (so they bloom).
 inline constexpr const char* kParticleBoost = "boost";
 inline constexpr const char* kParticleTextured = "textured";
@@ -42,6 +44,8 @@ out vec3 fragPosition;
 out float fragSoft;
 const float SWITCH_ON = 0.5;           // switches arrive as floats: on when above this
 const float LIT_SHARE = 0.5;           // of a direct light, what a puff takes in on average
+const float PI = 3.14159265;
+const float DIRECT_SHARE = LIT_SHARE / PI;  // and sends back toward the eye, as a matte surface does
 const float SKY_ABOVE = 0.5;           // of the sky around it: from above, around and below
 const float SKY_AROUND = 0.3;
 const float SKY_BELOW = 0.2;
@@ -57,7 +61,7 @@ vec3 lightAround(vec3 position) {
     float window = clamp(1.0 - distance / pointLightRanges[i], 0.0, 1.0);
     // A spot lights a puff within its cone only (a point light: everywhere).
     float cone = clamp(dot(away / max(distance, NEAREST_LIGHT), pointLightSpots[i].xyz) + pointLightSpots[i].w, 0.0, 1.0);
-    light += pointLightColors[i] * (window * window / (distance * distance + LIGHT_FALLOFF_BIAS)) * cone * cone * LIT_SHARE;
+    light += pointLightColors[i] * (window * window / (distance * distance + LIGHT_FALLOFF_BIAS)) * cone * cone * DIRECT_SHARE;
   }
   return light;
 }
@@ -66,7 +70,7 @@ void main() {
   fragTexCoord = vertexTexCoord;
   fragColor = vertexColor;
   fragLocalLight = particleLook.y > SWITCH_ON ? lightAround(vertexPosition) : vec3(boost);
-  fragSun = particleLook.y > SWITCH_ON ? sunColor * LIT_SHARE : vec3(0.0);
+  fragSun = particleLook.y > SWITCH_ON ? sunColor * DIRECT_SHARE : vec3(0.0);
   fragPosition = vertexPosition;
   fragSoft = particleLook.x;
   gl_Position = mvp * vec4(vertexPosition, 1.0);

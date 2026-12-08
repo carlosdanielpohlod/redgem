@@ -25,7 +25,9 @@ class WaterInteractions {
  public:
   void reset(const SceneDesc& desc);
   bool enabled() const { return enabled_; }
-  // Turns on once the scene has water it did not have when it was reset (River.new's).
+  // Turns on once the scene has water it did not have when it was reset (River.new's), and has
+  // the next step look for the scene's water surfaces again, primes included: a script asking
+  // Water.height_at right after River.new or Waterfall.new finds the new surface.
   void notice_water(const SceneDesc& desc);
   // Invalidates a script teleport's old sample: it is a new starting pose, not an impact sweep.
   void forget(ObjectHandle body);
@@ -33,7 +35,8 @@ class WaterInteractions {
   void step(const Scene& scene, const SceneDesc& desc, const std::vector<WaterBodySample>& bodies, float delta);
   const WaterRippleSnapshot& snapshot() const { return snapshot_; }
   // The scene's water surfaces as the last step found them (a priming step looks only while none
-  // were found, so a world just loaded has them before its first step).
+  // were found or new water materials came, so a world just loaded, or water just added, has them
+  // before its next step).
   const std::vector<WaterSurface>& surfaces() const { return geometry_.surfaces(); }
 
  private:
@@ -46,6 +49,8 @@ class WaterInteractions {
     bool wet = false;
   };
   void age(float delta);
+  bool needs_finding() const;
+  const std::vector<WaterSurface>& find_surfaces(const Scene& scene, const SceneDesc& desc);
   void discard_dead(const Scene& scene);
   void interact(const WaterSurface& surface, const WaterBodySample& before, const WaterBodySample& body, float delta);
   void prune_contacts(const std::vector<WaterSurface>& surfaces, const std::vector<WaterBodySample>& bodies);
@@ -64,6 +69,7 @@ class WaterInteractions {
   void simulate(const Scene& scene, const SceneDesc& desc, const std::vector<WaterBodySample>& bodies, float delta);
 
   bool enabled_ = false;
+  bool water_added_ = false;        // materials came since the surfaces were last found
   std::size_t materials_seen_ = 0;  // how many materials notice_water last looked through
   std::uint64_t next_serial_ = 1;
   WaterRippleSnapshot snapshot_;
