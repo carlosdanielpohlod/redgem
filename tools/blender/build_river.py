@@ -51,8 +51,9 @@ GROUND_STEP = 0.7             # meters between vertices
 BED_DEPTH = 0.9               # meters of water over the bed
 POOL_DEPTH = 1.8              # under the waterfall
 POOL_RADIUS = 7.0
-BANK_RISE = 0.5               # meters over the water where the bank meets the forest floor
-BANK_REACH = 0.6              # meters past the water's edge to there
+BANK_RISE = 0.6               # meters over the water where the bank meets the forest floor
+BANK_EDGE = 0.42              # of the width from the middle where it has risen that far: the
+                              # water's edges (and the skirts past them) lie in the bank
 BED_SHARE = 0.2               # of the width from the middle that is all bed
 WEST_RISE = 0.85              # meters up for each meter west of a bank (the steep side)
 EAST_RISE = 0.3
@@ -103,9 +104,19 @@ def clamped(points, index):
     return points[max(0, min(index, len(points) - 1))]
 
 
-def spline_tangent(points, index):
+def spline_direction(points, index):
+    """Which way the curve runs at a point, as the engine's flow paths take it (scene/flow_path.cpp)."""
     after, before = clamped(points, index + 1), clamped(points, index - 1)
-    return [(a - b) * 0.5 for a, b in zip(after, before, strict=True)]
+    run = [a - b for a, b in zip(after, before, strict=True)]
+    size = math.sqrt(sum(v * v for v in run))
+    return [v / size for v in run] if size > 0.0 else [0.0, 0.0, 0.0]
+
+
+def piece_tangents(points, index):
+    """The tangents of the piece from point `index` to the next: each end's direction, as long as it."""
+    chord = math.dist(points[index], points[index + 1])
+    return ([v * chord for v in spline_direction(points, index)],
+            [v * chord for v in spline_direction(points, index + 1)])
 
 
 def height_tangent(points, index):
@@ -126,7 +137,7 @@ def curve(points, widths):
     dense = []
     for i in range(len(points) - 1):
         a, b = points[i], points[i + 1]
-        ta, tb = spline_tangent(points, i), spline_tangent(points, i + 1)
+        ta, tb = piece_tangents(points, i)
         ha, hb = height_tangent(points, i), height_tangent(points, i + 1)
         for step in range(DENSE_STEPS):
             t = step / DENSE_STEPS
@@ -168,7 +179,7 @@ def bumps(x, z):
 def channel(distance, water, width, *, x, river_x, depth):
     """The ground across a river: its bed, a bank holding the water, then the hill."""
     bed = water - depth
-    bank_from, bank_to = BED_SHARE * width, width * 0.5 + BANK_REACH
+    bank_from, bank_to = BED_SHARE * width, width * BANK_EDGE
     if distance <= bank_to:
         return bed + (depth + BANK_RISE) * smoothstep(bank_from, bank_to, distance)
     rise = WEST_RISE if x < river_x else EAST_RISE

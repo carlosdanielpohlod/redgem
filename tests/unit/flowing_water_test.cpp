@@ -156,7 +156,7 @@ TEST_CASE("a river mesh carries its flow in its UV sets: meters across and along
   const std::size_t cascade = middle_vertex_at(part, 12.0f);
   CHECK(second_uv(part, cascade, kSpeed) > second_uv(part, calm, kSpeed));
   CHECK(second_uv(part, cascade, kWhite) > second_uv(part, calm, kWhite));
-  CHECK(second_uv(part, 0, kWhite) >= 0.3f);  // a bank
+  CHECK(second_uv(part, 0, kWhite) >= 0.15f);  // a bank
   CHECK(mesh.bounds.valid);
   CHECK(mesh.bounds.min.y == doctest::Approx(-4.0f - kSkirtDrop).epsilon(kTolerance));
 }
@@ -284,7 +284,7 @@ TEST_CASE("a waterfall's sheet bends over its lip in a round curve, with no corn
   }
 }
 
-TEST_CASE("a waterfall's crest is bowed, and its sheet fades to nothing at its edges and start") {
+TEST_CASE("a waterfall's crest is bowed, and its sheet fades to nothing at its edges, start and foot") {
   FallShape fall;
   fall.points = {{0.0f, 10.0f, 0.0f}, {0.0f, 2.0f, 2.0f}};
   fall.width = 3.0f;
@@ -295,6 +295,9 @@ TEST_CASE("a waterfall's crest is bowed, and its sheet fades to nothing at its e
     CHECK(second_uv(sheet, row * kSheetColumns, kWhite) == doctest::Approx(0.0f));
     CHECK(second_uv(sheet, row * kSheetColumns + kSheetColumns - 1, kWhite) == doctest::Approx(0.0f));
   }
+  const std::size_t foot = vertex_count(sheet) - kSheetColumns;  // feathered out into the pool
+  for (std::size_t column = 0; column < kSheetColumns; ++column)
+    CHECK(second_uv(sheet, foot + column, kWhite) == doctest::Approx(0.0f));
   const std::size_t lip = kSheetColumns * 8;
   const float edge = position_of(sheet, lip).z;
   const float quarter = position_of(sheet, lip + kSheetMiddle / 2).z;

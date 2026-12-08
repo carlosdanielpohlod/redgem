@@ -35,6 +35,25 @@ const float WATER_SHEET_WHITE_SPEED = 7.0;  // and this fast all white
 const float WATER_SHEET_GLASSY = 0.45;      // how much a glassy sheet hides what is behind it
 const float WATER_LAYER_CUTOFF = 0.02;      // less cover than this is a hole
 const float WATER_POOL_COVER = 0.9;         // the most of the water a pool's foam hides
+const float WATER_LAYER_FEATHER = 0.45;     // how white or solid a layer is before it shows whole:
+                                            // below, it fades out softly instead of in ragged specks
+// Noise with no grid to it: octaves of smooth noise, each turned and moved off the others' cells.
+const int WATER_FLOW_BROAD_OCTAVES = 3;
+const int WATER_FLOW_GRAIN_OCTAVES = 2;
+const float WATER_FLOW_LACUNARITY = 2.03;   // each octave this much finer,
+const float WATER_FLOW_GAIN = 0.5;          // and this much fainter
+const mat2 WATER_FLOW_TURN = mat2(0.8, 0.6, -0.6, 0.8);  // about 37 degrees between octaves
+const vec2 WATER_FLOW_OCTAVE_SHIFT = vec2(17.31, 9.17);  // cells
+const vec2 WATER_FLOW_ROUGH_SHIFT = vec2(5.2, 1.3);
+// Ripples: the second phase's waves turned against the first's, so the two never line up into one
+// grid, and a broad swell of how rough the water is from place to place, so no stretch of it
+// repeats another.
+const mat2 WATER_FLOW_RIPPLE_TURN = mat2(0.54, 0.84, -0.84, 0.54);  // about 57 degrees
+const float WATER_FLOW_ROUGH_FREQUENCY = 0.11;  // inverse meters: places rougher or calmer
+const float WATER_FLOW_ROUGH_LEAST = 0.55;
+const float WATER_FLOW_ROUGH_MOST = 1.3;
+const float WATER_FLOW_EDGE_JITTER = 0.12;   // how much foam's edge wanders, as a share of white
+const float WATER_FLOW_EDGE_FREQUENCY = 0.9; // inverse meters
 
 bool waterFlows() { return waterFlow.x > WATER_KIND_RIVER; }
 bool waterLayer() { return waterFlow.x > WATER_KIND_FALL; }
@@ -96,14 +115,36 @@ float waterFlowSteepness() {
   float steep = waterFlow.y / max(waterFlow.z, WATER_MIN_LENGTH) * WATER_FLOW_SLOPE_SCALE;
   return min(steep * (1.0 + WATER_FLOW_WHITE_RIPPLES * waterFlowWhite()), WATER_FLOW_MAX_SLOPE);
 }
-// The ripples' slope along the flow's own meters, both phases mixed.
+// Smooth noise (0 to 1) with no grid to it: `octaves` of it, each turned against the last.
+float waterFlowNoise(vec2 p, int octaves) {
+  float sum = 0.0;
+  float weight = 1.0;
+  float total = 0.0;
+  for (int octave = 0; octave < octaves; ++octave) {
+    sum += waterFoamNoise(p) * weight;
+    total += weight;
+    p = WATER_FLOW_TURN * p * WATER_FLOW_LACUNARITY + WATER_FLOW_OCTAVE_SHIFT;
+    weight *= WATER_FLOW_GAIN;
+  }
+  return sum / total;
+}
+// How rough the water is here, from place to place over tens of meters.
+float waterFlowRoughness() {
+  float swell = waterFoamNoise(fragPosition.xz * WATER_FLOW_ROUGH_FREQUENCY + WATER_FLOW_ROUGH_SHIFT);
+  return mix(WATER_FLOW_ROUGH_LEAST, WATER_FLOW_ROUGH_MOST, swell);
+}
+// The ripples' slope along the flow's own meters, both phases mixed: the second phase's waves turned
+// before they are stretched along the flow, its slope turned back.
 WaterWaveNormal waterFlowRipples(WaterFlowPhases phases) {
   vec2 scale = waterFlowScale();
   WaterWaveNormal first = waterFilteredDetailShape((fragTexCoord - phases.first) * scale, time);
-  WaterWaveNormal second = waterFilteredDetailShape((fragTexCoord - phases.second) * scale, time);
+  vec2 turned = WATER_FLOW_RIPPLE_TURN * (fragTexCoord - phases.second);
+  WaterWaveNormal second = waterFilteredDetailShape(turned * scale, time);
+  vec2 secondSlope = transpose(WATER_FLOW_RIPPLE_TURN) * (second.slope * scale);
   float w = phases.weight;
-  vec2 slope = (first.slope * w + second.slope * (1.0 - w)) * waterFlowContrast(w) * scale;
-  return WaterWaveNormal(slope, first.variance * w + second.variance * (1.0 - w));
+  float rough = waterFlowRoughness();
+  vec2 slope = (first.slope * scale * w + secondSlope * (1.0 - w)) * waterFlowContrast(w) * rough;
+  return WaterWaveNormal(slope, (first.variance * w + second.variance * (1.0 - w)) * rough * rough);
 }
 WaterNormal waterFlowNormal() {
   WaterFlowFrame frame = waterFlowFrame();
@@ -119,8 +160,10 @@ WaterNormal waterFlowNormal() {
 // way to its mean where a pixel cannot resolve it.
 float waterFlowPattern(vec2 p, vec2 broad, vec2 fine, float footprint) {
   float resolved = 1.0 - smoothstep(WATER_FOAM_FILTER_START, WATER_FOAM_FILTER_END, footprint * fine.x);
-  float grain = mix(WATER_FOAM_MEAN_POROSITY, waterFoamNoise(p * fine + WATER_FOAM_GRAIN_OFFSET), resolved);
-  return mix(waterFoamNoise(p * broad), grain, WATER_FLOW_FINE_SHARE);
+  float grain = WATER_FOAM_MEAN_POROSITY;
+  if (resolved > 0.0)
+    grain = mix(grain, waterFlowNoise(p * fine + WATER_FOAM_GRAIN_OFFSET, WATER_FLOW_GRAIN_OCTAVES), resolved);
+  return mix(waterFlowNoise(p * broad, WATER_FLOW_BROAD_OCTAVES), grain, WATER_FLOW_FINE_SHARE);
 }
 // How much of the water a pattern covers where it is `amount` white, both phases mixed.
 float waterFlowCover(vec2 broad, vec2 fine, float footprint, float amount) {
@@ -129,7 +172,9 @@ float waterFlowCover(vec2 broad, vec2 fine, float footprint, float amount) {
   float second = waterFlowPattern(fragTexCoord - phases.second, broad, fine, footprint);
   float w = phases.weight;
   float pattern = HALF + (first * w + second * (1.0 - w) - HALF) * waterFlowContrast(w);
-  return smoothstep(1.0 - amount - WATER_FLOW_FOAM_SOFTNESS, 1.0 - amount + WATER_FLOW_FOAM_SOFTNESS, pattern);
+  float wander = (waterFoamNoise(fragTexCoord * WATER_FLOW_EDGE_FREQUENCY) - HALF) * WATER_FLOW_EDGE_JITTER;
+  float edge = 1.0 - amount + wander;
+  return smoothstep(edge - WATER_FLOW_FOAM_SOFTNESS, edge + WATER_FLOW_FOAM_SOFTNESS, pattern);
 }
 vec2 waterFoamFrequency() {
   return waterPool() ? vec2(WATER_FLOW_POOL_FREQUENCY) : WATER_FLOW_FOAM_FREQUENCY;
@@ -146,12 +191,14 @@ float waterSheetWhite() {
   return smoothstep(WATER_SHEET_CLEAR_SPEED, WATER_SHEET_WHITE_SPEED, waterFlowSpeed());
 }
 // How much of what is behind a layer it hides: a sheet's streaks (solid where its mesh says), a
-// pool's foam.
+// pool's foam; both feathered out where the mesh fades them (a sheet's sides and foot, a pool's rim).
 float waterLayerCover(float footprint) {
   float white = waterFlowWhite();
-  if (waterPool()) return waterFlowCover(waterFoamFrequency(), WATER_FLOW_FINE_FREQUENCY, footprint, white) * WATER_POOL_COVER;
-  float streaks = waterFlowCover(WATER_SHEET_FREQUENCY, WATER_SHEET_FINE_FREQUENCY, footprint, white);
-  return streaks * mix(WATER_SHEET_GLASSY, 1.0, waterSheetWhite());
+  float feather = smoothstep(0.0, WATER_LAYER_FEATHER, white);
+  if (waterPool())
+    return waterFlowCover(waterFoamFrequency(), WATER_FLOW_FINE_FREQUENCY, footprint, white) * WATER_POOL_COVER * feather;
+  float streaks = waterFlowCover(WATER_SHEET_FREQUENCY, WATER_SHEET_FINE_FREQUENCY, footprint, sqrt(white));
+  return streaks * mix(WATER_SHEET_GLASSY, 1.0, waterSheetWhite()) * feather;
 }
 // A layer's own light: foam where it is white, else the glint of the sky and sun on clear water
 // over its body color.

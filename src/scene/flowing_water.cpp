@@ -22,7 +22,7 @@ constexpr float kWhiteSlopeStart = 0.06f;  // drop per meter: from here water st
 constexpr float kWhiteSlopeFull = 0.4f;    // and here it is all white (a cascade)
 constexpr float kWhiteSpeedStart = 2.5f;   // m/s
 constexpr float kWhiteSpeedFull = 7.0f;
-constexpr float kBankWhite = 0.3f;   // the foam along both banks
+constexpr float kBankWhite = 0.15f;  // the foam along both banks
 constexpr float kSkirtOut = 0.3f;    // meters a river's edges reach on past its banks,
 constexpr float kSkirtDrop = 0.25f;  // sloping this far down into them: no hard rim floats
 
@@ -38,6 +38,7 @@ constexpr float kCrestBow = 0.08f;      // of its width the sheet's middle runs 
 constexpr float kFallSpread = 0.35f;    // how much wider a sheet is at its foot than at its lip
 constexpr float kGravity = 9.81f;       // m/s²
 constexpr float kBrokenBody = 0.55f;    // how solid a sheet is at its foot (1 at its lip)
+constexpr float kFootFeather = 0.8f;    // meters over its foot a sheet fades out into the pool
 constexpr float kEdgeShare = 0.4f;      // of its half width that thins out to nothing at its edges
 constexpr std::size_t kTwoPoints = 2;
 
@@ -175,12 +176,22 @@ float from_edges(int column) {
   return 1.0f - std::fabs(kTwo * static_cast<float>(column) / kFallAcrossSegments - 1.0f);
 }
 
+// What every row of a sheet shares: its length, the start before its lip, and its lip's direction.
+struct SheetFrame {
+  float total = 0.0f;
+  float approach = 0.0f;
+  Vec3 direction;
+};
+
 // How solid a sheet is at a column of a row: fading in from where it starts on the water, thinning
-// to nothing at its edges, and breaking up as it falls (`fallen` of the way down).
-float sheet_body(int column, float distance, float approach, float fallen) {
+// to nothing at its edges, breaking up as it falls, and feathered out into the pool at its foot.
+float sheet_body(int column, float distance, const SheetFrame& frame) {
+  const float fallen =
+      std::clamp((distance - frame.approach) / std::max(frame.total - frame.approach, kEpsilon), 0.0f, 1.0f);
+  const float foot = smooth_between(0.0f, kFootFeather, frame.total - distance);
   const float edge = smooth_between(0.0f, kEdgeShare, from_edges(column));
-  const float start = smooth_between(0.0f, approach, distance);
-  return edge * start * (1.0f + (kBrokenBody - 1.0f) * fallen);
+  const float start = smooth_between(0.0f, frame.approach, distance);
+  return edge * start * foot * (1.0f + (kBrokenBody - 1.0f) * fallen);
 }
 
 // Which way the water goes over the lip: level, toward the first point past it that is not
@@ -195,13 +206,6 @@ Vec3 lip_direction(const std::vector<Vec3>& points) {
 
 float approach_length(float width) { return std::clamp(width * kApproachShare, kShortestApproach, kLongestApproach); }
 
-// What every row of a sheet shares: its length, the start before its lip, and its lip's direction.
-struct SheetFrame {
-  float total = 0.0f;
-  float approach = 0.0f;
-  Vec3 direction;
-};
-
 // A crest bowed out: the sheet's middle ahead of its edges, so no row of it is a straight bar.
 Vec3 crest_bow(int column, float width, Vec3 direction) {
   const float middle = from_edges(column);
@@ -212,13 +216,10 @@ void add_sheet_row(PrimitiveDesc& part, const FlowSample& sample, const FallShap
                    Vec3 origin) {
   const Vec3 normal = normalize(cross(sample.across, sample.along));
   const float speed = fall_speed(fall.speed, fall.points.front().y - sample.point.y);
-  const float fall_length = std::max(frame.total - frame.approach, kEpsilon);
-  const float fallen = std::clamp((sample.distance - frame.approach) / fall_length, 0.0f, 1.0f);
   for (int column = 0; column <= kFallAcrossSegments; ++column) {
     const float offset = column_offset(column, kFallAcrossSegments, sample.width);
     const Vec3 at = sample.point + sample.across * offset + crest_bow(column, sample.width, frame.direction);
-    add_vertex(part, {at - origin, normal, offset, sample.distance, speed,
-                      sheet_body(column, sample.distance, frame.approach, fallen)});
+    add_vertex(part, {at - origin, normal, offset, sample.distance, speed, sheet_body(column, sample.distance, frame)});
   }
 }
 

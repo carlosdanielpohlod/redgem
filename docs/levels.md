@@ -1001,6 +1001,6 @@ loud. `object` is the object showing the water (at the river's first point, at t
 lip), and `remove` takes the water, its mist and its sounds away. Rivers and waterfalls are added to
 the running scene: make them in a scene script or a behaviour, not in the editor.
 
-A river and a waterfall filling a third of a 1080p view cost about 0.6 ms of the graphics card
-on a laptop RTX 4050: the river is drawn as water (its refraction is the cost), the sheet and pool
+A river, a waterfall and its pool filling much of a 1080p view cost about 1.3 ms of the graphics
+card on a laptop RTX 4050: the river is drawn as water (its refraction is the cost), the sheet and pool
 as one blended layer each. See `games/river` for a forested valley with a river and a waterfall.
