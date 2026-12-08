@@ -16,6 +16,7 @@
 #include "render/shaders/shadow_depth.hpp"
 #include "render/shaders/sky.hpp"
 #include "render/shaders/temporal.hpp"
+#include "render/terrain_textures.hpp"
 #include "render/shaders/tone_mapping.hpp"
 
 namespace redgem {
@@ -40,6 +41,12 @@ void assign_slot(const Shader& program, int sampler_location, int slot) {
   rlDisableShader();
 }
 
+// An impostor's normals and depths have a slot of their own, where the card has it (else no
+// impostor is drawn: see Renderer::Impl::impostor_of).
+void assign_impostor_slot(const Shader& program, const ImpostorUniforms& uniforms) {
+  if (has_texture_units(kImpostorSurfaceSlot + 1)) assign_slot(program, uniforms.surface, kImpostorSurfaceSlot);
+}
+
 // A material made by LoadMaterialDefault owns only its array of maps.
 void free_maps(Material& material) {
   if (material.maps != nullptr) MemFree(material.maps);
@@ -51,11 +58,8 @@ void free_maps(Material& material) {
 void Renderer::Impl::load_pipeline() {
   compile_shaders();
   compile_lit(shaders::LitFeatures{});
-  depth_uniforms = find_depth_uniforms(depth_shader);
-  depth_instance_slot = find_instance_slot(depth_shader);
+  find_pass_uniforms();
   particle_uniforms = find_particle_uniforms(particle_shader);
-  motion_uniforms = find_motion_uniforms(motion_shader);
-  motion_instance_slot = find_instance_slot(motion_shader);
   temporal_uniforms = find_temporal_uniforms(temporal_shader);
   load_motion_resolve();
   filter_cube_maps_across_seams();
@@ -63,6 +67,15 @@ void Renderer::Impl::load_pipeline() {
   load_fixed_targets();
   fallback_material = make_material(redgem::Color{});
   load_sky();
+}
+
+void Renderer::Impl::find_pass_uniforms() {
+  depth_uniforms = find_depth_uniforms(depth_shader);
+  depth_instance_slot = find_instance_slot(depth_shader);
+  motion_uniforms = find_motion_uniforms(motion_shader);
+  motion_instance_slot = find_instance_slot(motion_shader);
+  assign_impostor_slot(depth_shader, depth_uniforms.impostor);
+  assign_impostor_slot(motion_shader, motion_uniforms.impostor);
 }
 
 void Renderer::Impl::compile_shaders() {
@@ -125,6 +138,7 @@ void Renderer::Impl::assign_lit_slots(const shaders::LitFeatures& features) {
   assign_slot(shader, lit_uniforms.sky_reflections, kSkyReflectionSlot);
   assign_slot(shader, lit_uniforms.sky_reflectance, kSkyReflectanceSlot);
   assign_slot(shader, lit_uniforms.screen_shade, kScreenShadeSlot);
+  assign_impostor_slot(shader, lit_uniforms.impostor);
   if (has_texture_units(kViewModelShadowSlot + 1))
     assign_slot(shader, lit_uniforms.view_model_shadow_map, kViewModelShadowSlot);
   assign_terrain_slots(features);
@@ -190,6 +204,7 @@ void Renderer::Impl::release_shaders() {
     release_shader(*program);
   }
   release_shader(occlusion_blur_shader);
+  render_detail::release(bake_program);
 }
 
 }  // namespace redgem

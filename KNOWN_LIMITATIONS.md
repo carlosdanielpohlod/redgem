@@ -139,9 +139,14 @@ the same pull request.
   fading does not affect the cast shadow silhouette; particles cast no shadows from point or spot
   lights.
 - Grass and other `Scatter` copies stop at the base template's `visible_to`. Distance meshes
-  can be supplied with `lods`; lighter copies of each mesh are made as the game loads, but
-  impostor atlases are not. Beyond the final range the ground is still its texture alone, unless the copies
+  can be supplied with `lods`, lighter copies of each mesh are made as the game loads, and
+  far copies can be impostors (`impostor_from:`). Beyond the final range the ground is still its texture alone, unless the copies
   grow on a ground layer and hand over to it (`cover_from:`).
+- Impostors (`impostor_from:`) are pictures taken from above the horizon: a copy seen from below
+  shows its side. A mirrored copy (a negative scale) shows the unmirrored mesh's pictures, and what
+  glows (emission) is not in them. Their colors are blended between pictures as stored (sRGB), and
+  their shadows are the picture seen from the sun, a little softer at its edges than the mesh's.
+  The pictures are baked each time a game starts (a few milliseconds a mesh), not kept on disk.
 - The capture of the surroundings (one cube face a frame, for reflections and ambient light) leaves
   out a scattered copy whose radius is under a twentieth of its distance from the camera: a 0.3 m
   clump of grass past 6 m, a 1 m rock past 20 m, a 5 m tree past 100 m. Past that, a reflection

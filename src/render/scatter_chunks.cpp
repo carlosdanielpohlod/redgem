@@ -158,14 +158,20 @@ void thin_places(ScatterSet& set, const ScatterSet& from, float density) {
   }
 }
 
+// Every distance of a set `reach` (0..1) times as far: where it ends, its lighter meshes and its
+// impostors take over.
+void pull_in(ScatterSet& set, float reach) {
+  set.visible_to *= reach;
+  for (ScatterLod& lod : set.lods) lod.from *= reach;
+  if (set.impostor.on()) set.impostor.from *= reach;
+}
+
 }  // namespace
 
 ScatterSet thinned_set(const ScatterSet& set, float density, float reach) {
   ScatterSet thinned = set;
   if (density < 1.0f) thin_places(thinned, set, std::max(density, 0.0f));
-  if (reach >= 1.0f) return thinned;
-  thinned.visible_to *= std::max(reach, 0.0f);
-  for (ScatterLod& lod : thinned.lods) lod.from *= std::max(reach, 0.0f);
+  if (reach < 1.0f) pull_in(thinned, std::max(reach, 0.0f));
   return thinned;
 }
 

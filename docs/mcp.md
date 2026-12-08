@@ -176,10 +176,11 @@ environment object, its [settings](#environment) are checked as `environment` ch
 | `"#rrggbb"` | `tint` |
 | kilograms, 0.001 to 1000000 | `mass` |
 | kg/m³, 0.001 to 100000 | `density` |
-| meters, 0 or more | `visible_from`, `visible_to`, `lod_radius`, `joint_min`, `joint_max` |
+| meters, 0 or more | `visible_from`, `visible_to`, `lod_radius`, `impostor_from`, `joint_min`, `joint_max` |
 | a share of the view's height, 0 to 100 | `screen_size_from`, `screen_size_to` |
 | 0 to 1 | `lod_fade`, `joint_damping` |
 | a whole number, 1 to 16 | `lod_level` |
+| pixels, a power of two from 256 to 2048 | `impostor_atlas` |
 | any number of meters or degrees | `joint_anchor_x`, `joint_anchor_y`, `joint_anchor_z`, `joint_other_anchor_x`, `joint_other_anchor_y`, `joint_other_anchor_z`, `joint_axis_x`, `joint_axis_y`, `joint_axis_z`, `joint_low`, `joint_high` |
 | degrees per second, -100000 to 100000 | `joint_motor_speed` |
 | hertz, 0 to 1000 | `joint_spring` |

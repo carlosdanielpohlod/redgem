@@ -5878,10 +5878,12 @@
             {"name": "fade", "type": "Numeric", "keyword": true, "optional": true, "default": "0.0"},
             {"name": "normals_up", "type": "Numeric", "keyword": true, "optional": true, "default": "0.0"},
             {"name": "lods", "type": "Array[[String, Numeric]] | nil", "keyword": true, "optional": true, "default": "nil"},
-            {"name": "cover_from", "type": "Numeric | nil", "keyword": true, "optional": true, "default": "nil"}
+            {"name": "cover_from", "type": "Numeric | nil", "keyword": true, "optional": true, "default": "nil"},
+            {"name": "impostor_from", "type": "Numeric | nil", "keyword": true, "optional": true, "default": "nil"},
+            {"name": "impostor_atlas", "type": "Integer", "keyword": true, "optional": true, "default": "1024"}
           ],
           "returns": {"type": "Scatter"},
-          "about": "places copies; returns a set (count, remove). layer: and least: (experimental, as ground layers are) keep them to where that ground layer's painted weight is at least least (0.5 unless given; least: without layer: is refused). cover_from: (meters, with layer:) ends the copies there and the layer takes their color beyond, so a far meadow stays green without its copies drawn"
+          "about": "places copies; returns a set (count, remove). layer: and least: (experimental, as ground layers are) keep them to where that ground layer's painted weight is at least least (0.5 unless given; least: without layer: is refused). cover_from: (meters, with layer:) ends the copies there and the layer takes their color beyond, so a far meadow stays green without its copies drawn. impostor_from: (meters) draws each copy past there as a quad showing pictures of its mesh baked from many sides as the set is first drawn, lit and cross-fading with its last level over fade:; impostor_atlas: is how many pixels across those pictures are (256 to 2048, a power of two)"
         },
         {
           "name": "clear",

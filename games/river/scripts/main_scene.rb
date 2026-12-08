@@ -9,6 +9,8 @@ class MainScene < SceneScript
   BANK = { "Grass" => 1500, "Fern" => 900, "Shrub" => 200 }.freeze  # on the green banks
   BANK_SCALE = 0.45..0.9
   STONES = 90  # mossy stones on the wet ground by the water
+  FIR_FADE = 6.0
+  FIR_IMPOSTORS = 45.0  # meters out the firs are drawn as pictures of themselves
 
   def setup
     valley = find!("Valley")
@@ -29,7 +31,7 @@ class MainScene < SceneScript
   # Firs on the forest floor (not on its rocks or by the water), ferns under them, the banks green.
   def plant(valley)
     Scatter.place("Fir", count: FIRS, area: AREA, ground: valley, seed: 3, scale: 0.7..1.4, layer: "leaves",
-                         least: 0.6)
+                         least: 0.6, fade: FIR_FADE, impostor_from: FIR_IMPOSTORS)
     Scatter.place("Fern", count: FERNS, area: AREA, ground: valley, seed: 9, scale: 0.6..1.3, align: true,
                           layer: "leaves", least: 0.3)
     plant_banks(valley)

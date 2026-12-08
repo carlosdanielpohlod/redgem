@@ -112,6 +112,7 @@ unit/temp_dirs_test.cpp
   unit/detail_level_cache_test.cpp
   unit/auto_lods_test.cpp
   unit/scatter_details_test.cpp
+  unit/impostor_atlas_test.cpp
   unit/scene_recovery_test.cpp
   unit/scene_document_test.cpp
   unit/scene_document_clipboard_test.cpp
@@ -824,7 +825,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/tone_curve_render_test.cpp
                render_system/atmosphere_render_test.cpp
                render_system/render_look_test.cpp
-               render_system/shadow_turn_render_test.cpp render_system/screen_shade_render_test.cpp render_system/water_render_test.cpp render_system/scatter_lod_render_test.cpp render_system/screen_lod_render_test.cpp render_system/particle_render_test.cpp
+               render_system/shadow_turn_render_test.cpp render_system/screen_shade_render_test.cpp render_system/water_render_test.cpp render_system/scatter_lod_render_test.cpp render_system/impostor_render_test.cpp render_system/screen_lod_render_test.cpp render_system/particle_render_test.cpp
                render_system/see_through_render_test.cpp render_system/temporal_render_test.cpp
                render_system/cut_out_render_test.cpp render_system/grass_blades_render_test.cpp
                render_system/ground_cover_render_test.cpp render_system/flowing_water_render_test.cpp

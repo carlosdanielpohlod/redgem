@@ -1,7 +1,8 @@
 #pragma once
 
 // The lit fragment shader's main (see lit_fragment.hpp): a surface's material, then each light on
-// it, then the air on the way to the eye.
+// it, then the air on the way to the eye. An impostor's surface is where its pictures say, off its
+// quad (impostor.hpp).
 
 namespace redgem::shaders {
 
@@ -18,7 +19,7 @@ void main() {
     return;
   }
 #endif
-  vec4 texel = texture(texture0, fragTexCoord);
+  vec4 texel = baseTexel(fragTexCoord);
   float opacity = colDiffuse.a * texel.a * fragColor.a;
   float alpha = opacity;
   bool covering = alphaToCoverage > SWITCH_ON;
@@ -39,10 +40,9 @@ void main() {
   }
   rough = clamp(rough, MIN_ROUGHNESS, 1.0);
   metal = clamp(metal, 0.0, 1.0);
-  vec3 n = normalize(fragNormal);
-  if (!gl_FrontFacing) n = -n;  // double-sided surfaces (leaves) are lit on both sides
-  if (fragCopy.z > 0.0) n = normalize(mix(n, fragUp, fragCopy.z));  // grass lit as the meadow it stands in
+  vec3 n = surfaceNormal();
   vec3 flatNormal = n;
+  vec3 here = surfacePosition();
   if (hasNormalMap > SWITCH_ON) n = mappedNormal(n, fragPosition, uvOf(uvSets.y));
 #ifdef TERRAIN
   float groundOcclusion = 1.0;
@@ -60,28 +60,28 @@ void main() {
 #endif
   rough = skinRoughness(rough);
   metal = skinMetal(metal);
-  vec3 v = normalize(viewPos - fragPosition);
+  vec3 v = normalize(viewPos - here);
   dielectricWeight = specularStrengthHere();
   vec3 f0 = skinF0(mix(dielectricF0Here(), albedo, metal));
 
   vec3 toSun = normalize(-sunDirection);
   vec2 screen = screenShadeHere();
   vec3 sunFacing = shadowSide(sunSide(flatNormal, toSun), toSun);
-  float sunLit = sunVisibility(fragPosition, sunFacing, toSun) * heldShadow(fragPosition, sunFacing, toSun) * screen.y * sunInCrease(screen.x, dot(n, toSun));
+  float sunLit = sunVisibility(here, sunFacing, toSun) * heldShadow(here, sunFacing, toSun) * screen.y * sunInCrease(screen.x, dot(n, toSun));
 #ifdef ATMOSPHERE
-  sunLit *= cloudShadow(mix(fragPosition, shadowAnchor.xyz, shadowAnchor.w), toSun);
+  sunLit *= cloudShadow(mix(here, shadowAnchor.xyz, shadowAnchor.w), toSun);
 #endif
   vec3 color = (lightSurface(n, v, toSun, sunColor * PI, albedo, f0, rough, metal) + throughLeaf(flatNormal, v, toSun, albedo)) * throughShadow(sunLit);
   for (int i = 0; i < pointLightCount; ++i) {
-    vec3 toLight = pointLightPositions[i] - fragPosition;
+    vec3 toLight = pointLightPositions[i] - here;
     float distance = length(toLight);
     // Inverse-square falloff that reaches exactly zero at the light's range.
     float window = clamp(1.0 - distance / pointLightRanges[i], 0.0, 1.0);
     float falloff = window * window / (distance * distance + LIGHT_FALLOFF_BIAS);
     vec3 l = toLight / distance;
-    float cone = localCone(i, fragPosition);
+    float cone = localCone(i, here);
     if (cone <= 0.0) continue;
-    float shadow = localShadow(i, fragPosition, shadowSide(flatNormal, l));
+    float shadow = localShadow(i, here, shadowSide(flatNormal, l));
     color += lightSurface(n, v, l, pointLightColors[i] * falloff * cone * PI, albedo, f0, rough, metal) * throughShadow(shadow);
   }
 
@@ -100,7 +100,7 @@ void main() {
 #endif
   color += glow;
 
-  color = throughAir(color, fragPosition);
+  color = throughAir(color, here);
   bool shown = covering || alphaMixed > SWITCH_ON;  // its alpha says how much of the pixel it covers
   finalColor = vec4(color, shown ? min(alpha, 1.0) : 1.0);
   motionColor = writesMotion > SWITCH_ON ? movedFrom(opacity) : vec4(0.0);

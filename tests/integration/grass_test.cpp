@@ -153,6 +153,7 @@ TEST_CASE("Grass.field refuses a look or levels out of their range, before layin
   CHECK(fails(*engine, start + ", spacing: 0.0)"));
   CHECK(fails(*engine, "Grass.field('Tuft', area: [Vector3.zero, Vector3.one], ground: nil)"));
   CHECK(fails(*engine, start + ", least: 0.3)"));
+  CHECK(fails(*engine, start + ", impostor_from: 50.0)"));  // blades have no mesh to take pictures of
   CHECK(engine->scene().scattered().sets().empty());
 }
 

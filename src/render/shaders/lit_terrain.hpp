@@ -35,7 +35,6 @@ inline constexpr const char* kTerrainCoverRange = "terrainCoverRange";
 
 inline constexpr const char* kLitTerrain = R"GLSL(
 #ifdef TERRAIN
-in vec3 fragLocal;                       // where the pixel is on its mesh, before it is placed
 uniform sampler2DArray terrainColors;    // per layer: color (sRGB), height in alpha
 uniform sampler2DArray terrainSurfaces;  // per layer: normal X and Y, roughness, occlusion
 uniform sampler2DArray terrainSplat;     // the weights: layers 0-3, then 4-7

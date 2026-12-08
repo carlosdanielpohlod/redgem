@@ -9,6 +9,7 @@
 #include "render/mesh_pass.hpp"
 #include "render/shaders/motion.hpp"
 #include "render/shaders/particle.hpp"
+#include "render/shaders/impostor.hpp"
 #include "render/shaders/lit_terrain.hpp"
 #include "render/shaders/temporal.hpp"
 #include "render/shaders/uniforms.hpp"
@@ -172,6 +173,19 @@ constexpr ParticleUniform kParticleUniforms[] = {
 };
 
 // The motion pass's uniforms, and where each one's location is kept.
+constexpr std::pair<int DepthUniforms::*, const char*> kDepthUniforms[] = {
+    {&DepthUniforms::alpha_cutoff, shaders::kAlphaCutoff},
+    {&DepthUniforms::base_color_set, shaders::kBaseColorSet},
+    {&DepthUniforms::view_position, shaders::kViewPosition},
+    {&DepthUniforms::wind, shaders::kWindAmount},
+    {&DepthUniforms::time, shaders::kTime},
+    {&DepthUniforms::skinned, shaders::kSkinned},
+    {&DepthUniforms::frame_texels, shaders::kFrameTexels},
+    {&DepthUniforms::morph_first, shaders::kMorphFirst},
+    {&DepthUniforms::morph_vertices, shaders::kMorphVertices},
+    {&DepthUniforms::morph_texels, shaders::kMorphTexels},
+};
+
 constexpr std::pair<int MotionUniforms::*, const char*> kMotionUniforms[] = {
     {&MotionUniforms::alpha_cutoff, shaders::kAlphaCutoff},
     {&MotionUniforms::alpha_ceiling, shaders::kAlphaCeiling},
@@ -218,6 +232,7 @@ LitUniforms find_lit_uniforms(Shader& lit) {
   found.shadows = find_shadow_uniforms(lit);
   found.levels = find_level_uniforms(lit);
   found.blades = find_blade_uniforms(lit);
+  found.impostor = find_impostor_uniforms(lit);
   for (const LitUniform& uniform : kLitUniforms) found.*uniform.location = GetShaderLocation(lit, uniform.name);
   return found;
 }
@@ -269,6 +284,11 @@ BladeUniforms find_blade_uniforms(const Shader& program) {
   return found;
 }
 
+ImpostorUniforms find_impostor_uniforms(const Shader& program) {
+  return {GetShaderLocation(program, shaders::kImpostorShape), GetShaderLocation(program, shaders::kImpostorCenter),
+          GetShaderLocation(program, shaders::kImpostorSurface)};
+}
+
 LevelUniforms find_level_uniforms(const Shader& program) {
   return {GetShaderLocation(program, shaders::kLevelScale), GetShaderLocation(program, shaders::kLevelRange)};
 }
@@ -277,16 +297,8 @@ DepthUniforms find_depth_uniforms(const Shader& depth) {
   DepthUniforms found;
   found.levels = find_level_uniforms(depth);
   found.blades = find_blade_uniforms(depth);
-  found.alpha_cutoff = GetShaderLocation(depth, shaders::kAlphaCutoff);
-  found.base_color_set = GetShaderLocation(depth, shaders::kBaseColorSet);
-  found.view_position = GetShaderLocation(depth, shaders::kViewPosition);
-  found.wind = GetShaderLocation(depth, shaders::kWindAmount);
-  found.time = GetShaderLocation(depth, shaders::kTime);
-  found.skinned = GetShaderLocation(depth, shaders::kSkinned);
-  found.frame_texels = GetShaderLocation(depth, shaders::kFrameTexels);
-  found.morph_first = GetShaderLocation(depth, shaders::kMorphFirst);
-  found.morph_vertices = GetShaderLocation(depth, shaders::kMorphVertices);
-  found.morph_texels = GetShaderLocation(depth, shaders::kMorphTexels);
+  found.impostor = find_impostor_uniforms(depth);
+  for (const auto& [location, name] : kDepthUniforms) found.*location = GetShaderLocation(depth, name);
   return found;
 }
 
@@ -294,6 +306,7 @@ MotionUniforms find_motion_uniforms(const Shader& motion) {
   MotionUniforms found;
   found.levels = find_level_uniforms(motion);
   found.blades = find_blade_uniforms(motion);
+  found.impostor = find_impostor_uniforms(motion);
   for (const auto& [location, name] : kMotionUniforms) found.*location = GetShaderLocation(motion, name);
   return found;
 }

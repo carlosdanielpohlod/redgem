@@ -244,6 +244,53 @@ bool resolve(const Multisampled& target, unsigned int framebuffer) {
   return no_new_error();
 }
 
+namespace {
+
+constexpr std::size_t kColorChannels = 4;  // red, green, blue, alpha
+
+void set_capability(GLenum capability, bool on) {
+  if (on) {
+    glEnable(capability);
+  } else {
+    glDisable(capability);
+  }
+}
+
+}  // namespace
+
+DrawState current_draw_state() {
+  DrawState state;
+  glGetIntegerv(GL_FRAMEBUFFER_BINDING, &state.framebuffer);
+  glGetIntegerv(GL_VIEWPORT, state.viewport.data());
+  state.depth_test = glIsEnabled(GL_DEPTH_TEST) == GL_TRUE;
+  GLboolean depth_write = GL_TRUE;
+  glGetBooleanv(GL_DEPTH_WRITEMASK, &depth_write);
+  state.depth_write = depth_write == GL_TRUE;
+  std::array<GLboolean, kColorChannels> channels{};
+  glGetBooleanv(GL_COLOR_WRITEMASK, channels.data());
+  state.color_write = channels[0] == GL_TRUE;
+  state.blend = glIsEnabled(GL_BLEND) == GL_TRUE;
+  state.cull = glIsEnabled(GL_CULL_FACE) == GL_TRUE;
+  return state;
+}
+
+void restore_draw_state(const DrawState& state) {
+  glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(state.framebuffer));
+  const auto [x, y, width, height] = state.viewport;
+  glViewport(x, y, width, height);
+  set_capability(GL_DEPTH_TEST, state.depth_test);
+  set_capability(GL_BLEND, state.blend);
+  set_capability(GL_CULL_FACE, state.cull);
+  glDepthMask(state.depth_write ? GL_TRUE : GL_FALSE);
+  const GLboolean color = state.color_write ? GL_TRUE : GL_FALSE;
+  glColorMask(color, color, color, color);
+}
+
+void write_everything() {
+  glDepthMask(GL_TRUE);
+  glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+}
+
 void draw_colors(int count) {
   constexpr std::array<GLenum, kWithMotion> kColors{GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
   glDrawBuffers(count, kColors.data());

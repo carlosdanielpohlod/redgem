@@ -144,6 +144,7 @@ void Renderer::refresh_mesh(const SceneDesc& desc, int mesh) {
     if (part.piece < pieces.size()) move_vertices(part.mesh, pieces[part.piece]);
   }
   impl_->mesh_bounds[index] = render_math::drawn_bounds(source);
+  impl_->rebake_impostors(static_cast<int>(index));  // (its far copies show it as it is now)
 }
 
 Camera3D Renderer::scene_camera(const Scene& scene) const { return impl_->camera_for(scene); }

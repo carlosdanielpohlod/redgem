@@ -1,0 +1,284 @@
+#pragma once
+
+// Far copies drawn as impostors (render/impostor_atlas.hpp, whose numbers these keep): a quad
+// turned to the eye of the pass (the camera, a light, or the sun for its shadow map), showing the
+// three pictures of the atlas taken nearest to the direction the copy is seen from, blended by
+// how near each is. Each picture's depth moves the point it is read at to where the eye's ray
+// meets the surface it shows (one step of parallax), so the pictures line up as the eye moves
+// round instead of swimming. The lit pass lights it by the pictures' normals, at the surface they
+// show. Also the shaders that take the pictures (the bake).
+
+#include <string>
+
+#include "render/shaders/srgb_decode.hpp"
+
+namespace redgem::shaders {
+
+inline constexpr const char* kImpostorShape = "impostorShape";
+inline constexpr const char* kImpostorCenter = "impostorCenter";
+inline constexpr const char* kImpostorSurface = "impostorSurface";
+
+// What every shader of an impostor shares: which part is one, and the grid's directions.
+inline constexpr const char* kImpostorCommon = R"GLSL(
+// Pictures along each side of the grid (0: the part is no impostor), the sphere's radius (in the
+// mesh's own space), the share of a cell kept clear along each side, and nothing.
+uniform vec4 impostorShape;
+uniform vec3 impostorCenter;  // the sphere's middle, in the mesh's own space
+
+const float IMPOSTOR_TINY = 1e-6;  // a length this short has no direction
+const float IMPOSTOR_HALF = 0.5;
+const float GRID_SPAN = 2.0;       // the grid's -1..1, as 0..1 doubled
+const float TWICE = 2.0;
+const float IMPOSTOR_ON = 0.5;
+const vec3 IMPOSTOR_UP = vec3(0.0, 1.0, 0.0);
+const vec3 IMPOSTOR_SIDEWAYS = vec3(1.0, 0.0, 0.0);
+
+bool drawsImpostor() { return impostorShape.x > IMPOSTOR_ON; }
+
+// Where a direction toward the eye lies on the grid (0..1 each way); below the horizon, at it.
+vec2 hemiOctahedral(vec3 toward) {
+  toward.y = max(toward.y, 0.0);
+  float sum = abs(toward.x) + toward.y + abs(toward.z);
+  if (sum <= IMPOSTOR_TINY) return vec2(IMPOSTOR_HALF);
+  vec2 xz = toward.xz / sum;
+  return vec2(xz.x + xz.y, xz.x - xz.y) * IMPOSTOR_HALF + IMPOSTOR_HALF;
+}
+
+// The direction a point of the grid stands for.
+vec3 hemiDirection(vec2 grid) {
+  vec2 span = grid * GRID_SPAN - 1.0;
+  vec2 xz = vec2(span.x + span.y, span.x - span.y) * IMPOSTOR_HALF;
+  return normalize(vec3(xz.x, 1.0 - abs(xz.x) - abs(xz.y), xz.y));
+}
+
+// How a picture seen from `toward` is turned: its right, its up and toward the eye, as columns.
+mat3 viewBasis(vec3 toward) {
+  vec3 forward = normalize(toward);
+  vec3 across = cross(IMPOSTOR_UP, forward);
+  vec3 right = length(across) < IMPOSTOR_TINY ? IMPOSTOR_SIDEWAYS : normalize(across);
+  return mat3(right, cross(forward, right), forward);
+}
+)GLSL";
+
+// The vertex shaders' part: the quad's corner, turned to the eye of the pass. Needs matView,
+// matProjection, vertexTexCoord and grass_blades.hpp's Blade before it.
+inline constexpr const char* kImpostorVertex = R"GLSL(
+flat out vec4 fragImpostorEye;   // toward the eye, in the copy's own space (xyz), and the copy's scale (w)
+flat out vec4 fragImpostorTurn;  // how the copy is turned, as a quaternion
+const float ORTHOGRAPHIC = 0.5;  // a projection whose last element is above this keeps sizes (the sun's)
+const float QUARTER = 0.25;
+
+// Toward the eye of the pass from `center` (in the world): the camera's, or the way to the sun.
+vec3 towardEye(vec3 center) {
+  if (matProjection[3][3] > ORTHOGRAPHIC) return vec3(matView[0][2], matView[1][2], matView[2][2]);
+  return -transpose(mat3(matView)) * matView[3].xyz - center;
+}
+
+// The quaternion of a turn whose largest part is its w (`trace` above 0) or its x.
+vec4 turnFromW(mat3 m, float trace) {
+  float s = IMPOSTOR_HALF / sqrt(trace + 1.0);
+  return vec4(m[1][2] - m[2][1], m[2][0] - m[0][2], m[0][1] - m[1][0], QUARTER / s / s) * s;
+}
+vec4 turnFromX(mat3 m) {
+  float s = TWICE * sqrt(max(1.0 + m[0][0] - m[1][1] - m[2][2], IMPOSTOR_TINY));
+  return vec4(QUARTER * s, (m[1][0] + m[0][1]) / s, (m[2][0] + m[0][2]) / s, (m[1][2] - m[2][1]) / s);
+}
+vec4 turnFromY(mat3 m) {
+  float s = TWICE * sqrt(max(1.0 + m[1][1] - m[0][0] - m[2][2], IMPOSTOR_TINY));
+  return vec4((m[1][0] + m[0][1]) / s, QUARTER * s, (m[2][1] + m[1][2]) / s, (m[2][0] - m[0][2]) / s);
+}
+vec4 turnFromZ(mat3 m) {
+  float s = TWICE * sqrt(max(1.0 + m[2][2] - m[0][0] - m[1][1], IMPOSTOR_TINY));
+  return vec4((m[2][0] + m[0][2]) / s, (m[2][1] + m[1][2]) / s, QUARTER * s, (m[0][1] - m[1][0]) / s);
+}
+
+// The quaternion of the turn in `placed` (a copy's matrix: its scale taken out).
+vec4 turnOf(mat3 placed) {
+  mat3 m = mat3(normalize(placed[0]), normalize(placed[1]), normalize(placed[2]));
+  float trace = m[0][0] + m[1][1] + m[2][2];
+  if (trace > 0.0) return turnFromW(m, trace);
+  if (m[0][0] > m[1][1] && m[0][0] > m[2][2]) return turnFromX(m);
+  return m[1][1] > m[2][2] ? turnFromY(m) : turnFromZ(m);
+}
+
+// The impostor's vertex in its mesh's own space: the corner of the quad its UVs say (0 or 1 each
+// way), across the sphere and turned to the eye. Its normal is toward the eye.
+Blade impostorVertex(mat4 toWorld) {
+  vec3 center = (toWorld * vec4(impostorCenter, 1.0)).xyz;
+  vec3 eye = normalize(inverse(mat3(toWorld)) * towardEye(center));
+  mat3 basis = viewBasis(eye);
+  vec2 corner = vertexTexCoord * GRID_SPAN - 1.0;
+  vec3 position = impostorCenter + (basis[0] * corner.x + basis[1] * corner.y) * impostorShape.y;
+  fragImpostorEye = vec4(eye, length(toWorld[0].xyz));
+  fragImpostorTurn = turnOf(mat3(toWorld));
+  return Blade(position, eye, vertexTexCoord, vec3(1.0), NOT_ACROSS);
+}
+)GLSL";
+
+// The fragment shaders' part: what the impostor shows at a pixel. Needs texture0 (the pictures'
+// colors) and fragLocal (where on the quad, in the mesh's own space) before it.
+inline constexpr const char* kImpostorFragment = R"GLSL(
+flat in vec4 fragImpostorEye;
+uniform sampler2D impostorSurface;  // the pictures' normals (rgb, in the mesh's own space) and depths (a)
+// The least a picture is taken to face the eye along: a ray grazing it would run off it.
+const float IMPOSTOR_GRAZING = 0.05;
+
+// What the impostor shows at a pixel: its color (sRGB) and cut-out, its normal, and where its
+// surface is (from the sphere's middle, in radii), both in the copy's own space.
+struct ImpostorTexel {
+  vec4 color;
+  vec3 normal;
+  vec3 surface;
+};
+
+// Where `uv` of a picture (0..1 across it) is in the atlas: the picture in `cell`, its edges kept clear.
+vec2 atlasUv(vec2 cell, vec2 uv) {
+  float inset = impostorShape.z;
+  return (cell + inset + clamp(uv, 0.0, 1.0) * (1.0 - TWICE * inset)) / impostorShape.x;
+}
+
+vec2 pictureUv(mat3 basis, vec3 point) { return vec2(dot(point, basis[0]), dot(point, basis[1])) * IMPOSTOR_HALF + IMPOSTOR_HALF; }
+
+// 1 on a picture, 0 off it (where it shows nothing).
+float onImpostorPicture(vec2 uv) { return step(0.0, min(uv.x, uv.y)) * step(max(uv.x, uv.y), 1.0); }
+
+// The picture in `cell` at the surface the eye's ray through `point` meets (`eye` toward the eye).
+ImpostorTexel pictureTexel(vec2 cell, vec3 point, vec3 eye) {
+  mat3 basis = viewBasis(hemiDirection(cell / (impostorShape.x - 1.0)));
+  float depth = texture(impostorSurface, atlasUv(cell, pictureUv(basis, point))).a * GRID_SPAN - 1.0;
+  float along = (dot(point, basis[2]) - depth) / max(dot(eye, basis[2]), IMPOSTOR_GRAZING);
+  vec3 surface = point - eye * along;
+  vec2 uv = pictureUv(basis, surface);
+  vec4 color = texture(texture0, atlasUv(cell, uv));
+  color.a *= onImpostorPicture(uv);
+  vec3 normal = texture(impostorSurface, atlasUv(cell, uv)).xyz * GRID_SPAN - 1.0;
+  return ImpostorTexel(color, normal, surface);
+}
+
+// Three pictures' texels, each by its weight and how much of it is drawn. What is cut out is
+// what any picture of weight above a quarter draws: their weighted mean would cut away what only
+// one of them shows (a needle or a leaf, which no two pictures draw at quite the same place).
+ImpostorTexel blended(ImpostorTexel a, ImpostorTexel b, ImpostorTexel c, vec3 weights) {
+  vec3 alphas = vec3(a.color.a, b.color.a, c.color.a);
+  vec3 kept = alphas * min(weights * TWICE, vec3(1.0));
+  float alpha = max(max(kept.x, kept.y), kept.z);
+  vec3 share = weights * alphas;
+  vec3 w = share / max(share.x + share.y + share.z, IMPOSTOR_TINY);
+  vec3 color = a.color.rgb * w.x + b.color.rgb * w.y + c.color.rgb * w.z;
+  vec3 normal = a.normal * w.x + b.normal * w.y + c.normal * w.z;
+  vec3 surface = a.surface * w.x + b.surface * w.y + c.surface * w.z;
+  return ImpostorTexel(vec4(color, alpha), normal * inversesqrt(max(dot(normal, normal), IMPOSTOR_TINY)), surface);
+}
+
+// What the impostor shows here: the three pictures nearest the eye's direction, on the grid's
+// triangle it lies in, each by how near it is.
+ImpostorTexel impostorTexel() {
+  vec3 eye = normalize(fragImpostorEye.xyz);
+  vec3 point = (fragLocal - impostorCenter) / impostorShape.y;
+  float last = impostorShape.x - 1.0;
+  vec2 grid = hemiOctahedral(eye) * last;
+  vec2 cell = clamp(floor(grid), vec2(0.0), vec2(last - 1.0));
+  vec2 part = grid - cell;
+  bool upper = part.x + part.y > 1.0;
+  vec3 weights = upper ? vec3(part.x + part.y - 1.0, 1.0 - part.y, 1.0 - part.x) : vec3(1.0 - part.x - part.y, part.xy);
+  ImpostorTexel first = pictureTexel(upper ? cell + 1.0 : cell, point, eye);
+  return blended(first, pictureTexel(cell + vec2(1.0, 0.0), point, eye), pictureTexel(cell + vec2(0.0, 1.0), point, eye), weights);
+}
+
+// What a part shows at `uv` of its base color: its picture's texel, or the impostor's color.
+ImpostorTexel impostorHere;  // (what the impostor showed, for the lit pass's light)
+vec4 baseTexel(vec2 uv) {
+  if (!drawsImpostor()) return texture(texture0, uv);
+  impostorHere = impostorTexel();
+  return impostorHere.color;
+}
+)GLSL";
+
+// The lit pass's part: an impostor's normal and surface in the world. Needs fragNormal, fragUp,
+// fragCopy and fragPosition before it.
+inline constexpr const char* kImpostorLit = R"GLSL(
+flat in vec4 fragImpostorTurn;
+
+vec3 turned(vec4 q, vec3 v) { return v + TWICE * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+
+// The surface's normal in the world: the impostor's, or the mesh's (each side of a two-sided
+// surface its own, grass lit as the meadow it stands in).
+vec3 surfaceNormal() {
+  if (drawsImpostor()) return normalize(turned(fragImpostorTurn, impostorHere.normal));
+  vec3 n = normalize(fragNormal);
+  if (!gl_FrontFacing) n = -n;
+  if (fragCopy.z > 0.0) n = normalize(mix(n, fragUp, fragCopy.z));
+  return n;
+}
+
+// Where the surface is in the world: on the mesh, or where the impostor's pictures say, off its quad.
+vec3 surfacePosition() {
+  if (!drawsImpostor()) return fragPosition;
+  vec3 point = (fragLocal - impostorCenter) / impostorShape.y;
+  vec3 off = (impostorHere.surface - point) * impostorShape.y * fragImpostorEye.w;
+  return fragPosition + turned(fragImpostorTurn, off);
+}
+)GLSL";
+
+// The bake: a mesh's part drawn into one picture of the atlas, its color in the first target
+// and its normal and depth in the second.
+inline constexpr const char* kImpostorBakeVertex = R"GLSL(
+#version 330
+in vec3 vertexPosition;
+in vec2 vertexTexCoord;
+in vec3 vertexNormal;
+in vec4 vertexColor;
+in vec2 vertexTexCoord2;
+uniform mat4 bakeView;       // the picture's orthographic view (render_math::bake_view)
+uniform float baseColorSet;  // the UV set the base color reads
+out vec2 fragTexCoord;
+out vec3 fragNormal;
+out vec4 fragColor;
+out vec3 fragLocal;
+const float SECOND_SET = 0.5;
+
+void main() {
+  fragTexCoord = baseColorSet > SECOND_SET ? vertexTexCoord2 : vertexTexCoord;
+  fragNormal = vertexNormal;
+  fragColor = vertexColor;
+  fragLocal = vertexPosition;
+  gl_Position = bakeView * vec4(vertexPosition, 1.0);
+}
+)GLSL";
+
+inline constexpr const char* kImpostorBakeHead = R"GLSL(
+#version 330
+in vec2 fragTexCoord;
+in vec3 fragNormal;
+in vec4 fragColor;
+in vec3 fragLocal;
+uniform sampler2D texture0;
+uniform vec4 colDiffuse;
+uniform float alphaCutoff;
+uniform vec4 bakeSphere;   // the sphere's middle and radius
+uniform vec3 bakeToward;   // toward the picture's eye
+layout(location = 0) out vec4 bakedColor;
+layout(location = 1) out vec4 bakedSurface;
+)GLSL";
+
+inline constexpr const char* kImpostorBakeMain = R"GLSL(
+const float BAKE_HALF = 0.5;
+void main() {
+  // (Read at full size: the picture is small, and its smaller copies would thin leaves and needles
+  // out of their cut-out before the impostor's own mipmaps keep what is drawn.)
+  vec4 texel = textureLod(texture0, fragTexCoord, 0.0);
+  if (texel.a * colDiffuse.a * fragColor.a < alphaCutoff) discard;
+  vec3 color = srgbFromLinear(linearFromSrgb(texel.rgb) * colDiffuse.rgb * fragColor.rgb);
+  vec3 n = normalize(fragNormal);
+  if (!gl_FrontFacing) n = -n;
+  float depth = dot(fragLocal - bakeSphere.xyz, bakeToward) / bakeSphere.w * BAKE_HALF + BAKE_HALF;
+  bakedColor = vec4(color, 1.0);
+  bakedSurface = vec4(n * BAKE_HALF + BAKE_HALF, depth);
+}
+)GLSL";
+
+inline std::string impostor_bake_fragment() {
+  return std::string(kImpostorBakeHead) + srgb_curves() + kImpostorBakeMain;
+}
+
+}  // namespace redgem::shaders

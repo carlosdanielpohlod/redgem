@@ -32,12 +32,16 @@ struct MaterialMap {
 };
 // The texture maps materials use (base color, emission, normal, metallic-roughness, occlusion,
 // the coat's and the specular ones).
-inline constexpr MaterialMap kMaterialMaps[] = {
-    {MATERIAL_MAP_ALBEDO, MATERIAL_MAP_ALBEDO},       {MATERIAL_MAP_EMISSION, MATERIAL_MAP_EMISSION},
-    {MATERIAL_MAP_NORMAL, MATERIAL_MAP_NORMAL},       {MATERIAL_MAP_ROUGHNESS, MATERIAL_MAP_ROUGHNESS},
-    {MATERIAL_MAP_OCCLUSION, MATERIAL_MAP_OCCLUSION}, {kCoatFactorMap, kCoatFactorMap},
-    {kCoatRoughnessMap, kCoatRoughnessMap},           {kCoatNormalMap, kCoatNormalMap},
-    {kSpecularMap, kSpecularUnit},                    {kSpecularColorMap, kSpecularColorUnit}};
+inline constexpr MaterialMap kMaterialMaps[] = {{MATERIAL_MAP_ALBEDO, MATERIAL_MAP_ALBEDO},
+                                                {MATERIAL_MAP_EMISSION, MATERIAL_MAP_EMISSION},
+                                                {MATERIAL_MAP_NORMAL, MATERIAL_MAP_NORMAL},
+                                                {MATERIAL_MAP_ROUGHNESS, MATERIAL_MAP_ROUGHNESS},
+                                                {MATERIAL_MAP_OCCLUSION, MATERIAL_MAP_OCCLUSION},
+                                                {kCoatFactorMap, kCoatFactorMap},
+                                                {kCoatRoughnessMap, kCoatRoughnessMap},
+                                                {kCoatNormalMap, kCoatNormalMap},
+                                                {kSpecularMap, kSpecularUnit},
+                                                {kSpecularColorMap, kSpecularColorUnit}};
 
 // Meshes being drawn through one shader, from the view raylib is in (between BeginMode3D and
 // EndMode3D).

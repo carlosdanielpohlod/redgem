@@ -31,6 +31,7 @@ flat out vec4 fragCopy;
 out vec4 nowClip;
 out vec4 beforeClip;
 out vec2 fragBladeAcross;
+out vec3 fragLocal;  // the vertex in its mesh's own space (where an impostor's pixel is on its quad)
 
 void main() {
   int record = int(instanceSlot) * TEXELS_PER_INSTANCE;
@@ -38,6 +39,7 @@ void main() {
   fragCopy = bladesCopy(vec4(keptOf(copyOf(record), length(toWorld[3].xyz - viewPos)), 0.0, 0.0));
   Blade blade = Blade(vertexPosition, vertexNormal, baseUv(), vec3(1.0), NOT_ACROSS);
   if (drawsBlades()) blade = bladeAt(vertexPosition, toWorld[3].xyz);
+  if (drawsImpostor()) blade = impostorVertex(toWorld);
   fragTexCoord = blade.uv;
   fragBladeAcross = blade.across;
   fragColor = drawsBlades() ? bladeColor(blade) : vertexColor;
@@ -45,6 +47,7 @@ void main() {
   float ground = toWorld[3].y;
   if (posed(look)) toWorld = skeletonPose(frameTexels, int(look.a));
   vec3 position = shaped(blade.position, frameTexels, shapeKeysOf(frameTexels, record), POSITION_DELTA);
+  fragLocal = position;
   vec4 world = placedBy(toWorld, position, ground, frameTexels, record, time, false);
   nowClip = viewProjection * world;
   beforeClip = previousViewProjection * placedBefore(toWorld, position, ground, record, previousTime);
@@ -63,6 +66,7 @@ flat in vec4 fragCopy;
 in vec4 nowClip;
 in vec4 beforeClip;
 in vec2 fragBladeAcross;
+in vec3 fragLocal;
 uniform sampler2D texture0;
 uniform vec4 colDiffuse;
 uniform float alphaCutoff;
@@ -131,7 +135,7 @@ bool leftOut(float alpha) {
 void main() {
   noteBladeEdge();
   if (fadedAway(fragCopy)) discard;
-  float alpha = colDiffuse.a * texture(texture0, fragTexCoord).a * fragColor.a;
+  float alpha = colDiffuse.a * baseTexel(fragTexCoord).a * fragColor.a;
   if (waterEnabled > SWITCH_ON) alpha = 1.0;
   if (leftOut(alpha)) discard;
   if (covering > SWITCH_ON) {
@@ -191,13 +195,14 @@ void main() {
 
 // The motion pass's fragment shader, whole: its fading copies as the lit pass's (copy_fade.hpp).
 inline std::string motion_fragment() {
-  return std::string(kMotionHead) + kCopyFade + kMotionSwitchOn + kMotionOf + kMotionMain;
+  return std::string(kMotionHead) + kCopyFade + kMotionSwitchOn + kMotionOf + kImpostorCommon + kImpostorFragment +
+         kMotionMain;
 }
 
 // The motion pass's vertex shader, whole: the lit pass's placement, done twice.
 inline std::string motion_vertex() {
-  return std::string(kVertexHead) + kWaterWaves + shape_key_limits() + blade_limits() + kGrassBlades +
-         kVertexPlacement + kMotionVertexMain;
+  return std::string(kVertexHead) + kWaterWaves + shape_key_limits() + blade_limits() + kGrassBlades + kImpostorCommon +
+         kImpostorVertex + kVertexPlacement + kMotionVertexMain;
 }
 
 }  // namespace redgem::shaders

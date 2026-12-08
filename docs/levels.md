@@ -423,6 +423,39 @@ cuts too little: when a lighter copy made for the mesh before it exists, the rep
 drawn and the made copies go on in its place. Larger copies (trees) keep every
 replacement, so a canopy looks as its artist drew it.
 
+### Impostors for far copies
+
+Far away, a tree is a few pixels: drawing its thousands of triangles there is waste. `impostor_from`
+draws each copy past that distance as one quad showing pictures of its mesh:
+
+```ruby
+forest = Scatter.place("Tree", count: 2_000, area: [corner_a, corner_b], seed: 7, fade: 8.0,
+                       lods: [["TreeMid", 40.0]], impostor_from: 150.0)
+```
+
+The first time the set is drawn, the engine takes 64 pictures of the template's own mesh (here
+`Tree`, so the far forest keeps its full detail) from directions spread over the upper half of a sphere around it, each with its color,
+its normals and how deep each pixel is, into one texture of `impostor_atlas` pixels across (1024
+unless given; 256 to 2048, a power of two). That takes a few milliseconds; the pictures are kept
+for the rest of the game, shared by every set and object of that mesh and size. A 1024 atlas takes
+about 7 MB of graphics memory (its colors compressed where the card can).
+
+Each copy then shows the three pictures taken nearest to where it is seen from, blended by how
+near each is, shifted by their depth so that they line up instead of swimming as the camera moves,
+and lit by their normals as the mesh is: by the sun, the lamps and the sky, in and out of shadow. A
+copy also casts its shadow as its picture seen from the sun. It cross-fades with the level before
+over `fade` meters, through the same dithered pixels as the levels of detail. It starts once that
+level has faded in, if `impostor_from` is nearer, and is left out if it would start too late to
+fade in before `visible_to`.
+
+Pictures are taken from above the horizon only: a copy seen from below (a tree on a cliff above
+the camera) shows its side. A turned copy is drawn turned, but a mirrored one (a negative scale)
+shows the pictures of the unmirrored mesh. What glows (emission) is not in the pictures. Grass
+(`Grass.field`) has no impostors: its blades are already a few triangles each.
+
+An object in a level gets one with the `impostor_from` property (and `impostor_atlas`), cross-fading
+with its mesh over a tenth of that distance (or its `fade`, when wider).
+
 ### Levels made as a game loads
 
 When a game loads a scene, each opaque mesh of 128 triangles or more gets up to three lighter
@@ -798,6 +831,7 @@ regenerates a whole level from code; `tools/blender/scene_kit.py` has helpers to
 | `prefab`   | `true`                                         | A template: hidden and inert in the game, copied by `Scene.spawn` |
 | `prefab_file` | `prefabs/crate.glb` | An empty object loads a [reusable object file](prefabs.md) at its placement |
 | `visible_from`, `visible_to` | meters                          | The object is drawn only while that far from the camera: give a model a detailed version up close and a light one far away |
+| `impostor_from`, `impostor_atlas` | meters, pixels | Past `impostor_from` meters the object is drawn as pictures of its mesh on one quad (see "Impostors for far copies"); `impostor_atlas` is how many pixels across they are (1024 unless said, 256 to 2048, a power of two) |
 | `screen_size_from`, `screen_size_to`, `lod_radius`, `lod_fade`, `lod_level` | numbers | Experimental. The object is drawn only while its bounding sphere (`lod_radius` meters, times its scale) covers that share of the view's height, cross-fading with the next level over `lod_fade`. The editor writes them when it makes a model's levels of detail (see [import settings](import-settings.md)) |
 | `tint`     | `"#rrggbb"`                                    | Multiplies the colors of this object's mesh (copies sharing a mesh can differ) |
 | `cast_shadow` | `false` / `true`                            | `false` keeps the object out of the shadows (a sky dome); `true` on a point or spot light makes it cast shadows (off unless said) |

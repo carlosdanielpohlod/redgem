@@ -38,6 +38,25 @@ ScreenLevel screen_level_of(const PropertyMap& props) {
           get_bool(props, props::kLodMade).value_or(unset.made)};
 }
 
+// Where an object is drawn as an impostor, and how sharp: none unless its props say (one too near,
+// or an atlas that is no power of two from 256 to 2048, is left as if not said).
+ImpostorDesc impostor_of(const PropertyMap& props) {
+  ImpostorDesc impostor;
+  const auto from = get_number(props, props::kImpostorFrom);
+  if (from && *from >= kNearestImpostor) impostor.from = static_cast<float>(*from);
+  const auto atlas = get_number(props, props::kImpostorAtlas);
+  if (atlas && impostor_atlas_allowed(static_cast<int>(*atlas))) impostor.atlas = static_cast<int>(*atlas);
+  return impostor;
+}
+
+// Where an object is drawn, and how far away (its levels of detail and impostor).
+void apply_distances(const PropertyMap& props, GameObject& object) {
+  if (const auto from = get_number(props, props::kVisibleFrom)) object.visible_from = static_cast<float>(*from);
+  if (const auto to = get_number(props, props::kVisibleTo)) object.visible_to = static_cast<float>(*to);
+  object.screen_level = screen_level_of(props);
+  object.impostor = impostor_of(props);
+}
+
 // What a node's custom properties say about the object itself (its skeleton is known by then).
 void apply_props(const PropertyMap& props, GameObject& object) {
   object.props = props;
@@ -50,9 +69,7 @@ void apply_props(const PropertyMap& props, GameObject& object) {
   if (const auto tint = get_string(props, props::kTint)) {
     object.tint = parse_hex_color(*tint).value_or(Vec3::one());
   }
-  if (const auto from = get_number(props, props::kVisibleFrom)) object.visible_from = static_cast<float>(*from);
-  if (const auto to = get_number(props, props::kVisibleTo)) object.visible_to = static_cast<float>(*to);
-  object.screen_level = screen_level_of(props);
+  apply_distances(props, object);
 }
 
 // The shape keys of its mesh, at the weights the mesh starts with.

@@ -5,6 +5,7 @@
 // needed, so it can be tested.
 
 #include <limits>
+#include <optional>
 
 #include "scene/scene.hpp"
 
@@ -32,5 +33,20 @@ DrawnRange drawn_range(const GameObject& object, float scale, float tan_half_fov
 
 // The longest axis of a scale (a mirrored one counts as long as its size).
 float longest_axis(Vec3 scale);
+
+// An object's mesh and its impostor cross-fade over this share of where the impostor takes over
+// (or over the object's own fade, when wider; only over that fade for a level that took over from
+// a nearer one, as both its ends share it).
+inline constexpr float kImpostorFadeShare = 0.1f;
+
+// An object's range split where its impostor takes over (ImpostorDesc::from, once the mesh has
+// faded in): its mesh's, to there and faded out over the cross-fade, and its impostor's, from
+// there to where the object ends. No impostor's when none is asked for or it would start too late
+// to finish fading in.
+struct ImpostorSplit {
+  DrawnRange mesh;
+  std::optional<DrawnRange> impostor;
+};
+ImpostorSplit split_at_impostor(DrawnRange range, const ImpostorDesc& impostor);
 
 }  // namespace redgem::render_math
