@@ -29,6 +29,8 @@ constexpr float kMostTurnDegrees = 10.0f;  // between one row of a sheet's middl
 constexpr std::size_t kLeastLipRows = 8;   // rows in the bend over a lip, from level to 60 degrees down
 constexpr float kBentPitch = -0.866f;      // sin(60 degrees)
 constexpr float kDegrees = 57.2958f;
+constexpr float kHalfTurnedCosine = 0.8f;  // a face turned more than about 35 degrees from another
+constexpr float kAboveFoot = 1.0f;         // meters: above where a sheet feathers out into its pool
 
 // A river down a hillside: level, a steep drop, level again.
 std::vector<FlowPoint> stepped_path() {
@@ -388,4 +390,51 @@ TEST_CASE("a waterfall's basin is drawn first, under its sheet and pool") {
   CHECK(mesh.primitives[0].material == 3);
   CHECK(mesh.primitives[1].material == 1);
   CHECK(mesh.primitives[2].material == 2);
+}
+
+TEST_CASE("a waterfall's sides are round like thick water's: their faces turn out toward their own side") {
+  FallShape fall;
+  fall.points = {{0.0f, 10.0f, 0.0f}, {0.0f, 2.0f, 2.0f}};
+  fall.width = 3.0f;
+  const PrimitiveDesc sheet = sheet_of(fall_mesh("Fall", fall, 0, 0, {}));
+  const std::size_t row = kSheetColumns * 40;  // well down the fall
+  const auto normal = [&sheet](std::size_t vertex) { return vec3_from(&sheet.normals[vertex * 3]); };
+  const Vec3 middle = normal(row + kSheetMiddle);
+  const Vec3 left = normal(row);
+  const Vec3 right = normal(row + kSheetColumns - 1);
+  CHECK(dot(left, middle) < kHalfTurnedCosine);  // turned well round, each its own way
+  CHECK(dot(right, middle) < kHalfTurnedCosine);
+  CHECK(dot(left - middle, right - middle) < 0.0f);
+  CHECK(dot(normal(row + kSheetMiddle / 2), middle) == doctest::Approx(1.0f).epsilon(kTolerance));  // flat between
+  const Vec3 across = position_of(sheet, row + kSheetColumns - 1) - position_of(sheet, row);
+  CHECK(dot(right - left, across) > 0.0f);  // out toward its sides
+}
+
+TEST_CASE("a waterfall's density is how solid its sheet stays down to its foot") {
+  FallShape fall;
+  fall.points = {{0.0f, 10.0f, 0.0f}, {0.0f, 2.0f, 2.0f}};
+  const auto above_foot = [&fall] {
+    const PrimitiveDesc sheet = sheet_of(fall_mesh("Fall", fall, 0, 0, {}));
+    const float foot = sheet.texcoords.back();
+    return second_uv(sheet, middle_vertex_at(sheet, foot - kAboveFoot), kWhite);
+  };
+  fall.density = 1.0f;
+  const float whole = above_foot();
+  fall.density = kSheetDensity;
+  const float usual = above_foot();
+  fall.density = 0.1f;
+  const float broken = above_foot();
+  CHECK(whole > 0.9f);
+  CHECK(usual < whole);
+  CHECK(usual > 0.7f);
+  CHECK(broken < 0.3f);
+}
+
+TEST_CASE("a falling sheet's material carries how soon it takes in air") {
+  FallShape fall;
+  fall.aeration = 2.0f;
+  const MaterialDesc sheet = sheet_material("Sheet", fall, FlowLook{});
+  CHECK(sheet.water.flow == WaterFlow::Fall);
+  CHECK(sheet.water.aeration == doctest::Approx(2.0f));
+  CHECK(flowing_material("River", WaterFlow::River, FlowLook{}).water.aeration == doctest::Approx(kSheetAeration));
 }

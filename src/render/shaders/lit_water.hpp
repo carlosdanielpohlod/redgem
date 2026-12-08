@@ -36,6 +36,7 @@ struct WaterNormal {
 bool waterFlows();
 WaterNormal waterFlowNormal();
 float waterFlowFoam(float footprint);
+float waterFlowShoreFoam(float distance, vec2 away);
 WaterNormal waterNormal() {
   vec2 p = fragPosition.xz;
   float wind = clamp(waterWaves.x / max(waterWaves.y, WATER_MIN_LENGTH) * WATER_WIND_SCALE, 0.0, WATER_MAX_RIPPLE_SLOPE);
@@ -459,12 +460,14 @@ vec3 waterFoamLight(vec3 n, vec3 v, float sunlit) {
 // Meters of water (along the view) over which the water fades in from where it meets the ground,
 // so the line it meets it along is soft, not the ground's triangles.
 const float WATER_EDGE_SOFTNESS = 0.08;
-// How much of the water shows where it meets the ground (0) and a little way out (1).
-float waterEdge() {
+// Meters of water along the view (in its depth) between the surface and what is behind it (seen
+// low, many times its depth).
+float waterColumn() {
   vec2 uv = gl_FragCoord.xy / vec2(textureSize(waterDepth, 0));
-  float column = waterLinearDepth(texture(waterDepth, uv).r) - waterLinearDepth(gl_FragCoord.z);
-  return smoothstep(0.0, WATER_EDGE_SOFTNESS, column);
+  return waterLinearDepth(texture(waterDepth, uv).r) - waterLinearDepth(gl_FragCoord.z);
 }
+// How much of the water shows where it meets the ground (0) and a little way out (1).
+float waterEdge() { return smoothstep(0.0, WATER_EDGE_SOFTNESS, waterColumn()); }
 // Local horizontal distance to the intersection of the water and visible-bottom tangent planes.
 const float WATER_FOAM_MIN_SURFACE_UP = 0.02;  // reject surfaces that cannot be represented as height fields
 const float WATER_FOAM_MIN_SHORE_GRADIENT = 0.005;  // almost parallel planes do not establish a visible shore
@@ -574,15 +577,20 @@ bool waterFoamBottomKnown(vec2 uv) {
   return texture(waterDepth, uv).r < 1.0 - EPSILON;
 }
 
-float waterFoamPlaneDistance(vec3 surface, vec3 bottom, vec3 normal, vec2 slope) {
+// The horizontal distance to the shore, and (`away`) the level way from it out into the water: the
+// way the water deepens.
+float waterFoamPlaneDistance(vec3 surface, vec3 bottom, vec3 normal, vec2 slope, out vec2 away) {
+  away = vec2(0.0);
   vec3 worldNormal = transpose(mat3(matView)) * normal;
   vec2 gradient = worldNormal.xz + worldNormal.y * slope;
   float magnitude = length(gradient);
   if (magnitude <= WATER_FOAM_MIN_SHORE_GRADIENT) return -1.0;
+  away = gradient / magnitude;
   return abs(dot(normal, surface - bottom)) / magnitude;
 }
 
-float waterFoamShoreDistance(vec3 geometric) {
+float waterFoamShoreDistance(vec3 geometric, out vec2 away) {
+  away = vec2(0.0);
   if (waterSurface.x <= 0.0) return -1.0;
   vec2 slope;
   if (!waterFoamSurfaceSlope(geometric, slope)) return -1.0;
@@ -595,7 +603,7 @@ float waterFoamShoreDistance(vec3 geometric) {
   // the pixel on to that test, or skips foam where the edge would have rejected it anyway.)
   if (waterFoamOutOfReach(surface, bottom, normal)) return -1.0;
   if (waterRefractionDiscontinuous(uv)) return -1.0;
-  return waterFoamPlaneDistance(surface, bottom, normal, slope);
+  return waterFoamPlaneDistance(surface, bottom, normal, slope, away);
 }
 
 vec3 waterColor() {
@@ -605,14 +613,15 @@ vec3 waterColor() {
   float foamFootprint = max(length(geometryDx.xz), length(geometryDy.xz));
   WaterNormal normal = waterFlows() ? waterFlowNormal() : waterNormal();
   float rough = waterRoughness(normal);
-  float shoreDistance = waterFoamShoreDistance(cross(geometryDx, geometryDy));
+  vec2 away;
+  float shoreDistance = waterFoamShoreDistance(cross(geometryDx, geometryDy), away);
   vec3 n = normal.direction;
   vec3 v = normalize(viewPos - fragPosition);
   WaterTransmission optics = waterSampleTransmission(n, v);
   float sunlit = waterSunlit();
   WaterSurfaceLight light = waterSurfaceLight(n, v, optics.transmission, rough, sunlit);
-  float foam = waterFoamCoverage(shoreDistance, foamFootprint);
-  if (waterFlows()) foam = max(foam, waterFlowFoam(foamFootprint));
+  float foam = waterFlows() ? max(waterFlowShoreFoam(shoreDistance, away), waterFlowFoam(foamFootprint))
+                            : waterFoamCoverage(shoreDistance, foamFootprint);
   return waterCompose(n, v, optics, light, foam, sunlit);
 }
 #endif

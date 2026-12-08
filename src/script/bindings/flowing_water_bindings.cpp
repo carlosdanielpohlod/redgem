@@ -35,7 +35,11 @@ constexpr mrb_float kLongestRipple = 10.0;
 constexpr mrb_float kNoFoam = 0.0;
 constexpr mrb_float kAllFoam = 1.0;
 constexpr int kRiverArgs = 6;
-constexpr int kFallArgs = 7;
+constexpr int kFallArgs = 8;
+constexpr mrb_int kDensityAt = 0;  // in a waterfall's [density, aeration]
+constexpr mrb_int kAerationAt = 1;
+constexpr mrb_int kBodyNumbers = 2;
+constexpr mrb_float kWholeSheet = 1.0;  // the most density: whole down to its foot
 
 SceneDesc& scene_desc(mrb_state* mrb) {
   return required(mrb, context(mrb).scene_desc, "River.new and Waterfall.new need a running game");
@@ -168,7 +172,7 @@ FallShape fall_arg(mrb_state* mrb, mrb_value points, mrb_float width, mrb_float 
 // at its foot.
 MeshDesc fall_with_basin(mrb_state* mrb, const std::string& name, const FallShape& fall, float basin,
                          const FlowLook& flow) {
-  const int sheet = add_material(mrb, flowing_material(name + " sheet", WaterFlow::Fall, flow));
+  const int sheet = add_material(mrb, sheet_material(name + " sheet", fall, flow));
   const int foam = add_material(mrb, flowing_material(name + " pool", WaterFlow::Pool, flow));
   const Vec3 origin = fall.points.front();
   MeshDesc mesh = fall_mesh(name, fall, sheet, foam, origin);
@@ -178,13 +182,23 @@ MeshDesc fall_with_basin(mrb_state* mrb, const std::string& name, const FallShap
   return mesh;
 }
 
-// Waterfall.__make(name, points, width, speed, pool, basin, look) -> its object
+// A sheet's density and aeration ([density, aeration]) into `fall`, checked.
+void body_arg(mrb_state* mrb, mrb_value body, FallShape& fall) {
+  if (!is_list(body) || RARRAY_LEN(body) != kBodyNumbers)
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "a waterfall's body is [density, aeration]");
+  fall.density = static_cast<float>(from_to(mrb, look_number(mrb, body, kDensityAt), 0.0, kWholeSheet, "density:"));
+  fall.aeration =
+      static_cast<float>(from_to(mrb, look_number(mrb, body, kAerationAt), 0.0, kMostAeration, "aeration:"));
+}
+
+// Waterfall.__make(name, points, width, speed, pool, basin, [density, aeration], look) -> its object
 mrb_value fall_make(mrb_state* mrb, mrb_value) {
-  mrb_value points, look;
+  mrb_value points, body, look;
   mrb_float width = 0.0, speed = 0.0, pool = 0.0, basin = 0.0;
   const char* name = nullptr;
-  mrb_get_args(mrb, "zoffffo", &name, &points, &width, &speed, &pool, &basin, &look);
-  const FallShape fall = fall_arg(mrb, points, width, speed, pool);
+  mrb_get_args(mrb, "zoffffoo", &name, &points, &width, &speed, &pool, &basin, &body, &look);
+  FallShape fall = fall_arg(mrb, points, width, speed, pool);
+  body_arg(mrb, body, fall);
   const auto radius = static_cast<float>(from_to(mrb, basin, 0.0, kMostPoolRadius, "basin:"));
   const MeshDesc mesh = fall_with_basin(mrb, name, fall, radius, look_arg(mrb, look));
   return show_mesh(mrb, mesh, fall.points.front());

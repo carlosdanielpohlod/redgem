@@ -12,6 +12,7 @@
 
 #include "app/engine.hpp"
 #include "core/config.hpp"
+#include "scene/flowing_water.hpp"
 #include "scene/shapes/primitives.hpp"
 #include "temp_dirs.hpp"
 #include "test_support.hpp"
@@ -171,6 +172,20 @@ TEST_CASE("Waterfall.new with a basin: calm water at its foot, to stand in") {
   step(*engine);
   CHECK(ruby(*engine, "Water.height_at(10, 3).round(2)") == "2.0");
   CHECK(fails(*engine, "Waterfall.new(points: [Vector3[0, 5, 0], Vector3[0, 0, 1]], width: 2, basin: -1)"));
+}
+
+TEST_CASE("Waterfall.new takes how solid its sheet stays and how soon it whitens") {
+  const SceneDesc scene = dry_scene();
+  auto engine = engine_for(scene);
+  const std::size_t materials = engine->scene_desc().materials.size();
+  ruby(*engine,
+       "Waterfall.new(points: [Vector3[10, 8, 0], Vector3[10, 2, 2]], width: 2.0, density: 0.5, aeration: 2.5)");
+  CHECK(engine->scene_desc().materials[materials].water.aeration == doctest::Approx(2.5f));
+  ruby(*engine, "Waterfall.new(points: [Vector3[10, 8, 0], Vector3[10, 2, 2]], width: 2.0)");
+  CHECK(engine->scene_desc().materials[materials + 2].water.aeration == doctest::Approx(kSheetAeration));
+  CHECK(fails(*engine, "Waterfall.new(points: [Vector3[0, 5, 0], Vector3[0, 0, 1]], width: 2, density: 1.5)"));
+  CHECK(fails(*engine, "Waterfall.new(points: [Vector3[0, 5, 0], Vector3[0, 0, 1]], width: 2, aeration: -1)"));
+  CHECK(fails(*engine, "Waterfall.new(points: [Vector3[0, 5, 0], Vector3[0, 0, 1]], width: 2, aeration: 9)"));
 }
 
 TEST_CASE("a river and a waterfall are taken away once, with their mist") {

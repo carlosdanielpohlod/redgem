@@ -39,9 +39,15 @@ constexpr float kEdgeDroop = 0.05f;     // and is over them,
 constexpr float kMostEdgeDroop = 0.3f;  // by at most this many meters
 constexpr float kFallSpread = 0.35f;    // how much wider a sheet is at its foot than at its lip
 constexpr float kGravity = 9.81f;       // m/s²
-constexpr float kBrokenBody = 0.35f;    // how solid a sheet is at its foot (1 at its lip)
 constexpr float kFootFeather = 0.8f;    // meters over its foot a sheet fades out into the pool
-constexpr float kEdgeShare = 0.4f;      // of its half width that thins out to nothing at its edges
+constexpr float kEdgeShare = 0.12f;     // of its half width that thins out to nothing at its edges
+// A sheet's sides are the round sides of thick water, not a cut: over this much of its half width
+// its face turns round toward each side, by this much at the very edge, and sits back behind
+// itself by this much of its width (at most this many meters) there.
+constexpr float kSideShare = 0.2f;
+constexpr float kSideTurn = 0.9f;  // radians
+constexpr float kSideDepth = 0.05f;
+constexpr float kMostSideDepth = 0.15f;
 constexpr std::size_t kTwoPoints = 2;
 
 // --- Pools --------------------------------------------------------------------------------------
@@ -185,22 +191,41 @@ float from_edges(int column) {
   return 1.0f - std::fabs(kTwo * static_cast<float>(column) / kFallAcrossSegments - 1.0f);
 }
 
-// What every row of a sheet shares: its length, the start before its lip, and its lip's direction.
+// What every row of a sheet shares: its length, the start before its lip, its lip's direction, and
+// how solid it still is at its foot.
 struct SheetFrame {
   float total = 0.0f;
   float approach = 0.0f;
   Vec3 direction;
+  float density = kSheetDensity;
 };
 
-// How solid a sheet is at a column of a row: thinning to nothing at its edges, breaking up as it
-// falls, and feathered out into the pool at its foot. (It fades in from where it starts on the water
-// by its meters along, in the shader: whole, not broken up, so it melts into the river.)
+// How solid a sheet is at a column of a row: thinning out right at its edges, breaking up as it
+// falls down to its density at its foot, and feathered out into the pool there. (It fades in from
+// where it starts on the water by its meters along, in the shader: whole, not broken up, so it
+// melts into the river.)
 float sheet_body(int column, float distance, const SheetFrame& frame) {
   const float fallen =
       std::clamp((distance - frame.approach) / std::max(frame.total - frame.approach, kEpsilon), 0.0f, 1.0f);
   const float foot = smooth_between(0.0f, kFootFeather, frame.total - distance);
   const float edge = smooth_between(0.0f, kEdgeShare, from_edges(column));
-  return edge * foot * (1.0f + (kBrokenBody - 1.0f) * fallen);
+  return edge * foot * (1.0f + (frame.density - 1.0f) * fallen);
+}
+
+// How a sheet's face is at a column: turned round toward its nearer side and set back behind
+// itself (its normal faces out, the way the water leaves the lip), so its sides show its thickness;
+// as much as it has bent over the lip (none where it still lies on the river, facing up).
+struct SheetSide {
+  Vec3 normal;
+  Vec3 back;
+};
+SheetSide sheet_side(int column, float width, Vec3 normal, Vec3 across) {
+  const float over = 1.0f - std::fabs(normal.y);
+  const float round = (1.0f - smooth_between(0.0f, kSideShare, from_edges(column))) * over;  // 1 at an edge
+  const float way = kTwo * static_cast<float>(column) < static_cast<float>(kFallAcrossSegments) ? -1.0f : 1.0f;
+  const float turn = kSideTurn * round;
+  const float depth = std::min(kSideDepth * width, kMostSideDepth) * round * round;
+  return {normalize(normal * std::cos(turn) + across * (way * std::sin(turn))), normal * -depth};
 }
 
 // Which way the water goes over the lip: level, toward the first point past it that is not
@@ -230,8 +255,11 @@ void add_sheet_row(PrimitiveDesc& part, const FlowSample& sample, const FallShap
   const float speed = fall_speed(fall.speed, fall.points.front().y - sample.point.y);
   for (int column = 0; column <= kFallAcrossSegments; ++column) {
     const float offset = column_offset(column, kFallAcrossSegments, sample.width);
-    const Vec3 at = sample.point + sample.across * offset + crest_bow(column, sample.width, frame.direction);
-    add_vertex(part, {at - origin, normal, offset, sample.distance, speed, sheet_body(column, sample.distance, frame)});
+    const SheetSide side = sheet_side(column, sample.width, normal, sample.across);
+    const Vec3 at =
+        sample.point + sample.across * offset + crest_bow(column, sample.width, frame.direction) + side.back;
+    add_vertex(part,
+               {at - origin, side.normal, offset, sample.distance, speed, sheet_body(column, sample.distance, frame)});
   }
 }
 
@@ -240,7 +268,8 @@ PrimitiveDesc sheet_part(const FallShape& fall, int material, Vec3 origin) {
   part.material = material;
   const std::vector<FlowSample> samples = sample_fall_path(fall_curve(fall), kFallStep);
   if (samples.empty()) return part;
-  const SheetFrame frame{samples.back().distance, approach_length(fall.width), lip_direction(fall.points)};
+  const SheetFrame frame{samples.back().distance, approach_length(fall.width), lip_direction(fall.points),
+                         fall.density};
   for (const FlowSample& sample : samples) add_sheet_row(part, sample, fall, frame, origin);
   add_quads(part, samples.size(), kFallAcrossSegments);
   return part;
@@ -366,6 +395,12 @@ MaterialDesc flowing_material(const std::string& name, WaterFlow flow, const Flo
   material.water.wavelength = look.ripple_length;
   material.water.absorption = look.absorption;
   material.water.foam_width = kFlowFoamWidth;
+  return material;
+}
+
+MaterialDesc sheet_material(const std::string& name, const FallShape& fall, const FlowLook& look) {
+  MaterialDesc material = flowing_material(name, WaterFlow::Fall, look);
+  material.water.aeration = fall.aeration;
   return material;
 }
 

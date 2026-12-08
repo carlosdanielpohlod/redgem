@@ -1035,10 +1035,15 @@ A waterfall is a sheet of water falling from its lip: give the lip and the foot,
 thrown water does (`speed:` is how fast it leaves the lip); give more points for the curve it falls
 along. The points must lead away from the lip (not all straight under it): the sheet starts on the
 river just before the lip and bends over it in a round curve, its crest bowed out in the middle.
-It is `width` meters wide at the lip and spreads a little. It leaves the lip as clear green water
-and takes in air as it falls faster, turning white; it falls in ropes and finer strands that scroll
-down it, lit by the sun and shaded in the hollows between them, and breaks into clumps and drops
-at its sides and near its foot, where the rock behind shows through. Drops fly off both sides of
+It is `width` meters wide at the lip and spreads a little, its sides rounded back like thick
+water's. It leaves the lip as dark, glassy water of the river's color and takes in air as it falls
+faster, turning white, the clear water still showing in the hollows between its ropes; it falls in
+ropes and finer strands that scroll down it, lit and shadowed by the sun and darkened where the rock
+round it keeps the sky off (the camera's ambient occlusion), and breaks into clumps and drops near
+its foot. `density:` is how solid it stays down to its foot, from `0` (broken into clumps and drops,
+the rock behind showing through) to `1` (whole; `0.8` unless given). `aeration:` is how soon it takes
+in air and turns white, from `0` (clear all the way down) to `4` (`1` unless given: white from about
+halfway down a fall of a few meters). Drops fly off both sides of
 the lip. Where it lands a round, lobed foam pool (`pool:` meters, its width unless given; `0` for
 none), clear at its rim, boils on whatever water is there, and mist and spray rise from it
 (`mist: false` leaves out the mist, spray and drops: they are particle emitters on its object).
