@@ -49,10 +49,12 @@ Picture::Found Picture::find(const std::function<bool(::Color)>& wanted) const {
   return pixels[static_cast<std::size_t>(y * width + x)];
 }
 
-RenderStage::RenderStage() : window_(WindowSettings{kSide, kSide, kTitle}) {
+RenderStage::RenderStage() : RenderStage(kSide, kSide) {}
+
+RenderStage::RenderStage(int width, int height) : window_(WindowSettings{width, height, kTitle}) {
   renderer_ = std::make_unique<Renderer>(window_);
   renderer_->set_clock(kStillClock);  // what moves with time (the clouds) holds still between pictures
-  target_ = LoadRenderTexture(kSide, kSide);
+  target_ = LoadRenderTexture(width, height);
 }
 
 RenderStage::~RenderStage() {

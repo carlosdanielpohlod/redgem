@@ -61,10 +61,35 @@ float linearDepth(float window) {
 // Whether a depth is the view model's.
 bool heldDepth(float window) { return window < viewModelDepths; }
 
+// Whether four depths are all of one kind: all the view model's, or all the world's and none the sky.
+bool oneKind(vec4 windows) {
+  bvec4 held = lessThan(windows, vec4(viewModelDepths));
+  return (all(held) || !any(held)) && all(lessThan(windows, vec4(SKY_DEPTH)));
+}
+
+// The depth at `uv`, between the four texels around it: on a flat surface, its own depth there.
+// (This picture is half the depth's size, so its pixels' middles fall on the depth's texels'
+// borders: read at the nearest texel, rounding took either, column by column, and the surfaces
+// worked out from them came out tilted in some columns, a comb of bars across a crease's shade.)
+// Where the world meets the view model or the sky, the nearest texel's.
+float windowAt(vec2 uv) {
+  vec2 at = uv * vec2(textureSize(texture0, 0)) - HALF;
+  ivec2 corner = ivec2(floor(at));
+  ivec2 last = textureSize(texture0, 0) - 1;
+  vec4 windows = vec4(texelFetch(texture0, clamp(corner, ivec2(0), last), 0).r,
+                      texelFetch(texture0, clamp(corner + ivec2(1, 0), ivec2(0), last), 0).r,
+                      texelFetch(texture0, clamp(corner + ivec2(0, 1), ivec2(0), last), 0).r,
+                      texelFetch(texture0, clamp(corner + ivec2(1, 1), ivec2(0), last), 0).r);
+  if (!oneKind(windows)) return texture(texture0, uv).r;
+  vec2 share = fract(at);
+  return mix(mix(windows.x, windows.y, share.x), mix(windows.z, windows.w, share.x), share.y);
+}
+
 // Meters from the eye at `uv`, as a pixel of the view model (`held`) or of the world sees them:
-// each sees only its own surfaces, the other's as far away.
+// each sees only its own surfaces, the other's as far away. The view model's own depth is read at
+// the nearest texel: its occlusion reaches a few of them only, and a blend shades its flat faces.
 float viewDepth(vec2 uv, bool held) {
-  float window = texture(texture0, uv).r;
+  float window = held ? texture(texture0, uv).r : windowAt(uv);
   if (heldDepth(window) != held) return farPlane;
   return linearDepth(held ? window / viewModelDepths : window);
 }

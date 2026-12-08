@@ -85,6 +85,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- The camera's ambient occlusion no longer cuts creases and banks into a comb of dark square bars
+  in a 1920 by 1080 picture (the river showcase's banks showed black ones, which looked like the
+  shadows of the grass and shrubs around them). Its picture is half the depth's size, so each of
+  its pixels fell between two of the depth's texels, and rounding took the depth from one or the
+  other, column by column: the surface it worked out from them came out tilted in some columns,
+  and the sun it lets into a crease turned those columns into bars. It now reads the world's
+  depth between the four texels around each point, as a flat surface has it there; across an
+  edge, and for the view model, it still reads the nearest texel. The plants' shadows were not
+  the cause: the bars showed with no plant planted.
 - A character (`body = "character"`) left standing on a slope it can walk on no longer slides
   slowly down it. Each step, the ground took only the part of gravity that went into the slope
   and let the part along it through: about 0.1 m a second on a 20 degree slope. The ground now
