@@ -56,7 +56,9 @@ const Scene& EditorSession::scene() const {
 void EditorSession::refresh_preview() {
   follow_terrain_layers();
   prefab_preview_.rebuild(document_.desc(), game_dir_, prefab_limits_);
+  Scattered scenery = std::move(preview_.scattered());  // (laid by scripts, not made from the document)
   preview_ = Scene::from_desc(preview_desc());
+  keep_scenery(std::move(scenery));
   selection_.keep_below(document_.node_count());
   show_pose();
 }

@@ -408,6 +408,7 @@ void Renderer::Impl::release_morphs() {
 
 void Renderer::Impl::release_meshes() {
   release_impostors();  // (pictures of the meshes going)
+  scatter_version = kNeverLaidOut;  // the copies laid out name the meshes going, and plant their materials
   for (auto& primitives : meshes) {
     for (GpuPrimitive& primitive : primitives) UnloadMesh(primitive.mesh);
   }

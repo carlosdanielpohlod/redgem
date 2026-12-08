@@ -339,6 +339,7 @@ unit/temp_dirs_test.cpp
   integration/gameplay_api_test.cpp
   integration/animation_events_api_test.cpp
   integration/scatter_test.cpp
+  integration/scenery_run_test.cpp
   integration/grass_test.cpp
   integration/flowing_water_test.cpp
   integration/native_arguments_test.cpp
@@ -791,6 +792,7 @@ add_executable(redgem_editor_system_tests editor_system/editor_test_main.cpp edi
                editor_system/check_console_test.cpp
                editor_system/npc_gizmos_test.cpp
                editor_system/scene_recovery_test.cpp
+               editor_system/scenery_preview_test.cpp
                editor_system/dpi_test.cpp
                editor_system/agent_panel_test.cpp
                editor_system/build_progress_test.cpp

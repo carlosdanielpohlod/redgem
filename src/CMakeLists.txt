@@ -707,6 +707,7 @@ redgem_add_library(redgem_runtime
   app/scene_loader.cpp
   app/scene_activation.cpp
   app/scene_bodies.cpp
+  app/scenery_run.cpp
   app/render_poses.cpp
   app/lag_history.cpp
   app/scene_joints.cpp
@@ -818,6 +819,7 @@ if(NOT ANDROID)
     editor/editor_session_joints.cpp
     editor/scene_recovery.cpp
     editor/editor_session_recovery.cpp
+    editor/editor_session_scenery.cpp
     editor/editor_recovery.cpp
     editor/console_log.cpp
     editor/gizmo.cpp
