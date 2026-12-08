@@ -291,6 +291,8 @@ void write_everything() {
   glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 }
 
+void finish_card_work() { glFinish(); }
+
 void draw_colors(int count) {
   constexpr std::array<GLenum, kWithMotion> kColors{GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
   glDrawBuffers(count, kColors.data());

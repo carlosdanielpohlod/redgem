@@ -3,6 +3,7 @@
 #include <doctest/doctest.h>
 
 #include <cmath>
+#include <vector>
 
 #include "render/half_float.hpp"
 #include "render/sky_directions.hpp"
@@ -161,4 +162,21 @@ TEST_CASE("light becomes half floats, never below zero nor beyond the largest") 
   CHECK(to_half(-1.0f) == 0);
   CHECK(to_half(std::nanf("")) == 0);
   CHECK(to_half(kBeyondHalves) == kLargestHalf);
+}
+
+// A sky picture goes to the card a strip at a time: the strips, end to end, are the whole picture.
+TEST_CASE("a sky picture's rows become half floats a strip at a time, the last strip cut at its bottom") {
+  constexpr std::uint32_t kStrip = 12;  // rows: kHigh is no multiple of it
+  constexpr float kGroundLight = 2.0f;  // (a half float of its own: kHalfTwo)
+  const FloatImage sky = two_halves(Vec3::one(), Vec3::one() * kGroundLight);
+  std::vector<std::uint16_t> joined;
+  for (std::uint32_t first = 0; first < kHigh; first += kStrip) {
+    const std::vector<std::uint16_t> strip = picture_texels(sky, {first, first + kStrip});
+    joined.insert(joined.end(), strip.begin(), strip.end());
+  }
+  REQUIRE(joined.size() == static_cast<std::size_t>(kWide) * kHigh * kHalfsPerTexel);
+  CHECK(joined.front() == kHalfOne);                            // the top row: the sky
+  CHECK(joined[joined.size() - kHalfsPerTexel] == kHalfTwo);    // the bottom row: the ground
+  CHECK(picture_texels(sky, {kHigh, kHigh + kStrip}).empty());  // past the last row: nothing
+  CHECK(picture_texels(sky, {kHigh - 1, kHigh + kStrip}).size() == kWide * kHalfsPerTexel);
 }

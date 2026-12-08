@@ -11,6 +11,7 @@
 #include <string>
 
 #include "render/frame_costs.hpp"
+#include "render/render_config.hpp"
 #include "render_system/render_stage.hpp"
 #include "scene/props.hpp"
 
@@ -89,20 +90,26 @@ bool differs(::Color a, ::Color b) {
   return std::abs(a.r - b.r) > kDifferent || std::abs(a.g - b.g) > kDifferent || std::abs(a.b - b.b) > kDifferent;
 }
 
-// Where a picture shows something the empty one does not: how many pixels, and their mean across.
+// Where a picture shows something the empty one does not: how many pixels, and where they are on average.
 struct Drawn {
   std::size_t count = 0;
   float across = 0.0f;
+  float down = 0.0f;  // (0 at its top, 1 at its bottom)
 };
 Drawn drawn_over(const Picture& picture, const Picture& empty) {
   Drawn drawn;
-  double sum = 0.0;
+  const auto width = static_cast<std::size_t>(picture.width);
+  double across = 0.0;
+  double down = 0.0;
   for (std::size_t i = 0; i < picture.pixels.size(); ++i) {
     if (!differs(picture.pixels[i], empty.pixels[i])) continue;
     ++drawn.count;
-    sum += static_cast<double>(i % static_cast<std::size_t>(picture.width)) / picture.width;
+    across += static_cast<double>(i % width) / picture.width;
+    down += static_cast<double>(i / width) / picture.height;
   }
-  if (drawn.count > 0) drawn.across = static_cast<float>(sum / static_cast<double>(drawn.count));
+  if (drawn.count == 0) return drawn;
+  drawn.across = static_cast<float>(across / static_cast<double>(drawn.count));
+  drawn.down = static_cast<float>(down / static_cast<double>(drawn.count));
   return drawn;
 }
 
@@ -140,6 +147,74 @@ FrameCost field_cost(float impostor_from) {
   const GpuTimings timings = stage.gpu_timings();
   REQUIRE(timings.measured);
   return timings.last;
+}
+
+// --- Shadows ----------------------------------------------------------------------------------
+
+constexpr Vec3 kShadowEye{0.0f, 10.0f, 0.0f};                 // high enough to see the copy's shadow on the ground
+constexpr Vec3 kShadowCopy{0.0f, kSize * kHalf, -kDistance};  // the copy stands on the ground
+constexpr Vec3 kToSun{0.7f, 0.6f, 0.2f};                      // (not unit length) low to the right
+constexpr float kGroundScale = 10.0f;                         // a 100 m ground: it fills the picture
+constexpr int kGroundMesh = 1;
+constexpr double kShadowCascades = 4.0;
+constexpr double kShadowReach = 60.0;      // meters the sun's shadows reach: past the copy
+constexpr float kShadowTolerance = 0.25f;  // share of the mesh's shadow the impostor's may miss by
+
+NodeDesc shadow_camera() {
+  NodeDesc camera = test::camera_at(kShadowEye);
+  camera.local.rotation = quat_look_rotation(normalize(kShadowCopy - kShadowEye), Vec3::up());
+  return camera;
+}
+
+NodeDesc ground_node() {
+  NodeDesc ground;
+  ground.name = "Ground";
+  ground.mesh = kGroundMesh;
+  ground.local.scale = Vec3::one() * kGroundScale;
+  return ground;
+}
+
+NodeDesc sun_node() {
+  NodeDesc sun;
+  sun.name = "Sun";
+  sun.light = LightDesc{};
+  sun.light->intensity = config::kDefaultSunIntensity / config::kSunStrengthScale;
+  sun.local.rotation = quat_look_rotation(-normalize(kToSun), Vec3::up());
+  return sun;
+}
+
+// The sun alone lights the scene: its shadows are black on the ground.
+NodeDesc shadow_environment() {
+  NodeDesc node;
+  node.name = "Environment";
+  node.props = {{props::environment::kShadowCascades, kShadowCascades},
+                {props::environment::kShadowDistance, kShadowReach},
+                {props::environment::kAmbient, 0.0},
+                {props::environment::kAmbientOcclusion, 0.0},
+                {props::environment::kBloom, 0.0},
+                {props::environment::kFogDensity, 0.0},
+                {props::environment::kAtmosphere, false}};
+  node.props[props::kEnvironment] = true;
+  return node;
+}
+
+SceneDesc sunlit_scene() {
+  SceneDesc desc = stage_scene(PrimitiveShape::Sphere);
+  desc.meshes.push_back(test::shape_mesh(PrimitiveShape::Plane, kMaterial));
+  desc.nodes = {shadow_camera(), ground_node(), sun_node(), shadow_environment()};
+  return desc;
+}
+
+// The sunlit ground with one copy on it (none when `empty`), its impostor from `impostor_from`,
+// casting its shadow or not.
+Picture draw_sunlit(RenderStage& stage, float impostor_from, bool casts, const std::string& name, bool empty = false) {
+  const SceneDesc desc = sunlit_scene();
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  ScatterSet set = copies(impostor_from, {copy_at(kShadowCopy)});
+  set.cast_shadow = casts;
+  scene.scattered().add(set);
+  return settle(stage, scene, name);
 }
 
 double triangles_of(const MeshDesc& mesh) {
@@ -187,6 +262,22 @@ TEST_CASE("a far field drawn as impostors costs a few triangles a copy, its shad
   CHECK(impostors.triangles[kShadows] <= meshes.triangles[kShadows] * kFewer + 1.0);
   MESSAGE("surface triangles: " << meshes.triangles[kSurfaces] << " as meshes, " << impostors.triangles[kSurfaces]
                                 << " as impostors");
+}
+
+// The shadow map reads only an impostor's cut-out, blended from its pictures nearest the sun: the
+// shadow it casts is still the mesh's, as big and where the mesh's falls.
+TEST_CASE("an impostor casts its mesh's shadow") {
+  RenderStage stage;
+  const Picture mesh_unshadowed = draw_sunlit(stage, kNever, false, "impostor_shadow_mesh_none");
+  const Drawn mesh = drawn_over(draw_sunlit(stage, kNever, true, "impostor_shadow_mesh"), mesh_unshadowed);
+  const Picture unshadowed = draw_sunlit(stage, kImpostorFrom, false, "impostor_shadow_none");
+  const Drawn impostor = drawn_over(draw_sunlit(stage, kImpostorFrom, true, "impostor_shadow"), unshadowed);
+  REQUIRE(mesh.count > 0);
+  const auto missed = std::fabs(static_cast<float>(impostor.count) - static_cast<float>(mesh.count));
+  CHECK(missed <= static_cast<float>(mesh.count) * kShadowTolerance);
+  CHECK(std::fabs(impostor.across - mesh.across) <= kPlaceTolerance);
+  CHECK(std::fabs(impostor.down - mesh.down) <= kPlaceTolerance);
+  MESSAGE("shadow pixels: the mesh's " << mesh.count << ", the impostor's " << impostor.count);
 }
 
 TEST_CASE("an object asking for an impostor is drawn as one far away") {

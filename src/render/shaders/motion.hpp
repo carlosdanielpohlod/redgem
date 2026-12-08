@@ -195,8 +195,8 @@ void main() {
 
 // The motion pass's fragment shader, whole: its fading copies as the lit pass's (copy_fade.hpp).
 inline std::string motion_fragment() {
-  return std::string(kMotionHead) + kCopyFade + kMotionSwitchOn + kMotionOf + kImpostorCommon + kImpostorFragment +
-         kMotionMain;
+  return std::string(kMotionHead) + kCopyFade + kMotionSwitchOn + kMotionOf + kImpostorCommon + kImpostorPictures +
+         kImpostorFragment + kMotionMain;
 }
 
 // The motion pass's vertex shader, whole: the lit pass's placement, done twice.

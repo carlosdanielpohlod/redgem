@@ -33,10 +33,12 @@ SkyLight sky_light_of(const FloatImage& picture) {
   return {sky_irradiance(light), sky_reflection_cube(picture_pyramid(light))};
 }
 
-std::vector<std::uint16_t> picture_texels(const FloatImage& picture) {
+std::vector<std::uint16_t> picture_texels(const FloatImage& picture, PictureRows rows) {
+  const std::uint32_t end = std::min(rows.end, picture.height);
   std::vector<std::uint16_t> texels;
-  texels.reserve(static_cast<std::size_t>(picture.width) * picture.height * kHalfsPerTexel);
-  for (std::uint32_t y = 0; y < picture.height; ++y) {
+  if (rows.first >= end) return texels;
+  texels.reserve(static_cast<std::size_t>(picture.width) * (end - rows.first) * kHalfsPerTexel);
+  for (std::uint32_t y = rows.first; y < end; ++y) {
     for (std::uint32_t x = 0; x < picture.width; ++x) add_texel(texels, picture.at(x, y));
   }
   return texels;
