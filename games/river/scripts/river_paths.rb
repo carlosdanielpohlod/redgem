@@ -13,9 +13,9 @@ module RiverPaths
     Vector3[0.0, 6.0, -13.0]
   ].freeze
   FALL_WIDTH = 4.5
+  BASIN_RADIUS = 4.6
   LOWER = [
-    Vector3[0.0, 6.0, -17.0],
-    Vector3[0.5, 5.95, -9.0],
+    Vector3[0.5, 5.95, -8.5],
     Vector3[2.5, 5.7, 1.0],
     Vector3[2.0, 5.5, 7.0],
     Vector3[0.0, 4.1, 12.0],
@@ -24,5 +24,5 @@ module RiverPaths
     Vector3[-2.0, 3.2, 50.0],
     Vector3[3.0, 2.9, 78.0]
   ].freeze
-  LOWER_WIDTHS = [9.0, 8.0, 5.5, 3.5, 3.5, 5.0, 6.0, 6.0, 6.0].freeze
+  LOWER_WIDTHS = [6.5, 5.5, 3.5, 3.5, 5.0, 6.0, 6.0, 6.0].freeze
 end

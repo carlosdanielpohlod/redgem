@@ -83,10 +83,12 @@ inline constexpr Vec3 kWaterAbsorption{0.35f, 0.08f, 0.035f};
 inline constexpr float kWaterFoamWidth = 0.12f;
 inline constexpr float kWaterRefraction = 0.035f;  // scale giving the physical IOR-based refraction
 
-// How water moves: still (a lake, the sea: waves only), a river running along its mesh, a falling
-// sheet, or the foam pool where one lands. Flowing meshes (scene/flowing_water.hpp) carry their flow in their UV sets:
-// the first is meters across and along the flow, the second the speed (m/s) and how white it is.
-enum class WaterFlow { Still, River, Fall, Pool };
+// How water moves: still (a lake, the sea: waves only), a river running along its mesh, a basin a
+// waterfall lands in (flowing out from its middle), a falling sheet, or the foam pool where one
+// lands. Flowing meshes (scene/flowing_water.hpp) carry their flow in their UV sets: the first is
+// meters across and along the flow (a basin's and a pool's: east and south of its middle), the
+// second the speed (m/s) and how white it is.
+enum class WaterFlow { Still, River, Basin, Fall, Pool };
 
 // A water surface: a horizontal one, unless it flows. Distances are world meters, absorption is
 // per meter. A flowing one's wave_height and wavelength are its ripples', and it does not heave.

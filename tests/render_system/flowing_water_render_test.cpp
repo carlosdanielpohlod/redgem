@@ -27,6 +27,9 @@ constexpr float kBedBelow = 0.6f;  // meters under the water
 constexpr float kWidth = 6.0f;
 constexpr Vec3 kAbove{0.0f, 16.0f, 9.0f};   // looking down at the river from above its bank
 constexpr Vec3 kFacing{0.0f, 4.0f, 14.0f};  // looking at a falling sheet head-on
+constexpr float kTallLip = 7.0f;            // meters over the water a sheet falls from
+constexpr float kLowLip = 1.0f;             // too little a fall for it to take in air
+constexpr double kWhiter = 1.3;             // how much brighter white water is than clear
 constexpr double kLater = 0.37;             // seconds: less than a flow phase
 constexpr std::size_t kMovingPixels = 2000;
 constexpr int kSettlingFrames = 12;
@@ -114,10 +117,10 @@ SceneDesc river_scene(float drop, float foam) {
   return desc;
 }
 
-SceneDesc fall_scene(float pool) {
+SceneDesc fall_scene(float pool, float lip = kTallLip) {
   SceneDesc desc = valley(kFacing);
   FallShape fall;
-  fall.points = {{0.0f, 7.0f, 0.0f}, {0.0f, 0.0f, 1.5f}};
+  fall.points = {{0.0f, lip, 0.0f}, {0.0f, 0.0f, 1.5f}};
   fall.width = 4.0f;
   fall.pool = pool;
   add_object(desc, fall_mesh("Fall", fall, kSheetMaterial, kPoolMaterial, fall.points.front()), fall.points.front());
@@ -186,6 +189,26 @@ TEST_CASE("a falling sheet is streaked white, with holes showing what is behind 
   CHECK(white > 0);
   CHECK(holes > 0);
   CHECK(changed(now, later) > kMovingPixels);
+}
+
+// The mean brightness of the picture's middle from `top` to `bottom` of it (shares of it).
+static double band_brightness(const Picture& picture, float top, float bottom) {
+  double sum = 0.0;
+  int count = 0;
+  for (float down = top; down < bottom; down += 0.01f) {
+    for (float across = 0.45f; across < 0.55f; across += 0.01f, ++count) {
+      const ::Color c = picture.at(across, down);
+      sum += c.r + c.g + c.b;
+    }
+  }
+  return sum / count;
+}
+
+TEST_CASE("a falling sheet is clear water where it is slow and white with air where it has fallen fast") {
+  RenderStage stage;
+  const Picture low = draw(stage, fall_scene(0.0f, kLowLip), "waterfall_low_clear");
+  const Picture tall = draw(stage, fall_scene(0.0f), "waterfall_tall_white");
+  CHECK(band_brightness(tall, 0.35f, 0.45f) > band_brightness(low, 0.35f, 0.45f) * kWhiter);
 }
 
 TEST_CASE("a foam pool whitens the water where the sheet lands") {

@@ -80,9 +80,10 @@ bool horizontal_surface(const WaterSurface& surface) {
   return surface.bounds.max.y - surface.bounds.min.y <= kWaterPlaneTolerance;
 }
 
-// A still surface is horizontal; a river may run down a slope.
+// A still surface is horizontal; a river may run down a slope, and a basin's edges slope under its banks.
 bool supported_surface(const WaterSurface& surface) {
-  const bool river = surface.bounds.valid && surface.water.flow == WaterFlow::River;
+  const bool flowing = surface.water.flow == WaterFlow::River || surface.water.flow == WaterFlow::Basin;
+  const bool river = surface.bounds.valid && flowing;
   return river || horizontal_surface(surface);
 }
 

@@ -37,7 +37,7 @@ constexpr float kApproachLift = 0.03f;  // meters over the water it starts on
 constexpr float kCrestBow = 0.08f;      // of its width the sheet's middle runs ahead of its edges
 constexpr float kFallSpread = 0.35f;    // how much wider a sheet is at its foot than at its lip
 constexpr float kGravity = 9.81f;       // m/s²
-constexpr float kBrokenBody = 0.55f;    // how solid a sheet is at its foot (1 at its lip)
+constexpr float kBrokenBody = 0.35f;    // how solid a sheet is at its foot (1 at its lip)
 constexpr float kFootFeather = 0.8f;    // meters over its foot a sheet fades out into the pool
 constexpr float kEdgeShare = 0.4f;      // of its half width that thins out to nothing at its edges
 constexpr std::size_t kTwoPoints = 2;
@@ -54,6 +54,13 @@ constexpr float kPoolLift = 0.04f;       // meters over the water it lies on
 constexpr float kPoolSpeed = 1.2f;       // m/s out from its middle, slowing to its rim
 constexpr float kPoolCore = 0.2f;        // of its radius all white
 constexpr float kFullTurn = kTwo * kPi;
+
+// --- Basins -------------------------------------------------------------------------------------
+constexpr int kBasinRings = 8;               // rings out to its rim, and one more: its skirt
+constexpr int kBasinRows = kBasinRings + 2;  // its middle, its rings and its skirt
+constexpr float kBasinSpeed = 0.35f;         // m/s out from its middle, slowing to its rim
+constexpr float kBasinSkirt = 0.08f;         // of its radius its edge reaches on past its rim, sloping
+                                             // kSkirtDrop down under the bank
 
 // --- Materials ----------------------------------------------------------------------------------
 constexpr float kFlowRoughness = 0.04f;
@@ -275,6 +282,26 @@ PrimitiveDesc pool_part(float pool, int material, Vec3 middle) {
   return part;
 }
 
+// A basin's vertex `out` of the way to its rim (past 1: its skirt, sunk under the bank).
+void add_basin_vertex(PrimitiveDesc& part, float out, float angle, float basin, Vec3 middle) {
+  const float radius = out * basin * pool_reach(angle);
+  const Vec3 offset{std::cos(angle) * radius, out > 1.0f ? -kSkirtDrop : 0.0f, std::sin(angle) * radius};
+  add_vertex(part, {middle + offset, kUp, offset.x, offset.z, kBasinSpeed * std::max(1.0f - out, 0.0f), 0.0f});
+}
+
+// The basin's rings (its middle first, as a ring of no radius), its skirt, and the quads between.
+PrimitiveDesc basin_part(float basin, int material, Vec3 middle) {
+  PrimitiveDesc part;
+  part.material = material;
+  for (int ring = 0; ring < kBasinRows; ++ring) {
+    const float out = ring > kBasinRings ? 1.0f + kBasinSkirt : static_cast<float>(ring) / kBasinRings;
+    for (int segment = 0; segment <= kPoolSegments; ++segment)
+      add_basin_vertex(part, out, kFullTurn * static_cast<float>(segment) / kPoolSegments, basin, middle);
+  }
+  add_quads(part, kBasinRows, kPoolSegments);
+  return part;
+}
+
 }  // namespace
 
 FlowState river_flow(const RiverShape& river, const FlowSample& sample, float mean) {
@@ -335,6 +362,12 @@ MaterialDesc flowing_material(const std::string& name, WaterFlow flow, const Flo
   material.water.absorption = look.absorption;
   material.water.foam_width = kFlowFoamWidth;
   return material;
+}
+
+void add_basin(MeshDesc& mesh, float radius, int material, Vec3 middle) {
+  if (radius <= 0.0f) return;
+  mesh.primitives.push_back(basin_part(radius, material, middle));
+  mesh.bounds = bounds_of(mesh);
 }
 
 bool water_layer(WaterFlow flow) { return flow == WaterFlow::Fall || flow == WaterFlow::Pool; }
