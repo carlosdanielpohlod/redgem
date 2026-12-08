@@ -1,6 +1,6 @@
 // System test: auto exposure and leaves lit from behind, drawn in a real window and read back as
 // pixels. A dim wall is brightened toward middle grey; a wall that suddenly glows brighter is too
-// bright for a moment, then settles; a leaf between the camera and the sun glows green.
+// bright for a moment, then settles; a leaf between the camera and the sun, or a lamp, glows green.
 #include <doctest/doctest.h>
 
 #include <optional>
@@ -38,6 +38,10 @@ constexpr Vec3 kLeafSize{4.0f, 1.0f, 4.0f};
 constexpr Vec3 kSunFacingTheCamera{0.0f, 180.0f, 0.0f};  // degrees: it shines from behind the leaf
 constexpr float kSunStrength = 3.0f;
 constexpr double kFullSky = 1.0;
+constexpr float kHalfThrough = 0.5f;            // a material's share of the light through it
+constexpr Vec3 kLampBehind{0.0f, 0.0f, -1.5f};  // behind the leaf, seen from the camera
+constexpr float kLampStrength = 40.0f;
+constexpr float kLampRange = 10.0f;  // meters
 
 int luma(::Color c) { return c.r + c.g + c.b; }
 
@@ -119,6 +123,25 @@ SceneDesc leaf_against_the_sun(double translucency, bool sun_on = true, double a
                             {"auto_exposure", false},
                             {"vignette", kStill}};
   desc.nodes = {test::camera_at(kCameraAt), card, sun, environment_of(look)};
+  return desc;
+}
+
+// A scene made by leaf_against_the_sun whose leaf's material lets `share` of the light through.
+SceneDesc letting_through(SceneDesc desc, float share) {
+  desc.materials[0].translucency = share;
+  return desc;
+}
+
+// A scene made by leaf_against_the_sun (its sun off) with a lamp just behind the leaf.
+SceneDesc lamp_behind(SceneDesc desc) {
+  NodeDesc lamp;
+  lamp.name = "Lamp";
+  lamp.light = LightDesc{};
+  lamp.light->type = LightType::Point;
+  lamp.light->intensity = kLampStrength;
+  lamp.light->range = kLampRange;
+  lamp.local.position = kLampBehind;
+  desc.nodes.push_back(lamp);
   return desc;
 }
 
@@ -217,4 +240,23 @@ TEST_CASE("a plant's scattered copies are foliage, blended or cut out, though th
         middle_of_planted(stage, blended(dark), "plant_blend_opaque").g + kSeenThrough);
   const ::Color said = middle_of_planted(stage, leaf_against_the_sun(1.0, true, kStill, false), "plant_said_not");
   CHECK(luma(said) == luma(opaque));
+}
+
+TEST_CASE("a leaf's material says how much of the sunlight comes through it: none for a fence") {
+  RenderStage stage;
+  const ::Color opaque = middle_of(stage, leaf_against_the_sun(0.0), "share_opaque");
+  const ::Color whole = middle_of(stage, leaf_against_the_sun(1.0), "share_whole");
+  const ::Color half = middle_of(stage, letting_through(leaf_against_the_sun(1.0), kHalfThrough), "share_half");
+  const ::Color none = middle_of(stage, letting_through(leaf_against_the_sun(1.0), 0.0f), "share_none");
+  CHECK(half.g > opaque.g);
+  CHECK(whole.g > half.g);
+  CHECK(luma(none) == luma(opaque));
+}
+
+TEST_CASE("a lamp behind a leaf shines through it, in the leaf's color") {
+  RenderStage stage;
+  const ::Color opaque = middle_of(stage, lamp_behind(leaf_against_the_sun(0.0, false)), "lamp_opaque");
+  const ::Color lit = middle_of(stage, lamp_behind(leaf_against_the_sun(1.0, false)), "lamp_translucent");
+  CHECK(lit.g > opaque.g + kSeenThrough);
+  CHECK(lit.g - opaque.g > lit.r - opaque.r);
 }

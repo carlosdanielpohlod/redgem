@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -26,7 +27,7 @@ namespace {
 using namespace binding;
 
 constexpr int kFieldArgs = 17;
-constexpr int kLookNumbers = 34;  // see LookAt
+constexpr int kLookNumbers = 35;  // see LookAt; a card look's cells may follow (see read_cells)
 constexpr int kLevelParts = 3;    // a share of the blades, their segments, and the distance it takes over
 constexpr int kMostLevels = 3;
 constexpr int kAnswerParts = 2;  // an id and how many copies (cells) were placed
@@ -81,8 +82,12 @@ enum LookAt {
   kCardColumns = kDryTint + kChannels,
   kCardRows,
   kCardAspect,
-  kLeastTilt
+  kLeastTilt,
+  kCrossed,
+  kCellLooks  // where each cell's [weight, least lean, most lean] start, when given
 };
+constexpr auto kCellNumbers = static_cast<mrb_int>(kFloatsPerCellLook);
+constexpr int kCardPair = 2;  // crossed cards
 
 SceneDesc& scene_desc(mrb_state* mrb) {
   return required(mrb, context(mrb).scene_desc, "Grass.field needs a running game");
@@ -172,8 +177,39 @@ int cells_at(mrb_state* mrb, mrb_value look, LookAt at, mrb_float least, const c
   return static_cast<int>(std::lround(from_to(mrb, look_number(mrb, look, at), least, kMostCardCells, name)));
 }
 
+mrb_float cell_number(mrb_state* mrb, mrb_value look, mrb_int at) {
+  return mrb_as_float(mrb, mrb_ary_ref(mrb, look, at));
+}
+
+// Whether the look's list holds no cells' looks, or one for every cell of the atlas (the most the
+// shader takes: kMostCellLooks).
+bool cells_fit(mrb_int given, const CardAtlas& atlas) {
+  const int cells = atlas.columns * atlas.rows;
+  return given == 0 || (cells <= kMostCellLooks && given == static_cast<mrb_int>(cells) * kCellNumbers);
+}
+
+// One cell's [weight, least lean, most lean], its weight added to those before it.
+void read_cell(mrb_state* mrb, mrb_value look, mrb_int at, float& total, std::vector<float>& cells) {
+  total += static_cast<float>(at_least(mrb, cell_number(mrb, look, at), kNothing, "a cell's weight"));
+  const mrb_float least = from_to(mrb, cell_number(mrb, look, at + 1), kNothing, kRightAngle, "a cell's lie");
+  const mrb_float most = from_to(mrb, cell_number(mrb, look, at + 2), least, kRightAngle, "a cell's lie");
+  cells.insert(cells.end(), {total, static_cast<float>(least), static_cast<float>(most)});
+}
+
+// Each cell's share of the cards and how it lies (see CardAtlas::cells), when the look gives them.
+void read_cells(mrb_state* mrb, mrb_value look, CardAtlas& atlas) {
+  const mrb_int given = RARRAY_LEN(look) - kCellLooks;
+  if (!cells_fit(given, atlas))
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "GroundCover.field: weights: and lies: give one of each cell, at most 32 cells");
+  float total = 0.0f;
+  for (mrb_int at = kCellLooks; at < RARRAY_LEN(look); at += kCellNumbers) read_cell(mrb, look, at, total, atlas.cells);
+  if (given > 0 && total <= 0.0f) mrb_raise(mrb, E_ARGUMENT_ERROR, "GroundCover.field: weights: are all 0");
+  for (std::size_t at = 0; at < atlas.cells.size(); at += kFloatsPerCellLook) atlas.cells[at] /= total;
+}
+
 // The rest of a card look's atlas (its columns read first: they say whether the look draws cards):
-// its rows, the cards' width for their length, and the least they lean (no more than the most, tilt).
+// its rows, the cards' width for their length, the least they lean (no more than the most, tilt),
+// whether they stand crossed, and each cell's look.
 void read_cards(mrb_state* mrb, mrb_value look, BladeLook& blades) {
   CardAtlas& atlas = blades.cards;
   if (!blades.draws_cards()) return;
@@ -181,14 +217,23 @@ void read_cards(mrb_state* mrb, mrb_value look, BladeLook& blades) {
   atlas.aspect =
       static_cast<float>(from_to(mrb, look_number(mrb, look, kCardAspect), kNarrowestCard, kWidestCard, "aspect"));
   atlas.least_tilt = static_cast<float>(from_to(mrb, look_number(mrb, look, kLeastTilt), kNothing, blades.tilt, "lie"));
+  atlas.crossed = look_number(mrb, look, kCrossed) > kNothing;
+  read_cells(mrb, look, atlas);
+}
+
+bool look_list(mrb_value look) { return is_list(look) && RARRAY_LEN(look) >= kLookNumbers; }
+
+// Whether a look that draws blades, not cards, brings cells' looks it cannot use.
+bool blades_with_cells(mrb_value look, const BladeLook& blades) {
+  return !blades.draws_cards() && RARRAY_LEN(look) != kLookNumbers;
 }
 
 // The blades' look, as Grass.field hands it on (Grass.look_numbers: see LookAt).
 BladeLook look_arg(mrb_state* mrb, mrb_value look) {
-  if (!is_list(look) || RARRAY_LEN(look) != kLookNumbers)
-    mrb_raise(mrb, E_ARGUMENT_ERROR, "a blade look has 34 numbers");
+  if (!look_list(look)) mrb_raise(mrb, E_ARGUMENT_ERROR, "a blade look has 35 numbers, then its cells'");
   BladeLook blades;
   blades.cards.columns = cells_at(mrb, look, kCardColumns, kNothing, "atlas columns");
+  if (blades_with_cells(look, blades)) mrb_raise(mrb, E_ARGUMENT_ERROR, "Grass.field: cell_looks: need an atlas");
   read_counts(mrb, look, blades);
   read_sizes(mrb, look, blades);
   read_bends(mrb, look, blades);
@@ -200,10 +245,17 @@ BladeLook look_arg(mrb_state* mrb, mrb_value look) {
   return blades;
 }
 
-// A lighter level: `share` of the blades (how much wider they are is thin_levels'), in `segments`.
+// How many blades a level keeps together: crossed cards in pairs, else one by one.
+int kept_together(const BladeLook& look) { return look.cards.crossed ? kCardPair : 1; }
+
+// A lighter level: `share` of the blades (how much wider they are is thin_levels'), in `segments`,
+// whole pairs of crossed cards.
 BladeLook lighter(const BladeLook& look, float share, int segments) {
   BladeLook level = look;
-  level.blades = std::max(1, static_cast<int>(std::lround(static_cast<float>(look.blades) * share)));
+  const int together = kept_together(look);
+  const int whole_groups = look.blades / together;  // (a lone last card of a pair is left out)
+  const auto groups = static_cast<float>(whole_groups);
+  level.blades = std::max(1, static_cast<int>(std::lround(groups * share))) * together;
   level.segments = segments;
   return level;
 }
@@ -396,11 +448,35 @@ mrb_value grass_field(mrb_state* mrb, mrb_value) {
   return mrb_ary_new_from_values(mrb, kAnswerParts, answer);
 }
 
+// The meshes of the set of copies numbered `id` (its own and its levels', no copies), or none.
+std::optional<ScatterSet> meshes_of_set(const Scattered& scattered, int id) {
+  const std::vector<ScatterSet>& sets = scattered.sets();
+  const auto found = std::find_if(sets.begin(), sets.end(), [id](const ScatterSet& set) { return set.id == id; });
+  if (found == sets.end()) return std::nullopt;
+  ScatterSet meshes;
+  meshes.id = found->id;
+  meshes.mesh = found->mesh;
+  meshes.lods = found->lods;
+  return meshes;
+}
+
+// Grass.__remove(id) -> true the first time: the field's copies go, and its blade meshes with them.
+mrb_value grass_remove(mrb_state* mrb, mrb_value) {
+  mrb_int id = 0;
+  mrb_get_args(mrb, "i", &id);
+  Scattered& scattered = scene(mrb).scattered();
+  const std::optional<ScatterSet> gone = meshes_of_set(scattered, static_cast<int>(id));
+  if (!gone || !scattered.remove(gone->id)) return mrb_false_value();
+  empty_unused_blade_meshes(scene_desc(mrb), scattered.sets(), *gone);
+  return mrb_true_value();
+}
+
 }  // namespace
 
 void install_grass_bindings(mrb_state* mrb) {
   RClass* grass = mrb_define_class(mrb, "Grass", mrb->object_class);
   mrb_define_class_method(mrb, grass, "__field", grass_field, MRB_ARGS_REQ(kFieldArgs));
+  mrb_define_class_method(mrb, grass, "__remove", grass_remove, MRB_ARGS_REQ(1));
 }
 
 }  // namespace redgem

@@ -103,7 +103,7 @@ BladeLook cards_lying(float least_tilt, float tilt) {
   look.tilt = tilt;
   look.curl = 0.0f;
   look.root_shade = 1.0f;
-  look.cards = {kTwoCells, 1, 1.0f, least_tilt};
+  look.cards = {kTwoCells, 1, 1.0f, least_tilt, false, {}};
   return look;
 }
 
@@ -179,4 +179,39 @@ TEST_CASE("an atlas's rows are cells too, and a standing card shows its cell's t
   REQUIRE(halves.find(reddish).count > 0);
   REQUIRE(halves.find(bluish).count > 0);
   CHECK(mean_down(halves, reddish) < mean_down(halves, bluish));  // (red up at the tips, blue at the roots)
+}
+
+namespace {
+
+constexpr float kAll = 1.0f;
+constexpr float kRedHalf = 0.5f;  // of the cards: the red cell's share
+
+// cards_lying's look with each cell's own share and lean: the red cell's, then the blue one's.
+BladeLook with_cells(BladeLook look, float red_share, float red_lean, float blue_lean) {
+  look.cards.cells = {red_share, red_lean, red_lean, kAll, blue_lean, blue_lean};
+  return look;
+}
+
+}  // namespace
+
+TEST_CASE("a cell weighed nothing is never shown, and each cell leans its own way") {
+  RenderStage stage;
+  const Picture red = draw_cover(stage, with_cells(cards_lying(kFlat, kFlat), kAll, kFlat, kFlat), "cover_red_only");
+  CHECK(red.find(reddish).count > 0);
+  CHECK(red.find(bluish).count == 0);
+  const BladeLook mixed = with_cells(cards_lying(kUpright, kFlat), kRedHalf, kFlat, kUpright);
+  const Picture low = draw_cover(stage, mixed, "cover_red_lying_blue_standing", kLow);
+  CHECK(low.find(bluish).count > low.find(reddish).count * static_cast<std::size_t>(kStandingCoversMore));
+}
+
+TEST_CASE("crossed cards stand in pairs, the second a right angle about the first") {
+  RenderStage stage;
+  BladeLook single = cards_lying(kUpright, kUpright);
+  single.blades = kCards / 2;
+  BladeLook crossed = cards_lying(kUpright, kUpright);
+  crossed.cards.crossed = true;  // (kCards blades: as many pairs as the single look has cards)
+  const auto alone = static_cast<float>(draw_cover(stage, single, "cover_single", kLow).find(covered).count);
+  const auto pairs = static_cast<float>(draw_cover(stage, crossed, "cover_crossed", kLow).find(covered).count);
+  REQUIRE(alone > 0.0f);
+  CHECK(pairs > alone);
 }

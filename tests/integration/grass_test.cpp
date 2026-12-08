@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 #include <variant>
+#include <vector>
 
 #include <mruby.h>
 #include <mruby/string.h>
@@ -256,6 +257,59 @@ TEST_CASE("GroundCover.field lays a patch of atlas cards in every cell of the gr
   CHECK(half.blades == kCards / 2);
   CHECK(ruby(*engine, "$cover.remove") == "true");
   CHECK(engine->scene().scattered().sets().empty());
+}
+
+TEST_CASE("GroundCover.field gives each cell its own share and lean, and crossed cards stand in pairs") {
+  const SceneDesc scene = meadow();
+  auto engine = engine_for(scene);
+  const std::string field =
+      "GroundCover.field('Tuft', area: [Vector3[-1, 0, -1], Vector3[1, 0, 1]], ground: Scene.find('Ground'), "
+      "cards: 6, atlas: [2, 1], weights: [3, 1], lies: [1.2..1.5, 0.1], crossed: true, lods: [[0.4, 1, 1.0]], "
+      "fade: 0.2)";
+  CHECK(ruby(*engine, "$cells = " + field + "; $cells.count") != "0");
+  const ScatterSet& set = engine->scene().scattered().sets().front();
+  const BladeLook& look = mesh_of(*engine, set.mesh).blades;
+  CHECK(look.cards.crossed);
+  CHECK(look.blades == 6);  // three pairs
+  REQUIRE(set.lods.size() == 1);
+  CHECK(mesh_of(*engine, set.lods[0].mesh).blades.blades == 2);         // (1.2 pairs: one whole pair)
+  const std::vector<float> cells{0.75f, 1.2f, 1.5f, 1.0f, 0.1f, 0.1f};  // shares up to each cell, then its leans
+  REQUIRE(look.cards.cells.size() == cells.size());
+  for (std::size_t at = 0; at < cells.size(); ++at) CHECK(look.cards.cells[at] == doctest::Approx(cells[at]));
+}
+
+TEST_CASE("GroundCover.field refuses cell looks that miss a cell or weigh nothing") {
+  const SceneDesc scene = meadow();
+  auto engine = engine_for(scene);
+  const std::string start =
+      "GroundCover.field('Tuft', area: [Vector3[-1, 0, -1], Vector3[1, 0, 1]], ground: Scene.find('Ground'), "
+      "atlas: [2, 1]";
+  CHECK(fails(*engine, start + ", weights: [1])"));
+  CHECK(fails(*engine, start + ", weights: [0, 0])"));
+  CHECK(fails(*engine, start + ", lies: [0.1, 2.0])"));
+  CHECK(fails(*engine,
+              "GroundCover.field('Tuft', area: [Vector3[-1, 0, -1], Vector3[1, 0, 1]], ground: Scene.find('Ground'), "
+              "atlas: [8, 8], weights: Array.new(64, 1))"));  // (more cells than the shader holds)
+  CHECK(fails(*engine,
+              "Grass.field('Tuft', area: [Vector3[-1, 0, -1], Vector3[1, 0, 1]], ground: Scene.find('Ground'), "
+              "cell_looks: [1, 0.1, 0.2])"));  // (blades have no cells)
+  CHECK(engine->scene().scattered().sets().empty());
+}
+
+TEST_CASE("a removed field lets its blade meshes go, levels included") {
+  const SceneDesc scene = meadow();
+  auto engine = engine_for(scene);
+  ruby(*engine, std::string("$gone = ") + kField);
+  const ScatterSet set = engine->scene().scattered().sets().front();
+  CHECK(ruby(*engine, "$gone.remove") == "true");
+  CHECK(mesh_of(*engine, set.mesh).primitives.empty());
+  for (const ScatterLod& lod : set.lods) CHECK(mesh_of(*engine, lod.mesh).primitives.empty());
+  CHECK_FALSE(mesh_of(*engine, kTuftMesh).primitives.empty());  // (the template's own mesh stays)
+  CHECK(ruby(*engine, "$gone.remove") == "false");
+  ruby(*engine, std::string("$cleared = ") + kField);
+  const ScatterSet cleared = engine->scene().scattered().sets().front();
+  ruby(*engine, "Scatter.clear");
+  CHECK(mesh_of(*engine, cleared.mesh).primitives.empty());  // (Scatter.clear takes fields' meshes too)
 }
 
 TEST_CASE("GroundCover.field refuses an atlas or a lean out of their range, and blades never curl up") {

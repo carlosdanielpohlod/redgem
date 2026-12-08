@@ -567,6 +567,22 @@ TEST_CASE("a material's custom property says whether it is foliage; unsaid, the 
   CHECK_FALSE(result.scene.materials[2].foliage.has_value());
 }
 
+TEST_CASE("a material's custom property says how much light it lets through as foliage, within 0 to 1") {
+  const Scratch scratch;
+  Gltf file = triangle();
+  file.doc["materials"] = json::array({{{"name", "Thick"}, {"extras", {{"translucency", 0.3}}}},
+                                       {{"name", "Fence"}, {"extras", {{"translucency", -2.0}}}},
+                                       {{"name", "Bright"}, {"extras", {{"translucency", 5.0}}}},
+                                       {{"name", "Plain"}}});
+  const LoadResult result = load_gltf_scene(written(scratch, file));
+  REQUIRE_MESSAGE(result.ok, result.error);
+  REQUIRE(result.scene.materials.size() == 4);
+  CHECK(result.scene.materials[0].translucency == doctest::Approx(0.3f));
+  CHECK(result.scene.materials[1].translucency == 0.0f);
+  CHECK(result.scene.materials[2].translucency == 1.0f);
+  CHECK(result.scene.materials[3].translucency == 1.0f);
+}
+
 TEST_CASE("clearcoat imports its factors and three independent texture slots") {
   constexpr float kCoat = 0.8f;
   constexpr float kRoughness = 0.2f;

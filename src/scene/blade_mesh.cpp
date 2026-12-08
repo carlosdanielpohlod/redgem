@@ -148,4 +148,36 @@ BladeVertex blade_vertex(const PrimitiveDesc& part, std::size_t vertex) {
   return {static_cast<int>(std::lround(at[0])), at[kAlong], at[kSide]};
 }
 
+namespace {
+
+bool draws_mesh(const ScatterSet& set, int mesh) {
+  return set.mesh == mesh ||
+         std::any_of(set.lods.begin(), set.lods.end(), [mesh](const ScatterLod& lod) { return lod.mesh == mesh; });
+}
+
+bool drawn_by_any(const std::vector<ScatterSet>& sets, int mesh) {
+  return std::any_of(sets.begin(), sets.end(), [mesh](const ScatterSet& set) { return draws_mesh(set, mesh); });
+}
+
+// Whether `mesh` is a blade mesh of `desc` that no set of `sets` draws any more.
+bool unused_blades(const SceneDesc& desc, const std::vector<ScatterSet>& sets, int mesh) {
+  return is_index_of(mesh, desc.meshes.size()) && desc.meshes[static_cast<std::size_t>(mesh)].blades.any() &&
+         !drawn_by_any(sets, mesh);
+}
+
+void empty_if_unused(SceneDesc& desc, const std::vector<ScatterSet>& sets, int mesh) {
+  if (!unused_blades(desc, sets, mesh)) return;
+  MeshDesc& emptied = desc.meshes[static_cast<std::size_t>(mesh)];
+  emptied.primitives.clear();
+  emptied.primitives.shrink_to_fit();
+  emptied.blades = BladeLook{};
+}
+
+}  // namespace
+
+void empty_unused_blade_meshes(SceneDesc& desc, const std::vector<ScatterSet>& sets, const ScatterSet& gone) {
+  empty_if_unused(desc, sets, gone.mesh);
+  for (const ScatterLod& lod : gone.lods) empty_if_unused(desc, sets, lod.mesh);
+}
+
 }  // namespace redgem

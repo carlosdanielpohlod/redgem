@@ -50,6 +50,7 @@ DecodedPicture decode_scene_picture(const ImageData& image, PictureUse use);
 // a texture. Missing, refused and undecodable files become an opaque checkerboard, with a warning.
 // Every result is independently owned by the caller, including placeholders.
 // Its import settings' max_size (core/import_settings.hpp) applies: a bigger picture is scaled down.
+// When they ask for mipmaps, a picture of 8-bit texels gets them made in linear light.
 Texture2D load_picture_file(const std::filesystem::path& folder, const std::string& name);
 
 // The file load_picture_file reads for `name`; nullopt when there is none.

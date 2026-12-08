@@ -6,6 +6,7 @@
 #include <cstring>
 #include <vector>
 
+#include "render/srgb_mipmaps.hpp"
 #include "render/texture_limits.hpp"
 #include "scene/ground/splat_map.hpp"
 
@@ -53,25 +54,46 @@ void sharpen_at_low_angles() {
   if (largest > 1.0f) glTexParameterf(GL_TEXTURE_2D_ARRAY, kMaxAnisotropy, std::min(largest, kWantedAnisotropy));
 }
 
+// How an array's pictures get their smaller copies: none (weights), the card's (data, such as
+// roughness), or made in linear light here (colors: render/srgb_mipmaps.hpp).
+enum class Copies { None, Card, Linear };
+constexpr int kMipShrink = 2;  // each smaller copy is half the one before, each way
+
+bool smaller(Copies copies) { return copies != Copies::None; }
+
 // How the bound array is sampled: pictures repeat, with smaller copies; weights stop at the edge.
-void sample_array(bool smaller_copies) {
-  const GLint wrap = smaller_copies ? GL_REPEAT : GL_CLAMP_TO_EDGE;
+void sample_array(Copies copies) {
+  const GLint wrap = smaller(copies) ? GL_REPEAT : GL_CLAMP_TO_EDGE;
   glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, wrap);
   glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, wrap);
   glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-  glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, smaller_copies ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
-  if (!smaller_copies) return;
-  glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
-  sharpen_at_low_angles();
+  glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, smaller(copies) ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+  if (copies == Copies::Card) glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+  if (smaller(copies)) sharpen_at_low_angles();
+}
+
+// Every level of the bound array, each made in linear light from the pictures.
+void linear_levels(int side, int layers, const std::uint8_t* pixels) {
+  const std::vector<std::vector<std::uint8_t>> levels = srgb_array_levels(pixels, side, layers);
+  for (std::size_t level = 0; level < levels.size(); ++level) {
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, static_cast<GLint>(level), GL_RGBA8, side, side, layers, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, levels[level].data());
+    side = std::max(1, side / kMipShrink);
+  }
+  glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, static_cast<GLint>(levels.size()) - 1);
 }
 
 // An RGBA8 array of `layers` pictures `side` x `side`, from `pixels` (the layers one after another).
-unsigned int texture_array(int side, int layers, const std::uint8_t* pixels, bool smaller_copies) {
+unsigned int texture_array(int side, int layers, const std::uint8_t* pixels, Copies copies) {
   unsigned int texture = 0;
   glGenTextures(1, &texture);
   glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
-  glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, side, side, layers, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-  sample_array(smaller_copies);
+  if (copies == Copies::Linear) {
+    linear_levels(side, layers, pixels);
+  } else {
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, side, side, layers, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+  }
+  sample_array(copies);
   glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
   return texture;
 }
@@ -107,9 +129,9 @@ TerrainTextures upload_terrain_textures(const TerrainLayers& layers) {
   TerrainTextures textures;
   if (!has_what_is_drawn(layers)) return textures;
   const TerrainPictures& pictures = layers.pictures;
-  textures.colors = texture_array(pictures.side, pictures.layers, pictures.color.data(), true);
-  textures.surfaces = texture_array(pictures.side, pictures.layers, pictures.surface.data(), true);
-  textures.splat = texture_array(layers.splat.size, kSplatPictures, splat_layers(layers.splat).data(), false);
+  textures.colors = texture_array(pictures.side, pictures.layers, pictures.color.data(), Copies::Linear);
+  textures.surfaces = texture_array(pictures.side, pictures.layers, pictures.surface.data(), Copies::Card);
+  textures.splat = texture_array(layers.splat.size, kSplatPictures, splat_layers(layers.splat).data(), Copies::None);
   textures.layers = pictures.layers;
   textures.splat_size = layers.splat.size;
   textures.splat_version = layers.splat.version;
@@ -121,7 +143,7 @@ void update_terrain_splat(TerrainTextures& textures, const SplatMap& splat) {
   if (same || !textures.loaded() || !well_formed(splat)) return;
   if (splat.size != textures.splat_size) {
     glDeleteTextures(1, &textures.splat);
-    textures.splat = texture_array(splat.size, kSplatPictures, splat_layers(splat).data(), false);
+    textures.splat = texture_array(splat.size, kSplatPictures, splat_layers(splat).data(), Copies::None);
   } else {
     glBindTexture(GL_TEXTURE_2D_ARRAY, textures.splat);
     glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, 0, splat.size, splat.size, kSplatPictures, GL_RGBA, GL_UNSIGNED_BYTE,

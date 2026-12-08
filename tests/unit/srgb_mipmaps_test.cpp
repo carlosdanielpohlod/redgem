@@ -89,3 +89,30 @@ TEST_CASE("base color, glow and reflection tint pictures are colors; the others 
   CHECK(uses[kNormals] == PictureUse::Data);
   CHECK(picture_use(materials, kNormals) == PictureUse::Data);
 }
+
+TEST_CASE("a gray picture shrinks in linear light too, and its alpha as it is") {
+  const std::vector<std::uint8_t> gray = {kBlack, kWhite, kWhite, kBlack};
+  const MipChain plain = srgb_mip_chain(gray.data(), kSide, kSide, kGrayChannels);
+  REQUIRE(plain.levels == 2);
+  CHECK(plain.bytes[gray.size()] == kHalfLight);
+  const std::vector<std::uint8_t> with_alpha = {kBlack, kOpaque, kWhite, kClear, kWhite, kOpaque, kBlack, kClear};
+  const MipChain chain = srgb_mip_chain(with_alpha.data(), kSide, kSide, kGrayAlphaChannels);
+  REQUIRE(chain.bytes.size() == with_alpha.size() + kGrayAlphaChannels);
+  CHECK(chain.bytes[with_alpha.size()] == kHalfLight);
+  CHECK(chain.bytes[with_alpha.size() + 1] == kHalfAlpha);
+}
+
+TEST_CASE("an array's levels hold every layer at each size, each made in linear light") {
+  constexpr int kLayers = 2;
+  constexpr std::size_t kLayerBytes = static_cast<std::size_t>(kSide) * kSide * kRgbaChannels;
+  std::vector<std::uint8_t> pixels(kLayerBytes * kLayers, kOpaque);
+  for (std::size_t at = 0; at < kLayerBytes; at += kRgbaChannels * 2)
+    pixels[at] = pixels[at + 1] = pixels[at + 2] = kBlack;
+  const auto levels = srgb_array_levels(pixels.data(), kSide, kLayers);
+  REQUIRE(levels.size() == 2);
+  CHECK(levels[0] == pixels);
+  REQUIRE(levels[1].size() == static_cast<std::size_t>(kRgbaChannels) * kLayers);
+  CHECK(levels[1][0] == kHalfLight);               // the checked layer: grey, as it shows from afar
+  CHECK(levels[1][kRgbaChannels] == kWhite);       // the white one stays white
+  CHECK(levels[1][kRgbaChannels - 1] == kOpaque);  // alpha as it is
+}

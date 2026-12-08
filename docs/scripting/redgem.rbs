@@ -1882,13 +1882,13 @@ end
 # Fields of grass blades the graphics card grows over the ground, a few triangles each, far cheaper than scanned clumps.
 %a{redgem:experimental}
 class Grass
-  # lays a patch of blades in each cell of a grid about spacing meters a side over the ground (leaning with it), drawn with the template mesh's material, each blade coloured by one of the blades of its picture. The look: blades:, segments:, radius:, length: (a range), width:, tilt:, curl:, root_shade:, tufts:, tuft_radius:, fan:, tuft_heights:, stems:, head:, head_width:, stem_length:, spikelets:, spikelet_length:, spread:, dry:, heart:, brightness:, dry_tips:, head_tint:, dry_tint: (see Grass::LOOK): arching tufts, seed stems with branching heads, dry blades, dry tips and brightness spread. lods: [[share of the blades, segments, meters], ...] lighter levels of fewer, wider blades. tints:, tint_variation:, fade:, normals_up:, cover_from: as Scatter.place's. cards: is GroundCover.field's
+  # lays a patch of blades in each cell of a grid about spacing meters a side over the ground (leaning with it), drawn with the template mesh's material, each blade coloured by one of the blades of its picture. The look: blades:, segments:, radius:, length: (a range), width:, tilt:, curl:, root_shade:, tufts:, tuft_radius:, fan:, tuft_heights:, stems:, head:, head_width:, stem_length:, spikelets:, spikelet_length:, spread:, dry:, heart:, brightness:, dry_tips:, head_tint:, dry_tint: (see Grass::LOOK): arching tufts, seed stems with branching heads, dry blades, dry tips and brightness spread. lods: [[share of the blades, segments, meters], ...] lighter levels of fewer, wider blades. tints:, tint_variation:, fade:, normals_up:, cover_from: as Scatter.place's. cards: and cell_looks: are GroundCover.field's
   %a{redgem:experimental}
   def self.field: (String | GameObject template, area: [Vector3, Vector3], ground: GameObject, ?spacing: Numeric, ?seed: Integer, ?scale: Numeric | Range[Numeric], ?layer: String | Symbol | nil, ?least: Numeric | nil, ?lods: Array[[Numeric, Integer, Numeric]] | nil, **untyped options) -> Grass
   # how many patches found ground to stand on
   %a{redgem:experimental}
   def count: () -> Integer
-  # takes the blades away; true the first time
+  # takes the blades away, and their meshes with them; true the first time
   %a{redgem:experimental}
   def remove: () -> bool
 end
@@ -1896,7 +1896,7 @@ end
 # Dense, low ground cover the graphics card grows over a forest's floor (fallen leaves, clover, moss, small ferns): a grass field whose blades are cards showing the cells of an atlas.
 %a{redgem:experimental}
 class GroundCover
-  # lays a patch of cards in each cell of a grid about spacing meters a side over the ground, each card one cell of the template material's picture, an atlas (a cut-out plant or leaf standing on its cell's bottom edge). The look: cards:, segments:, radius:, atlas: [columns, rows], size: (a range), aspect:, lie: (a range of radians from upright; half a pi lies flat), curl: (below zero: tips curl up), root_shade:, brightness:, dry:, dry_tint: (see GroundCover::LOOK). seed:, scale:, layer:, least:, lods: [[share of the cards, segments, meters], ...] (fewer, bigger cards), tints:, tint_variation:, fade:, normals_up:, cover_from: as Grass.field's
+  # lays a patch of cards in each cell of a grid about spacing meters a side over the ground, each card one cell of the template material's picture, an atlas (a cut-out plant or leaf standing on its cell's bottom edge). The look: cards:, segments:, radius:, atlas: [columns, rows], size: (a range), aspect:, lie: (a range of radians from upright; half a pi lies flat), curl: (below zero: tips curl up), root_shade:, brightness:, dry:, dry_tint:, weights: (one number a cell, row by row: how often each shows), lies: (one range or number a cell: how each leans), crossed: (true: standing cards in crossed pairs, each pair two of cards:; a lying card has none) (see GroundCover::LOOK). seed:, scale:, layer:, least:, lods: [[share of the cards, segments, meters], ...] (fewer, bigger cards), tints:, tint_variation:, fade:, normals_up:, cover_from: as Grass.field's
   %a{redgem:experimental}
   def self.field: (String | GameObject template, area: [Vector3, Vector3], ground: GameObject, ?spacing: Numeric, **untyped options) -> GroundCover
   # how many patches found ground to stand on

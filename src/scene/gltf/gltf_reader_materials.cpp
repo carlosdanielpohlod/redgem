@@ -92,6 +92,16 @@ std::optional<bool> foliage(const cgltf_material& material) {
   return get_bool(parse_extras(material.extras.data).properties, props::kFoliage);
 }
 
+// What a material's custom properties say of the share of light it lets through as foliage: all
+// of it when they do not.
+float translucency(const cgltf_material& material) {
+  constexpr float kAllThrough = 1.0f;
+  if (material.extras.data == nullptr) return kAllThrough;
+  const double said =
+      get_number(parse_extras(material.extras.data).properties, props::kTranslucency).value_or(kAllThrough);
+  return std::isfinite(said) ? static_cast<float>(std::clamp(said, 0.0, 1.0)) : kAllThrough;
+}
+
 // Limits also keep malformed custom properties from creating invalid shader arithmetic.
 constexpr double kMaxWaveHeight = 10.0;
 constexpr double kMinWavelength = 0.05;
@@ -133,6 +143,14 @@ UvSets uv_sets_of(const cgltf_material& material) {
   sets.occlusion = uv_set_of(material.occlusion_texture);
   sets.emissive = uv_set_of(material.emissive_texture);
   return sets;
+}
+
+// How the material is shaded, as its custom properties say: dithered, skin, foliage.
+void read_shading(const cgltf_material& material, MaterialDesc& out) {
+  out.dithered = dithered(material);
+  out.skin = skin(material);
+  out.foliage = foliage(material);
+  out.translucency = translucency(material);
 }
 
 }  // namespace
@@ -219,9 +237,7 @@ MaterialDesc GltfReader::load_material(const cgltf_material& material) const {
   out.alpha_mode = alpha_mode_of(material.alpha_mode);
   out.alpha_cutoff = material.alpha_cutoff;
   out.double_sided = material.double_sided;
-  out.dithered = dithered(material);
-  out.skin = skin(material);
-  out.foliage = foliage(material);
+  read_shading(material, out);
   return out;
 }
 

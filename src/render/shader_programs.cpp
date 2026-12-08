@@ -205,6 +205,7 @@ constexpr std::pair<int MotionUniforms::*, const char*> kMotionUniforms[] = {
     {&MotionUniforms::previous_texels, shaders::kPreviousTexels},
     {&MotionUniforms::view_projection, shaders::kViewProjection},
     {&MotionUniforms::previous_view_projection, shaders::kPreviousViewProjection},
+    {&MotionUniforms::previous_view_position, shaders::kPreviousViewPosition},
     {&MotionUniforms::still_texels, shaders::kStillTexels},
 };
 
@@ -267,6 +268,7 @@ void find_blade_kinds(const Shader& program, BladeUniforms& found) {
   found.head_tint = GetShaderLocation(program, shaders::kBladeHeadTint);
   found.dry_tint = GetShaderLocation(program, shaders::kBladeDryTint);
   found.cards = GetShaderLocation(program, shaders::kBladeCards);
+  found.card_looks = GetShaderLocation(program, shaders::kBladeCardLooks);
 }
 
 }  // namespace

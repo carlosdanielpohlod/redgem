@@ -5,6 +5,9 @@
 // its look and from a hash of its copy's place and its own number (render/shaders/grass_blades.hpp).
 // A mesh whose look has no blades is an ordinary mesh.
 
+#include <cstddef>
+#include <vector>
+
 #include "core/math.hpp"
 
 namespace redgem {
@@ -27,6 +30,10 @@ inline constexpr float kSpikeletLength = 0.15f;           // of its stem's lengt
 inline constexpr float kSpikeletSpread = 0.5f;            // radians from upright
 inline constexpr Vec3 kSeedHeadTint{0.95f, 0.85f, 0.6f};  // ripe seed, straw-colored
 inline constexpr Vec3 kDryTint{1.0f, 0.88f, 0.6f};
+// The most cells of an atlas whose looks (CardAtlas::cells) a card mesh takes: the shader holds them
+// where a blade mesh holds its picture's blades (render_math::kMostBladeColumns).
+inline constexpr int kMostCellLooks = 32;
+inline constexpr std::size_t kFloatsPerCellLook = 3;
 
 // Cards in place of blades (GroundCover.field): each "blade" is a flat card showing one cell of its
 // material's picture, an atlas of `columns` by `rows` cells (a fallen leaf, clover, moss, a small
@@ -34,11 +41,18 @@ inline constexpr Vec3 kDryTint{1.0f, 0.88f, 0.6f};
 // not narrow; it leans `least_tilt` to the look's `tilt` radians from upright (a right angle: lying
 // on the ground) and curls the look's `curl` more by its tip (below zero: its tip curls up). Fewer,
 // lighter levels grow their cards whole, not only wider. No columns: blades.
+// `crossed` cards stand in pairs, the second turned a right angle about the first's root, so a
+// standing card seen edge on still shows the other. `cells`, when not empty, gives each cell of the
+// atlas (row by row) its own look, kFloatsPerCellLook numbers each: the share of the cards that
+// show it or a cell before it (the last 1), and the least and most it leans (radians). Empty, the
+// cells are shown as often as each other and lean `least_tilt` to the look's `tilt`.
 struct CardAtlas {
   int columns = 0;
   int rows = 0;
   float aspect = 1.0f;
   float least_tilt = 0.0f;
+  bool crossed = false;
+  std::vector<float> cells;
 };
 
 // How the blades of a blade mesh grow: a copy's blades stand within `radius` meters of its origin,

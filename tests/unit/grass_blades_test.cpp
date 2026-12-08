@@ -114,7 +114,7 @@ constexpr float kCardKept = 0.25f;  // of its cards a level keeps toward the nex
 
 BladeLook card_look(int cards, int segments) {
   BladeLook look = look_of(cards, segments);
-  look.cards = {kAtlasColumns, kAtlasRows, kCardAspect, 0.0f};
+  look.cards = {kAtlasColumns, kAtlasRows, kCardAspect, 0.0f, false, {}};
   return look;
 }
 
@@ -311,4 +311,23 @@ TEST_CASE("a blade mesh's bounds hold its stems' spikelets") {
   look.spikelet_length = 0.2f;
   const MeshDesc mesh = blade_mesh("Panicles", look, kMaterial);
   CHECK(mesh.bounds.max.y == doctest::Approx(kLongest * 1.5f * 1.2f));
+}
+
+TEST_CASE("a removed field's blade meshes are emptied, but not one another set still draws, nor any other mesh") {
+  BladeLook look;
+  look.blades = 4;
+  SceneDesc desc;
+  desc.meshes = {blade_mesh("Base", look, 0), blade_mesh("Level", look, 0), blade_mesh("Shared", look, 0),
+                 MeshDesc{"Plain", {PrimitiveDesc{}}, {}, {}, {}}};
+  ScatterSet gone;
+  gone.mesh = 0;
+  gone.lods = {ScatterLod{1, 0.0f, {}}, ScatterLod{2, 0.0f, {}}, ScatterLod{3, 0.0f, {}}};
+  ScatterSet kept;
+  kept.mesh = 2;
+  empty_unused_blade_meshes(desc, {kept}, gone);
+  CHECK(desc.meshes[0].primitives.empty());
+  CHECK_FALSE(desc.meshes[0].blades.any());
+  CHECK(desc.meshes[1].primitives.empty());
+  CHECK_FALSE(desc.meshes[2].primitives.empty());  // (the kept set draws it)
+  CHECK_FALSE(desc.meshes[3].primitives.empty());  // (no blades: not the field's own)
 }

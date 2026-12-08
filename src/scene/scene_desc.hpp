@@ -151,6 +151,10 @@ struct MaterialDesc {
   // behind (the material's custom property `foliage`). Not said, the engine tells from the material
   // and how it is drawn (see render_math::with_found_foliage).
   std::optional<bool> foliage;
+  // Of the light the environment lets through foliage (foliage_translucency), the share this
+  // material lets through, 0 to 1 (the material's custom property `translucency`): thick leaves
+  // less, a fence cut out as leaves are none.
+  float translucency = 1.0f;
   ClearcoatDesc clearcoat;
   SpecularDesc specular;
   WaterDesc water;

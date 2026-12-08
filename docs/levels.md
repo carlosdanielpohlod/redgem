@@ -144,7 +144,9 @@ the sun lets some of its light through (the environment's `foliage_translucency`
 looking straight into the sun, held back where something shades the leaf from the sun. The sky's
 light comes through the same way, from a leaf's far side, so leaves seen from under a canopy glow
 green instead of going grey. Light through a leaf takes a deeper, more saturated tint than the
-leaf's own color.
+leaf's own color. Point and spot lights come through the same way, held back by their own
+shadows. A material lets its own share of that light through with its custom property
+`translucency` (0 to 1, 1 unless said): less for thick leaves, 0 for a fence cut out as leaves are.
 
 **Auto exposure.** With `auto_exposure = true`, each frame the graphics card measures the
 picture's average brightness (of the log of each pixel's, so that a few very bright pixels do not

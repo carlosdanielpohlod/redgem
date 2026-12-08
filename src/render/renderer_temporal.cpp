@@ -65,9 +65,15 @@ void Renderer::Impl::begin_temporal(const Environment& env, const Camera3D& came
   ensure_temporal_targets();
   const render_math::TemporalView view = temporal_view(camera);
   temporal.history_valid = temporal.seen_before && render_math::keeps_history(temporal.view, view);
-  temporal.view = view;
+  move_view(view);
   temporal.seen_before = true;
   temporal.time = now();
+}
+
+// The camera's view this frame, the last one's position kept (this one's, when there is no history).
+void Renderer::Impl::move_view(const render_math::TemporalView& view) {
+  temporal.previous_position = temporal.history_valid ? temporal.view.position : view.position;
+  temporal.view = view;
 }
 
 render_math::TemporalView Renderer::Impl::temporal_view(const Camera3D& camera) const {
@@ -122,6 +128,7 @@ void Renderer::Impl::send_motion_view(const Shader& program, const MotionUniform
   send(program, at.still_texels, static_cast<float>(render_math::record_texel(scattered_records)));
   send_matrix(program, at.view_projection, temporal.view_projection);
   send_matrix(program, at.previous_view_projection, temporal.previous_view_projection);
+  send(program, at.previous_view_position, render_math::to_raylib(temporal.previous_position));
   bind_for_the_frame(program, at.previous_texels, kPreviousTexelSlot, previous_texels.texture);
 }
 

@@ -322,11 +322,39 @@ void Renderer::Impl::upload_new_meshes(const SceneDesc& desc) {
 void Renderer::Impl::note_blade_meshes(const SceneDesc& desc, std::size_t first) {
   for (std::size_t m = first; m < meshes.size() && m < desc.meshes.size(); ++m) {
     if (!desc.meshes[m].blades.any()) continue;
+    blade_meshes.push_back(static_cast<int>(m));
     for (GpuPrimitive& part : meshes[m]) {
-      blade_looks.push_back({desc.meshes[m].blades, columns_of(desc, part.material)});
+      blade_looks.push_back({desc.meshes[m].blades, columns_for(desc, desc.meshes[m].blades, part.material)});
       part.blades = static_cast<int>(blade_looks.size() - 1);
     }
   }
+}
+
+namespace {
+
+// Whether the mesh `at` is on the card, but its description holds nothing any more.
+bool emptied_since(const SceneDesc& desc, const std::vector<std::vector<GpuPrimitive>>& meshes, std::size_t at) {
+  return at < desc.meshes.size() && desc.meshes[at].primitives.empty() && !meshes[at].empty();
+}
+
+}  // namespace
+
+void Renderer::Impl::release_emptied_blade_meshes(const SceneDesc& desc) {
+  const auto released = [this, &desc](int mesh) {
+    const auto at = static_cast<std::size_t>(mesh);
+    if (!emptied_since(desc, meshes, at)) return false;
+    for (GpuPrimitive& part : meshes[at]) UnloadMesh(part.mesh);
+    meshes[at].clear();
+    mesh_colors.erase(mesh);
+    return true;
+  };
+  blade_meshes.erase(std::remove_if(blade_meshes.begin(), blade_meshes.end(), released), blade_meshes.end());
+}
+
+// What a blade mesh's shader takes as its columns: its cells' looks, for cards that have them;
+// else where the blades of its material's picture run.
+std::vector<float> Renderer::Impl::columns_for(const SceneDesc& desc, const BladeLook& look, int material) {
+  return look.cards.cells.empty() ? columns_of(desc, material) : look.cards.cells;
 }
 
 // Where the blades of a material's picture run, worked out once (one column, the whole picture,
@@ -386,6 +414,7 @@ void Renderer::Impl::release_meshes() {
   meshes.clear();
   mesh_bounds.clear();
   blade_looks.clear();
+  blade_meshes.clear();
   blade_columns.clear();
   release_morphs();
   see_through_meshes.clear();

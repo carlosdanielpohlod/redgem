@@ -7,8 +7,10 @@
 
 #include <cstddef>
 #include <string>
+#include <vector>
 
 #include "scene/blade_look.hpp"
+#include "scene/scatter.hpp"
 #include "scene/scene_desc.hpp"
 
 namespace redgem {
@@ -36,5 +38,10 @@ struct BladeVertex {
   float side = 0.0f;
 };
 BladeVertex blade_vertex(const PrimitiveDesc& part, std::size_t vertex);
+
+// Empties the blade meshes `gone` drew (its own and its levels') that no set of `sets` draws: a
+// removed field's. Their places in `desc` stay (meshes are named by number), with nothing in them,
+// and the renderer lets their buffers go (Renderer::follow_new_assets).
+void empty_unused_blade_meshes(SceneDesc& desc, const std::vector<ScatterSet>& sets, const ScatterSet& gone);
 
 }  // namespace redgem
