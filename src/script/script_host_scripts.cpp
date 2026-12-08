@@ -5,6 +5,7 @@
 #include <mruby/class.h>
 #include <mruby/proc.h>
 #include <mruby/variable.h>
+#include <optional>
 #include <utility>
 
 #include "core/game_files.hpp"
@@ -20,6 +21,8 @@ namespace {
 
 constexpr const char* kSceneScriptClass = "SceneScript";  // what a scene's setup script inherits from
 constexpr const char* kRunSceneScriptEntry = "__run";
+constexpr const char* kSceneryEntry = "__scenery";  // the editor's: the scene script's scenery alone
+constexpr const char* kLaysSceneryEntry = "__lays_scenery?";
 
 std::string object_called(const std::string& name) { return "object '" + name + "'"; }
 
@@ -139,19 +142,36 @@ bool ScriptHost::require_class(const std::string& class_name) {
 }
 
 void ScriptHost::run_scene_script(const std::string& scene_name) {
+  run_scene_entry(scene_name, kRunSceneScriptEntry, "#setup");
+}
+
+void ScriptHost::run_scenery(const std::string& scene_name) { run_scene_entry(scene_name, kSceneryEntry, "#scenery"); }
+
+bool ScriptHost::scene_script_lays_scenery(const std::string& scene_name) {
+  const std::optional<SceneCall> asked = call_scene_entry(scene_name, kLaysSceneryEntry);
+  return asked && asked->result.ok && mrb_test(asked->result.value);
+}
+
+// SceneScript's `entry`, given the scene script's class (`what`: which of its methods failed).
+void ScriptHost::run_scene_entry(const std::string& scene_name, const char* entry, const char* what) {
+  const std::optional<SceneCall> ran = call_scene_entry(scene_name, entry);
+  if (ran && !ran->result.ok) report_error(ran->class_name + what, ran->result.error);
+}
+
+// Nothing when the scene has no script, or one that cannot be run (what is wrong is reported).
+std::optional<ScriptHost::SceneCall> ScriptHost::call_scene_entry(const std::string& scene_name, const char* entry) {
   mrb_state* mrb = vm_.state();
   const std::string script = scene_script_for(scene_name);
   const bool loaded = has_script(script) && require_script(script);
-  if (!loaded) return;
+  if (!loaded) return std::nullopt;
   const std::string class_name = class_name_for_script(script);
-  if (!defines_its_class(script, class_name, "scene '" + scene_name + "'")) return;
+  if (!defines_its_class(script, class_name, "scene '" + scene_name + "'")) return std::nullopt;
   RClass* scene_script = class_named(kSceneScriptClass);
-  if (scene_script == nullptr) return;  // a script replaced the engine's own; there is nothing to run with
+  if (scene_script == nullptr) return std::nullopt;  // a script replaced the engine's own: nothing runs with it
   const int arena = mrb_gc_arena_save(mrb);
-  const RubyResult ran =
-      vm_.call(mrb_obj_value(scene_script), kRunSceneScriptEntry, {mrb_obj_value(class_named(class_name))});
+  RubyResult result = vm_.call(mrb_obj_value(scene_script), entry, {mrb_obj_value(class_named(class_name))});
   mrb_gc_arena_restore(mrb, arena);
-  if (!ran.ok) report_error(class_name + "#setup", ran.error);
+  return SceneCall{class_name, std::move(result)};
 }
 
 }  // namespace redgem

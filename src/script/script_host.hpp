@@ -51,6 +51,10 @@ class ScriptHost {
   bool require_class(const std::string& class_name);
   // Runs the scene's setup script (scripts/<scene>_scene.rb), if the game has one.
   void run_scene_script(const std::string& scene_name);
+  // Runs only that script's `scenery` (SceneScript#scenery), for the editor before Play.
+  void run_scenery(const std::string& scene_name);
+  // Whether that script's class has a scenery of its own (and so there is something to lay).
+  bool scene_script_lays_scenery(const std::string& scene_name);
   // Forgets every behaviour and object wrapper before a new scene is loaded (Ruby state survives).
   void reset_scene();
   // Calls start on behaviours that did not start yet (before their first update).
@@ -168,6 +172,13 @@ class ScriptHost {
   // Whether a loaded script defined the class named after it (an error is reported, as one of
   // `where`, when not).
   bool defines_its_class(const std::string& script, const std::string& class_name, const std::string& where);
+  void run_scene_entry(const std::string& scene_name, const char* entry, const char* what);
+  // What a call of SceneScript's on a scene script's class gave.
+  struct SceneCall {
+    std::string class_name;
+    RubyResult result;
+  };
+  std::optional<SceneCall> call_scene_entry(const std::string& scene_name, const char* entry);
   // The class a top-level constant names, or nullptr when there is none or the constant is not a
   // class (a script may set `Player = 5`): asking mruby for it then raises where nothing catches it.
   RClass* class_named(const std::string& name);

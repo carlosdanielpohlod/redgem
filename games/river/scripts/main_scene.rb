@@ -1,7 +1,7 @@
 # The river showcase: a steep forested valley down to a strong little river that leaves a ledge as
 # a waterfall and runs on over a cascade. The valley was shaped in Blender round the points in
 # river_paths.rb (tools/blender/build_river.py); here the water is laid along them, and the forest
-# scattered over the valley's floor.
+# scattered over the valley's floor (in scenery, so the editor shows it before Play too).
 class MainScene < SceneScript
   AREA = [Vector3[-70, 0, -80], Vector3[70, 0, 80]].freeze
   FIRS = 900
@@ -12,11 +12,8 @@ class MainScene < SceneScript
   FIR_FADE = 6.0
   FIR_IMPOSTORS = 45.0  # meters out the firs are drawn as pictures of themselves
 
-  def setup
-    valley = find!("Valley")
-    lay_water
-    plant(valley)
-  end
+  def scenery = plant(find!("Valley"))
+  def setup = lay_water
 
   # The river above the ledge, the waterfall off it, and the river below, over its cascade.
   def lay_water

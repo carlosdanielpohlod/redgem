@@ -260,6 +260,7 @@ The objects of the running scene. See [gameplay.md](gameplay.md).
 
 Sets a level up from Ruby when it loads: scripts/<scene>_scene.rb. See [behaviours.md#setting-a-level-up-in-ruby](behaviours.md#setting-a-level-up-in-ruby).
 
+- `scenery -> void`: lays what is only drawn (Scatter.place's trees and plants) before setup; the editor runs it too, before Play, where Scene.spawn gives nil and Grass.field places none *Experimental.*
 - `setup -> void`: runs when the level loads, before any behaviour starts
 - `find(String | Symbol name) -> GameObject | nil`: the object called name, or nil
 - `find!(String | Symbol name) -> GameObject`: find that stops with a clear error when the object is missing

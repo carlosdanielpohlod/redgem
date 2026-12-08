@@ -97,6 +97,7 @@ void EditorSession::begin_editing() {
   selection_.clear();
   pose_.reset();  // (its object was in the scene before)
   refresh_preview();
+  lay_scenery();
 }
 
 bool EditorSession::open_scene(const std::string& name, std::string& error) {
@@ -158,6 +159,7 @@ bool EditorSession::save_as(const std::string& name, std::string& error) {
   if (!document_.save_as(*file, error)) return false;
   scene_name_ = name;
   note_saved();
+  lay_scenery();  // (the scene's own script's)
   return true;
 }
 
@@ -246,6 +248,7 @@ void EditorSession::use_disk_document(SceneDocument document) {
   unreadable_layers_.clear();
   follow_scene_file();
   refresh_and_reselect(selected);
+  lay_scenery();
   log::info("reloaded " + document_.path().string());
 }
 

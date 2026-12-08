@@ -1262,6 +1262,14 @@
       "about": "Sets a level up from Ruby when it loads: scripts/<scene>_scene.rb.",
       "methods": [
         {
+          "name": "scenery",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "void"},
+          "about": "lays what is only drawn (Scatter.place's trees and plants) before setup; the editor runs it too, before Play, where Scene.spawn gives nil and Grass.field places none",
+          "example": "def scenery = Scatter.place(\"Tree\", count: 2_000, area: WOOD, ground: find!(\"Ground\"), seed: 7)"
+        },
+        {
           "name": "setup",
           "stability": "stable",
           "params": [],

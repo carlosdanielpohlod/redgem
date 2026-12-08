@@ -31,6 +31,8 @@ constexpr int kLookNumbers = 35;  // see LookAt; a card look's cells may follow 
 constexpr int kLevelParts = 3;    // a share of the blades, their segments, and the distance it takes over
 constexpr int kMostLevels = 3;
 constexpr int kAnswerParts = 2;  // an id and how many copies (cells) were placed
+constexpr mrb_int kNoField = 0;  // the id of no set of copies (Scattered::add's nothing)
+constexpr mrb_int kNoCells = 0;
 constexpr mrb_float kLargestSeed = 4294967295.0;
 constexpr mrb_float kLeastSpacing = 0.05;  // meters
 constexpr mrb_float kNoShare = 0.0;
@@ -437,8 +439,16 @@ ScatterSet field_set(mrb_state* mrb, const FieldArgs& args) {
   return set;
 }
 
+// [no field, no cells].
+mrb_value placed_none(mrb_state* mrb) {
+  const mrb_value answer[] = {mrb_int_value(mrb, kNoField), mrb_int_value(mrb, kNoCells)};
+  return mrb_ary_new_from_values(mrb, kAnswerParts, answer);
+}
+
 // -> [the field's id (a scatter set's), how many cells have blades].
 mrb_value grass_field(mrb_state* mrb, mrb_value) {
+  // (Its blades are meshes made for it, which the editor's scenery cannot add to the scene: none.)
+  if (context(mrb).scenery_only) return placed_none(mrb);
   const BudgetPause pause(script_budget(mrb));
   ScatterSet set = field_set(mrb, field_args(mrb));
   const auto placed = static_cast<mrb_int>(set.places.size());

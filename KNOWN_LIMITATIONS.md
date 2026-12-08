@@ -405,6 +405,12 @@ the same pull request.
   animations, and a few hundred bytes of description per object still stay until the editor is
   closed.
 - In Docker the editor has no sound.
+- The editor draws a scene script's `scenery` (`SceneScript#scenery`), but not its `Grass.field`
+  and `GroundCover.field` blades: their meshes are made for them, and the editor's scenery adds
+  nothing to the scene. They show in Play. The scenery is laid again when the scene is read again,
+  a script changes or an object or mesh is added or removed, on the editor's main thread (a
+  second or so for a large forest). Moving or sculpting the ground does not lay it again: the
+  copies stay where they stood until one of those happens.
 - A pasted object carries its own copy of its meshes and pictures in memory, even in the scene it
   was copied from (Duplicate shares them); the saved file stores the repeated data once. A copy
   bigger than 64 MB pastes only in the editor window it was copied in.
