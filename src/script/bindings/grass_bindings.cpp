@@ -353,19 +353,19 @@ void add_meshes(mrb_state* mrb, const GameObject& object, std::vector<BladeLevel
   }
 }
 
-// Whether a field of `cells` cells, each drawn once a level, would take more drawing records than
-// the scene has left (checked before any cell is placed: a fine grid over a large area would
-// take long to place, and longer to find too large).
-bool over_budget(mrb_state* mrb, std::size_t cells, std::size_t levels) {
-  return scene(mrb).scattered().records() + cells * (levels + 1) > kMaxScatteredCopies;
+// Whether a field of `cells` cells would take more copies than the scene has left (checked
+// before any cell is placed: a fine grid over a large area would take long to place, and longer
+// to find too large). Its levels draw the same records: they take none of their own.
+bool over_budget(mrb_state* mrb, std::size_t cells) {
+  return scene(mrb).scattered().copies() + cells > kMaxScatteredCopies;
 }
 
 // The field's levels, the base one first, checked against where it ends and its drawing budget.
 std::vector<BladeLevel> field_levels(mrb_state* mrb, const FieldArgs& args, float spacing, float end) {
   const auto fade = static_cast<float>(at_least(mrb, args.fade, kNothing, "fade"));
   std::vector<BladeLevel> levels = levels_arg(mrb, args.lods, look_arg(mrb, args.look), fade, end);
-  if (over_budget(mrb, grid_cells(args.request, spacing), levels.size() - 1))
-    mrb_raisef(mrb, E_ARGUMENT_ERROR, "a scene holds at most %d scatter drawing records, including LODs", kMostCopies);
+  if (over_budget(mrb, grid_cells(args.request, spacing)))
+    mrb_raisef(mrb, E_ARGUMENT_ERROR, "a scene holds at most %d scattered copies", kMostCopies);
   return levels;
 }
 
@@ -390,8 +390,7 @@ mrb_value grass_field(mrb_state* mrb, mrb_value) {
   ScatterSet set = field_set(mrb, field_args(mrb));
   const auto placed = static_cast<mrb_int>(set.places.size());
   const int id = scene(mrb).scattered().add(std::move(set));
-  if (id == 0)
-    mrb_raisef(mrb, E_ARGUMENT_ERROR, "a scene holds at most %d scatter drawing records, including LODs", kMostCopies);
+  if (id == 0) mrb_raisef(mrb, E_ARGUMENT_ERROR, "a scene holds at most %d scattered copies", kMostCopies);
   const mrb_value answer[] = {mrb_int_value(mrb, id), mrb_int_value(mrb, placed)};
   return mrb_ary_new_from_values(mrb, kAnswerParts, answer);
 }

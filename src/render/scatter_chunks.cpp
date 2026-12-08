@@ -247,7 +247,7 @@ void add_see_through_cells(std::vector<SeeThroughDraw>& draws, const std::vector
     const ScatterChunk* cell = cell_holding(layouts, record_at(records, at));
     std::size_t last = at + 1;
     while (last < end && holds(cell, record_at(records, last))) ++last;
-    draws.push_back({distance_squared_to(cell, viewer), run.mesh, run.pass_first + at, last - at});
+    draws.push_back({distance_squared_to(cell, viewer), run.mesh, run.pass_first + at, last - at, false, run.range});
     at = last;
   }
 }

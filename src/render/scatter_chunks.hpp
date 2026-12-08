@@ -81,6 +81,7 @@ struct GatheredRun {
   std::size_t first = 0;
   std::size_t count = 0;
   std::size_t pass_first = 0;
+  int range = kOwnRange;  // the distances they are drawn over (InstanceBatch::range)
 };
 // Adds to `draws` the see-through parts of scattered copies, cell by cell, each cell at the
 // distance of its middle: sorted among the objects, at a draw call a cell rather than one a copy.

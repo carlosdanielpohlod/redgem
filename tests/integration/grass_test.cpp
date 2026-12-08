@@ -3,6 +3,7 @@
 
 #include <doctest/doctest.h>
 
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <variant>
@@ -13,6 +14,7 @@
 #include "app/engine.hpp"
 #include "core/config.hpp"
 #include "scene/props.hpp"
+#include "scene/scatter.hpp"
 #include "scene/shapes/primitives.hpp"
 #include "temp_dirs.hpp"
 #include "test_support.hpp"
@@ -273,4 +275,31 @@ TEST_CASE("GroundCover.field refuses an atlas or a lean out of their range, and 
               "Grass.field('Tuft', area: [Vector3[-1, 0, -1], Vector3[1, 0, 1]], ground: Scene.find('Ground'), "
               "curl: -0.3)"));
   CHECK(engine->scene().scattered().sets().empty());
+}
+
+namespace {
+
+// 320 by 320 cells of 6.25 cm over 20 m by 20 m, with two lighter levels: when every level took
+// its own records, one such field took more than the scene's budget.
+constexpr const char* kDenseCover =
+    "GroundCover.field('Tuft', area: [Vector3[-10, 0, -10], Vector3[10, 0, 10]], ground: Scene.find('Ground'), "
+    "spacing: 0.0625, cards: 12, atlas: [4, 2], lods: [[0.5, 1, 10.0], [0.25, 1, 20.0]], fade: 2.0)";
+constexpr std::size_t kDenseCells = 320 * 320;
+constexpr std::size_t kDenseLevels = 3;  // the base level and its two lighter ones
+constexpr std::size_t kFitting = 2;      // fields of kDenseCells within the budget
+
+}  // namespace
+
+TEST_CASE("a ground cover's lighter levels take none of the budget: a copy counts once, whatever its levels") {
+  static_assert(kDenseCells * kDenseLevels > kMaxScatteredCopies, "with each level counted, one field is over");
+  static_assert(kDenseCells * (kFitting + 1) > kMaxScatteredCopies, "a third field is over");
+  const SceneDesc scene = meadow();
+  auto engine = engine_for(scene);
+  CHECK(ruby(*engine, std::string("$a = ") + kDenseCover + "; $a.count") == std::to_string(kDenseCells));
+  CHECK(ruby(*engine, std::string("$b = ") + kDenseCover + "; $b.count") == std::to_string(kDenseCells));
+  CHECK(engine->scene().scattered().copies() == kFitting * kDenseCells);
+  const RubyResult third = engine->scripts().eval(kDenseCover, "over.rb");
+  CHECK_FALSE(third.ok);
+  CHECK(third.error.find("at most 262144 scattered copies") != std::string::npos);
+  CHECK(engine->scene().scattered().sets().size() == kFitting);
 }

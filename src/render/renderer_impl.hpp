@@ -977,6 +977,8 @@ struct Renderer::Impl {
   bool has_see_through(int mesh) const;
   // Which meshes have see-through parts, worked out whenever meshes or materials are uploaded.
   void note_see_through_meshes();
+  // The gathered see-through draws, in the order they were sorted in.
+  void draw_sorted_see_through(ObjectPass& pass);
   void draw_see_through_copies(const render_math::SeeThroughDraw& draw, ObjectPass& pass);
 
   // --- Scattered copies (renderer_scatter.cpp) -------------------------------------------------

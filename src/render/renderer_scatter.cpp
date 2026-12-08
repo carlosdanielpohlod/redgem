@@ -1,5 +1,6 @@
 // Copies scattered in great numbers (Scatter, scene/scatter.hpp): their records, written once
-// whenever the scene's sets change, cell by cell, and the cells each pass sees.
+// whenever the scene's sets change, cell by cell, one a copy whatever its levels of detail, and
+// the cells each pass sees.
 
 #include "render/renderer_impl.hpp"
 
@@ -53,6 +54,12 @@ render_math::ScatterLayout made_layout(render_math::ScatterLayout layout, const 
   layout.switch_out = level.span.switch_out;
   layout.range = range;
   return layout;  // (a blade field's made level is the field's too: `blades` stays)
+}
+
+// The first of a set's own levels laid out, whose records every level draws: none yet when none is.
+int records_holder(const std::vector<int>& own) {
+  const auto found = std::find_if(own.begin(), own.end(), [](int layout) { return layout != kNoLayout; });
+  return found == own.end() ? kNoLayout : *found;
 }
 
 }  // namespace
@@ -156,6 +163,7 @@ bool Renderer::Impl::laid_out_as(std::uint64_t version, const render_detail::Sca
   return version == scatter_version && fields(wanted) == fields(scatter_quality);
 }
 
+// The first own level writes the set's records; every other level draws them over its own distances.
 std::size_t Renderer::Impl::lay_out_level(const ScatterSet& set, const render_math::DrawnLevel& level,
                                           std::size_t first, std::vector<int>& own) {
   if (!is_index_of(level.mesh, meshes.size())) return first;
@@ -163,8 +171,12 @@ std::size_t Renderer::Impl::lay_out_level(const ScatterSet& set, const render_ma
     lay_out_made(level, own[level.source], set.fade);
     return first;
   }
+  const int holder = records_holder(own);
   own[level.source] = static_cast<int>(scatter_layouts.size());
-  return lay_out_records(set, level, first);
+  if (holder == kNoLayout) return lay_out_records(set, level, first);
+  lay_out_made(level, holder, set.fade);
+  scatter_layouts.back().blades = blade_mesh(level.mesh);
+  return first;
 }
 
 void Renderer::Impl::lay_out_made(const render_math::DrawnLevel& level, int source, float fade) {
@@ -179,7 +191,7 @@ void Renderer::Impl::lay_out_made(const render_math::DrawnLevel& level, int sour
 std::size_t Renderer::Impl::lay_out_records(const ScatterSet& set, const render_math::DrawnLevel& level,
                                             std::size_t first) {
   std::vector<std::size_t> order;
-  const Bounds& bounds = mesh_bounds[static_cast<std::size_t>(level.mesh)];
+  const Bounds bounds = render_math::levels_bounds(set, mesh_bounds);  // (the cells hold every own level)
   const ScatterLevel own{level.mesh, level.span.from, level.span.to};
   scatter_layouts.push_back(render_math::lay_out_level(set, own, bounds, first, order));
   scatter_layouts.back().switch_in = level.span.switch_in;

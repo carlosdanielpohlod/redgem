@@ -201,7 +201,7 @@ void Renderer::Impl::mark_see_through_cover(Vec3 viewer) {
   blend_cover();
   rlDisableDepthMask();
   send_motion_frame(viewer);
-  for (const render_math::SeeThroughDraw& draw : see_through) draw_see_through_copies(draw, pass);
+  draw_sorted_see_through(pass);
   face_forward(pass);
   end_mesh_pass();
   rlEnableDepthMask();

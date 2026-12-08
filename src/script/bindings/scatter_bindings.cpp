@@ -188,8 +188,7 @@ mrb_value scatter_place(mrb_state* mrb, mrb_value) {
   ScatterSet set = placed_set(mrb, place_args(mrb));
   const auto placed = static_cast<mrb_int>(set.places.size());
   const int id = scene(mrb).scattered().add(std::move(set));
-  if (id == 0)
-    mrb_raisef(mrb, E_ARGUMENT_ERROR, "a scene holds at most %d scatter drawing records, including LODs", kMostCopies);
+  if (id == 0) mrb_raisef(mrb, E_ARGUMENT_ERROR, "a scene holds at most %d scattered copies", kMostCopies);
   const mrb_value answer[] = {mrb_int_value(mrb, id), mrb_int_value(mrb, placed)};
   return mrb_ary_new_from_values(mrb, kAnswerParts, answer);
 }
