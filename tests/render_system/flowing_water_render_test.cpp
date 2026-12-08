@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -53,6 +54,13 @@ constexpr float kLowDown = 0.45f;  // the band of a sheet's picture low down, ov
 constexpr float kSheetFoot = 0.6f;
 constexpr double kDarker = 0.9;
 constexpr double kWakeMore = 1.5;
+// A bank sloping up out of a river, at its right: a block's face tilted 20 degrees.
+constexpr Vec3 kOverBank{-2.0f, 7.0f, 6.0f};
+constexpr Vec3 kBankAt{6.0f, -1.2f, 0.0f};
+constexpr Vec3 kBankSize{8.0f, 3.0f, 30.0f};  // meters
+constexpr float kBankTilt = 0.35f;            // radians
+constexpr int kHardStep = 150;                // a step this big (sum of channels) between two pixels is a hard edge
+constexpr std::size_t kFewHardEdges = 150;    // (one pixel's porous foam has a few; triangles had hundreds)
 
 NodeDesc environment() {
   NodeDesc node;
@@ -274,6 +282,48 @@ TEST_CASE("foam round a rock in flowing water trails on behind it, downstream") 
   const std::size_t before = foam_in(stage, rock_scene(false), kPastRockTop, kPastRockBottom);
   CHECK(behind > before * kWakeMore);
   CHECK(behind > 0);
+}
+
+// A river along a bank sloping up out of it across the view (a block's face, tilted), the camera
+// over the river looking at where the water meets it.
+SceneDesc bank_scene() {
+  SceneDesc desc = valley(kOverBank);
+  const RiverShape river{{{{0.0f, 0.0f, -12.0f}, kWidth}, {{0.0f, 0.0f, 12.0f}, kWidth}}, 1.5f, 0.0f};
+  add_object(desc, river_mesh("River", river, kWaterMaterial, {}), {});
+  desc.nodes[3].local.position.y = -kBedBelow;
+  desc.meshes.push_back(test::cube_mesh(kBedMaterial));
+  desc.nodes.push_back(node_of("Bank", static_cast<int>(desc.meshes.size() - 1), kBankAt, kBankSize));
+  desc.nodes.back().local.rotation = quat_from_axis_angle({0.0f, 0.0f, 1.0f}, kBankTilt);
+  return desc;
+}
+
+int channel_sum(::Color c) { return c.r + c.g + c.b; }
+
+// Whether foam ends at a hard edge between the pixel at (`x`, `y`) and the next one across.
+bool hard_edge(const Picture& picture, int x, int y) {
+  const std::size_t here =
+      static_cast<std::size_t>(y) * static_cast<std::size_t>(picture.width) + static_cast<std::size_t>(x);
+  const ::Color a = picture.pixels[here];
+  const ::Color b = picture.pixels[here + 1];
+  return std::abs(channel_sum(a) - channel_sum(b)) > kHardStep && (bright(a) || bright(b));
+}
+
+// How many hard edges foam ends at in the picture, over a few moments.
+std::size_t hard_foam_edges(RenderStage& stage, const SceneDesc& desc) {
+  std::size_t edges = 0;
+  for (double clock : kMoments) {
+    const Picture picture = draw(stage, desc, "river_bank_foam", clock);
+    for (int y = 0; y < picture.height; ++y) {
+      for (int x = 0; x + 1 < picture.width; ++x) edges += hard_edge(picture, x, y) ? 1 : 0;
+    }
+  }
+  return edges;
+}
+
+TEST_CASE("foam where flowing water meets a sloping bank fades out softly, with no hard polygon edges") {
+  RenderStage stage;
+  const std::size_t edges = hard_foam_edges(stage, bank_scene());
+  CHECK(edges < kFewHardEdges);
 }
 
 TEST_CASE("a falling sheet of little density breaks up low down, the dark rock behind showing through") {

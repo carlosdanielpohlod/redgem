@@ -137,6 +137,17 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- Foam where water meets rocks and banks no longer draws hard white triangles and straight bands.
+  The shore's distance came from the bottom's plane under one pixel, so it jumped from one of the
+  ground's or a rock's triangles to the next, and the creases between them were left without foam;
+  it now comes from the bottom's plane across a span of about half a meter, and is never less than
+  the water is deep. A river's skirt, where it slopes down into its bank, flows the same way as the
+  water beside it, so its foam no longer follows its triangles in a saw-tooth. Shore foam is porous
+  and fades out where the water meets the ground, instead of being cut off there.
+- Far ground and water under trees no longer read as white snow. Far from the eye the camera's
+  ambient occlusion cannot see the canopy over a surface, so it was lit by, and water mirrored, the
+  whole sky: from about 15 to 45 meters out, a surface in the sun's shadow in daylight now sees a
+  fifth of the sky.
 - The camera's ambient occlusion no longer cuts creases and banks into a comb of dark square bars
   in a 1920 by 1080 picture (the river showcase's banks showed black ones, which looked like the
   shadows of the grass and shrubs around them). Its picture is half the depth's size, so each of
