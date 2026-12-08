@@ -13,6 +13,7 @@
 #include "scene/blade_look.hpp"
 #include "scene/ground/terrain_layers.hpp"
 #include "scene/property.hpp"
+#include "scene/scene_config.hpp"
 #include "scene/transform.hpp"
 
 namespace redgem {
@@ -238,6 +239,9 @@ struct CameraDesc {
   // The view model's field of view (Camera.view_model_fov), apart from the world's; 0 leaves it
   // to the engine.
   float view_model_fov_y_radians = 0.0f;
+  // The view model's fill light from the eye (Camera.view_model_fill): its color times how bright
+  // it is, linear; black is none.
+  Vec3 view_model_fill = Vec3::one() * config::kDefaultViewModelFill;
 };
 
 enum class LightType { Directional, Point, Spot };

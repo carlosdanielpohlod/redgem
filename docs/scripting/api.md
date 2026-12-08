@@ -506,6 +506,8 @@ The camera the game is seen through, and what it does on its own: follow, orbit,
 - `Camera.fov = Numeric degrees`: sets the field of view
 - `Camera.view_model_fov -> Float | nil`: the view model's own vertical field of view in degrees (50 unless set), apart from the world's; nil without a camera *Experimental.*
 - `Camera.view_model_fov = Numeric degrees`: sets the view model's field of view (10 to 150 degrees); the world's (fov) does not change it *Experimental.*
+- `Camera.view_model_fill -> Vector3 | nil`: the view model's own fill light from the eye: its color times its brightness (0.08 white unless set); nil without a camera *Experimental.*
+- `Camera.view_model_fill = Numeric | Vector3 | Array[Numeric] fill`: sets the view model's fill light: a brightness of white, or a color times its brightness (a Vector3 or [r, g, b]), each part 0 (off) to 1 *Experimental.*
 - `Camera.from_view_model(Vector3 point) -> Vector3`: where a point of the view model (a muzzle socket under the weapon) shows in the world, through the world's field of view: where a muzzle flash or a tracer drawn in the world starts *Experimental.*
 - `Camera.motion_blur -> Float`: how much the picture streaks with speed, 0 to 1
 - `Camera.motion_blur = Numeric amount`: sets it

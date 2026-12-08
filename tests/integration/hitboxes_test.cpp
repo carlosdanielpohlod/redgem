@@ -25,6 +25,7 @@ constexpr const char* kGame =
 constexpr int kThreeQuarterSecond = 45;  // frames: Upper is bent about 80 degrees by then
 constexpr float kMoved = 1.0f;           // meters the hand box, a meter out along Upper, goes by then
 constexpr float kCopyAside = 5.0f;       // meters: the copy stands well away from the first one
+constexpr float kTurnedAside = 0.5f;     // meters the hand box goes sideways once the arm is turned
 
 constexpr const char* kBuild =
     "$boxes = Hitboxes.build(Scene.find('Rig'), {"
@@ -133,4 +134,42 @@ TEST_CASE("Hitboxes.build refuses a bone the character lacks, an unknown shape a
   CHECK(ruby(engine, "Hitboxes.region({ object: Scene.find('Rig') }).inspect") == "nil");  // not a hit box
   ruby(engine, "Scene.find('Lower').props[:hitbox] = true");
   CHECK(ruby(engine, "Hitboxes.region({ object: Scene.find('Lower') }).inspect") == "nil");  // no region
+}
+
+TEST_CASE("hit boxes meet a bone where Animator#look_at turned it, not where the clips put it") {
+  SkinnedGame game;
+  Engine& engine = *game.engine;
+  ruby(engine, kBuild);
+  frames(engine, 1);
+  // The arm turned from its base toward a point well off to its side, as far as it goes.
+  ruby(engine, "Scene.find('Rig').animation.look_at(Vector3.new(50, 0, 0), bone: 'Lower', max_angle: 90)");
+  frames(engine, kThreeQuarterSecond);
+  const std::string sideways = "($boxes[0].transform.position.x - Scene.find('Lower').transform.position.x).abs";
+  CHECK(number(engine, sideways) > kTurnedAside);  // the bent arm swung toward the side
+  CHECK(region_at(engine, "$boxes[0].transform.position") == ":hand");
+}
+
+TEST_CASE("a hit box whose bone is scaled gets a body of its new size") {
+  SkinnedGame game;
+  Engine& engine = *game.engine;
+  ruby(engine, kBuild);
+  frames(engine, 1);
+  ruby(engine, "Scene.find('Rig').transform.scale = Vector3.new(2, 2, 2)");
+  frames(engine, 1);
+  // The hand box, 0.4 meters a side, is 0.8 now: 0.3 from its middle is in it, 0.5 past it.
+  CHECK(region_at(engine, "$boxes[0].transform.position + Vector3.new(0.3, 0, 0)") == ":hand");
+  CHECK(region_at(engine, "$boxes[0].transform.position + Vector3.new(0.5, 0, 0)") == "nil");
+}
+
+TEST_CASE("a hit box rebuilt at a new size keeps the layer a script moved it to") {
+  SkinnedGame game;
+  Engine& engine = *game.engine;
+  ruby(engine, kBuild);
+  frames(engine, 1);
+  ruby(engine, "$boxes[0].rigidbody.layer = 'default'");  // a corpse's: the bullets pass it by
+  ruby(engine, "Scene.find('Rig').transform.scale = Vector3.new(2, 2, 2)");
+  frames(engine, 1);
+  CHECK(ruby(engine, "$boxes[0].rigidbody.layer.to_s") == "default");
+  CHECK(ruby(engine, "$boxes[0].rigidbody.kinematic?") == "true");
+  CHECK(region_at(engine, "$boxes[0].transform.position") == "nil");
 }

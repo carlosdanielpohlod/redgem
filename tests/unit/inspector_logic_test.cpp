@@ -110,7 +110,9 @@ TEST_CASE("one number of a placement changes, the others stay") {
   CHECK(approx_equal(moved.position, Vec3{1, 7, 3}, kTolerance));
   const Transform scaled = with_axis(local, TransformPart::Scale, 2, 5.0f, kMinScale);
   CHECK(approx_equal(scaled.scale, Vec3{-1, 2, 5}, kTolerance));  // the mirror survives
-  CHECK(with_axis(local, TransformPart::Scale, 1, -3.0f, kMinScale).scale.y == doctest::Approx(kMinScale));
+  CHECK(with_axis(local, TransformPart::Scale, 1, -3.0f, kMinScale).scale.y == doctest::Approx(-3.0f));  // mirrored
+  CHECK(with_axis(local, TransformPart::Scale, 1, 0.0f, kMinScale).scale.y == doctest::Approx(kMinScale));
+  CHECK(with_axis(local, TransformPart::Scale, 1, -1e-5f, kMinScale).scale.y == doctest::Approx(-kMinScale));
   const Transform turned = with_axis(local, TransformPart::Rotation, 1, 90.0f, kMinScale);
   CHECK(part_of(turned, TransformPart::Rotation).y == doctest::Approx(90.0f).epsilon(kTolerance));
   CHECK(axis_of({4, 5, 6}, 2) == 6.0f);

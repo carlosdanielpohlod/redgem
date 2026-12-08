@@ -177,6 +177,13 @@ TEST_CASE("a vector kept at least so big raises only the parts that are below") 
   CHECK(approx_equal(at_least(kUsableScale, kSmallestScale), kUsableScale, kTolerance));
 }
 
+TEST_CASE("a scale kept away from zero keeps its side: a negative one stays a mirror") {
+  CHECK(approx_equal(away_from_zero(kMirroredScale, kSmallestScale), Vec3{-2.0f, kSmallestScale, 3.0f}, kTolerance));
+  CHECK(away_from_zero(-1e-5f, kSmallestScale) == doctest::Approx(-kSmallestScale));
+  CHECK(away_from_zero(1e-5f, kSmallestScale) == doctest::Approx(kSmallestScale));
+  CHECK(away_from_zero(-0.5f, kSmallestScale) == doctest::Approx(-0.5f));
+}
+
 TEST_CASE("the corners of a box follow the object's placement") {
   Bounds bounds;
   bounds.include(kBoxMin);

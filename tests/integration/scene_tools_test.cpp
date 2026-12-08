@@ -315,18 +315,27 @@ TEST_CASE("a placement no float holds, or past the tools' reach, is refused befo
   CHECK(scene_tool({"set", game.dir(), "Player", "position=1000000,-1000000,1"}).exit_code == kExitSuccess);
 }
 
-TEST_CASE("a scale of zero, below the smallest the Inspector takes, negative or past reach is refused") {
+TEST_CASE("a scale of zero, nearer zero than the smallest the Inspector takes, or past reach is refused") {
   GameCopy game("flat_scale");
   const auto before = fs::last_write_time(game.scene());
   for (const char* word :
-       {"scale=0", "scale=-1", "scale=1,0,1", "scale=1,1,-2", "scale=0.0001", "scale=1e39", "scale=1,-1e40,1"}) {
+       {"scale=0", "scale=1,0,1", "scale=0.0001", "scale=1,-0.0001,1", "scale=1e39", "scale=1,-1e40,1"}) {
     CAPTURE(word);
     const ToolResult refused = scene_tool({"set", game.dir(), "Player", word});
     CHECK(refused.exit_code != kExitSuccess);
-    CHECK(has(refused.err, "scale takes numbers from 0.001 to 1000000 on every side"));
+    CHECK(has(refused.err, "scale takes numbers from 0.001 to 1000000 away from zero on every side"));
   }
   CHECK(fs::last_write_time(game.scene()) == before);
   CHECK(scene_tool({"set", game.dir(), "Player", "scale=0.001"}).exit_code == kExitSuccess);
+}
+
+TEST_CASE("a negative scale mirrors the object: the command line takes it") {
+  GameCopy game("flat_scale");
+  const ToolResult set = scene_tool({"set", game.dir(), "Player", "scale=-1,1,2"});
+  CHECK(set.exit_code == kExitSuccess);
+  const SceneDesc scene = load(game.scene());
+  const NodeDesc player = node_named(scene, "Player");
+  CHECK(approx_equal(player.local.scale, Vec3{-1, 1, 2}, test::kTolerance));
 }
 
 TEST_CASE("add makes an empty object or a copy of another, where it is asked for") {

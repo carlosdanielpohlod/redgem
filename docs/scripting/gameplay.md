@@ -270,9 +270,9 @@ Camera.view_model_fov = 55   # degrees; 50 unless set
 
 It is lit by the sun, in the world's shadow where the eye is: under a tree or a roof the weapon and
 the arms are in its shade, as the player is (all of it at once: a dapple of light does not cross
-it). The world's point and spot lights nearest the eye light it too, without their shadows, and a
-fill light from the eye keeps it readable in the dark. It casts no shadow on the world, nor on
-itself. A body drawn around the first-person camera should not cast a shadow (`cast_shadow =
+it). The world's point and spot lights nearest the eye light it too, in their shadows where the
+eye is, and a fill light from the eye keeps it readable in the dark (`Camera.view_model_fill = 0.2`
+brightens it, `0` turns it off, a `Vector3` tints it). It casts no shadow on the world. A body drawn around the first-person camera should not cast a shadow (`cast_shadow =
 false`): from above, its head would shade the weapon.
 
 A muzzle flash goes on a socket: an empty under the weapon, at the end of the barrel. A flash
@@ -492,16 +492,16 @@ with one ticks at 60.
 ### Drawn between steps
 
 A game is often drawn more often than it ticks (144 or 240 frames a second at 60 or 128 Hz). The
-bodies the physics moves on its own (dynamic bodies, characters and vehicles) are then drawn
-between where their last two steps left them, as far as the frame is into the next step, so they
+bodies the physics moves on its own (dynamic bodies, characters and vehicles), and kinematic
+bodies scripts move in `fixed_update` (moving platforms), are then drawn between where their last two steps left them, as far as the frame is into the next step, so they
 move smoothly instead of in steps. What rides on them (a camera, a gun, a vehicle's wheels) is
 drawn with them. They are drawn about a step behind the physics, about 17 ms at 60 Hz and 8 ms
 at 128.
 
 Scripts never see it: `transform.position` and every query are where the steps left the body, as
 the physics has it. A body a script moved or turned since its last step is drawn where the script
-put it. A character's turning is drawn as its scripts set it. Kinematic bodies and objects with no
-body are drawn where scripts put them, in steps when a script moves them in `fixed_update`. An
+put it. A character's turning is drawn as its scripts set it. Kinematic bodies moved in `update`,
+and objects with no body, are drawn where scripts put them. An
 object a script places each `update` from a body's `transform.position` (a camera that follows
 it) follows the step pose, not the drawn one. The tools that take a whole step a frame (`redgem run`,
 `redgem shot`, `redgem-test`) draw the steps' poses, as before.

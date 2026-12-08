@@ -11,6 +11,7 @@
 
 #include "render/temporal.hpp"
 #include "render_system/render_stage.hpp"
+#include "scene/props.hpp"
 #include "scene/shapes/primitives.hpp"
 
 using namespace redgem;
@@ -824,10 +825,12 @@ SceneDesc turned_cube(PropertyMap environment, bool wall) {
   return desc;
 }
 
-std::vector<Picture> still_frames(PropertyMap environment, bool wall, int frames, const std::string& name) {
+std::vector<Picture> still_frames(PropertyMap environment, bool wall, int frames, const std::string& name,
+                                  bool view_model = false) {
   RenderStage stage;
   stage.set_clock(0.0);
-  const SceneDesc desc = turned_cube(std::move(environment), wall);
+  SceneDesc desc = turned_cube(std::move(environment), wall);
+  desc.nodes[1].props[props::kViewModel] = view_model;
   stage.upload(desc);
   const Scene scene = Scene::from_desc(desc);
   std::vector<Picture> pictures;
@@ -887,6 +890,21 @@ TEST_CASE("smoothed with the frames before, a still cube's silhouette against th
     MESSAGE("wall " << wall << ": partly covered pixels " << hard << " one sample, " << soft << " smoothed");
     CHECK(soft > hard + kSoftenedLeast);
   }
+}
+
+// The view model writes where it moved from as the world does: the frames before count where it
+// was in them, and its edges are smoothed as the world's are.
+TEST_CASE("smoothed with the frames before, a still view model holds still and its silhouette is softened") {
+  constexpr bool kHeld = true;
+  const std::vector<Picture> frames = still_frames(temporal(), false, kStillFrames, "temporal_view_model", kHeld);
+  REQUIRE(total_greenness(frames.back()) > 0.0f);
+  const int hard = partly_covered_pixels(frames.front());
+  const int soft = partly_covered_pixels(frames.back());
+  const float cycle = change_per_cube_pixel(frames[frames.size() - 1 - render_math::kJitterPhases], frames.back());
+  MESSAGE("view model: partly covered pixels " << hard << " one sample, " << soft << " smoothed; a cycle apart "
+                                               << cycle);
+  CHECK(soft > hard + kSoftenedLeast);
+  CHECK(cycle < kConvergedChange);
 }
 
 namespace {

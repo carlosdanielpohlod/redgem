@@ -66,6 +66,7 @@ struct ScatterSet {
   bool cast_shadow = true;
   bool sways = true;  // whether wind sways its foliage (see GameObject)
   std::vector<Transform> places;
+  bool mirrored = false;    // its places mirror every copy (a template under a mirror): drawn the right way out
   std::vector<Vec3> tints;  // one per place, multiplying `tint`; empty: all alike
   // Meters over which copies fade out before `visible_to` (and in after a `visible_from` above
   // zero) instead of popping; 0: they do not fade.

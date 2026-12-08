@@ -295,7 +295,7 @@
   "project.scene.read_only": "{key} says what the object is ({value}): it is not changed from the command line",
   "project.scene.removed": "removed {object} ({count} objects with its children)",
   "project.scene.scale_out_of_range":
-      "scale takes numbers from {least} to {largest} on every side (zero flattens the object, a negative scale turns it inside out), not {value}",
+      "scale takes numbers from {least} to {largest} away from zero on every side (zero flattens the object; a negative side mirrors it), not {value}",
   "project.scene.script_missing": "note: scripts/{script} does not exist yet; it must define class {class}",
   "project.scene.script_not_attached": "{script} is not attached; the object has: {scripts}",
   "project.scene.spot_cone_needs_light": "spot_cone requires an existing spot light",

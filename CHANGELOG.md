@@ -33,6 +33,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   show a few levels darker (the darkest twentieth of a forest picture by 5 to 7 levels) and bright
   light a little brighter. A game tuned by eye in deep shade may want to raise its `ambient` or
   `exposure` a little.
+- An object checkpoint (`capture_state`) now also says whether its parent was a spawned copy: one
+  saved by the release before is refused on `restore_state`. Capture it again.
 
 ### Added
 
@@ -55,6 +57,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   the scene: `setup` never runs, nothing is spawned, the physics world is only searched by the
   copies' rays and never steps, and the copies are not saved in the scene. The river showcase
   lays its forest there.
+- `Camera.view_model_fill` sets the view model's own fill light from the eye: a brightness of
+  white, or a color times its brightness (0 turns it off).
 - Impostors for far trees and large props (`impostor_from:` and `impostor_atlas:` on
   `Scatter.place`, and the `impostor_from` / `impostor_atlas` properties of an object): past that
   distance each copy is one quad showing pictures of its mesh, taken from 64 directions above it the
@@ -170,6 +174,21 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - A removed `Grass.field` or `GroundCover.field` lets its blade meshes go at once, not when the
   scene changes.
 
+- A kinematic body a script moves in `fixed_update` (a moving platform) is drawn between its
+  steps, as a dynamic body is, and what rides it with it: it no longer moves in jerks at high frame
+  rates.
+- Hit boxes (`Hitboxes.build`) meet a bone where `Animator#look_at` turned it, as the frame shows
+  it, not where the clips put it; and a hit box whose bone is scaled gets a body of its new size
+  (keeping the layer and the type a script gave it). A script that turns a head `look_at` aims (a
+  nod) turns it on top of the aim.
+- The view model writes where it moved from for temporal anti-aliasing: its edges are smoothed as
+  the world's are. The lamps' shadows fall on it as they fall on the eye (a lamp behind a wall no
+  longer lights it).
+- A negative scale (a mirror) can be set in the Inspector (one side or the group's) and with
+  `redgem scene set`; a skinned mesh its skeleton mirrors and the copies of a mirrored template
+  (`Scatter.place`) are drawn the right way out.
+- An object checkpoint restores an object that changed parent since: it goes back under the parent
+  it had.
 - Foam where water meets rocks and banks no longer draws hard white triangles and straight bands.
   The shore's distance came from the bottom's plane under one pixel, so it jumped from one of the
   ground's or a rock's triangles to the next, and the creases between them were left without foam;

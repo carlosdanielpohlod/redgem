@@ -37,10 +37,10 @@ class InstanceBatches {
   // A copy of mesh `mesh`, whose record is number `record`; `mirrored` when its placement mirrors it.
   void add(int mesh, std::size_t record, bool mirrored = false);
   // `count` copies of `mesh` whose records follow each other from number `first` on, drawn over
-  // the distances `range` numbers (kOwnRange: their records').
-  void add_run(int mesh, std::size_t first, std::size_t count, int range = kOwnRange);
+  // the distances `range` numbers (kOwnRange: their records'); `mirrored` when their places mirror them.
+  void add_run(int mesh, std::size_t first, std::size_t count, int range = kOwnRange, bool mirrored = false);
   // A scattered copy of `mesh` whose record is number `record`, drawn over the distances `range` numbers.
-  void add_scattered(int mesh, std::size_t record, int range);
+  void add_scattered(int mesh, std::size_t record, int range, bool mirrored = false);
 
   // Record numbers as the vertex shader takes them (floats hold every one there can be exactly).
   const std::vector<float>& slots() const { return slots_; }

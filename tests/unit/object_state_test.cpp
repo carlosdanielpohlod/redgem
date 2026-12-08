@@ -48,7 +48,7 @@ TEST_CASE("a complete hierarchy plan precedes every object write") {
   auto state = capture_object_state(scene.at(0));
   state.local.position = {10, 0, 0};
   state.local.scale = {2, 2, 2};
-  const auto plan = plan_object_restore(scene, 0, state);
+  const auto plan = plan_object_restore(scene, 0, state, kNoObject);
   REQUIRE(plan.size() == 2);
   CHECK(approx_equal(plan[1].world.position, Vec3{12, 0, 0}, test::kTolerance));
   CHECK(approx_equal(scene.at(0).local.position, Vec3::zero(), test::kTolerance));
@@ -59,7 +59,7 @@ TEST_CASE("overflowing descendant poses refuse the plan before mutation") {
   scene.at(1).local.position.x = kMaxCheckpointComponent;
   auto state = capture_object_state(scene.at(0));
   state.local.scale = {2, 2, 2};
-  CHECK_THROWS_AS(plan_object_restore(scene, 0, state), std::invalid_argument);
+  CHECK_THROWS_AS(plan_object_restore(scene, 0, state, kNoObject), std::invalid_argument);
   CHECK(scene.at(0).local.scale.x == 1);
 }
 
@@ -67,7 +67,7 @@ TEST_CASE("checkpoint planning rejects objects on their way out") {
   auto scene = checkpoint_tree();
   const auto state = capture_object_state(scene.at(0));
   scene.request_destroy(1);
-  CHECK_THROWS_AS(plan_object_restore(scene, 0, state), std::invalid_argument);
+  CHECK_THROWS_AS(plan_object_restore(scene, 0, state, kNoObject), std::invalid_argument);
   CHECK(scene.at(0).local.position.x == 0);
 }
 
@@ -79,5 +79,5 @@ TEST_CASE("checkpoint hierarchies cannot grow past the command limit") {
     desc.nodes[i].parent = 0;
   }
   const auto scene = Scene::from_desc(desc);
-  CHECK_THROWS_AS(plan_object_restore(scene, 0, ObjectState{}), std::invalid_argument);
+  CHECK_THROWS_AS(plan_object_restore(scene, 0, ObjectState{}, kNoObject), std::invalid_argument);
 }

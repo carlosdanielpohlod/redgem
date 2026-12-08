@@ -103,7 +103,7 @@ TEST_CASE("mirrored copies of a mesh are batched apart from the others, and runs
   batches.add(kTree, 1, kMirrored);
   batches.add(kTree, 2, kMirrored);
   batches.add(kTree, 3);
-  batches.add_run(kTree, kGrassRunStart, kGrassRunLength);  // scattered copies are never mirrored
+  batches.add_run(kTree, kGrassRunStart, kGrassRunLength);  // a set of scattered copies, unmirrored
   REQUIRE(batches.batches().size() == 3);
   CHECK_FALSE(batches.batches()[0].mirrored);
   CHECK(batches.batches()[0].count == 1);
@@ -112,6 +112,19 @@ TEST_CASE("mirrored copies of a mesh are batched apart from the others, and runs
   CHECK(batches.batches()[1].count == 2);
   CHECK_FALSE(batches.batches()[2].mirrored);
   CHECK(batches.batches()[2].count == 1 + kGrassRunLength);
+}
+
+TEST_CASE("a mirrored set of scattered copies is batched as mirrored, run and copy alike") {
+  constexpr bool kMirrored = true;
+  InstanceBatches batches;
+  batches.start();
+  batches.add_run(kTree, kGrassRunStart, kGrassRunLength, kOwnRange, kMirrored);
+  batches.add_scattered(kTree, kGrassRunStart + kGrassRunLength, kOwnRange, kMirrored);
+  batches.add_run(kTree, 0, 1);
+  REQUIRE(batches.batches().size() == 2);
+  CHECK(batches.batches()[0].mirrored);
+  CHECK(batches.batches()[0].count == kGrassRunLength + 1);
+  CHECK_FALSE(batches.batches()[1].mirrored);
 }
 
 TEST_CASE("a new pass starts with no copies, and an empty run does not split a batch") {

@@ -21,6 +21,7 @@ inline constexpr const char* kCovering = "covering";
 inline constexpr const char* kPreviousViewProjection = "previousViewProjection";
 
 inline constexpr const char* kStillTexels = "stillTexels";
+inline constexpr const char* kMotionDepthProjection = "depthProjection";
 
 inline constexpr const char* kMotionVertexMain = R"GLSL(
 uniform float previousTime;
@@ -114,9 +115,20 @@ bool onBladeEdge() { return fragCopy.w > SWITCH_ON && bladeEdgePixels < BLADE_ED
 bool stochasticCoverage(float alpha) {
   return alphaDithered > SWITCH_ON || cutOutEdge(alpha) || min(fragCopy.x, fragCopy.y) < 1.0 || onBladeEdge();
 }
+uniform float viewModelDepths;  // the view model's pass: the share of the depth its depths are squeezed into (0: the world's)
+uniform vec2 depthProjection;   // the world's projection's z scale and translation, as the temporal pass reads depths
+const float MOTION_DEPTH_RANGE = 2.0;  // a depth of 0..1 is -1..1 in clip space
+// The view model's depth the last frame as the temporal pass reads a depth of the picture: its
+// window depth squeezed as it is drawn (see renderer_view_model.cpp), taken through the world's
+// projection. Its history then matches what this frame's depth says there.
+float squeezedDepth() {
+  float window = (beforeClip.z / beforeClip.w * NDC_TO_TEXTURE + NDC_TO_TEXTURE) * viewModelDepths;
+  float distance = depthProjection.y / (window * MOTION_DEPTH_RANGE - 1.0 + depthProjection.x);
+  return log2(1.0 + max(distance, 0.0));
+}
 float previousDepth(float alpha) {
   if (beforeClip.w <= NOWHERE) return INVALID_DEPTH;
-  float depth = log2(1.0 + beforeClip.w);
+  float depth = viewModelDepths > 0.0 ? squeezedDepth() : log2(1.0 + beforeClip.w);
   return stochasticCoverage(alpha) ? -depth : depth;
 }
 // What moved (rg), its previous depth (b) and whether it is water (a's 0: what the opaque write),

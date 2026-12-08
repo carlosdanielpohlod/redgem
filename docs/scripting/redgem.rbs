@@ -973,6 +973,12 @@ module Camera
   # sets the view model's field of view (10 to 150 degrees); the world's (fov) does not change it
   %a{redgem:experimental}
   def self.view_model_fov=: (Numeric degrees) -> Numeric
+  # the view model's own fill light from the eye: its color times its brightness (0.08 white unless set); nil without a camera
+  %a{redgem:experimental}
+  def self.view_model_fill: () -> (Vector3 | nil)
+  # sets the view model's fill light: a brightness of white, or a color times its brightness (a Vector3 or [r, g, b]), each part 0 (off) to 1
+  %a{redgem:experimental}
+  def self.view_model_fill=: (Numeric | Vector3 | Array[Numeric] fill) -> (Numeric | Vector3 | Array[Numeric])
   # where a point of the view model (a muzzle socket under the weapon) shows in the world, through the world's field of view: where a muzzle flash or a tracer drawn in the world starts
   %a{redgem:experimental}
   def self.from_view_model: (Vector3 point) -> Vector3

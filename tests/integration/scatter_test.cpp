@@ -149,6 +149,18 @@ TEST_CASE("Scatter.place puts copies of an object's mesh on the ground, and says
   CHECK(engine->scene().at(static_cast<ObjectId>(kTuftNode)).prefab);  // the template stays a template
 }
 
+TEST_CASE("a mirrored template makes a mirrored set, which is drawn the right way out") {
+  const SceneDesc scene = meadow();
+  auto engine = engine_for(scene);
+  ruby(*engine, kOnTheGround);
+  ruby(*engine, "Scene.find('Tuft').transform.scale = Vector3.new(-1, 1, 1)");
+  ruby(*engine, kOnTheGround);
+  REQUIRE(engine->scene().scattered().sets().size() == 2);
+  CHECK_FALSE(engine->scene().scattered().sets()[0].mirrored);
+  CHECK(engine->scene().scattered().sets()[1].mirrored);
+  CHECK(places(*engine, 1).front().scale.x < 0.0f);
+}
+
 TEST_CASE("the same seed scatters the same copies; where the ground ends none are put") {
   const SceneDesc scene = meadow();
   auto engine = engine_for(scene);

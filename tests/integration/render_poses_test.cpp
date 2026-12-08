@@ -29,6 +29,7 @@ constexpr int kWarmUpFrames = 8;      // a step or two before the first poses ar
 constexpr int kMeasuredFrames = 120;  // half a second of frames
 constexpr float kEvenShare = 0.1f;    // how far a frame's step may be from the even one, as a share of it
 constexpr float kTeleportX = 50.0f;
+constexpr float kAFewSteps = 1.0f;      // meters: more than the platform goes in a few steps
 constexpr int kOverlappingThreads = 2;  // physics threads: the frame's last step overlaps its drawing
 constexpr float kCarriedOffset = 2.0f;  // meters above the crate its rider sits
 constexpr float kNear = 1e-4f;
@@ -47,6 +48,19 @@ class Slider < Behaviour
 
   def update(_dt)
     $seen << transform.position.x
+  end
+end
+)";
+
+// A kinematic body a script moves at kSpeed in its steps, as a moving platform is; sent to $jump
+// (an x) in one step when a test sets it.
+constexpr const char* kPlatform = R"(
+class Platform < Behaviour
+  def fixed_update(dt)
+    p = transform.position
+    x = $jump || p.x + 6 * dt
+    $jump = nil
+    transform.position = Vector3.new(x, p.y, p.z)
   end
 end
 )";
@@ -72,6 +86,7 @@ struct Sliding {
   bool fixed_step = false;             // a whole step a frame, as the tools take
   std::optional<int> physics_threads;  // more than one overlaps each frame's last step with its drawing
   bool rider_slides = false;           // the rider a sliding body of its own, listed before the crate
+  bool kinematic = false;              // the crate a kinematic platform its script moves, not a dynamic body
 };
 
 // A sliding body: the crate's own, or a rider's that slides with it.
@@ -81,9 +96,16 @@ PropertyMap slider() {
   return props;
 }
 
+// A platform a script moves in its steps.
+PropertyMap platform() {
+  PropertyMap props = moving("kinematic");
+  props["script"] = std::string("platform.rb");
+  return props;
+}
+
 // The crate, and the rider that hangs from it, in the order `how` lists them.
 SceneDesc sliding_scene(const Sliding& how) {
-  NodeDesc crate = node("Crate", {kStart, 1, 0}, {1, 1, 1}, slider());
+  NodeDesc crate = node("Crate", {kStart, 1, 0}, {1, 1, 1}, how.kinematic ? platform() : slider());
   NodeDesc rider = node("Rider", {0, kCarriedOffset, 0}, {1, 1, 1}, how.rider_slides ? slider() : PropertyMap{});
   SceneDesc scene = how.rider_slides ? scene_with({rider, crate}) : scene_with({crate, rider});
   const int last = static_cast<int>(scene.nodes.size()) - 1;
@@ -105,6 +127,7 @@ struct SlidingGame {
     std::string error;
     std::filesystem::create_directories(game.dir / config::kScriptsDirName);
     REQUIRE_MESSAGE(write_text_file(game.dir / config::kScriptsDirName / "slider.rb", kSlider, error), error);
+    REQUIRE_MESSAGE(write_text_file(game.dir / config::kScriptsDirName / "platform.rb", kPlatform, error), error);
     scene = sliding_scene(how);
     EngineOptions options;
     options.game_dir = game.dir;
@@ -164,6 +187,20 @@ TEST_CASE("at 240 frames a second a sliding body is drawn a quarter of a step fu
                           << "; physics: " << spread(drawn_steps(seen_by_scripts(*sliding.engine))));
 }
 
+TEST_CASE("a kinematic platform a script moves in its steps is drawn evenly, and what rides it with it") {
+  Sliding platform;
+  platform.kinematic = true;
+  SlidingGame sliding(platform);
+  sliding.play(kWarmUpFrames + kMeasuredFrames);
+  const float even = kSpeed / static_cast<float>(kDrawnHz);
+  for (const float step : drawn_steps(sliding.screen.crate)) {
+    CHECK(step == doctest::Approx(even).epsilon(kEvenShare));
+  }
+  for (const float step : drawn_steps(sliding.screen.rider)) {
+    CHECK(step == doctest::Approx(even).epsilon(kEvenShare));
+  }
+}
+
 TEST_CASE("with its last step on the physics thread, a sliding body is still drawn evenly") {
   Sliding overlapped;
   overlapped.physics_threads = kOverlappingThreads;
@@ -219,6 +256,19 @@ TEST_CASE("a body a script moved since its last step is drawn where the script p
   ruby(*sliding.engine, "Scene.find('Crate').transform.position = " + teleported);
   sliding.engine->present();
   CHECK(sliding.screen.crate.back().x == doctest::Approx(kTeleportX));
+}
+
+TEST_CASE("a kinematic platform its script sends far in one step is drawn where it lands, not on the way") {
+  Sliding platform;
+  platform.kinematic = true;
+  SlidingGame sliding(platform);
+  sliding.play(kWarmUpFrames);
+  const float before = sliding.screen.crate.back().x;
+  ruby(*sliding.engine, "$jump = " + std::to_string(kTeleportX));
+  sliding.play(kWarmUpFrames);
+  const auto on_the_way = [before](const Vec3& drawn) { return drawn.x > before + kAFewSteps && drawn.x < kTeleportX; };
+  CHECK(std::none_of(sliding.screen.crate.begin(), sliding.screen.crate.end(), on_the_way));
+  CHECK(sliding.screen.crate.back().x >= kTeleportX - kNear);  // it landed
 }
 
 TEST_CASE("a game that takes a whole step a frame draws the step's pose") {

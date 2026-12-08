@@ -78,9 +78,16 @@ bool posed(const std::optional<SkeletonPose>& pose, const render_math::InstanceL
   return pose.has_value() || look.first_morph != render_math::kNoMorphs;
 }
 
-// Whether an object is drawn mirrored. A skinned mesh is placed by its bones alone: it is never taken
-// as mirrored (KNOWN_LIMITATIONS).
-bool drawn_mirrored(const std::optional<SkeletonPose>& pose, const Transform& world) { return !pose && mirrors(world); }
+// Whether a skinned mesh's bones turn it inside out: its skin matrices (each bone's place times its
+// inverse bind) mirror it, as a skeleton mirrored from its bind pose does. (A skin's bones all mirror
+// or none do: the first tells.)
+bool bones_mirror(const SkeletonPose& pose) { return MatrixDeterminant(pose.first) < 0.0f; }
+
+// Whether an object is drawn mirrored: a skinned mesh, placed by its bones alone, when they mirror
+// it; any other when its placement does.
+bool drawn_mirrored(const std::optional<SkeletonPose>& pose, const Transform& world) {
+  return pose ? bones_mirror(*pose) : mirrors(world);
+}
 
 }  // namespace
 

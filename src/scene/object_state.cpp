@@ -88,9 +88,9 @@ ObjectState read_object_state(const Json& data) {
   result.visible = data.at("visible").get<bool>();
   return result;
 }
-std::vector<ObjectPlacement> plan_object_restore(const Scene& scene, ObjectId id, const ObjectState& state) {
+std::vector<ObjectPlacement> plan_object_restore(const Scene& scene, ObjectId id, const ObjectState& state,
+                                                 ObjectId parent) {
   require_live(scene, id);
-  const auto parent = scene.at(id).parent;
   const auto world = parent == kNoObject ? state.local : combine(scene.world_transform(parent), state.local);
   std::vector<ObjectPlacement> result;
   add_placement(result, id, world);

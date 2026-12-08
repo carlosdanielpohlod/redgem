@@ -7,7 +7,8 @@
 // shadow map of it alone around the eye: the weapon shadows the hands, the hands the weapon, each
 // part itself), by the light from all around as the world is (the sky and the reflections, darkened
 // by its occlusion maps and the camera's ambient occlusion, worked out among its own surfaces), by
-// the frame's lamps and a faint fill light from the eye (readable in a room with no light), and
+// the frame's lamps (in their shadows where the eye is, as the sun's) and a faint fill light from the
+// eye (readable in a room with no light; Camera.view_model_fill), and
 // casts no shadow on the world (the world's passes leave it out: see `seen`). No frustum culls
 // it: it is always in front of the camera.
 
@@ -27,10 +28,8 @@ namespace {
 using namespace render_detail;
 using render_math::to_vec3;
 
-// The fill light: a white point light at the eye, reaching a little past arm's length.
-constexpr float kFillIntensity = 0.08f;
+// The fill light: a point light at the eye (Camera.view_model_fill), reaching a little past arm's length.
 constexpr float kFillRange = 3.0f;
-constexpr int kNoLocalShadows = 0;
 constexpr float kNearest = 0.0f;
 constexpr float kFarthest = 1.0f;
 
@@ -56,19 +55,23 @@ Camera3D sun_camera(const render_math::ViewModelSunView& sun) {
   return view;
 }
 
-PointLight fill_light(Vec3 eye) {
+PointLight fill_light(Vec3 eye, Vec3 color) {
   PointLight fill;
   fill.position = eye;
-  fill.color = Vec3::one() * kFillIntensity;
+  fill.color = color;
   fill.range = kFillRange;
   return fill;
 }
 
-// The frame's lights (those nearest the eye, the shadowed ones first), and the fill in place of the
-// last of them (the farthest unshadowed one) when there is no room for it.
-std::vector<PointLight> view_model_lights(std::vector<PointLight> lights, Vec3 eye) {
+bool no_fill(Vec3 color) { return color.x <= 0.0f && color.y <= 0.0f && color.z <= 0.0f; }
+
+// The frame's lights (those nearest the eye, the shadowed ones first: their shadows stay theirs),
+// and the fill (`fill`: its color, black for none) in place of the last of them (the farthest
+// unshadowed one) when there is no room for it.
+std::vector<PointLight> view_model_lights(std::vector<PointLight> lights, Vec3 eye, Vec3 fill) {
+  if (no_fill(fill)) return lights;
   if (lights.size() >= static_cast<std::size_t>(shaders::kMaxPointLights)) lights.pop_back();
-  lights.push_back(fill_light(eye));
+  lights.push_back(fill_light(eye, fill));
   return lights;
 }
 
@@ -76,15 +79,14 @@ std::vector<PointLight> view_model_lights(std::vector<PointLight> lights, Vec3 e
 
 // (In a 3D mode of its own: after the world's particles' glow, so glow behind it does not cover it.)
 void Renderer::Impl::draw_view_model(const Camera3D& camera) {
-  view_model_in_frame = std::any_of(sights.begin(), sights.end(), in_view_model);
-  if (!view_model_in_frame) return;
+  if (!note_view_model_in_frame()) return;
   BeginMode3D(camera);
   set_depth_range(kNearest, kViewModelDepths);
   rlSetMatrixProjection(view_model_projection());  // (EndMode3D puts the world's back)
   const Vec3 viewer = to_vec3(camera.position);
   light_view_model(viewer);
   const std::size_t first = draw_view_model_objects(viewer);
-  if (motion_needed()) mark_view_model_cover(first, viewer);
+  if (motion_needed()) draw_view_model_motion(first, viewer);
   rlDrawRenderBatchActive();
   set_depth_range(kNearest, kFarthest);
   send(shader, lit_uniforms.shadows.anchor,
@@ -92,24 +94,33 @@ void Renderer::Impl::draw_view_model(const Camera3D& camera) {
   EndMode3D();
 }
 
-Matrix Renderer::Impl::view_model_projection() const {
+bool Renderer::Impl::note_view_model_in_frame() {
+  view_model_in_frame = std::any_of(sights.begin(), sights.end(), in_view_model);
+  if (!view_model_in_frame) temporal.previous_view_model.reset();  // (back later, it moved from nowhere known)
+  return view_model_in_frame;
+}
+
+Matrix Renderer::Impl::view_model_lens() const {
   const double near_plane = rlGetCullDistanceNear();
   const double far_plane = rlGetCullDistanceFar();
-  const Matrix projection = MatrixPerspective(view_model_fov * DEG2RAD, view_aspect, near_plane, far_plane);
+  return MatrixPerspective(view_model_fov * DEG2RAD, view_aspect, near_plane, far_plane);
+}
+
+Matrix Renderer::Impl::view_model_projection() const {
+  const Matrix projection = view_model_lens();
   if (!temporal.on) return projection;
   return render_math::jittered(projection, frame_jitter(), hdr.texture.width, hdr.texture.height);
 }
 
 // The sun as the world has it, with the world's shadow where the eye is (the view model's parts may
 // be through a wall the player presses against, behind it in the world, but are drawn in front of
-// it) and its own; the world's point and spot lights nearest the eye, without their shadows; and
-// the fill.
+// it) and its own; the world's point and spot lights nearest the eye, with their shadows where the
+// eye is too (the frame's local shadows stay bound: see lit_shadows.hpp's localShadow); and the fill.
 void Renderer::Impl::light_view_model(Vec3 viewer) {
   send(shader, lit_uniforms.shadows.anchor, Vector4{viewer.x, viewer.y, viewer.z, render_math::kOn});
   send_view_model_shadow(view_model_shadowed);
-  send(shader, lit_uniforms.local_shadow_count, kNoLocalShadows);
   send_lights(frame_sun.direction, frame_sun.color, frame_sun.ambient,
-              render_math::pack_point_lights(view_model_lights(frame_lights, viewer)));
+              render_math::pack_point_lights(view_model_lights(frame_lights, viewer, view_model_fill)));
 }
 
 // (The camera's ambient occlusion is read where it is now: it hardly moves on the picture.)
@@ -193,22 +204,37 @@ void Renderer::Impl::send_view_model_shadow(bool on) {
   send(shader, lit_uniforms.view_model_depth_range, render_math::view_model_shadow_depth_range());
 }
 
-// (Over the world's depth, which it is in front of whatever that says.)
-void Renderer::Impl::mark_view_model_cover(std::size_t first, Vec3 viewer) {
+// Where the view model's surfaces moved from, written as the world's are: in front of the world's
+// depths (squeezed as it is drawn), each part hiding what of it is behind. Its depth is written as
+// the temporal pass will read this frame's (see motion.hpp's squeezedDepth), so the frames before
+// count where it was there in them too: its edges are smoothed as the world's are.
+void Renderer::Impl::draw_view_model_motion(std::size_t first, Vec3 viewer) {
   rlDrawRenderBatchActive();
   rlEnableFramebuffer(motion.id);
   ObjectPass pass{begin_mesh_pass(motion_shader, motion_instance_slot), motion_uniforms.skinned,
-                  motion_morph_locations(), render_math::AlphaPass::Cover, render_math::View{}};
-  blend_cover();
-  rlDisableDepthTest();
+                  motion_morph_locations(), render_math::AlphaPass::Motion, render_math::View{}};
+  rlDisableColorBlend();  // motion is written as it is
   send_motion_frame(viewer);
+  send_view_model_motion_view();
   draw_batches(first, pass);
   face_forward(pass);
   end_mesh_pass();
-  rlEnableDepthTest();
-  rlColorMask(true, true, true, true);
-  rlSetBlendMode(BLEND_ALPHA);
+  send(motion_shader, motion_uniforms.view_model_depths, 0.0f);  // (the world's passes: depths as they are)
+  rlEnableColorBlend();
   rlEnableFramebuffer(drawing_framebuffer());
+}
+
+// (Taken from the camera's 3D view the view model is drawn in. A frame mixed with nothing before
+// has no last view: the view model moved nowhere.)
+void Renderer::Impl::send_view_model_motion_view() {
+  const Matrix now = MatrixMultiply(rlGetMatrixModelview(), view_model_lens());
+  const bool known = temporal.history_valid && temporal.previous_view_model.has_value();
+  const Matrix before = known ? *temporal.previous_view_model : now;
+  SetShaderValueMatrix(motion_shader, motion_uniforms.view_projection, now);
+  SetShaderValueMatrix(motion_shader, motion_uniforms.previous_view_projection, before);
+  send(motion_shader, motion_uniforms.view_model_depths, kViewModelDepths);
+  send(motion_shader, motion_uniforms.depth_projection, temporal.depth_projection);
+  temporal.previous_view_model = now;
 }
 
 }  // namespace redgem

@@ -253,9 +253,15 @@ float localCone(int i, vec3 position) {
 }
 
 // The share of light `i` its shadow lets reach `position` (all of it for a light with no shadow).
+// Anchored (shadowAnchor, the view model), it is looked up at the eye, facing the light, as the
+// sun's is: a lamp behind a wall the weapon is pushed through leaves it in that wall's shadow.
 float localShadow(int i, vec3 position, vec3 n) {
   if (i >= localShadowCount) return 1.0;
-  return localVisibility(i, position, n, pointLightPositions[i], pointLightSpots[i].xyz);
+  vec3 lightPosition = pointLightPositions[i];
+  vec3 at = mix(position, shadowAnchor.xyz, shadowAnchor.w);
+  vec3 toLight = lightPosition - at;
+  vec3 facing = normalize(mix(n, toLight / max(length(toLight), EPSILON), shadowAnchor.w));
+  return localVisibility(i, at, facing, lightPosition, pointLightSpots[i].xyz);
 }
 
 // How much of point or spot light `i` reaches a point facing `n`: its cone, then its shadow (the

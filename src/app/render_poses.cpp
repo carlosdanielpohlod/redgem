@@ -15,6 +15,11 @@ constexpr float kUnmovedTolerance = 1e-4f;
 // turns under about a degree apart, in floats.)
 constexpr float kUnturnedTolerance = 1e-5f;
 
+// How far (meters) a kinematic body may go in one step and still be drawn on its way: further is a
+// teleport (a platform sent back to its start), drawn where it landed, not smeared across the map.
+// A body at 300 m/s goes 5 m a step at 60 steps a second.
+constexpr float kTeleportTravel = 5.0f;
+
 bool parts_within(Quat a, Quat b, float tolerance) {
   return approx_equal(a.x, b.x, tolerance) && approx_equal(a.y, b.y, tolerance) && approx_equal(a.z, b.z, tolerance) &&
          approx_equal(a.w, b.w, tolerance);
@@ -36,11 +41,31 @@ bool moves_on_its_own(BodyType type) {
   return type == BodyType::Dynamic || type == BodyType::Character || type == BodyType::Vehicle;
 }
 
+bool is_kinematic(const PhysicsWorld& physics, ObjectId id) {
+  return physics.has_object(id) && physics.body_type(id) == BodyType::Kinematic;
+}
+
+// A kinematic body is moved in steps too: by the scripts' `fixed_update`, and by a parent it rides.
 bool interpolated(const PhysicsWorld& physics, ObjectId id) {
-  return physics.has_object(id) && moves_on_its_own(physics.body_type(id));
+  return physics.has_object(id) && (moves_on_its_own(physics.body_type(id)) || is_kinematic(physics, id));
 }
 
 }  // namespace
+
+void RenderPoses::before_scripts(const Scene& scene, const PhysicsWorld& physics) {
+  kinematic_starts_.clear();
+  for (const ObjectId id : scene.alive_ids()) {
+    if (is_kinematic(physics, id)) kinematic_starts_[id] = scene.world_transform(id);
+  }
+}
+
+Transform RenderPoses::step_start(const PhysicsWorld& physics, ObjectId id, const Transform& now) const {
+  if (!is_kinematic(physics, id)) return now;
+  const auto found = kinematic_starts_.find(id);
+  if (found == kinematic_starts_.end()) return now;
+  const bool teleported = length(now.position - found->second.position) > kTeleportTravel;
+  return teleported ? now : found->second;
+}
 
 void RenderPoses::begin_step(const Scene& scene, const PhysicsWorld& physics) {
   clear();
@@ -48,7 +73,7 @@ void RenderPoses::begin_step(const Scene& scene, const PhysicsWorld& physics) {
     if (!interpolated(physics, id)) continue;
     const Transform now = scene.world_transform(id);
     index_[id] = steps_.size();
-    steps_.push_back({id, now, now, physics.body_type(id) != BodyType::Character});
+    steps_.push_back({id, step_start(physics, id, now), now, physics.body_type(id) != BodyType::Character});
   }
 }
 
@@ -61,6 +86,11 @@ void RenderPoses::end_step(const Scene& scene) {
 void RenderPoses::clear() {
   steps_.clear();
   index_.clear();
+}
+
+void RenderPoses::forget() {
+  clear();
+  kinematic_starts_.clear();
 }
 
 bool RenderPoses::unmoved(const Scene& scene, const Steps& steps) const {

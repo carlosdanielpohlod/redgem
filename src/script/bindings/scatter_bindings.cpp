@@ -161,6 +161,13 @@ std::vector<ScatterLod> lods_arg(mrb_state* mrb, const PlaceArgs& args, const Ga
   return lods;
 }
 
+// The places scaled by the template's own scale, which mirrors the set when it is negative.
+void place_as_template(mrb_state* mrb, const GameObject& object, ScatterSet& set, std::vector<Transform>& places) {
+  const Transform template_world = scene(mrb).world_transform(object.id);
+  scale_places(places, template_world.scale);
+  set.mirrored = mirrors(template_world);
+}
+
 // The set of copies of `object`: its mesh and look, at `places` scaled by its own scale, drawn up
 // to `end` meters away.
 ScatterSet set_of(mrb_state* mrb, const GameObject& object, const PlaceArgs& args, std::vector<Transform> places,
@@ -172,7 +179,7 @@ ScatterSet set_of(mrb_state* mrb, const GameObject& object, const PlaceArgs& arg
   set.visible_to = end;
   set.cast_shadow = object.cast_shadow;
   set.sways = object.sways;
-  scale_places(places, scene(mrb).world_transform(object.id).scale);
+  place_as_template(mrb, object, set, places);
   set.tints = scatter_tints(args.looks, args.request.seed, places.size());
   set.places = std::move(places);
   set.fade = args.fade;

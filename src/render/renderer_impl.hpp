@@ -349,7 +349,10 @@ struct TemporalState {
   Matrix view_projection{};           // this frame's camera, without the jitter
   Matrix previous_view_projection{};  // the last frame's
   Vec3 previous_position;             // the camera's, the last frame (this frame's, with no history)
-  float time = 0.0f;                  // the wind's clock, this frame and the last
+  // The view model's (the camera with its own field of view), without the jitter, the last frame
+  // it was drawn; none until then.
+  std::optional<Matrix> previous_view_model;
+  float time = 0.0f;  // the wind's clock, this frame and the last
   float previous_time = 0.0f;
 };
 
@@ -604,6 +607,7 @@ struct Renderer::Impl {
                                          // water read its ambient occlusion: see draw_water_surface)
   render_detail::FrameSun frame_sun;     // the frame's sun and sky light
   float view_model_fov = 0.0f;           // degrees: the view model's field of view this frame
+  Vec3 view_model_fill;                  // its fill light from the eye this frame (black: none)
   bool view_model_in_frame = false;      // the frame drew a view model (its depths are in the picture's)
   float sun_shadow_strength = 0.0f;      // how dark the sun's shadows are this frame (0: none drawn)
   // The view model's own sun shadow: its depth as the sun sees it, made when a frame first draws
@@ -1197,7 +1201,13 @@ struct Renderer::Impl {
   void gather_view_model(bool mirrored, Vec3 viewer, bool depth_pass);
   // Where it covers the picture, into the motion target's alpha: the frames before count for less
   // there (its motion is not the world's).
-  void mark_view_model_cover(std::size_t first, Vec3 viewer);
+  void draw_view_model_motion(std::size_t first, Vec3 viewer);
+  // Whether the frame has a view model (view_model_in_frame); one gone forgets its last view.
+  bool note_view_model_in_frame();
+  // The view model's lens this frame, without the jitter.
+  Matrix view_model_lens() const;
+  // Where the motion pass sees the view model from, this frame and the last it was drawn.
+  void send_view_model_motion_view();
 
   // --- Temporal anti-aliasing (renderer_temporal.cpp) -------------------------------------------
 
