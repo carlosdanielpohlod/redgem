@@ -28,8 +28,10 @@ void AnimationPlayer::advance(float dt, Scene& scene) {
   if (clips_ == nullptr) return;
   posed_.clear();
   forget_departed(scene);
-  for (std::size_t i = 0; i < clocks_.size(); ++i) redgem::advance(clocks_[i], duration_of(i), dt);
+  scene_spans_.resize(clocks_.size());
+  for (std::size_t i = 0; i < clocks_.size(); ++i) scene_spans_[i] = advance_spanning(clocks_[i], duration_of(i), dt);
   pose_followers(scene);
+  queue_scene_events(scene);
   advance_characters(dt, scene);
 }
 

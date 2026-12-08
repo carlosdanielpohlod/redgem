@@ -321,6 +321,8 @@ struct NodeDesc {
   Transform local;
   int mesh = kNoIndex;
   int skin = kNoIndex;  // the skeleton deforming this node's mesh
+  // The weights its mesh's shape keys start at on this node (glTF's node `weights`); empty: the mesh's own.
+  std::vector<float> morph_weights;
   std::optional<CameraDesc> camera;
   std::optional<LightDesc> light;
   PropertyMap props;

@@ -72,19 +72,25 @@ void apply_props(const PropertyMap& props, GameObject& object) {
   apply_distances(props, object);
 }
 
-// The shape keys of its mesh, at the weights the mesh starts with.
-void give_shape_keys(const SceneDesc& desc, GameObject& object) {
+// The weights a node's shape keys start at: its own when it has one for each key, else its mesh's.
+const std::vector<float>& starting_weights(const NodeDesc& node, const MeshDesc& mesh) {
+  const bool own = !node.morph_weights.empty() && node.morph_weights.size() == mesh.target_weights.size();
+  return own ? node.morph_weights : mesh.target_weights;
+}
+
+// The shape keys of its mesh, at the weights the node starts them at.
+void give_shape_keys(const NodeDesc& node, const SceneDesc& desc, GameObject& object) {
   if (!is_index_of(object.mesh, desc.meshes.size())) return;
   const MeshDesc& mesh = desc.meshes[static_cast<std::size_t>(object.mesh)];
   object.morph_names = mesh.target_names;
-  object.morph_weights = mesh.target_weights;
-  object.morph_rest = mesh.target_weights;
+  object.morph_weights = starting_weights(node, mesh);
+  object.morph_rest = object.morph_weights;
 }
 
 GameObject object_of(const NodeDesc& node, ObjectId id, const SceneDesc& desc) {
   GameObject object = placed_object(node, id);
   copy_parts(node, object);
-  give_shape_keys(desc, object);
+  give_shape_keys(node, desc, object);
   apply_props(node.props, object);
   return object;
 }
@@ -122,7 +128,7 @@ GameObject rigid_object(const NodeDesc& node, ObjectId id, ObjectId parent, int 
   object.serial = new_object_serial();
   object.stable_id.clear();
   if (object.mesh != kNoIndex) object.mesh += mesh_offset;
-  give_shape_keys(assets, object);
+  give_shape_keys(node, assets, object);
   object.parent = parent;
   object.children.clear();
   object.prefab = false;

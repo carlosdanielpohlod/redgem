@@ -84,10 +84,11 @@ class AnimationPlayer {
 
   // --- Events and root motion of a character's own animation --------------------------------
   // Events come from the clip a character plays (or fades to), the one with the most weight in a
-  // blend, and a clip mixed over it with at least kLayerEventWeight; never from a clip it fades
-  // from, nor from the scene's clips, nor from a graph received from another machine.
-  // Hands an event to `object` (take_events) each time the character it belongs to passes `at`
-  // (0..1) of clip `name`; kNoAnimationListener for an unknown clip.
+  // blend or a fade, every other one shown with at least kBlendEventWeight, and a clip mixed over it
+  // with at least kLayerEventWeight; a listener hears one moment once an advance however many
+  // blended clips pass it (a layer's are its own). A character that follows the scene's clips hears those that pose it.
+  // Never from a graph received from another machine. Hands an event to `object` (take_events) each time the character
+  // it belongs to passes `at` (0..1) of clip `name`; kNoAnimationListener for an unknown clip.
   std::uint32_t listen_at(const Scene& scene, ObjectId object, const std::string& name, float at);
   // The same for the markers called `marker` that the glTF authored with any of its clips.
   std::uint32_t listen_marker(const Scene& scene, ObjectId object, const std::string& marker);
@@ -105,6 +106,7 @@ class AnimationPlayer {
   std::vector<RootMotion> take_root_motion();
 
   static constexpr float kLayerEventWeight = 0.5f;
+  static constexpr float kBlendEventWeight = 0.25f;
 
   // --- What other machines see (NetworkSync) ------------------------------------------------
   // What the character `object` belongs to does of its own, for the others.
@@ -164,6 +166,7 @@ class AnimationPlayer {
     ClockSpan span;  // seconds
     bool loop = true;
     float weight = kWhole;
+    double ahead = 0.0;  // seconds a spawned copy runs ahead of the clip's clock (its animation_offset)
   };
   // Everything a character showed in the last advance: what it fades from and to (`blend` of the
   // way), and what is mixed over.
@@ -236,6 +239,18 @@ class AnimationPlayer {
   bool followed_up(ObjectHandle character) const;
   void queue_events(const Scene& scene, ObjectId character, const CharacterSteps& steps);
   void queue_step_events(const std::vector<Listener>& listeners, const ClipStep& step);
+  // Every step of a side shown with at least kBlendEventWeight of `share` (the side's own share),
+  // unless its clip is in `heard` already (the clips queued so far); adds what it queues to `heard`.
+  void queue_side_events(const std::vector<Listener>& listeners, const std::vector<ClipStep>& side, float share,
+                         std::vector<std::size_t>& heard);
+  // The events of the scene's clips, for the characters listening that follow them.
+  void queue_scene_events(const Scene& scene);
+  void queue_scene_clips(const Scene& scene, ObjectId character, const std::vector<Listener>& listeners);
+  // Whether scene clip `clip` posed one of the character's parts in the last advance.
+  bool poses_scene_clip(const Scene& scene, std::size_t clip, ObjectId character) const;
+  // Drops the events queued twice for one listener at one moment by clips shown at once (from
+  // `first` on): the blend of one character, or the scene clips posing it. Never a layer's.
+  void drop_repeats(std::size_t first);
   std::vector<ListenedMark> marks_of(const std::vector<Listener>& listeners, std::size_t clip) const;
   static void add_authored(const Listener& listener, const AnimationDesc& clip, std::vector<ListenedMark>& marks);
   void forget_scripts();
@@ -279,6 +294,7 @@ class AnimationPlayer {
 
   const std::vector<AnimationDesc>* clips_ = nullptr;
   std::vector<ClipClock> clocks_;                    // one for each of the scene's clips
+  std::vector<ClockSpan> scene_spans_;               // where each of them went in the last advance
   std::map<ObjectHandle, Own> owned_;                // by character: a new object in its slot is someone else
   std::map<ObjectHandle, std::uint32_t> revisions_;  // by character, from its first change on
   std::vector<Transform> rest_;                      // by object id, as the scene was loaded

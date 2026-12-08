@@ -123,6 +123,7 @@ NodeDesc GltfReader::read_node(const cgltf_node& node, int parent, int index) {
   out.parent = parent;
   out.local = read_local_transform(node);
   out.mesh = index_of(node.mesh, data_.meshes);
+  out.morph_weights.assign(node.weights, node.weights + node.weights_count);
   out.camera = read_camera(node.camera);
   if (node.light != nullptr) out.light = read_light(*node.light);
   out.source_node = index_of(&node, data_.nodes);

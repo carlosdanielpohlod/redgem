@@ -9,6 +9,7 @@
 
 #include "scene/animation/animation.hpp"
 #include "scene/animation/animation_player.hpp"
+#include "scene/animation/character_parts.hpp"
 
 namespace redgem {
 namespace {
@@ -43,26 +44,6 @@ int highest_node(const AnimationDesc& clip, AnimationPath path, const Scene& sce
 int root_node(const AnimationDesc& clip, const Scene& scene) {
   const int moving = highest_node(clip, AnimationPath::Translation, scene);
   return moving != kNoIndex ? moving : highest_node(clip, AnimationPath::Rotation, scene);
-}
-
-bool descends_from(const Scene& scene, ObjectId object, ObjectId ancestor) {
-  for (ObjectId walk = scene.at(object).parent; walk != kNoObject; walk = scene.at(walk).parent) {
-    if (walk == ancestor) return true;
-  }
-  return false;
-}
-
-// The copy of `original` inside the copy `character` is the root of.
-ObjectId copy_inside(const Scene& scene, ObjectId original, ObjectId character) {
-  for (const ObjectId copy : scene.copies_of(original)) {
-    if (scene.at(copy).copy_root == character) return copy;
-  }
-  return kNoObject;
-}
-
-ObjectId shown_as(const Scene& scene, ObjectId original, ObjectId character) {
-  if (scene.at(character).copy_root != kNoObject) return copy_inside(scene, original, character);
-  return scene.is_alive(original) ? original : kNoObject;
 }
 
 Transform parent_world(const Scene& scene, ObjectId object) {

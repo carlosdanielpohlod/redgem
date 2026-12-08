@@ -90,10 +90,10 @@ the same pull request.
   (`render_position` is where it is drawn).
 - Animation graphs support clip states, one-dimensional blends and rectangular two-dimensional grids. State fades complete
   before another transition is evaluated; there are no hierarchical trees or irregular two-dimensional point clouds.
-- Animation events and root motion come from a character's own clips only: the scene's clips
-  (`Animation`) fire no events and move nothing, and a graph received from another machine fires
-  no events there. In a blend only the clip with the most weight fires events; a clip a
-  character fades from is silent. At most eight laps of a clip fire per frame.
+- Root motion comes from a character's own clips only: the scene's clips (`Animation`) move
+  nothing. A graph received from another machine fires no events there. In a blend or a fade, a
+  clip shown with less than a quarter of the weight fires no events (the leading one always does).
+  At most eight laps of a clip fire per frame.
 - The editor's pose preview lists the clips the scene holds, those of its prefabs included. It
   poses one object at a time with one clip: no blends, animation graphs, head aim or root motion.
 - Authored markers are read from one string custom property of the action (`redgem_events`):
@@ -238,9 +238,8 @@ the same pull request.
 - Shape keys (glTF morph targets) move positions and normals; their tangents are not morphed. A
   copy of a mesh shows its eight heaviest keys at once, and is culled by where its keys can take
   it with weights between -1 and 1 (weights beyond that may be culled early). Their weights are
-  not sent to the other machines of a network game, and a node's own `weights` are ignored for
-  the mesh's. Animation keys with cubic-spline interpolation are skipped with a warning (export
-  linear or step keys).
+  not sent to the other machines of a network game. Animation keys with cubic-spline
+  interpolation are played along their curve as close linear keys (eight between two keys).
 - A played scene's meshes are welded: corners at one place whose normals turn less than 15
   degrees from their mean share that normal. A model meant to look faceted at finer angles than
   that is drawn smoothed there; nothing turns the welding off yet. It happens on every load (no
