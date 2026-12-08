@@ -101,6 +101,7 @@ float ripple_radius(const Bounds& body) {
 void WaterInteractions::reset(const SceneDesc& desc) {
   enabled_ = std::any_of(desc.materials.begin(), desc.materials.end(), is_water);
   materials_seen_ = desc.materials.size();
+  stale_ = false;
   snapshot_ = WaterRippleSnapshot{};
   next_serial_ = 1;
   previous_.clear();
@@ -109,9 +110,20 @@ void WaterInteractions::reset(const SceneDesc& desc) {
 }
 
 void WaterInteractions::notice_water(const SceneDesc& desc) {
-  if (enabled_ || desc.materials.size() == materials_seen_) return;
+  if (desc.materials.size() == materials_seen_) return;
+  const std::size_t first_new = std::min(materials_seen_, desc.materials.size());
+  const auto from = desc.materials.begin() + static_cast<std::ptrdiff_t>(first_new);
+  const bool added = std::any_of(from, desc.materials.end(), is_water);
   materials_seen_ = desc.materials.size();
-  enabled_ = std::any_of(desc.materials.begin(), desc.materials.end(), is_water);
+  stale_ = stale_ || added;
+  enabled_ = enabled_ || added;
+}
+
+bool WaterInteractions::needs_finding() const { return stale_ || geometry_.surfaces().empty(); }
+
+const std::vector<WaterSurface>& WaterInteractions::find_surfaces(const Scene& scene, const SceneDesc& desc) {
+  stale_ = false;
+  return geometry_.refresh(scene, desc);
 }
 
 void WaterInteractions::forget(ObjectHandle body) {
@@ -259,7 +271,7 @@ void WaterInteractions::interact_body(const Scene& scene, const std::vector<Wate
 void WaterInteractions::simulate(const Scene& scene, const SceneDesc& desc, const std::vector<WaterBodySample>& bodies,
                                  float delta) {
   age(delta);
-  const auto& surfaces = geometry_.refresh(scene, desc);
+  const auto& surfaces = find_surfaces(scene, desc);
   prune_contacts(surfaces, bodies);
   const std::size_t count = std::min(bodies.size(), kMaxWaterBodies);
   for (std::size_t i = 0; i < count; ++i) interact_body(scene, surfaces, bodies[i], delta);
@@ -275,7 +287,7 @@ void WaterInteractions::step(const Scene& scene, const SceneDesc& desc, const st
     simulate(scene, desc, bodies, delta);
     return;
   }
-  if (geometry_.surfaces().empty()) geometry_.refresh(scene, desc);  // a new world: find its water once
+  if (needs_finding()) find_surfaces(scene, desc);  // a new world, or water just added: find it now
   prime(scene, bodies);
 }
 

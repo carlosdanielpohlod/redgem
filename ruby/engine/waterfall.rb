@@ -18,10 +18,9 @@ class Waterfall
   SPEED = 1.5
   SOUND_NEAR = 6.0   # meters within which its sound is at full volume
   SOUND_FAR = 90.0   # and beyond which it is not heard
-  # Fine mist drifting up from the foot, and droplets thrown out of the pool.
-  MIST = { rate: 14.0, color: :white, alpha: [0, 70, 40, 0], speed: 0.8, spread: 70.0, life: 3.5,
-           size: [0.6, 2.0, 3.2], gravity: -0.03, lit: true, soft: 0.6 }.freeze
-  SPRAY = { rate: 45.0, color: :white, alpha: [210, 120, 0], speed: 3.5, spread: 55.0, life: 0.9,
+  # Droplets thrown out of the pool (the fine mist drifting up from it is the engine's:
+  # scene/fall_mist.hpp).
+  SPRAY = { rate: 45.0, color: :white, alpha: [170, 90, 0], speed: 3.5, spread: 55.0, life: 0.9,
             size: [0.04, 0.09], gravity: 1.0, lit: true }.freeze
   HALF = 0.5
   # Drops torn off the sheet's sides as it leaves the lip.
@@ -57,7 +56,7 @@ class Waterfall
 
   # The mist and spray emitters at the foot, `offset` from the object (at the lip).
   def self.mist(object, offset)
-    [MIST, SPRAY].map { |settings| Particles.emitter(object, offset: offset, **settings) }
+    [Particles::Emitter.new(__mist(object, offset)), Particles.emitter(object, offset: offset, **SPRAY)]
   end
 
   # The drop emitters at both sides of the lip, throwing drops the way the water goes over it.

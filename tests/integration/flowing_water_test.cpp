@@ -12,6 +12,7 @@
 
 #include "app/engine.hpp"
 #include "core/config.hpp"
+#include "scene/shapes/primitives.hpp"
 #include "temp_dirs.hpp"
 #include "test_support.hpp"
 
@@ -46,6 +47,29 @@ SceneDesc dry_scene() {
   camera.name = "Camera";
   camera.camera = CameraDesc{};
   desc.nodes = {camera};
+  return desc;
+}
+
+constexpr float kPondX = 50.0f;  // meters east of the river and the falls: a still pond of its own
+constexpr std::size_t kPositionChannels = 3;
+
+// A meter-wide still pond at height 0, far off: the scene has water before any script adds some.
+SceneDesc pond_scene() {
+  SceneDesc desc = dry_scene();
+  MaterialDesc water;
+  water.water.enabled = true;
+  desc.materials = {water};
+  MeshDesc plane;
+  plane.primitives = {make_primitive(PrimitiveShape::Plane)};
+  plane.primitives[0].material = 0;
+  const auto& positions = plane.primitives[0].positions;
+  for (std::size_t i = 0; i < positions.size(); i += kPositionChannels) plane.bounds.include(vec3_from(&positions[i]));
+  desc.meshes = {plane};
+  NodeDesc pond;
+  pond.name = "Pond";
+  pond.mesh = 0;
+  pond.local.position = {kPondX, 0.0f, 0.0f};
+  desc.nodes.push_back(pond);
   return desc;
 }
 
@@ -89,6 +113,37 @@ TEST_CASE("a river is water the Water module finds, down its slope, from the nex
   CHECK(ruby(*engine, "Water.height_at(0, 5).round(2)") == "10.0");
   CHECK(ruby(*engine, "Water.height_at(0, 20).round(2)") == "6.0");
   CHECK(ruby(*engine, "Water.under?(Vector3[0, 5, 20])") == "true");
+}
+
+TEST_CASE("a river's and a basin's water is found the moment they are made, in a scene with water already") {
+  const SceneDesc scene = pond_scene();
+  auto engine = engine_for(scene);
+  CHECK(ruby(*engine, "Water.height_at(50, 0).round(2)") == "0.0");
+  ruby(*engine, kRiver);
+  CHECK(ruby(*engine, "Water.height_at(0, 5).round(2)") == "10.0");  // no step in between
+  CHECK(ruby(*engine, "Water.depth_at(Vector3[0, 5, 20]).round(2)") == "1.0");
+  CHECK(ruby(*engine, "Water.under?(Vector3[0, 5, 20])") == "true");
+  ruby(*engine, "$fall = Waterfall.new(points: [Vector3[10, 8, 0], Vector3[10, 2, 2]], width: 2.0, basin: 4.0)");
+  CHECK(ruby(*engine, "Water.height_at(10, 3).round(2)") == "2.0");
+  CHECK(ruby(*engine, "Water.under?(Vector3[10, 1.5, 3])") == "true");
+  CHECK(ruby(*engine, "Water.height_at(50, 0).round(2)") == "0.0");  // the pond is still there
+}
+
+TEST_CASE("a copy of a pond is water the moment it is spawned") {
+  const SceneDesc scene = pond_scene();
+  auto engine = engine_for(scene);
+  CHECK(ruby(*engine, "Water.height_at(0, 0).inspect") == "nil");
+  ruby(*engine, "Scene.spawn('Pond', position: Vector3[0, 3, 0])");
+  CHECK(ruby(*engine, "Water.height_at(0, 0).round(2)") == "3.0");
+}
+
+TEST_CASE("a second river is found at once, before any step") {
+  const SceneDesc scene = dry_scene();
+  auto engine = engine_for(scene);
+  ruby(*engine, kRiver);
+  ruby(*engine, "River.new(points: [Vector3[30, 4, 0], Vector3[30, 4, 10]], width: 3.0)");
+  CHECK(ruby(*engine, "Water.height_at(30, 5).round(2)") == "4.0");
+  CHECK(ruby(*engine, "Water.height_at(0, 5).round(2)") == "10.0");
 }
 
 TEST_CASE("Waterfall.new adds a sheet and a foam pool that are not water to stand in, and mist") {

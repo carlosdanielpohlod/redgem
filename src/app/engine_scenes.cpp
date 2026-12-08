@@ -195,6 +195,7 @@ ObjectId Engine::finish_spawn(const std::vector<std::pair<ObjectId, ObjectId>>& 
     joints::create_copies({scene_, scene_desc_}, *physics_, copies, context_.scene_joints);
   }
   note_hitboxes(copies);
+  water_.rescan();  // (the copy may have water: a pond, or River.new's)
   update_scene_water(water_, scene_, scene_desc_, *physics_, 0.0f);
   for (const auto& [original, id] : copies) scripts_->attach_object(id);
   return copies.front().second;

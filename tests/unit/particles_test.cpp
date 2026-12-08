@@ -185,6 +185,9 @@ TEST_CASE("a value over life goes through its keys, evenly spread from birth to 
   CHECK(four.at(kHalf) == doctest::Approx(3.0f));
   CHECK(four.at(1.0f) == doctest::Approx(0.0f));
   CHECK(four.at(2.0f) == doctest::Approx(0.0f));  // past the end: the last key
+  const OverLife<float> eight{{0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f}, kMaxLifeKeys};  // a slow curve
+  CHECK(eight.at(1.0f / 7.0f) == doctest::Approx(1.0f));
+  CHECK(eight.at(1.0f) == doctest::Approx(7.0f));
   const OverLife<Vec3> colors{{Vec3::one(), Vec3::zero()}, 2};
   CHECK(approx_equal(colors.at(kAQuarter), Vec3::one() * (1.0f - kAQuarter), kEpsilon));
 }

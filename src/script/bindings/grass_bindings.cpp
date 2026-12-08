@@ -283,9 +283,10 @@ bool more_than_before(const BladeLook& level, const BladeLook& before) {
 void check_level(mrb_state* mrb, const BladeLevel& level, const BladeLevel& before, float fade, float end) {
   if (more_than_before(level.look, before.look))
     mrb_raise(mrb, E_ARGUMENT_ERROR, "a Grass level has more blades or segments than the one before");
-  const float all_drawn = before.from > 0.0f ? before.from + fade : before.from;
-  if (level.from <= all_drawn)
-    mrb_raise(mrb, E_ARGUMENT_ERROR, "a Grass level starts within the fade of the one before");
+  if (level.from <= fully_drawn_from(before.from, fade))
+    mrb_raise(mrb, E_ARGUMENT_ERROR,
+              "a Grass level starts within `fade:` meters of the one before (a level fades in over them, and "
+              "the next may take over only once it has: no more than two levels cross-fade at once)");
   if (level.from + fade >= end) mrb_raise(mrb, E_ARGUMENT_ERROR, "a Grass level starts too near where the field ends");
 }
 

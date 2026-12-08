@@ -213,11 +213,24 @@ TEST_CASE("Scatter.place rejects invalid LOD chains without adding partial sets"
   const std::string call = "Scatter.place('Tuft', count: 1, area: [Vector3.zero, Vector3.one], fade: 4.0, lods: ";
   for (const char* lods :
        {"false", "[false]", "[['Ground']]", "[['Nobody', 30.0]]", "[['Empty', 30.0]]", "[['Ground', -1.0]]",
-        "[['Ground', 1e100]]", "[['Ground', 3.0]]", "[['Ground', 30.0], ['Tuft', 32.0]]",
+        "[['Ground', 1e100]]", "[['Ground', 0.0]]", "[['Ground', 30.0], ['Tuft', 32.0]]",
         "[['Ground', 30.0], ['Tuft', 20.0]]", "[['Ground', 10.0], ['Tuft', 20.0], ['Ground', 30.0], ['Tuft', 40.0]]"}) {
     CHECK_MESSAGE(fails(*engine, call + lods + ")"), lods);
     CHECK(engine->scene().scattered().sets().empty());
   }
+}
+
+TEST_CASE("a replacement waits out the fade-in of the level before it, which the camera's own level has none of") {
+  SceneDesc scene = meadow();
+  auto engine = engine_for(scene);
+  const std::string call = "Scatter.place('Tuft', count: 1, area: [Vector3.zero, Vector3.one], fade: 4.0, lods: ";
+  CHECK(ruby(*engine, call + "[['Ground', 3.0], ['Tuft', 7.5]]).count") == "1");  // nearer than the fade: fine
+  CHECK(fails(*engine, call + "[['Ground', 3.0], ['Tuft', 7.0]])"));              // the second within it
+  constexpr double kDrawnFrom = 10.0;  // a base level that fades in from here
+  scene.nodes[kTuftNode].props["visible_from"] = kDrawnFrom;
+  auto far = engine_for(scene);
+  CHECK(fails(*far, call + "[['Ground', 13.0]])"));
+  CHECK(ruby(*far, call + "[['Ground', 14.5]]).count") == "1");
 }
 
 TEST_CASE("Scatter.place keeps all LOD transitions inside the base drawing range") {

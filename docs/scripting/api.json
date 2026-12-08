@@ -5610,7 +5610,7 @@
             {"name": "spin", "type": "Numeric", "keyword": true, "optional": true, "default": "0.0"}
           ],
           "returns": {"type": "Integer"},
-          "about": "adds particles; returns how many (size, color and alpha may be lists over their life)"
+          "about": "adds particles; returns how many (size, color and alpha may be lists of up to 8 values over their life)"
         },
         {
           "name": "emitter",
