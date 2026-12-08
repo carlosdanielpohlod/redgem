@@ -55,6 +55,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A character (`body = "character"`) left standing on a slope it can walk on no longer slides
+  slowly down it. Each step, the ground took only the part of gravity that went into the slope
+  and let the part along it through: about 0.1 m a second on a 20 degree slope. The ground now
+  takes the part along the slope too, so the character stays put. Walking up and down slopes,
+  falling, and sliding down slopes too steep to walk on are unchanged.
 - Normal maps lit their bumps as dents: their green (up the picture, as glTF and OpenGL lay it)
   was read as down it. Objects' normal maps and ground layers' now light as they do in the
   modeling tools they were made in. On the island's rocks, stumps and logs, the engine's shading
