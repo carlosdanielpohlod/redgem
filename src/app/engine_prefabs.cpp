@@ -62,8 +62,7 @@ const prefabs::Source& Engine::load_runtime_prefab(const std::string& file) {
   // (Its levels of detail are the engine's doing: they do not count against the game's budget.)
   if (presenter_->draws_pictures()) add_played_levels(prefab.scene);
   prefabs::transfer_assets(scene_desc_, prefab);
-  runtime_prefab_bytes_ += bytes;
-  ++scene_generation_;
+  runtime_prefab_bytes_ += bytes;  // (the presenter follows the assets added: the scene's stay on the card)
   return runtime_prefabs_.emplace(file, std::move(prefab)).first->second;
 }
 

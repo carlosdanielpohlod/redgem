@@ -71,6 +71,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- A running game no longer keeps its scene's picture files in memory once the graphics card has
+  them: a big scene with about 320 MB of pictures settles about 180 MB lower once loaded (its
+  peak, while the pictures go up, stays where it was), and the river showcase peaks at 300 MB
+  instead of 520 MB. A spawned prefab's assets join the scene on the card instead of sending the whole
+  scene again, and `Grass.field` reads a picture whose file is gone back from the card. The
+  editor keeps its own copy for saving and for sending the scene again after Stop.
 - Water costs about half as much a pixel: the sun's shadow is looked up once a pixel, not three
   times; reflections march 8 steps with 8 halvings instead of 32 with 5; flowing water takes one
   guess at what it refracts, marches reflections only where it reflects much, and ripples with

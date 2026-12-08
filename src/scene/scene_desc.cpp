@@ -20,6 +20,16 @@ bool whole_triangles_of(const std::vector<std::uint32_t>& indices, std::size_t v
 
 }  // namespace
 
+std::size_t release_picture_files(std::vector<ImageData>& images, std::size_t count) {
+  std::size_t freed = 0;
+  for (std::size_t i = 0; i < std::min(count, images.size()); ++i) {
+    freed += images[i].encoded.capacity();
+    std::vector<std::uint8_t>().swap(images[i].encoded);
+    images[i].released = true;
+  }
+  return freed;
+}
+
 std::string primitive_shape_problem(const PrimitiveDesc& primitive) {
   const std::size_t vertex_count = primitive.positions.size() / config::kFloatsPerPosition;
   if (vertex_count == 0) return "primitive has no vertices";

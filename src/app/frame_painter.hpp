@@ -34,6 +34,12 @@ class FramePainter {
   void assume_uploaded(int scene_generation) { uploaded_generation_ = scene_generation; }
   // The generation of the game's scene whose assets the renderer holds; kNothingUploaded before any.
   int uploaded_generation() const { return uploaded_generation_; }
+  // How many of the pictures of the scene of `generation` the renderer holds (see
+  // Presenter::pictures_on_card): none of a generation it was not given.
+  std::size_t pictures_on_card(int generation) const;
+  // Whether the renderer took assets the game added to its scene (a spawned prefab's, Grass.field's)
+  // since the painter was made.
+  bool took_added_assets() const { return took_added_assets_; }
 
   static constexpr int kNothingUploaded = -1;
 
@@ -41,10 +47,12 @@ class FramePainter {
   void follow_game(const FrameView& view);
   // Uploads the scene of a generation it has not drawn yet, taking what was readied for it.
   void take_scene(const FrameView& view);
+  void follow_added_assets(const FrameView& view);
   static UnderwaterView underwater_of(const FrameView& view, const Camera3D& camera);
 
   Renderer& renderer_;
   int uploaded_generation_ = kNothingUploaded;
+  bool took_added_assets_ = false;
   std::filesystem::path images_dir_;
 };
 

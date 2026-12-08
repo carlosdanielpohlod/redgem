@@ -262,7 +262,7 @@ void Engine::present() {
   controls_ = touch != nullptr ? control_circles(*touch) : std::vector<ControlCircle>();
   hand_to_presenter();
   render_poses_.restore(scene_);
-  forget_decoded_pictures();  // (the presenter has the scene's pictures by now)
+  forget_pictures_on_card();
 }
 
 void Engine::hand_to_presenter() {

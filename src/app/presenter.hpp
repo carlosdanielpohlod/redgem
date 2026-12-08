@@ -109,6 +109,9 @@ class Presenter {
   // Whether it draws the scene's pictures: the pictures of a scene read in the background are
   // decoded there for it, and prepare_scene has them on the graphics card once it says ready.
   virtual bool draws_pictures() const { return false; }
+  // How many of the pictures of the scene of `generation` (its first ones) the graphics card holds
+  // by now: the engine lets go of their files' bytes. None from a presenter that does not draw.
+  virtual std::size_t pictures_on_card(int /*generation*/) const { return 0; }
   // The player's display settings (Settings in Ruby): the presenter takes what it can of them,
   // the ones the game starts with and each the game's scripts change. One that shows the game in
   // no window of its own takes no window's (the editor's view takes the quality; nobody, none).

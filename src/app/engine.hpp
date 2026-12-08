@@ -338,7 +338,9 @@ class Engine {
   void advance_activation();
   void complete_activation();
   void drop_activation();
-  // Pictures decoded in the background are dropped once the presenter had them.
+  // Pictures decoded in the background are dropped once the presenter had them, and so are the
+  // files' bytes of the pictures the graphics card holds by now.
+  void forget_pictures_on_card();
   void forget_decoded_pictures();
 
   void fixed_step(float dt);
