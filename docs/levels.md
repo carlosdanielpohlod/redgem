@@ -436,7 +436,7 @@ forest = Scatter.place("Tree", count: 2_000, area: [corner_a, corner_b], seed: 7
 The first time the set is drawn, the engine takes 64 pictures of the template's own mesh (here
 `Tree`, so the far forest keeps its full detail) from directions spread over the upper half of a sphere around it, each with its color,
 its normals and how deep each pixel is, into one texture of `impostor_atlas` pixels across (1024
-unless given; 256 to 2048, a power of two). That takes a few milliseconds; the pictures are kept
+unless given; 256 to 2048, a power of two). That takes about 60 milliseconds; the pictures are kept
 for the rest of the game, shared by every set and object of that mesh and size. A 1024 atlas takes
 about 7 MB of graphics memory (its colors compressed where the card can).
 

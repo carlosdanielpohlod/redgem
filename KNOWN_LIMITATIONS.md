@@ -146,7 +146,7 @@ the same pull request.
   shows its side. A mirrored copy (a negative scale) shows the unmirrored mesh's pictures, and what
   glows (emission) is not in them. Their colors are blended between pictures as stored (sRGB), and
   their shadows are the picture seen from the sun, a little softer at its edges than the mesh's.
-  The pictures are baked each time a game starts (a few milliseconds a mesh), not kept on disk.
+  The pictures are baked each time a game starts (about 60 milliseconds a mesh and atlas), not kept on disk.
 - The capture of the surroundings (one cube face a frame, for reflections and ambient light) leaves
   out a scattered copy whose radius is under a twentieth of its distance from the camera: a 0.3 m
   clump of grass past 6 m, a 1 m rock past 20 m, a 5 m tree past 100 m. Past that, a reflection
