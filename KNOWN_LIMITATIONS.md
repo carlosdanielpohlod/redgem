@@ -144,8 +144,8 @@ the same pull request.
   grow on a ground layer and hand over to it (`cover_from:`).
 - Impostors (`impostor_from:`) are pictures taken from above the horizon: a copy seen from below
   shows its side. A mirrored copy (a negative scale) shows the unmirrored mesh's pictures, and what
-  glows (emission) is not in them. Their colors are blended between pictures as stored (sRGB), and
-  their shadows are the picture seen from the sun, a little softer at its edges than the mesh's.
+  glows (emission) is not in them. Their shadows are the picture seen from the sun, a little softer
+  at its edges than the mesh's.
   The pictures are baked each time a game starts (about 60 milliseconds a mesh and atlas), not kept on disk.
 - The capture of the surroundings (one cube face a frame, for reflections and ambient light) leaves
   out a scattered copy whose radius is under a twentieth of its distance from the camera: a 0.3 m
@@ -158,15 +158,11 @@ the same pull request.
   among each other. A picture changed in place, under the same image, is not measured again.
   Copies on ground whose terrain has no ground layers drawn
   (phones without the texture units for them) end at `cover_from:` with no meadow beyond.
-- Grass blades (`Grass.field`) are shaped by a few numbers, the same for every blade of a field:
-  no seed heads, clumps of their own or tufts that arch together yet. A blade takes one column of
-  its material's picture, not a whole blade cut out of it. Blades shrinking away toward a lighter
-  level move without telling temporal anti-aliasing how (only the camera's and the wind's motion
-  is told), which may smear them a little while the camera moves. A removed field's blade meshes
-  stay loaded until the scene changes.
-- Ground cover cards (`GroundCover.field`) are flat pictures: seen edge on, a standing card is a
-  line. A field takes its cells at random from one atlas, every cell as often and all leaning
-  within the same `lie:`; lying litter and standing sprouts are two fields. Far off, a cell's
+- Grass blades (`Grass.field`) are shaped by a few numbers, the same for every blade of a field.
+  A blade takes one column of its material's picture, not a whole blade cut out of it: the
+  blade's outline is its geometry's.
+- Ground cover cards (`GroundCover.field`) are flat pictures (crossed in pairs with `crossed:`).
+  Each cell's own look (`weights:`, `lies:`) needs an atlas of at most 32 cells. Far off, a cell's
   cut-out thins as its picture's smaller mipmaps blur its alpha.
 - Temporal anti-aliasing (`antialias = "temporal"`) smears detail when the camera moves fast,
   such as a chase camera behind a fast car. Local high-motion and opening-edge rejection reduces
@@ -212,10 +208,8 @@ the same pull request.
   thing, so glass or leaf cards in front of a waterfall show behind it. Removing a river or a
   waterfall keeps its material and mesh until the scene loads again. They are made by scripts
   while the game runs, not placed in the editor.
-- Only a material's color pictures of 8-bit RGB or RGBA get smaller copies made in linear light.
-  Gray color pictures, KTX2 pictures that bring their own copies, ground layers and particle
-  pictures take the card's copies, averaged as sRGB values: a fine light and dark pattern on them
-  looks a little darker from afar. A picture is sorted as color or data when it is first sent to
+- KTX2 pictures that bring their own smaller copies keep them as made; deeper than 8-bit pictures
+  get the card's, averaged as stored. A picture is sorted as color or data when it is first sent to
   the card: one that a material starts reading as a color later (in the editor) keeps its copies
   until the scene loads again. A scene that is not decoded ahead makes these copies on the main
   thread, after decoding the picture there.
@@ -271,11 +265,9 @@ the same pull request.
   renderer: a game drawn through two cameras in the same frame (a split screen) shares one
   exposure, which starts anew whenever the camera drawn changes. It has been seen on desktop
   OpenGL only.
-- Leaves lit from behind (`foliage_translucency`) take the sun's light only, through every
-  textured cut-out or blended material alike, as if each were a thin leaf: point and spot lights
-  do not shine through, there is no per-material thickness or translucency map, and a fence
-  drawn as a cut-out glows in the sun the same way. Far-away foliage is still each copy's own
-  mesh: impostors are a planned follow-up.
+- Leaves lit from behind (`foliage_translucency`) let the same share of light through all over a
+  material (its `translucency`): there is no thickness or translucency map, so a leaf's veins
+  and its thin edge glow alike.
 - With `msaa`, the camera's view draws each cut-out triangle twice: once for its depth, then for
   its light.
   Far, dense grass that covers few pixels pays for its triangles twice and saves little light.

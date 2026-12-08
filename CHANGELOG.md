@@ -36,6 +36,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- Leaves lit from behind take the light of point and spot lights too, held back by their shadows,
+  not only the sun's. A material's custom property `translucency` (0 to 1) says how much of that
+  light it lets through: less for thick leaves, 0 for a fence cut out as leaves are.
+- `GroundCover.field` takes `weights:` (how often each cell of the atlas shows), `lies:` (how each
+  cell leans: lying litter and standing sprouts in one field) and `crossed: true` (standing cards
+  in crossed pairs, so one seen edge on still shows the other).
+
 - Impostors for far trees and large props (`impostor_from:` and `impostor_atlas:` on
   `Scatter.place`, and the `impostor_from` / `impostor_atlas` properties of an object): past that
   distance each copy is one quad showing pictures of its mesh, taken from 64 directions above it the
@@ -136,6 +143,16 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   dither cannot do without holes. `Grass.field`'s error for its levels says the same.
 
 ### Fixed
+
+- Gray pictures, ground layers' color pictures, and UI and particle pictures whose import settings
+  ask for mipmaps get their smaller copies made in linear light, as 8-bit color pictures did: a
+  fine light and dark pattern on them no longer darkens from afar.
+- An impostor blends its pictures in linear light, not as stored sRGB values: no darker seams
+  where two pictures meet.
+- Grass blades that shrink away toward a lighter level tell temporal anti-aliasing where they were
+  the frame before, so they no longer smear while the camera moves.
+- A removed `Grass.field` or `GroundCover.field` lets its blade meshes go at once, not when the
+  scene changes.
 
 - Foam where water meets rocks and banks no longer draws hard white triangles and straight bands.
   The shore's distance came from the bottom's plane under one pixel, so it jumped from one of the

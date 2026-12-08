@@ -198,12 +198,13 @@ float coverageTexel(vec2 uv) { return drawsImpostor() ? impostorCoverage() : tex
 )GLSL";
 
 // The lit and motion passes' part: what the impostor shows at a pixel, its three nearest pictures
-// blended. Needs kImpostorPictures and texture0 (the pictures' colors) before it.
+// blended. Needs kImpostorPictures, kSrgbDecode and texture0 (the pictures' colors) before it.
 inline constexpr const char* kImpostorFragment = R"GLSL(
 uniform sampler2D impostorSurface;  // the pictures' normals (rgb, in the mesh's own space) and depths (a)
 
-// What the impostor shows at a pixel: its color (sRGB) and cut-out, its normal, and where its
-// surface is (from the sphere's middle, in radii), both in the copy's own space.
+// What the impostor shows at a pixel: its color and cut-out, its normal, and where its surface is
+// (from the sphere's middle, in radii), both in the copy's own space. A picture's color is sRGB, as
+// stored; blended, the impostor's is linear light, so that pictures mix as light does.
 struct ImpostorTexel {
   vec4 color;
   vec3 normal;
@@ -237,7 +238,7 @@ ImpostorTexel blended(ImpostorTexel a, ImpostorTexel b, ImpostorTexel c, vec3 we
   float alpha = keptAlpha(alphas, weights);
   vec3 share = weights * alphas;
   vec3 w = share / max(share.x + share.y + share.z, IMPOSTOR_TINY);
-  vec3 color = a.color.rgb * w.x + b.color.rgb * w.y + c.color.rgb * w.z;
+  vec3 color = linearFromSrgb(a.color.rgb) * w.x + linearFromSrgb(b.color.rgb) * w.y + linearFromSrgb(c.color.rgb) * w.z;
   vec3 normal = a.normal * w.x + b.normal * w.y + c.normal * w.z;
   vec3 surface = a.surface * w.x + b.surface * w.y + c.surface * w.z;
   return ImpostorTexel(vec4(color, alpha), normal * inversesqrt(max(dot(normal, normal), IMPOSTOR_TINY)), surface);
@@ -252,13 +253,17 @@ ImpostorTexel impostorTexel() {
                  pictureTexel(cells.third, point, eye), cells.weights);
 }
 
-// What a part shows at `uv` of its base color: its picture's texel, or the impostor's color.
+// What a part shows at `uv` of its base color: its picture's texel (sRGB), or the impostor's color
+// (linear: see baseLinear).
 ImpostorTexel impostorHere;  // (what the impostor showed, for the lit pass's light)
 vec4 baseTexel(vec2 uv) {
   if (!drawsImpostor()) return texture(texture0, uv);
   impostorHere = impostorTexel();
   return impostorHere.color;
 }
+
+// A base color texel's light: a picture's decoded, an impostor's as blended.
+vec3 baseLinear(vec3 texel) { return drawsImpostor() ? texel : linearFromSrgb(texel); }
 )GLSL";
 
 // The lit pass's part: an impostor's normal and surface in the world. Needs fragNormal, fragUp,

@@ -71,7 +71,7 @@ TEST_CASE("blended materials: their nearly opaque core with the opaque surfaces,
   CHECK(rest.cutoff == doctest::Approx(kInvisibleAlpha));
   CHECK(rest.ceiling == doctest::Approx(kBlendCore));  // what the core drew is not drawn again
   CHECK(rest.mixed);
-  CHECK(rest.two_sided);         // a card, seen from both sides
+  CHECK(rest.two_sided);        // a card, seen from both sides
   CHECK(rest.sway == kNoWind);  // a texture's alpha does not make it foliage
 }
 
@@ -93,20 +93,19 @@ TEST_CASE("a material nothing has found foliage is not, whatever its texture's a
 TEST_CASE("leaves are found foliage, scattered or placed by hand; fur, glass and what is said not are not") {
   MaterialDesc said_not = material(AlphaMode::Mask, true);
   said_not.foliage = false;
-  const std::vector<MaterialDesc> loaded = {
-      material(AlphaMode::Mask, true),    // a hand-placed tree's leaves
-      material(AlphaMode::Mask, true),    // a scattered plant's
-      material(AlphaMode::Blend, true),   // scattered grass cards
-      material(AlphaMode::Blend, true),   // hand-placed window glass
-      material(AlphaMode::Mask, true),    // a deer's fur, on its skeleton
-      material(AlphaMode::Mask, false),   // untextured: a fence of color
-      material(AlphaMode::Opaque, true),  // a rock
-      said_not};
+  const std::vector<MaterialDesc> loaded = {material(AlphaMode::Mask, true),    // a hand-placed tree's leaves
+                                            material(AlphaMode::Mask, true),    // a scattered plant's
+                                            material(AlphaMode::Blend, true),   // scattered grass cards
+                                            material(AlphaMode::Blend, true),   // hand-placed window glass
+                                            material(AlphaMode::Mask, true),    // a deer's fur, on its skeleton
+                                            material(AlphaMode::Mask, false),   // untextured: a fence of color
+                                            material(AlphaMode::Opaque, true),  // a rock
+                                            said_not};
   const std::vector<bool> planted = {false, true, true, false, false, true, true, true};
   const std::vector<bool> skinned = {false, false, false, false, true, false, false, false};
   const std::vector<MaterialDesc> drawn = with_found_foliage(loaded, planted, skinned);
-  const std::vector<std::optional<bool>> expected = {true, true, true, std::nullopt, std::nullopt,
-                                                     std::nullopt, std::nullopt, false};
+  const std::vector<std::optional<bool>> expected = {true,         true,         true,         std::nullopt,
+                                                     std::nullopt, std::nullopt, std::nullopt, false};
   for (std::size_t i = 0; i < expected.size(); ++i) {
     INFO("material ", i);
     CHECK(drawn[i].foliage == expected[i]);
@@ -126,8 +125,8 @@ TEST_CASE("a material is skinned when a mesh a skeleton poses is drawn with it")
   unposed.material = 3;
   unposed.joints = {0, 0, 0, 0};
   scene.meshes.resize(3);
-  scene.meshes[0].primitives = {fur};       // a deer
-  scene.meshes[1].primitives = {leaf};      // a tree
+  scene.meshes[0].primitives = {fur};   // a deer
+  scene.meshes[1].primitives = {leaf};  // a tree
   scene.meshes[2].primitives = {unposed};
   scene.skins.resize(1);
   scene.nodes.resize(3);
@@ -221,9 +220,19 @@ TEST_CASE("sunlight comes through foliage lit from behind, and through nothing e
   constexpr float kTranslucency = 0.7f;
   CHECK(translucency_of(leaves(AlphaMode::Mask), kTranslucency) == doctest::Approx(kTranslucency));
   CHECK(translucency_of(leaves(AlphaMode::Blend), kTranslucency) == doctest::Approx(kTranslucency));
-  CHECK(translucency_of(material(AlphaMode::Mask, true), kTranslucency) == kNoTranslucency);  // fur
+  CHECK(translucency_of(material(AlphaMode::Mask, true), kTranslucency) == kNoTranslucency);   // fur
   CHECK(translucency_of(material(AlphaMode::Mask, false), kTranslucency) == kNoTranslucency);  // a fence of color
   CHECK(translucency_of(material(AlphaMode::Opaque, true), kTranslucency) == kNoTranslucency);
+}
+
+TEST_CASE("a foliage material lets its own share of the environment's translucency through") {
+  constexpr float kTranslucency = 0.8f;
+  constexpr float kShare = 0.25f;
+  MaterialDesc thick = leaves(AlphaMode::Mask);
+  thick.translucency = kShare;
+  CHECK(translucency_of(thick, kTranslucency) == doctest::Approx(kTranslucency * kShare));
+  thick.translucency = 0.0f;  // a fence cut out as leaves are
+  CHECK(translucency_of(thick, kTranslucency) == kNoTranslucency);
 }
 
 TEST_CASE("the camera's opaque pass draws the depth of what an alpha test cuts first, and of nothing else") {

@@ -15,6 +15,7 @@ namespace redgem::shaders {
 
 inline constexpr const char* kPreviousTexels = "previousTexels";
 inline constexpr const char* kPreviousTime = "previousTime";
+inline constexpr const char* kPreviousViewPosition = "previousViewPos";
 inline constexpr const char* kViewProjection = "viewProjection";
 inline constexpr const char* kCovering = "covering";
 inline constexpr const char* kPreviousViewProjection = "previousViewProjection";
@@ -46,11 +47,13 @@ void main() {
   vec4 look = texelOf(frameTexels, record + LOOK_TEXEL);
   float ground = toWorld[3].y;
   if (posed(look)) toWorld = skeletonPose(frameTexels, int(look.a));
+  vec3 origin = toWorld[3].xyz;
   vec3 position = shaped(blade.position, frameTexels, shapeKeysOf(frameTexels, record), POSITION_DELTA);
   fragLocal = position;
   vec4 world = placedBy(toWorld, position, ground, frameTexels, record, time, false);
   nowClip = viewProjection * world;
-  beforeClip = previousViewProjection * placedBefore(toWorld, position, ground, record, previousTime);
+  vec3 before = bladeBefore(vertexPosition, origin, position);
+  beforeClip = previousViewProjection * placedBefore(toWorld, before, ground, record, previousTime);
   gl_Position = matProjection * matView * world;
 }
 )GLSL";
@@ -195,14 +198,14 @@ void main() {
 
 // The motion pass's fragment shader, whole: its fading copies as the lit pass's (copy_fade.hpp).
 inline std::string motion_fragment() {
-  return std::string(kMotionHead) + kCopyFade + kMotionSwitchOn + kMotionOf + kImpostorCommon + kImpostorPictures +
-         kImpostorFragment + kMotionMain;
+  return std::string(kMotionHead) + kCopyFade + kMotionSwitchOn + kMotionOf + kSrgbDecode + kImpostorCommon +
+         kImpostorPictures + kImpostorFragment + kMotionMain;
 }
 
 // The motion pass's vertex shader, whole: the lit pass's placement, done twice.
 inline std::string motion_vertex() {
   return std::string(kVertexHead) + kWaterWaves + shape_key_limits() + blade_limits() + kGrassBlades + kImpostorCommon +
-         kImpostorVertex + kVertexPlacement + kMotionVertexMain;
+         kImpostorVertex + kVertexPlacement + kBladeMotion + kMotionVertexMain;
 }
 
 }  // namespace redgem::shaders

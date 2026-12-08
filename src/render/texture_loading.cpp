@@ -95,10 +95,21 @@ Texture2D with_smaller_copies(Texture2D texture) {
   return filtered(texture);
 }
 
-// The channels of a picture of 8-bit RGB or RGBA texels; 0 for any other format.
+// The channels of a picture of 8-bit texels (gray, gray and alpha, RGB or RGBA); 0 for any other
+// format.
 int byte_channels(int format) {
-  if (format == PIXELFORMAT_UNCOMPRESSED_R8G8B8) return kRgbChannels;
-  return format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 ? kRgbaChannels : 0;
+  switch (format) {
+    case PIXELFORMAT_UNCOMPRESSED_GRAYSCALE:
+      return kGrayChannels;
+    case PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA:
+      return kGrayAlphaChannels;
+    case PIXELFORMAT_UNCOMPRESSED_R8G8B8:
+      return kRgbChannels;
+    case PIXELFORMAT_UNCOMPRESSED_R8G8B8A8:
+      return kRgbaChannels;
+    default:
+      return 0;
+  }
 }
 
 // The bytes of a picture and the smaller copies it holds.
@@ -114,7 +125,7 @@ int chain_size(const Image& picture) {
   return bytes;
 }
 
-// A color picture of 8-bit RGB or RGBA texels with its smaller copies made in linear light
+// A color picture of 8-bit texels with its smaller copies made in linear light
 // (render/srgb_mipmaps.hpp); empty when there is no memory for them. Caller releases it.
 Image with_linear_mipmaps(const Image& picture, int channels) {
   const std::size_t size = srgb_chain_bytes(picture.width, picture.height, channels);
@@ -167,9 +178,8 @@ Texture2D card_texture(const Image& picture) {
   return plain_texture(picture);
 }
 
-// Whether a picture gets its smaller copies made in linear light: a color one of 8-bit RGB or RGBA
-// texels (`channels` from byte_channels). Other formats, gray or deeper than 8 bits, keep theirs
-// and get the card's copies.
+// Whether a picture gets its smaller copies made in linear light: a color one of 8-bit texels
+// (`channels` from byte_channels). Deeper formats keep theirs and get the card's copies.
 bool gets_linear_mipmaps(PictureUse use, int channels) { return use == PictureUse::Color && channels != 0; }
 
 // A scene's picture decoded on the CPU, no bigger than the game's cap, with its smaller copies
@@ -204,6 +214,18 @@ Image decode_picture_file(const std::filesystem::path& file) {
   Image decoded = decode_picture(*encoded);
   if (IsImageValid(decoded)) fit_picture(decoded, import_settings::texture_settings(file).max_size);
   return decoded;
+}
+
+// A picture of a file whose import settings ask for mipmaps, with them made in linear light when
+// its texels are bytes (render/srgb_mipmaps.hpp): it is a color picture (UI, particles).
+Image with_asked_mipmaps(Image decoded, const std::filesystem::path& file) {
+  if (!IsImageValid(decoded)) return decoded;
+  const int channels = byte_channels(decoded.format);
+  if (channels == 0 || !import_settings::texture_settings(file).mipmaps) return decoded;
+  const Image chain = with_linear_mipmaps(decoded, channels);
+  if (!IsImageValid(chain)) return decoded;  // (the card's copies, then)
+  UnloadImage(decoded);
+  return chain;
 }
 
 }  // namespace
@@ -262,9 +284,10 @@ void fit_picture(Image& image, int max_size) {
 
 Texture2D load_picture_file(const std::filesystem::path& folder, const std::string& name) {
   const auto file = picture_file(folder, name);
-  Image decoded = file ? decode_picture_file(*file) : Image{};
-  if (!IsImageValid(decoded))
+  Image decoded = file ? with_asked_mipmaps(decode_picture_file(*file), *file) : Image{};
+  if (!IsImageValid(decoded)) {
     log::warning("picture '" + printable(name) + "' is missing or unreadable; using a checkerboard");
+  }
   const Texture2D texture = texture_or_placeholder(decoded);
   UnloadImage(decoded);
   return texture;

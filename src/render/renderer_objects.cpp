@@ -23,6 +23,7 @@ using render_math::kOn;
 using render_math::to_raylib;
 
 constexpr std::size_t kVec4 = 4;
+constexpr std::size_t kVec2 = 2;
 
 // A switch of the lit shader: on for a material that has that texture.
 float on_with(int image) { return image != kNoIndex ? kOn : kOff; }
@@ -365,11 +366,14 @@ void Renderer::Impl::send_blade_kinds(const BladeLook& look, const BladeUniforms
   rlSetUniform(uniforms.dry_tint, &look.dry_tint.x, SHADER_UNIFORM_VEC3, 1);
 }
 
-// A card mesh's atlas, or that its mesh draws blades (no columns; see shaders/grass_blades.hpp).
+// A card mesh's atlas, or that its mesh draws blades (no columns; see shaders/grass_blades.hpp):
+// then whether its cards stand crossed and its cells have looks of their own (sent as its columns).
 void Renderer::Impl::send_blade_cards(const CardAtlas& atlas, const BladeUniforms& uniforms) {
   const std::array<float, kVec4> cards{static_cast<float>(atlas.columns), static_cast<float>(atlas.rows), atlas.aspect,
                                        atlas.least_tilt};
   rlSetUniform(uniforms.cards, cards.data(), SHADER_UNIFORM_VEC4, 1);
+  const std::array<float, kVec2> looks{atlas.crossed ? kOn : kOff, atlas.cells.empty() ? kOff : kOn};
+  rlSetUniform(uniforms.card_looks, looks.data(), SHADER_UNIFORM_VEC2, 1);
 }
 
 // A blade mesh's look, or that the part draws no blades.

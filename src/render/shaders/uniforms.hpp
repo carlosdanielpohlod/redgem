@@ -43,6 +43,7 @@ inline constexpr const char* kBladeBend = "bladeBend";
 inline constexpr const char* kBladeColumns = "bladeColumns";
 inline constexpr const char* kBladeColumnCount = "bladeColumnCount";
 inline constexpr const char* kBladeCards = "bladeCards";
+inline constexpr const char* kBladeCardLooks = "bladeCardLooks";
 inline constexpr const char* kLevelRange = "levelRange";
 inline constexpr const char* kMetallic = "metallic";
 inline constexpr const char* kRoughness = "roughness";

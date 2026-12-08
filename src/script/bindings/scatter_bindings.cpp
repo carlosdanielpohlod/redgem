@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "scene/blade_mesh.hpp"
 #include "scene/ground/ground_weights.hpp"
 #include "scene/impostor.hpp"
 #include "scene/scatter.hpp"
@@ -226,8 +227,14 @@ mrb_value scatter_remove(mrb_state* mrb, mrb_value) {
   return mrb_bool_value(scene(mrb).scattered().remove(static_cast<int>(id)));
 }
 
+// Scatter.clear: every set goes, grass fields' blade meshes with them (scene/blade_mesh.hpp).
 mrb_value scatter_clear(mrb_state* mrb, mrb_value) {
-  scene(mrb).scattered().clear();
+  Scattered& scattered = scene(mrb).scattered();
+  const std::vector<ScatterSet> gone = scattered.sets();
+  scattered.clear();
+  if (context(mrb).scene_desc != nullptr) {
+    for (const ScatterSet& set : gone) empty_unused_blade_meshes(*context(mrb).scene_desc, {}, set);
+  }
   return mrb_nil_value();
 }
 

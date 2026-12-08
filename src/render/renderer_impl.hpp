@@ -347,6 +347,7 @@ struct TemporalState {
   Vector2 previous_jitter{};
   Matrix view_projection{};           // this frame's camera, without the jitter
   Matrix previous_view_projection{};  // the last frame's
+  Vec3 previous_position;             // the camera's, the last frame (this frame's, with no history)
   float time = 0.0f;                  // the wind's clock, this frame and the last
   float previous_time = 0.0f;
 };
@@ -498,6 +499,7 @@ struct Renderer::Impl {
   std::vector<std::vector<GpuPrimitive>> meshes;  // per MeshDesc
   std::vector<Bounds> mesh_bounds;                // per MeshDesc, in the mesh's own space
   std::vector<GpuBlades> blade_looks;             // of the blade meshes' parts (GpuPrimitive::blades)
+  std::vector<int> blade_meshes;                  // which meshes are of blades
   // Impostors, by number (render_math::impostor_mesh names one as a mesh), and the bake's shader.
   std::vector<render_detail::GpuImpostor> impostors;
   render_detail::BakeProgram bake_program;
@@ -906,6 +908,9 @@ struct Renderer::Impl {
   // The blades of the scene's blade meshes after `first`, their looks and their pictures' blades.
   void note_blade_meshes(const SceneDesc& desc, std::size_t first);
   const std::vector<float>& columns_of(const SceneDesc& desc, int material);
+  std::vector<float> columns_for(const SceneDesc& desc, const BladeLook& look, int material);
+  // Lets go of the buffers of the blade meshes a removed field emptied (scene/blade_mesh.hpp).
+  void release_emptied_blade_meshes(const SceneDesc& desc);
   void upload_changed_rows();
 
   // --- Lights, atmosphere and the sky (renderer_environment.cpp) --------------------------------
@@ -1195,6 +1200,7 @@ struct Renderer::Impl {
   // Whether the environment asks for it, and whether the frames before can be used (see
   // temporal.hpp); the shift of this frame's fine patterns.
   void begin_temporal(const Environment& env, const Camera3D& camera);
+  void move_view(const render_math::TemporalView& view);
   render_math::TemporalView temporal_view(const Camera3D& camera) const;
   // Moves the view of the lit pass (between BeginMode3D and EndMode3D) by this frame's jitter,
   // keeping the view without it.

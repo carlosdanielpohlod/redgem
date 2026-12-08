@@ -1,26 +1,28 @@
 #pragma once
 
-// The lit fragment shader's leaves lit from behind (see lit_fragment.hpp): sunlight that comes
-// through a thin leaf toward the eye, held back by the sun's shadow (lit_shadows.hpp) on the
-// leaf's side facing the sun.
+// The lit fragment shader's leaves lit from behind (see lit_fragment.hpp): the sun's and the point
+// and spot lights' light that comes through a thin leaf toward the eye, held back by each light's
+// shadow (lit_shadows.hpp) on the leaf's side facing it.
 
 namespace redgem::shaders {
 
 inline constexpr const char* kLitFoliage = R"GLSL(
-uniform float foliageTranslucency;  // 0 to 1 of the light (sun and sky) a leaf lets through (0: not foliage)
+// 0 to 1 of the light (sun, lamps and sky) a leaf lets through: the environment's, times the
+// material's own share (0: not foliage, or a fence that lets none through).
+uniform float foliageTranslucency;
 
 // Of the light through a leaf, the share that glows most looking into the sun: the rest spreads
 // out as a soft light all over the leaf's back.
 const float LEAF_GLARE_SHARE = 0.5;
 const float LEAF_GLARE_POWER = 4.0;  // how tight that glow is around the sun
 
-// Whether the sun lights the side of a leaf away from the eye (`n` is the side the eye sees), and
+// Whether a light lights the side of a leaf away from the eye (`n` is the side the eye sees), and
 // the leaf lets that light through.
-bool litThrough(vec3 n, vec3 toSun) { return foliageTranslucency > 0.0 && dot(n, toSun) < 0.0; }
+bool litThrough(vec3 n, vec3 toLight) { return foliageTranslucency > 0.0 && dot(n, toLight) < 0.0; }
 
-// The side of a surface its sun shadow is looked up on: a leaf lit through, on its far side (the
-// one the sun reaches), so one lookup serves both its sides.
-vec3 sunSide(vec3 n, vec3 toSun) { return litThrough(n, toSun) ? -n : n; }
+// The side of a surface a light's shadow is looked up on: a leaf lit through, on its far side (the
+// one the light reaches), so one lookup serves both its sides.
+vec3 litSide(vec3 n, vec3 toLight) { return litThrough(n, toLight) ? -n : n; }
 
 // How much deeper than its top light going through a leaf goes into its pigment: what comes out
 // of its far side is its color, saturated (the yellow-green glow of a leaf against the light).
@@ -41,13 +43,13 @@ vec3 leafTint(vec3 albedo) {
   return min(deep * bright / max(dot(deep, LEAF_LUMA), EPSILON), vec3(1.0));
 }
 
-// The sunlight that comes through a leaf lit from behind, before its shadow: tinted by the leaf's
-// own color, as light through a leaf is.
-vec3 throughLeaf(vec3 n, vec3 v, vec3 toSun, vec3 albedo) {
-  if (!litThrough(n, toSun)) return vec3(0.0);
-  float glare = pow(clamp(dot(-v, toSun), 0.0, 1.0), LEAF_GLARE_POWER);
-  float through = mix(dot(-n, toSun), glare, LEAF_GLARE_SHARE);
-  return leafTint(albedo) * sunColor * foliageTranslucency * through;
+// The light of color `light` from `toLight` that comes through a leaf lit from behind, before its
+// shadow: tinted by the leaf's own color, as light through a leaf is.
+vec3 throughLeaf(vec3 n, vec3 v, vec3 toLight, vec3 light, vec3 albedo) {
+  if (!litThrough(n, toLight)) return vec3(0.0);
+  float glare = pow(clamp(dot(-v, toLight), 0.0, 1.0), LEAF_GLARE_POWER);
+  float through = mix(dot(-n, toLight), glare, LEAF_GLARE_SHARE);
+  return leafTint(albedo) * light * foliageTranslucency * through;
 }
 
 // The light from all around (the sky above a canopy) that comes through a leaf from its far side,

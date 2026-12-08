@@ -9,10 +9,14 @@
 #include <cstdint>
 #include <vector>
 
+#include "scene/blade_look.hpp"
+
 namespace redgem::render_math {
 
 inline constexpr int kMostBladeColumns = 32;
+static_assert(kMostCellLooks <= kMostBladeColumns, "a card mesh's cells are held where a blade mesh's columns are");
 inline constexpr std::size_t kFloatsPerBladeColumn = 3;  // u, v at the tip, v at the root
+static_assert(kFloatsPerCellLook == kFloatsPerBladeColumn, "a cell's look takes a column's place");
 // The least alpha a texel of a blade has, and the least share of the picture's height a run of
 // them must cover to be a blade.
 inline constexpr std::uint8_t kSolidAlpha = 128;

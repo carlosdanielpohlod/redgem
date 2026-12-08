@@ -54,6 +54,7 @@ struct BladeUniforms {
   int columns = kNoLocation;
   int column_count = kNoLocation;
   int cards = kNoLocation;
+  int card_looks = kNoLocation;
 };
 BladeUniforms find_blade_uniforms(const Shader& program);
 
@@ -218,6 +219,7 @@ struct MotionUniforms {
   int previous_texels = kNoLocation;
   int view_projection = kNoLocation;
   int previous_view_projection = kNoLocation;
+  int previous_view_position = kNoLocation;
   int still_texels = kNoLocation;
 };
 

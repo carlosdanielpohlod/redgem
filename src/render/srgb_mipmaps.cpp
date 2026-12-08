@@ -10,8 +10,8 @@
 namespace redgem::render_detail {
 namespace {
 
-constexpr int kShrink = 2;         // each level is half the one before, each way
-constexpr int kAlphaChannel = 3;   // RGBA's last, averaged as it is
+constexpr int kShrink = 2;  // each level is half the one before, each way
+constexpr int kNoAlpha = -1;
 constexpr float kQuarter = 0.25f;  // each of a 2 by 2 block's share of its average
 constexpr float kRounding = 0.5f;
 constexpr std::size_t kValues = config::kMaxColorByte + 1;
@@ -61,6 +61,12 @@ struct Level {
   int channels;
 };
 
+// Which channel holds alpha, averaged as it is: a gray and alpha picture's second, RGBA's last.
+int alpha_channel(int channels) {
+  if (channels == kGrayAlphaChannels) return kGrayAlphaChannels - 1;
+  return channels == kRgbaChannels ? kRgbaChannels - 1 : kNoAlpha;
+}
+
 std::uint8_t averaged(const Level& from, int x, int y, int channel) {
   const int right = std::min(x + 1, from.width - 1);
   const int below = std::min(y + 1, from.height - 1);
@@ -69,7 +75,7 @@ std::uint8_t averaged(const Level& from, int x, int y, int channel) {
   };
   const std::uint8_t corners[] = {at(x, y), at(right, y), at(x, below), at(right, below)};
   float sum = 0.0f;
-  if (channel == kAlphaChannel) {
+  if (channel == alpha_channel(from.channels)) {
     for (const std::uint8_t value : corners) sum += static_cast<float>(value);
     return plain_average(sum);
   }
@@ -94,6 +100,19 @@ std::uint8_t* write_smaller(const Level& from, std::uint8_t* out) {
 
 std::size_t level_bytes(int width, int height, int channels) {
   return static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * static_cast<std::size_t>(channels);
+}
+
+// Adds each level of one layer's chain (square, `side` across first) after that level's layers
+// before it.
+void append_layer(const MipChain& chain, int side, std::vector<std::vector<std::uint8_t>>& levels) {
+  levels.resize(static_cast<std::size_t>(chain.levels));
+  auto from = chain.bytes.begin();
+  for (std::vector<std::uint8_t>& level : levels) {
+    const auto bytes = static_cast<std::ptrdiff_t>(level_bytes(side, side, kRgbaChannels));
+    level.insert(level.end(), from, from + bytes);
+    from += bytes;
+    side = smaller(side);
+  }
 }
 
 }  // namespace
@@ -121,6 +140,16 @@ MipChain srgb_mip_chain(const std::uint8_t* pixels, int width, int height, int c
   chain.bytes.resize(srgb_chain_bytes(width, height, channels));
   chain.levels = write_srgb_mip_chain(pixels, width, height, channels, chain.bytes.data());
   return chain;
+}
+
+std::vector<std::vector<std::uint8_t>> srgb_array_levels(const std::uint8_t* pixels, int side, int layers) {
+  const std::size_t layer_bytes = level_bytes(side, side, kRgbaChannels);
+  std::vector<std::vector<std::uint8_t>> levels;
+  for (int layer = 0; layer < layers; ++layer) {
+    const std::uint8_t* first = pixels + layer_bytes * static_cast<std::size_t>(layer);
+    append_layer(srgb_mip_chain(first, side, side, kRgbaChannels), side, levels);
+  }
+  return levels;
 }
 
 }  // namespace redgem::render_detail

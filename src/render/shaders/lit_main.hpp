@@ -30,7 +30,7 @@ void main() {
     motionColor = vec4(0.0);
     return;
   }
-  vec3 albedo = linearFromSrgb(texel.rgb) * colDiffuse.rgb * fragColor.rgb * fragTint;
+  vec3 albedo = baseLinear(texel.rgb) * colDiffuse.rgb * fragColor.rgb * fragTint;
   float rough = roughness;
   float metal = metallic;
   if (hasSurfaceMap > SWITCH_ON) {
@@ -66,13 +66,13 @@ void main() {
 
   vec3 toSun = normalize(-sunDirection);
   vec2 screen = screenShadeHere();
-  vec3 sunFacing = shadowSide(sunSide(flatNormal, toSun), toSun);
+  vec3 sunFacing = shadowSide(litSide(flatNormal, toSun), toSun);
   float sunShadow = sunVisibility(here, sunFacing, toSun);
   float sunLit = sunShadow * heldShadow(here, sunFacing, toSun) * screen.y * sunInCrease(screen.x, dot(n, toSun));
 #ifdef ATMOSPHERE
   sunLit *= cloudShadow(mix(here, shadowAnchor.xyz, shadowAnchor.w), toSun);
 #endif
-  vec3 color = (lightSurface(n, v, toSun, sunColor * PI, albedo, f0, rough, metal) + throughLeaf(flatNormal, v, toSun, albedo)) * throughShadow(sunLit);
+  vec3 color = (lightSurface(n, v, toSun, sunColor * PI, albedo, f0, rough, metal) + throughLeaf(flatNormal, v, toSun, sunColor, albedo)) * throughShadow(sunLit);
   for (int i = 0; i < pointLightCount; ++i) {
     vec3 toLight = pointLightPositions[i] - here;
     float distance = length(toLight);
@@ -82,8 +82,10 @@ void main() {
     vec3 l = toLight / distance;
     float cone = localCone(i, here);
     if (cone <= 0.0) continue;
-    float shadow = localShadow(i, here, shadowSide(flatNormal, l));
-    color += lightSurface(n, v, l, pointLightColors[i] * falloff * cone * PI, albedo, f0, rough, metal) * throughShadow(shadow);
+    float shadow = localShadow(i, here, shadowSide(litSide(flatNormal, l), l));
+    vec3 light = pointLightColors[i] * falloff * cone;
+    color += (lightSurface(n, v, l, light * PI, albedo, f0, rough, metal) + throughLeaf(flatNormal, v, l, light, albedo)) *
+             throughShadow(shadow);
   }
 
   float occlusion = mix(1.0, max(texture(occlusionMap, uvOf(uvSets.z)).r, MIN_OCCLUSION), occlusionStrength);

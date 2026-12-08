@@ -50,6 +50,9 @@ uniform float bladeColumnCount;
 // Cards in place of blades: the picture's columns and rows of cells (0 columns: blades), how wide a
 // card is for its length, and the least it leans (radians; bladeBend.x the most).
 uniform vec4 bladeCards;
+// Cards: whether they stand crossed in pairs, and whether each cell has a look of its own (held in
+// bladeColumns, one a cell: the share of cards up to it, and the least and most it leans).
+uniform vec2 bladeCardLooks;
 
 const float BLADE_TAU = 6.2831853;
 const float BLADE_LEAST_CURL = 1e-3; // radians: straighter blades are bent this little
@@ -78,6 +81,8 @@ const float BLADE_COPY = 1.0;            // fragCopy.w of a blade copy
 const float CARD_SOLID = 1.0;            // a card's alpha, times its cell's: its cut-out edges as drawn
 const float CARD_LEAST_CURL_SHARE = 0.3; // of the most curl, the least a card curls
 const float CARD_INSET = 0.01;           // of a cell, kept off each side: no neighbor's texels filter in
+const float CARD_STANDING = 0.7854;      // radians from upright: a card leaning less stands (crossed, it has a second)
+const float BLADE_HALF_STEP = 0.25;      // (half of a card's number rounded down: pairs 0-1, 2-3, ...)
 
 struct Blade {
   vec3 position;
@@ -107,6 +112,8 @@ struct BladeForm {
 };
 
 bool drawsCards() { return bladeCards.x > 0.5; }
+bool crossedCards() { return bladeCardLooks.x > 0.5; }
+bool cellLooks() { return bladeCardLooks.y > 0.5; }
 
 uint bladeMix(uint x) {
   x ^= x >> 16u;
@@ -225,15 +232,31 @@ BladeForm bladeSpikelet(BladeForm stem, float nth, float blade, vec2 origin) {
   return form;
 }
 
-// The cell of the picture a card shows, `pick` (0 up to 1) of the way through them: its left u, v
-// at its top (the card's tip) and v at its bottom (its root).
-vec3 cardCell(float pick) {
+// The cell a card shows, `pick` (0 up to 1) of the way through them: each as often as the others,
+// or as often as its own look's share says.
+int cardCellNumber(float pick) {
+  int cells = int(bladeCards.x + 0.5) * int(bladeCards.y + 0.5);
+  if (!cellLooks()) return min(int(pick * float(cells)), cells - 1);
+  for (int cell = 0; cell < cells - 1; ++cell) {
+    if (pick < bladeColumns[cell].x) return cell;
+  }
+  return cells - 1;
+}
+
+// The cell numbered `cell` of the picture: its left u, v at its top (the card's tip) and v at its
+// bottom (its root).
+vec3 cardCell(int cell) {
   int columns = int(bladeCards.x + 0.5);
-  int cells = columns * int(bladeCards.y + 0.5);
-  int cell = min(int(pick * float(cells)), cells - 1);  // (in whole numbers: no cell slips into the next row)
-  float row = float(cell / columns);
+  float row = float(cell / columns);  // (in whole numbers: no cell slips into the next row)
   float column = float(cell - (cell / columns) * columns);
   return vec3(column / bladeCards.x, row / bladeCards.y, (row + 1.0) / bladeCards.y);
+}
+
+// How far a card showing `cell` leans, `share` of the way from the least to the most: its cell's
+// own, or the look's.
+float cardTilt(int cell, float share) {
+  vec2 span = cellLooks() ? bladeColumns[cell].yz : vec2(bladeCards.w, bladeBend.x);
+  return mix(span.x, span.y, share);
 }
 
 // How a card curls, from its hash: some of the most curl, the way it says (no less than the least).
@@ -255,9 +278,11 @@ BladeForm cardForm(float card, vec2 origin) {
   form.facing = vec3(cos(yaw), 0.0, sin(yaw));
   form.across = vec3(-form.facing.z, 0.0, form.facing.x);
   form.size = mix(bladeShape.y, bladeShape.z, bladeRandom(state)) * bladeBend.w;
-  form.tilt = mix(bladeCards.w, bladeBend.x, bladeRandom(state));
+  float lean = bladeRandom(state);
   form.curl = cardCurl(state);
-  form.picture = cardCell(bladeRandom(state));
+  int cell = cardCellNumber(bladeRandom(state));
+  form.picture = cardCell(cell);
+  form.tilt = cardTilt(cell, lean);
   form.halfWidth = 0.5 * bladeCards.z * form.size;
   form.stem = 0.0;
   form.rootShade = bladeBend.z;
@@ -267,10 +292,23 @@ BladeForm cardForm(float card, vec2 origin) {
   return form;
 }
 
+// A crossed card's form: the pair's first card's, the second turned a right angle about its root.
+// A card lying down has no second: turned, it would lie over the first (it is drawn as nothing).
+BladeForm crossedCardForm(float card, vec2 origin) {
+  float pair = floor(card * 0.5 + BLADE_HALF_STEP);
+  BladeForm form = cardForm(pair, origin);
+  if (card - pair * 2.0 < 0.5) return form;
+  if (form.tilt > CARD_STANDING) form.size = 0.0;
+  vec3 facing = form.facing;
+  form.facing = form.across;
+  form.across = -facing;
+  return form;
+}
+
 // The blade's form. With spikelets, blades stand in groups, a `stems` share of them (by the group's
 // own hash) a seed stem and its head's spikelets; the others are blades of their own.
 BladeForm bladeForm(float blade, vec2 origin) {
-  if (drawsCards()) return cardForm(blade, origin);
+  if (drawsCards()) return crossedCards() ? crossedCardForm(blade, origin) : cardForm(blade, origin);
   if (bladeHeads.x < 0.5) return bladeOwnForm(blade, origin, bladeStems.x);
   int group = int(bladeHeads.x + 0.5) + 1;
   float first = float(int(blade + 0.5) / group * group);  // (in whole numbers: no group's blade slips to the one before)
@@ -340,12 +378,12 @@ Blade bladeBetween(Blade one, Blade other, float share) {
                mix(one.uv, other.uv, share), mix(one.color, other.color, share), mix(one.across, other.across, share));
 }
 
-// How far the copy standing at `origin` has gone from here toward the next level (0 to 1).
-float bladeThinning(vec3 origin) {
+// How far the copy standing at `origin` has gone toward the next level (0 to 1), seen from `eye`.
+float bladeThinning(vec3 origin, vec3 eye) {
   float from = abs(bladeLevels.x);
   float to = abs(bladeLevels.y);
   if (to <= from) return 0.0;
-  float distance = length(origin - viewPos);
+  float distance = length(origin - eye);
   float judged = bladeLevels.y < 0.0 && levelScale > 0.0 ? distance * levelScale : distance;
   return clamp((judged - from) / (to - from), 0.0, 1.0);
 }
@@ -361,12 +399,11 @@ Blade bladeCoarse(BladeForm form, float s, float side, float grown, float widene
 }
 
 // The blade vertex `encoded` (its blade, how far along it, its side) of the copy standing at
-// `origin`. Toward the next level the blades it leaves out shrink away one by one, last first, the
-// others widen to cover as much, and the vertices it does not have slide onto its segments: at the
-// switch this level is drawn as the next one.
-Blade bladeAt(vec3 encoded, vec3 origin) {
+// `origin`, thinned `thinning` of the way. Toward the next level the blades it leaves out shrink
+// away one by one, last first, the others widen to cover as much, and the vertices it does not
+// have slide onto its segments: at the switch this level is drawn as the next one.
+Blade bladeThinned(vec3 encoded, vec3 origin, float thinning) {
   BladeForm form = bladeForm(encoded.x, origin.xz);
-  float thinning = bladeThinning(origin);
   float kept = mix(1.0, bladeLevels.z, thinning) * bladeCount;
   float grown = clamp(kept - encoded.x, 0.0, 1.0);
   float widened = bladeLevels.z > 0.0 ? mix(1.0, inversesqrt(bladeLevels.z), thinning) : 1.0;
@@ -377,6 +414,9 @@ Blade bladeAt(vec3 encoded, vec3 origin) {
   blade.normal = normalize(blade.normal);
   return blade;
 }
+
+// The blade vertex `encoded` of the copy standing at `origin`, as seen from the camera now.
+Blade bladeAt(vec3 encoded, vec3 origin) { return bladeThinned(encoded, origin, bladeThinning(origin, viewPos)); }
 
 bool drawsBlades() { return bladeCount > 0.5; }
 
@@ -392,6 +432,22 @@ vec3 meshVertex(vec3 origin) { return drawsBlades() ? bladeAt(vertexPosition, or
 // covers a pixel only in some frames, as the jitter moves it on and off: motion.hpp's
 // onBladeEdge, from Blade's across.
 vec4 bladesCopy(vec4 copy) { return drawsBlades() ? vec4(BLADE_KEPT, copy.yz, BLADE_COPY) : copy; }
+)GLSL";
+
+// The passes that write where things moved from (motion.hpp, lit_vertex.hpp's lit motion): where a
+// blade vertex was the frame before. Its blades thin out by the camera's distance, so as the camera
+// moves they shrink and grow; seen from where the camera was, the vertex is where it was then.
+inline constexpr const char* kBladeMotion = R"GLSL(
+uniform vec3 previousViewPos;  // the camera's position the frame before
+
+// Where the blade vertex `encoded` of the copy at `origin` stood the frame before, in its mesh's
+// space: `now`, unless its blades have thinned since (or it is no blade's).
+vec3 bladeBefore(vec3 encoded, vec3 origin, vec3 now) {
+  if (!drawsBlades()) return now;
+  float before = bladeThinning(origin, previousViewPos);
+  if (before == bladeThinning(origin, viewPos)) return now;
+  return bladeThinned(encoded, origin, before).position;
+}
 )GLSL";
 
 // The numbers the blade shader and the engine agree on, as GLSL constants.

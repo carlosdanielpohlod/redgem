@@ -45,6 +45,7 @@ MaterialDesc impostor_factors(const MaterialDesc& source) {
   factors.metallic = source.metallic;
   factors.roughness = source.roughness;
   factors.foliage = source.foliage;
+  factors.translucency = source.translucency;
   factors.specular.factor = source.specular.factor;
   factors.alpha_mode = AlphaMode::Mask;
   factors.alpha_cutoff = kPicturesCutoff;

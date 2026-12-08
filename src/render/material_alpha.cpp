@@ -23,9 +23,7 @@ bool blended_card(const MaterialDesc& material) { return textured(material) && b
 
 bool unsaid(const MaterialDesc& material) { return !material.foliage.has_value(); }
 
-bool marked(const std::vector<bool>& marks, std::size_t material) {
-  return material < marks.size() && marks[material];
-}
+bool marked(const std::vector<bool>& marks, std::size_t material) { return material < marks.size() && marks[material]; }
 
 // Cut out by its texture (leaves, a hand-placed tree's too), or blended and a plant's (grass cards).
 bool leaf_like(const MaterialDesc& material, bool planted) {
@@ -86,7 +84,7 @@ AlphaTest alpha_test(const MaterialDesc& material, float wind, AlphaPass pass) {
 bool depth_drawn_first(const AlphaTest& test) { return test.cutoff > kNoCutoff && !test.mixed; }
 
 float translucency_of(const MaterialDesc& material, float foliage_translucency) {
-  return foliage(material) ? foliage_translucency : kNoTranslucency;
+  return foliage(material) ? foliage_translucency * material.translucency : kNoTranslucency;
 }
 
 bool drawn_see_through(const MaterialDesc& material) {

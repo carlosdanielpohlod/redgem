@@ -58,7 +58,7 @@ bool depth_drawn_first(const AlphaTest& test);
 // have drawn that depth where they were cut away.)
 enum class DepthStage { Whole, DepthOnly, OnDrawnDepth };
 // How much sunlight comes through a material lit from behind: the environment's
-// `foliage_translucency` (0 to 1) for foliage, none for everything else.
+// `foliage_translucency` (0 to 1) times the material's own share for foliage, none for everything else.
 float translucency_of(const MaterialDesc& material, float foliage_translucency);
 // How a scene draws a material: with scattered copies (a plant's), and on parts a skeleton moves.
 struct MaterialUse {

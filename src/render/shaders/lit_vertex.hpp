@@ -217,7 +217,8 @@ void noteMotion(vec4 world, int record, mat4 toWorld, vec3 position, float groun
   nowClip = viewProjection * world;
   beforeClip = nowClip;
   if (writesMotion <= SWITCH_ON) return;
-  beforeClip = previousViewProjection * placedBefore(toWorld, position, ground, record, previousTime);
+  vec3 before = bladeBefore(vertexPosition, toWorld[3].xyz, position);
+  beforeClip = previousViewProjection * placedBefore(toWorld, before, ground, record, previousTime);
 }
 )GLSL";
 
@@ -282,7 +283,7 @@ inline std::string shape_key_limits() {
 // The lit (and depth) pass's vertex shader, whole.
 inline std::string lit_vertex() {
   return std::string(kVertexHead) + kWaterWaves + shape_key_limits() + blade_limits() + kGrassBlades + kImpostorCommon +
-         kImpostorVertex + kVertexPlacement + kLitMotionVertex + kLitVertexMain;
+         kImpostorVertex + kVertexPlacement + kBladeMotion + kLitMotionVertex + kLitVertexMain;
 }
 
 }  // namespace redgem::shaders

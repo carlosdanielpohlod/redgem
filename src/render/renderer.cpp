@@ -133,6 +133,7 @@ bool Renderer::Impl::lacks_some_of(const SceneDesc& desc) const {
 }
 
 bool Renderer::follow_new_assets(const SceneDesc& desc) {
+  impl_->release_emptied_blade_meshes(desc);
   if (!impl_->lacks_some_of(desc)) return false;
   impl_->upload_new_textures(desc);                       // (a spawned prefab's pictures)
   if (desc.materials.size() > impl_->materials.size()) {  // (River.new's and Waterfall.new's water)

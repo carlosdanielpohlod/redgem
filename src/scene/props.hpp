@@ -90,6 +90,9 @@ inline constexpr const char* kSkin = "skin";
 // Whether a material is foliage (see MaterialDesc::foliage): true or false. Not said, the engine
 // tells from how it is drawn.
 inline constexpr const char* kFoliage = "foliage";
+// How much of the environment's foliage_translucency a foliage material lets through, 0 to 1 (see
+// MaterialDesc::translucency): 0 for a fence or a grille cut out as leaves are.
+inline constexpr const char* kTranslucency = "translucency";
 inline constexpr const char* kWater = "water";
 inline constexpr const char* kWaveHeight = "wave_height";
 inline constexpr const char* kWavelength = "wavelength";

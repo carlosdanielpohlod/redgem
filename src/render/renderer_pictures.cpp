@@ -15,12 +15,12 @@ namespace {
 
 using namespace render_detail;
 
-// A picture whose import settings ask for mipmaps gets them, and is filtered through them: it
-// stays smooth drawn smaller than it is.
+// A picture whose import settings ask for mipmaps gets them (the card's, when load_picture_file
+// made none in linear light), and is filtered through them: it stays smooth drawn smaller than it is.
 void filter_picture(Texture2D& picture, const std::filesystem::path& images_dir, const std::string& name) {
   const auto file = picture_file(images_dir, name);
   const bool smaller_copies = file && import_settings::texture_settings(*file).mipmaps;
-  if (smaller_copies) GenTextureMipmaps(&picture);
+  if (smaller_copies && picture.mipmaps <= 1) GenTextureMipmaps(&picture);
   SetTextureFilter(picture, smaller_copies ? TEXTURE_FILTER_TRILINEAR : TEXTURE_FILTER_BILINEAR);
 }
 
