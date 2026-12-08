@@ -1150,7 +1150,7 @@ TEST_CASE("shore foam occupies a broad soft band and fades at the exact contact"
 }
 
 TEST_CASE("water fades in from where it meets the ground, with no hard line along it") {
-  constexpr float kBuried = -100.0f;           // meters: the water moved out of sight, for the dry ground
+  constexpr float kBuried = -100.0f;              // meters: the water moved out of sight, for the dry ground
   constexpr Vec3 kRedAbsorbed{3.0f, 0.0f, 0.0f};  // the water darkens a white ground's red as it deepens
   RenderStage stage;
   SceneDesc desc = foam_band_scene();
