@@ -6063,7 +6063,7 @@
       "name": "Waterfall",
       "stability": "experimental",
       "kind": "class",
-      "about": "A sheet of water falling from a lip, streaked and whiter the faster it falls, with a foam pool, mist and spray where it lands.",
+      "about": "A sheet of water falling from a lip: clear at the lip, white with air and falling in ropes lower down, breaking into clumps and drops, with a foam pool, mist and spray where it lands.",
       "methods": [
         {
           "name": "new",
@@ -6074,6 +6074,7 @@
             {"name": "width", "type": "Numeric", "keyword": true},
             {"name": "speed", "type": "Numeric", "keyword": true, "optional": true, "default": "Waterfall::SPEED"},
             {"name": "pool", "type": "Numeric | nil", "keyword": true, "optional": true, "default": "nil"},
+            {"name": "basin", "type": "Numeric | nil", "keyword": true, "optional": true, "default": "nil"},
             {"name": "mist", "type": "bool", "keyword": true, "optional": true, "default": "true"},
             {"name": "sound", "type": "String | Symbol | nil", "keyword": true, "optional": true, "default": "nil"},
             {"name": "volume", "type": "Numeric", "keyword": true, "optional": true, "default": "River::VOLUME"},
@@ -6084,7 +6085,7 @@
             {"name": "ripple_length", "type": "Numeric", "keyword": true, "optional": true, "default": "River::RIPPLE_LENGTH"}
           ],
           "returns": {"type": "Waterfall"},
-          "about": "a waterfall from its lip down to its foot (two points: the arc thrown water follows; more: the curve it falls along; they must lead away from the lip, not all straight under it, and the sheet bends over the lip in a round curve), width: meters at the lip, speed: m/s it leaves the lip at, pool: the foam pool's radius (its width unless given; 0 for none), mist: false for no mist and spray, sound: a looping sound of sounds/ at its foot; the look as River.new's",
+          "about": "a waterfall from its lip down to its foot (two points: the arc thrown water follows; more: the curve it falls along; they must lead away from the lip, not all straight under it, and the sheet bends over the lip in a round curve), width: meters at the lip, speed: m/s it leaves the lip at, pool: the foam pool's radius (its width unless given; 0 for none), basin: the radius of a round basin of calm water round its foot (none unless given), mist: false for no mist, spray and drops, sound: a looping sound of sounds/ at its foot; the look as River.new's",
           "example": "Waterfall.new(points: [Vector3[6, 7, 34], Vector3[6, 2, 36]], width: 3.0, sound: :waterfall)"
         },
         {
@@ -6103,6 +6104,9 @@
         }
       ],
       "internal": [
+        "away_from_lip",
+        "drops",
+        "emitters",
         "mist"
       ],
       "guide": "../levels.md#rivers-and-waterfalls-experimental",

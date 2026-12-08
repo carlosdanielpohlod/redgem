@@ -5,8 +5,9 @@ A forested valley with a river, a cascade and a waterfall, made to show `River` 
 Every asset is CC0 from [Poly Haven](https://polyhaven.com) (no attribution required):
 
 - sky: `forest_slope` (HDRI, 1k)
-- models: `fir_sapling`, `fern_02`, `boulder_01`, `namaqualand_boulder_02`, `dead_tree_trunk`
-- ground textures: `forest_ground_04`, `forest_leaves_04`, `lichen_rock`, `ganges_river_pebbles`
+- models: `fir_sapling`, `fern_02`, `boulder_01`, `namaqualand_boulder_02`, `dead_tree_trunk`,
+  `rock_face_01`, `rock_moss_set_01`, `grass_medium_02`, `shrub_02`
+- ground textures: `forest_ground_04`, `forest_leaves_04`, `cliff_side`, `river_small_rocks`
 
 The water sounds (`sounds/`) are generated noise (`tools/assets/make_water_sounds.py`).
 

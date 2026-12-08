@@ -338,3 +338,28 @@ TEST_CASE("a river's edges slope down under its banks, with no hard rim") {
           doctest::Approx(height_of(part, first + kRiverColumns - 2) - kSkirtDrop));
   }
 }
+
+TEST_CASE("a waterfall's basin is calm round water at its foot: its rim irregular, its edge sunk under the bank") {
+  MeshDesc mesh;
+  const Vec3 foot{1.0f, 2.0f, 3.0f};
+  add_basin(mesh, 4.0f, 7, foot);
+  REQUIRE(mesh.primitives.size() == 1);
+  const PrimitiveDesc& basin = mesh.primitives.front();
+  CHECK(basin.material == 7);
+  CHECK(approx_equal(position_of(basin, 0), foot, kTolerance));
+  CHECK(second_uv(basin, 0, kSpeed) > 0.0f);  // it drifts out from its middle, slowly
+  CHECK(second_uv(basin, 0, kSpeed) < 1.0f);
+  const std::size_t ring = 49;  // vertices round a ring
+  std::vector<float> rim;
+  for (std::size_t vertex = vertex_count(basin) - 2 * ring; vertex < vertex_count(basin) - ring; ++vertex) {
+    rim.push_back(length(position_of(basin, vertex) - foot));
+    CHECK(height_of(basin, vertex) == doctest::Approx(foot.y));
+    CHECK(height_of(basin, vertex + ring) == doctest::Approx(foot.y - kSkirtDrop));
+    CHECK(second_uv(basin, vertex, kSpeed) == doctest::Approx(0.0f));  // still at its rim
+  }
+  CHECK(*std::max_element(rim.begin(), rim.end()) > *std::min_element(rim.begin(), rim.end()) * 1.15f);
+  CHECK(mesh.bounds.max.x > foot.x + 3.0f);
+  add_basin(mesh, 0.0f, 7, foot);
+  CHECK(mesh.primitives.size() == 1);  // no basin of no radius
+  CHECK_FALSE(water_layer(WaterFlow::Basin));
+}

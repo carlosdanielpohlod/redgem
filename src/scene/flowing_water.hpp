@@ -75,6 +75,11 @@ inline constexpr Vec3 kFlowAbsorption{0.45f, 0.11f, 0.09f};     // per meter: re
 inline constexpr float kFlowRipple = 0.03f;                     // meters
 inline constexpr float kFlowRippleLength = 0.6f;
 
+// Adds to a waterfall's `mesh` the basin it lands in, `radius` meters (0: none) round `middle` (from
+// the mesh's origin), with `material` (WaterFlow::Basin): water flowing slowly out from its middle,
+// round with the pool's soft lobes, its edge sloping down under the bank past its rim.
+void add_basin(MeshDesc& mesh, float radius, int material, Vec3 middle);
+
 // How flowing water looks: its deep color (linear), absorption per meter, and the height and
 // length of its ripples (meters).
 struct FlowLook {

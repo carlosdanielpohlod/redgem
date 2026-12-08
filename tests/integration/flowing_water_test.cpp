@@ -102,7 +102,20 @@ TEST_CASE("Waterfall.new adds a sheet and a foam pool that are not water to stan
   CHECK(engine->scene_desc().meshes.back().primitives.size() == 2);
   step(*engine);
   CHECK(ruby(*engine, "Water.height_at(10, 1).inspect") == "nil");
-  CHECK(ruby(*engine, "$fall.instance_variable_get(:@emitters).size") == "2");
+  CHECK(ruby(*engine, "$fall.instance_variable_get(:@emitters).size") == "4");  // mist, spray, drops off both sides
+  CHECK(ruby(*engine, "Waterfall.away_from_lip([Vector3[0, 5, 0], Vector3[0, 3, 0], Vector3[0, 0, 2]]).z.round(2)") ==
+        "1.0");  // past a point straight under the lip
+}
+
+TEST_CASE("Waterfall.new with a basin: calm water at its foot, to stand in") {
+  const SceneDesc scene = dry_scene();
+  auto engine = engine_for(scene);
+  ruby(*engine, "$fall = Waterfall.new(points: [Vector3[10, 8, 0], Vector3[10, 2, 2]], width: 2.0, basin: 4.0)");
+  CHECK(engine->scene_desc().materials.back().water.flow == WaterFlow::Basin);
+  CHECK(engine->scene_desc().meshes.back().primitives.size() == 3);
+  step(*engine);
+  CHECK(ruby(*engine, "Water.height_at(10, 3).round(2)") == "2.0");
+  CHECK(fails(*engine, "Waterfall.new(points: [Vector3[0, 5, 0], Vector3[0, 0, 1]], width: 2, basin: -1)"));
 }
 
 TEST_CASE("a river and a waterfall are taken away once, with their mist") {

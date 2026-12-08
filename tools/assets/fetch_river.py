@@ -26,12 +26,16 @@ MODELS = {  # Poly Haven model id -> glTF resolution
     "boulder_01": "1k",
     "namaqualand_boulder_02": "1k",
     "dead_tree_trunk": "1k",
+    "rock_face_01": "1k",       # scanned cliff faces round the waterfall
+    "rock_moss_set_01": "1k",   # mossy stones along the banks
+    "grass_medium_02": "1k",    # bank grass
+    "shrub_02": "1k",           # bank shrubs
 }
-TEXTURES = {  # the ground layers: forest floor, rock for the slopes and cliff, pebbles for the bed
+TEXTURES = {  # the ground layers: forest floor, cliff rock, stones for the bed and banks
     "forest_ground_04": "1k",
     "forest_leaves_04": "1k",
-    "lichen_rock": "1k",
-    "ganges_river_pebbles": "1k",
+    "cliff_side": "1k",
+    "river_small_rocks": "1k",
 }
 
 

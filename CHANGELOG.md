@@ -61,6 +61,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- Waterfalls look like falling water: clear green water at the lip that turns white as it takes in
+  air, ropes and strands that scroll down the sheet, sunlit with shaded hollows, broken into
+  clumps and drops at the sides and foot with the rock showing through, and drops flying off the
+  lip's sides. `Waterfall.new(basin:)` lays a round basin of calm water round the foot, lobed and
+  sunk under its bank, much cheaper than still water from the scene file. `games/river` has scanned rock faces round the falls, rock-textured cliffs, a round
+  plunge basin, green banks with grass, ferns and shrubs, and ground darkened wet by the water.
+
 - A scattered set's lighter levels (`lods:` of `Scatter.place`, `Grass.field` and
   `GroundCover.field`) take nothing of the scene's budget of 262,144 scattered copies: every
   level draws the same copies over its own distances, and a copy counts once. Before, each level

@@ -994,12 +994,21 @@ A waterfall is a sheet of water falling from its lip: give the lip and the foot,
 thrown water does (`speed:` is how fast it leaves the lip); give more points for the curve it falls
 along. The points must lead away from the lip (not all straight under it): the sheet starts on the
 river just before the lip and bends over it in a round curve, its crest bowed out in the middle.
-It is `width` meters wide at the lip and spreads a little. Its streaks run down it faster
-and whiter the farther it has fallen, glassy where it leaves the lip slowly; its edges fray to
-nothing and it breaks up near its foot. Where it lands a round, lobed foam pool (`pool:` meters, its
-width unless given; `0` for none), clear at its rim, boils on whatever water is there, and mist and spray rise from it (`mist: false` leaves them
-out: they are particle emitters on its object). The sheet and the pool are layers drawn over the
-water they fall into, not water to stand in.
+It is `width` meters wide at the lip and spreads a little. It leaves the lip as clear green water
+and takes in air as it falls faster, turning white; it falls in ropes and finer strands that scroll
+down it, lit by the sun and shaded in the hollows between them, and breaks into clumps and drops
+at its sides and near its foot, where the rock behind shows through. Drops fly off both sides of
+the lip. Where it lands a round, lobed foam pool (`pool:` meters, its width unless given; `0` for
+none), clear at its rim, boils on whatever water is there, and mist and spray rise from it
+(`mist: false` leaves out the mist, spray and drops: they are particle emitters on its object).
+The sheet and the pool are layers drawn over the water they fall into, not water to stand in.
+
+Give the waterfall a round basin to land in with `basin:` (its radius in meters): calm water
+round its foot, its rim lobed like the pool's and sinking under the bank, that drifts out from the
+middle and that you can stand in. Carve the ground round it a little deeper than its rim and start
+the river below at its downstream rim. A river started under the waterfall is a straight-sided
+ribbon, and its plunge pool then reads as a trough. The basin is drawn as a river is, which costs
+much less than a still water surface from the scene's file under a blended sheet.
 
 `sound:` plays a looping sound of the game's `sounds/` folder: along a river, one every 15 meters
 (at most eight), heard from 60 meters; at a waterfall's foot, heard from 90. `volume:` sets how
@@ -1007,6 +1016,7 @@ loud. `object` is the object showing the water (at the river's first point, at t
 lip), and `remove` takes the water, its mist and its sounds away. Rivers and waterfalls are added to
 the running scene: make them in a scene script or a behaviour, not in the editor.
 
-A river, a waterfall and its pool filling much of a 1080p view cost about 1.3 ms of the graphics
-card on a laptop RTX 4050: the river is drawn as water (its refraction is the cost), the sheet and pool
-as one blended layer each. See `games/river` for a forested valley with a river and a waterfall.
+A river, a waterfall, its pool and basin seen whole in a 1080p view cost about 1.5 ms of the
+graphics card on a laptop RTX 4050: the river and basin are drawn as water (their refraction and
+reflection are the cost, about 3 ms when water fills the whole view), the sheet and pool as one
+blended layer each. See `games/river` for a forested valley with a river and a waterfall.
