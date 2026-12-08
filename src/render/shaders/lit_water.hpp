@@ -64,11 +64,21 @@ const float WATER_REFRACTION_DEPTH_CURVE = 0.00001;  // hardware-depth precision
 const float WATER_REFRACTION_THICKNESS = 0.02;  // view-space meters near the camera
 const float WATER_REFRACTION_RELATIVE_THICKNESS = 0.0005;
 // A short view-space ray against the opaque depth snapshot. A miss keeps the sky/probe fallback.
-const int WATER_REFLECTION_STEPS = 32;
-const int WATER_REFLECTION_REFINEMENT = 5;
+// A quarter of the steps of a 32-step march over as long a reach (about 18 m), its strides growing
+// faster, with three more halvings of the step that crosses: it ends as sharp, at far less cost.
+const int WATER_REFLECTION_STEPS = 8;
+const int WATER_REFLECTION_REFINEMENT = 8;
+const int WATER_FLOW_REFLECTION_STEPS = 4;  // flowing water's ripples blur what it reflects: a shorter reach
 const float WATER_REFLECTION_START = 0.12;
-const float WATER_REFLECTION_STRIDE = 0.15;
-const float WATER_REFLECTION_GROWTH = 0.025;
+const float WATER_REFLECTION_STRIDE = 0.5;
+const float WATER_REFLECTION_GROWTH = 0.5;
+// Below this share of the sharp reflection (a rough surface's), the march is skipped: the blurred
+// sky and probe fallback is all that shows.
+const float WATER_REFLECTION_LEAST_SHARE = 0.02;
+// Flowing water's ripples break up what it reflects: it is marched only where the water reflects
+// much (seen low), fading in between these shares of light reflected.
+const float WATER_FLOW_REFLECTION_FAINT = 0.1;
+const float WATER_FLOW_REFLECTION_SHOWN = 0.2;
 const float WATER_REFLECTION_THICKNESS = 0.18;
 const float WATER_REFLECTION_EDGE = 0.08;
 const float WATER_REFLECTION_BIAS = 0.02;
@@ -289,6 +299,17 @@ vec3 waterSearchRefraction(vec3 surface, vec3 ray, float column, vec3 fallback) 
   }
   return waterRefractionFallback(surface, ray, fallback);
 }
+// Flowing water's refraction: its ripples blur what is under it, so one projected guess is enough,
+// kept unless something stands in front of the point it lands on.
+bool waterFlowRefraction(vec3 surface, vec3 ray, float distance, out vec3 hit) {
+  vec2 uv;
+  float gap;
+  if (!waterRefractionSample(surface, ray, distance, uv, gap)) return false;
+  hit = vec3(uv, min(distance, WATER_DEPTH_LIMIT));
+  // What it lands on must be behind the water's surface, not before it, and not far past where the
+  // ray reaches (the ground far below, seen past the edge of a lip).
+  return gap < distance * -ray.z && gap > -distance;
+}
 vec3 waterTraceRefraction(vec3 surface, vec3 ray, float column, float behind, vec3 fallback) {
   vec3 estimate;
   if (waterEstimateRefraction(surface, ray, column, behind, estimate)) return estimate;
@@ -303,6 +324,8 @@ vec3 waterUv(vec2 uv, vec3 snell, float surfaceDepth) {
   if (waterSurface.y <= 0.0) return fallback;
   vec3 ray = normalize(mix(normalize(surface), snell, waterSurface.y / WATER_REFRACTION_SCALE));
   if (ray.z >= -EPSILON) return fallback;
+  vec3 guess;
+  if (waterFlows()) return waterFlowRefraction(surface, ray, column / -ray.z, guess) ? guess : fallback;
   return waterTraceRefraction(surface, ray, column, behind, fallback);
 }
 float waterRefineReflection(vec3 origin, vec3 ray, float before, float after) {
@@ -333,7 +356,8 @@ vec4 waterScreenReflection(vec3 n, vec3 v) {
   float before = WATER_REFLECTION_START;
   float distance = before;
   vec2 uv;
-  for (int i = 0; i < WATER_REFLECTION_STEPS; ++i) {
+  int steps = waterFlows() ? WATER_FLOW_REFLECTION_STEPS : WATER_REFLECTION_STEPS;
+  for (int i = 0; i < steps; ++i) {
     distance += WATER_REFLECTION_STRIDE + float(i) * WATER_REFLECTION_GROWTH;
     if (!waterScreenPoint(origin + ray * distance, uv)) return vec4(0.0);
     float gap = waterRayGap(origin, ray, distance, uv);
@@ -345,9 +369,12 @@ vec4 waterScreenReflection(vec3 n, vec3 v) {
 vec3 waterAmbientReflection(vec3 n, vec3 v, float rough) {
   vec3 f0 = vec3(WATER_F0);
   vec3 fallback = ambientLight(n, v, vec3(0.0), f0, rough, 1.0) * ambientStrength;
+  vec3 reflected = fresnel(max(dot(n, v), 0.0), f0);
+  float shown = waterFlows() ? smoothstep(WATER_FLOW_REFLECTION_FAINT, WATER_FLOW_REFLECTION_SHOWN, reflected.g) : 1.0;
+  float sharp = pow(1.0 - rough, SPECULAR_DIVISOR) * shown;
+  if (sharp < WATER_REFLECTION_LEAST_SHARE) return fallback;
   vec4 screen = waterScreenReflection(n, v);
-  float confidence = screen.a * pow(1.0 - rough, SPECULAR_DIVISOR);
-  return mix(fallback, screen.rgb * fresnel(max(dot(n, v), 0.0), f0), confidence);
+  return mix(fallback, screen.rgb * reflected, screen.a * sharp);
 }
 vec3 waterAmbientIrradiance(vec3 up) {
 #ifdef SKY_PICTURE
@@ -359,11 +386,14 @@ vec3 waterAmbientIrradiance(vec3 up) {
     around = mix(around, surroundings(up, REFLECTION_DIFFUSE_LOD), REFLECTION_DIFFUSE_MIX * reflectionStrength);
   return around;
 }
-vec3 waterIrradiance() {
+// How much of the sun reaches the water here: looked up once a pixel (soft shadows are costly) and
+// shared by its scattered light, its glint and its foam.
+float waterSunlit() { return sunVisibility(fragPosition, vec3(0.0, 1.0, 0.0), normalize(-sunDirection)); }
+vec3 waterIrradiance(float sunlit) {
   const vec3 up = vec3(0.0, 1.0, 0.0);
   vec3 around = waterAmbientIrradiance(up);
   vec3 sun = normalize(-sunDirection);
-  vec3 light = around * ambientStrength + sunColor * max(sun.y, 0.0) * sunVisibility(fragPosition, up, sun);
+  vec3 light = around * ambientStrength + sunColor * max(sun.y, 0.0) * sunlit;
   for (int i = 0; i < pointLightCount; ++i) {
     float distance = length(pointLightPositions[i] - fragPosition);
     float window = clamp(1.0 - distance / pointLightRanges[i], 0.0, 1.0);
@@ -380,12 +410,11 @@ vec3 waterPointReflection(vec3 n, vec3 v, vec3 f0, float rough, int index) {
   return shade(n, v, toLight / max(distance, EPSILON), pointLightColors[index] * falloff * reach * PI,
     vec3(0.0), f0, rough, 1.0);
 }
-vec3 waterReflection(vec3 n, vec3 v, float rough) {
+vec3 waterReflection(vec3 n, vec3 v, float rough, float sunlit) {
   vec3 f0 = vec3(WATER_F0);
   vec3 reflected = waterAmbientReflection(n, v, rough);
   vec3 sun = normalize(-sunDirection);
-  reflected += shade(n, v, sun, sunColor * PI, vec3(0.0), f0, rough, 1.0)
-    * sunVisibility(fragPosition, vec3(0.0, 1.0, 0.0), sun);
+  reflected += shade(n, v, sun, sunColor * PI, vec3(0.0), f0, rough, 1.0) * sunlit;
   for (int i = 0; i < pointLightCount; ++i) {
     reflected += waterPointReflection(n, v, f0, rough, i);
   }
@@ -414,19 +443,27 @@ WaterTransmission waterSampleTransmission(vec3 n, vec3 v) {
   vec3 background = texture(waterBackground, hit.xy).rgb;
   return WaterTransmission(background, transmission, thickness);
 }
-WaterSurfaceLight waterSurfaceLight(vec3 n, vec3 v, vec3 transmission, float rough) {
-  vec3 scattered = colDiffuse.rgb * waterIrradiance() * (1.0 - transmission);
+WaterSurfaceLight waterSurfaceLight(vec3 n, vec3 v, vec3 transmission, float rough, float sunlit) {
+  vec3 scattered = colDiffuse.rgb * waterIrradiance(sunlit) * (1.0 - transmission);
   float fresnelWeight = fresnel(max(dot(n, v), 0.0), vec3(WATER_F0)).x;
   vec3 transmitted = transmission * (1.0 - fresnelWeight);
-  vec3 surface = scattered * (1.0 - fresnelWeight) + waterReflection(n, v, rough);
+  vec3 surface = scattered * (1.0 - fresnelWeight) + waterReflection(n, v, rough, sunlit);
   return WaterSurfaceLight(transmitted, surface);
 }
-vec3 waterFoamLight(vec3 n, vec3 v) {
+vec3 waterFoamLight(vec3 n, vec3 v, float sunlit) {
   vec3 light = ambientLight(n, v, vec3(1.0), vec3(DIELECTRIC_F0), WATER_FOAM_ROUGHNESS, 0.0) * ambientStrength;
   vec3 toSun = normalize(-sunDirection);
-  light += shade(n, v, toSun, sunColor * PI, vec3(1.0), vec3(DIELECTRIC_F0), WATER_FOAM_ROUGHNESS, 0.0)
-    * sunVisibility(fragPosition, vec3(0.0, 1.0, 0.0), toSun);
+  light += shade(n, v, toSun, sunColor * PI, vec3(1.0), vec3(DIELECTRIC_F0), WATER_FOAM_ROUGHNESS, 0.0) * sunlit;
   return light;
+}
+// Meters of water (along the view) over which the water fades in from where it meets the ground,
+// so the line it meets it along is soft, not the ground's triangles.
+const float WATER_EDGE_SOFTNESS = 0.08;
+// How much of the water shows where it meets the ground (0) and a little way out (1).
+float waterEdge() {
+  vec2 uv = gl_FragCoord.xy / vec2(textureSize(waterDepth, 0));
+  float column = waterLinearDepth(texture(waterDepth, uv).r) - waterLinearDepth(gl_FragCoord.z);
+  return smoothstep(0.0, WATER_EDGE_SOFTNESS, column);
 }
 // Local horizontal distance to the intersection of the water and visible-bottom tangent planes.
 const float WATER_FOAM_MIN_SURFACE_UP = 0.02;  // reject surfaces that cannot be represented as height fields
@@ -444,12 +481,17 @@ bool waterFoamSurfaceSlope(vec3 geometric, out vec2 slope) {
 const vec2 WATER_FOAM_HASH_DIRECTION = vec2(127.1, 311.7);
 const float WATER_FOAM_HASH_SCALE = 43758.5453;
 const float WATER_FOAM_PATCH_FREQUENCY = 0.7;  // inverse meters: broad shore patches
-const float WATER_FOAM_GRAIN_FREQUENCY = 32.0;  // inverse meters: centimeter-scale porous coverage
+const float WATER_FOAM_GRAIN_FREQUENCY = 14.0;  // inverse meters: a few centimeters' porous coverage
 const vec2 WATER_FOAM_GRAIN_OFFSET = vec2(7.3, -2.8);
+// The grain is two octaves of smooth noise, the second turned off the first's cells and finer, so
+// it has no grid to show as square cells; a third of it is the finer one.
+const mat2 WATER_FOAM_TURN = mat2(0.8, 0.6, -0.6, 0.8);
+const float WATER_FOAM_FINER = 2.03;
+const float WATER_FOAM_FINE_SHARE = 0.33;
 const float WATER_FOAM_MIN_REACH = 0.85;        // shares of the authored nominal horizontal width
 const float WATER_FOAM_MAX_REACH = 1.15;
-const float WATER_FOAM_PORE_START = 0.35;  // low-density pockets leave the underlying water visible
-const float WATER_FOAM_PORE_END = 0.65;
+const float WATER_FOAM_PORE_START = 0.3;  // low-density pockets leave the underlying water visible,
+const float WATER_FOAM_PORE_END = 0.7;    // the foam thinning into them softly
 const float WATER_FOAM_MAX_COVERAGE = 0.72;  // foam preserves some transmission even in dense patches
 const float WATER_FOAM_CONTACT_FADE = 0.12;    // horizontal meters: cap the proportional contact fade
 const float WATER_FOAM_CONTACT_SHARE = 0.15;   // narrow authored bands retain a proportionate fade
@@ -468,8 +510,12 @@ float waterFoamNoise(vec2 p) {
   return mix(lower, upper, blend.y);
 }
 
+float waterFoamGrain(vec2 p) {
+  float fine = waterFoamNoise(WATER_FOAM_TURN * p * WATER_FOAM_FINER + WATER_FOAM_GRAIN_OFFSET);
+  return mix(waterFoamNoise(p), fine, WATER_FOAM_FINE_SHARE);
+}
 float waterFoamPores(vec2 p, float footprint) {
-  float grain = waterFoamNoise(p);
+  float grain = waterFoamGrain(p);
   float coverage = smoothstep(WATER_FOAM_PORE_START, WATER_FOAM_PORE_END, grain);
   float resolved = 1.0 - smoothstep(WATER_FOAM_FILTER_START, WATER_FOAM_FILTER_END, footprint);
   return mix(WATER_FOAM_MEAN_POROSITY, coverage, resolved);
@@ -490,11 +536,12 @@ float waterFoamCoverage(float distance, float footprint) {
   return band * WATER_FOAM_MAX_COVERAGE * pores;
 }
 
-vec3 waterCompose(vec3 n, vec3 v, WaterTransmission optics, WaterSurfaceLight light, float foam) {
-  vec3 foamLight = waterFoamLight(n, v);
-  vec3 surface = mix(light.surface, foamLight, foam);
-  vec3 transmitted = light.transmitted;
-  transmitted *= 1.0 - foam;
+vec3 waterCompose(vec3 n, vec3 v, WaterTransmission optics, WaterSurfaceLight light, float foam, float sunlit) {
+  float edge = waterEdge();  // (the shore foam fades at the contact by itself)
+  vec3 surface = light.surface * edge;
+  if (foam > 0.0) surface = mix(surface, waterFoamLight(n, v, sunlit), foam);
+  vec3 transmitted = mix(vec3(1.0), light.transmitted, edge);
+  transmitted *= 1.0 - foam * edge;
   Air air = airTo(fragPosition);
   // The snapshot already contains atmospheric fog. Only the new surface contribution needs it.
   vec3 own = surface * air.through + air.glow * (1.0 - transmitted) * (1.0 - air.through);
@@ -562,10 +609,11 @@ vec3 waterColor() {
   vec3 n = normal.direction;
   vec3 v = normalize(viewPos - fragPosition);
   WaterTransmission optics = waterSampleTransmission(n, v);
-  WaterSurfaceLight light = waterSurfaceLight(n, v, optics.transmission, rough);
+  float sunlit = waterSunlit();
+  WaterSurfaceLight light = waterSurfaceLight(n, v, optics.transmission, rough, sunlit);
   float foam = waterFoamCoverage(shoreDistance, foamFootprint);
   if (waterFlows()) foam = max(foam, waterFlowFoam(foamFootprint));
-  return waterCompose(n, v, optics, light, foam);
+  return waterCompose(n, v, optics, light, foam, sunlit);
 }
 #endif
 )GLSL";

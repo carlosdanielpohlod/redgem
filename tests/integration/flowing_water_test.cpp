@@ -157,7 +157,7 @@ TEST_CASE("Waterfall.new adds a sheet and a foam pool that are not water to stan
   CHECK(engine->scene_desc().meshes.back().primitives.size() == 2);
   step(*engine);
   CHECK(ruby(*engine, "Water.height_at(10, 1).inspect") == "nil");
-  CHECK(ruby(*engine, "$fall.instance_variable_get(:@emitters).size") == "4");  // mist, spray, drops off both sides
+  CHECK(ruby(*engine, "$fall.instance_variable_get(:@emitters).size") == "9");  // mist, 3 x (spray, churn), 2 drops
   CHECK(ruby(*engine, "Waterfall.away_from_lip([Vector3[0, 5, 0], Vector3[0, 3, 0], Vector3[0, 0, 2]]).z.round(2)") ==
         "1.0");  // past a point straight under the lip
 }

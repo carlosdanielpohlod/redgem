@@ -1149,6 +1149,23 @@ TEST_CASE("shore foam occupies a broad soft band and fades at the exact contact"
   CHECK(profile.back() <= kFoamVisible);
 }
 
+TEST_CASE("water fades in from where it meets the ground, with no hard line along it") {
+  constexpr float kBuried = -100.0f;           // meters: the water moved out of sight, for the dry ground
+  constexpr Vec3 kRedAbsorbed{3.0f, 0.0f, 0.0f};  // the water darkens a white ground's red as it deepens
+  RenderStage stage;
+  SceneDesc desc = foam_band_scene();
+  desc.materials[1] = test::glowing_material(redgem::Color{1.0f, 1.0f, 1.0f, 1.0f}, 1.0f);
+  desc.materials[0].water.absorption = kRedAbsorbed;
+  const Picture wet = draw(stage, desc, "water_edge_wet");
+  desc.nodes[0].local.position.y = kBuried;
+  const Picture dry = draw(stage, desc, "water_edge_dry");
+  auto profile = mean_foam_band_profile(wet, dry);
+  for (int& value : profile) value = std::abs(value);
+  const int most = *std::max_element(profile.begin(), profile.end());
+  REQUIRE(most > kFoamVisible);
+  CHECK(static_cast<float>(profile.front()) < static_cast<float>(most) * kFoamContactMaximum);
+}
+
 namespace {
 
 constexpr int kWaveProbeSide = 96;
