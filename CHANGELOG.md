@@ -51,6 +51,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- A scattered set's lighter levels (`lods:` of `Scatter.place`, `Grass.field` and
+  `GroundCover.field`) take nothing of the scene's budget of 262,144 scattered copies: every
+  level draws the same copies over its own distances, and a copy counts once. Before, each level
+  counted every copy again, so a field with two lighter levels used three times its cells, and a
+  forest floor covered with ground cover ran out halfway. Error messages say "scattered copies"
+  instead of "scatter drawing records, including LODs".
 - Foliage (it sways in the wind, is drawn on both sides and is lit through from behind) is told
   apart from other see-through materials. A material's custom property `foliage` says it; unsaid,
   a material cut out by its texture is foliage unless a skeleton moves what it is on, and one
@@ -62,6 +68,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A character (`body = "character"`) left standing on a slope it can walk on no longer slides
+  slowly down it. Each step, the ground took only the part of gravity that went into the slope
+  and let the part along it through: about 0.1 m a second on a 20 degree slope. The ground now
+  takes the part along the slope too, so the character stays put. Walking up and down slopes,
+  falling, and sliding down slopes too steep to walk on are unchanged.
 - Normal maps lit their bumps as dents: their green (up the picture, as glTF and OpenGL lay it)
   was read as down it. Objects' normal maps and ground layers' now light as they do in the
   modeling tools they were made in. On the island's rocks, stumps and logs, the engine's shading

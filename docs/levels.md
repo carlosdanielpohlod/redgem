@@ -396,17 +396,18 @@ mesh through complementary dithered pixels. The far mesh takes over from 120 to 
 A zero `fade` switches immediately. Up to three replacements are supported. Distances must
 increase, leaving more than `fade` meters between transitions and before `visible_to`.
 
-`count` reports placed copies and `remove` removes the whole chain. Each representation uses
-one drawing record per copy: this example uses 6,000 of the scene's 262,144-record budget.
+`count` reports placed copies and `remove` removes the whole chain. A scene holds at most
+262,144 scattered copies; replacements take none of that budget, as every level draws the same
+copies: this example uses 2,000.
 An invalid chain or an exhausted budget adds nothing. Omitting `lods` keeps the original rendering.
 
 Copies also use the levels of detail made as the game loads (see *Levels made as a game loads*,
 below): between the near mesh and the middle one, and past the far one, the engine draws lighter
-copies of the template's own mesh where they look the same. They use no drawing records of their
-own. For small plants (grass, ferns, shrubs: copies at most 2 m from their middle to their
+copies of the template's own mesh where they look the same. They take nothing of the budget
+either. For small plants (grass, ferns, shrubs: copies at most 2 m from their middle to their
 farthest point), a replacement that keeps more than 60% of the triangles of the one before it
 cuts too little: when a lighter copy made for the mesh before it exists, the replacement is not
-drawn (nor given records) and the made copies go on in its place. Larger copies (trees) keep every
+drawn and the made copies go on in its place. Larger copies (trees) keep every
 replacement, so a canopy looks as its artist drew it.
 
 ### Levels made as a game loads
@@ -533,7 +534,8 @@ A patch of `cards` cards stands within `radius` of each cell of the grid, `spaci
 Everything else is a grass field's: `layer`, `least`, `seed`, `scale`, `tints`,
 `tint_variation`, `fade`, `normals_up` and `cover_from` work as `Grass.field`'s, and so do `lods`
 (`[share, segments, meters]`), except that a lighter level's cards grow longer as well as wider,
-so a level covers as much ground as the one before. Make two fields from two atlases to mix lying
+so a level covers as much ground as the one before. A field takes one of the scene's 262,144
+scattered copies a cell of its grid, whatever its levels. Make two fields from two atlases to mix lying
 litter with standing sprouts. Cards sway with the wind, cast and take shadows (unless the template
 does not cast them) and work with temporal anti-aliasing as the blades do.
 

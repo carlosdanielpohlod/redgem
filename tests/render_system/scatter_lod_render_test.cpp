@@ -1,7 +1,11 @@
 // Distance replacements use the same dither in every pass and keep the original copy's position.
+// They draw the base level's records over their own distances: a see-through one too, and one
+// reaching past the base mesh is not culled with it.
 #include <doctest/doctest.h>
 
+#include <cstddef>
 #include <string>
+#include <vector>
 
 #include "render_system/render_stage.hpp"
 
@@ -23,6 +27,9 @@ constexpr float kGlow = 2.0f;
 constexpr float kMostly = 0.9f;  // how much of an unfaded copy a cross-fade must still cover
 constexpr float kShare = 0.25f;  // each level supplies at least this share midway through
 constexpr float kCenter = 0.5f;
+constexpr float kHalfSeen = 0.5f;        // alpha of a see-through far mesh
+constexpr float kAside = 30.0f;          // meters: a copy this far left is out of view, its far mesh moved back in
+constexpr std::size_t kCoordinates = 3;  // floats a position takes
 
 // A channel well over the other two: the meshes' own colors, not the air's ground under the horizon.
 constexpr int kClearly = 32;
@@ -51,6 +58,31 @@ Picture draw_copy(RenderStage& stage, float distance, bool lods, bool same_color
   set.fade = kTransition;
   if (lods) set.lods = {{kFarMesh, kTakeOver}};
   set.places = {redgem::Transform{{0.0f, 0.0f, kCamera.z - distance}, {}, Vec3::one()}};
+  scene.scattered().add(set);
+  return stage.draw(scene, name);
+}
+
+// A cube whose vertices lie `shift` meters along x from its origin.
+MeshDesc moved_cube(int material, float shift) {
+  MeshDesc mesh = test::cube_mesh(material);
+  mesh.bounds = {};
+  std::vector<float>& positions = mesh.primitives[0].positions;
+  for (std::size_t i = 0; i < positions.size(); i += kCoordinates) {
+    positions[i] += shift;
+    mesh.bounds.include(vec3_from(&positions[i]));
+  }
+  return mesh;
+}
+
+// One copy at `place`, its far mesh from kTakeOver meters on.
+Picture draw_placed(RenderStage& stage, const SceneDesc& desc, Vec3 place, const std::string& name) {
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  ScatterSet set;
+  set.mesh = kNearMesh;
+  set.fade = kTransition;
+  set.lods = {{kFarMesh, kTakeOver}};
+  set.places = {redgem::Transform{place, {}, Vec3::one()}};
   scene.scattered().add(set);
   return stage.draw(scene, name);
 }
@@ -85,4 +117,25 @@ TEST_CASE("scatter LOD cross-fades keep the same coverage as a single representa
     CHECK(transition.pixels[i].g == original.pixels[i].g);
     CHECK(transition.pixels[i].b == original.pixels[i].b);
   }
+}
+
+TEST_CASE("a see-through scatter LOD is drawn over its own distances, not the base level's") {
+  SceneDesc desc = stage_scene(false);
+  desc.materials[kFarMesh].base_color.a = kHalfSeen;
+  desc.materials[kFarMesh].alpha_mode = AlphaMode::Blend;
+  RenderStage stage;
+  const Picture near = draw_placed(stage, desc, {0.0f, 0.0f, kCamera.z - kNearView}, "scatter_lod_see_through_near");
+  CHECK(red(near.at(kCenter, kCenter)));
+  CHECK(near.find(green).count == 0);
+  const Picture far = draw_placed(stage, desc, {0.0f, 0.0f, kCamera.z - kFarView}, "scatter_lod_see_through_far");
+  CHECK(far.find(green).count > 0);
+  CHECK(far.find(red).count == 0);
+}
+
+TEST_CASE("a scatter LOD reaching past the base mesh is drawn where the base mesh is out of view") {
+  SceneDesc desc = stage_scene(false);
+  desc.meshes[kFarMesh] = moved_cube(kFarMesh, kAside);
+  RenderStage stage;
+  const Picture far = draw_placed(stage, desc, {-kAside, 0.0f, kCamera.z - kFarView}, "scatter_lod_reaching");
+  CHECK(green(far.at(kCenter, kCenter)));
 }

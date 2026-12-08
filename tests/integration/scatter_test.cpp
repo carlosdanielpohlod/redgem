@@ -202,7 +202,6 @@ TEST_CASE("Scatter.place shares placements and appearance with its lighter dista
   CHECK(sets.front().lods.front().mesh == kGroundMesh);
   CHECK(sets.front().lods.front().from == kReplacementDistance);
   CHECK(sets.front().places.size() == 10);
-  CHECK(engine->scene().scattered().records() == 20);
   CHECK(engine->scene().scattered().copies() == 10);
   CHECK(ruby(*engine, "$lods.remove") == "true");
   CHECK(engine->scene().scattered().sets().empty());
