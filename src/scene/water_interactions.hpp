@@ -29,6 +29,9 @@ class WaterInteractions {
   // the next step look for the scene's water surfaces again, primes included: a script asking
   // Water.height_at right after River.new or Waterfall.new finds the new surface.
   void notice_water(const SceneDesc& desc);
+  // Has the next step, primes included, look for the scene's water surfaces again: an object just
+  // spawned may be a copy of one with water.
+  void rescan() { stale_ = true; }
   // Invalidates a script teleport's old sample: it is a new starting pose, not an impact sweep.
   void forget(ObjectHandle body);
   // A zero delta primes new bodies without aging or emitting. Only positive finite steps simulate.
@@ -69,7 +72,7 @@ class WaterInteractions {
   void simulate(const Scene& scene, const SceneDesc& desc, const std::vector<WaterBodySample>& bodies, float delta);
 
   bool enabled_ = false;
-  bool water_added_ = false;        // materials came since the surfaces were last found
+  bool stale_ = false;              // water materials or objects came since the surfaces were last found
   std::size_t materials_seen_ = 0;  // how many materials notice_water last looked through
   std::uint64_t next_serial_ = 1;
   WaterRippleSnapshot snapshot_;

@@ -276,15 +276,21 @@ ParticleSystem risen_mist(const Scene& scene) {
   return particles;
 }
 
+// How much brighter the mist makes the band it fills.
+double mist_gain(RenderStage& stage, const Scene& scene, const ParticleSystem& mist, const std::string& name) {
+  const double bare = band_brightness(stage.draw(scene, name + "_bare"), kMistTop, kMistBottom);
+  return band_brightness(stage.draw(scene, name, &mist), kMistTop, kMistBottom) - bare;
+}
+
 bool clipped(::Color c) { return c.r >= kClipped && c.g >= kClipped && c.b >= kClipped; }
 
 }  // namespace
 
-TEST_CASE("a waterfall's mist is a faint haze lit by the sun: it shows, and never blows out to white") {
+TEST_CASE("a waterfall's mist is a faint haze: it shows, and never blows out to white") {
   RenderStage stage;
-  SceneDesc desc = misty_valley();
+  const SceneDesc desc = misty_valley();
   stage.upload(desc);
-  Scene scene = Scene::from_desc(desc);
+  const Scene scene = Scene::from_desc(desc);
   const ParticleSystem mist = risen_mist(scene);
   REQUIRE_FALSE(mist.particles().empty());
   const Picture bare = stage.draw(scene, "waterfall_mist_bare");
@@ -293,7 +299,16 @@ TEST_CASE("a waterfall's mist is a faint haze lit by the sun: it shows, and neve
   CHECK(haze > band_brightness(bare, kMistTop, kMistBottom) + kMistShows);
   CHECK(haze < kHazeAtMost);
   CHECK(misty.find(clipped).count == 0);
+}
+
+TEST_CASE("a waterfall's mist is lit by the sun, not shining on its own") {
+  RenderStage stage;
+  SceneDesc desc = misty_valley();
+  desc.nodes[1].props["auto_exposure"] = false;  // (or the eye would open up in the shade)
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  const ParticleSystem mist = risen_mist(scene);
+  const double sunlit = mist_gain(stage, scene, mist, "waterfall_mist_sunlit");
   scene.at(scene.find("Sun")).light->intensity = 0.0f;
-  const Picture shaded = stage.draw(scene, "waterfall_mist_shade", &mist);
-  CHECK(band_brightness(shaded, kMistTop, kMistBottom) < haze);  // lit by the sun, not shining on its own
+  CHECK(mist_gain(stage, scene, mist, "waterfall_mist_shade") < sunlit);
 }

@@ -129,6 +129,14 @@ TEST_CASE("a river's and a basin's water is found the moment they are made, in a
   CHECK(ruby(*engine, "Water.height_at(50, 0).round(2)") == "0.0");  // the pond is still there
 }
 
+TEST_CASE("a copy of a pond is water the moment it is spawned") {
+  const SceneDesc scene = pond_scene();
+  auto engine = engine_for(scene);
+  CHECK(ruby(*engine, "Water.height_at(0, 0).inspect") == "nil");
+  ruby(*engine, "Scene.spawn('Pond', position: Vector3[0, 3, 0])");
+  CHECK(ruby(*engine, "Water.height_at(0, 0).round(2)") == "3.0");
+}
+
 TEST_CASE("a second river is found at once, before any step") {
   const SceneDesc scene = dry_scene();
   auto engine = engine_for(scene);

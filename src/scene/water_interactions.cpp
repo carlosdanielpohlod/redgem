@@ -101,7 +101,7 @@ float ripple_radius(const Bounds& body) {
 void WaterInteractions::reset(const SceneDesc& desc) {
   enabled_ = std::any_of(desc.materials.begin(), desc.materials.end(), is_water);
   materials_seen_ = desc.materials.size();
-  water_added_ = false;
+  stale_ = false;
   snapshot_ = WaterRippleSnapshot{};
   next_serial_ = 1;
   previous_.clear();
@@ -113,15 +113,16 @@ void WaterInteractions::notice_water(const SceneDesc& desc) {
   if (desc.materials.size() == materials_seen_) return;
   const std::size_t first_new = std::min(materials_seen_, desc.materials.size());
   const auto from = desc.materials.begin() + static_cast<std::ptrdiff_t>(first_new);
-  water_added_ = water_added_ || std::any_of(from, desc.materials.end(), is_water);
+  const bool added = std::any_of(from, desc.materials.end(), is_water);
   materials_seen_ = desc.materials.size();
-  enabled_ = enabled_ || water_added_;
+  stale_ = stale_ || added;
+  enabled_ = enabled_ || added;
 }
 
-bool WaterInteractions::needs_finding() const { return water_added_ || geometry_.surfaces().empty(); }
+bool WaterInteractions::needs_finding() const { return stale_ || geometry_.surfaces().empty(); }
 
 const std::vector<WaterSurface>& WaterInteractions::find_surfaces(const Scene& scene, const SceneDesc& desc) {
-  water_added_ = false;
+  stale_ = false;
   return geometry_.refresh(scene, desc);
 }
 
