@@ -284,13 +284,14 @@ TEST_CASE("a waterfall's sheet bends over its lip in a round curve, with no corn
   }
 }
 
-TEST_CASE("a waterfall's crest is bowed, and its sheet fades to nothing at its edges, start and foot") {
+TEST_CASE("a waterfall's crest is bowed, and its sheet fades to nothing at its edges and foot, and starts at 0 m") {
   FallShape fall;
   fall.points = {{0.0f, 10.0f, 0.0f}, {0.0f, 2.0f, 2.0f}};
   fall.width = 3.0f;
   const PrimitiveDesc sheet = sheet_of(fall_mesh("Fall", fall, 0, 0, {}));
-  for (std::size_t column = 0; column < kSheetColumns; ++column)
-    CHECK(second_uv(sheet, column, kWhite) == doctest::Approx(0.0f));
+  for (std::size_t column = 0; column < kSheetColumns; ++column)  // the shader fades it in from there
+    CHECK(sheet.texcoords[column * 2 + 1] == doctest::Approx(0.0f));
+  CHECK(second_uv(sheet, kSheetMiddle, kWhite) == doctest::Approx(1.0f));  // whole where it starts
   for (std::size_t row = 0; row * kSheetColumns < vertex_count(sheet); ++row) {
     CHECK(second_uv(sheet, row * kSheetColumns, kWhite) == doctest::Approx(0.0f));
     CHECK(second_uv(sheet, row * kSheetColumns + kSheetColumns - 1, kWhite) == doctest::Approx(0.0f));
@@ -362,4 +363,29 @@ TEST_CASE("a waterfall's basin is calm round water at its foot: its rim irregula
   add_basin(mesh, 0.0f, 7, foot);
   CHECK(mesh.primitives.size() == 1);  // no basin of no radius
   CHECK_FALSE(water_layer(WaterFlow::Basin));
+}
+
+TEST_CASE("a waterfall's crest is rounded down at its sides, with no square corners") {
+  FallShape fall;
+  fall.points = {{0.0f, 10.0f, 0.0f}, {0.0f, 2.0f, 2.0f}};
+  fall.width = 3.0f;
+  const PrimitiveDesc sheet = sheet_of(fall_mesh("Fall", fall, 0, 0, {}));
+  const std::size_t start = 0;  // the first row, on the water before the lip
+  const float edge = height_of(sheet, start);
+  const float quarter = height_of(sheet, start + kSheetMiddle / 2);
+  const float middle = height_of(sheet, start + kSheetMiddle);
+  CHECK(middle > quarter);
+  CHECK(quarter > edge);
+}
+
+TEST_CASE("a waterfall's basin is drawn first, under its sheet and pool") {
+  FallShape fall;
+  fall.points = {{0.0f, 10.0f, 0.0f}, {0.0f, 2.0f, 2.0f}};
+  fall.pool = 2.0f;
+  MeshDesc mesh = fall_mesh("Fall", fall, 1, 2, {});
+  add_basin(mesh, 4.0f, 3, fall.points.back());
+  REQUIRE(mesh.primitives.size() == 3);
+  CHECK(mesh.primitives[0].material == 3);
+  CHECK(mesh.primitives[1].material == 1);
+  CHECK(mesh.primitives[2].material == 2);
 }

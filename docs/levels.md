@@ -1008,6 +1008,8 @@ at its sides and near its foot, where the rock behind shows through. Drops fly o
 the lip. Where it lands a round, lobed foam pool (`pool:` meters, its width unless given; `0` for
 none), clear at its rim, boils on whatever water is there, and mist and spray rise from it
 (`mist: false` leaves out the mist, spray and drops: they are particle emitters on its object).
+The water lands at a few places across the foot, each throwing droplets high and splashing low,
+churning the pool.
 The sheet and the pool are layers drawn over the water they fall into, not water to stand in.
 
 Give the waterfall a round basin to land in with `basin:` (its radius in meters): calm water
@@ -1023,7 +1025,8 @@ loud. `object` is the object showing the water (at the river's first point, at t
 lip), and `remove` takes the water, its mist and its sounds away. Rivers and waterfalls are added to
 the running scene: make them in a scene script or a behaviour, not in the editor.
 
-A river, a waterfall, its pool and basin seen whole in a 1080p view cost about 1.5 ms of the
-graphics card on a laptop RTX 4050: the river and basin are drawn as water (their refraction and
-reflection are the cost, about 3 ms when water fills the whole view), the sheet and pool as one
-blended layer each. See `games/river` for a forested valley with a river and a waterfall.
+A river, a waterfall, its pool and basin seen whole in a 1080p view cost about 1 ms of the
+graphics card on a laptop RTX 4050, and about 1.5 ms when the basin, its foam and the sheet fill
+the whole view: flowing water's ripples blur what is under and over it, so it takes one guess at
+what it refracts and marches what it reflects only where it reflects much (seen low). The sheet
+and pool are one blended layer each. See `games/river` for a forested valley with a river and a waterfall.

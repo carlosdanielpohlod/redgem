@@ -77,7 +77,8 @@ inline constexpr float kFlowRippleLength = 0.6f;
 
 // Adds to a waterfall's `mesh` the basin it lands in, `radius` meters (0: none) round `middle` (from
 // the mesh's origin), with `material` (WaterFlow::Basin): water flowing slowly out from its middle,
-// round with the pool's soft lobes, its edge sloping down under the bank past its rim.
+// round with the pool's soft lobes, its edge sloping down under the bank past its rim. It is the
+// mesh's first part, drawn before (under) the sheet and the pool.
 void add_basin(MeshDesc& mesh, float radius, int material, Vec3 middle);
 
 // How flowing water looks: its deep color (linear), absorption per meter, and the height and

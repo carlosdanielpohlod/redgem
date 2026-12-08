@@ -64,6 +64,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- Water costs about half as much a pixel: the sun's shadow is looked up once a pixel, not three
+  times; reflections march 8 steps with 8 halvings instead of 32 with 5; flowing water takes one
+  guess at what it refracts, marches reflections only where it reflects much, and ripples with
+  half its waves in each flow phase. A waterfall's basin filling a 1080p view went from 3.4 to
+  about 1.6 ms. Water fades in over its first few centimeters where it meets the ground, so its
+  edge is soft, not the ground's triangles, and shore foam is smooth noise with no square cells.
+- Waterfalls: the sheet melts into the river where it starts, its crest rounded down at the
+  sides; the basin is drawn under the sheet and the foam pool (it hid the pool); the impact is
+  spray and splashes at a few places across the foot, round the engine's mist.
 - Waterfalls look like falling water: clear green water at the lip that turns white as it takes in
   air, ropes and strands that scroll down the sheet, sunlit with shaded hollows, broken into
   clumps and drops at the sides and foot with the rock showing through, and drops flying off the
