@@ -127,6 +127,22 @@ JPH::Vec3 carried_velocity(const Record& record, std::optional<float> jump) {
   return ground_velocity + JPH::Vec3(0.0f, *jump, 0.0f);
 }
 
+// Whether the ground holds a character up this step: it rests on ground it can walk on, which is
+// not a body it carries, and does not jump off it.
+bool held_by_ground(const Record& record, std::optional<float> jump) {
+  return !jump && rests_on_ground(*record.character) && !stands_on_what_it_carries(record);
+}
+
+// The speed gravity adds in a step. Ground that holds the character up takes the part along its
+// slope: only the part into the ground is left, which keeps it pressed there. (The contact cancels
+// the speed into a slope and keeps the speed along it, so the whole of gravity would slide a
+// character left alone down a slope it can walk on, a little each step.)
+JPH::Vec3 gravity_step(const Record& record, JPH::Vec3 gravity, std::optional<float> jump) {
+  if (!held_by_ground(record, jump)) return gravity;
+  const JPH::Vec3 normal = record.character->GetGroundNormal();
+  return normal * normal.Dot(gravity);
+}
+
 // Whether a character can be stepped alone by `dt`: one that is there, by some time.
 bool can_simulate(const Record* record, float dt) { return is_character(record) && dt > 0.0f; }
 
@@ -171,7 +187,7 @@ void World::step_character(Record& record, float dt, const CharacterStep& step) 
   JPH::CharacterVirtual& character = *record.character;
   character.UpdateGroundVelocity();
   JPH::Vec3 velocity = carried_velocity(record, step.jump);
-  velocity += to_jolt(gravity_) * dt;
+  velocity += gravity_step(record, to_jolt(gravity_), step.jump) * dt;
   velocity += to_jolt(step.move);
   if (dt > 0.0f) velocity += to_jolt(step.displacement) / dt;
   character.SetLinearVelocity(velocity);
