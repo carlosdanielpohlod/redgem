@@ -4,6 +4,9 @@
 // light, slowly, as eyes adapt. Each frame the graphics card measures the scene's average
 // brightness (the mean of the log2 of each pixel's luminance, so that a few very bright pixels do
 // not darken everything), and the exposure moves toward what makes that average a middle grey.
+// The middle of the picture counts for more than its edges (center-weighted metering, where the
+// player looks), and the darkest and brightest few cells are left out of the mean (a black
+// tunnel's mouth, the sun's disc), so neither swings it.
 // It also measures how bright the brightest share of the picture is, and darkens the picture by
 // part of what that share would pass the tone curve's room by: a bright sky seen through a dark
 // forest keeps its clouds instead of turning white.
@@ -13,6 +16,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace redgem {
 
@@ -74,6 +78,21 @@ struct Metered {
   float mean_log2 = kMiddleGreyLog2;
   float bright_log2 = kMiddleGreyLog2;
 };
+// Center-weighted metering: a cell counts by how near the picture's middle it is, from all of it
+// there to kEdgeWeight at a corner, falling as a bell of kMeteringSpread of the way to a corner.
+inline constexpr float kEdgeWeight = 0.15f;      // EDGE_WEIGHT
+inline constexpr float kMeteringSpread = 0.45f;  // METERING_SPREAD
+// The mean leaves out the darkest kDarkClip and the brightest kBrightClip of the weighted cells,
+// found by the same bins as the highlights (a bin's cells are all in or all out).
+inline constexpr float kDarkClip = 0.05f;    // DARK_CLIP
+inline constexpr float kBrightClip = 0.02f;  // BRIGHT_CLIP
+
+// How much the cell at `x`, `y` of a target `side` cells across counts in the mean.
+float cell_weight(int x, int y, int side);
+// What the adaptation shader measures of a target's cells (`side` by `side` log2 luminances, row
+// by row): the weighted mean of those between the clips, and the highlights' log2 luminance.
+Metered metered_cells(const std::vector<float>& cells, int side);
+
 // The longest step the exposure adapts by in one frame, in seconds: a long stall (loading) must
 // not jump it.
 inline constexpr float kLongestAdaptStep = 0.25f;

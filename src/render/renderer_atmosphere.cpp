@@ -110,8 +110,8 @@ void Renderer::Impl::compile_air_shaders() {
   aerial_shader = compile_shader(nullptr, shaders::atmosphere_pass(shaders::kAerialMain).c_str(), "air aerial");
   sky_picture_shader = compile_shader(nullptr, shaders::sky_picture_fragment().c_str(), "air sky picture");
   if (!card_holds_air()) return;  // its slots are past the card's units: the air stays off
-  for (const Shader* program :
-       {&transmittance_shader, &multiple_shader, &sky_view_shader, &aerial_shader, &sky_picture_shader, &sky_shader})
+  for (const Shader* program : {&transmittance_shader, &multiple_shader, &sky_view_shader, &aerial_shader,
+                                &sky_picture_shader, &sky_shader, &particle_shader})
     assign_air_slots(*program);
 }
 

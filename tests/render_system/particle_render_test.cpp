@@ -1,5 +1,5 @@
 // System test: particles as the renderer draws them, read back as pixels: the cells of a sprite
-// sheet over a particle's life, and soft particles fading where they meet a wall.
+// sheet over a particle's life, soft particles fading where they meet a wall, and fog over them.
 #include <doctest/doctest.h>
 
 #include <cstdlib>
@@ -479,4 +479,28 @@ TEST_CASE("a particle in sun shadow retains ambient and point lighting") {
   scene.at(scene.find("Point")).light->intensity = 0;
   const auto ambient_only = puff_center(stage, scene, particles, "particle_shadow_ambient_only");
   CHECK(static_cast<int>(shadowed.g) - ambient_only.g > kSamePuffShade);
+}
+
+TEST_CASE("fog between the eye and a particle hides it as it hides the wall behind") {
+  constexpr double kThickFog = 0.4;  // per meter: a particle 5.5 m off keeps about a ninth of its color
+  constexpr int kNoticeably = 20;    // of 255
+  SceneDesc desc = wall_scene(kBlack);
+  NodeDesc environment;
+  environment.name = "Environment";
+  environment.props["environment"] = true;
+  environment.props["atmosphere"] = false;
+  environment.props["fog_density"] = kThickFog;
+  environment.props["fog_color"] = std::string("#ffffff");
+  environment.props["ambient"] = 1.0;
+  environment.props["ground_color"] = std::string("#ffffff");
+  ParticleSystem particles;
+  particles.burst(still_particle({0.0f, 0.0f, kWallFront + kWellInFront}, Vec3{0.0f, 0.0f, 1.0f}));
+  RenderStage stage;
+  stage.upload(desc);
+  const ::Color clear = middle_of(stage, desc, particles, "particle_without_fog");
+  desc.nodes.push_back(environment);
+  stage.upload(desc);
+  const ::Color foggy = middle_of(stage, desc, particles, "particle_in_fog");
+  CHECK(foggy.r > clear.r + kNoticeably);  // the white fog's light over its blue
+  CHECK(foggy.g > clear.g + kNoticeably);
 }

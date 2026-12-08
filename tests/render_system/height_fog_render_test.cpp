@@ -149,3 +149,31 @@ TEST_CASE("looking down from high above into low fog shows the fog, not a broken
   const ::Color seen = middle_of(stage, wall_through(kDark, low_fog, kHighAbove), "low_fog_from_high_above");
   CHECK(luma(seen) > kNotBlack);  // the white fog over the black wall (a broken pixel is black)
 }
+
+namespace {
+
+// Low white fog round the eye under a black sky over a white ground (the fog's light), and nothing
+// but the sky in view: the camera looks along the horizon.
+::Color horizon_through(RenderStage& stage, double falloff, const std::string& name) {
+  const PropertyMap fog = {{"fog_density", kThickFog},
+                           {"fog_color", std::string("#ffffff")},
+                           {"fog_falloff", falloff},
+                           {"atmosphere", false},
+                           {"ambient", kSkyLight},
+                           {"sky_top", std::string("#000000")},
+                           {"sky_horizon", std::string("#000000")},
+                           {"ground_color", std::string("#ffffff")}};
+  SceneDesc desc;
+  desc.nodes = {test::camera_at(kCameraAt), environment_of(fog)};
+  return middle_of(stage, desc, name);
+}
+
+}  // namespace
+
+TEST_CASE("low fog lies over the sky at the horizon too, and fog as thick at every height leaves the sky clear") {
+  RenderStage stage;
+  const ::Color low = horizon_through(stage, kLowFog, "low_fog_over_the_horizon");
+  const ::Color even = horizon_through(stage, kNone, "even_fog_leaves_the_sky");
+  CHECK(luma(low) > luma(even) + kNoticeably);
+  CHECK(luma(even) < kNotBlack);
+}

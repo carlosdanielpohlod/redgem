@@ -7,7 +7,10 @@
 
 namespace redgem::shaders {
 
-inline constexpr const char* kLitAir = R"GLSL(
+// What the lit shader's air, the sky's (sky.hpp) and the particles' (particle.hpp) share: the fog's
+// and the haze's settings, how fog throws sunlight toward the eye, and how much of a layer a ray
+// crosses. Needs PI and sunDirection before it.
+inline constexpr const char* kAirLayers = R"GLSL(
 uniform vec3 fogColor;        // the air's tint: the share of each color of the light it throws on
 uniform float fogDensity;     // per meter, at fogHeight
 uniform float fogHeight;      // meters: where the fog is fogDensity thick
@@ -18,8 +21,16 @@ uniform float hazeDensity;    // per meter at height 0: the thin air of long dis
 const float HAZE_FALLOFF = 1.0 / 1200.0;           // the haze thins by e every 1200 m up
 const vec3 HAZE_SPECTRUM = vec3(0.55, 0.75, 1.0);  // blue is scattered most, red least
 const float SUN_FORWARD = 0.75;                    // how much fog throws light on rather than around
-const float LEVEL_RAY = 0.001;                     // a ray this little thinner or thicker counts as level
 const float AIR_EXPONENT_LIMIT = 40.0;             // far below thick fog: as good as opaque already
+const float LEVEL_RAY = 0.001;                     // a ray this little thinner or thicker counts as level
+
+// The share of sunlight fog throws toward the eye looking along `ray` (Henyey-Greenstein): most of
+// it looking into the sun.
+float sunPhase(vec3 ray) {
+  float toward = dot(normalize(ray), normalize(-sunDirection));
+  float g2 = SUN_FORWARD * SUN_FORWARD;
+  return (1.0 - g2) / (4.0 * PI * pow(1.0 + g2 - 2.0 * SUN_FORWARD * toward, 1.5));
+}
 
 // The share of a layer's thickness at its lower end that a ray rising `rise` (falloff times the
 // meters it climbs, never below 0) meets on average: 1 for a level ray, less the steeper it climbs.
@@ -38,15 +49,9 @@ float layerDepth(float density, float falloff, float base, vec3 from, vec3 to) {
   float atLow = density * exp(min(-falloff * (low - base), AIR_EXPONENT_LIMIT));
   return atLow * distance * averageThickness(falloff * abs(to.y - from.y));
 }
+)GLSL";
 
-// The share of sunlight fog throws toward the eye looking along `ray` (Henyey-Greenstein): most of
-// it looking into the sun.
-float sunPhase(vec3 ray) {
-  float toward = dot(normalize(ray), normalize(-sunDirection));
-  float g2 = SUN_FORWARD * SUN_FORWARD;
-  return (1.0 - g2) / (4.0 * PI * pow(1.0 + g2 - 2.0 * SUN_FORWARD * toward, 1.5));
-}
-
+inline constexpr const char* kLitAir = R"GLSL(
 // What the air between two points lets through of the far one's light, and the light it has of its
 // own, seen from the near one.
 struct Air {

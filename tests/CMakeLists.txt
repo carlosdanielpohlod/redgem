@@ -192,6 +192,7 @@ unit/temp_dirs_test.cpp
   unit/flowing_water_test.cpp
   unit/buoyancy_test.cpp
   unit/sky_light_test.cpp
+  unit/sky_fog_test.cpp
   unit/shader_source_test.cpp
   unit/terrain_test.cpp
   unit/animation_test.cpp

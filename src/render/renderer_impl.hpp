@@ -48,6 +48,7 @@
 #include "render/gl_extras.hpp"
 #include "render/gpu_timers.hpp"
 #include "render/ground_cover.hpp"
+#include "render/sky_fog.hpp"
 #include "render/impostor_atlas.hpp"
 #include "render/impostor_bake.hpp"
 #include "render/instance_batches.hpp"
@@ -921,6 +922,9 @@ struct Renderer::Impl {
   void send_lights(Vector3 sun_direction, Vector3 sun_color, float ambient,
                    const render_math::PointLightUniforms& points);
   void send_atmosphere(const Environment& env);
+  void send_air_layers(const Shader& program, const Environment& env, Vector3 sun_color) const;
+  void send_particle_air(const Environment& env, Vector3 sun_color, Vec3 viewer);
+  render_math::SkyAround sky_around(const Environment& env) const;
   void send_sky_dome(const Environment& env, Vector3 sun_direction, Vector3 sun_color);
   // A dome around the camera, behind everything (no depth written).
   void draw_sky(const Camera3D& camera);

@@ -26,6 +26,7 @@ inline constexpr const char* kFogHeight = "fogHeight";
 inline constexpr const char* kFogFalloff = "fogFalloff";
 inline constexpr const char* kFogSunScatter = "fogSunScatter";
 inline constexpr const char* kHazeDensity = "hazeDensity";
+inline constexpr const char* kFogLight = "fogLight";  // the sky dome's (sky.hpp's kSkyFog)
 inline constexpr const char* kViewPosition = "viewPos";
 inline constexpr const char* kLevelScale = "levelScale";
 // A blade mesh's look (see grass_blades.hpp).

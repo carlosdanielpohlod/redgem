@@ -84,7 +84,8 @@ void Renderer::Impl::compile_shaders() {
   temporal_shader = compile_shader(nullptr, shaders::kTemporalFragment, "temporal anti-aliasing");
   sharpen_shader = compile_shader(nullptr, shaders::kSharpenFragment, "sharpening");
   sky_shader = compile_shader(shaders::kSkyVertex, shaders::sky_fragment().c_str(), "sky");
-  particle_shader = compile_shader(shaders::kParticleVertex, shaders::particle_fragment().c_str(), "particles");
+  particle_shader =
+      compile_shader(shaders::particle_vertex().c_str(), shaders::particle_fragment().c_str(), "particles");
   decal_shader = compile_shader(shaders::kDecalVertex, shaders::kDecalFragment, "decals");
   antialias_shader = compile_shader(nullptr, shaders::kAntialiasFragment, "anti-aliasing");
   panorama_shader = compile_shader(nullptr, shaders::kPanoramaFragment, "reflection panorama");

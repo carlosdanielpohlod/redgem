@@ -8,6 +8,7 @@
 
 #include "render/scene_lights.hpp"
 #include "render/shaders/atmosphere.hpp"
+#include "render/shaders/particle.hpp"
 #include "render/shaders/uniforms.hpp"
 
 namespace redgem {
@@ -27,6 +28,7 @@ void Renderer::Impl::apply_lights(SceneLights lights, const Environment& env, Ve
   const render_math::PointLightUniforms points = render_math::pack_point_lights(frame_lights);
   send_lights(sun_direction, sun_color, env.ambient, points);
   send_particle_lights(sun_direction, sun_color, env, points);
+  send_particle_air(env, sun_color, viewer);
   send_atmosphere(env);
   send_sky_dome(env, sun_direction, sun_color);
   send_sky_light(env);
@@ -101,8 +103,45 @@ void Renderer::Impl::send_sky_dome(const Environment& env, Vector3 sun_direction
   send(sky_shader, shaders::kSunDirection, sun_direction);
   send(sky_shader, shaders::kSunColor, sun_color);
   send(sky_shader, shaders::kSunGlow, env.sun_glow);
+  send_air_layers(sky_shader, env, sun_color);
   if (!air.sky) return;
   send_air_reading(sky_shader, env);
+}
+
+// The low fog and haze over the dome or the particles, lit as the lit shader lights the air
+// (render/sky_fog.hpp).
+void Renderer::Impl::send_air_layers(const Shader& program, const Environment& env, Vector3 sun_color) const {
+  send(program, shaders::kFogColor, to_raylib(env.fog_color));
+  send(program, shaders::kFogDensity, env.fog_density);
+  send(program, shaders::kFogHeight, env.fog_height);
+  send(program, shaders::kFogFalloff, env.fog_falloff);
+  send(program, shaders::kFogSunScatter, env.fog_sun_scatter);
+  send(program, shaders::kHazeDensity, env.haze);
+  const Vec3 light = render_math::air_light(sky_around(env), env.ambient, render_math::to_vec3(sun_color));
+  send(program, shaders::kFogLight, to_raylib(light));
+}
+
+// The air between the particles and the eye: the fog and haze, and the atmosphere's when it is on
+// (its aerial table is bound as the particles are drawn).
+void Renderer::Impl::send_particle_air(const Environment& env, Vector3 sun_color, Vec3 viewer) {
+  send_air_layers(particle_shader, env, sun_color);
+  send(particle_shader, shaders::kViewPosition, to_raylib(viewer));
+  send(particle_shader, shaders::kParticleAir, air.on ? render_math::kOn : render_math::kOff);
+  if (air.on) send_air_reading(particle_shader, env);
+}
+
+// The sky the lit shader takes its light from all around: the picture's or the air's harmonics
+// when it has them, else the gradient.
+render_math::SkyAround Renderer::Impl::sky_around(const Environment& env) const {
+  const render_math::SkyGradient gradient = sky_gradient(env);
+  render_math::SkyAround around{std::nullopt, env.sky_intensity, gradient.top, gradient.horizon, env.ground};
+  if (loaded(sky.picture)) {
+    around.harmonics = sky.irradiance;
+  } else if (sky_light_ready()) {
+    around.harmonics = air.irradiance;
+    around.intensity = render_math::luminance(air.sun_color) * kPi;
+  }
+  return around;
 }
 
 void Renderer::Impl::draw_sky(const Camera3D& camera) {

@@ -36,6 +36,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- Low fog (`fog_falloff`) and `haze` lie over the sky too, lit as they are over the ground, so a
+  thick low fog fades into the horizon instead of standing out against it. Fog as thick at every
+  height leaves the sky clear, as before.
+- Fog, haze and the atmosphere's haze lie over particles: smoke far off fades into the air as the
+  hill behind it does. Glowing particles keep only the light that gets through.
 - Leaves lit from behind take the light of point and spot lights too, held back by their shadows,
   not only the sun's. A material's custom property `translucency` (0 to 1) says how much of that
   light it lets through: less for thick leaves, 0 for a fence cut out as leaves are.
@@ -84,6 +89,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   See [Ground cover](docs/levels.md#ground-cover-experimental).
 
 ### Changed
+
+- Auto exposure meters the middle of the picture about seven times as much as its corners, and
+  leaves out its darkest 5% and brightest 2%: a bright sky at the top or a black corner no longer
+  swings the exposure of what the camera looks at.
 
 - Impostors' shadows cost much less: the shadow map reads only their cut-out, from one of the
   pictures nearest the sun (each square of pixels picks one by its weight, so a shadow still

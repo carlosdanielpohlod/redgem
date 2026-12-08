@@ -12,6 +12,7 @@
 #include "render/gpu_profile.hpp"
 #include "render/local_shadows.hpp"
 #include "render/shader_source.hpp"
+#include "render/sky_fog.hpp"
 #include "render/shaders/ambient_occlusion.hpp"
 #include "render/shaders/antialias.hpp"
 #include "render/shaders/bloom.hpp"
@@ -54,6 +55,7 @@ const std::string kEngineShaders[] = {shaders::lit_vertex(),
                                       shaders::atmosphere_pass(shaders::kMultipleMain),
                                       shaders::atmosphere_pass(shaders::kSkyViewMain),
                                       shaders::atmosphere_pass(shaders::kAerialMain),
+                                      shaders::particle_vertex(),
                                       shaders::particle_fragment(),
                                       shaders::kPanoramaFragment,
                                       shaders::kAmbientOcclusionFragment,
@@ -292,7 +294,7 @@ TEST_CASE("the lit shader's shadows of point and spot lights use the renderer's 
   CHECK(contains(lit, "LOCAL_POLE = 0.99;"));
   CHECK(render_math::kStraightUpOrDown == doctest::Approx(0.99f));
   CHECK(contains(lit, std::string("uniform vec4 ") + shaders::kPointLightSpots));
-  CHECK(contains(shaders::kParticleVertex, std::string("uniform vec4 ") + shaders::kPointLightSpots));
+  CHECK(contains(shaders::particle_vertex(), std::string("uniform vec4 ") + shaders::kPointLightSpots));
 }
 
 TEST_CASE("the tone mapping pass takes auto exposure's adapted brightness, and the lit pass light through leaves") {
@@ -333,6 +335,15 @@ TEST_CASE("the adaptation shader exposes for middle grey, and guards the highlig
   CHECK(glsl_number(adapt, "HIGHLIGHT_BINS") == doctest::Approx(static_cast<float>(render_math::kHighlightBins)));
   CHECK(glsl_number(adapt, "HIGHLIGHT_BIN_LOW") == doctest::Approx(render_math::kHighlightBinLow));
   CHECK(glsl_number(adapt, "HIGHLIGHT_BIN_WIDTH") == doctest::Approx(render_math::kHighlightBinWidth));
+  CHECK(glsl_number(adapt, "EDGE_WEIGHT") == doctest::Approx(render_math::kEdgeWeight));
+  CHECK(glsl_number(adapt, "METERING_SPREAD") == doctest::Approx(render_math::kMeteringSpread));
+  CHECK(glsl_number(adapt, "DARK_CLIP") == doctest::Approx(render_math::kDarkClip));
+  CHECK(glsl_number(adapt, "BRIGHT_CLIP") == doctest::Approx(render_math::kBrightClip));
+}
+
+TEST_CASE("the air's light over the sky and the particles takes the sun's share the lit shader's air does") {
+  const std::string lit = shaders::lit_fragment(shaders::LitFeatures{});
+  CHECK(glsl_number(lit, "AIR_SUN_AROUND") == doctest::Approx(render_math::kAirSunAround));
 }
 
 TEST_CASE("the lit shader reads the air's haze and clouds only when the scene has the air") {

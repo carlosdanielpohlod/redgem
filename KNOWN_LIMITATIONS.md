@@ -64,8 +64,8 @@ the same pull request.
   the editor, which shows every texture at full size. It does not shrink `.ktx2` pictures, which go
   to the card as they are. Compression by the driver is BC1 and BC3 only: no BC5 for normal maps nor BC7,
   and none on OpenGL ES (Android, the web).
-- The air's haze (`atmosphere`) lies over surfaces and its sky, but not over particles. Its clouds
-  are one flat layer, drawn in the sky only (not over the scene between the camera and them) and
+- The air's haze (`atmosphere`) lies over particles as worked out at their corners, so a very big
+  one fades evenly across rather than pixel by pixel. Its clouds are one flat layer, drawn in the sky only (not over the scene between the camera and them) and
   seen from under it only: a camera above `cloud_height` sees none, though their shadows still
   fall. The air's light is not shadowed by hills or trees: haze in the shade glows as in the open.
   A graphics card with fewer than 25 texture units (some phones) gets no air: the sky's colors
@@ -73,11 +73,12 @@ the same pull request.
   The sky's light takes the clouds over the scene's middle as they were when it was last worked
   out (when the sun, the air or the eye's height changed), not those drifting over the camera.
   An 8K sky picture takes about 650 MB of memory while it loads, and 256 MB on the card.
-- Low fog (`fog_falloff`), its sunlight (`fog_sun_scatter`) and `haze` lie over surfaces only.
-  The sky behind them gets none, so thick low fog can stand out against the horizon: tint it with
-  `fog_color`. What water reflects is fogged as before, as thick at any height. The fog's light is
-  the sky's average, the same everywhere, and its sunlight is not shadowed: fog in the shade of a
-  hill is as bright as in the open.
+- Low fog (`fog_falloff`) and `haze` lie over the sky as over a surface 20 km off; fog as thick
+  at every height (no `fog_falloff`) leaves the sky clear, and fog thinning slower than by e
+  every 100 m up fades off it, so the sky does not turn white as the falloff nears 0. What water
+  reflects is fogged as before, as thick at any height. The fog's light is the sky's average, the
+  same everywhere, and its sunlight is not shadowed: fog in the shade of a hill is as bright as in
+  the open.
 - Graphics memory is told only by NVIDIA's drivers (used and total) and AMD's (what is free); Intel's,
   Apple's and Android's drivers tell nothing. Running out of it is noticed only when the driver
   reports GL_OUT_OF_MEMORY: some drivers move textures to the computer's memory instead, and get
@@ -256,9 +257,9 @@ the same pull request.
 - Indirect light comes from the sky and one live capture around the camera: no lightmaps, light
   probes or baked lighting, so interiors and deep shade are lit by the sky. Baked lightmaps are a
   planned follow-up.
-- Auto exposure (`auto_exposure = true`) measures the whole picture, every pixel alike: there is
-  no metering that favors the middle of the picture, no histogram that leaves out the darkest and
-  brightest pixels, and no exposure for a part of the screen (a minimap). It samples a 256 x 256
+- Auto exposure (`auto_exposure = true`) meters a 32 x 32 grid of the picture, its middle counting
+  about seven times as much as its corners, leaving out the darkest 5% and brightest 2%; the weights
+  and shares are fixed, and there is no exposure for a part of the screen (a minimap). It samples a 256 x 256
   grid of the picture rather than every pixel, so at high resolutions a small, very bright spot
   (a glint, a distant lamp) can fall between samples as the camera moves; the slow adaptation
   hides most of it. Its state is one per

@@ -2,7 +2,9 @@
 
 #include <string>
 
+#include "render/shaders/atmosphere.hpp"
 #include "render/shaders/copy_fade.hpp"
+#include "render/shaders/lit_air.hpp"
 #include "render/shaders/lit_shadows.hpp"
 #include "render/shaders/srgb_decode.hpp"
 
@@ -18,8 +20,9 @@ inline constexpr const char* kParticleBoost = "boost";
 inline constexpr const char* kParticleTextured = "textured";
 inline constexpr const char* kParticleLook = "particleLook";
 inline constexpr const char* kSceneDepth = "sceneDepth";
-inline constexpr const char* kParticleVertex = R"GLSL(
-#version 330
+inline constexpr const char* kParticleAdditive = "additive";
+inline constexpr const char* kParticleAir = "particleAir";
+inline constexpr const char* kParticleVertexHead = R"GLSL(
 in vec3 vertexPosition;
 in vec2 vertexTexCoord;
 in vec4 vertexColor;
@@ -27,6 +30,7 @@ in vec2 particleLook;  // x: meters it fades over where it meets what is behind 
 uniform mat4 mvp;
 uniform float boost;
 uniform vec3 sunColor;
+uniform vec3 sunDirection;
 uniform float ambientStrength;
 uniform vec3 skyTop;
 uniform vec3 skyHorizon;
@@ -42,6 +46,8 @@ out vec3 fragLocalLight;
 out vec3 fragSun;
 out vec3 fragPosition;
 out float fragSoft;
+out vec3 fragThrough;  // what the air between it and the eye lets through of its light
+out vec3 fragAirGlow;  // and the light that air throws toward the eye of its own
 const float SWITCH_ON = 0.5;           // switches arrive as floats: on when above this
 const float LIT_SHARE = 0.5;           // of a direct light, what a puff takes in on average
 const float PI = 3.14159265;
@@ -65,8 +71,36 @@ vec3 lightAround(vec3 position) {
   }
   return light;
 }
+)GLSL";
 
+// The air between a particle and the eye, worked out at its corners: the low fog and haze, lit as
+// the sky's dome lights them (sky.hpp), then the atmosphere's haze when it is on (atmosphere.hpp).
+inline constexpr const char* kParticleVertexAir = R"GLSL(
+uniform vec3 viewPos;
+uniform vec3 fogLight;      // the light the air throws toward the eye from all around (render_math::air_light)
+uniform float particleAir;  // on when the atmosphere's air is
+const float AIR_SHORTEST = 0.0001;  // meters: a corner at the eye still has a way to it
+
+void airToEye(vec3 point) {
+  vec3 ray = point - viewPos;
+  float meters = length(ray);
+  vec3 way = meters > AIR_SHORTEST ? ray : -sunDirection;  // (a corner at the eye: no way to it)
+  float fog = layerDepth(fogDensity, fogFalloff, fogHeight, viewPos, point);
+  vec3 depth = vec3(fog) + HAZE_SPECTRUM * layerDepth(hazeDensity, HAZE_FALLOFF, 0.0, viewPos, point);
+  vec3 fogShare = fog / max(depth, vec3(AIR_SHORTEST));
+  vec3 sunlit = sunColor * fogSunScatter * sunPhase(way) * fogShare;
+  fragThrough = exp(-depth);
+  fragAirGlow = fogColor * (fogLight + sunlit) * (1.0 - fragThrough);
+  if (particleAir <= SWITCH_ON) return;
+  vec4 atmosphere = aerialAt(ray / max(meters, AIR_SHORTEST), meters);
+  fragThrough *= atmosphere.a;
+  fragAirGlow = fragAirGlow * atmosphere.a + atmosphere.rgb;
+}
+)GLSL";
+
+inline constexpr const char* kParticleVertexMain = R"GLSL(
 void main() {
+  airToEye(vertexPosition);
   fragTexCoord = vertexTexCoord;
   fragColor = vertexColor;
   fragLocalLight = particleLook.y > SWITCH_ON ? lightAround(vertexPosition) : vec3(boost);
@@ -88,6 +122,9 @@ in vec3 fragSun;
 in vec3 fragPosition;
 uniform vec3 sunDirection;
 in float fragSoft;
+in vec3 fragThrough;
+in vec3 fragAirGlow;
+uniform float additive;      // 1 when it adds its light to what is behind it (glowing ones)
 uniform sampler2D texture0;  // the particle's picture, when it has one
 uniform float textured;      // 1 with a picture, 0 for the soft dot
 uniform sampler2D sceneDepth;
@@ -126,6 +163,12 @@ vec3 shadowedLight() {
   return fragLocalLight + fragSun * visible;
 }
 
+// Its color as the eye sees it through the air. One that adds its light keeps only what gets
+// through: the air's own light is already in what is behind it.
+vec3 throughAir(vec3 color) {
+  return color * fragThrough + (additive > SWITCH_ON ? vec3(0.0) : fragAirGlow);
+}
+
 void main() {
   vec4 shape;
   if (textured > SWITCH_ON) {
@@ -134,9 +177,15 @@ void main() {
     float fromCenter = length(fragTexCoord - CENTER) / RADIUS;
     shape = vec4(1.0, 1.0, 1.0, 1.0 - smoothstep(SOFT_FROM, 1.0, fromCenter));
   }
-  finalColor = vec4(linearFromSrgb(shape.rgb * fragColor.rgb) * shadowedLight(), fragColor.a * shape.a * softness());
+  vec3 color = throughAir(linearFromSrgb(shape.rgb * fragColor.rgb) * shadowedLight());
+  finalColor = vec4(color, fragColor.a * shape.a * softness());
 }
 )GLSL";
+
+inline std::string particle_vertex() {
+  return std::string("#version 330\n") + kAtmosphereCommon + kAtmosphereReading + kParticleVertexHead + kAirLayers +
+         kParticleVertexAir + kParticleVertexMain;
+}
 
 inline std::string particle_fragment() {
   return std::string(kParticleFragmentHead) + "\n#define SOFT_SHADOWS\n" + kSrgbDecode + kCopyFade + kLitShadows +
