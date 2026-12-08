@@ -12,9 +12,10 @@ constexpr float kMistSoft = 1.5f;     // meters a puff fades over where it meets
 // A cool white, as a color picker shows it: water droplets send back most light, a little less red.
 constexpr Vec3 kMistColor{0.85f, 0.88f, 0.9f};
 // How see-through a puff is over its life: it fades in, then thins out as it grows. Faint enough
-// that ten over each other still let through about a third of what is behind them.
+// that ten over each other still let through more than half of what is behind them: the falling
+// water shows through it, not a glowing haze.
 constexpr int kMistKeys = 6;
-constexpr std::array<float, kMistKeys> kMistAlpha{0.0f, 0.1f, 0.08f, 0.05f, 0.02f, 0.0f};
+constexpr std::array<float, kMistKeys> kMistAlpha{0.0f, 0.035f, 0.03f, 0.02f, 0.008f, 0.0f};
 constexpr std::array<float, kMistKeys> kMistSize{0.8f, 1.6f, 2.4f, 3.2f, 3.8f, 4.2f};  // meters across
 
 static_assert(kMistKeys <= kMaxLifeKeys, "the mist's keys fit a particle's");

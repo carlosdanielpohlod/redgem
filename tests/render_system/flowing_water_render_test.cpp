@@ -5,6 +5,8 @@
 #include <doctest/doctest.h>
 #include <raylib.h>
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <string>
 #include <vector>
@@ -39,6 +41,18 @@ constexpr int kSettlingFrames = 12;
 constexpr double kFrameSeconds = 1.0 / 60.0;
 constexpr int kBright = 170;  // a channel this bright is foam or a glint, never the dark bed through water
 constexpr int kDark = 40;
+constexpr int kWhiteSum = 3 * 255;           // the three channels of white
+constexpr int kStreaks = 60;                 // how much lighter (sum of channels) a sheet's ropes are than its hollows
+constexpr Vec3 kOverRock{0.0f, 9.0f, 5.0f};  // looking down at a rock in a river from downstream
+constexpr Vec3 kRockSize{1.2f, 2.0f, 1.2f};  // meters: a block standing 1 m out of the water
+constexpr std::array<double, 3> kMoments{0.0, 0.4, 0.8};  // seconds
+constexpr float kPastRockTop = 0.56f;                     // the band of the view just past the rock, toward the camera
+constexpr float kPastRockBottom = 0.7f;
+constexpr float kBroken = 0.1f;    // a sheet's density: broken into clumps and drops at its foot
+constexpr float kLowDown = 0.45f;  // the band of a sheet's picture low down, over its foot
+constexpr float kSheetFoot = 0.6f;
+constexpr double kDarker = 0.9;
+constexpr double kWakeMore = 1.5;
 
 NodeDesc environment() {
   NodeDesc node;
@@ -120,12 +134,14 @@ SceneDesc river_scene(float drop, float foam) {
   return desc;
 }
 
-SceneDesc fall_scene(float pool, float lip = kTallLip) {
+SceneDesc fall_scene(float pool, float lip = kTallLip, float aeration = kSheetAeration, float density = kSheetDensity) {
   SceneDesc desc = valley(kFacing);
+  desc.materials[kSheetMaterial].water.aeration = aeration;
   FallShape fall;
   fall.points = {{0.0f, lip, 0.0f}, {0.0f, 0.0f, 1.5f}};
   fall.width = 4.0f;
   fall.pool = pool;
+  fall.density = density;
   add_object(desc, fall_mesh("Fall", fall, kSheetMaterial, kPoolMaterial, fall.points.front()), fall.points.front());
   const RiverShape below{{{{0.0f, 0.0f, -4.0f}, 8.0f}, {{0.0f, 0.0f, 8.0f}, 8.0f}}, 0.5f, 0.0f};
   add_object(desc, river_mesh("Pond", below, kWaterMaterial, {}), {});
@@ -174,23 +190,21 @@ TEST_CASE("a river runs whiter down a slope than on the level, and whiter still 
   CHECK(foamy > level);
 }
 
-TEST_CASE("a falling sheet is streaked white, with holes showing what is behind it, and it moves") {
+TEST_CASE("a falling sheet is streaked, lighter ropes over shaded hollows, and it moves") {
   RenderStage stage;
   const SceneDesc desc = fall_scene(0.0f);
   const Picture now = draw(stage, desc, "waterfall_now");
   const Picture later = draw(stage, desc, "waterfall_later", kLater);
-  const Picture middle_column = now;
-  std::size_t white = 0;
-  std::size_t holes = 0;
+  int lightest = 0;
+  int darkest = kWhiteSum;
   for (float down = 0.25f; down < 0.6f; down += 0.01f) {
     for (float across = 0.42f; across < 0.58f; across += 0.01f) {
-      const ::Color c = middle_column.at(across, down);
-      if (bright(c)) ++white;
-      if (!bright(c)) ++holes;
+      const ::Color c = now.at(across, down);
+      lightest = std::max(lightest, c.r + c.g + c.b);
+      darkest = std::min(darkest, c.r + c.g + c.b);
     }
   }
-  CHECK(white > 0);
-  CHECK(holes > 0);
+  CHECK(lightest - darkest > kStreaks);
   CHECK(changed(now, later) > kMovingPixels);
 }
 
@@ -212,6 +226,61 @@ TEST_CASE("a falling sheet is clear water where it is slow and white with air wh
   const Picture low = draw(stage, fall_scene(0.0f, kLowLip), "waterfall_low_clear");
   const Picture tall = draw(stage, fall_scene(0.0f), "waterfall_tall_white");
   CHECK(band_brightness(tall, 0.35f, 0.45f) > band_brightness(low, 0.35f, 0.45f) * kWhiter);
+}
+
+TEST_CASE("a falling sheet whitens sooner the more readily it takes in air, and stays clear with none") {
+  RenderStage stage;
+  const double usual = band_brightness(draw(stage, fall_scene(0.0f), "waterfall_aerated"), 0.25f, 0.35f);
+  const double none = band_brightness(draw(stage, fall_scene(0.0f, kTallLip, 0.0f), "waterfall_clear"), 0.25f, 0.35f);
+  CHECK(usual > none * kWhiter);
+  // A low fall is too slow to take in air as usual, but whitens when it takes it in readily.
+  const double low = band_brightness(draw(stage, fall_scene(0.0f, kLowLip), "waterfall_low"), 0.35f, 0.45f);
+  const double soon =
+      band_brightness(draw(stage, fall_scene(0.0f, kLowLip, kMostAeration), "waterfall_low_white"), 0.35f, 0.45f);
+  CHECK(soon > low * kWhiter);
+}
+
+// A river running `forward` (down +z) or back (down -z) past a block of rock standing out of it in
+// the middle of the view.
+SceneDesc rock_scene(bool forward) {
+  SceneDesc desc = valley(kOverRock);
+  const float way = forward ? 1.0f : -1.0f;
+  const RiverShape river{{{{0.0f, 0.0f, -12.0f * way}, kWidth}, {{0.0f, 0.0f, 12.0f * way}, kWidth}}, 1.5f, 0.0f};
+  add_object(desc, river_mesh("River", river, kWaterMaterial, {}), {});
+  desc.nodes[3].local.position.y = -kBedBelow;
+  desc.meshes.push_back(test::cube_mesh(kBedMaterial));
+  desc.nodes.push_back(node_of("Rock", static_cast<int>(desc.meshes.size() - 1), {}, kRockSize));
+  return desc;
+}
+
+// How many pixels are foam in the part of the picture from `top` to `bottom` (shares of it), over
+// a few moments, so drifting patches count wherever they are.
+std::size_t foam_in(RenderStage& stage, const SceneDesc& desc, float top, float bottom) {
+  std::size_t foam = 0;
+  for (double clock : kMoments) {
+    const Picture picture = draw(stage, desc, "river_rock", clock);
+    for (float down = top; down < bottom; down += 0.005f) {
+      for (float across = 0.3f; across < 0.7f; across += 0.005f) foam += bright(picture.at(across, down)) ? 1 : 0;
+    }
+  }
+  return foam;
+}
+
+TEST_CASE("foam round a rock in flowing water trails on behind it, downstream") {
+  RenderStage stage;
+  // The part of the view past the rock, toward the camera: downstream of it when the river runs
+  // toward the camera, upstream when it runs away.
+  const std::size_t behind = foam_in(stage, rock_scene(true), kPastRockTop, kPastRockBottom);
+  const std::size_t before = foam_in(stage, rock_scene(false), kPastRockTop, kPastRockBottom);
+  CHECK(behind > before * kWakeMore);
+  CHECK(behind > 0);
+}
+
+TEST_CASE("a falling sheet of little density breaks up low down, the dark rock behind showing through") {
+  RenderStage stage;
+  const Picture whole = draw(stage, fall_scene(0.0f, kTallLip, kSheetAeration, 1.0f), "waterfall_whole");
+  const Picture broken = draw(stage, fall_scene(0.0f, kTallLip, kSheetAeration, kBroken), "waterfall_broken");
+  CHECK(band_brightness(broken, kLowDown, kSheetFoot) < band_brightness(whole, kLowDown, kSheetFoot) * kDarker);
 }
 
 TEST_CASE("a foam pool whitens the water where the sheet lands") {

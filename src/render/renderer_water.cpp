@@ -22,10 +22,10 @@ Vector3 heave_of(const WaterDesc& water) {
   return Vector3{height, water.wavelength, water.speed};
 }
 
-// What the lit shader's water reads of how it flows: its kind (WaterFlow's order), and its ripples'
-// height and length.
+// What the lit shader's water reads of how it flows: its kind (WaterFlow's order), its ripples'
+// height and length, and a falling sheet's aeration.
 Vector4 flow_of(const WaterDesc& water) {
-  return Vector4{static_cast<float>(water.flow), water.wave_height, water.wavelength, 0.0f};
+  return Vector4{static_cast<float>(water.flow), water.wave_height, water.wavelength, water.aeration};
 }
 
 template <typename T>

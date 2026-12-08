@@ -597,6 +597,8 @@ struct Renderer::Impl {
   // How dark the ambient occlusion drawn after the last frame gets (0: none was, or it cannot be read).
   float screen_shade_amount = 0.0f;
   std::uint64_t screen_shade_scene = 0;  // the scene (scene_uploads) it was drawn of
+  bool camera_see_through = false;       // the camera's own see-through pass is drawing (its layers of
+                                         // water read its ambient occlusion: see draw_water_surface)
   render_detail::FrameSun frame_sun;     // the frame's sun and sky light
   float view_model_fov = 0.0f;           // degrees: the view model's field of view this frame
   bool view_model_in_frame = false;      // the frame drew a view model (its depths are in the picture's)

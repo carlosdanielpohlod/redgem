@@ -107,6 +107,7 @@ struct WaterDesc {
   float foam_width = kWaterFoamWidth;  // local horizontal shore width in world meters
   float refraction = kWaterRefraction;
   WaterFlow flow = WaterFlow::Still;
+  float aeration = 1.0f;  // a falling sheet's: how soon it takes in air and whitens (1 as usual)
 };
 
 // glTF metallic-roughness material. Image fields index SceneDesc::images (kNoIndex when absent).

@@ -25,6 +25,11 @@ bool keeps_water_depth(AlphaPass pass, const UnderwaterView& view, const WaterDe
   return pass == AlphaPass::SeeThrough && underwater_amount(view) <= 0.0f && !water_layer(water.flow);
 }
 
+// Whether water drawn in `pass` is a falling sheet, which the camera's ambient occlusion shades.
+bool shaded_water_layer(AlphaPass pass, const WaterDesc& water) {
+  return pass == AlphaPass::SeeThrough && water.flow == WaterFlow::Fall;
+}
+
 // Whether a part of the mesh is a layer of water (a falling sheet, a foam pool).
 bool has_water_layer(const std::vector<GpuPrimitive>& parts, const std::vector<MaterialDesc>& factors) {
   return std::any_of(parts.begin(), parts.end(), [&factors](const GpuPrimitive& part) {
@@ -126,10 +131,16 @@ void Renderer::Impl::draw_see_through_copies(const render_math::SeeThroughDraw& 
 // Water comes out opaque (it draws what it lets through itself), so it keeps its depth: what reads
 // the depth after it (ambient occlusion above all) then finds the surface, not the bottom below.
 // Not seen from under the water, where the water's fog reads the depth as how far one sees.
+// A layer of water in the camera's view reads its ambient occlusion where it is drawn (that of the
+// rock it falls down, close behind it), so a sheet in a gorge is not lit by the whole sky.
 void Renderer::Impl::draw_water_surface(const GpuPrimitive& primitive, const InstanceRun& run, ObjectPass& pass) {
-  const bool keeps_depth = keeps_water_depth(pass.alpha, underwater, factors_of(primitive.material).water);
+  const WaterDesc& water = factors_of(primitive.material).water;
+  const bool keeps_depth = keeps_water_depth(pass.alpha, underwater, water);
+  const bool shaded = camera_see_through && shaded_water_layer(pass.alpha, water);
   if (keeps_depth) rlEnableDepthMask();
+  if (shaded) begin_screen_shade();
   draw_water_copies(primitive, run, pass);
+  if (shaded) end_screen_shade();
   if (keeps_depth) rlDisableDepthMask();
 }
 

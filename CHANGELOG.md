@@ -77,6 +77,14 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   instead of 520 MB. A spawned prefab's assets join the scene on the card instead of sending the whole
   scene again, and `Grass.field` reads a picture whose file is gone back from the card. The
   editor keeps its own copy for saving and for sending the scene again after Stop.
+- Waterfalls read as heavy water: the sheet hides what is behind it, dark and glassy at the lip,
+  white from about halfway down with clear water in the hollows between its ropes, its sides
+  rounded back like thick water's, and darkened by the ambient occlusion of the rock it falls down
+  instead of lit by the whole sky. `Waterfall.new` takes `density:` (how solid it stays to its foot)
+  and `aeration:` (how soon it whitens). Its mist is fainter, a haze it shows through.
+- Foam where flowing water meets rocks and banks is broken into patches that drift with the flow,
+  narrow where the water runs into a rock and trailing on behind it in a turning eddy, instead of
+  one thin line round it.
 - Water costs about half as much a pixel: the sun's shadow is looked up once a pixel, not three
   times; reflections march 8 steps with 8 halvings instead of 32 with 5; flowing water takes one
   guess at what it refracts, marches reflections only where it reflects much, and ripples with

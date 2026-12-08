@@ -44,16 +44,22 @@ FlowState river_flow(const RiverShape& river, const FlowSample& sample, float me
 // The river's surface, its vertices from `origin` (where its object stands), with `material`.
 MeshDesc river_mesh(const std::string& name, const RiverShape& river, int material, Vec3 origin);
 
+inline constexpr float kSheetDensity = 0.8f;   // how solid a sheet still is at its foot (1 at its lip)
+inline constexpr float kSheetAeration = 1.0f;  // how soon it takes in air and whitens (as usual)
+inline constexpr float kMostAeration = 4.0f;
+
 // A waterfall: the curve its sheet falls along (from the lip down; with only the lip and the
 // foot, the arc of water thrown off the lip), how wide it is at the lip, how fast it leaves the
-// lip, and the radius of the foam pool where it lands (0: none). The sheet starts on the water
-// just before the lip and bends over it in a round curve, its crest bowed and its edges frayed
-// to nothing; the pool is a soft round blob.
+// lip, the radius of the foam pool where it lands (0: none), how solid it stays and how soon it
+// whitens. The sheet starts on the water just before the lip and bends over it in a round curve,
+// its crest bowed and its sides rounded back like thick water's; the pool is a soft round blob.
 struct FallShape {
   std::vector<Vec3> points;
   float width = 1.0f;
   float speed = 1.0f;
   float pool = 0.0f;
+  float density = kSheetDensity;    // 0 (all broken into clumps and drops at its foot) to 1 (whole)
+  float aeration = kSheetAeration;  // 0 (clear all the way down) to kMostAeration (white soon)
 };
 
 // The curve the sheet falls along: from the water before the lip, through the given points (or for
@@ -92,6 +98,9 @@ struct FlowLook {
 
 // A water material that flows as `flow` says (not WaterFlow::Still).
 MaterialDesc flowing_material(const std::string& name, WaterFlow flow, const FlowLook& look);
+
+// A falling sheet's material: as flowing_material's, taking in air as `fall` says.
+MaterialDesc sheet_material(const std::string& name, const FallShape& fall, const FlowLook& look);
 
 // Whether water of this flow is a layer over what is behind it (a falling sheet, a foam pool),
 // drawn last and mixed with it, rather than a surface with its own depth.
