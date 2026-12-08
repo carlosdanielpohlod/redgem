@@ -71,6 +71,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- Impostors' shadows cost much less: the shadow map reads only their cut-out, from one of the
+  pictures nearest the sun (each square of pixels picks one by its weight, so a shadow still
+  changes smoothly as the sun moves), instead of blending three pictures' colors, normals and
+  depths. In a dense forest whose ridge trees are impostors, the shadow passes went from 8.8 to
+  6.3 ms on one view (43.7 to 49.7 frames a second), close to the 5.9 ms of the same trees drawn
+  with their far meshes.
+- An 8K sky picture goes to the graphics card in strips, each waited for, instead of whole: the
+  driver no longer holds a 268 MB copy of it on top of the decoded picture while a scene loads. A
+  scene with an 8K sky peaks about 150 MB lower.
 - A running game no longer keeps its scene's picture files in memory once the graphics card has
   them: a big scene with about 320 MB of pictures settles about 180 MB lower once loaded (its
   peak, while the pictures go up, stays where it was), and the river showcase peaks at 300 MB

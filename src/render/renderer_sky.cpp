@@ -24,6 +24,8 @@ constexpr int kLightFormat = PIXELFORMAT_UNCOMPRESSED_R16G16B16A16;  // half flo
 constexpr int kOneLevel = 1;
 // Pixels across the narrowest sky picture a quality loads: its light still has the cube's detail.
 constexpr std::uint32_t kNarrowestSky = 512;
+// Rows of a sky picture sent to the card at a time: 16 MB of an 8K picture's half floats.
+constexpr std::uint32_t kSkyStripRows = 256;
 
 // Pixels across a sky picture is loaded at most at, under a quality's share of the widest and the
 // widest texture the card takes.
@@ -38,15 +40,29 @@ bool sky_loaded_as(const SkyTextures& sky, const std::string& name, std::uint32_
   return sky.name == name && sky.widest == widest;
 }
 
+// The picture sent into `texture` a strip of kSkyStripRows rows at a time (see picture_texels),
+// each waited for: the driver holds a copy of what it was sent until the card has it, and an 8K
+// sky sent whole had it hold 268 MB on top of the picture while a scene loads.
+void send_strips(const Texture2D& texture, const FloatImage& picture) {
+  for (std::uint32_t first = 0; first < picture.height; first += kSkyStripRows) {
+    const std::uint32_t rows = std::min(kSkyStripRows, picture.height - first);
+    const std::vector<std::uint16_t> strip = render_math::picture_texels(picture, {first, first + rows});
+    rlUpdateTexture(texture.id, 0, static_cast<int>(first), texture.width, static_cast<int>(rows), kLightFormat,
+                    strip.data());
+    finish_card_work();
+  }
+}
+
 Texture2D picture_texture(const FloatImage& picture) {
-  const std::vector<std::uint16_t> texels = render_math::picture_texels(picture);
   Texture2D texture{};
-  texture.id = rlLoadTexture(texels.data(), static_cast<int>(picture.width), static_cast<int>(picture.height),
-                             kLightFormat, kOneLevel);
+  texture.id = rlLoadTexture(nullptr, static_cast<int>(picture.width), static_cast<int>(picture.height), kLightFormat,
+                             kOneLevel);
   texture.width = static_cast<int>(picture.width);
   texture.height = static_cast<int>(picture.height);
   texture.mipmaps = kOneLevel;
   texture.format = kLightFormat;
+  if (texture.id == 0) return texture;  // (a card without half-float textures: no sky picture)
+  send_strips(texture, picture);
   SetTextureFilter(texture, TEXTURE_FILTER_BILINEAR);
   // Around the horizon the picture wraps; at the poles it must not.
   rlTextureParameters(texture.id, RL_TEXTURE_WRAP_S, RL_TEXTURE_WRAP_REPEAT);

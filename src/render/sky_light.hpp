@@ -6,6 +6,7 @@
 // can be tested.
 
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 #include "core/float_image.hpp"
@@ -30,7 +31,13 @@ SkyLight sky_light_of(const FloatImage& picture);
 // The picture with no pixel brighter than kBrightestSkyLight, its colors kept.
 FloatImage held_to_sky_light(FloatImage picture);
 
-// The picture as half floats, four per texel, row by row from the top.
-std::vector<std::uint16_t> picture_texels(const FloatImage& picture);
+// Rows `rows.first` up to `rows.end` of the picture (past its last row: up to it) as half floats,
+// four per texel, row by row from the top. A sky picture goes to the card a strip at a time: all
+// its rows at once are another 268 MB of an 8K picture, and as much again while the driver holds them.
+struct PictureRows {
+  std::uint32_t first = 0;
+  std::uint32_t end = std::numeric_limits<std::uint32_t>::max();  // (all of them, unless said)
+};
+std::vector<std::uint16_t> picture_texels(const FloatImage& picture, PictureRows rows);
 
 }  // namespace redgem::render_math

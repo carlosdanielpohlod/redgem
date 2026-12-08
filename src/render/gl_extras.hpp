@@ -33,6 +33,8 @@ Multisampled load_multisampled(int width, int height, int samples, bool with_mot
 // Whether the card has textures of several samples a pixel a shader reads (desktop OpenGL; not
 // OpenGL ES 3.0).
 bool has_multisample_textures();
+// Waits until the graphics card has done all it was sent (what the driver holds for it, freed).
+void finish_card_work();
 // How many colors of the bound framebuffer are drawn into: the first, or the first two.
 void draw_colors(int count);
 inline constexpr int kOneColor = 1;

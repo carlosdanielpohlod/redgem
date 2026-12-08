@@ -115,21 +115,12 @@ Blade impostorVertex(mat4 toWorld) {
 }
 )GLSL";
 
-// The fragment shaders' part: what the impostor shows at a pixel. Needs texture0 (the pictures'
-// colors) and fragLocal (where on the quad, in the mesh's own space) before it.
-inline constexpr const char* kImpostorFragment = R"GLSL(
+// The fragment shaders' part: where a pixel of the quad falls on the atlas's pictures. Needs
+// fragLocal (where on the quad, in the mesh's own space) before it.
+inline constexpr const char* kImpostorPictures = R"GLSL(
 flat in vec4 fragImpostorEye;
-uniform sampler2D impostorSurface;  // the pictures' normals (rgb, in the mesh's own space) and depths (a)
 // The least a picture is taken to face the eye along: a ray grazing it would run off it.
 const float IMPOSTOR_GRAZING = 0.05;
-
-// What the impostor shows at a pixel: its color (sRGB) and cut-out, its normal, and where its
-// surface is (from the sphere's middle, in radii), both in the copy's own space.
-struct ImpostorTexel {
-  vec4 color;
-  vec3 normal;
-  vec3 surface;
-};
 
 // Where `uv` of a picture (0..1 across it) is in the atlas: the picture in `cell`, its edges kept clear.
 vec2 atlasUv(vec2 cell, vec2 uv) {
@@ -141,6 +132,83 @@ vec2 pictureUv(mat3 basis, vec3 point) { return vec2(dot(point, basis[0]), dot(p
 
 // 1 on a picture, 0 off it (where it shows nothing).
 float onImpostorPicture(vec2 uv) { return step(0.0, min(uv.x, uv.y)) * step(max(uv.x, uv.y), 1.0); }
+
+// The eye's direction and the pixel's point on the quad (from the sphere's middle, in radii), in
+// the copy's own space.
+vec3 impostorEye() { return normalize(fragImpostorEye.xyz); }
+vec3 impostorPoint() { return (fragLocal - impostorCenter) / impostorShape.y; }
+
+// The three pictures nearest the eye's direction (on the grid's triangle it lies in) and their
+// weights, each by how near it is.
+struct ImpostorCells {
+  vec2 first;
+  vec2 second;
+  vec2 third;
+  vec3 weights;
+};
+ImpostorCells impostorCells(vec3 eye) {
+  float last = impostorShape.x - 1.0;
+  vec2 grid = hemiOctahedral(eye) * last;
+  vec2 cell = clamp(floor(grid), vec2(0.0), vec2(last - 1.0));
+  vec2 part = grid - cell;
+  bool upper = part.x + part.y > 1.0;
+  vec3 weights = upper ? vec3(part.x + part.y - 1.0, 1.0 - part.y, 1.0 - part.x) : vec3(1.0 - part.x - part.y, part.xy);
+  return ImpostorCells(upper ? cell + 1.0 : cell, cell + vec2(1.0, 0.0), cell + vec2(0.0, 1.0), weights);
+}
+)GLSL";
+
+// The shadow map's part: only how much an impostor covers a pixel, read from one of the three
+// pictures nearest the eye's direction (the sun's, or a light's) where the eye's ray through the
+// quad meets that picture's middle plane. Each square of 2 x 2 pixels picks its picture with the
+// chance of the picture's weight, so that as the sun moves a shadow passes from one picture's
+// outline to the next a square at a time, never all at once (its soft edges smooth that out). One
+// texture read against the lit pass's nine (three pictures, each its depth, color and normal):
+// every copy past its impostor_from is drawn into each cascade it reaches, its whole quad, and a
+// shadow needs no more. Needs texture0 (the pictures' colors) and copy_fade.hpp's NOISE_WEIGHTS.
+inline constexpr const char* kImpostorCoverage = R"GLSL(
+float pictureCoverage(vec2 cell, vec3 point, vec3 eye) {
+  mat3 basis = viewBasis(hemiDirection(cell / (impostorShape.x - 1.0)));
+  vec3 onPlane = point - eye * (dot(point, basis[2]) / max(dot(eye, basis[2]), IMPOSTOR_GRAZING));
+  vec2 uv = pictureUv(basis, onPlane);
+  return texture(texture0, atlasUv(cell, uv)).a * onImpostorPicture(uv);
+}
+
+// 0..1 from one square of 2 x 2 pixels to the next (the squares the card works out a texture's
+// smaller copy over: all of one reads the same picture), a noise of its own (rows and columns
+// swapped), not the pattern that picks a fading copy's pixels.
+const float PIXEL_SQUARE = 2.0;
+float pickNoise() {
+  vec2 square = floor(gl_FragCoord.yx / PIXEL_SQUARE);
+  return fract(NOISE_WEIGHTS.z * fract(dot(square, NOISE_WEIGHTS.xy)));
+}
+
+vec2 pickedCell(ImpostorCells cells) {
+  float pick = pickNoise();
+  if (pick < cells.weights.x) return cells.first;
+  return pick < cells.weights.x + cells.weights.y ? cells.second : cells.third;
+}
+
+float impostorCoverage() {
+  vec3 eye = impostorEye();
+  return pictureCoverage(pickedCell(impostorCells(eye)), impostorPoint(), eye);
+}
+
+// How much a part covers a pixel at `uv` of its base color: its picture's, or the impostor's.
+float coverageTexel(vec2 uv) { return drawsImpostor() ? impostorCoverage() : texture(texture0, uv).a; }
+)GLSL";
+
+// The lit and motion passes' part: what the impostor shows at a pixel, its three nearest pictures
+// blended. Needs kImpostorPictures and texture0 (the pictures' colors) before it.
+inline constexpr const char* kImpostorFragment = R"GLSL(
+uniform sampler2D impostorSurface;  // the pictures' normals (rgb, in the mesh's own space) and depths (a)
+
+// What the impostor shows at a pixel: its color (sRGB) and cut-out, its normal, and where its
+// surface is (from the sphere's middle, in radii), both in the copy's own space.
+struct ImpostorTexel {
+  vec4 color;
+  vec3 normal;
+  vec3 surface;
+};
 
 // The picture in `cell` at the surface the eye's ray through `point` meets (`eye` toward the eye).
 ImpostorTexel pictureTexel(vec2 cell, vec3 point, vec3 eye) {
@@ -155,13 +223,18 @@ ImpostorTexel pictureTexel(vec2 cell, vec3 point, vec3 eye) {
   return ImpostorTexel(color, normal, surface);
 }
 
-// Three pictures' texels, each by its weight and how much of it is drawn. What is cut out is
-// what any picture of weight above a quarter draws: their weighted mean would cut away what only
-// one of them shows (a needle or a leaf, which no two pictures draw at quite the same place).
+// What is cut out of three pictures blended: what any picture of weight above a quarter draws
+// (their weighted mean would cut away what only one of them shows, a needle or a leaf, which no
+// two pictures draw at quite the same place).
+float keptAlpha(vec3 alphas, vec3 weights) {
+  vec3 kept = alphas * min(weights * TWICE, vec3(1.0));
+  return max(max(kept.x, kept.y), kept.z);
+}
+
+// Three pictures' texels, each by its weight and how much of it is drawn (cut out as keptAlpha says).
 ImpostorTexel blended(ImpostorTexel a, ImpostorTexel b, ImpostorTexel c, vec3 weights) {
   vec3 alphas = vec3(a.color.a, b.color.a, c.color.a);
-  vec3 kept = alphas * min(weights * TWICE, vec3(1.0));
-  float alpha = max(max(kept.x, kept.y), kept.z);
+  float alpha = keptAlpha(alphas, weights);
   vec3 share = weights * alphas;
   vec3 w = share / max(share.x + share.y + share.z, IMPOSTOR_TINY);
   vec3 color = a.color.rgb * w.x + b.color.rgb * w.y + c.color.rgb * w.z;
@@ -170,19 +243,13 @@ ImpostorTexel blended(ImpostorTexel a, ImpostorTexel b, ImpostorTexel c, vec3 we
   return ImpostorTexel(vec4(color, alpha), normal * inversesqrt(max(dot(normal, normal), IMPOSTOR_TINY)), surface);
 }
 
-// What the impostor shows here: the three pictures nearest the eye's direction, on the grid's
-// triangle it lies in, each by how near it is.
+// What the impostor shows here: the three pictures nearest the eye's direction, blended.
 ImpostorTexel impostorTexel() {
-  vec3 eye = normalize(fragImpostorEye.xyz);
-  vec3 point = (fragLocal - impostorCenter) / impostorShape.y;
-  float last = impostorShape.x - 1.0;
-  vec2 grid = hemiOctahedral(eye) * last;
-  vec2 cell = clamp(floor(grid), vec2(0.0), vec2(last - 1.0));
-  vec2 part = grid - cell;
-  bool upper = part.x + part.y > 1.0;
-  vec3 weights = upper ? vec3(part.x + part.y - 1.0, 1.0 - part.y, 1.0 - part.x) : vec3(1.0 - part.x - part.y, part.xy);
-  ImpostorTexel first = pictureTexel(upper ? cell + 1.0 : cell, point, eye);
-  return blended(first, pictureTexel(cell + vec2(1.0, 0.0), point, eye), pictureTexel(cell + vec2(0.0, 1.0), point, eye), weights);
+  vec3 eye = impostorEye();
+  vec3 point = impostorPoint();
+  ImpostorCells cells = impostorCells(eye);
+  return blended(pictureTexel(cells.first, point, eye), pictureTexel(cells.second, point, eye),
+                 pictureTexel(cells.third, point, eye), cells.weights);
 }
 
 // What a part shows at `uv` of its base color: its picture's texel, or the impostor's color.
@@ -214,8 +281,7 @@ vec3 surfaceNormal() {
 // Where the surface is in the world: on the mesh, or where the impostor's pictures say, off its quad.
 vec3 surfacePosition() {
   if (!drawsImpostor()) return fragPosition;
-  vec3 point = (fragLocal - impostorCenter) / impostorShape.y;
-  vec3 off = (impostorHere.surface - point) * impostorShape.y * fragImpostorEye.w;
+  vec3 off = (impostorHere.surface - impostorPoint()) * impostorShape.y * fragImpostorEye.w;
   return fragPosition + turned(fragImpostorTurn, off);
 }
 )GLSL";
