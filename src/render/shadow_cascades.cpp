@@ -15,41 +15,31 @@ constexpr float kTileSize = 1.0f / static_cast<float>(kTilesAcross);
 constexpr float kNearestSlice = 0.1f;  // meters: slices deepen from here (a camera's near plane may be closer)
 
 Cascade single_map(const CascadeCamera& camera, Vec3 to_sun) {
-  return {fit_sun_view(camera.position, camera.target, to_sun), kShadowExtent, {0.0f, 0.0f}, 1.0f};
+  return {fit_sun_view(camera.position, to_sun), kShadowExtent, {0.0f, 0.0f}, 1.0f};
 }
 
-// One slice of the view: which cascade it is and how far along the view it goes, meters.
-struct Slice {
-  int index = 0;
-  float from = 0.0f;
-  float to = 0.0f;
-};
-
-Cascade slice_cascade(const CascadeCamera& camera, Vec3 to_sun, const Slice& slice, const Cascades& fitted) {
-  const SliceSphere sphere = slice_sphere(camera, slice.from, slice.to);
-  const float extent = kTwo * sphere.radius;
-  const Vector3 center = Vector3Add(camera.position, Vector3Scale(camera.forward, sphere.center));
+// The cascade of slice `index`, which ends `to` meters along the view: a tile around the camera.
+Cascade slice_cascade(const CascadeCamera& camera, Vec3 to_sun, int index, float to, const Cascades& fitted) {
+  const float extent = kTwo * slice_reach(camera, to);
   const float texel = extent / static_cast<float>(cascade_texels(fitted.count));
-  const int column = slice.index % kTilesAcross;
-  const int row = slice.index / kTilesAcross;
+  const int column = index % kTilesAcross;
+  const int row = index / kTilesAcross;
   const Vector2 corner{static_cast<float>(column) * kTileSize, static_cast<float>(row) * kTileSize};
-  return {snapped_sun_view(center, to_sun, texel, fitted.sun_distance), extent, corner, kTileSize};
+  return {snapped_sun_view(camera.position, to_sun, texel, fitted.sun_distance), extent, corner, kTileSize};
 }
 
 // Far enough back for the sun to see every caster over the whole shadowed view: its sphere holds
 // every slice's.
 float sun_distance_for(const CascadeCamera& camera, float distance) {
-  return std::max(kShadowSunDistance, slice_sphere(camera, camera.near, distance).radius + kCastersAbove);
+  return std::max(kShadowSunDistance, slice_reach(camera, distance) + kCastersAbove);
 }
 
 // A cascade for each slice of the view, up to `distance` meters.
 void fit_slices(Cascades& fitted, const CascadeCamera& camera, Vec3 to_sun, float distance) {
   const CascadeEnds ends = cascade_ends(fitted.count, camera.near, distance);
-  float from = camera.near;
   for (int i = 0; i < fitted.count; ++i) {
-    const float to = ends[static_cast<std::size_t>(i)];
-    fitted.cascades[static_cast<std::size_t>(i)] = slice_cascade(camera, to_sun, {i, from, to}, fitted);
-    from = to;
+    const auto at = static_cast<std::size_t>(i);
+    fitted.cascades[at] = slice_cascade(camera, to_sun, i, ends[at], fitted);
   }
 }
 
@@ -188,12 +178,10 @@ CascadeEnds cascade_ends(int count, float near, float distance) {
   return ends;
 }
 
-SliceSphere slice_sphere(const CascadeCamera& camera, float from, float to) {
+float slice_reach(const CascadeCamera& camera, float to) {
   // How far a corner of the view lies from its middle, per meter along it.
   const float corner = camera.tan_half_fov * std::sqrt(1.0f + camera.aspect * camera.aspect);
-  const float spread = corner * corner;
-  const float center = std::min((from + to) * kHalf * (1.0f + spread), to);
-  return {center, std::sqrt((to - center) * (to - center) + to * to * spread)};
+  return to * std::sqrt(1.0f + corner * corner);
 }
 
 Cascades fit_cascades(const CascadeCamera& camera, Vec3 to_sun, int count, float distance) {
@@ -222,7 +210,9 @@ NearerCascade nearer_cascade(const Cascades& cascades, int nearer, const Matrix&
       (kShadowFilterTexels + offset_texels + kSpareShadowTexels) * texel + kSwayPerWind * wind + kKeptCascadeDrift;
   const float per_meter = kTwo / cascades.cascades[static_cast<std::size_t>(nearer)].extent;
   const auto depth = static_cast<float>(shadow_far_plane(cascades) - kShadowNearPlane);
-  return {view_projection, 1.0f - kTwo * kShadowFade - lookup * per_meter, per_meter, kTwo / depth};
+  // (Within kShadowFade + kCascadeBlend of its border, `nearer` blends into the cascades after it.)
+  const float looked_up = 1.0f - kTwo * (kShadowFade + kCascadeBlend);
+  return {view_projection, looked_up - lookup * per_meter, per_meter, kTwo / depth};
 }
 
 int cascade_texels(int count) { return count > 1 ? kShadowMapSize / kTilesAcross : kShadowMapSize; }

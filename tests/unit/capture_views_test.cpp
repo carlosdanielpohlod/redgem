@@ -24,9 +24,7 @@ constexpr float kSnapped = 7.0f;
 constexpr float kBelowZero = -0.2f;
 constexpr float kSnappedBelowZero = -0.5f;
 constexpr Vector3 kOrigin{0.0f, 0.0f, 0.0f};
-constexpr Vector3 kLookingAhead{0.0f, 0.0f, -1.0f};
 constexpr float kTexel = kShadowExtent / static_cast<float>(kShadowMapSize);  // meters of ground per shadow texel
-constexpr float kAheadOfCamera = kShadowExtent * kShadowFocusAhead;           // meters
 constexpr float kQuarterTexel = kTexel * 0.25f;
 constexpr float kHalfTexel = kTexel * 0.5f;
 constexpr float kTexelAndAHalf = kTexel * 1.5f;
@@ -57,11 +55,10 @@ TEST_CASE("a sun straight overhead orients its shadow map by another axis") {
   CHECK(approx_equal(to_vec3(slanted), to_vec3(kUpAxis), kTolerance));
 }
 
-TEST_CASE("the sun looks at the ground ahead of the camera, from far back along its light") {
-  const SunView view = fit_sun_view(kOrigin, kLookingAhead, kSlantedSun);
-  const Vec3 ahead{0.0f, 0.0f, -kAheadOfCamera};
-  // Within a texel (the snapping) of the point ahead, on each of the map's two axes.
-  CHECK(length(to_vec3(view.target) - ahead) <= kTexel * kDouble);
+TEST_CASE("the sun looks at the camera, from far back along its light") {
+  const SunView view = fit_sun_view(kOrigin, kSlantedSun);
+  // Within a texel (the snapping) of the camera, on each of the map's two axes.
+  CHECK(length(to_vec3(view.target)) <= kTexel * kDouble);
   CHECK(approx_equal(to_vec3(view.position) - to_vec3(view.target), kSlantedSun * kShadowSunDistance, kTolerance));
   CHECK(approx_equal(to_vec3(view.up), to_vec3(kUpAxis), kTolerance));
 }
@@ -69,7 +66,7 @@ TEST_CASE("the sun looks at the ground ahead of the camera, from far back along 
 TEST_CASE("the shadow map moves in whole texels, so its edges do not shimmer") {
   const auto target_from = [](float camera_x) {
     const Vector3 position{camera_x, 0.0f, 0.0f};
-    return across_the_map(fit_sun_view(position, Vector3Add(position, kLookingAhead), kHighSun).target);
+    return across_the_map(fit_sun_view(position, kHighSun).target);
   };
   // Two camera places within the same texel: the map stays where it is.
   CHECK(approx_equal(target_from(kQuarterTexel), target_from(kHalfTexel), kEpsilon));

@@ -65,7 +65,8 @@ void main() {
 )GLSL";
 
 // The exposure's brightness last frame (texture0, a single texel) and the measured cells -> the
-// brightness it is adapted to now (in red), as render_math::target_ev and adapted_ev work it out.
+// brightness it is adapted to now (in red), as render_math::target_ev and adapted_ev work it out:
+// the cells' mean, and how bright their brightest share is (counted in bins of log2 luminance).
 inline constexpr const char* kAdaptFragment = R"GLSL(
 #version 330
 in vec2 fragTexCoord;
@@ -80,16 +81,50 @@ uniform float adaptSeconds;  // since the last frame
 uniform float startAnew;     // on: straight to the scene's brightness (a cut, a new scene)
 out vec4 finalColor;
 const float MIDDLE_GREY_LOG2 = -2.473931;  // log2(0.18)
+const float HIGHLIGHT_SHARE = 0.05;        // render_math::kHighlightShare
+const float HIGHLIGHT_ROOM = 2.5;          // render_math::kHighlightRoom, EV
+const float HIGHLIGHT_GUARD = 0.7;         // render_math::kHighlightGuard
+const int HIGHLIGHT_BINS = 64;             // render_math::kHighlightBins
+const float HIGHLIGHT_BIN_LOW = -16.0;     // render_math::kHighlightBinLow
+const float HIGHLIGHT_BIN_WIDTH = 0.5;     // render_math::kHighlightBinWidth
 const float SWITCH_ON = 0.5;
+const float HALF = 0.5;
 const vec2 MIDDLE = vec2(0.5);
 
-void main() {
+float cellAt(int x, int y) { return texelFetch(luminanceTexture, ivec2(x, y), 0).r; }
+
+int binOf(float log2Luminance) {
+  return clamp(int(floor((log2Luminance - HIGHLIGHT_BIN_LOW) / HIGHLIGHT_BIN_WIDTH)), 0, HIGHLIGHT_BINS - 1);
+}
+
+// The log2 luminance the brightest HIGHLIGHT_SHARE of the cells reach (the middle of its bin).
+float brightLog2() {
+  float counts[HIGHLIGHT_BINS];
+  for (int i = 0; i < HIGHLIGHT_BINS; ++i) counts[i] = 0.0;
+  for (int y = 0; y < luminanceSide; ++y) {
+    for (int x = 0; x < luminanceSide; ++x) counts[binOf(cellAt(x, y))] += 1.0;
+  }
+  float wanted = float(luminanceSide * luminanceSide) * HIGHLIGHT_SHARE;
+  float seen = 0.0;
+  for (int i = HIGHLIGHT_BINS - 1; i >= 0; --i) {
+    seen += counts[i];
+    if (seen >= wanted) return HIGHLIGHT_BIN_LOW + (float(i) + HALF) * HIGHLIGHT_BIN_WIDTH;
+  }
+  return HIGHLIGHT_BIN_LOW;
+}
+
+float meanLog2() {
   float sum = 0.0;
   for (int y = 0; y < luminanceSide; ++y) {
-    for (int x = 0; x < luminanceSide; ++x) sum += texelFetch(luminanceTexture, ivec2(x, y), 0).r;
+    for (int x = 0; x < luminanceSide; ++x) sum += cellAt(x, y);
   }
-  float meanLog2 = sum / float(luminanceSide * luminanceSide);
-  float target = clamp(meanLog2 - MIDDLE_GREY_LOG2, minEv, max(maxEv, minEv));
+  return sum / float(luminanceSide * luminanceSide);
+}
+
+void main() {
+  float mean = meanLog2() - MIDDLE_GREY_LOG2;
+  float pastRoom = brightLog2() - MIDDLE_GREY_LOG2 - HIGHLIGHT_ROOM - mean;
+  float target = clamp(mean + HIGHLIGHT_GUARD * max(pastRoom, 0.0), minEv, max(maxEv, minEv));
   float current = texture(texture0, MIDDLE).r;
   float speed = max(target > current ? speedUp : speedDown, 0.0);
   float adapted = current + (target - current) * (1.0 - exp(-speed * adaptSeconds));

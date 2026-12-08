@@ -31,15 +31,14 @@ constexpr float kSliceFrom = 10.0f;
 constexpr float kSliceTo = 40.0f;
 constexpr float kNudge = 0.001f;  // meters: far less than a texel
 
-CascadeCamera camera_at(Vector3 position, Vector3 forward) {
-  return {position, Vector3Add(position, forward), Vector3Normalize(forward), kTanHalfFov, kAspect, kNear};
-}
+// A camera at `position`: the cascades cover all around it, whichever way it looks.
+CascadeCamera camera_at(Vector3 position) { return {position, kTanHalfFov, kAspect, kNear}; }
 
-// The far corners of a slice ending `to` meters along a camera looking down -Z from the origin.
-float farthest_corner_from(const CascadeCamera& camera, float to, Vec3 center) {
+// The far corners of a slice ending `to` meters along a camera at the origin looking down -Z.
+float farthest_corner_from(const CascadeCamera& camera, float to) {
   const float up = to * camera.tan_half_fov;
   const float side = up * camera.aspect;
-  return length(Vec3{side, up, -to} - center);
+  return length(Vec3{side, up, -to});
 }
 
 }  // namespace
@@ -52,18 +51,15 @@ TEST_CASE("the slices of the view deepen away from the camera, the last ending w
   CHECK(cascade_ends(1, kNear, kDistance)[0] == doctest::Approx(kDistance));
 }
 
-TEST_CASE("the sphere around a slice holds its corners, and is the same however the camera turns") {
-  const CascadeCamera ahead = camera_at({0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, -1.0f});
-  const SliceSphere sphere = slice_sphere(ahead, kSliceFrom, kSliceTo);
-  const Vec3 center{0.0f, 0.0f, -sphere.center};
-  CHECK(farthest_corner_from(ahead, kSliceTo, center) <= sphere.radius + test::kTolerance);
-  CHECK(farthest_corner_from(ahead, kSliceFrom, center) <= sphere.radius + test::kTolerance);
-  const CascadeCamera turned = camera_at({0.0f, 0.0f, 0.0f}, {1.0f, -0.3f, 0.2f});
-  CHECK(slice_sphere(turned, kSliceFrom, kSliceTo).radius == doctest::Approx(sphere.radius));
+TEST_CASE("the sphere around the camera that a slice's cascade covers holds the slice's corners") {
+  const CascadeCamera ahead = camera_at({0.0f, 0.0f, 0.0f});
+  const float reach = slice_reach(ahead, kSliceTo);
+  CHECK(farthest_corner_from(ahead, kSliceTo) == doctest::Approx(reach));
+  CHECK(farthest_corner_from(ahead, kSliceFrom) < reach);
 }
 
 TEST_CASE("one cascade is the single shadow map; more share it, a quarter each") {
-  const CascadeCamera camera = camera_at({0.0f, 2.0f, 0.0f}, {0.0f, 0.0f, -1.0f});
+  const CascadeCamera camera = camera_at({0.0f, 2.0f, 0.0f});
   const Cascades single = fit_cascades(camera, kSlantedSun, 1, kDistance);
   REQUIRE(single.count == 1);
   CHECK(single.cascades[0].extent == doctest::Approx(kShadowExtent));
@@ -80,7 +76,7 @@ TEST_CASE("one cascade is the single shadow map; more share it, a quarter each")
 
 TEST_CASE("a cascade moves in whole texels: a camera moving less than one leaves it where it was") {
   const auto target_of = [](float x) {
-    return fit_cascades(camera_at({x, 2.0f, 0.0f}, {0.0f, 0.0f, -1.0f}), kSlantedSun, kFour, kDistance).cascades[0];
+    return fit_cascades(camera_at({x, 2.0f, 0.0f}), kSlantedSun, kFour, kDistance).cascades[0];
   };
   const Cascade still = target_of(0.0f);
   const float texel = still.extent / static_cast<float>(cascade_texels(kFour));
@@ -95,7 +91,7 @@ TEST_CASE("a cascade moves in whole texels: a camera moving less than one leaves
 
 TEST_CASE("shadows reaching far put the sun far enough back to see every caster of the farthest slice") {
   constexpr float kFarthest = 2000.0f;  // meters: as far as an environment's shadows reach
-  const CascadeCamera camera = camera_at({0.0f, 2.0f, 0.0f}, {0.0f, 0.0f, -1.0f});
+  const CascadeCamera camera = camera_at({0.0f, 2.0f, 0.0f});
   const Cascades near = fit_cascades(camera, kSlantedSun, kFour, kSliceTo);
   CHECK(near.sun_distance == doctest::Approx(kShadowSunDistance));  // shadows close by keep it where it was
   const Cascades far = fit_cascades(camera, kSlantedSun, kFour, kFarthest);
@@ -128,8 +124,7 @@ View last_cascade_view(const Cascades& cascades, float wind) {
 }  // namespace
 
 TEST_CASE("a farther cascade leaves out a caster whose shadow falls only where a nearer one is looked up") {
-  const Cascades cascades =
-      fit_cascades(camera_at({0.0f, 2.0f, 0.0f}, {0.0f, 0.0f, -1.0f}), kSlantedSun, kFour, kDistance);
+  const Cascades cascades = fit_cascades(camera_at({0.0f, 2.0f, 0.0f}), kSlantedSun, kFour, kDistance);
   const View view = last_cascade_view(cascades, 0.0f);
   const Cascade& first = cascades.cascades[0];
   const Vec3 middle = to_vec3(first.view.target);
@@ -149,11 +144,10 @@ TEST_CASE("only cascades filtered as usual leave casters out, and swaying copies
   CHECK_FALSE(leaves_out_nearer(0));
   CHECK_FALSE(leaves_out_nearer(kSoftShadowCascades - 1));
   CHECK(leaves_out_nearer(kSoftShadowCascades));
-  const Cascades cascades =
-      fit_cascades(camera_at({0.0f, 2.0f, 0.0f}, {0.0f, 0.0f, -1.0f}), kSlantedSun, kFour, kDistance);
+  const Cascades cascades = fit_cascades(camera_at({0.0f, 2.0f, 0.0f}), kSlantedSun, kFour, kDistance);
   const float still = last_cascade_view(cascades, 0.0f).nearer[0].inner;
   CHECK(last_cascade_view(cascades, kStrongWind).nearer[0].inner < still);
-  CHECK(still < 1.0f - kTwo * kShadowFade);
+  CHECK(still < 1.0f - kTwo * (kShadowFade + kCascadeBlend));
 }
 
 namespace {
@@ -170,6 +164,7 @@ float glsl_constant(const std::string& source, const std::string& name) {
 TEST_CASE("what the culling of casters knows of the lit shader's shadows is what the shader does") {
   const std::string shadows = shaders::kLitShadows;
   CHECK(glsl_constant(shadows, "SHADOW_FADE") == doctest::Approx(kShadowFade));
+  CHECK(glsl_constant(shadows, "CASCADE_BLEND") == doctest::Approx(kCascadeBlend));
   CHECK(glsl_constant(shadows, "SOFT_CASCADES") == doctest::Approx(static_cast<float>(kSoftShadowCascades)));
   CHECK(glsl_constant(shadows, "SHADOW_KERNEL") == doctest::Approx(kShadowFilterTexels));
   CHECK(glsl_constant(shadows, "SHADOW_NORMAL_OFFSET") == doctest::Approx(kShadowNormalOffset));
@@ -197,7 +192,7 @@ constexpr float kRebuildMove = 0.75f;       // meters: past kRebuildDrift, withi
 constexpr std::uint64_t kFastFrames = 3;    // frames a fast view takes to move kRebuildMove
 
 Cascades cascades_from(Vector3 position, Vec3 to_sun = kSlantedSun, int count = kFour) {
-  return fit_cascades(camera_at(position, {0.0f, 0.0f, -1.0f}), normalize(to_sun), count, kDistance);
+  return fit_cascades(camera_at(position), normalize(to_sun), count, kDistance);
 }
 
 KeptCascade drawn(const Cascades& cascades, int cascade, std::uint64_t frame = kDrawnOn) {
@@ -309,5 +304,6 @@ TEST_CASE("a kept cascade is drawn again when a caster it holds changes in its v
 TEST_CASE("a farther cascade's casters left out keep a border as wide as a kept cascade's drift") {
   const Cascades cascades = cascades_from({0.0f, kEyeHeight, 0.0f});
   const float per_meter = kTwo / cascades.cascades[0].extent;
-  CHECK(last_cascade_view(cascades, 0.0f).nearer[0].inner <= 1.0f - kTwo * kShadowFade - kKeptCascadeDrift * per_meter);
+  const float looked_up = 1.0f - kTwo * (kShadowFade + kCascadeBlend);
+  CHECK(last_cascade_view(cascades, 0.0f).nearer[0].inner <= looked_up - kKeptCascadeDrift * per_meter);
 }

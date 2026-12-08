@@ -10,11 +10,9 @@
 
 namespace redgem::render_math {
 
-// Sun shadows: one map covering a square of the world around where the camera looks.
+// Sun shadows: one map covering a square of the world around the camera.
 inline constexpr int kShadowMapSize = 4096;    // texels along each side
 inline constexpr float kShadowExtent = 90.0f;  // meters covered by the map (side of the square)
-inline constexpr float kShadowFocusAhead =
-    0.3f;  // the square is centered this fraction of its side ahead of the camera
 inline constexpr float kShadowSunDistance =
     300.0f;  // meters back the sun's viewpoint sits (casters behind the camera count)
 inline constexpr float kMinSunHeight =
@@ -47,9 +45,9 @@ struct SunView {
   Vector3 target;
   Vector3 up;
 };
-// Looks at a point ahead of the camera, moved in whole texels only: otherwise shadow edges
-// shimmer as the camera moves.
-SunView fit_sun_view(Vector3 camera_position, Vector3 camera_target, Vec3 to_sun);
+// Looks at the camera, moved in whole texels only: otherwise shadow edges shimmer as the camera
+// moves. Turning the camera does not move it.
+SunView fit_sun_view(Vector3 camera_position, Vec3 to_sun);
 // The sun looking at `focus` from `distance` meters away, moved across its view to a whole number
 // of `texel`s (meters).
 SunView snapped_sun_view(Vector3 focus, Vec3 to_sun, float texel, float distance = kShadowSunDistance);
