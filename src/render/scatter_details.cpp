@@ -138,6 +138,14 @@ std::vector<ScatterLod> strong_lods(std::vector<ScatterLod> lods, const ScatterS
   return kept;
 }
 
+void include_mesh(Bounds& held, int mesh, const std::vector<Bounds>& bounds) {
+  if (!is_index_of(mesh, bounds.size())) return;
+  const Bounds& own = bounds[static_cast<std::size_t>(mesh)];
+  if (!own.valid) return;
+  held.include(own.min);
+  held.include(own.max);
+}
+
 void drop_see_through(std::vector<ScatterDetail>& details, const std::vector<bool>& see_through) {
   const auto drawn_through = [&see_through](const ScatterDetail& detail) {
     return is_index_of(detail.mesh, see_through.size()) && see_through[static_cast<std::size_t>(detail.mesh)];
@@ -174,6 +182,13 @@ std::vector<DrawnLevel> drawn_levels(const ScatterSet& set, float scale, float t
   levels.reserve(stops.size());
   for (std::size_t at = 0; at < stops.size(); ++at) levels.push_back(drawn_from(stops, at, set));
   return levels;
+}
+
+Bounds levels_bounds(const ScatterSet& set, const std::vector<Bounds>& bounds) {
+  Bounds held;
+  include_mesh(held, set.mesh, bounds);
+  for (const ScatterLod& lod : set.lods) include_mesh(held, lod.mesh, bounds);
+  return held;
 }
 
 float largest_scale(const ScatterSet& set) {

@@ -412,6 +412,18 @@ TEST_CASE("scattered see-through copies are drawn cell by cell, sorted by the di
   CHECK(draws[1].first == kPassFirst + 1);
   CHECK(draws[1].count == 1);
   CHECK(draws[1].mesh == kNearMesh);
+  CHECK(draws[1].range == kOwnRange);
+}
+
+TEST_CASE("scattered see-through copies of a level drawn from another's records keep its distances") {
+  constexpr Vec3 kCell{0.0f, 0.0f, 2.0f};
+  constexpr int kRange = 3;  // the number of the level's distances
+  const ScatterLayout layout{kNearMesh, 0.0f, kForever, true, 0, {{0, 1, {kCell, kChunkRadius}, kSmallCopy}}, {kCell}};
+  const std::vector<float> records{0.0f};
+  std::vector<SeeThroughDraw> draws;
+  add_see_through_cells(draws, records, {layout}, GatheredRun{kNearMesh, 0, 1, 0, kRange}, Vec3::zero());
+  REQUIRE(draws.size() == 1);
+  CHECK(draws.front().range == kRange);
 }
 
 TEST_CASE("scatter LOD ranges overlap only over their dither transition") {
@@ -447,18 +459,21 @@ TEST_CASE("a scatter without LODs keeps its original range") {
   CHECK(levels.front().to == set.visible_to);
 }
 
-TEST_CASE("scatter LODs count every representation against the drawing budget") {
+TEST_CASE("scatter LODs take nothing of the budget: each copy counts once, whatever its levels") {
   Scattered scattered;
   ScatterSet set;
   set.places.resize(kMaxScatteredCopies / 2);
-  set.lods = {{kFarMesh, kLodBoundary}};
+  constexpr float kSecondBoundary = 6.0f;  // meters: where the next two levels take over
+  constexpr float kThirdBoundary = 9.0f;
+  set.lods = {{kFarMesh, kLodBoundary}, {kFarMesh, kSecondBoundary}, {kFarMesh, kThirdBoundary}};
   const int id = scattered.add(set);
   REQUIRE(id != 0);
-  CHECK(scattered.records() == kMaxScatteredCopies);
-  CHECK(scattered.copies() == set.places.size());
+  CHECK(scattered.add(set) != 0);
+  CHECK(scattered.copies() == kMaxScatteredCopies);
+  set.places.resize(1);
   CHECK(scattered.add(set) == 0);
   CHECK(scattered.remove(id));
-  CHECK(scattered.copies() == 0);
+  CHECK(scattered.copies() == kMaxScatteredCopies / 2);
 }
 
 TEST_CASE("LOD distance culling uses the placement origin even for an offset mesh") {

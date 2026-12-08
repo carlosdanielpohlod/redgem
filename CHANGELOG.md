@@ -44,6 +44,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- A scattered set's lighter levels (`lods:` of `Scatter.place`, `Grass.field` and
+  `GroundCover.field`) take nothing of the scene's budget of 262,144 scattered copies: every
+  level draws the same copies over its own distances, and a copy counts once. Before, each level
+  counted every copy again, so a field with two lighter levels used three times its cells, and a
+  forest floor covered with ground cover ran out halfway. Error messages say "scattered copies"
+  instead of "scatter drawing records, including LODs".
 - Foliage (it sways in the wind, is drawn on both sides and is lit through from behind) is told
   apart from other see-through materials. A material's custom property `foliage` says it; unsaid,
   a material cut out by its texture is foliage unless a skeleton moves what it is on, and one

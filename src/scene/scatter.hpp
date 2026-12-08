@@ -21,7 +21,9 @@ namespace redgem {
 class Scene;
 struct GameObject;
 
-// The most drawing records a scene's sets may hold together, counting every LOD.
+// The most copies a scene's sets may hold together. Each copy is one drawing record (9 texels of
+// the frame's texture, at most 2048 by 2048 on every graphics card), whatever its levels of
+// detail: every level draws the same records.
 inline constexpr std::size_t kMaxScatteredCopies = 262144;
 
 // A level of detail made for one of a set's meshes when it loaded (scene/auto_lods.hpp): its
@@ -122,13 +124,11 @@ void scale_places(std::vector<Transform>& places, Vec3 scale);
 class Scattered {
  public:
   // Adds a set and returns its id, by which it is removed. Nothing (0) when there would be more
-  // than kMaxScatteredCopies drawing records (including LODs).
+  // than kMaxScatteredCopies copies.
   int add(ScatterSet set);
   bool remove(int id);
   void clear();
   std::size_t copies() const;
-  // Drawing records, counting each copy once for every representation.
-  std::size_t records() const;
   const std::vector<ScatterSet>& sets() const { return sets_; }
   // Changes whenever the sets do, and is never the same for two scenes of a session (so whoever
   // drew another scene's copies knows to start over).
