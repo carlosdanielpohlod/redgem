@@ -231,13 +231,18 @@ const float WATER_SHORE_RAGGED = 1.2;  // how far its outer edge wanders in and 
 const float WATER_SHORE_CLING = 0.1;  // how much thicker it is against the shore than out in the water
 const float WATER_SHORE_SOFTNESS = 0.2;
 const float WATER_SHORE_SPARSE = 0.6;  // how much of the patches' range is not foam: it breaks up
-// The level way the water runs here, in the world.
+const float WATER_FLOW_DEGENERATE = 1e-12;  // square meters a pixel: the flow's meters do not change here
+const float WATER_FLOW_LEAST_LEVEL = 0.1;   // world meters a flow meter runs level, less: seen edge-on, no way
+// The level way the water runs here, in the world: the flow's own direction carried from its
+// meters to the world's by how both change across the screen, level (so a river's skirt, sloping
+// down into its bank, runs the same way as the surface beside it, not its own triangles' way).
 vec2 waterFlowWay() {
-  WaterFlowFrame frame = waterFlowFrame();
-  vec2 direction = waterFlowDirection();
-  vec3 way = frame.across * direction.x + frame.along * direction.y;
-  float level = length(way.xz);
-  return level > EPSILON ? way.xz / level : vec2(0.0);
+  mat2 toFlow = mat2(dFdx(fragTexCoord), dFdy(fragTexCoord));
+  mat2 toLevel = mat2(dFdx(fragPosition).xz, dFdy(fragPosition).xz);
+  if (abs(determinant(toFlow)) <= WATER_FLOW_DEGENERATE) return vec2(0.0);
+  vec2 way = toLevel * inverse(toFlow) * waterFlowDirection();
+  float level = length(way);  // (about one: the flow's meters are the world's)
+  return level > WATER_FLOW_LEAST_LEVEL ? way / level : vec2(0.0);
 }
 // The foam's patches round the shore, drifting with the flow (both phases mixed), each carried
 // `turn` radians round a small circle (in an eddy).
@@ -249,13 +254,10 @@ float waterShorePatches(float turn) {
   float w = phases.weight;
   return HALF + (first * w + second * (1.0 - w) - HALF) * waterFlowContrast(w);
 }
-float waterFlowShoreFoam(float distance, vec2 away) {
+float waterFlowShoreFarthest() { return waterSurface.x * WATER_SHORE_WAKE * (1.0 + WATER_SHORE_RAGGED * HALF); }
+float waterFlowShoreFoam(float distance, vec2 away, float footprint) {
   vec2 way = waterFlowWay();  // (derivatives: before any pixel returns)
-  float farthest = waterSurface.x * WATER_SHORE_WAKE * (1.0 + WATER_SHORE_RAGGED * HALF);
-  if (waterFoamUnsupported(distance) || distance > farthest) return 0.0;  // (before reading the depth)
-  // (Down a steep rock the ground's planes can put the shore close where the water behind is deep:
-  // it is at least as far as the water is deep, its column along the view stood upright.)
-  distance = max(distance, waterColumn() * abs(normalize(viewPos - fragPosition).y));
+  if (waterFoamUnsupported(distance) || distance > waterFlowShoreFarthest()) return 0.0;
   float wake = smoothstep(-1.0, 1.0, dot(away, way));  // 1 straight downstream of the shore
   float reach = waterSurface.x * mix(WATER_SHORE_FRONT, WATER_SHORE_WAKE, wake);
   if (distance > reach * (1.0 + WATER_SHORE_RAGGED * HALF)) return 0.0;
@@ -263,8 +265,10 @@ float waterFlowShoreFoam(float distance, vec2 away) {
   float outward = distance / reach + (HALF - patches) * WATER_SHORE_RAGGED;
   float cling = (1.0 - clamp(outward, 0.0, 1.0)) * WATER_SHORE_CLING;
   float cover = smoothstep(WATER_SHORE_SPARSE - WATER_SHORE_SOFTNESS, WATER_SHORE_SPARSE + WATER_SHORE_SOFTNESS, patches + cling);
+  float pores = waterFoamPores(fragTexCoord * WATER_FOAM_GRAIN_FREQUENCY + WATER_FOAM_GRAIN_OFFSET,
+                               footprint * WATER_FOAM_GRAIN_FREQUENCY);  // porous, not a flat white sheet
   float contact = min(WATER_FOAM_CONTACT_FADE, waterSurface.x * WATER_FOAM_CONTACT_SHARE);
-  return smoothstep(0.0, contact, distance) * (1.0 - smoothstep(0.0, 1.0, outward)) * cover * WATER_FOAM_MAX_COVERAGE;
+  return smoothstep(0.0, contact, distance) * (1.0 - smoothstep(0.0, 1.0, outward)) * cover * pores * WATER_FOAM_MAX_COVERAGE;
 }
 
 // How much air a falling sheet has taken in: none where it leaves the lip slowly, all when fast, and

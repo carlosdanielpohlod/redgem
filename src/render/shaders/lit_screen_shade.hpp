@@ -57,6 +57,28 @@ vec4 screenShadeRead() {
   return sameDistance(borrowed) ? borrowed : vec4(1.0);
 }
 
+// Far from the eye the camera's ambient occlusion misses what covers a surface from above: a
+// wood's canopy is seldom on the screen near the ground under it, and lit by the whole sky that
+// ground read as snow. There the sun's shadow stands in for the cover: in daylight, a surface the
+// sun does not reach is taken to see only part of the sky (as under trees, or beside a wall).
+const float COVER_NEAR = 15.0;     // meters from the eye: the ambient occlusion holds to here,
+const float COVER_FAR = 45.0;      // and from here the sun's shadow says all
+const float COVER_SKY = 0.2;       // of the sky a surface in the sun's shadow sees (a closed canopy)
+const float COVER_SUN_HIGH = 0.15;  // the sun's height (its sine) from which its shadow says so fully
+
+const float COVER_FACING = 0.2;     // how square on to the sun a face is (its cosine) before its shadow says so
+
+// How much of the sky a surface `distance` meters off sees, as the sun's shadow (`sunlit`, with
+// the sun `sunHeight` up) says.
+float skyUnderCover(float distance, float sunlit, float sunHeight) {
+  float far = smoothstep(COVER_NEAR, COVER_FAR, distance) * smoothstep(0.0, COVER_SUN_HIGH, sunHeight);
+  return mix(1.0, mix(COVER_SKY, 1.0, sunlit), far);
+}
+
+// The sun's shadow on a face as cover: only on a face turned to the sun (`facing`, the cosine), as
+// a face turned away is in its own shade, however open to the sky it is.
+float castShadow(float sunlit, float facing) { return mix(1.0, sunlit, smoothstep(0.0, COVER_FACING, facing)); }
+
 // What the ambient occlusion (x) and the contact shadows (y) leave of each light here.
 vec2 screenShadeHere() {
   if (screenShadeAmount <= 0.0) return vec2(1.0);
