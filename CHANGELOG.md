@@ -33,6 +33,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- A loading screen while a scene loads in the background (`Game.load_scene_async`, and the
+  menu's Restart, which now loads that way): the scene's name, a bar that fills with the load's
+  real progress and moving dots, in the menus' theme. Games style it with game.json's menu screen
+  `loading`, `GameMenu::LoadingScreen.theme =` and the theme's new `loading` section, or draw
+  their own with `Game.on_loading`. `Game.loading_progress` says how far the load has come, from
+  0.0 to 1.0: the file read and its pictures decoded, then its bodies, navigation grid and
+  textures and meshes made ready.
 - Ground cover (`GroundCover.field`, experimental): dense, low cover for a forest's floor, so its
   ground picture no longer shows flat between the plants at eye level. It is a grass field whose
   blades are cards, each showing one cell of the template material's picture, an atlas of fallen

@@ -38,6 +38,9 @@ class SceneActivation {
   // Does this frame's share: at least one piece of work, then more while `budget` lasts, and at
   // most `upload_bytes` (at least one asset) sent to `presenter`. True once all of it is done.
   bool advance(const FrameBudget& budget, Presenter& presenter, std::size_t upload_bytes);
+  // How much of it is ready, 0 to 1 (see load_progress.hpp): its bodies made, its grid baked and
+  // what `presenter` has readied of what it is drawn with.
+  float progress(const Presenter& presenter) const;
   // Gives every object its body and bakes its navigation grid now, however long it takes.
   void make_world();
   // The navigation grid baked, once (none when it bakes none); `report` says how the bake went.

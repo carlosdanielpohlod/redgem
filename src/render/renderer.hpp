@@ -54,6 +54,8 @@ class Renderer {
   // was staged under another is dropped first. True once all of them are.
   bool stage(const SceneDesc& desc, int scene, std::size_t bytes, const FrameBudget& budget);
   static constexpr int kNoStagedScene = -1;  // (what stage is never called with)
+  // How much of the scene staged under `scene` is ready, 0 to 1: none of one not staged.
+  float staged_share(const SceneDesc& desc, int scene) const;
   // Releases what stage readied (a scene that will not be shown after all).
   void drop_staged();
   // Borrows an uploaded image for this frame, or returns an empty texture. Never unload it.

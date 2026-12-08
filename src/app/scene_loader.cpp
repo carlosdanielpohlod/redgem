@@ -6,6 +6,7 @@
 #include <exception>
 #include <utility>
 
+#include "app/load_progress.hpp"
 #include "app/scene_files.hpp"
 #include "app/terrain_files.hpp"
 #include "core/wait_length.hpp"
@@ -31,23 +32,32 @@ void capture_message(SceneLoad::Messages& messages, log::Level level, const std:
   messages.emplace_back(level, std::move(bounded));
 }
 
-// Reads the scene, then decodes its pictures when asked to and there is a scene.
+// How far the read has come as `decoded` (0 to 1) of the pictures are: the file is parsed by then.
+float read_share(float decoded) {
+  using namespace load_progress;
+  return kParsedShare + (kAll - kParsedShare) * decoded;
+}
+
+// Reads the scene, then decodes its pictures when asked to and there is a scene, saying to
+// `report` how far it has come.
 LoadResult read_and_decode(const SceneLoader::Reader& reader, const std::filesystem::path& game,
-                           const std::string& name, bool decode_pictures) {
+                           const std::string& name, bool decode_pictures, const ProgressReport& report) {
   LoadResult loaded = reader(game, name);
   if (!loaded.ok) return loaded;
   // (A game that draws nothing, a dedicated server, needs the terrains' weights alone.)
   attach_terrain_layers(loaded.scene, game,
                         decode_pictures ? TerrainReading::WeightsAndPictures : TerrainReading::Weights);
-  if (decode_pictures) decode_scene_pictures(loaded.scene);
+  report(load_progress::kParsedShare);
+  if (decode_pictures) decode_scene_pictures(loaded.scene, [&](float decoded) { report(read_share(decoded)); });
   prepare_played_meshes(loaded.scene, decode_pictures);
+  report(load_progress::kAll);
   return loaded;
 }
 
 LoadResult invoke_reader(const SceneLoader::Reader& reader, const std::filesystem::path& game, const std::string& name,
-                         bool decode_pictures) {
+                         bool decode_pictures, const ProgressReport& report) {
   try {
-    return read_and_decode(reader, game, name, decode_pictures);
+    return read_and_decode(reader, game, name, decode_pictures, report);
   } catch (const std::exception& error) {
     return {false, error.what(), {}, {}};
   } catch (...) {
@@ -66,6 +76,11 @@ void SceneLoad::finish(LoadResult result, Messages messages) {
     result_ = Result{std::move(result), std::move(messages)};
   }
   ready_.notify_all();
+}
+void SceneLoad::report(float share) {
+  float was = progress_.load();
+  while (share > was && !progress_.compare_exchange_weak(was, share)) {
+  }
 }
 void SceneLoad::wait_until_ready() {
   std::unique_lock<std::mutex> hold(mutex_);
@@ -129,8 +144,13 @@ SceneLoad::Result SceneLoader::read(const Request& request) {
   SceneLoad::Result result;
   const log::Capture quiet(
       [&](log::Level level, const std::string& text) { capture_message(result.messages, level, text); });
-  result.loaded = invoke_reader(reader_, request.game, request.name, request.decode_pictures);
+  result.loaded = invoke_reader(reader_, request.game, request.name, request.decode_pictures,
+                                [&request](float share) { report(request, share); });
   return result;
+}
+
+void SceneLoader::report(const Request& request, float share) {
+  if (auto slot = request.result.lock()) slot->report(share);
 }
 
 void SceneLoader::run() {
@@ -155,12 +175,14 @@ LoadResult read_scene_data(const std::filesystem::path& game, const std::string&
   return load_gltf_scene(file.string());
 }
 
-void decode_scene_pictures(SceneDesc& scene) {
+void decode_scene_pictures(SceneDesc& scene, const ProgressReport& on_progress) {
   scene.decoded_images.clear();
   scene.decoded_images.reserve(scene.images.size());
   const std::vector<PictureUse> uses = picture_uses(scene.materials, scene.images.size());
-  for (std::size_t i = 0; i < scene.images.size(); ++i)
+  for (std::size_t i = 0; i < scene.images.size(); ++i) {
     scene.decoded_images.push_back(render_detail::decode_scene_picture(scene.images[i], uses[i]));
+    if (on_progress) on_progress(load_progress::share_of(i + 1, scene.images.size()));
+  }
 }
 
 SceneLoader& shared_scene_loader() {

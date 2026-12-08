@@ -103,6 +103,14 @@ bool Renderer::stage(const SceneDesc& desc, int scene, std::size_t bytes, const 
 
 void Renderer::drop_staged() { impl_->release_staged(); }
 
+float Renderer::staged_share(const SceneDesc& desc, int scene) const {
+  const auto& staged = impl_->staged;
+  if (staged.scene != scene) return 0.0f;
+  const std::size_t ready = staged.textures.size() + staged.meshes.size();
+  const std::size_t total = desc.images.size() + desc.meshes.size();
+  return total == 0 ? 1.0f : std::min(1.0f, static_cast<float>(ready) / static_cast<float>(total));
+}
+
 void Renderer::sync(const SceneDesc& desc) {
   impl_->upload_new_textures(desc);
   impl_->upload_new_materials(desc);

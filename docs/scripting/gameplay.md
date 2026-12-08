@@ -1108,6 +1108,32 @@ menu looks is its theme's: see [Giving the menu your game's look](#giving-the-me
 
 ### A loading screen
 
+A scene loaded in the background (`Game.load_scene_async`, and the menu's Restart) shows the
+engine's loading screen from the frame it is asked for until the new scene takes the old one's
+place: the scene's name, a bar that fills as it loads, the translated "Loading…" text and dots
+that keep moving, over the frozen old scene. `Game.loading_progress` (0.0 to 1.0) is how far it
+has come: reading the file and decoding its pictures, then making its bodies, its navigation grid
+and its textures and meshes ready. It never goes back.
+
+The screen takes the menus' theme (see
+[Giving the menu your game's look](#giving-the-menu-your-games-look)): its background, logo and
+footer, the heading font and color for the name, `colors.track` and `colors.accent` for the bar,
+`colors.caption` for the text, `colors.muted` and `colors.accent` for the dots. Where they sit and
+how large they are is the theme's `loading` section. Style it in game.json as the menu's screen
+`loading`, or from a script:
+
+```json
+"menu": { "screens": { "loading": { "loading": { "bar_width": 600 }, "background": { "kind": "color" } } } }
+```
+
+```ruby
+GameMenu::LoadingScreen.theme = { loading: { top: 0.6, spinner: nil }, colors: { accent: :gold } }
+```
+
+A scene's name shows as the game's text `scenes.<name>` when it has one (`"scenes.level2": "The
+Harbour"` in locales/en.json), else as it is. A game that wants a screen of its own draws it each
+frame with `Game.on_loading`:
+
 ```ruby
 Game.on_loading do |delta|
   UI.text("Loading #{Game.loading_scene}...", x: 24, y: 24, size: 28)
@@ -1237,6 +1263,7 @@ font, picture or sound that is not there.
 | `transition` | `kind` (`none`, `fade`, `slide`), `seconds` |
 | `sounds` | `move`, `pick`, `back`, `volume`, `group` (the audio group: `effects` unless said) |
 | `music` | `name`, `volume`, `fade` |
+| `loading` | the loading screen's: `top` (the scene's name, as a share of the height), `name_size`, `gap` (between the name, the bar, the text and the dots), `bar_width`, `bar_height`, `bar_radius`, `spinner` (a dot's size; none: no dots), `spinner_seconds` (a turn of the dots) |
 
 A skin is a picture cut in nine: its corners keep `skin_edge` pixels, its edges stretch along and
 its middle across, so one small picture makes buttons of any size. The built-in options have ids

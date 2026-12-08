@@ -1,7 +1,7 @@
 # How the interface looks: the fonts, sizes, colors and shapes UI's widgets and GameMenu's screens
 # are drawn with, and how a menu shows itself (its background, logo, footer, transitions, sounds and
-# music). A theme is the defaults (DEFAULTS: the engine's own look) with layers of changes over
-# them, each a Hash of only what it changes:
+# music) and its loading screen (GameMenu::LoadingScreen). A theme is the defaults (DEFAULTS: the
+# engine's own look) with layers of changes over them, each a Hash of only what it changes:
 #
 #   UI.theme = { colors: { button: "#203040", hover: :gold }, button: { radius: 0 } }   # every widget
 #   GameMenu.theme = { font: "Bangers", layout: { align: :left } }                     # the menus
@@ -43,7 +43,9 @@ module UI
       footer: { text: :text?, anchor: ANCHOR_NAMES, x: :number, y: :number, color: :color },
       transition: { kind: TRANSITIONS, seconds: :count },
       sounds: { move: :sound?, pick: :sound?, back: :sound?, volume: :share, group: :group },
-      music: { name: :sound?, volume: :share, fade: :count }
+      music: { name: :sound?, volume: :share, fade: :count },
+      loading: { top: :share, name_size: :size, gap: :count, bar_width: :size, bar_height: :size,
+                 bar_radius: :count, spinner: :size?, spinner_seconds: :size }
     }.freeze
     # The engine's own look: what a theme that changes nothing draws.
     DEFAULTS = {
@@ -65,7 +67,9 @@ module UI
       footer: { text: nil, anchor: :bottom_right, x: -16, y: -12, color: :gray },
       transition: { kind: :none, seconds: 0.25 },
       sounds: { move: nil, pick: nil, back: nil, volume: 1.0, group: :effects },
-      music: { name: nil, volume: 0.7, fade: 1.0 }
+      music: { name: nil, volume: 0.7, fade: 1.0 },
+      loading: { top: 0.42, name_size: 48, gap: 24, bar_width: 420, bar_height: 10, bar_radius: 5, spinner: 10,
+                 spinner_seconds: 0.9 }
     }.freeze
     # The keys of game.json's "menu" section: the menus' theme, and each screen's own over it.
     MENU_KEYS = %w[theme screens].freeze

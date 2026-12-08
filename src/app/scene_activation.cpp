@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "app/load_progress.hpp"
 #include "app/scene_bodies.hpp"
 
 namespace redgem {
@@ -34,6 +35,14 @@ bool SceneActivation::bodies_ready(const FrameBudget& budget) {
 bool SceneActivation::navigation_ready(const FrameBudget& budget) {
   if (navigation_baked()) return true;
   return bake_navigation(budget) && !budget.spent();
+}
+
+float SceneActivation::progress(const Presenter& presenter) const {
+  using namespace load_progress;
+  const float bodies = share_of(next_body_, waiting_.size());
+  const float navigation = navigation_baked() ? kAll : kNone;
+  const float upload = presenter.prepared_share(desc_, generation_);
+  return kBodiesShare * bodies + kNavigationShare * navigation + kUploadShare * upload;
 }
 
 void SceneActivation::make_world() {

@@ -26,6 +26,8 @@ class FramePainter {
   // Readies the assets of the scene the game will show under `generation` (see
   // Presenter::prepare_scene); what it readied for another generation is dropped first.
   bool prepare(const SceneDesc& desc, int generation, std::size_t bytes, const FrameBudget& budget);
+  // How much of it prepare has readied, 0 to 1 (see Presenter::prepared_share).
+  float prepared_share(const SceneDesc& desc, int generation) const { return renderer_.staged_share(desc, generation); }
   void drop_prepared();
   // Says the renderer already holds the assets of this generation of the game's scene (the editor
   // plays the scene it was drawing): they are not uploaded again.
