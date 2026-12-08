@@ -42,14 +42,20 @@ struct Placing {
   float made_reach = kFullReach;  // share of its distance a level made as the game loaded switches at
 };
 
-std::vector<OwnLevel> own_levels(const ScatterSet& set) {
+// The set's own levels, the last one ending at `end`.
+std::vector<OwnLevel> own_levels(const ScatterSet& set, float end) {
   std::vector<OwnLevel> levels{{set.mesh, set.visible_from, kNever, &set.details}};
   for (const ScatterLod& lod : set.lods) {
     levels.back().end = lod.from;
     levels.push_back({lod.mesh, lod.from, kNever, &lod.details});
   }
-  levels.back().end = set.visible_to;
+  levels.back().end = end;
   return levels;
+}
+
+// Whether the set is drawn as an impostor anywhere: one asked for, starting before it ends.
+bool has_impostor(const ScatterSet& set, int impostor) {
+  return impostor != kNoIndex && set.impostor.on() && impostor_from(set) + set.fade < set.visible_to;
 }
 
 // Where a level made for a set's mesh may be drawn from.
@@ -78,13 +84,15 @@ void place_details(std::vector<Stop>& stops, const OwnLevel& own, std::size_t so
   }
 }
 
-std::vector<Stop> stops_of(const ScatterSet& set, const Placing& placing) {
+std::vector<Stop> stops_of(const ScatterSet& set, const Placing& placing, int impostor) {
   std::vector<Stop> stops;
-  const std::vector<OwnLevel> own = own_levels(set);
+  const bool far_impostor = has_impostor(set, impostor);
+  const std::vector<OwnLevel> own = own_levels(set, far_impostor ? impostor_from(set) : set.visible_to);
   for (std::size_t source = 0; source < own.size(); ++source) {
     stops.push_back({own[source].mesh, own[source].from, source, false});
     place_details(stops, own[source], source, placing);
   }
+  if (far_impostor) stops.push_back({impostor, impostor_from(set), own.size() - 1, true});
   return stops;
 }
 
@@ -175,9 +183,15 @@ float detail_distance(const ScatterDetail& detail, float scale, float tan_half_f
   return detail.radius * scale / (detail.below * tan_half_fov);
 }
 
-std::vector<DrawnLevel> drawn_levels(const ScatterSet& set, float scale, float tan_half_fov, float made_reach) {
+float impostor_from(const ScatterSet& set) {
+  const float last_own = set.lods.empty() ? set.visible_from : set.lods.back().from;
+  return std::max(set.impostor.from, fully_drawn_from(last_own, set.fade));
+}
+
+std::vector<DrawnLevel> drawn_levels(const ScatterSet& set, float scale, float tan_half_fov, float made_reach,
+                                     int impostor) {
   const Placing placing{scale, tan_half_fov, std::max(set.fade, kLeastStretch), set.fade, made_reach};
-  const std::vector<Stop> stops = stops_of(set, placing);
+  const std::vector<Stop> stops = stops_of(set, placing, impostor);
   std::vector<DrawnLevel> levels;
   levels.reserve(stops.size());
   for (std::size_t at = 0; at < stops.size(); ++at) levels.push_back(drawn_from(stops, at, set));

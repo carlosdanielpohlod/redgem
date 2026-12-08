@@ -31,15 +31,19 @@ float specular_map_on(int image) {
   return has_texture_units(render_detail::kSpecularColorUnit + 1) ? on_with(image) : kOff;
 }
 
-// Whether a view of the world draws an object: one the frame has a record of, not the view
-// model's (drawn apart), that casts a shadow when the pass is the shadow map's (and is among the
-// casters a kept cascade's pass draws), in the view, big enough in it, and at the distance its
-// level of detail is for.
-bool seen(const ObjectSight& sight, const render_math::View& view, bool depth_pass) {
+// Whether a view of the world draws an object over `drawn` (its own span, or its impostor's): one
+// the frame has a record of, not the view model's (drawn apart), that casts a shadow when the pass
+// is the shadow map's (and is among the casters a kept cascade's pass draws), in the view, big
+// enough in it, and at the distance its level of detail is for.
+bool seen_over(const ObjectSight& sight, const render_math::LevelSpan& drawn, const render_math::View& view,
+               bool depth_pass) {
   const bool in_pass = sight.drawn && !sight.view_model && casts_into(sight.cast_shadow, depth_pass) &&
                        render_math::draws_caster(view, sight.moving);
-  const render_math::LevelSpan span = judged_span(sight, view.level_scale);
+  const render_math::LevelSpan span = judged_span(sight, drawn, view.level_scale);
   return in_pass && render_math::sighted(view, sight.sight, span.from, span.to);
+}
+bool seen(const ObjectSight& sight, const render_math::View& view, bool depth_pass) {
+  return seen_over(sight, sight.span, view, depth_pass);
 }
 
 // Whether a view draws the object in `slot` (see `seen`, and in its share of the casters) and its
@@ -74,7 +78,10 @@ const MaterialDesc& Renderer::Impl::factors_of(int material) const {
 }
 
 bool Renderer::Impl::apply_material(int index, render_math::AlphaPass pass) {
-  const MaterialDesc& factors = factors_of(index);
+  return apply_factors(factors_of(index), pass);
+}
+
+bool Renderer::Impl::apply_factors(const MaterialDesc& factors, render_math::AlphaPass pass) {
   send_water(factors.water, pass);
   send_uv_sets(factors.uv_sets, pass);
   const render_math::AlphaTest test = render_math::alpha_test(factors, wind, pass);
@@ -251,9 +258,9 @@ void Renderer::Impl::follow_drawn_depth(const render_math::AlphaTest& test) {
   set_on_drawn_depth(render_math::depth_drawn_first(test));
 }
 
-bool Renderer::Impl::waits_for_shading(int material, const ObjectPass& pass) const {
+bool Renderer::Impl::waits_for_shading(const MaterialDesc& factors, const ObjectPass& pass) const {
   if (depth_stage != render_math::DepthStage::DepthOnly) return false;
-  return !render_math::depth_drawn_first(render_math::alpha_test(factors_of(material), wind, pass.alpha));
+  return !render_math::depth_drawn_first(render_math::alpha_test(factors, wind, pass.alpha));
 }
 
 Renderer::Impl::ObjectPass Renderer::Impl::object_pass(bool depth_pass, const render_math::View& view) {
@@ -270,7 +277,16 @@ void Renderer::Impl::gather_copies(const render_math::View& view, bool depth_pas
   // a mesh mirrored every other one still make two batches, and the winding turns once a pass.
   gather_wound(view, depth_pass, false);
   gather_wound(view, depth_pass, true);
+  gather_impostors(view, depth_pass);
   gather_scattered(view, depth_pass);
+}
+
+// (Over the distances of their impostors, and in their share of the casters, as their meshes are.)
+void Renderer::Impl::gather_impostors(const render_math::View& view, bool depth_pass) {
+  for (const ImpostorSight& far : impostor_sights) {
+    const bool drawn = render_math::in_share(view, far.slot) && seen_over(sights[far.slot], far.span, view, depth_pass);
+    if (drawn) batches.add_scattered(far.mesh, scattered_records + far.slot, far.range);
+  }
 }
 
 void Renderer::Impl::gather_wound(const render_math::View& view, bool depth_pass, bool mirrored) {
@@ -285,8 +301,7 @@ void Renderer::Impl::draw_batch(const render_math::InstanceBatch& batch, std::si
   const InstanceRun run{slots.id, first + batch.first, batch.count};
   face_by_winding(batch.mirrored, pass);
   use_level_range(batch.range, pass);
-  for (const GpuPrimitive& primitive : meshes[static_cast<std::size_t>(batch.mesh)])
-    draw_primitive(primitive, run, pass);
+  for (const GpuPrimitive& primitive : parts_of(batch.mesh)) draw_primitive(primitive, run, pass);
 }
 
 void Renderer::Impl::face_by_winding(bool mirrored, ObjectPass& pass) {
@@ -296,8 +311,9 @@ void Renderer::Impl::face_by_winding(bool mirrored, ObjectPass& pass) {
 }
 
 void Renderer::Impl::draw_primitive(const GpuPrimitive& primitive, const InstanceRun& run, ObjectPass& pass) {
-  if (omits_water(factors_of(primitive.material), pass.alpha)) return;
-  if (waits_for_shading(primitive.material, pass)) return;
+  const MaterialDesc& factors = part_factors(primitive);
+  if (omits_water(factors, pass.alpha) || waits_for_shading(factors, pass)) return;
+  if (primitive.impostor != kNoIndex) return draw_impostor_part(primitive, run, pass);
   use_material(primitive.material, pass);
   use_terrain(primitive.terrain, pass);
   const bool two_sided = pass.last_two_sided;

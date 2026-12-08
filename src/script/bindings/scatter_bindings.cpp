@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "scene/ground/ground_weights.hpp"
+#include "scene/impostor.hpp"
 #include "scene/scatter.hpp"
 #include "scene/scatter_looks.hpp"
 #include "script/bindings/binding_helpers.hpp"
@@ -33,7 +34,7 @@ constexpr mrb_float kAsModelled = 0.0;  // normals as the mesh has them
 constexpr mrb_float kStraightUp = 1.0;
 constexpr mrb_float kNoShare = 0.0;
 constexpr mrb_float kWholeSpot = 1.0;
-constexpr int kPlaceArgs = 17;
+constexpr int kPlaceArgs = 19;
 constexpr int kLodParts = 2;     // a template and the distance where it starts taking over
 constexpr int kMostLods = 3;     // base plus three replacements keeps record memory bounded
 constexpr int kAnswerParts = 2;  // what Scatter.__place answers: an id and a count
@@ -52,6 +53,8 @@ struct PlaceArgs {
   ScatterLooks looks;
   float fade = 0.0f;
   float normals_up = 0.0f;
+  mrb_value impostor_from{};  // nil: no impostor
+  mrb_int impostor_atlas = kDefaultImpostorAtlas;
 };
 
 // tints, tint_variation, fade, normals_up: how the copies look.
@@ -83,15 +86,16 @@ void set_request(mrb_state* mrb, ScatterRequest& request, const PlaceNumbers& nu
 }
 
 // Scatter.__place(template, count, corner, corner, ground, seed, smallest, largest, align, layer,
-//                 least, tints, tint_variation, fade, normals_up, lods, cover_from)
+//                 least, tints, tint_variation, fade, normals_up, lods, cover_from, impostor_from,
+//                 impostor_atlas)
 PlaceArgs place_args(mrb_state* mrb) {
   PlaceArgs args{};
   mrb_value first, second, tints;
   PlaceNumbers numbers;
   mrb_float variation = 0.0, fade = 0.0, normals_up = 0.0;
-  mrb_get_args(mrb, "ofooofffbofofffoo", &args.source, &numbers.count, &first, &second, &args.ground, &numbers.seed,
+  mrb_get_args(mrb, "ofooofffbofofffoooi", &args.source, &numbers.count, &first, &second, &args.ground, &numbers.seed,
                &numbers.smallest, &numbers.largest, &numbers.align, &args.layer, &args.least, &tints, &variation, &fade,
-               &normals_up, &args.lods, &args.cover_from);
+               &normals_up, &args.lods, &args.cover_from, &args.impostor_from, &args.impostor_atlas);
   set_looks(mrb, args, tints, variation, fade, normals_up);
   set_request(mrb, args.request, numbers);
   args.least = from_to(mrb, args.least, kNoShare, kWholeSpot, "least");
@@ -114,6 +118,24 @@ ScatterLod lod_arg(mrb_state* mrb, mrb_value pair, float previous, float end, fl
 }
 
 bool covers(const PlaceArgs& args) { return !mrb_nil_p(args.cover_from); }
+
+constexpr const char* kImpostorDistance =
+    "impostor_from (the last level fades in over fade: meters, and the impostor may take over only once it has)";
+
+// Where the copies are drawn as impostors (none unless asked), checked: once the last of their
+// levels (from `last_from`) has faded in, and before they end at `end`.
+ImpostorDesc impostor_arg(mrb_state* mrb, const PlaceArgs& args, float last_from, float end) {
+  if (!impostor_atlas_allowed(static_cast<int>(args.impostor_atlas)))
+    mrb_raisef(mrb, E_ARGUMENT_ERROR, "impostor_atlas must be a power of two from %d to %d", kSmallestImpostorAtlas,
+               kLargestImpostorAtlas);
+  ImpostorDesc impostor;
+  impostor.atlas = static_cast<int>(args.impostor_atlas);
+  if (mrb_nil_p(args.impostor_from)) return impostor;
+  const mrb_float asked = mrb_as_float(mrb, args.impostor_from);
+  impostor.from = static_cast<float>(more_than(mrb, asked, fully_drawn_from(last_from, args.fade), kImpostorDistance));
+  if (impostor.from + args.fade >= end) mrb_raise(mrb, E_ARGUMENT_ERROR, "impostor transition exceeds visible_to");
+  return impostor;
+}
 
 // How far the copies are drawn: to the template's visible_to, or to cover_from when it is nearer
 // (where the ground's layer takes over).
@@ -177,9 +199,11 @@ ScatterSet placed_set(mrb_state* mrb, const PlaceArgs& args) {
   const GameObject& object = template_arg(mrb, args.source);
   const float end = drawn_to(mrb, args, object);
   const auto lods = lods_arg(mrb, args, object, end);
+  const ImpostorDesc impostor = impostor_arg(mrb, args, lods.empty() ? object.visible_from : lods.back().from, end);
   ScatterSet set = set_of(mrb, object, args, scatter_places(args.request, probe_of(mrb, args)), end);
   set.details = scatter_details(scene(mrb), object);
   set.lods = lods;
+  set.impostor = impostor;
   set_cover(mrb, args, set);
   return set;
 }

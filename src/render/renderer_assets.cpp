@@ -355,7 +355,15 @@ void Renderer::Impl::release_assets() {
   planted_meshes.clear();  // (the next scene's meshes are other ones)
 }
 
+void Renderer::Impl::release_morphs() {
+  if (morph_texture != 0) rlUnloadTexture(morph_texture);
+  morph_texture = 0;
+  morph_deltas.clear();
+  morph_texture_floats = 0;
+}
+
 void Renderer::Impl::release_meshes() {
+  release_impostors();  // (pictures of the meshes going)
   for (auto& primitives : meshes) {
     for (GpuPrimitive& primitive : primitives) UnloadMesh(primitive.mesh);
   }
@@ -363,10 +371,7 @@ void Renderer::Impl::release_meshes() {
   mesh_bounds.clear();
   blade_looks.clear();
   blade_columns.clear();
-  if (morph_texture != 0) rlUnloadTexture(morph_texture);
-  morph_texture = 0;
-  morph_deltas.clear();
-  morph_texture_floats = 0;
+  release_morphs();
   see_through_meshes.clear();
   any_see_through = false;
   forget_mesh_colors();

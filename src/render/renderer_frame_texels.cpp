@@ -90,6 +90,8 @@ bool Renderer::Impl::drawn_apart(const Scene& scene, const GameObject& object) c
 
 void Renderer::Impl::write_frame_texels(const Scene& scene) {
   lay_out_scattered(scene.scattered());
+  level_ranges.resize(scatter_ranges);  // (the objects' impostors' are this frame's)
+  impostor_sights.clear();
   const std::size_t count = std::min(scene.size(), worlds.size());
   start_slots(count);
   std::size_t next_bone = render_math::record_texel(scattered_records + count);  // after every record
@@ -113,7 +115,7 @@ void Renderer::Impl::start_slots(std::size_t count) {
 std::size_t Renderer::Impl::sight_object(const Scene& scene, const GameObject& object, std::size_t next_bone) {
   const auto slot = static_cast<std::size_t>(object.id);
   const std::optional<SkeletonPose> pose = pose_skeleton(scene, object, next_bone);
-  const render_math::DrawnRange range = drawn_range_of(object);
+  const render_math::DrawnRange range = mesh_range_of(object);
   render_math::InstanceLook look = look_of(object, pose ? static_cast<float>(next_bone) : render_math::kNoBones, range);
   const std::size_t next = write_morphs(object, pose ? next_bone + pose->bones * kTexelsPerMatrix : next_bone, look);
   if (temporal.on) note_fresh_record(scene, object, look, pose ? pose->bones : 0);
@@ -149,6 +151,27 @@ render_math::DrawnRange Renderer::Impl::drawn_range_of(const GameObject& object)
   const auto slot = static_cast<std::size_t>(object.id);
   return render_math::drawn_range(object, render_math::longest_axis(worlds[slot].scale), view_tan_half_fov,
                                   level_detail_of(quality).made_reach);
+}
+
+render_math::DrawnRange Renderer::Impl::mesh_range_of(const GameObject& object) {
+  const render_math::ImpostorSplit split = split_of(object);
+  if (split.impostor) {
+    note_impostor(static_cast<std::size_t>(object.id), impostor_of(object.mesh, object.impostor.atlas),
+                  *split.impostor);
+  }
+  return split.mesh;
+}
+
+render_math::ImpostorSplit Renderer::Impl::split_of(const GameObject& object) {
+  const render_math::DrawnRange range = drawn_range_of(object);
+  const bool drawable = object.impostor.on() && impostor_of(object.mesh, object.impostor.atlas) != kNoIndex;
+  return drawable ? render_math::split_at_impostor(range, object.impostor) : render_math::ImpostorSplit{range, {}};
+}
+
+void Renderer::Impl::note_impostor(std::size_t slot, int mesh, const render_math::DrawnRange& far) {
+  const render_math::LevelSpan span = span_of(far);
+  impostor_sights.push_back({slot, mesh, static_cast<int>(level_ranges.size()), span});
+  level_ranges.push_back({render_math::said_from(span), render_math::said_to(span), far.fade, render_math::kOn});
 }
 
 bool Renderer::Impl::write_record(std::size_t slot, const render_math::InstanceLook& look,

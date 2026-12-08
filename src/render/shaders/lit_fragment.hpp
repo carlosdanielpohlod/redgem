@@ -14,6 +14,7 @@
 #include "render/shaders/clouds.hpp"
 #include "render/shaders/copy_fade.hpp"
 #include "render/shaders/fast_trig.hpp"
+#include "render/shaders/impostor.hpp"
 #include "render/shaders/lit_air.hpp"
 #include "render/shaders/lit_clearcoat.hpp"
 #include "render/shaders/lit_foliage.hpp"
@@ -48,6 +49,7 @@ in vec3 fragNormal;
 flat in vec3 fragTint;             // per copy of the mesh, multiplies the base color
 flat in vec4 fragCopy;                 // per copy: how much is kept as it fades out (x) and in (y), how much it is lit as facing up (z), of blades (w)
 flat in vec3 fragUp;                   // the copy's own up, in the world
+in vec3 fragLocal;                     // where the pixel is on its mesh, before it is placed
 
 uniform sampler2D texture0;
 uniform sampler2D emissiveMap;
@@ -263,7 +265,7 @@ inline std::string lit_fragment(const LitFeatures& features = {}) {
   if (features.atmosphere) source += std::string(kAtmosphereCommon) + kAtmosphereReading + kCloudLayer;
   source += std::string(kLitAir) + kLitClearcoat + kLitSkin;
   if (features.water) source += std::string(kWaterWaves) + kWaterFilter + kLitWater + kLitWaterFlow;
-  source += lit_terrain() + kLitMain;
+  source += lit_terrain() + kImpostorCommon + kImpostorFragment + kImpostorLit + kLitMain;
   const std::size_t version = source.find(kVersionLine);
   return source.insert(version + std::string(kVersionLine).size(), switches);
 }

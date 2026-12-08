@@ -71,7 +71,10 @@ void Renderer::Impl::gather_see_through(std::size_t first, Vec3 viewer) {
   }
 }
 
-bool Renderer::Impl::has_see_through(int mesh) const { return see_through_meshes[static_cast<std::size_t>(mesh)]; }
+// (An impostor is never see-through: it is cut out.)
+bool Renderer::Impl::has_see_through(int mesh) const {
+  return is_index_of(mesh, see_through_meshes.size()) && see_through_meshes[static_cast<std::size_t>(mesh)];
+}
 
 void Renderer::Impl::note_see_through_meshes() {
   see_through_meshes.clear();

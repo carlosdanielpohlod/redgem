@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "core/math.hpp"
+#include "scene/impostor.hpp"
 #include "scene/scene_desc.hpp"
 #include "scene/transform.hpp"
 
@@ -74,6 +75,9 @@ struct ScatterSet {
   // cover_from:): its terrain's node and the layer's number. kNoIndex for none.
   int cover_node = kNoIndex;
   int cover_layer = kNoIndex;
+  // Past its `from`, the copies are drawn as impostors of the base mesh (Scatter.place's
+  // impostor_from:), cross-fading over `fade` with the level before.
+  ImpostorDesc impostor{};
 };
 
 // The levels of detail made for a template's mesh (its children drawn by their size on screen,

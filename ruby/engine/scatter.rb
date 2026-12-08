@@ -12,6 +12,7 @@
 #   meadow.remove
 class Scatter
   LEAST_OF_LAYER = 0.5 # the share of a spot layer: needs when least: is not given
+  IMPOSTOR_ATLAS = 1024 # pixels across an impostor's pictures when impostor_atlas: is not given
 
   attr_reader :count
 
@@ -32,6 +33,11 @@ class Scatter
   #   cover_from: 30.0         with layer: copies end 30 meters away (fading over fade meters) and
   #                            past there the layer takes their color: a far meadow that is still
   #                            green, at no cost of copies
+  #   impostor_from: 150.0     past 150 meters each copy is a quad showing pictures of the mesh
+  #                            taken from all around (baked once as the scene loads), lit and
+  #                            shadowed: a far forest at two triangles a tree. It cross-fades with
+  #                            the last level over fade meters
+  #   impostor_atlas: 1024     pixels across those pictures (256 to 2048, a power of two)
   def self.place(template, count:, area:, ground: nil, seed: 0, scale: 1.0, align: false, layer: nil, least: nil,
                  **looks)
     low, high = area
@@ -54,8 +60,10 @@ class Scatter
   def self.cover_without_layer?(layer, looks) = layer.nil? && !looks[:cover_from].nil?
 
   # The look options in the order Scatter.__place takes them.
-  def self.look_options(tints: nil, tint_variation: 0.0, fade: 0.0, normals_up: 0.0, lods: nil, cover_from: nil)
-    [tints, tint_variation.to_f, fade.to_f, normals_up.to_f, lods, cover_from&.to_f]
+  def self.look_options(tints: nil, tint_variation: 0.0, fade: 0.0, normals_up: 0.0, lods: nil, cover_from: nil,
+                        impostor_from: nil, impostor_atlas: IMPOSTOR_ATLAS)
+    [tints, tint_variation.to_f, fade.to_f, normals_up.to_f, lods, cover_from&.to_f, impostor_from&.to_f,
+     Integer(impostor_atlas)]
   end
 
   def initialize(id, count)

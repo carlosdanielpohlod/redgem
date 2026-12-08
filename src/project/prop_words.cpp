@@ -9,6 +9,7 @@
 #include "project/closest_words.hpp"
 #include "project/scene_text.hpp"
 #include "render/environment_settings.hpp"
+#include "scene/impostor.hpp"
 #include "scene/props.hpp"
 
 namespace redgem::tools {
@@ -65,6 +66,8 @@ constexpr Word kWords[] = {
     text(props::kPrefabFile),
     number(props::kVisibleFrom, 0.0, kFar),
     number(props::kVisibleTo, 0.0, kFar),
+    number(props::kImpostorFrom, kNearestImpostor, kFar),
+    {props::kImpostorAtlas, Kind::Whole, kSmallestImpostorAtlas, kLargestImpostorAtlas},
     number(props::kScreenSizeFrom, 0.0, kMostScreenShare),
     number(props::kScreenSizeTo, 0.0, kMostScreenShare),
     number(props::kLodRadius, 0.0, kFar),

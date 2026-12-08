@@ -53,8 +53,11 @@ class Grass
     new(id, placed)
   end
 
-  # The options naming the blades' look, and the rest (how the patches look, as Scatter's).
+  # The options naming the blades' look, and the rest (how the patches look, as Scatter's, but for
+  # impostors: blades shaped as they are drawn have no mesh to take pictures of).
   def self.split_options(options)
+    raise ArgumentError, "Grass.field: blades have no impostors (impostor_from:)" if options.key?(:impostor_from)
+
     look = options.slice(*LOOK.keys)
     [LOOK.merge(look), options.reject { |key, _| LOOK.key?(key) }]
   end

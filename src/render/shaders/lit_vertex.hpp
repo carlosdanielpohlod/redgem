@@ -7,6 +7,7 @@
 
 #include "render/instance_records.hpp"
 #include "render/shaders/grass_blades.hpp"
+#include "render/shaders/impostor.hpp"
 
 #include "render/shaders/water_waves.hpp"
 
@@ -22,7 +23,8 @@ namespace redgem::shaders {
 // matrices already lead to world space. A scattered copy may fade out (and in) at the ends of the
 // distances it is drawn at, and be lit as if it faced up (grass), as its record says. A part with
 // shape keys (morphFirst >= 0) moves each vertex, and turns its normal, by the keys its copy's
-// record points at, before its skeleton poses it (see morph_shapes.hpp).
+// record points at, before its skeleton poses it (see morph_shapes.hpp). An impostor's quad turns
+// to the eye of the pass (impostor.hpp).
 //
 // lit_vertex() puts its parts together: what it takes, where a copy's vertex is, and its main.
 inline constexpr const char* kVertexHead = R"GLSL(
@@ -242,6 +244,7 @@ void main() {
   float ground = toWorld[3].y;
   Blade blade = Blade(vertexPosition, vertexNormal, baseUv(), vec3(1.0), NOT_ACROSS);
   if (drawsBlades()) blade = bladeAt(vertexPosition, toWorld[3].xyz);
+  if (drawsImpostor()) blade = impostorVertex(toWorld);
   if (posed(look)) {
     toWorld = skeletonPose(frameTexels, int(look.a));  // (worked out once, for the position and the normals)
     normalToWorld = mat3(toWorld);  // good enough for normals: they are normalized, and rigs are not sheared
@@ -278,8 +281,8 @@ inline std::string shape_key_limits() {
 
 // The lit (and depth) pass's vertex shader, whole.
 inline std::string lit_vertex() {
-  return std::string(kVertexHead) + kWaterWaves + shape_key_limits() + blade_limits() + kGrassBlades +
-         kVertexPlacement + kLitMotionVertex + kLitVertexMain;
+  return std::string(kVertexHead) + kWaterWaves + shape_key_limits() + blade_limits() + kGrassBlades + kImpostorCommon +
+         kImpostorVertex + kVertexPlacement + kLitMotionVertex + kLitVertexMain;
 }
 
 }  // namespace redgem::shaders

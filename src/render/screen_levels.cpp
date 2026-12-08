@@ -35,6 +35,19 @@ DrawnRange drawn_range(const GameObject& object, float scale, float view_tan_hal
   return range;
 }
 
+ImpostorSplit split_at_impostor(DrawnRange range, const ImpostorDesc& impostor) {
+  if (!impostor.on()) return {range, std::nullopt};
+  // (A level that took over from a nearer one keeps its fade: it is faded in over it.)
+  const float fade = range.switch_in ? range.fade : std::max(range.fade, impostor.from * kImpostorFadeShare);
+  const float from = std::max(impostor.from, range.from > 0.0f ? range.from + fade : range.from);
+  if (from + fade >= range.to) return {range, std::nullopt};
+  const DrawnRange far{from, range.to, fade, true, range.switch_out};
+  range.to = from + fade;
+  range.fade = fade;
+  range.switch_out = true;
+  return {range, far};
+}
+
 float longest_axis(Vec3 scale) { return std::max({std::fabs(scale.x), std::fabs(scale.y), std::fabs(scale.z)}); }
 
 }  // namespace redgem::render_math

@@ -85,6 +85,7 @@ void Renderer::Impl::lay_out_sets(const Scattered& scattered, const render_detai
     next = lay_out_set(set, next);
   }
   scattered_records = next;
+  scatter_ranges = level_ranges.size();
   refresh_material_factors();
 }
 
@@ -124,6 +125,7 @@ void Renderer::Impl::refresh_material_factors() {
                                                                     planted_materials(), skinned_materials);
   if (render_math::foliage_changed(material_factors, drawn)) forget_kept_cascades();  // (they sway as drawn)
   material_factors = std::move(drawn);
+  refresh_impostor_factors();  // (an impostor is lit as its mesh's leaves are)
 }
 
 std::size_t Renderer::Impl::lay_out_set(const ScatterSet& authored, std::size_t first) {
@@ -132,8 +134,9 @@ std::size_t Renderer::Impl::lay_out_set(const ScatterSet& authored, std::size_t 
       render_math::strong_levels(render_math::opaque_details(std::move(thinned), see_through_meshes), mesh_triangles);
   add_cover_source(set);
   std::vector<int> own(set.lods.size() + 1, kNoLayout);
-  for (const render_math::DrawnLevel& level :
-       render_math::drawn_levels(set, render_math::largest_scale(set), laid_out_tan, scatter_quality.made_reach)) {
+  const int impostor = set.impostor.on() ? impostor_of(set.mesh, set.impostor.atlas) : kNoIndex;
+  for (const render_math::DrawnLevel& level : render_math::drawn_levels(
+           set, render_math::largest_scale(set), laid_out_tan, scatter_quality.made_reach, impostor)) {
     first = lay_out_level(set, level, first, own);
   }
   return first;
@@ -141,7 +144,7 @@ std::size_t Renderer::Impl::lay_out_set(const ScatterSet& authored, std::size_t 
 
 // Whether a mesh is a blade field's: the card shapes blades from its vertices.
 bool Renderer::Impl::blade_mesh(int mesh) const {
-  const std::vector<GpuPrimitive>& parts = meshes[static_cast<std::size_t>(mesh)];
+  const std::vector<GpuPrimitive>& parts = parts_of(mesh);
   return std::any_of(parts.begin(), parts.end(), [](const GpuPrimitive& part) { return part.blades != kNoIndex; });
 }
 
@@ -166,7 +169,7 @@ bool Renderer::Impl::laid_out_as(std::uint64_t version, const render_detail::Sca
 // The first own level writes the set's records; every other level draws them over its own distances.
 std::size_t Renderer::Impl::lay_out_level(const ScatterSet& set, const render_math::DrawnLevel& level,
                                           std::size_t first, std::vector<int>& own) {
-  if (!is_index_of(level.mesh, meshes.size())) return first;
+  if (!drawable(level.mesh)) return first;
   if (level.made) {
     lay_out_made(level, own[level.source], set.fade);
     return first;

@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "scene/impostor.hpp"
 #include "scene/property.hpp"
 #include "scene/scatter.hpp"
 #include "scene/scene_desc.hpp"
@@ -82,8 +83,10 @@ struct GameObject {
   float visible_from = 0.0f;
   float visible_to = std::numeric_limits<float>::infinity();
   ScreenLevel screen_level;  // and only while this big on screen
-  bool prefab = false;       // a template for Scene.spawn: not simulated, not drawn
-  bool cast_shadow = true;   // in the sun's shadows (prop `cast_shadow`)
+  // Drawn as an impostor of its mesh past `impostor.from` meters (props `impostor_from`, `impostor_atlas`).
+  ImpostorDesc impostor;
+  bool prefab = false;      // a template for Scene.spawn: not simulated, not drawn
+  bool cast_shadow = true;  // in the sun's shadows (prop `cast_shadow`)
   // Drawn as the view model, with what is under it (prop `view_model`; see props::kViewModel).
   bool view_model = false;
   // Whether wind sways its foliage (prop `sway`; unless said, it does when no skeleton moves it).

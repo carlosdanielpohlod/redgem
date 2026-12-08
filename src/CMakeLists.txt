@@ -377,6 +377,7 @@ redgem_add_library(redgem_runtime
   scene/scene_from_desc.cpp
   scene/scene_copies.cpp
   scene/scatter.cpp
+  scene/impostor.cpp
   scene/blade_levels.cpp
   scene/blade_mesh.cpp
   scene/scatter_looks.cpp
@@ -621,6 +622,8 @@ redgem_add_library(redgem_runtime
   render/underwater.cpp
   render/renderer_water_ripples.cpp
   render/renderer_scatter.cpp
+  render/renderer_impostors.cpp
+  render/impostor_bake.cpp
   render/renderer_temporal.cpp
   render/renderer_particles.cpp
   render/renderer_decals.cpp
@@ -642,6 +645,7 @@ redgem_add_library(redgem_runtime
   render/screen_levels.cpp
   render/level_span.cpp
   render/scatter_details.cpp
+  render/impostor_atlas.cpp
   render/texel_rows.cpp
   render/instance_records.cpp
   render/instance_batches.cpp

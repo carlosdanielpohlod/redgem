@@ -33,6 +33,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <future>
+#include <limits>
 #include <map>
 #include <optional>
 #include <string>
@@ -47,6 +48,8 @@
 #include "render/gl_extras.hpp"
 #include "render/gpu_timers.hpp"
 #include "render/ground_cover.hpp"
+#include "render/impostor_atlas.hpp"
+#include "render/impostor_bake.hpp"
 #include "render/instance_batches.hpp"
 #include "render/underwater.hpp"
 #include "render/water_ripple_packet.hpp"
@@ -113,6 +116,9 @@ inline constexpr int kHighestAirSlot = kMultipleSlot;  // the card needs one tex
 inline constexpr int kScreenShadeSlot = 25;
 // The view model's own sun shadow, read while it is drawn (render/view_model_shadow.hpp).
 inline constexpr int kViewModelShadowSlot = 26;
+// An impostor's normals and depths (shaders/impostor.hpp), bound while one is drawn; past the
+// specular maps' units.
+inline constexpr int kImpostorSurfaceSlot = 29;
 // The share of the depth buffer, at its near end, the view model's depths are squeezed into (see
 // renderer_view_model.cpp). The world's are behind it but for what is closer to the eye than a
 // twentieth of the near distance past the near plane (and is clipped about there anyway). A share
@@ -139,15 +145,32 @@ struct GpuPrimitive {
   std::size_t primitive = 0;  // original MeshDesc primitive, shared by its GPU pieces
   // Where its shape keys' deltas start in the morph texels (render_math::kNoMorphs: it has none).
   float morph_first = render_math::kNoMorphs;
-  int terrain = kNoIndex;  // the terrain with ground layers it is a part of (Impl::terrains)
-  int blades = kNoIndex;   // the look of the blades it draws (Impl::blade_looks), or none
+  int terrain = kNoIndex;   // the terrain with ground layers it is a part of (Impl::terrains)
+  int blades = kNoIndex;    // the look of the blades it draws (Impl::blade_looks), or none
+  int impostor = kNoIndex;  // the impostor whose quad it is (Impl::impostors), or none
 };
 
-// Where a pass's shader takes what it needs of a mesh part: its shape keys, and its blades.
+// An impostor on the graphics card (render/impostor_atlas.hpp): the quad it is drawn with, its
+// pictures, and the sphere and grid they were taken of. Made once for a mesh and an atlas size,
+// the first time a set or an object asks for one, and kept until the scene's meshes go.
+struct GpuImpostor {
+  int mesh = kNoIndex;  // the scene's mesh it shows
+  std::vector<GpuPrimitive> parts;
+  Texture2D color{};    // the pictures' colors and cut-outs
+  Texture2D surface{};  // their normals and depths
+  Material material{};  // its base color is `color`
+  MaterialDesc factors;
+  render_math::ImpostorSphere sphere;
+  render_math::ImpostorAtlas atlas;
+};
+
+// Where a pass's shader takes what it needs of a mesh part: its shape keys, its blades, and the
+// impostor it is.
 struct MorphLocations {
   int first = kNoLocation;     // morphFirst
   int vertices = kNoLocation;  // morphVertices
   BladeUniforms blades{};
+  ImpostorUniforms impostor{};
 };
 
 // A blade mesh's look as its shaders take it (shaders/grass_blades.hpp): the look, and where the
@@ -185,10 +208,22 @@ struct ObjectSight {
   bool moving = false;      // drawn over the kept shadow cascades, not held in them (see still_casters.hpp)
 };
 
+// An object drawn as an impostor this frame: its slot, the impostor's mesh (render_math::
+// impostor_mesh), and the distances it is drawn over (as Impl::level_ranges' `range` and as a span).
+struct ImpostorSight {
+  std::size_t slot = 0;
+  int mesh = kNoIndex;
+  int range = render_math::kOwnRange;
+  render_math::LevelSpan span;
+};
+
 // The distances a pass with level scale `level_scale` judges an object's sphere by: its shader
 // fades it by where its origin is, the pass by its sphere's center.
+inline render_math::LevelSpan judged_span(const ObjectSight& sight, render_math::LevelSpan span, float level_scale) {
+  return render_math::widened(render_math::scaled(span, level_scale), sight.apart);
+}
 inline render_math::LevelSpan judged_span(const ObjectSight& sight, float level_scale) {
-  return render_math::widened(render_math::scaled(sight.span, level_scale), sight.apart);
+  return judged_span(sight, sight.span, level_scale);
 }
 
 // The sun and the sky's light a frame is lit with, as the lit shader takes them: what the view
@@ -460,9 +495,12 @@ struct Renderer::Impl {
   std::vector<bool> skinned_materials;         // per material: a part a skeleton moves is drawn with it
   const MaterialDesc fallback_factors;         // of parts without a material: white dielectric
   Material fallback_material{};
-  std::vector<std::vector<GpuPrimitive>> meshes;    // per MeshDesc
-  std::vector<Bounds> mesh_bounds;                  // per MeshDesc, in the mesh's own space
-  std::vector<GpuBlades> blade_looks;               // of the blade meshes' parts (GpuPrimitive::blades)
+  std::vector<std::vector<GpuPrimitive>> meshes;  // per MeshDesc
+  std::vector<Bounds> mesh_bounds;                // per MeshDesc, in the mesh's own space
+  std::vector<GpuBlades> blade_looks;             // of the blade meshes' parts (GpuPrimitive::blades)
+  // Impostors, by number (render_math::impostor_mesh names one as a mesh), and the bake's shader.
+  std::vector<render_detail::GpuImpostor> impostors;
+  render_detail::BakeProgram bake_program;
   std::map<int, std::vector<float>> blade_columns;  // per material, where its picture's blades run
   std::vector<SkinDesc> skins;                      // skeletons of the uploaded scene
   std::vector<float> morph_deltas;                  // every part's shape-key deltas, as morph_texture holds them
@@ -533,14 +571,18 @@ struct Renderer::Impl {
   };
   TextureBias texture_bias;
   render_detail::TemporalState temporal;
-  render_math::InstanceBatches batches;                     // what the pass being drawn sees, in runs of a mesh
-  render_detail::SlotBuffer slots;                          // the record numbers of what the frame's passes see
+  render_math::InstanceBatches batches;  // what the pass being drawn sees, in runs of a mesh
+  render_detail::SlotBuffer slots;       // the record numbers of what the frame's passes see
+  static constexpr std::uint64_t kNeverLaidOut = std::numeric_limits<std::uint64_t>::max();
   std::uint64_t scatter_version = 0;                        // of the scattered copies laid out (see Scattered)
   render_detail::ScatterQuality scatter_quality;            // what of them they were laid out with
   std::vector<render_math::ScatterLayout> scatter_layouts;  // whose records come first
   // The distances of the levels drawn from other levels' records, as the shaders take them (from,
   // to, faded over, on), by InstanceBatch::range.
   std::vector<Vector4> level_ranges;
+  std::size_t scatter_ranges = 0;  // the scattered sets' (the frame's objects' impostors' come after)
+  // The objects drawn as impostors this frame (past their own impostor_from).
+  std::vector<render_detail::ImpostorSight> impostor_sights;
   // The tangent of half the field of view the scattered copies' made levels were placed for.
   float laid_out_tan = 0.0f;
   // Each uploaded mesh's triangles, as the scattered copies were last laid out (weak levels).
@@ -634,6 +676,8 @@ struct Renderer::Impl {
   // Shaders, their uniforms, the shadow map, the reflection targets and the sky.
   void load_pipeline();
   void compile_shaders();
+  // Where the shadow and motion shaders take their values (and the impostors' normals and depths).
+  void find_pass_uniforms();
   void compile_post_shaders();
   // The lit shader with these features (compiled again only when they change: the sky picture or
   // soft shadows switched on or off).
@@ -708,6 +752,7 @@ struct Renderer::Impl {
   void bind_textures(Material& material, const MaterialDesc& source) const;
   void release_assets();
   void release_meshes();
+  void release_morphs();
 
   // --- Terrains with ground layers (renderer_terrain.cpp) ----------------------------------------
 
@@ -814,6 +859,14 @@ struct Renderer::Impl {
   std::size_t write_morphs(const GameObject& object, std::size_t first, render_math::InstanceLook& look);
   // The distances an object is drawn at this frame (its level of detail's among them).
   render_math::DrawnRange drawn_range_of(const GameObject& object) const;
+  // ... split where its impostor takes over, when it has one that can be drawn.
+  render_math::ImpostorSplit split_of(const GameObject& object);
+  // Its mesh's distances, its impostor's noted for the frame's passes.
+  render_math::DrawnRange mesh_range_of(const GameObject& object);
+  // The impostor of the object in `slot` drawn this frame over `far`.
+  void note_impostor(std::size_t slot, int mesh, const render_math::DrawnRange& far);
+  // Gathers into `batches` the objects' impostors the view sees.
+  void gather_impostors(const render_math::View& view, bool depth_pass);
   // Writes the record of the object in `slot`, unless it was written from the same last frame.
   bool write_record(std::size_t slot, const render_math::InstanceLook& look, const render_math::DrawnRange& range);
   // Writes an object's bones from texel `first` on: where each of its joints is now, times the
@@ -835,13 +888,16 @@ struct Renderer::Impl {
   static void send_blade_kinds(const BladeLook& look, const BladeUniforms& uniforms);
   static void send_blade_cards(const CardAtlas& atlas, const BladeUniforms& uniforms);
   MorphLocations motion_morph_locations() const {
-    return MorphLocations{motion_uniforms.morph_first, motion_uniforms.morph_vertices, motion_uniforms.blades};
+    return MorphLocations{motion_uniforms.morph_first, motion_uniforms.morph_vertices, motion_uniforms.blades,
+                          motion_uniforms.impostor};
   }
   MorphLocations lit_morph_locations() const {
-    return MorphLocations{lit_uniforms.morph_first, lit_uniforms.morph_vertices, lit_uniforms.blades};
+    return MorphLocations{lit_uniforms.morph_first, lit_uniforms.morph_vertices, lit_uniforms.blades,
+                          lit_uniforms.impostor};
   }
   MorphLocations depth_morph_locations() const {
-    return MorphLocations{depth_uniforms.morph_first, depth_uniforms.morph_vertices, depth_uniforms.blades};
+    return MorphLocations{depth_uniforms.morph_first, depth_uniforms.morph_vertices, depth_uniforms.blades,
+                          depth_uniforms.impostor};
   }
   // The blades of the scene's blade meshes after `first`, their looks and their pictures' blades.
   void note_blade_meshes(const SceneDesc& desc, std::size_t first);
@@ -920,6 +976,7 @@ struct Renderer::Impl {
   // Sets a material's uniforms for a pass (only cut-out and wind for the shadow map's). Returns
   // true when it must be drawn without backface culling.
   bool apply_material(int index, render_math::AlphaPass pass);
+  bool apply_factors(const MaterialDesc& factors, render_math::AlphaPass pass);
   void send_surface(const MaterialDesc& factors);
   void send_uv_sets(const UvSets& sets, render_math::AlphaPass pass);
   void send_clearcoat(const ClearcoatDesc& coat);
@@ -947,7 +1004,7 @@ struct Renderer::Impl {
   // At the stage that shades on the drawn depth: how a material is drawn, on its own depth or whole.
   void follow_drawn_depth(const render_math::AlphaTest& test);
   // Whether a material waits for the stage after the depth one (it was not drawn first).
-  bool waits_for_shading(int material, const ObjectPass& pass) const;
+  bool waits_for_shading(const MaterialDesc& factors, const ObjectPass& pass) const;
   // The pass draw_objects draws with: the lit shader's, or the depth shader's for a shadow map.
   ObjectPass object_pass(bool depth_pass, const render_math::View& view);
   // Gathers into `batches` what the view sees (in the shadow map's pass, what casts a shadow).
@@ -1000,6 +1057,34 @@ struct Renderer::Impl {
   void refresh_material_factors();
   std::vector<std::size_t> triangle_counts() const;
   bool blade_mesh(int mesh) const;
+
+  // --- Impostors (renderer_impostors.cpp) -------------------------------------------------------
+
+  // The impostor mesh (render_math::impostor_mesh) a mesh is drawn with far away, with an atlas
+  // `side` pixels across: baked the first time it is asked for. kNoIndex where none can be (a mesh
+  // that is not the scene's, of blades or skinned, or a card without the texture unit).
+  int impostor_of(int mesh, int side);
+  bool impostor_possible(int mesh, int side) const;
+  render_detail::GpuImpostor bake(int mesh, const render_math::ImpostorAtlas& atlas);
+  std::vector<render_detail::BakePart> bake_parts(int mesh) const;
+  render_math::ImpostorSphere sphere_of(int mesh) const;
+  void upload_pictures(render_detail::GpuImpostor& impostor, render_math::ImpostorPixels pixels) const;
+  void release_impostors();
+  // The material an impostor of `mesh` is lit as: its leaves' (foliage or cut out), else its first part's.
+  int lit_like(int mesh) const;
+  // Its impostors' material values, after the materials' (their foliage found) changed.
+  void refresh_impostor_factors();
+  // Bakes the impostors of `mesh` again (its vertices or materials changed).
+  void rebake_impostors(int mesh);
+  // The parts a mesh is drawn with: a scene's mesh's, or an impostor's quad.
+  const std::vector<GpuPrimitive>& parts_of(int mesh) const;
+  // Whether a level of detail can be drawn: a scene's mesh, or an impostor.
+  bool drawable(int mesh) const;
+  // The values of a part's material: its own, or its impostor's.
+  const MaterialDesc& part_factors(const GpuPrimitive& part) const;
+  // Draws an impostor's part: its pictures, sphere and grid sent for the call alone.
+  void draw_impostor_part(const GpuPrimitive& part, const render_detail::InstanceRun& run, ObjectPass& pass);
+  void send_impostor(const render_detail::GpuImpostor& impostor, const render_detail::ImpostorUniforms& uniforms) const;
   // Whether the scattered copies are laid out already as they are now, with that quality.
   bool laid_out_as(std::uint64_t version, const render_detail::ScatterQuality& wanted) const;
   // A level of a set: its own records (from `first` on) for one of the set's own levels, else

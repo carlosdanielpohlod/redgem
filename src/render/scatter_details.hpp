@@ -33,9 +33,14 @@ float detail_distance(const ScatterDetail& detail, float scale, float tan_half_f
 
 // Every level of a set, nearest first. `scale` is the largest of its copies' scales. A level made
 // as the game loaded (ScatterDetail::made) takes over at `made_reach` of its distance
-// (QualityCaps::level_detail).
+// (QualityCaps::level_detail). With an `impostor` mesh, a set that asks for one (ScatterSet's
+// impostor) is drawn with it from its distance on, past every own level finished fading in: a
+// level drawn from the last own level's records.
 std::vector<DrawnLevel> drawn_levels(const ScatterSet& set, float scale, float tan_half_fov,
-                                     float made_reach = kFullReach);
+                                     float made_reach = kFullReach, int impostor = kNoIndex);
+
+// Where a set's impostor takes over: its own distance, or once its last own level has faded in.
+float impostor_from(const ScatterSet& set);
 
 // The bounds holding the meshes of all of a set's own levels (`bounds` by mesh index, in each
 // mesh's own space), which share its copies' records and cells. Not valid when it has none.

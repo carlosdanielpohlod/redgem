@@ -6,6 +6,8 @@
 // coverage, the winding of front faces, cube maps filtered across their faces' seams, and timer
 // queries.
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -48,6 +50,23 @@ void release(Multisampled& target);
 // Averages its samples into the color and depth of `framebuffer` (of the same size, its depth a
 // depth_texture). False when the graphics card would not.
 bool resolve(const Multisampled& target, unsigned int framebuffer);
+
+// What drawing off to the side (an impostor's bake) changes and puts back: the framebuffer bound,
+// the viewport, whether depth is tested and written, colors written and blended, and back faces culled.
+inline constexpr std::size_t kViewportNumbers = 4;  // x, y, width, height
+struct DrawState {
+  int framebuffer = 0;
+  std::array<int, kViewportNumbers> viewport{};
+  bool depth_test = false;
+  bool depth_write = true;
+  bool color_write = true;  // all four channels; none otherwise
+  bool blend = false;
+  bool cull = false;
+};
+DrawState current_draw_state();
+// Draws into every channel and depth (from what `current_draw_state` saved, they are put back).
+void write_everything();
+void restore_draw_state(const DrawState& state);
 
 // A depth texture of 24 bits, as a Multisampled's depth is: depth is only copied between the two
 // when their formats are the same.

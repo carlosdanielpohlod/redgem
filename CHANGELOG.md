@@ -36,6 +36,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- Impostors for far trees and large props (`impostor_from:` and `impostor_atlas:` on
+  `Scatter.place`, and the `impostor_from` / `impostor_atlas` properties of an object): past that
+  distance each copy is one quad showing pictures of its mesh, taken from 64 directions above it the
+  first time it is drawn (about 60 milliseconds, about 7 MB for a 1024 atlas). The three nearest
+  pictures are blended, shifted by their depth so they do not swim, and lit by their normals; the
+  copy casts its shadow as its picture seen from the sun, and cross-fades with the mesh through the
+  same dither as the levels of detail. A far forest costs two triangles a tree.
 - Rivers and waterfalls (`River.new`, `Waterfall.new`, experimental): water that flows. A river
   follows a path of points down the land (a sudden drop between two points is a cascade), runs
   faster down slopes and through narrows, and breaks white where it is steep or fast, with foam

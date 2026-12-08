@@ -57,6 +57,14 @@ struct BladeUniforms {
 };
 BladeUniforms find_blade_uniforms(const Shader& program);
 
+// Where a shader that draws objects takes an impostor's atlas and sphere (shaders/impostor.hpp).
+struct ImpostorUniforms {
+  int shape = kNoLocation;
+  int center = kNoLocation;
+  int surface = kNoLocation;  // the sampler of the pictures' normals and depths
+};
+ImpostorUniforms find_impostor_uniforms(const Shader& program);
+
 // Where a shader that draws objects takes how it chooses levels of detail (render/level_span.hpp):
 // the pass's level scale, and the distances of a level drawn from another's records.
 struct LevelUniforms {
@@ -70,6 +78,7 @@ struct LitUniforms {
   ShadowUniforms shadows;
   LevelUniforms levels;
   BladeUniforms blades;
+  ImpostorUniforms impostor;
   // Per object and per material.
   int has_normal_map = kNoLocation;
   int normal_scale = kNoLocation;
@@ -172,6 +181,7 @@ struct TerrainUniforms {
 struct DepthUniforms {
   LevelUniforms levels;
   BladeUniforms blades;
+  ImpostorUniforms impostor;
   int alpha_cutoff = kNoLocation;
   int base_color_set = kNoLocation;
   int view_position = kNoLocation;
@@ -189,6 +199,7 @@ struct DepthUniforms {
 struct MotionUniforms {
   LevelUniforms levels;
   BladeUniforms blades;
+  ImpostorUniforms impostor;
   int alpha_cutoff = kNoLocation;
   int alpha_ceiling = kNoLocation;
   int base_color_set = kNoLocation;
