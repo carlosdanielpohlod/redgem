@@ -1,6 +1,7 @@
 // Flowing water (River.new, Waterfall.new): a river's ripples and foam move with its flow and it
 // whitens where it is steep; a falling sheet streaks, frays into holes and whitens as it falls; a
-// foam pool whitens the water it lands on; all of it with temporal anti-aliasing and fog.
+// foam pool whitens the water it lands on; all of it with temporal anti-aliasing and fog. The mist
+// where it lands is a faint haze lit by the sun, never a white blob.
 #include <doctest/doctest.h>
 #include <raylib.h>
 
@@ -9,7 +10,9 @@
 #include <vector>
 
 #include "render_system/render_stage.hpp"
+#include "scene/fall_mist.hpp"
 #include "scene/flowing_water.hpp"
+#include "scene/particle_emitters.hpp"
 
 using namespace redgem;
 using redgem::test::Picture;
@@ -233,4 +236,79 @@ TEST_CASE("flowing water settles under temporal anti-aliasing and fog: never bla
   }
   CHECK(last.find(dark).count < last.pixels.size() / 2);
   CHECK(changed(before, last) > 0);
+}
+
+namespace {
+
+constexpr Vec3 kMistCamera{0.0f, 2.0f, 12.0f};
+constexpr Vec3 kFoot{0.0f, -1.0f, 0.0f};   // where the mist rises from, under the middle of the view
+constexpr float kMistStep = 1.0f / 30.0f;  // seconds
+constexpr int kMistSteps = 240;            // eight seconds: the mist has filled out and keeps its look
+constexpr Vec3 kWorldGravity{0.0f, -9.81f, 0.0f};
+constexpr int kClipped = 250;                      // a channel this bright has blown out
+constexpr double kMistShows = 6.0;                 // how much brighter the mist makes its middle (sum of channels)
+constexpr double kChannels = 3.0;                  // band_brightness sums red, green and blue
+constexpr double kHazeAtMost = kChannels * 200.0;  // how bright it is at most there: a haze, not a white wall
+constexpr float kMistTop = 0.3f;                   // the band of the picture the mist fills (shares of its height)
+constexpr float kMistBottom = 0.7f;
+
+// The valley's dark bed and sun, the camera looking at where the mist rises, and that spot.
+SceneDesc misty_valley() {
+  SceneDesc desc = valley(kMistCamera);
+  NodeDesc foot;
+  foot.name = "Foot";
+  foot.local.position = kFoot;
+  desc.nodes.push_back(foot);
+  return desc;
+}
+
+// The mist a waterfall's foot lets out, after it has been rising for a while.
+ParticleSystem risen_mist(const Scene& scene) {
+  ParticleSystem particles;
+  particles.set_gravity(kWorldGravity);
+  ParticleEmitters emitters;
+  const FallMist mist = fall_mist();
+  emitters.create(scene, scene.handle(scene.find("Foot")), mist.burst, mist.rate);
+  for (int step = 0; step < kMistSteps; ++step) {
+    emitters.advance(kMistStep, scene, particles);
+    particles.update(kMistStep);
+  }
+  return particles;
+}
+
+// How much brighter the mist makes the band it fills.
+double mist_gain(RenderStage& stage, const Scene& scene, const ParticleSystem& mist, const std::string& name) {
+  const double bare = band_brightness(stage.draw(scene, name + "_bare"), kMistTop, kMistBottom);
+  return band_brightness(stage.draw(scene, name, &mist), kMistTop, kMistBottom) - bare;
+}
+
+bool clipped(::Color c) { return c.r >= kClipped && c.g >= kClipped && c.b >= kClipped; }
+
+}  // namespace
+
+TEST_CASE("a waterfall's mist is a faint haze: it shows, and never blows out to white") {
+  RenderStage stage;
+  const SceneDesc desc = misty_valley();
+  stage.upload(desc);
+  const Scene scene = Scene::from_desc(desc);
+  const ParticleSystem mist = risen_mist(scene);
+  REQUIRE_FALSE(mist.particles().empty());
+  const Picture bare = stage.draw(scene, "waterfall_mist_bare");
+  const Picture misty = stage.draw(scene, "waterfall_mist", &mist);
+  const double haze = band_brightness(misty, kMistTop, kMistBottom);
+  CHECK(haze > band_brightness(bare, kMistTop, kMistBottom) + kMistShows);
+  CHECK(haze < kHazeAtMost);
+  CHECK(misty.find(clipped).count == 0);
+}
+
+TEST_CASE("a waterfall's mist is lit by the sun, not shining on its own") {
+  RenderStage stage;
+  SceneDesc desc = misty_valley();
+  desc.nodes[1].props["auto_exposure"] = false;  // (or the eye would open up in the shade)
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  const ParticleSystem mist = risen_mist(scene);
+  const double sunlit = mist_gain(stage, scene, mist, "waterfall_mist_sunlit");
+  scene.at(scene.find("Sun")).light->intensity = 0.0f;
+  CHECK(mist_gain(stage, scene, mist, "waterfall_mist_shade") < sunlit);
 }

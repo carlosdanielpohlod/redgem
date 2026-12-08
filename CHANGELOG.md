@@ -22,6 +22,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   needs no change. A game that worked around the dents must undo the workaround, or its bumps
   now show as dents: give back the green it flipped in a normal map (an object's or a ground
   layer's), and make a negative glTF `normalTexture.scale` positive again.
+- A lit particle effect (`lit: true`) is about a third as bright in direct sun and lamp light as
+  it was (see Fixed). A game that tuned its lit smoke or dust against the old brightness raises
+  its `color` or `alpha` back; the engine's own (a waterfall's) are retuned.
 - A hand-placed plant whose leaves are blended by their texture (not cut out) no longer sways or
   lets the sun through unless its material says `foliage = true` (see Changed).
 - The screen now shows light with the sRGB curve, not a 2.2 power (see Fixed). A game needs no
@@ -61,6 +64,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- Water costs about half as much a pixel: the sun's shadow is looked up once a pixel, not three
+  times; reflections march 8 steps with 8 halvings instead of 32 with 5; flowing water takes one
+  guess at what it refracts, marches reflections only where it reflects much, and ripples with
+  half its waves in each flow phase. A waterfall's basin filling a 1080p view went from 3.4 to
+  about 1.6 ms. Water fades in over its first few centimeters where it meets the ground, so its
+  edge is soft, not the ground's triangles, and shore foam is smooth noise with no square cells.
+- Waterfalls: the sheet melts into the river where it starts, its crest rounded down at the
+  sides; the basin is drawn under the sheet and the foam pool (it hid the pool); the impact is
+  spray and splashes at a few places across the foot, round the engine's mist.
 - Waterfalls look like falling water: clear green water at the lip that turns white as it takes in
   air, ropes and strands that scroll down the sheet, sunlit with shaded hollows, broken into
   clumps and drops at the sides and foot with the rock showing through, and drops flying off the
@@ -82,6 +94,16 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   glowed with the sun behind it, and window glass swayed and glowed. Cut-out trees and plants,
   scattered or placed by hand, are foliage as before. A cut-out that is no plant (a net, a grille) can say
   `foliage = false`.
+- A particle's size, color and alpha may each go through up to 8 values over its life (were 4),
+  for slower fades in and out and smoother growth.
+- A waterfall's mist is the engine's own now: big, faint puffs that fade in, grow and thin out as
+  they drift up, fading where they meet the water and the rocks, so many over each other make a
+  haze, not a white blob. Its spray is a little fainter.
+- `Scatter.place`'s first `lods` level may take over at any distance when the template has no
+  `visible_from` (it had to be more than `fade` meters out). The gap of more than `fade` meters
+  between later levels stays, and its error now says why: a level fades in over `fade` meters,
+  and the next one taking over before that ends would cross-fade three levels at once, which the
+  dither cannot do without holes. `Grass.field`'s error for its levels says the same.
 
 ### Fixed
 
@@ -94,6 +116,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   depth between the four texels around each point, as a flat surface has it there; across an
   edge, and for the view model, it still reads the nearest texel. The plants' shadows were not
   the cause: the bars showed with no plant planted.
+- `Water.height_at`, `Water.depth_at` and `Water.under?` find a River's and a Waterfall basin's
+  water the moment `River.new` or `Waterfall.new` returns. In a scene that already had water,
+  the new surface was only found at the next physics step, so a script asking at once (or a
+  splash, a float or the underwater look in the same step) missed it.
+- Lit particles (`lit: true`) send back the sun's and the lights' light as a matte surface does
+  (their color over pi, as everything else is lit): they were pi times too bright in direct light,
+  so white smoke and mist blew out to white.
 - A character (`body = "character"`) left standing on a slope it can walk on no longer slides
   slowly down it. Each step, the ground took only the part of gravity that went into the slope
   and let the part along it through: about 0.1 m a second on a 20 degree slope. The ground now

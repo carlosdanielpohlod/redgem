@@ -5610,7 +5610,7 @@
             {"name": "spin", "type": "Numeric", "keyword": true, "optional": true, "default": "0.0"}
           ],
           "returns": {"type": "Integer"},
-          "about": "adds particles; returns how many (size, color and alpha may be lists over their life)"
+          "about": "adds particles; returns how many (size, color and alpha may be lists of up to 8 values over their life)"
         },
         {
           "name": "emitter",
@@ -6107,7 +6107,9 @@
         "away_from_lip",
         "drops",
         "emitters",
-        "mist"
+        "impact",
+        "side_of",
+        "splash"
       ],
       "guide": "../levels.md#rivers-and-waterfalls-experimental",
       "notes": "The sheet and the pool are layers over what is behind them: not water to swim or float in, and drawn after the water they fall into."

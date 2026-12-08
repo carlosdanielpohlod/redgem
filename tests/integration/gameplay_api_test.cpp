@@ -496,8 +496,9 @@ TEST_CASE("a burst's particles go through the sizes, colors and alphas it lists,
   CHECK(flame.look.lit);
   CHECK(flame.look.cast_shadow);
   CHECK(flame.look.soft == doctest::Approx(0.5f));
-  for (const char* wrong : {"size: [1, 2, 3, 4, 5]", "size: []", "size: -1", "alpha: [0, 300]", "color: [[0, 0]]",
-                            "frames: [0, 2]", "frames: [65, 1]", "fps: -1", "soft: -0.5", "soft: 0.0 / 0.0"}) {
+  for (const char* wrong : {"size: [1, 2, 3, 4, 5, 6, 7, 8, 9]", "alpha: [0, 1, 2, 3, 4, 5, 6, 7, 8]", "size: []",
+                            "size: -1", "alpha: [0, 300]", "color: [[0, 0]]", "frames: [0, 2]", "frames: [65, 1]",
+                            "fps: -1", "soft: -0.5", "soft: 0.0 / 0.0"}) {
     CAPTURE(wrong);
     CHECK(fails(*engine, std::string("Particles.burst(Vector3.zero, ") + wrong + ")"));
   }

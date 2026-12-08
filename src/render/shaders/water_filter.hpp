@@ -60,6 +60,17 @@ WaterWaveNormal waterFilteredDetailShape(vec2 p, float clock) {
     detail = waterAddNormals(detail, waterFilteredDetailWave(p, clock, WATER_DETAIL_COMPONENTS[index], WATER_DETAIL_PHASES[index]));
   return detail;
 }
+// Every other one of the eight longest detail waves from `first` (0 or 1): half of them, their
+// slopes scaled to keep the slope energy of those eight. Two such halves, of two flow phases mixed,
+// make up the ripples of flowing water, whose four shortest waves its streaks and foam hide.
+const int WATER_FLOW_DETAIL_COUNT = 8;
+const float WATER_DETAIL_HALF_SLOPE = 1.41421356;  // sqrt(2)
+WaterWaveNormal waterFilteredDetailHalf(vec2 p, float clock, int first) {
+  WaterWaveNormal detail = WaterWaveNormal(vec2(0.0), 0.0);
+  for (int index = first; index < WATER_FLOW_DETAIL_COUNT; index += 2)
+    detail = waterAddNormals(detail, waterFilteredDetailWave(p, clock, WATER_DETAIL_COMPONENTS[index], WATER_DETAIL_PHASES[index]));
+  return WaterWaveNormal(detail.slope * WATER_DETAIL_HALF_SLOPE, detail.variance * 2.0);
+}
 WaterWaveNormal waterFilteredShape(vec2 p, float clock) {
   WaterWaveNormal result = WaterWaveNormal(vec2(0.0), 0.0);
   for (int i = 0; i < WATER_WAVE_COUNT; ++i)

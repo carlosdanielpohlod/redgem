@@ -35,6 +35,8 @@ constexpr float kShortestApproach = 0.5f;  // its width back (meters), so it ben
 constexpr float kLongestApproach = 2.0f;
 constexpr float kApproachLift = 0.03f;  // meters over the water it starts on
 constexpr float kCrestBow = 0.08f;      // of its width the sheet's middle runs ahead of its edges
+constexpr float kEdgeDroop = 0.05f;     // and is over them,
+constexpr float kMostEdgeDroop = 0.3f;  // by at most this many meters
 constexpr float kFallSpread = 0.35f;    // how much wider a sheet is at its foot than at its lip
 constexpr float kGravity = 9.81f;       // m/s²
 constexpr float kBrokenBody = 0.35f;    // how solid a sheet is at its foot (1 at its lip)
@@ -190,15 +192,15 @@ struct SheetFrame {
   Vec3 direction;
 };
 
-// How solid a sheet is at a column of a row: fading in from where it starts on the water, thinning
-// to nothing at its edges, breaking up as it falls, and feathered out into the pool at its foot.
+// How solid a sheet is at a column of a row: thinning to nothing at its edges, breaking up as it
+// falls, and feathered out into the pool at its foot. (It fades in from where it starts on the water
+// by its meters along, in the shader: whole, not broken up, so it melts into the river.)
 float sheet_body(int column, float distance, const SheetFrame& frame) {
   const float fallen =
       std::clamp((distance - frame.approach) / std::max(frame.total - frame.approach, kEpsilon), 0.0f, 1.0f);
   const float foot = smooth_between(0.0f, kFootFeather, frame.total - distance);
   const float edge = smooth_between(0.0f, kEdgeShare, from_edges(column));
-  const float start = smooth_between(0.0f, frame.approach, distance);
-  return edge * start * foot * (1.0f + (kBrokenBody - 1.0f) * fallen);
+  return edge * foot * (1.0f + (kBrokenBody - 1.0f) * fallen);
 }
 
 // Which way the water goes over the lip: level, toward the first point past it that is not
@@ -213,10 +215,13 @@ Vec3 lip_direction(const std::vector<Vec3>& points) {
 
 float approach_length(float width) { return std::clamp(width * kApproachShare, kShortestApproach, kLongestApproach); }
 
-// A crest bowed out: the sheet's middle ahead of its edges, so no row of it is a straight bar.
+// A crest bowed out and rounded down at its sides: the sheet's middle ahead of and over its edges,
+// so no row of it is a straight bar and its top has no square corners.
 Vec3 crest_bow(int column, float width, Vec3 direction) {
   const float middle = from_edges(column);
-  return direction * (kCrestBow * width * middle * (kTwo - middle));
+  const float bowed = middle * (kTwo - middle);
+  const float droop = std::min(kEdgeDroop * width, kMostEdgeDroop);
+  return direction * (kCrestBow * width * bowed) - kUp * (droop * (1.0f - bowed));
 }
 
 void add_sheet_row(PrimitiveDesc& part, const FlowSample& sample, const FallShape& fall, const SheetFrame& frame,
@@ -366,7 +371,9 @@ MaterialDesc flowing_material(const std::string& name, WaterFlow flow, const Flo
 
 void add_basin(MeshDesc& mesh, float radius, int material, Vec3 middle) {
   if (radius <= 0.0f) return;
-  mesh.primitives.push_back(basin_part(radius, material, middle));
+  // First: a mesh's parts draw in order, and water draws all it lets through itself, so the sheet
+  // and the pool must come after it, over it.
+  mesh.primitives.insert(mesh.primitives.begin(), basin_part(radius, material, middle));
   mesh.bounds = bounds_of(mesh);
 }
 

@@ -1513,7 +1513,7 @@ A white picture with see-through edges works best, since the color tints it:
 
 ### Over their life
 
-`size`, `color` and `alpha` may each be a list of up to 4 values, which every particle goes
+`size`, `color` and `alpha` may each be a list of up to 8 values, which every particle goes
 through evenly over its life, from the first at its birth to the last at its end. A single size
 or alpha does what particles always did: it holds for half the life, then the size shrinks to
 0.3 of itself and the alpha fades out. A single color holds.

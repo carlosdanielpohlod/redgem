@@ -12,7 +12,7 @@
 namespace redgem {
 
 inline constexpr int kNoParticleImage = -1;
-inline constexpr int kMaxLifeKeys = 4;  // the most values a particle goes through over its life
+inline constexpr int kMaxLifeKeys = 8;  // the most values a particle goes through over its life
 // What one value becomes (see held_then): as particles always did, it holds for the first half of
 // the life, then a size shrinks to a share of itself and an alpha fades to nothing.
 inline constexpr float kEndSizeShare = 0.3f;

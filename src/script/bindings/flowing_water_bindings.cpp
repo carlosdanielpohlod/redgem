@@ -10,7 +10,9 @@
 #include <vector>
 
 #include "scene/color_space.hpp"
+#include "scene/fall_mist.hpp"
 #include "scene/flowing_water.hpp"
+#include "scene/particle_emitters.hpp"
 #include "script/bindings/binding_helpers.hpp"
 #include "script/bindings/bindings.hpp"
 
@@ -188,6 +190,21 @@ mrb_value fall_make(mrb_state* mrb, mrb_value) {
   return show_mesh(mrb, mesh, fall.points.front());
 }
 
+// Waterfall.__mist(object, offset) -> the id of an emitter of the mist (scene/fall_mist.hpp) at
+// `offset` from the object; 0 (none) where particles are not drawn.
+mrb_value fall_mist_emitter(mrb_state* mrb, mrb_value) {
+  mrb_value object, offset;
+  mrb_get_args(mrb, "oo", &object, &offset);
+  alive_id(mrb, object);
+  if (!context(mrb).renders_particles) return mrb_int_value(mrb, kNoEmitter);
+  auto& emitters = required(mrb, context(mrb).particle_emitters, "Waterfall mist needs a running game");
+  FallMist mist = fall_mist();
+  mist.burst.position = to_vec3(mrb, offset);
+  const int id = emitters.create(scene(mrb), wrapped_handle(mrb, object), mist.burst, mist.rate);
+  if (id == kNoEmitter) mrb_raise(mrb, E_RUNTIME_ERROR, "no room for another particle emitter");
+  return mrb_int_value(mrb, id);
+}
+
 }  // namespace
 
 void install_flowing_water_bindings(mrb_state* mrb) {
@@ -195,6 +212,7 @@ void install_flowing_water_bindings(mrb_state* mrb) {
   mrb_define_class_method(mrb, river, "__make", river_make, MRB_ARGS_REQ(kRiverArgs));
   RClass* fall = mrb_define_class(mrb, "Waterfall", mrb->object_class);
   mrb_define_class_method(mrb, fall, "__make", fall_make, MRB_ARGS_REQ(kFallArgs));
+  mrb_define_class_method(mrb, fall, "__mist", fall_mist_emitter, MRB_ARGS_REQ(2));
 }
 
 }  // namespace redgem

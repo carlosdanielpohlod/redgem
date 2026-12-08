@@ -400,7 +400,14 @@ and dimensions. The base template's `visible_from` and `visible_to` bound the wh
 At 40 meters the middle mesh begins appearing; over the next 8 meters it replaces the near
 mesh through complementary dithered pixels. The far mesh takes over from 120 to 128 meters.
 A zero `fade` switches immediately. Up to three replacements are supported. Distances must
-increase, leaving more than `fade` meters between transitions and before `visible_to`.
+increase, each more than `fade` meters past the one before (the first only past `visible_from`,
+and by `fade` only when that is above zero), and the last more than `fade` before `visible_to`.
+The gap is what the cross-fade needs, not a rule of its own: a level fades in over `fade` meters
+from where it starts, and the pixels it leaves out there are exactly those the level before
+keeps. If the next level took over before that fade-in ended, three levels would share those
+distances, and the dither, which pairs two levels' pixels, would leave holes. With `fade: 8.0`
+and no `visible_from`, `TreeMid` may take over at any distance, and `TreeFar` more than 8 meters
+after it.
 
 `count` reports placed copies and `remove` removes the whole chain. A scene holds at most
 262,144 scattered copies; replacements take none of that budget, as every level draws the same
@@ -1001,6 +1008,8 @@ at its sides and near its foot, where the rock behind shows through. Drops fly o
 the lip. Where it lands a round, lobed foam pool (`pool:` meters, its width unless given; `0` for
 none), clear at its rim, boils on whatever water is there, and mist and spray rise from it
 (`mist: false` leaves out the mist, spray and drops: they are particle emitters on its object).
+The water lands at a few places across the foot, each throwing droplets high and splashing low,
+churning the pool.
 The sheet and the pool are layers drawn over the water they fall into, not water to stand in.
 
 Give the waterfall a round basin to land in with `basin:` (its radius in meters): calm water
@@ -1016,7 +1025,8 @@ loud. `object` is the object showing the water (at the river's first point, at t
 lip), and `remove` takes the water, its mist and its sounds away. Rivers and waterfalls are added to
 the running scene: make them in a scene script or a behaviour, not in the editor.
 
-A river, a waterfall, its pool and basin seen whole in a 1080p view cost about 1.5 ms of the
-graphics card on a laptop RTX 4050: the river and basin are drawn as water (their refraction and
-reflection are the cost, about 3 ms when water fills the whole view), the sheet and pool as one
-blended layer each. See `games/river` for a forested valley with a river and a waterfall.
+A river, a waterfall, its pool and basin seen whole in a 1080p view cost about 1 ms of the
+graphics card on a laptop RTX 4050, and about 1.5 ms when the basin, its foam and the sheet fill
+the whole view: flowing water's ripples blur what is under and over it, so it takes one guess at
+what it refracts and marches what it reflects only where it reflects much (seen low). The sheet
+and pool are one blended layer each. See `games/river` for a forested valley with a river and a waterfall.

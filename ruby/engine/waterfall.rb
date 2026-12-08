@@ -18,12 +18,16 @@ class Waterfall
   SPEED = 1.5
   SOUND_NEAR = 6.0   # meters within which its sound is at full volume
   SOUND_FAR = 90.0   # and beyond which it is not heard
-  # Fine mist drifting up from the foot, and droplets thrown out of the pool.
-  MIST = { rate: 14.0, color: :white, alpha: [0, 70, 40, 0], speed: 0.8, spread: 70.0, life: 3.5,
-           size: [0.6, 2.0, 3.2], gravity: -0.03, lit: true, soft: 0.6 }.freeze
-  SPRAY = { rate: 45.0, color: :white, alpha: [210, 120, 0], speed: 3.5, spread: 55.0, life: 0.9,
-            size: [0.04, 0.09], gravity: 1.0, lit: true }.freeze
+  # Where the water lands, at a few places across its foot (shares of its width from the middle):
+  # droplets thrown high and low splashes churning the pool. The fine mist drifting up from its
+  # middle is the engine's (scene/fall_mist.hpp).
+  IMPACT = [-0.35, 0.0, 0.35].freeze
+  SPRAY = { rate: 16.0, color: :white, alpha: [220, 140, 0], speed: 4.0, spread: 40.0, life: 0.8,
+            size: [0.03, 0.08], gravity: 1.0, lit: true }.freeze
+  CHURN = { rate: 20.0, color: :white, alpha: [180, 90, 0], speed: 1.6, spread: 80.0, life: 0.6,
+            size: [0.08, 0.18], gravity: 1.0, lit: true }.freeze
   HALF = 0.5
+  TWICE = 2.0
   # Drops torn off the sheet's sides as it leaves the lip.
   DROPS = { rate: 30.0, color: :white, alpha: [200, 140, 0], speed: 1.2, spread: 25.0, life: 1.4,
             size: [0.025, 0.05], gravity: 1.0, lit: true }.freeze
@@ -50,21 +54,35 @@ class Waterfall
     true
   end
 
-  # Mist and spray at the foot, drops off the lip's sides.
+  # Mist, spray and splashes across the foot, drops off the lip's sides.
   def self.emitters(object, points, width)
-    mist(object, points.last - points.first) + drops(object, points, width)
+    impact(object, points, width) + drops(object, points, width)
   end
 
-  # The mist and spray emitters at the foot, `offset` from the object (at the lip).
-  def self.mist(object, offset)
-    [MIST, SPRAY].map { |settings| Particles.emitter(object, offset: offset, **settings) }
+  # The mist at the middle of the foot, spray and churn across it, offset from the object (at the lip).
+  def self.impact(object, points, width)
+    foot = points.last - points.first
+    side = side_of(points, width)
+    splashes = IMPACT.flat_map { |share| splash(object, foot + (side * (share * TWICE))) }
+    [Particles::Emitter.new(__mist(object, foot))] + splashes
+  end
+
+  # The spray and churn at one place, `offset` from the object.
+  def self.splash(object, offset)
+    [SPRAY, CHURN].map { |settings| Particles.emitter(object, offset: offset, **settings) }
   end
 
   # The drop emitters at both sides of the lip, throwing drops the way the water goes over it.
   def self.drops(object, points, width)
     away = away_from_lip(points)
-    side = Vector3[-away.z, 0, away.x] * (width.to_f * HALF)
+    side = side_of(points, width)
     [side, side * -1].map { |offset| Particles.emitter(object, offset: offset, direction: away, **DROPS) }
+  end
+
+  # Half the width across the way the water leaves the lip, level.
+  def self.side_of(points, width)
+    away = away_from_lip(points)
+    Vector3[-away.z, 0, away.x] * (width.to_f * HALF)
   end
 
   # The level way the water leaves the lip: toward the first point not straight under it.

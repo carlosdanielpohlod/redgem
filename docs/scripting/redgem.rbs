@@ -1806,7 +1806,7 @@ end
 # Short-lived sparks, smoke and dust.
 %a{redgem:stable}
 module Particles
-  # adds particles; returns how many (size, color and alpha may be lists over their life)
+  # adds particles; returns how many (size, color and alpha may be lists of up to 8 values over their life)
   %a{redgem:stable}
   def self.burst: (Vector3 position, ?count: Integer, ?color: RedGem::color | Array[RedGem::color], ?alpha: Integer | Array[Integer], ?speed: Numeric, ?spread: Numeric, ?direction: Vector3, ?life: Numeric, ?size: Numeric | Array[Numeric], ?gravity: Numeric, ?glow: bool, ?lit: bool, ?cast_shadow: bool, ?soft: Numeric, ?image: String | Symbol | nil, ?frames: [Integer, Integer], ?fps: Numeric, ?spin: Numeric) -> Integer
   # starts a continuous local effect; returns a Particles::Emitter handle; uses burst settings except count

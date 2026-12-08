@@ -80,6 +80,12 @@ struct ScatterSet {
 // see scene/auto_lods.hpp), nearest first: what its copies are drawn with between its own levels.
 std::vector<ScatterDetail> scatter_details(const Scene& scene, const GameObject& object);
 
+// Where a level of detail that starts `from` meters out is fully drawn: it fades in over `fade`
+// meters from there, unless it starts at the camera. A lighter level may take over only past that,
+// or the level before would fade in and out at once: the dither keeps complementary pixels of two
+// levels, so three cross-fading at one distance would leave holes.
+inline float fully_drawn_from(float from, float fade) { return from > 0.0f ? from + fade : from; }
+
 // Drawing ranges for the base mesh and its lighter replacements. Adjacent levels overlap
 // for `fade` meters, keeping complementary pixels through the existing dither.
 std::vector<ScatterLevel> scatter_levels(const ScatterSet& set);
