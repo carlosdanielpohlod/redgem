@@ -850,6 +850,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/uv_sets_render_test.cpp
                render_system/terrain_render_test.cpp
                render_system/auto_lod_render_test.cpp
+               render_system/scatter_shade_render_test.cpp
                render_system/render_stage.cpp)
 target_link_libraries(redgem_render_system_tests PRIVATE redgem_runtime doctest::doctest)
 target_include_directories(redgem_render_system_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

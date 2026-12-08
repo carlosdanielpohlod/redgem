@@ -107,6 +107,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- The camera's ambient occlusion no longer cuts creases and banks into a comb of dark square bars
+  in a 1920 by 1080 picture (the river showcase's banks showed black ones, which looked like the
+  shadows of the grass and shrubs around them). Its picture is half the depth's size, so each of
+  its pixels fell between two of the depth's texels, and rounding took the depth from one or the
+  other, column by column: the surface it worked out from them came out tilted in some columns,
+  and the sun it lets into a crease turned those columns into bars. It now reads the world's
+  depth between the four texels around each point, as a flat surface has it there; across an
+  edge, and for the view model, it still reads the nearest texel. The plants' shadows were not
+  the cause: the bars showed with no plant planted.
 - `Water.height_at`, `Water.depth_at` and `Water.under?` find a River's and a Waterfall basin's
   water the moment `River.new` or `Waterfall.new` returns. In a scene that already had water,
   the new surface was only found at the next physics step, so a script asking at once (or a

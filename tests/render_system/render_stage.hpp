@@ -40,6 +40,8 @@ struct Picture {
 class RenderStage {
  public:
   RenderStage();
+  // A picture `width` by `height` pixels instead of the usual square one.
+  RenderStage(int width, int height);
   ~RenderStage();
   RenderStage(const RenderStage&) = delete;
   RenderStage& operator=(const RenderStage&) = delete;
