@@ -45,6 +45,7 @@ The scripting API of RedGem games: the classes and methods scripts use. Generate
 | [`Game`](#game) | The game itself. | [Stable](stability.md) |
 | [`Settings`](#settings) | How the player chose the game to be shown and heard; a change takes effect at once. | [Stable](stability.md) |
 | [`GameMenu`](#gamemenu) | A behaviour: title screen, pause menu, end screen, settings screen with its controls page, and the quest journal; arrows or the D-pad move the focus, Enter or A picks. | [Stable](stability.md) |
+| [`GameMenu::LoadingScreen`](#gamemenuloadingscreen) | The loading screen a background scene load shows unless the game draws its own (Game.on_loading): the scene's name, a bar that fills as it loads and moving dots, in the menus' theme. | [Experimental](stability.md) |
 | [`GameMenu::Screen`](#gamemenuscreen) | A screen of the GameMenu. | [Stable](stability.md) |
 | [`Particles`](#particles) | Short-lived sparks, smoke and dust. | [Stable](stability.md) |
 | [`Particles::Emitter`](#particlesemitter) | A continuous particle effect attached to an object, returned by Particles.emitter. | [Experimental](stability.md) |
@@ -749,6 +750,7 @@ The game itself. See [gameplay.md#a-loading-screen](gameplay.md#a-loading-screen
 - `Game.loading? -> bool`: a scene request is queued or being read *Experimental.*
 - `Game.loading_scene -> String | nil`: the requested scene name, or nil *Experimental.*
 - `Game.loading_error -> String | nil`: the last asynchronous read error, or nil; cleared by the next load request *Experimental.*
+- `Game.loading_progress -> Float`: how far the scene being loaded in the background has come, 0.0 to 1.0 (reading the file, then making it ready); never goes back; 0.0 while none is *Experimental.*
 - `Game.cancel_scene_load -> bool`: cancels a pending asynchronous request; returns whether one was pending (false, cancelling nothing, during a change of level with the others) *Experimental.*
 - `Game.on_loading ?{ (Float) -> void } -> void`: draws the loading screen each frame with unscaled delta; no block restores the default *Experimental.*
 - `Game.scene_name -> String`: the scene running
@@ -760,8 +762,9 @@ The game itself. See [gameplay.md#a-loading-screen](gameplay.md#a-loading-screen
 While an asynchronous read is pending, physics, animations and normal behaviour callbacks pause.
 Input, networking, HTTP callbacks, audio and presentation continue. The loading callback can use
 `UI`, handle cancel buttons and animate using its unscaled delta; `Time.delta` is zero during
-loading. The pointer is released while the screen is shown. The default screen draws a translated
-loading label over the old world. A callback error is reported once and disables it for that load.
+loading. The pointer is released while the screen is shown. The default screen is the menus'
+(GameMenu::LoadingScreen): the scene's name, a bar that fills with `Game.loading_progress`, a
+translated loading label and moving dots, over the old world, in the menus' theme. A callback error is reported once and disables it for that load.
 
 Unsafe names are rejected immediately; missing or unreadable files are reported through
 `Game.loading_error` after the request runs. The old world stays intact if reading fails or is cancelled. The most recent request wins;
@@ -841,6 +844,14 @@ A behaviour: title screen, pause menu, end screen, settings screen with its cont
 - `column_text_x -> [Numeric, Symbol]`: where texts aligned with the menu start: [x, align] *Experimental.*
 - `margin(Symbol side) -> Numeric`: one of the theme's margins (:top, :right, :bottom, :left), scaled *Experimental.*
 - `GameMenu.open? -> bool`: whether any menu is open now; a HUD can hide while one is *Experimental.*
+
+## GameMenu::LoadingScreen
+
+The loading screen a background scene load shows unless the game draws its own (Game.on_loading): the scene's name, a bar that fills as it loads and moving dots, in the menus' theme. *Experimental.* See [gameplay.md#a-loading-screen](gameplay.md#a-loading-screen).
+
+- `GameMenu::LoadingScreen.theme -> UI::Theme`: the theme it is drawn with: the menus', then game.json's menu screen "loading", then its own *Experimental.*
+- `GameMenu::LoadingScreen.theme = Hash[Symbol, untyped] | nil changes`: changes how it looks (over the menus' theme); its sizes are the theme's loading section; nil takes it away *Experimental.*
+- `GameMenu::LoadingScreen.shown_name(String scene) -> String`: what a scene is called on it: the game's text "scenes.<name>" when it has one, else the name *Experimental.*
 
 ## GameMenu::Screen
 

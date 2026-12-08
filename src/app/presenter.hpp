@@ -101,6 +101,9 @@ class Presenter {
                              const FrameBudget& /*budget*/) {
     return true;
   }
+  // How much of what the scene of `generation` is drawn with prepare_scene has readied, 0 to 1.
+  // All of it for one that readies nothing ahead.
+  virtual float prepared_share(const SceneDesc& /*desc*/, int /*generation*/) const { return 1.0f; }
   // Drops what prepare_scene readied, for a scene that will not be shown after all.
   virtual void drop_prepared_scene() {}
   // Whether it draws the scene's pictures: the pictures of a scene read in the background are
