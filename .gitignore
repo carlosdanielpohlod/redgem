@@ -32,6 +32,13 @@ showcase/*.blend1
 # Real-time showcase export (large; rebuilt by tools/blender/build_showcase.py)
 games/showcase/scene.glb
 
+# River showcase export, its ground and its fetched CC0 textures and sky (large; rebuilt by
+# tools/assets/fetch_river.py and tools/blender/build_river.py)
+games/river/scene.glb
+games/river/textures/
+games/river/images/
+games/river/terrains/
+
 # The built manual (mkdocs build)
 site/
 

@@ -80,6 +80,7 @@ struct LitUniforms {
   int water_ready = kNoLocation;
   int water_absorption = kNoLocation;
   int water_surface = kNoLocation;
+  int water_flow = kNoLocation;
   int water_planes = kNoLocation;
   int water_background = kNoLocation;
   int water_depth = kNoLocation;

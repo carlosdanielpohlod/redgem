@@ -947,3 +947,60 @@ The editor's scene camera does not get it. Scripts ask where the water is with `
 
 The [optical comparison](water-validation.md) records a fixed-camera Cycles reference and
 the remaining differences around refraction and incident lighting.
+
+### Rivers and waterfalls (experimental)
+
+Water surfaces from the scene's file are still: they heave with waves but go nowhere. A river
+runs. Scripts make one from the middle of its surface, upstream first, and the engine lays the
+water along a smooth curve through the points, at their heights: downhill where they go down, and
+never uphill between points that only go down. A sudden drop between two close points is a short
+steep step, a cascade:
+
+```ruby
+class ValleyScene < SceneScript
+  def setup
+    River.new(points: [Vector3[0, 12, 0], Vector3[2, 11.8, 20], Vector3[6, 9.5, 26], Vector3[6, 9.3, 40]],
+              width: [4.0, 4.0, 2.5, 5.0], speed: 1.2, sound: :river)
+    Waterfall.new(points: [Vector3[6, 9.3, 40], Vector3[6, 4, 42]], width: 4.5, sound: :waterfall)
+    River.new(points: [Vector3[6, 4, 42], Vector3[8, 3.6, 70]], width: 6.0, speed: 0.8)
+  end
+end
+```
+
+`width` is meters, one for all the points or one for each. `speed` is how fast the river runs (m/s)
+where it is level and of its usual width: down a slope it runs faster (a 10 % slope 1.6 times as
+fast), and through a narrow reach as much faster as it is narrower. Where it is steep (from a 6 %
+slope) or fast (from 2.5 m/s) it breaks white, all white down a 40 % slope; `foam:` (0 to 1) adds
+white water everywhere. Foam lines both banks, and the shore foam of still water rings the rocks
+and logs that break its surface. Ripples and foam scroll with the flow, stretched along it where it
+is fast, and white water is rougher. The look: `color:` the deep color (a name or `[r, g, b]`),
+`absorption:` `[r, g, b]` per meter as a water material's (more is murkier), and `ripple:` and
+`ripple_length:` meters. Lay the river's banks a little above its edges: its surface is a ribbon
+`width` wide whose edges slope down 25 cm into the ground past it, so no hard edge shows
+where the banks hold it.
+
+A river is water as a lake is: it refracts and reflects what is under and round it, works with
+fog, shadows and temporal anti-aliasing, holds up floating bodies and is found by `Water.height_at`,
+`Water.depth_at` and `Water.under?`, along its slope too. It does not heave with waves, and its
+current does not carry what floats in it.
+
+A waterfall is a sheet of water falling from its lip: give the lip and the foot, and it arcs out as
+thrown water does (`speed:` is how fast it leaves the lip); give more points for the curve it falls
+along. The points must lead away from the lip (not all straight under it): the sheet starts on the
+river just before the lip and bends over it in a round curve, its crest bowed out in the middle.
+It is `width` meters wide at the lip and spreads a little. Its streaks run down it faster
+and whiter the farther it has fallen, glassy where it leaves the lip slowly; its edges fray to
+nothing and it breaks up near its foot. Where it lands a round, lobed foam pool (`pool:` meters, its
+width unless given; `0` for none), clear at its rim, boils on whatever water is there, and mist and spray rise from it (`mist: false` leaves them
+out: they are particle emitters on its object). The sheet and the pool are layers drawn over the
+water they fall into, not water to stand in.
+
+`sound:` plays a looping sound of the game's `sounds/` folder: along a river, one every 15 meters
+(at most eight), heard from 60 meters; at a waterfall's foot, heard from 90. `volume:` sets how
+loud. `object` is the object showing the water (at the river's first point, at the waterfall's
+lip), and `remove` takes the water, its mist and its sounds away. Rivers and waterfalls are added to
+the running scene: make them in a scene script or a behaviour, not in the editor.
+
+A river, a waterfall and its pool filling much of a 1080p view cost about 1.3 ms of the graphics
+card on a laptop RTX 4050: the river is drawn as water (its refraction is the cost), the sheet and pool
+as one blended layer each. See `games/river` for a forested valley with a river and a waterfall.

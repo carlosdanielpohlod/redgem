@@ -14,7 +14,7 @@ void main() {
 #ifdef WATER
   if (waterEnabled > SWITCH_ON) {
     if (alphaMixed < SWITCH_ON || waterReady < SWITCH_ON) discard;
-    finalColor = vec4(waterColor(), 1.0);
+    finalColor = waterPixel();
     return;
   }
 #endif

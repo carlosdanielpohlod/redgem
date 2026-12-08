@@ -45,6 +45,8 @@ set(REDGEM_PRELUDE_SOURCES
   ${CMAKE_SOURCE_DIR}/ruby/engine/scatter.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/grass.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/ground_cover.rb
+  ${CMAKE_SOURCE_DIR}/ruby/engine/river.rb
+  ${CMAKE_SOURCE_DIR}/ruby/engine/waterfall.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/camera.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/camera_follow.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/camera_orbit.rb
@@ -400,6 +402,8 @@ redgem_add_library(redgem_runtime
   scene/decal_clip.cpp
   scene/decals.cpp
   scene/triangle_index.cpp
+  scene/flow_path.cpp
+  scene/flowing_water.cpp
   scene/water_geometry.cpp
   scene/water_interactions.cpp
   scene/water_volume.cpp
@@ -525,6 +529,7 @@ redgem_add_library(redgem_runtime
   script/bindings/navigation_bindings.cpp
   script/bindings/navigation_crowd_bindings.cpp
   script/bindings/water_bindings.cpp
+  script/bindings/flowing_water_bindings.cpp
   script/bindings/environment_bindings.cpp
   script/bindings/material_bindings.cpp
   script/bindings/terrain_bindings.cpp

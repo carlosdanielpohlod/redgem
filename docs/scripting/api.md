@@ -54,6 +54,8 @@ The scripting API of RedGem games: the classes and methods scripts use. Generate
 | [`Scatter`](#scatter) | Great numbers of copies of a mesh (grass, trees, rocks), drawn only. | [Stable](stability.md) |
 | [`Grass`](#grass) | Fields of grass blades the graphics card grows over the ground, a few triangles each, far cheaper than scanned clumps. | [Experimental](stability.md) |
 | [`GroundCover`](#groundcover) | Dense, low ground cover the graphics card grows over a forest's floor (fallen leaves, clover, moss, small ferns): a grass field whose blades are cards showing the cells of an atlas. | [Experimental](stability.md) |
+| [`River`](#river) | Water that runs along a path: downhill where it goes down, faster and whiter where it is steep, fast or narrow, its ripples and foam running with the flow. | [Experimental](stability.md) |
+| [`Waterfall`](#waterfall) | A sheet of water falling from a lip, streaked and whiter the faster it falls, with a foam pool, mist and spray where it lands. | [Experimental](stability.md) |
 | [`Save`](#save) | What the game keeps between runs. | [Stable](stability.md) |
 | [`HTTP`](#http) | Web requests; the answer comes to the block. | [Stable](stability.md) |
 | [`HTTP::Response`](#httpresponse) | What a web request's block is given. | [Stable](stability.md) |
@@ -941,6 +943,26 @@ Dense, low ground cover the graphics card grows over a forest's floor (fallen le
 - `GroundCover.field(String | GameObject template, area: [Vector3, Vector3], ground: GameObject, spacing: Numeric = 0.5, **untyped options) -> GroundCover`: lays a patch of cards in each cell of a grid about spacing meters a side over the ground, each card one cell of the template material's picture, an atlas (a cut-out plant or leaf standing on its cell's bottom edge). The look: cards:, segments:, radius:, atlas: [columns, rows], size: (a range), aspect:, lie: (a range of radians from upright; half a pi lies flat), curl: (below zero: tips curl up), root_shade:, brightness:, dry:, dry_tint: (see GroundCover::LOOK). seed:, scale:, layer:, least:, lods: [[share of the cards, segments, meters], ...] (fewer, bigger cards), tints:, tint_variation:, fade:, normals_up:, cover_from: as Grass.field's *Experimental.*
 - `count -> Integer`: how many patches found ground to stand on *Experimental.*
 - `remove -> bool`: takes the cards away; true the first time *Experimental.*
+
+## River
+
+Water that runs along a path: downhill where it goes down, faster and whiter where it is steep, fast or narrow, its ripples and foam running with the flow. *Experimental.* See [../levels.md#rivers-and-waterfalls-experimental](../levels.md#rivers-and-waterfalls-experimental).
+
+- `River.new(points: Array[Vector3 | Array[Numeric]], width: Numeric | Array[Numeric], speed: Numeric = River::SPEED, foam: Numeric = River::FOAM, sound: String | Symbol | nil = nil, volume: Numeric = River::VOLUME, name: String = "River", color: Color = River::COLOR, absorption: Array[Numeric] = River::ABSORPTION, ripple: Numeric = River::RIPPLE, ripple_length: Numeric = River::RIPPLE_LENGTH) -> River`: a river through points (the middle of its surface, upstream first; 2 to 256), width: meters (one for all or one for each point), speed: m/s where level (0 to 20), foam: 0 to 1 white water everywhere, color: its deep color, absorption: [r, g, b] per meter, ripple: and ripple_length: meters, sound: a looping sound of sounds/ every 15 meters along it at volume: *Experimental.*
+- `object -> GameObject`: the object showing it, at its first point *Experimental.*
+- `remove -> bool`: takes it and its sounds away; true the first time *Experimental.*
+
+A river is water like a lake's (refraction, reflections, shore foam round the rocks in it, `Water.height_at`, buoyancy), but its surface may slope: it heaves with no waves, only ripples. Its mesh and material are added to the running scene, so it is made in a scene script or a behaviour, never in the editor's file.
+
+## Waterfall
+
+A sheet of water falling from a lip, streaked and whiter the faster it falls, with a foam pool, mist and spray where it lands. *Experimental.* See [../levels.md#rivers-and-waterfalls-experimental](../levels.md#rivers-and-waterfalls-experimental).
+
+- `Waterfall.new(points: Array[Vector3 | Array[Numeric]], width: Numeric, speed: Numeric = Waterfall::SPEED, pool: Numeric | nil = nil, mist: bool = true, sound: String | Symbol | nil = nil, volume: Numeric = River::VOLUME, name: String = "Waterfall", color: Color = River::COLOR, absorption: Array[Numeric] = River::ABSORPTION, ripple: Numeric = River::RIPPLE, ripple_length: Numeric = River::RIPPLE_LENGTH) -> Waterfall`: a waterfall from its lip down to its foot (two points: the arc thrown water follows; more: the curve it falls along; they must lead away from the lip, not all straight under it, and the sheet bends over the lip in a round curve), width: meters at the lip, speed: m/s it leaves the lip at, pool: the foam pool's radius (its width unless given; 0 for none), mist: false for no mist and spray, sound: a looping sound of sounds/ at its foot; the look as River.new's *Experimental.*
+- `object -> GameObject`: the object showing it, at its lip *Experimental.*
+- `remove -> bool`: takes it, its mist and its sound away; true the first time *Experimental.*
+
+The sheet and the pool are layers over what is behind them: not water to swim or float in, and drawn after the water they fall into.
 
 ## Save
 

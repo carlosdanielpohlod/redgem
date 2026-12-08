@@ -1,5 +1,7 @@
 #include "scene/water_geometry.hpp"
 
+#include "scene/flowing_water.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -12,6 +14,7 @@ constexpr std::array<Vec3, kWaterBoundsCorners> kBoundsCornerDirections = {
     Vec3{1.0f, -1.0f, -1.0f},  Vec3{1.0f, -1.0f, 1.0f},  Vec3{1.0f, 1.0f, -1.0f},  Vec3{1.0f, 1.0f, 1.0f}};
 constexpr std::size_t kWaterBvhLeafTriangles = 8;  // narrowphase only visits small overlapping leaves
 constexpr std::size_t kPositionChannels = 3;
+constexpr float kCornerCount = 3.0f;
 constexpr float kFootprintEpsilon = 1e-6f;  // squared meters: degenerate edges have no useful direction
 
 Vec3 horizontal(Vec3 p) { return {p.x, 0.0f, p.z}; }
@@ -25,9 +28,12 @@ Vec3 local_corner(const Bounds& bounds, Vec3 direction) {
 
 float cross_xz(Vec3 a, Vec3 b) { return a.x * b.z - a.z * b.x; }
 
+// Water that fills the columns under it: a surface, not a layer over one (a falling sheet, a foam
+// pool: scene/flowing_water.hpp).
 bool water_primitive(const PrimitiveDesc& primitive, const SceneDesc& desc) {
   if (!is_index_of(primitive.material, desc.materials.size())) return false;
-  return desc.materials[static_cast<std::size_t>(primitive.material)].water.enabled;
+  const WaterDesc& water = desc.materials[static_cast<std::size_t>(primitive.material)].water;
+  return water.enabled && !water_layer(water.flow);
 }
 
 bool eligible_surface(const Scene& scene, const GameObject& object, const SceneDesc& desc) {
@@ -74,6 +80,12 @@ bool horizontal_surface(const WaterSurface& surface) {
   return surface.bounds.max.y - surface.bounds.min.y <= kWaterPlaneTolerance;
 }
 
+// A still surface is horizontal; a river may run down a slope.
+bool supported_surface(const WaterSurface& surface) {
+  const bool river = surface.bounds.valid && surface.water.flow == WaterFlow::River;
+  return river || horizontal_surface(surface);
+}
+
 bool separated_on(Vec3 axis, const WaterTriangle& triangle, const Bounds& body) {
   const float center = dot(horizontal(body.center()), axis);
   const Vec3 half = body.half_extents();
@@ -112,8 +124,19 @@ bool inside_triangle(Vec3 p, const WaterTriangle& triangle) {
   return positive || negative;
 }
 
+// The triangle's height over `point` (a river's slopes; a still surface is level anyway): its
+// corners' mean where it has next to no area across the ground to weigh them by.
+float triangle_height(const WaterTriangle& triangle, Vec3 point) {
+  const auto& [a, b, c] = triangle.points;
+  const float area = cross_xz(b - a, c - a);
+  if (std::fabs(area) <= kFootprintEpsilon) return (a.y + b.y + c.y) / kCornerCount;
+  const float first = cross_xz(c - b, point - b) / area;
+  const float second = cross_xz(a - c, point - c) / area;
+  return a.y * first + b.y * second + c.y * (1.0f - first - second);
+}
+
 Vec3 closest_in_triangle(Vec3 point, const WaterTriangle& triangle) {
-  point.y = triangle.points[0].y;
+  point.y = triangle_height(triangle, point);
   if (inside_triangle(point, triangle)) return point;
   Vec3 closest = triangle.points[0];
   float distance = length(horizontal(point - closest));
@@ -182,7 +205,7 @@ void append_surface(std::vector<WaterSurface>& out, const Scene& scene, const Sc
   const WaterDesc& water = desc.materials[static_cast<std::size_t>(primitive.material)].water;
   WaterSurface surface{scene.handle(id), index, {}, {}, {}, water};
   append_triangles(surface, primitive, scene.world_transform(id), kMaxWaterTriangles - triangles);
-  if (!horizontal_surface(surface)) return;
+  if (!supported_surface(surface)) return;
   triangles += surface.triangles.size();
   build_bvh(surface, 0, surface.triangles.size());
   out.push_back(std::move(surface));
@@ -281,17 +304,10 @@ std::optional<WaterSweep> sweep_in_node(const WaterSurface& surface, std::size_t
   return sweep_leaf(surface, node, before, after);
 }
 
-float triangle_height(const WaterTriangle& triangle) {
-  constexpr float kCornerShare = 1.0f / static_cast<float>(kWaterTriangleCorners);
-  float sum = 0.0f;
-  for (const Vec3& point : triangle.points) sum += point.y;
-  return sum * kCornerShare;
-}
-
 std::optional<float> height_in_leaf(const WaterSurface& surface, const WaterBvhNode& node, Vec3 point) {
   for (std::size_t i = node.first; i < node.first + node.count; ++i) {
     const auto& triangle = surface.triangles[i];
-    if (inside_triangle(point, triangle)) return triangle_height(triangle);
+    if (inside_triangle(point, triangle)) return triangle_height(triangle, point);
   }
   return std::nullopt;
 }

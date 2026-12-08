@@ -1,0 +1,94 @@
+#pragma once
+
+// The meshes and materials of flowing water: rivers that run along a path, downhill where it goes
+// down, and waterfalls (a falling sheet and the foam pool where it lands). Pure: no window needed.
+//
+// Each vertex carries its flow in its UV sets, which the water shader reads (lit_water.hpp):
+//   TEXCOORD_0  meters across the flow (0 in the middle, to the right positive) and along it
+//               (a pool's: meters east and south of its middle; it flows out from there)
+//   TEXCOORD_1  the speed (m/s) and how white the water is there, 0 to 1 (a falling sheet's: how
+//               solid it is: less at its frayed edges and as it breaks up falling)
+
+#include <string>
+#include <vector>
+
+#include "scene/flow_path.hpp"
+#include "scene/scene_desc.hpp"
+
+namespace redgem {
+
+inline constexpr float kMostFlowSpeed = 20.0f;   // m/s
+inline constexpr float kMostFlowWidth = 200.0f;  // meters
+inline constexpr float kMostPoolRadius = 50.0f;  // meters
+
+// A river: the middle of its surface (upstream first) and its width there, how fast it runs
+// where it is level and of its usual width, and how white it is everywhere (0 to 1) besides what
+// steep, fast or narrow water and its banks add.
+struct RiverShape {
+  std::vector<FlowPoint> path;
+  float speed = 1.0f;
+  float foam = 0.0f;
+};
+
+// The flow of a river at one step along it.
+struct FlowState {
+  float speed = 0.0f;  // m/s
+  float white = 0.0f;  // 0 to 1
+};
+
+// How fast and how white the river runs at `sample`, for a river `mean_width` wide on average:
+// faster down slopes and through narrows (as much water through less room), whiter where steep
+// or fast.
+FlowState river_flow(const RiverShape& river, const FlowSample& sample, float mean_width);
+
+// The river's surface, its vertices from `origin` (where its object stands), with `material`.
+MeshDesc river_mesh(const std::string& name, const RiverShape& river, int material, Vec3 origin);
+
+// A waterfall: the curve its sheet falls along (from the lip down; with only the lip and the
+// foot, the arc of water thrown off the lip), how wide it is at the lip, how fast it leaves the
+// lip, and the radius of the foam pool where it lands (0: none). The sheet starts on the water
+// just before the lip and bends over it in a round curve, its crest bowed and its edges frayed
+// to nothing; the pool is a soft round blob.
+struct FallShape {
+  std::vector<Vec3> points;
+  float width = 1.0f;
+  float speed = 1.0f;
+  float pool = 0.0f;
+};
+
+// The curve the sheet falls along: from the water before the lip, through the given points (or for
+// two, the arc between them).
+std::vector<FlowPoint> fall_curve(const FallShape& fall);
+// Whether a waterfall's points lead away from its lip (not all straight under it): which way the
+// water comes over the lip, so the sheet can bend over it.
+bool falls_away(const std::vector<Vec3>& points);
+// How fast water that left the lip at `speed` falls after dropping `drop` meters.
+float fall_speed(float speed, float drop);
+
+// The waterfall's mesh, from `origin`: its sheet with `sheet`, and its pool (when it has one)
+// with `pool`, just over the water it lands on.
+MeshDesc fall_mesh(const std::string& name, const FallShape& fall, int sheet, int pool, Vec3 origin);
+
+// A clear mountain river's look, unless a script gives its own (ruby/engine/river.rb's defaults).
+inline constexpr Color kFlowColor{0.02f, 0.05f, 0.045f, 1.0f};  // linear: a deep green-blue
+inline constexpr Vec3 kFlowAbsorption{0.45f, 0.11f, 0.09f};     // per meter: red goes first
+inline constexpr float kFlowRipple = 0.03f;                     // meters
+inline constexpr float kFlowRippleLength = 0.6f;
+
+// How flowing water looks: its deep color (linear), absorption per meter, and the height and
+// length of its ripples (meters).
+struct FlowLook {
+  Color color = kFlowColor;
+  Vec3 absorption = kFlowAbsorption;
+  float ripple = kFlowRipple;
+  float ripple_length = kFlowRippleLength;
+};
+
+// A water material that flows as `flow` says (not WaterFlow::Still).
+MaterialDesc flowing_material(const std::string& name, WaterFlow flow, const FlowLook& look);
+
+// Whether water of this flow is a layer over what is behind it (a falling sheet, a foam pool),
+// drawn last and mixed with it, rather than a surface with its own depth.
+bool water_layer(WaterFlow flow);
+
+}  // namespace redgem
