@@ -67,7 +67,8 @@ void main() {
   vec3 toSun = normalize(-sunDirection);
   vec2 screen = screenShadeHere();
   vec3 sunFacing = shadowSide(sunSide(flatNormal, toSun), toSun);
-  float sunLit = sunVisibility(here, sunFacing, toSun) * heldShadow(here, sunFacing, toSun) * screen.y * sunInCrease(screen.x, dot(n, toSun));
+  float sunShadow = sunVisibility(here, sunFacing, toSun);
+  float sunLit = sunShadow * heldShadow(here, sunFacing, toSun) * screen.y * sunInCrease(screen.x, dot(n, toSun));
 #ifdef ATMOSPHERE
   sunLit *= cloudShadow(mix(here, shadowAnchor.xyz, shadowAnchor.w), toSun);
 #endif
@@ -89,7 +90,8 @@ void main() {
 #ifdef TERRAIN
   occlusion *= groundOcclusion;
 #endif
-  occlusion *= screen.x;
+  float cover = skyUnderCover(length(viewPos - here), castShadow(sunShadow, dot(flatNormal, toSun)), toSun.y);
+  occlusion *= screen.x * cover;
   color += ambientOf(n, v, albedo, f0, rough, metal, occlusion) * ambientStrength;
   color += aroundThroughLeaf(flatNormal, albedo) * ambientStrength * occlusion;
 

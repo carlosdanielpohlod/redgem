@@ -36,7 +36,7 @@ struct WaterNormal {
 bool waterFlows();
 WaterNormal waterFlowNormal();
 float waterFlowFoam(float footprint);
-float waterFlowShoreFoam(float distance, vec2 away);
+float waterFlowShoreFoam(float distance, vec2 away, float footprint);
 WaterNormal waterNormal() {
   vec2 p = fragPosition.xz;
   float wind = clamp(waterWaves.x / max(waterWaves.y, WATER_MIN_LENGTH) * WATER_WIND_SCALE, 0.0, WATER_MAX_RIPPLE_SLOPE);
@@ -367,9 +367,15 @@ vec4 waterScreenReflection(vec3 n, vec3 v) {
   }
   return vec4(0.0);
 }
-vec3 waterAmbientReflection(vec3 n, vec3 v, float rough) {
+// How much of the sky the water here sees (lit_screen_shade.hpp): far off, water the sun's shadow
+// says is under trees mirrors their dark undersides more than the bright sky past them.
+float waterSkyOpen(float sunlit) {
+  return skyUnderCover(length(viewPos - fragPosition), sunlit, normalize(-sunDirection).y);
+}
+// The sky and surroundings the water mirrors, where what is on the screen does not show instead.
+vec3 waterAmbientReflection(vec3 n, vec3 v, float rough, float sunlit) {
   vec3 f0 = vec3(WATER_F0);
-  vec3 fallback = ambientLight(n, v, vec3(0.0), f0, rough, 1.0) * ambientStrength;
+  vec3 fallback = ambientLight(n, v, vec3(0.0), f0, rough, 1.0) * ambientStrength * waterSkyOpen(sunlit);
   vec3 reflected = fresnel(max(dot(n, v), 0.0), f0);
   float shown = waterFlows() ? smoothstep(WATER_FLOW_REFLECTION_FAINT, WATER_FLOW_REFLECTION_SHOWN, reflected.g) : 1.0;
   float sharp = pow(1.0 - rough, SPECULAR_DIVISOR) * shown;
@@ -394,7 +400,7 @@ vec3 waterIrradiance(float sunlit) {
   const vec3 up = vec3(0.0, 1.0, 0.0);
   vec3 around = waterAmbientIrradiance(up);
   vec3 sun = normalize(-sunDirection);
-  vec3 light = around * ambientStrength + sunColor * max(sun.y, 0.0) * sunlit;
+  vec3 light = around * ambientStrength * waterSkyOpen(sunlit) + sunColor * max(sun.y, 0.0) * sunlit;
   for (int i = 0; i < pointLightCount; ++i) {
     float distance = length(pointLightPositions[i] - fragPosition);
     float window = clamp(1.0 - distance / pointLightRanges[i], 0.0, 1.0);
@@ -413,7 +419,7 @@ vec3 waterPointReflection(vec3 n, vec3 v, vec3 f0, float rough, int index) {
 }
 vec3 waterReflection(vec3 n, vec3 v, float rough, float sunlit) {
   vec3 f0 = vec3(WATER_F0);
-  vec3 reflected = waterAmbientReflection(n, v, rough);
+  vec3 reflected = waterAmbientReflection(n, v, rough, sunlit);
   vec3 sun = normalize(-sunDirection);
   reflected += shade(n, v, sun, sunColor * PI, vec3(0.0), f0, rough, 1.0) * sunlit;
   for (int i = 0; i < pointLightCount; ++i) {
@@ -452,7 +458,7 @@ WaterSurfaceLight waterSurfaceLight(vec3 n, vec3 v, vec3 transmission, float rou
   return WaterSurfaceLight(transmitted, surface);
 }
 vec3 waterFoamLight(vec3 n, vec3 v, float sunlit) {
-  vec3 light = ambientLight(n, v, vec3(1.0), vec3(DIELECTRIC_F0), WATER_FOAM_ROUGHNESS, 0.0) * ambientStrength;
+  vec3 light = ambientLight(n, v, vec3(1.0), vec3(DIELECTRIC_F0), WATER_FOAM_ROUGHNESS, 0.0) * ambientStrength * waterSkyOpen(sunlit);
   vec3 toSun = normalize(-sunDirection);
   light += shade(n, v, toSun, sunColor * PI, vec3(1.0), vec3(DIELECTRIC_F0), WATER_FOAM_ROUGHNESS, 0.0) * sunlit;
   return light;
@@ -468,6 +474,11 @@ float waterColumn() {
 }
 // How much of the water shows where it meets the ground (0) and a little way out (1).
 float waterEdge() { return smoothstep(0.0, WATER_EDGE_SOFTNESS, waterColumn()); }
+// Meters of depth over which foam fades in from where the water meets the ground: the shore
+// distance is the smoothed bottom's, so it is not nothing where the water's mesh meets the real
+// ground; foam fades there by the water's own depth, not along that line's triangles.
+const float WATER_FOAM_CONTACT_DEPTH = 0.06;
+float waterFoamContact(vec3 v) { return smoothstep(0.0, WATER_FOAM_CONTACT_DEPTH, waterColumn() * abs(v.y)); }
 // Local horizontal distance to the intersection of the water and visible-bottom tangent planes.
 const float WATER_FOAM_MIN_SURFACE_UP = 0.02;  // reject surfaces that cannot be represented as height fields
 const float WATER_FOAM_MIN_SHORE_GRADIENT = 0.005;  // almost parallel planes do not establish a visible shore
@@ -554,14 +565,14 @@ vec3 waterCompose(vec3 n, vec3 v, WaterTransmission optics, WaterSurfaceLight li
 #endif
   return optics.background * transmitted + own;
 }
-// Meters of depth per horizontal meter from the shore: only a bottom steeper than this (about 76
-// degrees) can be deeper than this many reaches where foam still shows. Deeper water skips the
-// discontinuity test and the shore estimate.
+// Meters of depth per horizontal meter from the shore: still water's shore is at least its column
+// down to the bottom's plane over this far away (a bottom steeper than about 76 degrees is taken as
+// this steep), so a deeper column than this many reaches has no foam.
 const float WATER_FOAM_STEEPEST_SHORE = 4.0;
 
-// The water column straight below `surface` (view space): down to the visible bottom's tangent
-// plane (through `bottom`, facing `normal`), not to `bottom` itself, which a grazing view sees far
-// out. A bottom plane too close to vertical gives no column.
+// The water column straight below `surface` (view space): down to the bottom's tangent plane
+// (through `bottom`, facing `normal`), not to `bottom` itself, which a grazing view sees far out.
+// A bottom plane too close to vertical gives no column.
 float waterFoamColumn(vec3 surface, vec3 bottom, vec3 normal) {
   float facing = dot(normal, mat3(matView)[1]);
   return abs(facing) > WATER_FOAM_MIN_SURFACE_UP ? dot(normal, surface - bottom) / facing : 0.0;
@@ -571,39 +582,98 @@ bool waterFoamOutOfReach(vec3 surface, vec3 bottom, vec3 normal) {
   return waterFoamColumn(surface, bottom, normal) > waterSurface.x * WATER_FOAM_MAX_REACH * WATER_FOAM_STEEPEST_SHORE;
 }
 
-bool waterFoamBottomKnown(vec2 uv) {
-  vec2 pixel = 1.0 / vec2(textureSize(waterDepth, 0));
-  if (!waterFoamNeighborsInside(uv, pixel)) return false;
-  return texture(waterDepth, uv).r < 1.0 - EPSILON;
+bool waterFoamBottomKnown(vec2 uv) { return texture(waterDepth, uv).r < 1.0 - EPSILON; }
+
+// Flowing water's foam keeps at least as far from the shore as the water it is on is deep, down
+// to the bottom it shows (no white down a steep rock face), so deeper water skips the estimate.
+const float WATER_FLOW_STEEPEST_SHORE = 1.0;
+float waterFlowShoreFarthest();  // (water_flow.hpp)
+// How deep the visible bottom at `bottom` (view space) is under the water's surface at `surface`.
+float waterFoamDepth(vec3 surface, vec3 bottom) { return dot(surface - bottom, mat3(matView)[1]); }
+bool waterFlowFoamOutOfReach(vec3 surface, vec3 bottom) {
+  return waterFoamDepth(surface, bottom) / WATER_FLOW_STEEPEST_SHORE > waterFlowShoreFarthest();
+}
+// The least the shore can be away, however near the bottom's plane puts it.
+float waterFoamLeastDistance(vec3 surface, vec3 bottom, vec3 normal) {
+  if (waterFlows()) return waterFoamDepth(surface, bottom) / WATER_FLOW_STEEPEST_SHORE;
+  return waterFoamColumn(surface, bottom, normal) / WATER_FOAM_STEEPEST_SHORE;
+}
+
+// The bottom's tangent plane is fitted across a span of the water's surface either side (a share
+// of the foam's width), not across one pixel: each of the ground's and rocks' triangles has a plane
+// of its own, and one pixel's made the shore distance, and the foam, jump from one to the next.
+const float WATER_SHORE_SPAN = 1.5;
+const float WATER_SHORE_LEAST_PIXELS = 1.0;
+const float WATER_SHORE_MOST_PIXELS = 96.0;
+const float WATER_SHORE_MOST_SHARE = 0.25;  // of the picture: a small one's span still fits on it
+// Of the two sides of the span, the one whose depth changes less is used (past the other may be an
+// edge, something in front of the bottom or behind it), blended over these shares of the change.
+const float WATER_SHORE_SIDE_LOW = 0.35;
+const float WATER_SHORE_SIDE_HIGH = 0.65;
+// Where both sides jump the other way from the middle, each by more than this share of the bottom's
+// distance, the pixel is between edges (a thin branch, a rock's corner under the water) and its
+// plane is unknown. (Down a plane, however steep, both sides change the same way.)
+const float WATER_SHORE_EDGE = 0.25;
+
+// Whether both sides of the span jump away from the middle: it sits on an edge, no plane round it.
+bool waterShoreBetweenEdges(vec3 middle, vec3 ahead, vec3 behind) {
+  bool opposite = ahead.z * behind.z < 0.0;
+  return opposite && min(abs(ahead.z), abs(behind.z)) > -middle.z * WATER_SHORE_EDGE;
+}
+// The bottom's way across the span along `step` (screen), from the side that changes less in
+// depth (none between edges). The span is moved in from the picture's edges, so both sides are on it.
+vec3 waterShoreSide(vec3 middle, vec2 uv, vec2 step) {
+  vec2 inset = abs(step) + HALF / vec2(textureSize(waterDepth, 0));
+  vec2 centre = clamp(uv, inset, 1.0 - inset);
+  vec3 ahead = waterRefractionViewPoint(centre + step) - middle;
+  vec3 behind = middle - waterRefractionViewPoint(centre - step);
+  if (waterShoreBetweenEdges(middle, ahead, behind)) return vec3(0.0);
+  float change = abs(ahead.z) / max(abs(ahead.z) + abs(behind.z), EPSILON);
+  return mix(ahead, behind, smoothstep(WATER_SHORE_SIDE_LOW, WATER_SHORE_SIDE_HIGH, change));
+}
+// The bottom's normal (view space) across the span round the pixel at `uv` (`footprint` meters
+// wide); none where it is unknown.
+vec3 waterShoreNormal(vec3 middle, vec2 uv, float footprint) {
+  float span = waterSurface.x * WATER_SHORE_SPAN / max(footprint, EPSILON);
+  vec2 texel = clamp(span, WATER_SHORE_LEAST_PIXELS, WATER_SHORE_MOST_PIXELS) / vec2(textureSize(waterDepth, 0));
+  texel = min(texel, vec2(WATER_SHORE_MOST_SHARE));
+  vec3 normal = cross(waterShoreSide(middle, uv, vec2(texel.x, 0.0)), waterShoreSide(middle, uv, vec2(0.0, texel.y)));
+  float magnitude = dot(normal, normal);
+  return magnitude > EPSILON * EPSILON ? normal * inversesqrt(magnitude) : vec3(0.0);
 }
 
 // The horizontal distance to the shore, and (`away`) the level way from it out into the water: the
-// way the water deepens.
+// way the water deepens. A nearly level bottom puts the shore far off, never nowhere.
 float waterFoamPlaneDistance(vec3 surface, vec3 bottom, vec3 normal, vec2 slope, out vec2 away) {
-  away = vec2(0.0);
   vec3 worldNormal = transpose(mat3(matView)) * normal;
   vec2 gradient = worldNormal.xz + worldNormal.y * slope;
-  float magnitude = length(gradient);
-  if (magnitude <= WATER_FOAM_MIN_SHORE_GRADIENT) return -1.0;
+  float magnitude = max(length(gradient), WATER_FOAM_MIN_SHORE_GRADIENT);
   away = gradient / magnitude;
   return abs(dot(normal, surface - bottom)) / magnitude;
 }
 
-float waterFoamShoreDistance(vec3 geometric, out vec2 away) {
+bool waterFoamPlaneUnknown(vec3 normal) { return dot(normal, normal) <= 0.0; }
+
+float waterFoamShoreDistance(vec3 geometric, float footprint, out vec2 away) {
   away = vec2(0.0);
-  if (waterSurface.x <= 0.0) return -1.0;
   vec2 slope;
-  if (!waterFoamSurfaceSlope(geometric, slope)) return -1.0;
+  if (waterSurface.x <= 0.0 || !waterFoamSurfaceSlope(geometric, slope)) return -1.0;
   vec2 uv = gl_FragCoord.xy / vec2(textureSize(waterBackground, 0));
   if (!waterFoamBottomKnown(uv)) return -1.0;
   vec3 surface = (matView * vec4(fragPosition, 1.0)).xyz;
   vec3 bottom = waterRefractionViewPoint(uv);
-  vec3 normal = waterRefractionBottomNormal(uv);
-  // (Before the discontinuity test, the costliest part: a normal across an edge only ever sends
-  // the pixel on to that test, or skips foam where the edge would have rejected it anyway.)
-  if (waterFoamOutOfReach(surface, bottom, normal)) return -1.0;
-  if (waterRefractionDiscontinuous(uv)) return -1.0;
-  return waterFoamPlaneDistance(surface, bottom, normal, slope, away);
+  if (waterFlows() && waterFlowFoamOutOfReach(surface, bottom)) return -1.0;  // (the costly part skipped)
+  vec3 normal = waterShoreNormal(bottom, uv, footprint);
+  if (waterFoamPlaneUnknown(normal)) return -1.0;
+  return max(waterFoamPlaneDistance(surface, bottom, normal, slope, away), waterFoamLeastDistance(surface, bottom, normal));
+}
+
+// How much of the water foam covers: the shore's, faded in from where the water meets the ground,
+// and flowing water's own white water.
+float waterFoam(float shoreDistance, vec2 away, float footprint, vec3 v) {
+  if (!waterFlows()) return waterFoamCoverage(shoreDistance, footprint) * waterFoamContact(v);
+  float shore = waterFlowShoreFoam(shoreDistance, away, footprint) * waterFoamContact(v);
+  return max(shore, waterFlowFoam(footprint));
 }
 
 vec3 waterColor() {
@@ -614,15 +684,13 @@ vec3 waterColor() {
   WaterNormal normal = waterFlows() ? waterFlowNormal() : waterNormal();
   float rough = waterRoughness(normal);
   vec2 away;
-  float shoreDistance = waterFoamShoreDistance(cross(geometryDx, geometryDy), away);
+  float shoreDistance = waterFoamShoreDistance(cross(geometryDx, geometryDy), foamFootprint, away);
   vec3 n = normal.direction;
   vec3 v = normalize(viewPos - fragPosition);
   WaterTransmission optics = waterSampleTransmission(n, v);
   float sunlit = waterSunlit();
   WaterSurfaceLight light = waterSurfaceLight(n, v, optics.transmission, rough, sunlit);
-  float foam = waterFlows() ? max(waterFlowShoreFoam(shoreDistance, away), waterFlowFoam(foamFootprint))
-                            : waterFoamCoverage(shoreDistance, foamFootprint);
-  return waterCompose(n, v, optics, light, foam, sunlit);
+  return waterCompose(n, v, optics, light, waterFoam(shoreDistance, away, foamFootprint, v), sunlit);
 }
 #endif
 )GLSL";
