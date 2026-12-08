@@ -1,0 +1,341 @@
+#include "scene/flowing_water.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+
+#include "scene/scene_config.hpp"
+
+namespace redgem {
+namespace {
+
+// --- Rivers -------------------------------------------------------------------------------------
+constexpr int kAcrossSegments = 8;           // quads across a river
+constexpr int kSkirtColumns = 2;             // and one past each bank
+constexpr float kRiverStepShare = 0.25f;     // meters between rows, for each meter of mean width
+constexpr float kShortestRiverStep = 0.25f;  // meters
+constexpr float kLongestRiverStep = 1.5f;
+constexpr float kSlopeSpeedGain = 6.0f;  // a 10 % slope runs 1.6 times as fast as level water
+constexpr float kNarrowest = 0.5f;       // the least and most a narrow or wide reach changes speed
+constexpr float kWidest = 2.5f;
+constexpr float kWhiteSlopeStart = 0.06f;  // drop per meter: from here water starts to break white
+constexpr float kWhiteSlopeFull = 0.4f;    // and here it is all white (a cascade)
+constexpr float kWhiteSpeedStart = 2.5f;   // m/s
+constexpr float kWhiteSpeedFull = 7.0f;
+constexpr float kBankWhite = 0.3f;   // the foam along both banks
+constexpr float kSkirtOut = 0.3f;    // meters a river's edges reach on past its banks,
+constexpr float kSkirtDrop = 0.25f;  // sloping this far down into them: no hard rim floats
+
+// --- Falls --------------------------------------------------------------------------------------
+constexpr int kFallAcrossSegments = 12;
+constexpr int kArcSteps = 12;              // points of the arc thrown off a lip, before even steps
+constexpr float kFallStep = 0.1f;          // meters between rows: the bend over the lip stays round
+constexpr float kApproachShare = 0.3f;     // a sheet starts on the water before its lip, this much of
+constexpr float kShortestApproach = 0.5f;  // its width back (meters), so it bends over the lip
+constexpr float kLongestApproach = 2.0f;
+constexpr float kApproachLift = 0.03f;  // meters over the water it starts on
+constexpr float kCrestBow = 0.08f;      // of its width the sheet's middle runs ahead of its edges
+constexpr float kFallSpread = 0.35f;    // how much wider a sheet is at its foot than at its lip
+constexpr float kGravity = 9.81f;       // m/s²
+constexpr float kBrokenBody = 0.55f;    // how solid a sheet is at its foot (1 at its lip)
+constexpr float kEdgeShare = 0.4f;      // of its half width that thins out to nothing at its edges
+constexpr std::size_t kTwoPoints = 2;
+
+// --- Pools --------------------------------------------------------------------------------------
+constexpr int kPoolRings = 6;
+constexpr int kPoolSegments = 48;
+constexpr float kFirstLobes = 3.0f;       // a pool's rim bulges in a few soft lobes, not a circle
+constexpr float kFirstLobeDepth = 0.12f;  // (of its radius)
+constexpr float kSecondLobes = 5.0f;
+constexpr float kSecondLobeDepth = 0.06f;
+constexpr float kSecondLobeTurn = 1.3f;  // radians: the two sets of lobes out of step
+constexpr float kPoolLift = 0.04f;       // meters over the water it lies on
+constexpr float kPoolSpeed = 1.2f;       // m/s out from its middle, slowing to its rim
+constexpr float kPoolCore = 0.2f;        // of its radius all white
+constexpr float kFullTurn = kTwo * kPi;
+
+// --- Materials ----------------------------------------------------------------------------------
+constexpr float kFlowRoughness = 0.04f;
+constexpr float kFlowFoamWidth = 0.35f;  // meters of foam where water meets rocks and banks
+
+constexpr Vec3 kUp{0.0f, 1.0f, 0.0f};
+constexpr float kSmoothstepThree = 3.0f;  // (the smoothstep polynomial's own number)
+
+float smooth_between(float from, float to, float x) {
+  const float t = std::clamp((x - from) / (to - from), 0.0f, 1.0f);
+  return t * t * (kSmoothstepThree - kTwo * t);
+}
+
+// What a vertex holds: where it is and faces, and its flow (see flowing_water.hpp).
+struct FlowVertex {
+  Vec3 position;
+  Vec3 normal;
+  float across = 0.0f;
+  float along = 0.0f;
+  float speed = 0.0f;
+  float white = 0.0f;
+};
+
+void add_vertex(PrimitiveDesc& part, const FlowVertex& vertex) {
+  part.positions.insert(part.positions.end(), {vertex.position.x, vertex.position.y, vertex.position.z});
+  part.normals.insert(part.normals.end(), {vertex.normal.x, vertex.normal.y, vertex.normal.z});
+  part.texcoords.insert(part.texcoords.end(), {vertex.across, vertex.along});
+  part.texcoords1.insert(part.texcoords1.end(), {vertex.speed, vertex.white});
+}
+
+// Two triangles over the quad from (row, column) to the next row and column, facing up a flow's
+// surface (its rows `columns` + 1 vertices long).
+void add_quad(PrimitiveDesc& part, int row, int column, int columns) {
+  const auto stride = static_cast<std::uint32_t>(columns + 1);
+  const std::uint32_t a = static_cast<std::uint32_t>(row) * stride + static_cast<std::uint32_t>(column);
+  const std::uint32_t b = a + 1;
+  const std::uint32_t c = a + stride;
+  const std::uint32_t d = c + 1;
+  part.indices.insert(part.indices.end(), {a, b, c, b, d, c});
+}
+
+void add_quads(PrimitiveDesc& part, std::size_t rows, int columns) {
+  for (std::size_t row = 0; row + 1 < rows; ++row) {
+    for (int column = 0; column < columns; ++column) add_quad(part, static_cast<int>(row), column, columns);
+  }
+}
+
+float mean_width(const std::vector<FlowSample>& samples) {
+  float total = 0.0f;
+  for (const FlowSample& sample : samples) total += sample.width;
+  return samples.empty() ? 1.0f : total / static_cast<float>(samples.size());
+}
+
+float path_width(const std::vector<FlowPoint>& path) {
+  float total = 0.0f;
+  for (const FlowPoint& point : path) total += point.width;
+  return path.empty() ? 1.0f : total / static_cast<float>(path.size());
+}
+
+// Where a column of a row is across a flow `width` wide: from its left bank to its right one.
+float column_offset(int column, int columns, float width) {
+  return (static_cast<float>(column) / static_cast<float>(columns) - kHalf) * width;
+}
+
+bool on_a_bank(int column, int columns) { return column == 0 || column == columns; }
+
+// A river's row: its skirt past the left bank, the surface across, its skirt past the right bank.
+void add_river_row(PrimitiveDesc& part, const FlowSample& sample, const FlowState& flow, Vec3 origin) {
+  const Vec3 normal = normalize(cross(sample.across, sample.along));
+  const float bank = std::max(flow.white, kBankWhite);
+  const float skirt = sample.width * kHalf + kSkirtOut;
+  const Vec3 down = kUp * kSkirtDrop;
+  add_vertex(part,
+             {sample.point - sample.across * skirt - down - origin, normal, -skirt, sample.distance, flow.speed, bank});
+  for (int column = 0; column <= kAcrossSegments; ++column) {
+    const float offset = column_offset(column, kAcrossSegments, sample.width);
+    const float white = on_a_bank(column, kAcrossSegments) ? bank : flow.white;
+    add_vertex(part,
+               {sample.point + sample.across * offset - origin, normal, offset, sample.distance, flow.speed, white});
+  }
+  add_vertex(part,
+             {sample.point + sample.across * skirt - down - origin, normal, skirt, sample.distance, flow.speed, bank});
+}
+
+Bounds bounds_of(const MeshDesc& mesh) {
+  Bounds bounds;
+  for (const PrimitiveDesc& part : mesh.primitives) {
+    for (std::size_t i = 0; i + config::kFloatsPerPosition <= part.positions.size(); i += config::kFloatsPerPosition)
+      bounds.include(vec3_from(part.positions.data() + i));
+  }
+  return bounds;
+}
+
+// --- Falls --------------------------------------------------------------------------------------
+
+// The arc water thrown off the lip at `lip` follows down to `foot`: it runs evenly across the
+// ground as it falls ever faster.
+std::vector<FlowPoint> arc_between(Vec3 lip, Vec3 foot, float width) {
+  std::vector<FlowPoint> arc;
+  const Vec3 run{foot.x - lip.x, 0.0f, foot.z - lip.z};
+  const float drop = lip.y - foot.y;
+  for (int step = 0; step <= kArcSteps; ++step) {
+    const float t = static_cast<float>(step) / static_cast<float>(kArcSteps);
+    arc.push_back({lip + run * t - kUp * (drop * t * t), width * (1.0f + kFallSpread * t)});
+  }
+  return arc;
+}
+
+std::vector<FlowPoint> spread_points(const std::vector<Vec3>& points, float width) {
+  std::vector<FlowPoint> curve;
+  curve.reserve(points.size());
+  const float last = static_cast<float>(std::max<std::size_t>(points.size(), kTwoPoints) - 1);
+  for (std::size_t i = 0; i < points.size(); ++i)
+    curve.push_back({points[i], width * (1.0f + kFallSpread * static_cast<float>(i) / last)});
+  return curve;
+}
+
+// How far a column is from a sheet's edges: 0 at either edge, 1 in its middle.
+float from_edges(int column) {
+  return 1.0f - std::fabs(kTwo * static_cast<float>(column) / kFallAcrossSegments - 1.0f);
+}
+
+// How solid a sheet is at a column of a row: fading in from where it starts on the water, thinning
+// to nothing at its edges, and breaking up as it falls (`fallen` of the way down).
+float sheet_body(int column, float distance, float approach, float fallen) {
+  const float edge = smooth_between(0.0f, kEdgeShare, from_edges(column));
+  const float start = smooth_between(0.0f, approach, distance);
+  return edge * start * (1.0f + (kBrokenBody - 1.0f) * fallen);
+}
+
+// Which way the water goes over the lip: level, toward the first point past it that is not
+// straight under it (none, for a straight drop).
+Vec3 lip_direction(const std::vector<Vec3>& points) {
+  for (std::size_t i = 1; i < points.size(); ++i) {
+    const Vec3 run{points[i].x - points.front().x, 0.0f, points[i].z - points.front().z};
+    if (length(run) > kEpsilon) return normalize(run);
+  }
+  return {};
+}
+
+float approach_length(float width) { return std::clamp(width * kApproachShare, kShortestApproach, kLongestApproach); }
+
+// What every row of a sheet shares: its length, the start before its lip, and its lip's direction.
+struct SheetFrame {
+  float total = 0.0f;
+  float approach = 0.0f;
+  Vec3 direction;
+};
+
+// A crest bowed out: the sheet's middle ahead of its edges, so no row of it is a straight bar.
+Vec3 crest_bow(int column, float width, Vec3 direction) {
+  const float middle = from_edges(column);
+  return direction * (kCrestBow * width * middle * (kTwo - middle));
+}
+
+void add_sheet_row(PrimitiveDesc& part, const FlowSample& sample, const FallShape& fall, const SheetFrame& frame,
+                   Vec3 origin) {
+  const Vec3 normal = normalize(cross(sample.across, sample.along));
+  const float speed = fall_speed(fall.speed, fall.points.front().y - sample.point.y);
+  const float fall_length = std::max(frame.total - frame.approach, kEpsilon);
+  const float fallen = std::clamp((sample.distance - frame.approach) / fall_length, 0.0f, 1.0f);
+  for (int column = 0; column <= kFallAcrossSegments; ++column) {
+    const float offset = column_offset(column, kFallAcrossSegments, sample.width);
+    const Vec3 at = sample.point + sample.across * offset + crest_bow(column, sample.width, frame.direction);
+    add_vertex(part, {at - origin, normal, offset, sample.distance, speed,
+                      sheet_body(column, sample.distance, frame.approach, fallen)});
+  }
+}
+
+PrimitiveDesc sheet_part(const FallShape& fall, int material, Vec3 origin) {
+  PrimitiveDesc part;
+  part.material = material;
+  const std::vector<FlowSample> samples = sample_fall_path(fall_curve(fall), kFallStep);
+  if (samples.empty()) return part;
+  const SheetFrame frame{samples.back().distance, approach_length(fall.width), lip_direction(fall.points)};
+  for (const FlowSample& sample : samples) add_sheet_row(part, sample, fall, frame, origin);
+  add_quads(part, samples.size(), kFallAcrossSegments);
+  return part;
+}
+
+// The water a sheet starts on before its lip, level (a straight reach, by two points), so the sheet
+// bends over the lip in a round curve instead of turning a corner (none for a straight drop, which
+// has no way to come from).
+std::vector<FlowPoint> with_approach(std::vector<FlowPoint> curve, Vec3 direction, float width) {
+  if (curve.empty() || length(direction) <= kEpsilon) return curve;
+  const Vec3 reach = direction * approach_length(width);
+  const Vec3 lip = curve.front().point + kUp * kApproachLift;
+  const float lip_width = curve.front().width;
+  curve.insert(curve.begin(), {{lip - reach, lip_width}, {lip - reach * kHalf, lip_width}});
+  return curve;
+}
+
+// --- Pools --------------------------------------------------------------------------------------
+
+// How far a pool reaches at `angle`, for each meter of its radius: a round blob, never a circle.
+float pool_reach(float angle) {
+  return 1.0f + kFirstLobeDepth * std::sin(kFirstLobes * angle) +
+         kSecondLobeDepth * std::sin(kSecondLobes * angle + kSecondLobeTurn);
+}
+
+// A vertex `out` of the way from the pool's middle to its rim: white in its middle, none at its rim.
+void add_pool_vertex(PrimitiveDesc& part, float out, float angle, float pool, Vec3 middle) {
+  const float radius = out * pool * pool_reach(angle);
+  const Vec3 offset{std::cos(angle) * radius, 0.0f, std::sin(angle) * radius};
+  const float white = 1.0f - smooth_between(kPoolCore, 1.0f, out);
+  add_vertex(part, {middle + offset, kUp, offset.x, offset.z, kPoolSpeed * (1.0f - out), white});
+}
+
+// The pool's rings (its middle first, as a ring of no radius), and the quads between them.
+PrimitiveDesc pool_part(float pool, int material, Vec3 middle) {
+  PrimitiveDesc part;
+  part.material = material;
+  for (int ring = 0; ring <= kPoolRings; ++ring) {
+    const float out = static_cast<float>(ring) / static_cast<float>(kPoolRings);
+    for (int segment = 0; segment <= kPoolSegments; ++segment)
+      add_pool_vertex(part, out, kFullTurn * static_cast<float>(segment) / kPoolSegments, pool, middle);
+  }
+  add_quads(part, kPoolRings + 1, kPoolSegments);
+  return part;
+}
+
+}  // namespace
+
+FlowState river_flow(const RiverShape& river, const FlowSample& sample, float mean) {
+  const float narrows = std::clamp(mean / std::max(sample.width, kEpsilon), kNarrowest, kWidest);
+  const float speed = std::min(river.speed * (1.0f + kSlopeSpeedGain * sample.drop) * narrows, kMostFlowSpeed);
+  const float steep = smooth_between(kWhiteSlopeStart, kWhiteSlopeFull, sample.drop);
+  const float fast = smooth_between(kWhiteSpeedStart, kWhiteSpeedFull, speed);
+  return {speed, std::clamp(river.foam + std::max(steep, fast), 0.0f, 1.0f)};
+}
+
+MeshDesc river_mesh(const std::string& name, const RiverShape& river, int material, Vec3 origin) {
+  MeshDesc mesh;
+  mesh.name = name;
+  const float step = std::clamp(path_width(river.path) * kRiverStepShare, kShortestRiverStep, kLongestRiverStep);
+  const std::vector<FlowSample> samples = sample_flow_path(river.path, step);
+  PrimitiveDesc part;
+  part.material = material;
+  const float mean = mean_width(samples);
+  for (const FlowSample& sample : samples) add_river_row(part, sample, river_flow(river, sample, mean), origin);
+  add_quads(part, samples.size(), kAcrossSegments + kSkirtColumns);
+  mesh.primitives.push_back(std::move(part));
+  mesh.bounds = bounds_of(mesh);
+  return mesh;
+}
+
+std::vector<FlowPoint> fall_curve(const FallShape& fall) {
+  if (fall.points.size() < kLeastFlowPoints) return {};
+  const bool arc = fall.points.size() == kTwoPoints;
+  std::vector<FlowPoint> curve =
+      arc ? arc_between(fall.points.front(), fall.points.back(), fall.width) : spread_points(fall.points, fall.width);
+  return with_approach(std::move(curve), lip_direction(fall.points), fall.width);
+}
+
+bool falls_away(const std::vector<Vec3>& points) { return length(lip_direction(points)) > kEpsilon; }
+
+float fall_speed(float speed, float drop) { return std::sqrt(speed * speed + kTwo * kGravity * std::max(drop, 0.0f)); }
+
+MeshDesc fall_mesh(const std::string& name, const FallShape& fall, int sheet, int pool, Vec3 origin) {
+  MeshDesc mesh;
+  mesh.name = name;
+  mesh.primitives.push_back(sheet_part(fall, sheet, origin));
+  if (fall.pool > 0.0f && !fall.points.empty())
+    mesh.primitives.push_back(pool_part(fall.pool, pool, fall.points.back() + kUp * kPoolLift - origin));
+  mesh.bounds = bounds_of(mesh);
+  return mesh;
+}
+
+MaterialDesc flowing_material(const std::string& name, WaterFlow flow, const FlowLook& look) {
+  MaterialDesc material;
+  material.name = name;
+  material.base_color = look.color;
+  material.roughness = kFlowRoughness;
+  material.double_sided = true;
+  material.water.enabled = true;
+  material.water.flow = flow;
+  material.water.wave_height = look.ripple;
+  material.water.wavelength = look.ripple_length;
+  material.water.absorption = look.absorption;
+  material.water.foam_width = kFlowFoamWidth;
+  return material;
+}
+
+bool water_layer(WaterFlow flow) { return flow == WaterFlow::Fall || flow == WaterFlow::Pool; }
+
+}  // namespace redgem

@@ -3,6 +3,8 @@
 
 #include <algorithm>
 
+#include "scene/flowing_water.hpp"
+
 namespace redgem {
 namespace {
 using namespace render_detail;
@@ -12,6 +14,18 @@ constexpr int kWaterBackgroundSlot = 15;
 
 bool motion_pass(render_math::AlphaPass pass) {
   return pass == render_math::AlphaPass::Motion || pass == render_math::AlphaPass::Cover;
+}
+
+// Flowing water does not heave: its waves are only its ripples' normals (see flow_of).
+Vector3 heave_of(const WaterDesc& water) {
+  const float height = water.flow == WaterFlow::Still ? water.wave_height : 0.0f;
+  return Vector3{height, water.wavelength, water.speed};
+}
+
+// What the lit shader's water reads of how it flows: its kind (WaterFlow's order), and its ripples'
+// height and length.
+Vector4 flow_of(const WaterDesc& water) {
+  return Vector4{static_cast<float>(water.flow), water.wave_height, water.wavelength, 0.0f};
 }
 
 template <typename T>
@@ -39,8 +53,9 @@ void Renderer::Impl::send_water(const WaterDesc& water, render_math::AlphaPass p
   const Shader& program = for_pass(pass, shader, motion_shader, depth_shader);
   const WaterUniforms& uniforms = for_pass(pass, lit_water, motion_water, depth_water);
   send(program, uniforms.enabled, water.enabled ? render_math::kOn : render_math::kOff);
-  send(program, uniforms.waves, Vector3{water.wave_height, water.wavelength, water.speed});
+  send(program, uniforms.waves, heave_of(water));
   if (program.id != shader.id) return;
+  send(shader, lit_uniforms.water_flow, flow_of(water));
   send(shader, lit_uniforms.water_absorption, render_math::to_raylib(water.absorption));
   send(shader, lit_uniforms.water_surface, Vector2{water.foam_width, water.refraction});
 }

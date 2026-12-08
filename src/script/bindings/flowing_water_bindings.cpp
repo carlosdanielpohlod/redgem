@@ -1,0 +1,188 @@
+// Flowing water natives: River.new's and Waterfall.new's water (ruby/engine/river.rb and
+// waterfall.rb hold the defaults, the sounds and the mist). Each adds a material and a mesh to the
+// running scene's description (the renderer puts them on the card next frame) and an object
+// showing it.
+
+#include <mruby.h>
+#include <mruby/array.h>
+
+#include <string>
+#include <vector>
+
+#include "scene/color_space.hpp"
+#include "scene/flowing_water.hpp"
+#include "script/bindings/binding_helpers.hpp"
+#include "script/bindings/bindings.hpp"
+
+namespace redgem {
+namespace {
+
+using namespace binding;
+
+constexpr mrb_int kLookNumbers = 8;  // color (r, g, b: 0 to 255), absorption (r, g, b), ripple, ripple length
+constexpr mrb_int kRed = 0;          // channels, in a color and in an absorption
+constexpr mrb_int kGreen = 1;
+constexpr mrb_int kBlue = 2;
+constexpr mrb_int kAbsorptionAt = 3;
+constexpr mrb_int kRippleAt = 6;
+constexpr mrb_int kRippleLengthAt = 7;
+constexpr mrb_float kMostAbsorption = 20.0;  // per meter: murkier is mud
+constexpr mrb_float kMostRipple = 0.5;       // meters
+constexpr mrb_float kShortestRipple = 0.05;  // meters
+constexpr mrb_float kLongestRipple = 10.0;
+constexpr mrb_float kNoFoam = 0.0;
+constexpr mrb_float kAllFoam = 1.0;
+constexpr int kRiverArgs = 6;
+constexpr int kFallArgs = 6;
+
+SceneDesc& scene_desc(mrb_state* mrb) {
+  return required(mrb, context(mrb).scene_desc, "River.new and Waterfall.new need a running game");
+}
+
+bool is_list(mrb_value value) { return mrb_array_p(value); }
+
+bool point_count_fits(mrb_value list) {
+  const auto count = static_cast<std::size_t>(RARRAY_LEN(list));
+  return count >= kLeastFlowPoints && count <= kMostFlowPoints;
+}
+
+// A list of 2 to 256 points (Vector3 or [x, y, z]).
+std::vector<Vec3> points_arg(mrb_state* mrb, mrb_value list) {
+  if (!is_list(list) || !point_count_fits(list))
+    mrb_raisef(mrb, E_ARGUMENT_ERROR, "points: is a list of %d to %d points", static_cast<int>(kLeastFlowPoints),
+               static_cast<int>(kMostFlowPoints));
+  std::vector<Vec3> points;
+  for (mrb_int i = 0; i < RARRAY_LEN(list); ++i) points.push_back(to_vec3(mrb, mrb_ary_ref(mrb, list, i)));
+  return points;
+}
+
+float width_arg(mrb_state* mrb, mrb_value width) {
+  const mrb_float meters = from_to(mrb, mrb_as_float(mrb, width), 0.0, kMostFlowWidth, "width:");
+  return static_cast<float>(more_than(mrb, meters, 0.0, "width:"));
+}
+
+// A river's points with their widths: one width for all, or one for each point.
+std::vector<FlowPoint> path_arg(mrb_state* mrb, mrb_value list, mrb_value widths) {
+  const std::vector<Vec3> points = points_arg(mrb, list);
+  const bool each = is_list(widths);
+  if (each && RARRAY_LEN(widths) != static_cast<mrb_int>(points.size()))
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "width: is a number, or a list of one for each point");
+  std::vector<FlowPoint> path;
+  path.reserve(points.size());
+  for (std::size_t i = 0; i < points.size(); ++i)
+    path.push_back({points[i], width_arg(mrb, each ? mrb_ary_ref(mrb, widths, static_cast<mrb_int>(i)) : widths)});
+  return path;
+}
+
+mrb_float look_number(mrb_state* mrb, mrb_value look, mrb_int at) {
+  return mrb_as_float(mrb, mrb_ary_ref(mrb, look, at));
+}
+
+// The water's color (as a picker shows it: 0 to 255) in linear light.
+Color color_at(mrb_state* mrb, mrb_value look) {
+  const auto channel = [&](mrb_int at) {
+    return linear_from_srgb(channel_from(mrb, look_number(mrb, look, at), "a water color channel"));
+  };
+  return {channel(kRed), channel(kGreen), channel(kBlue), 1.0f};
+}
+
+Vec3 absorption_at(mrb_state* mrb, mrb_value look) {
+  const auto channel = [&](mrb_int at) {
+    return static_cast<float>(
+        from_to(mrb, look_number(mrb, look, kAbsorptionAt + at), 0.0, kMostAbsorption, "absorption:"));
+  };
+  return {channel(kRed), channel(kGreen), channel(kBlue)};
+}
+
+// The look ruby/engine/river.rb hands on: [r, g, b, absorption r, g, b, ripple, ripple_length].
+FlowLook look_arg(mrb_state* mrb, mrb_value look) {
+  if (!is_list(look) || RARRAY_LEN(look) != kLookNumbers)
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "a water look has 8 numbers");
+  FlowLook flow;
+  flow.color = color_at(mrb, look);
+  flow.absorption = absorption_at(mrb, look);
+  flow.ripple = static_cast<float>(from_to(mrb, look_number(mrb, look, kRippleAt), 0.0, kMostRipple, "ripple:"));
+  flow.ripple_length = static_cast<float>(
+      from_to(mrb, look_number(mrb, look, kRippleLengthAt), kShortestRipple, kLongestRipple, "ripple_length:"));
+  return flow;
+}
+
+float speed_arg(mrb_state* mrb, mrb_float speed) {
+  return static_cast<float>(from_to(mrb, speed, 0.0, kMostFlowSpeed, "speed:"));
+}
+
+int add_material(mrb_state* mrb, MaterialDesc material) {
+  SceneDesc& desc = scene_desc(mrb);
+  desc.materials.push_back(std::move(material));
+  return static_cast<int>(desc.materials.size() - 1);
+}
+
+// The mesh in the running scene, and an object showing it at `origin` (its vertices are from there).
+mrb_value show_mesh(mrb_state* mrb, MeshDesc mesh, Vec3 origin) {
+  const auto& make = context(mrb).make_object;
+  if (!make) mrb_raise(mrb, E_RUNTIME_ERROR, "River.new and Waterfall.new need a running game");
+  SceneDesc& desc = scene_desc(mrb);
+  NodeDesc node;
+  node.name = mesh.name;
+  node.mesh = static_cast<int>(desc.meshes.size());
+  desc.meshes.push_back(std::move(mesh));
+  SpawnRequest request;
+  request.world = Transform{origin, {}, Vec3::one()};
+  return object_or_nil(mrb, paused(mrb, [&] { return make(node, request); }));
+}
+
+// River.__make(name, points, width (a number or one for each point), speed, foam, look) -> its object
+mrb_value river_make(mrb_state* mrb, mrb_value) {
+  mrb_value points, widths, look;
+  mrb_float speed = 0.0, foam = 0.0;
+  const char* name = nullptr;
+  mrb_get_args(mrb, "zooffo", &name, &points, &widths, &speed, &foam, &look);
+  const RiverShape river{path_arg(mrb, points, widths), speed_arg(mrb, speed),
+                         static_cast<float>(from_to(mrb, foam, kNoFoam, kAllFoam, "foam:"))};
+  const FlowLook flow = look_arg(mrb, look);
+  if (sample_flow_path(river.path, 1.0f).empty())
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "a river's points are all in one place");
+  const int material = add_material(mrb, flowing_material(name, WaterFlow::River, flow));
+  const Vec3 origin = river.path.front().point;
+  return show_mesh(mrb, river_mesh(name, river, material, origin), origin);
+}
+
+bool falls(const std::vector<Vec3>& points) { return points.back().y < points.front().y; }
+
+// What Waterfall.__make is given, read and checked.
+FallShape fall_arg(mrb_state* mrb, mrb_value points, mrb_float width, mrb_float speed, mrb_float pool) {
+  FallShape fall;
+  fall.points = points_arg(mrb, points);
+  if (!falls(fall.points)) mrb_raise(mrb, E_ARGUMENT_ERROR, "a waterfall's last point is below its first");
+  if (!falls_away(fall.points))
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "a waterfall's points must lead away from its lip, not straight down");
+  fall.width = width_arg(mrb, mrb_float_value(mrb, width));
+  fall.speed = speed_arg(mrb, speed);
+  fall.pool = static_cast<float>(from_to(mrb, pool, 0.0, kMostPoolRadius, "pool:"));
+  return fall;
+}
+
+// Waterfall.__make(name, points, width, speed, pool, look) -> its object
+mrb_value fall_make(mrb_state* mrb, mrb_value) {
+  mrb_value points, look;
+  mrb_float width = 0.0, speed = 0.0, pool = 0.0;
+  const char* name = nullptr;
+  mrb_get_args(mrb, "zofffo", &name, &points, &width, &speed, &pool, &look);
+  const FallShape fall = fall_arg(mrb, points, width, speed, pool);
+  const FlowLook flow = look_arg(mrb, look);
+  const int sheet = add_material(mrb, flowing_material(std::string(name) + " sheet", WaterFlow::Fall, flow));
+  const int foam = add_material(mrb, flowing_material(std::string(name) + " pool", WaterFlow::Pool, flow));
+  const Vec3 origin = fall.points.front();
+  return show_mesh(mrb, fall_mesh(name, fall, sheet, foam, origin), origin);
+}
+
+}  // namespace
+
+void install_flowing_water_bindings(mrb_state* mrb) {
+  RClass* river = mrb_define_class(mrb, "River", mrb->object_class);
+  mrb_define_class_method(mrb, river, "__make", river_make, MRB_ARGS_REQ(kRiverArgs));
+  RClass* fall = mrb_define_class(mrb, "Waterfall", mrb->object_class);
+  mrb_define_class_method(mrb, fall, "__make", fall_make, MRB_ARGS_REQ(kFallArgs));
+}
+
+}  // namespace redgem

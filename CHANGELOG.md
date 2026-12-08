@@ -33,6 +33,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- Rivers and waterfalls (`River.new`, `Waterfall.new`, experimental): water that flows. A river
+  follows a path of points down the land (a sudden drop between two points is a cascade), runs
+  faster down slopes and through narrows, and breaks white where it is steep or fast, with foam
+  along its banks and round its rocks. Its ripples and foam scroll with the flow in two phases, so
+  they never stretch. It refracts, reflects, floats bodies and answers `Water.height_at` along its
+  slope as a lake does. A waterfall is a sheet that bends over its lip in a round curve and
+  falls on the arc thrown water follows, streaked and whiter as it falls, frayed to nothing at its
+  edges, with a round foam pool, mist and spray where it lands. Both can play a looping sound (`sound:`). See "Rivers and waterfalls" in the
+  level guide, and `games/river`.
 - Ground cover (`GroundCover.field`, experimental): dense, low cover for a forest's floor, so its
   ground picture no longer shows flat between the plants at eye level. It is a grass field whose
   blades are cards, each showing one cell of the template material's picture, an atlas of fallen

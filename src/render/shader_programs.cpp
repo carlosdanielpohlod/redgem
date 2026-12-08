@@ -70,6 +70,7 @@ constexpr LitUniform kLitUniforms[] = {
     {&LitUniforms::water_ready, shaders::kWaterReady},
     {&LitUniforms::water_absorption, shaders::kWaterAbsorption},
     {&LitUniforms::water_surface, shaders::kWaterSurface},
+    {&LitUniforms::water_flow, shaders::kWaterFlow},
     {&LitUniforms::water_planes, shaders::kWaterPlanes},
     {&LitUniforms::water_background, shaders::kWaterBackground},
     {&LitUniforms::water_depth, shaders::kWaterDepth},

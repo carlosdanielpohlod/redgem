@@ -116,6 +116,10 @@ void Renderer::follow_terrain_weights(const SceneDesc& desc) { impl_->follow_ter
 
 void Renderer::follow_new_meshes(const SceneDesc& desc) {
   if (desc.meshes.size() <= impl_->meshes.size()) return;
+  if (desc.materials.size() > impl_->materials.size()) {  // (River.new's and Waterfall.new's water)
+    impl_->upload_new_materials(desc);
+    impl_->refresh_material_values(desc);
+  }
   impl_->upload_new_meshes(desc);
   impl_->note_see_through_meshes();
 }

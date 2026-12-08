@@ -1,0 +1,134 @@
+// River.new and Waterfall.new, as scripts use them: flowing water added to a running game, its
+// surface found by the Water module, and taken away again.
+
+#include <doctest/doctest.h>
+
+#include <memory>
+#include <string>
+#include <variant>
+
+#include <mruby.h>
+#include <mruby/string.h>
+
+#include "app/engine.hpp"
+#include "core/config.hpp"
+#include "temp_dirs.hpp"
+#include "test_support.hpp"
+
+using namespace redgem;
+using redgem::test::fixture;
+
+namespace {
+
+constexpr const char* kRiver =
+    "$river = River.new(points: [Vector3[0, 10, 0], Vector3[0, 10, 10], [0, 6, 14], Vector3[0, 6, 24]], "
+    "width: 4.0, speed: 1.5, color: [30, 60, 55], absorption: [0.5, 0.1, 0.08])";
+constexpr const char* kFall = "$fall = Waterfall.new(points: [Vector3[10, 8, 0], Vector3[10, 2, 2]], width: 2.0)";
+constexpr int kStepFrames = 3;
+
+std::unique_ptr<Engine> engine_for(const SceneDesc& scene) {
+  EngineOptions options;
+  options.game_dir = fixture("games/sandbox");
+  options.fixed_step = true;
+  options.scene = &scene;
+  options.save_file = redgem::test::temp_root() / "redgem-river-test" / "save.json";  // never written
+  auto created = Engine::create(options);
+  if (auto* error = std::get_if<std::string>(&created)) FAIL(*error);
+  auto engine = std::move(std::get<std::unique_ptr<Engine>>(created));
+  engine->frame(config::kDefaultFixedDeltaSeconds);
+  return engine;
+}
+
+// A scene with only a camera: no water until a script adds some.
+SceneDesc dry_scene() {
+  SceneDesc desc;
+  NodeDesc camera;
+  camera.name = "Camera";
+  camera.camera = CameraDesc{};
+  desc.nodes = {camera};
+  return desc;
+}
+
+std::string ruby(Engine& engine, const std::string& code) {
+  const RubyResult result = engine.scripts().eval(code, "test.rb");
+  REQUIRE_MESSAGE(result.ok, result.error);
+  mrb_state* mrb = engine.scripts().vm().state();
+  return RSTRING_PTR(mrb_obj_as_string(mrb, result.value));
+}
+
+bool fails(Engine& engine, const std::string& code) { return !engine.scripts().eval(code, "bad.rb").ok; }
+
+void step(Engine& engine) {
+  for (int frame = 0; frame < kStepFrames; ++frame) engine.frame(config::kDefaultFixedDeltaSeconds);
+}
+
+}  // namespace
+
+TEST_CASE("River.new adds flowing water to the running scene: an object at its first point, its mesh and material") {
+  const SceneDesc scene = dry_scene();
+  auto engine = engine_for(scene);
+  ruby(*engine, kRiver);
+  CHECK(ruby(*engine, "$river.object.name") == "River");
+  CHECK(ruby(*engine, "$river.object.transform.position.y") == "10.0");
+  const MaterialDesc& material = engine->scene_desc().materials.back();
+  CHECK(material.water.enabled);
+  CHECK(material.water.flow == WaterFlow::River);
+  CHECK(material.water.absorption.x == doctest::Approx(0.5f));
+  CHECK(material.base_color.g < 0.1f);  // (60 of 255, in linear light)
+  const MeshDesc& mesh = engine->scene_desc().meshes.back();
+  REQUIRE(mesh.primitives.size() == 1);
+  CHECK_FALSE(mesh.primitives.front().texcoords1.empty());
+}
+
+TEST_CASE("a river is water the Water module finds, down its slope, from the next steps on") {
+  const SceneDesc scene = dry_scene();
+  auto engine = engine_for(scene);
+  CHECK(ruby(*engine, "Water.height_at(0, 5).inspect") == "nil");
+  ruby(*engine, kRiver);
+  step(*engine);
+  CHECK(ruby(*engine, "Water.height_at(0, 5).round(2)") == "10.0");
+  CHECK(ruby(*engine, "Water.height_at(0, 20).round(2)") == "6.0");
+  CHECK(ruby(*engine, "Water.under?(Vector3[0, 5, 20])") == "true");
+}
+
+TEST_CASE("Waterfall.new adds a sheet and a foam pool that are not water to stand in, and mist") {
+  const SceneDesc scene = dry_scene();
+  auto engine = engine_for(scene);
+  const std::size_t materials = engine->scene_desc().materials.size();
+  ruby(*engine, kFall);
+  REQUIRE(engine->scene_desc().materials.size() == materials + 2);
+  CHECK(engine->scene_desc().materials[materials].water.flow == WaterFlow::Fall);
+  CHECK(engine->scene_desc().materials[materials + 1].water.flow == WaterFlow::Pool);
+  CHECK(engine->scene_desc().meshes.back().primitives.size() == 2);
+  step(*engine);
+  CHECK(ruby(*engine, "Water.height_at(10, 1).inspect") == "nil");
+  CHECK(ruby(*engine, "$fall.instance_variable_get(:@emitters).size") == "2");
+}
+
+TEST_CASE("a river and a waterfall are taken away once, with their mist") {
+  const SceneDesc scene = dry_scene();
+  auto engine = engine_for(scene);
+  ruby(*engine, kRiver);
+  ruby(*engine, kFall);
+  CHECK(ruby(*engine, "$river.remove") == "true");
+  CHECK(ruby(*engine, "$river.remove") == "false");
+  CHECK(ruby(*engine, "$fall.remove") == "true");
+  CHECK(ruby(*engine, "$fall.instance_variable_get(:@emitters).none?(&:active?)") == "true");
+  step(*engine);
+  CHECK(ruby(*engine, "Water.height_at(0, 5).inspect") == "nil");
+}
+
+TEST_CASE("River.new and Waterfall.new refuse paths, widths and looks out of their range") {
+  const SceneDesc scene = dry_scene();
+  auto engine = engine_for(scene);
+  CHECK(fails(*engine, "River.new(points: [Vector3[0, 0, 0]], width: 2)"));
+  CHECK(fails(*engine, "River.new(points: [Vector3[0, 0, 0], Vector3[0, 0, 0]], width: 2)"));
+  CHECK(fails(*engine, "River.new(points: [Vector3[0, 0, 0], Vector3[0, 0, 5]], width: 0)"));
+  CHECK(fails(*engine, "River.new(points: [Vector3[0, 0, 0], Vector3[0, 0, 5]], width: [1, 2, 3])"));
+  CHECK(fails(*engine, "River.new(points: [Vector3[0, 0, 0], Vector3[0, 0, 5]], width: 2, speed: -1)"));
+  CHECK(fails(*engine, "River.new(points: [Vector3[0, 0, 0], Vector3[0, 0, 5]], width: 2, foam: 2)"));
+  CHECK(fails(*engine, "River.new(points: [Vector3[0, 0, 0], Vector3[0, 0, 5]], width: 2, absorption: [1, 2])"));
+  CHECK(fails(*engine, "Waterfall.new(points: [Vector3[0, 0, 0], Vector3[0, 3, 1]], width: 2)"));
+  CHECK(fails(*engine, "Waterfall.new(points: [Vector3[0, 5, 0], Vector3[0, 0, 1]], width: 2, pool: -1)"));
+  CHECK(fails(*engine, "Waterfall.new(points: [Vector3[0, 5, 0], Vector3[0, 0, 0]], width: 2)"));  // no way over
+}

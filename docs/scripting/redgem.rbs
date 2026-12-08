@@ -1890,6 +1890,34 @@ class GroundCover
   def remove: () -> bool
 end
 
+# Water that runs along a path: downhill where it goes down, faster and whiter where it is steep, fast or narrow, its ripples and foam running with the flow.
+%a{redgem:experimental}
+class River
+  # a river through points (the middle of its surface, upstream first; 2 to 256), width: meters (one for all or one for each point), speed: m/s where level (0 to 20), foam: 0 to 1 white water everywhere, color: its deep color, absorption: [r, g, b] per meter, ripple: and ripple_length: meters, sound: a looping sound of sounds/ every 15 meters along it at volume:
+  %a{redgem:experimental}
+  def initialize: (points: Array[Vector3 | Array[Numeric]], width: Numeric | Array[Numeric], ?speed: Numeric, ?foam: Numeric, ?sound: String | Symbol | nil, ?volume: Numeric, ?name: String, ?color: RedGem::color, ?absorption: Array[Numeric], ?ripple: Numeric, ?ripple_length: Numeric) -> void
+  # the object showing it, at its first point
+  %a{redgem:experimental}
+  def object: () -> GameObject
+  # takes it and its sounds away; true the first time
+  %a{redgem:experimental}
+  def remove: () -> bool
+end
+
+# A sheet of water falling from a lip, streaked and whiter the faster it falls, with a foam pool, mist and spray where it lands.
+%a{redgem:experimental}
+class Waterfall
+  # a waterfall from its lip down to its foot (two points: the arc thrown water follows; more: the curve it falls along; they must lead away from the lip, not all straight under it, and the sheet bends over the lip in a round curve), width: meters at the lip, speed: m/s it leaves the lip at, pool: the foam pool's radius (its width unless given; 0 for none), mist: false for no mist and spray, sound: a looping sound of sounds/ at its foot; the look as River.new's
+  %a{redgem:experimental}
+  def initialize: (points: Array[Vector3 | Array[Numeric]], width: Numeric, ?speed: Numeric, ?pool: Numeric | nil, ?mist: bool, ?sound: String | Symbol | nil, ?volume: Numeric, ?name: String, ?color: RedGem::color, ?absorption: Array[Numeric], ?ripple: Numeric, ?ripple_length: Numeric) -> void
+  # the object showing it, at its lip
+  %a{redgem:experimental}
+  def object: () -> GameObject
+  # takes it, its mist and its sound away; true the first time
+  %a{redgem:experimental}
+  def remove: () -> bool
+end
+
 # What the game keeps between runs.
 %a{redgem:stable}
 module Save
