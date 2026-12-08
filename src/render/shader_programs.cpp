@@ -157,6 +157,7 @@ constexpr ParticleUniform kParticleUniforms[] = {
     {&ParticleUniforms::sun_direction, shaders::kSunDirection},
     {&ParticleUniforms::boost, shaders::kParticleBoost},
     {&ParticleUniforms::textured, shaders::kParticleTextured},
+    {&ParticleUniforms::additive, shaders::kParticleAdditive},
     {&ParticleUniforms::scene_depth, shaders::kSceneDepth},
     {&ParticleUniforms::near_plane, shaders::kNearPlane},
     {&ParticleUniforms::far_plane, shaders::kFarPlane},

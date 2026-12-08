@@ -121,6 +121,7 @@ void Renderer::Impl::begin_particles() {
   const Matrix view_projection = MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection());
   rlSetUniformMatrix(particle_shader.locs[SHADER_LOC_MATRIX_MVP], view_projection);
   bind_for_the_frame(particle_shader, particle_uniforms.shadows.map, kShadowTextureSlot, shadow.depth.id);
+  if (air.on) bind_texture(kAerialSlot, air.aerial.texture.id);
   if (!particle_layout.any_soft) return;
   bind_for_the_frame(particle_shader, particle_uniforms.scene_depth, kSceneDepthSlot, scene_depth.depth.id);
   send(particle_shader, particle_uniforms.near_plane, static_cast<float>(rlGetCullDistanceNear()));
@@ -135,6 +136,7 @@ void Renderer::Impl::draw_particle_run(const render_math::ParticleRun& run) {
 void Renderer::Impl::draw_particle_picture(const render_math::ParticleRun& run) {
   const Texture2D* picture = particle_batches[run.batch];
   send(particle_shader, particle_uniforms.boost, run.glow ? kParticleGlowBoost : kOn);
+  send(particle_shader, particle_uniforms.additive, run.glow ? kOn : kOff);
   send(particle_shader, particle_uniforms.textured, picture != nullptr ? kOn : kOff);
   bind_texture(0, picture != nullptr ? picture->id : rlGetTextureIdDefault());
   render_detail::draw_particle_run(particle_buffer, run);

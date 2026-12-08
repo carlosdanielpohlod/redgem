@@ -6,7 +6,9 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <cstdlib>
 #include <string>
+#include <vector>
 
 #include "render/auto_exposure.hpp"
 #include "render/environment.hpp"
@@ -198,4 +200,55 @@ TEST_CASE("leaves let some sunlight through on a clear day, as much as a scene s
   CHECK(environment_from_props(props).foliage_translucency == doctest::Approx(1.0f));
   props["foliage_translucency"] = 0.0;
   CHECK(environment_from_props(props).foliage_translucency == doctest::Approx(0.0f));
+}
+
+namespace {
+
+constexpr int kSide = kLuminanceSide;
+constexpr float kMiddleEv = 1.0f;  // the picture's middle
+constexpr float kEdgeEv = -3.0f;   // around it
+constexpr float kSunEv = 14.0f;    // a cell of the sun's disc
+constexpr float kQuarter = 0.25f;  // of the picture's width: the middle's half side
+constexpr float kNear = 0.05f;     // EV
+constexpr std::size_t kCells = static_cast<std::size_t>(kSide) * kSide;
+constexpr int kCenter = kSide / 2;
+
+std::size_t cell_at(int x, int y) { return static_cast<std::size_t>(y) * kSide + static_cast<std::size_t>(x); }
+
+bool in_middle(int x, int y) {
+  const auto half = static_cast<int>(kSide * kQuarter);
+  return std::abs(x - kCenter) < half && std::abs(y - kCenter) < half;
+}
+
+// A picture of a bright middle (a quarter of it) in dark surroundings.
+std::vector<float> bright_middle() {
+  std::vector<float> cells(kCells);
+  for (int y = 0; y < kSide; ++y) {
+    for (int x = 0; x < kSide; ++x) cells[cell_at(x, y)] = log2_of(in_middle(x, y) ? kMiddleEv : kEdgeEv);
+  }
+  return cells;
+}
+
+float plain_mean(const std::vector<float>& cells) {
+  float sum = 0.0f;
+  for (const float cell : cells) sum += cell;
+  return sum / static_cast<float>(cells.size());
+}
+
+}  // namespace
+
+TEST_CASE("the picture's middle counts for more than its edges") {
+  CHECK(cell_weight(kCenter, kCenter, kSide) > cell_weight(0, 0, kSide));
+  CHECK(cell_weight(0, 0, kSide) >= kEdgeWeight);
+  const std::vector<float> cells = bright_middle();
+  CHECK(metered_cells(cells, kSide).mean_log2 > plain_mean(cells) + kNear);
+}
+
+TEST_CASE("an even picture meters as it is, and a few sun cells or black ones do not swing its mean") {
+  std::vector<float> cells(kCells, log2_of(kMiddleEv));
+  CHECK(metered_cells(cells, kSide).mean_log2 == doctest::Approx(log2_of(kMiddleEv)));
+  cells[cell_at(kCenter, kCenter)] = log2_of(kSunEv);  // the sun, in the middle
+  cells[0] = log2_of(kEdgeEv - kSunEv);                // a black corner
+  CHECK(metered_cells(cells, kSide).mean_log2 == doctest::Approx(log2_of(kMiddleEv)));
+  CHECK(metered_cells(cells, kSide).bright_log2 >= log2_of(kMiddleEv) - kHighlightBinWidth);
 }

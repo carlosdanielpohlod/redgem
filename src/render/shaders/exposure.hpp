@@ -65,8 +65,9 @@ void main() {
 )GLSL";
 
 // The exposure's brightness last frame (texture0, a single texel) and the measured cells -> the
-// brightness it is adapted to now (in red), as render_math::target_ev and adapted_ev work it out:
-// the cells' mean, and how bright their brightest share is (counted in bins of log2 luminance).
+// brightness it is adapted to now (in red), as render_math::metered_cells, target_ev and
+// adapted_ev work it out: the cells' mean (center-weighted, its darkest and brightest few left
+// out), and how bright their brightest share is (both counted in bins of log2 luminance).
 inline constexpr const char* kAdaptFragment = R"GLSL(
 #version 330
 in vec2 fragTexCoord;
@@ -93,32 +94,71 @@ const vec2 MIDDLE = vec2(0.5);
 
 float cellAt(int x, int y) { return texelFetch(luminanceTexture, ivec2(x, y), 0).r; }
 
+const float EDGE_WEIGHT = 0.15;            // render_math::kEdgeWeight
+const float METERING_SPREAD = 0.45;        // render_math::kMeteringSpread
+const float DARK_CLIP = 0.05;              // render_math::kDarkClip
+const float BRIGHT_CLIP = 0.02;            // render_math::kBrightClip
+const float CORNER = 0.70710678;           // a corner's distance from the middle (texture coordinates)
+
 int binOf(float log2Luminance) {
   return clamp(int(floor((log2Luminance - HIGHLIGHT_BIN_LOW) / HIGHLIGHT_BIN_WIDTH)), 0, HIGHLIGHT_BINS - 1);
+}
+
+float binMiddle(int bin) { return HIGHLIGHT_BIN_LOW + (float(bin) + HALF) * HIGHLIGHT_BIN_WIDTH; }
+
+// How much a cell counts in the mean: all of it at the middle, EDGE_WEIGHT at a corner.
+float cellWeight(int x, int y) {
+  vec2 off = (vec2(x, y) + HALF) / float(luminanceSide) - HALF;
+  float reach = length(off) / CORNER;
+  return EDGE_WEIGHT + (1.0 - EDGE_WEIGHT) * exp(-HALF * reach * reach / (METERING_SPREAD * METERING_SPREAD));
+}
+
+// The cells' weights (or counts: `weighted` off) in their bins of log2 luminance.
+void binCells(bool weighted, out float bins[HIGHLIGHT_BINS]) {
+  for (int i = 0; i < HIGHLIGHT_BINS; ++i) bins[i] = 0.0;
+  for (int y = 0; y < luminanceSide; ++y) {
+    for (int x = 0; x < luminanceSide; ++x) bins[binOf(cellAt(x, y))] += weighted ? cellWeight(x, y) : 1.0;
+  }
+}
+
+// The first bin (from the darkest; from the brightest with `down`) by which `share` of them is reached.
+int binReaching(float bins[HIGHLIGHT_BINS], float share, bool down) {
+  float total = 0.0;
+  for (int i = 0; i < HIGHLIGHT_BINS; ++i) total += bins[i];
+  float seen = 0.0;
+  for (int step = 0; step < HIGHLIGHT_BINS; ++step) {
+    int bin = down ? HIGHLIGHT_BINS - 1 - step : step;
+    seen += bins[bin];
+    if (seen >= total * share) return bin;
+  }
+  return down ? 0 : HIGHLIGHT_BINS - 1;
 }
 
 // The log2 luminance the brightest HIGHLIGHT_SHARE of the cells reach (the middle of its bin).
 float brightLog2() {
   float counts[HIGHLIGHT_BINS];
-  for (int i = 0; i < HIGHLIGHT_BINS; ++i) counts[i] = 0.0;
-  for (int y = 0; y < luminanceSide; ++y) {
-    for (int x = 0; x < luminanceSide; ++x) counts[binOf(cellAt(x, y))] += 1.0;
-  }
-  float wanted = float(luminanceSide * luminanceSide) * HIGHLIGHT_SHARE;
-  float seen = 0.0;
-  for (int i = HIGHLIGHT_BINS - 1; i >= 0; --i) {
-    seen += counts[i];
-    if (seen >= wanted) return HIGHLIGHT_BIN_LOW + (float(i) + HALF) * HIGHLIGHT_BIN_WIDTH;
-  }
-  return HIGHLIGHT_BIN_LOW;
+  binCells(false, counts);
+  return binMiddle(binReaching(counts, HIGHLIGHT_SHARE, true));
 }
 
+// The weighted mean log2 luminance of the cells, but for the darkest and brightest bins' few.
 float meanLog2() {
+  float weights[HIGHLIGHT_BINS];
+  binCells(true, weights);
+  int low = binReaching(weights, DARK_CLIP, false);
+  int high = max(binReaching(weights, BRIGHT_CLIP, true), low);
   float sum = 0.0;
+  float weight = 0.0;
   for (int y = 0; y < luminanceSide; ++y) {
-    for (int x = 0; x < luminanceSide; ++x) sum += cellAt(x, y);
+    for (int x = 0; x < luminanceSide; ++x) {
+      float cell = cellAt(x, y);
+      int bin = binOf(cell);
+      float w = (bin < low || bin > high) ? 0.0 : cellWeight(x, y);
+      sum += cell * w;
+      weight += w;
+    }
   }
-  return sum / float(luminanceSide * luminanceSide);
+  return weight > 0.0 ? sum / weight : MIDDLE_GREY_LOG2;
 }
 
 void main() {

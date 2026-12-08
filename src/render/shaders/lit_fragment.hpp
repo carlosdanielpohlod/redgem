@@ -263,7 +263,7 @@ inline std::string lit_fragment(const LitFeatures& features = {}) {
                        kLitScreenShade + kMotionOf + kLitShadows + kLitLocalShadows + kLitViewModelShadow +
                        kLitFoliage + fast_trig() + kLitSky;
   if (features.atmosphere) source += std::string(kAtmosphereCommon) + kAtmosphereReading + kCloudLayer;
-  source += std::string(kLitAir) + kLitClearcoat + kLitSkin;
+  source += std::string(kAirLayers) + kLitAir + kLitClearcoat + kLitSkin;
   if (features.water) source += std::string(kWaterWaves) + kWaterFilter + kLitWater + kLitWaterFlow;
   source += lit_terrain() + kImpostorCommon + kImpostorPictures + kImpostorFragment + kImpostorLit + kLitMain;
   const std::size_t version = source.find(kVersionLine);

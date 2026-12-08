@@ -35,7 +35,7 @@ Environment in the editor, or a Blender empty) sets the mood through its propert
 | `clouds`, `cloud_height` | a layer of clouds lit by the sun, 0 (a clear sky, unless given) to 1 (overcast), its underside `cloud_height` meters up (1500 unless given); they drift with the wind and their shadows sweep the ground |
 | `sky_top`, `sky_horizon`, `ground_color` | colors of the sky gradient, as `#rrggbb`; they also light the scene (with `atmosphere`, only `ground_color` counts: the ground the air's light bounces off far away) |
 | `fog_color`, `fog_density` | distance fog. The sky and the sun light it, so it darkens at dusk and in a dim scene. `fog_color` is its tint: white (the default) throws back their light as it comes, `#d0d8ff` a cooler fog |
-| `fog_height`, `fog_falloff` | experimental: fog that lies low. `fog_density` is its thickness at `fog_height` meters, and it thins by e every 1/`fog_falloff` meters up (0, the default, keeps it as thick at any height) |
+| `fog_height`, `fog_falloff` | experimental: fog that lies low. `fog_density` is its thickness at `fog_height` meters, and it thins by e every 1/`fog_falloff` meters up (0, the default, keeps it as thick at any height). Fog that lies low, and `haze`, cover the sky near the horizon too, so they fade into it; fog as thick at any height leaves the sky clear |
 | `fog_sun_scatter` | experimental: how much sunlight the fog throws toward the eye: looking toward the sun, fog glows (0, the default, is none; 1 is a lot) |
 | `haze` | experimental: the thin air of long distances, per meter (0, the default, is none; 0.0002 to 0.001 suits open land): far hills turn pale and blue, as it takes blue out of their light first. It thins with height too, by e every 1200 m |
 | `ambient`, `exposure` | strength of the sky's light, overall brightness |
@@ -150,7 +150,8 @@ shadows. A material lets its own share of that light through with its custom pro
 
 **Auto exposure.** With `auto_exposure = true`, each frame the graphics card measures the
 picture's average brightness (of the log of each pixel's, so that a few very bright pixels do not
-darken everything) and the exposure moves toward what shows that average as middle grey, within
+darken everything), its middle counting about seven times as much as its corners and its darkest
+5% and brightest 2% left out, and the exposure moves toward what shows that average as middle grey, within
 `exposure_min_ev` and `exposure_max_ev`. It also measures how bright the brightest twentieth of
 the picture is: when that is more than 2.5 EV brighter than the average, past where the tone curve
 still shows detail once the average is middle grey, the exposure darkens by part of the

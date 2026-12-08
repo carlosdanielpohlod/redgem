@@ -245,6 +245,7 @@ struct ParticleUniforms {
   int sun_direction = kNoLocation;
   int boost = kNoLocation;
   int textured = kNoLocation;
+  int additive = kNoLocation;
   int scene_depth = kNoLocation;
   int near_plane = kNoLocation;
   int far_plane = kNoLocation;

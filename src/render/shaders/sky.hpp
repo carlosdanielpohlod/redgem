@@ -4,6 +4,7 @@
 
 #include "render/shaders/atmosphere.hpp"
 #include "render/shaders/clouds.hpp"
+#include "render/shaders/lit_air.hpp"
 
 namespace redgem::shaders {
 
@@ -94,17 +95,47 @@ vec3 airSky(vec3 d, bool withSun) {
 }
 )GLSL";
 
+// The dome seen through low fog and haze (lit_air.hpp's kAirLayers): as a surface 20 km off would
+// be, lit as the lit shader lights the air (render/sky_fog.hpp). Fog as thick at every height (no
+// falloff) leaves the sky alone.
+inline constexpr const char* kSkyFog = R"GLSL(
+uniform vec3 fogLight;           // the light the air throws toward the eye from all around (render_math::air_light)
+const float SKY_FOG_REACH = 20000.0;  // meters of air between the eye and the sky
+const float LOW_FOG_FROM = 0.01;      // per meter: fog thinning slower than this fades off the sky
+
+// The optical depth of a layer `density` thick at `base`, thinning by e every 1/falloff meters up,
+// along `d` from the eye out to the sky: as for a surface the reach away, so the sky just under the
+// horizon meets the fog there as the sky just over it does.
+float layerToSky(float density, float falloff, float base, vec3 d) {
+  return layerDepth(density, falloff, base, eyePosition, eyePosition + d * SKY_FOG_REACH);
+}
+
+// Fog that hardly thins going up fades off the sky, down to none as thick at every height (as far
+// as the sky, it would hide it whole).
+float lyingShare(float falloff) { return clamp(falloff / LOW_FOG_FROM, 0.0, 1.0); }
+
+vec3 skyThroughAir(vec3 color, vec3 d) {
+  float fog = layerToSky(fogDensity * lyingShare(fogFalloff), fogFalloff, fogHeight, d);
+  vec3 depth = vec3(fog) + HAZE_SPECTRUM * layerToSky(hazeDensity, HAZE_FALLOFF, 0.0, d);
+  vec3 fogShare = fog / max(depth, vec3(EPSILON));
+  vec3 glow = fogColor * (fogLight + sunColor * fogSunScatter * sunPhase(d) * fogShare);
+  vec3 through = exp(-depth);
+  return color * through + glow * (1.0 - through);
+}
+)GLSL";
+
 inline constexpr const char* kSkyMain = R"GLSL(
 in vec3 direction;
 const bool WITH_SUN = true;
 
+vec3 domeColor(vec3 d) {
+  if (skyAir > SWITCH_ON) return airSky(d, WITH_SUN);
+  return skyLight > SWITCH_ON ? picture(d) : gradient(d);
+}
+
 void main() {
   vec3 d = normalize(direction);
-  if (skyAir > SWITCH_ON) {
-    finalColor = vec4(airSky(d, WITH_SUN), 1.0);
-    return;
-  }
-  finalColor = vec4(skyLight > SWITCH_ON ? picture(d) : gradient(d), 1.0);
+  finalColor = vec4(skyThroughAir(domeColor(d), d), 1.0);
 }
 )GLSL";
 
@@ -128,7 +159,7 @@ void main() {
 inline std::string sky_fragment(const char* main) {
   return std::string("#version 330\n") + kAtmosphereCommon + kAtmosphereReading + kCloudLayer + kSkyLooks + main;
 }
-inline std::string sky_fragment() { return sky_fragment(kSkyMain); }
+inline std::string sky_fragment() { return sky_fragment((std::string(kAirLayers) + kSkyFog + kSkyMain).c_str()); }
 inline std::string sky_picture_fragment() { return sky_fragment(kSkyPictureMain); }
 
 }  // namespace redgem::shaders

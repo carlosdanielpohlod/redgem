@@ -573,6 +573,7 @@ redgem_add_library(redgem_runtime
   render/environment_quality.cpp
   render/sky_directions.cpp
   render/sky_harmonics.cpp
+  render/sky_fog.cpp
   render/half_float.cpp
   render/sky_sampling.cpp
   render/sky_cube.cpp
