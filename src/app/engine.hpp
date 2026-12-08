@@ -329,6 +329,9 @@ class Engine {
   void begin_scene_load(const std::string& name);
   void cancel_scene_load();
   void poll_scene_load();
+  // Says how far the background load has come now (Game.loading_progress); it never goes back.
+  void track_load_progress();
+  float load_progress_now() const;
   void finish_scene_load(LoadResult loaded);
   void fail_scene_load(const std::string& name, std::string error);
   // This frame's share of making the scene read ready (see SceneActivation).

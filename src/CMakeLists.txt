@@ -31,6 +31,7 @@ set(REDGEM_PRELUDE_SOURCES
   ${CMAKE_SOURCE_DIR}/ruby/engine/game_menu_screen.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/game_menu_theme.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/game_menu_look.rb
+  ${CMAKE_SOURCE_DIR}/ruby/engine/game_menu_loading.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/game_menu_camera_path.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/game_menu_settings.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/settings.rb

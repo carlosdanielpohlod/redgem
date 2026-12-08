@@ -43,6 +43,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   the arc thrown water follows, streaked and whiter as it falls, frayed to nothing at its edges,
   with a round foam pool, mist and spray where it lands. Both can play a looping sound (`sound:`).
   See "Rivers and waterfalls" in the level guide, and `games/river`.
+- A loading screen while a scene loads in the background (`Game.load_scene_async`, and the
+  menu's Restart, which now loads that way): the scene's name, a bar that fills with the load's
+  real progress and moving dots, in the menus' theme. Games style it with game.json's menu screen
+  `loading`, `GameMenu::LoadingScreen.theme =` and the theme's new `loading` section, or draw
+  their own with `Game.on_loading`. `Game.loading_progress` says how far the load has come, from
+  0.0 to 1.0: the file read and its pictures decoded, then its bodies, navigation grid and
+  textures and meshes made ready.
 - Ground cover (`GroundCover.field`, experimental): dense, low cover for a forest's floor, so its
   ground picture no longer shows flat between the plants at eye level. It is a grass field whose
   blades are cards, each showing one cell of the template material's picture, an atlas of fallen
@@ -71,6 +78,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A character (`body = "character"`) left standing on a slope it can walk on no longer slides
+  slowly down it. Each step, the ground took only the part of gravity that went into the slope
+  and let the part along it through: about 0.1 m a second on a 20 degree slope. The ground now
+  takes the part along the slope too, so the character stays put. Walking up and down slopes,
+  falling, and sliding down slopes too steep to walk on are unchanged.
 - Normal maps lit their bumps as dents: their green (up the picture, as glTF and OpenGL lay it)
   was read as down it. Objects' normal maps and ground layers' now light as they do in the
   modeling tools they were made in. On the island's rocks, stumps and logs, the engine's shading

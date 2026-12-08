@@ -97,11 +97,12 @@ class GameMenu < Behaviour
     @look.left
   end
 
-  # Starts the scene over.
+  # Starts the scene over, in the background: the loading screen shows until it is ready (see
+  # LoadingScreen).
+  # (The menu closes first: a load that fails or is cancelled leaves the game going on.)
   def restart
-    Time.scale = RUNNING
-    @look.left
-    Game.load_scene(Game.scene_name)
+    resume
+    Game.load_scene_async(Game.scene_name)
   end
 
   # Ends the game with a message and offers to play again.
@@ -133,20 +134,23 @@ class GameMenu < Behaviour
   # Settings.ui_scale, a narrow window), so that the menu always fits: it already takes the
   # screen's height, so a larger interface size grows the game's HUD, not the menu. As they are
   # where there is no screen.
-  def scale = [height_share, width_share].compact.min || 1.0
+  def scale = GameMenu.screen_scale
+
+  # The same, for anything drawn with the menus' look (its loading screen too), menu or not.
+  def self.screen_scale = [height_share, width_share].compact.min || 1.0
+
+  # The menu's scale as the room in height allows (nil with no screen), and as the width does.
+  def self.height_share
+    room = [UI.reference[1], UI.height].select(&:positive?).min
+    room && room.to_f / REFERENCE_HEIGHT
+  end
+
+  def self.width_share = UI.width.positive? ? UI.width.to_f / REFERENCE_WIDTH : nil
 
   # A size of the menu's, as it is drawn on this screen.
   def scaled(size) = (size * scale).to_i
 
   private
-
-  # The menu's scale as the room in height allows (nil with no screen), and as the width does.
-  def height_share
-    room = [UI.reference[1], UI.height].select(&:positive?).min
-    room && room.to_f / REFERENCE_HEIGHT
-  end
-
-  def width_share = UI.width.positive? ? UI.width.to_f / REFERENCE_WIDTH : nil
 
   # Where the first button sits: as the screen's own theme says, else as the screen does, else as
   # the menu's theme does.

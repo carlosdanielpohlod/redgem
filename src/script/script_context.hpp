@@ -215,6 +215,9 @@ struct ScriptContext {
   bool cancel_scene_load = false;
   std::string loading_scene;  // nonempty while the current world is frozen for a background read
   std::string loading_error;  // last failed read, retained until the next request
+  // How far the background load has come, 0 to 1 (see load_progress.hpp); all of it once the last
+  // one is done. Scripts see it while the loading screen is up (Game.loading_progress), 0 otherwise.
+  float loading_progress = 0.0f;
   // The world is frozen as while loading, until every machine of a network game has the level it
   // changes to (Game.__hold, from Network's level change).
   bool level_held = false;

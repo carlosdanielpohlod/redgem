@@ -1547,6 +1547,9 @@ module Game
   # the last asynchronous read error, or nil; cleared by the next load request
   %a{redgem:experimental}
   def self.loading_error: () -> (String | nil)
+  # how far the scene being loaded in the background has come, 0.0 to 1.0 (reading the file, then making it ready); never goes back; 0.0 while none is
+  %a{redgem:experimental}
+  def self.loading_progress: () -> Float
   # cancels a pending asynchronous request; returns whether one was pending (false, cancelling nothing, during a change of level with the others)
   %a{redgem:experimental}
   def self.cancel_scene_load: () -> bool
@@ -1719,6 +1722,20 @@ class GameMenu < Behaviour
   # whether any menu is open now; a HUD can hide while one is
   %a{redgem:experimental}
   def self.open?: () -> bool
+end
+
+# The loading screen a background scene load shows unless the game draws its own (Game.on_loading): the scene's name, a bar that fills as it loads and moving dots, in the menus' theme.
+%a{redgem:experimental}
+class GameMenu::LoadingScreen
+  # the theme it is drawn with: the menus', then game.json's menu screen "loading", then its own
+  %a{redgem:experimental}
+  def self.theme: () -> UI::Theme
+  # changes how it looks (over the menus' theme); its sizes are the theme's loading section; nil takes it away
+  %a{redgem:experimental}
+  def self.theme=: (Hash[Symbol, untyped] | nil changes) -> (Hash[Symbol, untyped] | nil)
+  # what a scene is called on it: the game's text "scenes.<name>" when it has one, else the name
+  %a{redgem:experimental}
+  def self.shown_name: (String scene) -> String
 end
 
 # A screen of the GameMenu.

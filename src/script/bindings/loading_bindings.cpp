@@ -34,6 +34,16 @@ mrb_value loading_scene(mrb_state* mrb, mrb_value) {
   return name.empty() ? mrb_nil_value() : text_value(mrb, name);
 }
 
+// Whether the loading screen is up: a scene loads, or the world is held for the others' level.
+bool loading_shown(const ScriptContext& ctx) { return !ctx.loading_scene.empty() || ctx.level_held; }
+
+// Game.loading_progress: how far the scene being loaded has come, 0 to 1 (all of it while a network
+// game waits for the others after this machine's load); 0 while the loading screen is not up.
+mrb_value loading_progress(mrb_state* mrb, mrb_value) {
+  const auto& ctx = context(mrb);
+  return mrb_float_value(mrb, loading_shown(ctx) ? ctx.loading_progress : 0.0);
+}
+
 mrb_value loading_error(mrb_state* mrb, mrb_value) {
   const auto& error = context(mrb).loading_error;
   return error.empty() ? mrb_nil_value() : text_value(mrb, error);
@@ -73,6 +83,7 @@ void install_loading_bindings(mrb_state* mrb) {
   mrb_define_module_function(mrb, game, "loading?", loading, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, game, "loading_scene", loading_scene, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, game, "loading_error", loading_error, MRB_ARGS_NONE());
+  mrb_define_module_function(mrb, game, "loading_progress", loading_progress, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, game, "__cancel_scene_load", cancel_loading, MRB_ARGS_NONE());
 }
 }  // namespace redgem

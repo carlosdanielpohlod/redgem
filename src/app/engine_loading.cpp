@@ -4,6 +4,7 @@
 #include <memory>
 #include <utility>
 
+#include "app/load_progress.hpp"
 #include "app/scene_files.hpp"
 #include "app/scene_loader.hpp"
 #include "core/log.hpp"
@@ -48,6 +49,7 @@ void Engine::request_scene(const std::string& name) {
 
 void Engine::begin_scene_load(const std::string& name) {
   context_.loading_scene = name;
+  context_.loading_progress = load_progress::kNone;
   scripts_->begin_loading_screen();
   SceneLoader& loader = options_.scene_loader ? *options_.scene_loader : shared_scene_loader();
   scene_load_ = loader.submit(options_.game_dir, name, presenter_->draws_pictures());
@@ -59,6 +61,7 @@ void Engine::begin_scene_load(const std::string& name) {
 void Engine::poll_scene_load() {
   if (activation_) return advance_activation();
   if (!scene_load_) return;
+  track_load_progress();
   auto loaded = scene_load_->take();
   if (!loaded) return;
   for (const auto& [level, text] : loaded->messages) log::write(level, text);
@@ -85,13 +88,25 @@ void Engine::fail_scene_load(const std::string& name, std::string error) {
 
 void Engine::advance_activation() {
   const FrameBudget budget(options_.activation_time, kActivationSecondsPerFrame);
-  if (activation_->advance(budget, *presenter_, kActivationUploadBytesPerFrame)) complete_activation();
+  const bool ready = activation_->advance(budget, *presenter_, kActivationUploadBytesPerFrame);
+  track_load_progress();
+  if (ready) complete_activation();
+}
+
+void Engine::track_load_progress() {
+  context_.loading_progress = std::max(context_.loading_progress, load_progress_now());
+}
+
+float Engine::load_progress_now() const {
+  if (activation_) return load_progress::while_activating(activation_->progress(*presenter_));
+  return scene_load_ ? load_progress::while_reading(scene_load_->progress()) : load_progress::kNone;
 }
 
 void Engine::complete_activation() {
   const std::unique_ptr<SceneActivation> incoming = std::move(activation_);
   incoming->make_world();  // (nothing is left, but when it is done all at once)
   cancel_scene_load();     // (nothing to drop: the presenter's readied assets are the scene's)
+  context_.loading_progress = load_progress::kAll;
   switch_to(*incoming);
   log::info("scene '" + incoming->name() + "' loaded");
 }

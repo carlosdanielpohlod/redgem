@@ -273,6 +273,8 @@ unit/temp_dirs_test.cpp
   integration/physics_world_test.cpp
   integration/character_replay_test.cpp
   integration/character_resize_test.cpp
+  integration/load_progress_test.cpp
+  integration/character_slope_test.cpp
   integration/threaded_physics_test.cpp
   integration/physics_debug_test.cpp
   integration/physics_queries_test.cpp

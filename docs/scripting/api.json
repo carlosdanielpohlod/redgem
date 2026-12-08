@@ -4839,6 +4839,14 @@
           "about": "the last asynchronous read error, or nil; cleared by the next load request"
         },
         {
+          "name": "loading_progress",
+          "stability": "experimental",
+          "static": true,
+          "params": [],
+          "returns": {"type": "Float"},
+          "about": "how far the scene being loaded in the background has come, 0.0 to 1.0 (reading the file, then making it ready); never goes back; 0.0 while none is"
+        },
+        {
           "name": "cancel_scene_load",
           "stability": "experimental",
           "static": true,
@@ -4897,7 +4905,7 @@
           "about": "the version in game.json (\"1.2.0\"), or nil"
         }
       ],
-      "notes": "While an asynchronous read is pending, physics, animations and normal behaviour callbacks pause.\nInput, networking, HTTP callbacks, audio and presentation continue. The loading callback can use\n`UI`, handle cancel buttons and animate using its unscaled delta; `Time.delta` is zero during\nloading. The pointer is released while the screen is shown. The default screen draws a translated\nloading label over the old world. A callback error is reported once and disables it for that load.\n\nUnsafe names are rejected immediately; missing or unreadable files are reported through\n`Game.loading_error` after the request runs. The old world stays intact if reading fails or is cancelled. The most recent request wins;\n`Game.load_scene` also supersedes an asynchronous request. Globals survive successful activation,\nbut the old scene's loading callback is removed before the next scene's setup runs. Errors are\nreported through `Game.loading_error` and the event log. At most eight background requests/results can be\noutstanding across the process, using one shared reader; a full queue fails without changing the\nworld. Cancelling an active read discards its result; it does not interrupt the file parser.\n\nFile reading, glTF parsing and, for a game shown in a window, picture decoding happen on the\nworker. The scene read is then made ready over the next loading frames while the old one is still\nshown: its physics bodies are made in batches of about 4 ms a frame, its textures and meshes go to\nthe graphics card about 8 MiB a frame, and the swap happens once all of it is ready. Every script\nof the new scene starts in that one frame, so a behaviour's first update sees the complete level.\nCreating the scene's objects, its water and its navigation bake still take one frame each. The old\nand incoming scene coexist in memory until the swap. Fixed-step offline runs (including\nrecordings and scripted replays) wait for the reader before advancing, then make the scene ready\nall at once after exactly one loading frame, so completion depends neither on thread scheduling\nnor on the real clock. Networked runs and dedicated-server rooms keep the background reader and\nthe spread activation even in fixed-step mode; a dedicated server's rooms share their loop. Closing the process waits for an active parser to return.",
+      "notes": "While an asynchronous read is pending, physics, animations and normal behaviour callbacks pause.\nInput, networking, HTTP callbacks, audio and presentation continue. The loading callback can use\n`UI`, handle cancel buttons and animate using its unscaled delta; `Time.delta` is zero during\nloading. The pointer is released while the screen is shown. The default screen is the menus'\n(GameMenu::LoadingScreen): the scene's name, a bar that fills with `Game.loading_progress`, a\ntranslated loading label and moving dots, over the old world, in the menus' theme. A callback error is reported once and disables it for that load.\n\nUnsafe names are rejected immediately; missing or unreadable files are reported through\n`Game.loading_error` after the request runs. The old world stays intact if reading fails or is cancelled. The most recent request wins;\n`Game.load_scene` also supersedes an asynchronous request. Globals survive successful activation,\nbut the old scene's loading callback is removed before the next scene's setup runs. Errors are\nreported through `Game.loading_error` and the event log. At most eight background requests/results can be\noutstanding across the process, using one shared reader; a full queue fails without changing the\nworld. Cancelling an active read discards its result; it does not interrupt the file parser.\n\nFile reading, glTF parsing and, for a game shown in a window, picture decoding happen on the\nworker. The scene read is then made ready over the next loading frames while the old one is still\nshown: its physics bodies are made in batches of about 4 ms a frame, its textures and meshes go to\nthe graphics card about 8 MiB a frame, and the swap happens once all of it is ready. Every script\nof the new scene starts in that one frame, so a behaviour's first update sees the complete level.\nCreating the scene's objects, its water and its navigation bake still take one frame each. The old\nand incoming scene coexist in memory until the swap. Fixed-step offline runs (including\nrecordings and scripted replays) wait for the reader before advancing, then make the scene ready\nall at once after exactly one loading frame, so completion depends neither on thread scheduling\nnor on the real clock. Networked runs and dedicated-server rooms keep the background reader and\nthe spread activation even in fixed-step mode; a dedicated server's rooms share their loop. Closing the process waits for an active parser to return.",
       "guide": "gameplay.md#a-loading-screen"
     },
     {
@@ -5333,17 +5341,66 @@
       "internal": [
         "closed",
         "game_menu",
+        "height_share",
         "on_destroy",
         "open_menus",
         "opened",
         "read_game_menu",
         "scale",
         "scaled",
+        "screen_scale",
         "start",
         "theme_layer",
-        "update"
+        "update",
+        "width_share"
       ],
       "guide": "gameplay.md#pause-and-the-flow-between-screens"
+    },
+    {
+      "name": "GameMenu::LoadingScreen",
+      "stability": "experimental",
+      "kind": "class",
+      "about": "The loading screen a background scene load shows unless the game draws its own (Game.on_loading): the scene's name, a bar that fills as it loads and moving dots, in the menus' theme.",
+      "guide": "gameplay.md#a-loading-screen",
+      "methods": [
+        {
+          "name": "theme",
+          "stability": "experimental",
+          "static": true,
+          "params": [],
+          "returns": {"type": "UI::Theme"},
+          "about": "the theme it is drawn with: the menus', then game.json's menu screen \"loading\", then its own"
+        },
+        {
+          "name": "theme=",
+          "stability": "experimental",
+          "static": true,
+          "params": [
+            {"name": "changes", "type": "Hash[Symbol, untyped] | nil"}
+          ],
+          "returns": {"type": "Hash[Symbol, untyped] | nil"},
+          "about": "changes how it looks (over the menus' theme); its sizes are the theme's loading section; nil takes it away",
+          "example": "GameMenu::LoadingScreen.theme = { loading: { bar_width: 600, spinner: nil }, colors: { accent: :gold } }"
+        },
+        {
+          "name": "shown_name",
+          "stability": "experimental",
+          "static": true,
+          "params": [
+            {"name": "scene", "type": "String"}
+          ],
+          "returns": {"type": "String"},
+          "about": "what a scene is called on it: the game's text \"scenes.<name>\" when it has one, else the name"
+        }
+      ],
+      "internal": [
+        "bar_box",
+        "draw",
+        "instance",
+        "own_layer",
+        "scaled",
+        "theme_layer"
+      ]
     },
     {
       "name": "GameMenu::Screen",

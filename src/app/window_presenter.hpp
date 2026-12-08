@@ -81,6 +81,9 @@ class WindowPresenter final : public Presenter {
   bool prepare_scene(const SceneDesc& desc, int generation, std::size_t bytes, const FrameBudget& budget) override {
     return painter_.prepare(desc, generation, bytes, budget);
   }
+  float prepared_share(const SceneDesc& desc, int generation) const override {
+    return painter_.prepared_share(desc, generation);
+  }
   void drop_prepared_scene() override { painter_.drop_prepared(); }
   bool draws_pictures() const override { return true; }
   void apply_display(const DisplaySettings& display) override;
