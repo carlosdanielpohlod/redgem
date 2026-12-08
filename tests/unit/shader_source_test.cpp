@@ -76,6 +76,14 @@ bool starts_with(const std::string& text, const std::string& start) {
 
 bool contains(const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; }
 
+// The number a GLSL constant `name` is set to in `source` ("const float NAME = 0.08;").
+float glsl_number(const std::string& source, const std::string& name) {
+  const std::string assigned = name + " = ";
+  const std::size_t at = source.find(assigned);
+  REQUIRE(at != std::string::npos);
+  return std::stof(source.substr(at + assigned.size()));
+}
+
 }  // namespace
 
 TEST_CASE("on phones a shader starts with their header instead of the desktop version") {
@@ -303,9 +311,16 @@ TEST_CASE("the screen's picture is encoded with the same sRGB curve color pictur
   CHECK(contains(lit, shaders::kSrgbDecode));                  // and defined
 }
 
-TEST_CASE("the adaptation shader exposes for middle grey as the engine's math does") {
+TEST_CASE("the adaptation shader exposes for middle grey, and guards the highlights, as the engine's math does") {
   const std::string grey = std::to_string(render_math::kMiddleGreyLog2).substr(0, 6);  // "-2.473"
   CHECK(contains(shaders::kAdaptFragment, "MIDDLE_GREY_LOG2 = " + grey));
+  const std::string adapt = shaders::kAdaptFragment;
+  CHECK(glsl_number(adapt, "HIGHLIGHT_SHARE") == doctest::Approx(render_math::kHighlightShare));
+  CHECK(glsl_number(adapt, "HIGHLIGHT_ROOM") == doctest::Approx(render_math::kHighlightRoom));
+  CHECK(glsl_number(adapt, "HIGHLIGHT_GUARD") == doctest::Approx(render_math::kHighlightGuard));
+  CHECK(glsl_number(adapt, "HIGHLIGHT_BINS") == doctest::Approx(static_cast<float>(render_math::kHighlightBins)));
+  CHECK(glsl_number(adapt, "HIGHLIGHT_BIN_LOW") == doctest::Approx(render_math::kHighlightBinLow));
+  CHECK(glsl_number(adapt, "HIGHLIGHT_BIN_WIDTH") == doctest::Approx(render_math::kHighlightBinWidth));
 }
 
 TEST_CASE("the lit shader reads the air's haze and clouds only when the scene has the air") {

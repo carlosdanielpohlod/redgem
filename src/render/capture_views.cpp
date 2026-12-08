@@ -19,10 +19,8 @@ Vector3 shadow_map_vertical(Vector3 sun_axis) {
   return std::fabs(sun_axis.y) > kNearlyVertical ? kForwardAxis : kUpAxis;
 }
 
-SunView fit_sun_view(Vector3 camera_position, Vector3 camera_target, Vec3 to_sun) {
-  const Vector3 forward = Vector3Normalize(Vector3Subtract(camera_target, camera_position));
-  const Vector3 ahead = Vector3Add(camera_position, Vector3Scale(forward, kShadowExtent * kShadowFocusAhead));
-  return snapped_sun_view(ahead, to_sun, kShadowExtent / static_cast<float>(kShadowMapSize));
+SunView fit_sun_view(Vector3 camera_position, Vec3 to_sun) {
+  return snapped_sun_view(camera_position, to_sun, kShadowExtent / static_cast<float>(kShadowMapSize));
 }
 
 SunView snapped_sun_view(Vector3 ahead, Vec3 to_sun, float texel_size, float distance) {

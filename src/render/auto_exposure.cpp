@@ -14,6 +14,12 @@ void take(const std::optional<Value>& override_value, Value& out) {
 // Whether the scene got brighter than the exposure is adapted to.
 bool brightening(float current, float target) { return target > current; }
 
+// EV over middle grey of a measured log2 luminance; a broken measure (endless, not a number) is
+// middle grey.
+float ev_of(float log2_luminance) {
+  return std::isfinite(log2_luminance) ? log2_luminance - render_math::kMiddleGreyLog2 : 0.0f;
+}
+
 }  // namespace
 
 AutoExposure with_overrides(AutoExposure settings, const AutoExposureOverrides& overrides) {
@@ -29,8 +35,12 @@ AutoExposure with_overrides(AutoExposure settings, const AutoExposureOverrides& 
 
 namespace render_math {
 
-float target_ev(float mean_log2, const AutoExposure& settings) {
-  const float ev = std::isfinite(mean_log2) ? mean_log2 - kMiddleGreyLog2 : 0.0f;
+float target_ev(const Metered& metered, const AutoExposure& settings) {
+  const float mean = ev_of(metered.mean_log2);
+  // (A broken measure of the highlights leaves the mean alone.)
+  const float past_room =
+      std::isfinite(metered.bright_log2) ? ev_of(metered.bright_log2) - kHighlightRoom - mean : 0.0f;
+  const float ev = mean + kHighlightGuard * std::max(past_room, 0.0f);
   return std::clamp(ev, settings.min_ev, std::max(settings.max_ev, settings.min_ev));
 }
 

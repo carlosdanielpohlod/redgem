@@ -90,6 +90,21 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   and let the part along it through: about 0.1 m a second on a 20 degree slope. The ground now
   takes the part along the slope too, so the character stays put. Walking up and down slopes,
   falling, and sliding down slopes too steep to walk on are unchanged.
+- With auto exposure, a bright sky seen through a dark forest turned into a white blur. The
+  exposure followed the picture's average alone, which the dark trees pull down, so the sky and its
+  clouds were shown far past what the tone curve keeps detail in, and bloom spread their glow over
+  the leaves. Auto exposure now also measures the brightest twentieth of the picture, and when
+  that is more than 2.5 EV brighter than the average it darkens the picture by most of the
+  difference. Bloom now glows only from what shows more than 3 EV over middle grey (it started
+  at 2.5 EV), so a bright sky no longer veils what is in front of it.
+- Sun shadows changed as the camera turned in place. Each shadow cascade was fitted around the
+  stretch of the view ahead of the camera, so turning handed a spot of ground from one cascade to
+  another (soft to sharp, fine to coarse), and its shadow popped; the far cascades were also drawn
+  again every frame of a turn. Each cascade now covers the ground all around the camera, which only
+  moving the camera changes, and near its border a point blends into the next cascade instead of
+  switching to it at a seam. A cascade's texels are about a third wider than before (at a 60
+  degree 16:9 view), and the single map of one cascade reaches 45 m every way instead of about
+  70 m ahead.
 - Normal maps lit their bumps as dents: their green (up the picture, as glTF and OpenGL lay it)
   was read as down it. Objects' normal maps and ground layers' now light as they do in the
   modeling tools they were made in. On the island's rocks, stumps and logs, the engine's shading
