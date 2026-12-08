@@ -34,9 +34,8 @@ struct Color {
 struct ImageData {
   std::vector<std::uint8_t> encoded;  // PNG/JPEG/static WebP bytes as stored in the .glb
   std::string file_extension;         // file-type hint for the image decoder
-
-  // Whether its file's bytes were let go (release_picture_files): the picture lives on the card.
-  bool released() const { return encoded.empty(); }
+  // Its file's bytes were let go (release_picture_files): the picture lives on the card only.
+  bool released = false;
 };
 
 // Lets go of the file bytes of the first `count` pictures (those the graphics card holds by now),

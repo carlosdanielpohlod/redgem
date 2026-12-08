@@ -31,7 +31,17 @@ void FramePainter::follow_game(const FrameView& view) {
   renderer_.set_auto_exposure(view.auto_exposure);
   if (view.material_emission != nullptr) renderer_.set_material_emission(*view.material_emission);
   renderer_.follow_terrain_weights(view.scene_desc);  // (Terrain.paint_by_rules)
-  // (Scene.spawn_prefab, Grass.field: the scene's own assets are not sent again.)
+  follow_added_assets(view);
+}
+
+// Scene.spawn_prefab, Grass.field: the scene's own assets are not sent again, unless the renderer
+// holds others than the game's (the editor's, from before the game started).
+void FramePainter::follow_added_assets(const FrameView& view) {
+  if (!renderer_.holds_part_of(view.scene_desc)) {
+    take_scene(view);
+    took_added_assets_ = true;
+    return;
+  }
   if (renderer_.follow_new_assets(view.scene_desc)) took_added_assets_ = true;
 }
 

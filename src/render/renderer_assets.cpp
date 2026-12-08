@@ -2,6 +2,7 @@
 
 #include "render/renderer_impl.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -40,7 +41,7 @@ int base_image_of(const SceneDesc& desc, int material) {
 // they were let go (see release_picture_files).
 Image cpu_picture(const SceneDesc& desc, const std::vector<Texture2D>& textures, int image) {
   const ImageData& data = desc.images[static_cast<std::size_t>(image)];
-  if (!data.released()) return decode_picture(data.encoded);
+  if (!data.released) return decode_picture(data.encoded);
   return is_index_of(image, textures.size()) ? picture_from_card(textures[static_cast<std::size_t>(image)]) : Image{};
 }
 
@@ -187,7 +188,11 @@ Texture2D Renderer::scene_texture(int image) const {
   return textures[static_cast<std::size_t>(image)];
 }
 
-std::size_t Renderer::scene_texture_count() const { return impl_->textures.size(); }
+std::size_t Renderer::scene_texture_count() const {
+  const auto& textures = impl_->textures;
+  const auto unloaded = std::find_if(textures.begin(), textures.end(), [](const Texture2D& t) { return !loaded(t); });
+  return static_cast<std::size_t>(unloaded - textures.begin());
+}
 
 std::uint64_t Renderer::scene_upload_count() const { return impl_->scene_uploads; }
 

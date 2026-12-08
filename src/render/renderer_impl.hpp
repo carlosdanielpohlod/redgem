@@ -739,6 +739,8 @@ struct Renderer::Impl {
 
   // Assets are only ever appended to a scene: these upload whatever is new.
   void upload_new_textures(const SceneDesc& desc);
+  // Whether `desc` has pictures, materials or meshes not on the card yet.
+  bool lacks_some_of(const SceneDesc& desc) const;
   void upload_new_materials(const SceneDesc& desc);
   void upload_new_meshes(const SceneDesc& desc);
   // The morph texture made again when parts with shape keys were added.

@@ -60,7 +60,7 @@ class Renderer {
   void drop_staged();
   // Borrows an uploaded image for this frame, or returns an empty texture. Never unload it.
   Texture2D scene_texture(int image) const;
-  // How many of the scene's pictures are on the card (its first ones).
+  // How many of the scene's first pictures are on the card (up to the first that did not go up).
   std::size_t scene_texture_count() const;
   std::uint64_t scene_upload_count() const;
   // Keep replaced scene textures alive until queued UI draws have finished.
@@ -75,6 +75,9 @@ class Renderer {
   // River.new's water, a spawned prefab's), and the pictures and materials added with them: cheap
   // enough to call every frame. Says whether there were any.
   bool follow_new_assets(const SceneDesc& desc);
+  // Whether every asset on the card is one of `desc`'s, at its place: then what `desc` added since
+  // can follow (follow_new_assets). Not so when the renderer holds more than `desc` has.
+  bool holds_part_of(const SceneDesc& desc) const;
   // Camera of the scene's main camera object (or a default one).
   Camera3D scene_camera(const Scene& scene) const;
   // Draws the scene with its environment (sky, fog) and post-processing (bloom, tone mapping,

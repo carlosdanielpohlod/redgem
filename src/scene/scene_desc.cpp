@@ -25,6 +25,7 @@ std::size_t release_picture_files(std::vector<ImageData>& images, std::size_t co
   for (std::size_t i = 0; i < std::min(count, images.size()); ++i) {
     freed += images[i].encoded.capacity();
     std::vector<std::uint8_t>().swap(images[i].encoded);
+    images[i].released = true;
   }
   return freed;
 }

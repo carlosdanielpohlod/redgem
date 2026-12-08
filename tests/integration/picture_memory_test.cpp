@@ -73,7 +73,7 @@ void frame(Engine& engine) { engine.frame(config::kDefaultFixedDeltaSeconds); }
 
 std::size_t released_pictures(const std::vector<ImageData>& images) {
   std::size_t released = 0;
-  for (const ImageData& image : images) released += image.released() ? 1 : 0;
+  for (const ImageData& image : images) released += image.released ? 1 : 0;
   return released;
 }
 
@@ -94,13 +94,14 @@ TEST_CASE("letting go of pictures' files frees their bytes and keeps what they a
   const std::size_t freed = release_picture_files(images, kPicturesOnCard);
   CHECK(freed >= kPicturesOnCard * kPictureBytes);
   REQUIRE(images.size() == kPictures);
-  CHECK(images[0].released());
-  CHECK(images[1].released());
+  CHECK(images[0].released);
+  CHECK(images[1].released);
   CHECK(images[0].encoded.capacity() == 0);
   CHECK(images[0].file_extension == kExtension);
-  CHECK_FALSE(images[2].released());
+  CHECK_FALSE(images[2].released);
   CHECK(release_picture_files(images, kPictures + 1) >= kPictureBytes);  // (more than there are)
   CHECK(released_pictures(images) == kPictures);
+  CHECK_FALSE(ImageData{}.released);  // (a picture with no bytes to begin with was not let go)
 }
 
 TEST_CASE("once a frame is shown, the scene keeps no file bytes of the pictures on the card") {
@@ -113,9 +114,9 @@ TEST_CASE("once a frame is shown, the scene keeps no file bytes of the pictures 
   frame(*engine);
   const auto& images = engine->scene_desc().images;
   REQUIRE(images.size() == kPictures);
-  CHECK(images[0].released());
-  CHECK(images[1].released());
-  CHECK_FALSE(images[2].released());  // (not on the card yet: it is still to be sent)
+  CHECK(images[0].released);
+  CHECK(images[1].released);
+  CHECK_FALSE(images[2].released);  // (not on the card yet: it is still to be sent)
   CHECK(images[2].encoded.size() == kPictureBytes);
   presenter.on_card = kPictures;
   frame(*engine);
