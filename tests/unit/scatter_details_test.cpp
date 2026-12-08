@@ -44,6 +44,9 @@ ScatterSet grass(std::vector<ScatterDetail> base, std::vector<ScatterDetail> mid
   return set;
 }
 
+// Whether two points are the same, axis by axis.
+bool same(Vec3 a, Vec3 b) { return a.x == b.x && a.y == b.y && a.z == b.z; }
+
 }  // namespace
 
 TEST_CASE("a detail's distance is where a copy shows it at its size on screen") {
@@ -203,4 +206,29 @@ TEST_CASE("a tree keeps its weak shipped levels: only small plants' give way") {
   CHECK(strong_levels(tree, triangles).lods.size() == 1);
   tree.places = {Transform{}};
   CHECK(strong_levels(tree, triangles).lods.empty());
+}
+
+TEST_CASE("a set's own levels share cells that hold every one of their meshes") {
+  constexpr Vec3 kBaseLow{-1.0f, 0.0f, -1.0f};
+  constexpr Vec3 kBaseHigh{1.0f, 2.0f, 1.0f};
+  constexpr Vec3 kMidLow{-3.0f, -1.0f, 0.0f};
+  constexpr Vec3 kMidHigh{0.0f, 1.0f, 4.0f};
+  Bounds base;
+  base.include(kBaseLow);
+  base.include(kBaseHigh);
+  Bounds mid;
+  mid.include(kMidLow);
+  mid.include(kMidHigh);
+  ScatterSet set = grass({}, {});
+  set.lods.clear();
+  const Bounds held = levels_bounds(set, {base, mid});
+  CHECK(same(held.min, kBaseLow));
+  CHECK(same(held.max, kBaseHigh));
+  set.lods.push_back({kNoIndex, kMidFrom, {}});  // (a level of no mesh adds nothing)
+  CHECK(same(levels_bounds(set, {base, mid}).max, kBaseHigh));
+  set.lods.front().mesh = kMid;
+  const Bounds both = levels_bounds(set, {base, mid});
+  CHECK(same(both.min, Vec3{kMidLow.x, kMidLow.y, kBaseLow.z}));
+  CHECK(same(both.max, Vec3{kBaseHigh.x, kBaseHigh.y, kMidHigh.z}));
+  CHECK_FALSE(levels_bounds(set, {}).valid);
 }

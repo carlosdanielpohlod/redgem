@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <vector>
 
+#include "render/instance_batches.hpp"
 #include "scene/scene_desc.hpp"
 
 namespace redgem::render_math {
@@ -88,6 +89,7 @@ struct SeeThroughDraw {
   std::size_t first = 0;
   std::size_t count = 0;
   bool mirrored = false;  // drawn with clockwise front faces (see InstanceBatch)
+  int range = kOwnRange;  // the distances a scattered level drawn from another's records is drawn over
 };
 // The farthest first, so that each is mixed over what lies behind it; at the same distance, in
 // the order they came.

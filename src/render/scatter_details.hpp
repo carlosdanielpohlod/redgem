@@ -18,7 +18,8 @@
 namespace redgem::render_math {
 
 // One level a set is drawn with: its mesh, its distances, and which of the set's own levels it
-// draws the records of (0 the base mesh, then each lod): a made level shares them.
+// belongs to (0 the base mesh, then each lod). Every level of a set draws the same records, one a
+// copy: the first level's, each other over its own distances (a level range).
 struct DrawnLevel {
   int mesh = kNoIndex;
   LevelSpan span;
@@ -35,6 +36,10 @@ float detail_distance(const ScatterDetail& detail, float scale, float tan_half_f
 // (QualityCaps::level_detail).
 std::vector<DrawnLevel> drawn_levels(const ScatterSet& set, float scale, float tan_half_fov,
                                      float made_reach = kFullReach);
+
+// The bounds holding the meshes of all of a set's own levels (`bounds` by mesh index, in each
+// mesh's own space), which share its copies' records and cells. Not valid when it has none.
+Bounds levels_bounds(const ScatterSet& set, const std::vector<Bounds>& bounds);
 
 // The longest axis of the largest copy's scale (1 for a set of none).
 float largest_scale(const ScatterSet& set);

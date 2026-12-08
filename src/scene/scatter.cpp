@@ -148,7 +148,7 @@ std::vector<ScatterLevel> scatter_levels(const ScatterSet& set) {
 // --- A scene's sets -----------------------------------------------------------------------------
 
 int Scattered::add(ScatterSet set) {
-  if (records() + set.places.size() * (set.lods.size() + 1) > kMaxScatteredCopies) return 0;
+  if (copies() + set.places.size() > kMaxScatteredCopies) return 0;
   set.id = next_id_++;
   sets_.push_back(std::move(set));
   changed();
@@ -171,12 +171,6 @@ void Scattered::clear() {
 std::size_t Scattered::copies() const {
   std::size_t total = 0;
   for (const ScatterSet& set : sets_) total += set.places.size();
-  return total;
-}
-
-std::size_t Scattered::records() const {
-  std::size_t total = 0;
-  for (const ScatterSet& set : sets_) total += set.places.size() * (set.lods.size() + 1);
   return total;
 }
 
