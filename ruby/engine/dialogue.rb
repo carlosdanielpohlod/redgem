@@ -1,6 +1,7 @@
 # Conversations with the people of a game, written in dialogue files: dialogues/<name>.json, each a
 # set of lines (nodes) that lead to one another, some with choices for the player. Their texts are
-# I18n keys; conditions and effects read and change GameVariables and quest stages:
+# I18n keys, whose {placeholders} show GameVariables (see Dialogue.placeholders); conditions and
+# effects read and change GameVariables and quest stages:
 #
 #   {
 #     "start": "hello",
@@ -32,6 +33,7 @@
 # say it chose what it was not offered.
 module Dialogue
   EVENTS = %i[start line end event].freeze
+  PLACEHOLDER_START = "{".freeze
   @handlers = {}
   @scripts = {}
   @mirrors = {}   # on the host: the conversations of the other players, by their machine's id
@@ -80,6 +82,17 @@ module Dialogue
       raise ArgumentError, "Dialogue.on takes #{EVENTS.inspect}, not #{event.inspect}" unless EVENTS.include?(event)
 
       (@handlers[event] ||= []) << block
+    end
+
+    # What a line's {placeholders} are filled from: every GameVariable, by its name ("Bread costs
+    # {price}" with GameVariables[:price] = 5 shows "Bread costs 5").
+    def placeholders = GameVariables.to_h.transform_keys(&:to_sym)
+
+    # The text of a line's, a speaker's or a choice's I18n key, its {placeholders} filled (the
+    # GameVariables are gathered only for a text that has a placeholder: a box reads it every frame).
+    def shown(key)
+      text = I18n.t(key)
+      text.include?(PLACEHOLDER_START) ? I18n.t(key, **placeholders) : text
     end
 
     # This machine's player's last conversation, or nil.

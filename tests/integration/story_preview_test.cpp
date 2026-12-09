@@ -32,7 +32,7 @@ constexpr const char* kBread = R"({"title": "bread.title", "start": "flour", "st
   "done": {"text": "bread.done", "end": true}}})";
 
 constexpr const char* kTexts = R"({"baker.name": "Baker", "baker.hello": "Fresh bread!", "baker.buy": "One, please",
-  "baker.rich": "All of it", "baker.thanks": "Thanks!", "bread.title": "Bread", "bread.flour": "Find flour",
+  "baker.rich": "All {gold} of it", "baker.thanks": "Thanks!", "bread.title": "Bread", "bread.flour": "Find flour",
   "bread.collect": "Flour {progress}/{count}", "bread.bring": "Bring it", "bread.done": "Done"})";
 
 void write(const fs::path& file, const std::string& text) {
@@ -73,6 +73,7 @@ TEST_CASE("a dialogue is stepped through without Play: its texts, conditions and
   REQUIRE(hello.choices.size() == 2);
   CHECK(hello.choices[0].offered);
   CHECK_FALSE(hello.choices[1].offered);  // 5 gold is not 100
+  CHECK(hello.choices[1].text == "All 5 of it");  // its placeholder shows the GameVariable
   CHECK(hello.choices[1].conditions == R"([{"at_least":100,"var":"gold"}])");
   REQUIRE(variable(preview.state(), "gold"));
   CHECK(variable(preview.state(), "gold")->value == "5");

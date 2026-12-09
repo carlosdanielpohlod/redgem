@@ -7,13 +7,14 @@
 #include <mbedtls/platform_util.h>
 #include <mbedtls/x509_crt.h>
 
-#include <fstream>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include "core/files.hpp"
 #include "core/log.hpp"
 #include "net/secure/fingerprint.hpp"
+#include "net/secure/secret_text.hpp"
 #include "net/secure/tls_basics.hpp"
 
 namespace redgem::net {
@@ -48,10 +49,10 @@ struct CertificateWriter {
   CertificateWriter& operator=(const CertificateWriter&) = delete;
 };
 
-// A certificate and its private key in PEM text.
+// A certificate and its private key in PEM text (the key wiped as it goes).
 struct PemPair {
   std::string certificate;
-  std::string key;
+  SecretText key;
 };
 
 int new_key(PrivateKey& key, TlsRandom& random) {
@@ -80,9 +81,7 @@ int write_pem(CertificateWriter& writer, PrivateKey& key, TlsRandom& random, Pem
   int result = mbedtls_x509write_crt_pem(&writer.crt, buffer.data(), buffer.size(), TlsRandom::generate, &random);
   if (result == 0) pair.certificate = reinterpret_cast<const char*>(buffer.data());
   if (result == 0) result = mbedtls_pk_write_key_pem(&key.pk, buffer.data(), buffer.size());
-  if (result == 0) pair.key = reinterpret_cast<const char*>(buffer.data());
-  // (Wiped as the other buffers of Mbed TLS are; the key's PEM text lives on in `pair`, as long as
-  // the program needs it, see KNOWN_LIMITATIONS.md.)
+  if (result == 0) pair.key.text() = reinterpret_cast<const char*>(buffer.data());
   mbedtls_platform_zeroize(buffer.data(), buffer.size());
   return result;
 }
@@ -100,17 +99,8 @@ bool new_pem_pair(PemPair& pair, std::string& error) {
   return result == 0;
 }
 
-// Writes a file only its owner may read (made so before anything is in it).
-bool write_private_file(const std::filesystem::path& file, const std::string& text, std::string& error) {
-  std::ofstream(file).close();
-  std::error_code ignored;  // (where the system has no such permissions, the file is as the folder makes it)
-  std::filesystem::permissions(file, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
-                               std::filesystem::perm_options::replace, ignored);
-  return write_text_file(file, text, error);
-}
-
 bool write_pem_files(const std::filesystem::path& folder, const PemPair& pair, std::string& error) {
-  return write_private_file(folder / kPrivateKeyFile, pair.key, error) &&
+  return write_secret_file(folder / kPrivateKeyFile, pair.key.text(), error) &&
          write_text_file(folder / kCertificateFile, pair.certificate, error);
 }
 
@@ -141,12 +131,10 @@ bool kept_or_made(const std::filesystem::path& folder, std::string& error) {
 // The identity kept in `folder` (made there first when there is none), in PEM text.
 bool kept_pem_pair(const std::filesystem::path& folder, PemPair& pair, std::string& error) {
   if (!kept_or_made(folder, error)) return false;
-  const auto certificate = read_text_file(folder / kCertificateFile, error);
+  auto certificate = read_text_file(folder / kCertificateFile, error);
   if (!certificate) return false;
-  const auto key = read_text_file(folder / kPrivateKeyFile, error);
-  if (!key) return false;
-  pair = {*certificate, *key};
-  return true;
+  pair.certificate = std::move(*certificate);
+  return read_secret_file(folder / kPrivateKeyFile, pair.key, error);
 }
 
 const unsigned char* pem_bytes(const std::string& pem) { return reinterpret_cast<const unsigned char*>(pem.c_str()); }
@@ -167,7 +155,7 @@ TlsIdentity::~TlsIdentity() {
 std::shared_ptr<const TlsIdentity> TlsIdentity::generate(std::string& error) {
   PemPair pair;
   if (!new_pem_pair(pair, error)) return nullptr;
-  return from_pem(pair.certificate, pair.key, error);
+  return from_pem(pair.certificate, pair.key.text(), error);
 }
 
 std::shared_ptr<const TlsIdentity> TlsIdentity::from_pem(const std::string& certificate, const std::string& key,
@@ -197,7 +185,7 @@ bool TlsIdentity::parse(const std::string& certificate, const std::string& key, 
 std::shared_ptr<const TlsIdentity> TlsIdentity::kept_in(const std::filesystem::path& folder, std::string& error) {
   PemPair pair;
   if (!kept_pem_pair(folder, pair, error)) return nullptr;
-  return from_pem(pair.certificate, pair.key, error);
+  return from_pem(pair.certificate, pair.key.text(), error);
 }
 
 std::string fingerprint_notice(const std::string& fingerprint) {

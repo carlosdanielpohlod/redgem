@@ -21,7 +21,7 @@ module Dialogue
         @key = key
       end
 
-      def text = I18n.t(key)
+      def text = Dialogue.shown(key)
     end
 
     # steps: how many lines it has shown (a line it comes back to counts again).
@@ -62,8 +62,9 @@ module Dialogue
     # choices goes on by itself when its clip ends; continue skips it.
     def speaking? = @voice&.playing? || false
 
-    def text = text_key && I18n.t(text_key)
-    def speaker_name = speaker_key && I18n.t(speaker_key)
+    # The line, the speaker's name and each choice fill their {placeholders} from GameVariables.
+    def text = text_key && Dialogue.shown(text_key)
+    def speaker_name = speaker_key && Dialogue.shown(speaker_key)
 
     # Whether the player answers this line by choosing (else continue goes on).
     def choosing? = !node.nil? && node.key?("choices") && !choices.empty?

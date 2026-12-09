@@ -639,8 +639,8 @@ promise of how it will be closed.
 
 ### Gameplay API
 
-- A dialogue's texts take no placeholder values, and GameVariables hold only nil, true, false,
-  numbers and texts (at most 1024 of them), which a game saves itself. A machine has one
+- A dialogue's texts fill their placeholders from GameVariables only. GameVariables hold only nil,
+  true, false, numbers and texts (at most 1024 of them), which a game saves itself. A machine has one
   conversation at a time (two local players cannot talk at once), and over the network a speaker
   without a NetworkSync is found on the client by its name. The DialogueBox has one look (a game
   that wants another draws its own from `Dialogue.current`) and does not stop the hero while it
@@ -747,8 +747,8 @@ promise of how it will be closed.
 
 ### Security
 
-- The TLS private key of a relay, a server or a hosted game is in memory as PEM text while it
-  starts, and those copies are freed without being wiped first.
+- The TLS private key of a relay, a server or a hosted game, once read, is held by Mbed TLS as
+  it holds any key, and the system may have kept the private key file's pages in its own cache.
 - On a dedicated server, a game's plain `http://` reaches anything on the server's own private
   networks (only the clouds' known metadata addresses are refused).
 - On Windows a server's save database takes its folder's permissions: it is kept to its owner
@@ -951,7 +951,7 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
 - The asset search (`redgem assets`, MCP `asset_search`) knows an asset's kind by its folder and
   its tags by the subfolders it sits in: a game has no tag files or other metadata, so nothing
   inside a file (a model's mesh names, a script's classes) is searched. It reads at most 10,000
-  files of each kind, and says nothing when a folder had more. `api` covers the engine's classes only, not the game's own behaviours: read the game's
+  files of each kind (and says which folder had more). `api` covers the engine's classes only, not the game's own behaviours: read the game's
   scripts for those.
 - The opt-in MCP editor bridge ([docs/mcp.md](docs/mcp.md)) supports live inspection, atomic node
   edits (set, add of the GameObject menu's kinds, copies, groups and removals of several objects),

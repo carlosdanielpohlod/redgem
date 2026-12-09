@@ -2402,6 +2402,12 @@ module Dialogue
   # whether this machine's player is in a conversation, or left one this frame
   %a{redgem:experimental}
   def self.busy?: () -> bool
+  # what a line's, a speaker's and a choice's {placeholders} are filled from: every GameVariable, by its name
+  %a{redgem:experimental}
+  def self.placeholders: () -> Hash[Symbol, untyped]
+  # the text of a dialogue's I18n key with its {placeholders} filled from GameVariables
+  %a{redgem:experimental}
+  def self.shown: (String | Symbol key) -> String
   # ends the conversation this machine's player is in
   %a{redgem:experimental}
   def self.stop: () -> (bool | nil)

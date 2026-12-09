@@ -366,6 +366,7 @@
     ""
   ],
   "project.search.bad_kind": "--kind needs one of: {kinds}",
+  "project.search.cut_short": "{folder}/ holds more than {count} files: only {count} of them were searched",
   "project.search.more": "+{count} more not shown (--limit N; --limit 0 shows all)",
   "project.search.needs_count": "--limit needs a whole number, 0 or more",
   "project.search.no_assets": "no asset matches",

@@ -72,6 +72,15 @@ class DialogueTest < RedGemTest::Case
     assert @baker.equal?(conversation.speaker)
   end
 
+  def test_a_line_shows_the_game_variables_it_names
+    ask = { "speaker" => "{baker}", "text" => "Costs {price}",
+            "choices" => [{ "text" => "Pay {gold}", "end" => true }] }
+    GameVariables.replace(price: PRICE, gold: RICH, baker: "Ana")
+    talk = Dialogue.start(Dialogue::Script.new("ask", { "start" => "ask", "nodes" => { "ask" => ask } }), actor: @hero)
+    assert_equal({ price: PRICE, gold: RICH, baker: "Ana" }, Dialogue.placeholders)
+    assert_equal ["Costs #{PRICE}", "Ana", ["Pay #{RICH}"]], [talk.text, talk.speaker_name, talk.choices.map(&:text)]
+  end
+
   def test_a_voice_with_no_sound_plays_nothing_and_the_line_waits
     conversation = talk
     refute conversation.speaking?

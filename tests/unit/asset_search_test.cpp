@@ -3,6 +3,8 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
@@ -99,7 +101,7 @@ TEST_CASE("every word of a search must match, in any case, and no words match ev
 
 TEST_CASE("a game's assets are the files of its asset folders, kind by folder and tagged by subfolder") {
   const SmallGame game("listing");
-  const std::vector<AssetEntry> assets = game_assets(game.dir());
+  const std::vector<AssetEntry> assets = game_assets(game.dir()).entries;
   CHECK(assets.size() == kListedAssets);
   const AssetEntry orc = asset_at(assets, "models/enemies/orc.glb");
   CHECK(orc.kind == AssetKind::Model);
@@ -113,7 +115,7 @@ TEST_CASE("a game's assets are the files of its asset folders, kind by folder an
 
 TEST_CASE("asset searches rank the best match first, then by path, and filter by kind and tag") {
   const SmallGame game("ranking");
-  const std::vector<AssetEntry> assets = game_assets(game.dir());
+  const std::vector<AssetEntry> assets = game_assets(game.dir()).entries;
   const auto orc = search_assets(assets, {"orc", std::nullopt, std::nullopt, kNoSearchLimit});
   CHECK(paths(orc) == std::vector<std::string>{"images/orc.png", "models/enemies/orc.glb", "models/orc_boss.glb",
                                                "scripts/orc_brain.rb"});
@@ -125,6 +127,18 @@ TEST_CASE("asset searches rank the best match first, then by path, and filter by
   const auto limited = search_assets(assets, {"orc", std::nullopt, std::nullopt, kOne});
   CHECK(limited.found.size() == kOne);
   CHECK(limited.matched == kOrcMatches);
+}
+
+TEST_CASE("a kind's folder with more files than are read says so, and keeps as many as are read") {
+  const SmallGame game("cut-short");
+  const GameAssets all = game_assets(game.dir());
+  CHECK(all.cut_short.empty());
+  const GameAssets one_each = game_assets(game.dir(), kOne);
+  CHECK(one_each.cut_short == std::vector<AssetKind>{AssetKind::Model, AssetKind::Texture});
+  const auto models = std::count_if(one_each.entries.begin(), one_each.entries.end(),
+                                    [](const AssetEntry& asset) { return asset.kind == AssetKind::Model; });
+  CHECK(models == static_cast<std::ptrdiff_t>(kOne));
+  CHECK(std::string(kind_folder(AssetKind::Texture)) == "images");
 }
 
 TEST_CASE("kinds are named by one word each") {
@@ -163,6 +177,17 @@ TEST_CASE("redgem assets and redgem templates answer a line per match") {
   const ToolResult platformer = tool({kTemplatesCommand, "platformer"});
   CHECK(platformer.out.rfind("platformer: ", 0) == 0);
   CHECK(has(tool({kTemplatesCommand, "zzzz"}).out, "the templates are: "));
+}
+
+TEST_CASE("redgem assets says which folder held more files than it searched") {
+  const SmallGame game("crowded");
+  for (std::size_t index = 0; index <= kMostAssetsOfAKind; ++index) {
+    std::ofstream(game.dir() / "sounds" / ("step_" + std::to_string(index) + ".wav")).close();
+  }
+  const ToolResult crowded = tool({kAssetsCommand, game.dir().string(), "orc"});
+  CHECK_MESSAGE(crowded.exit_code == kExitSuccess, crowded.err);
+  CHECK(has(crowded.out, "sounds/ holds more than " + std::to_string(kMostAssetsOfAKind) + " files"));
+  CHECK_FALSE(has(crowded.out, "models/ holds more"));
 }
 
 TEST_CASE("MCP asset_search and template_search answer from the game and the templates") {
