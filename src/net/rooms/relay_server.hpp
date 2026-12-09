@@ -11,6 +11,7 @@
 #include "net/byte_allowance.hpp"
 #include "net/connection.hpp"
 #include "net/datagram/datagram_channel.hpp"
+#include "net/input_window.hpp"
 #include "net/rooms/code_guessers.hpp"
 #include "net/rooms/room_codes.hpp"
 #include "net/socket/socket.hpp"
@@ -122,6 +123,7 @@ class RelayServer {
     int asking_as = kNoPeerId;         // the id it would have, while the game of its room decides on it
     float asking_for = 0.0f;
     std::optional<DatagramChannel> datagrams{};  // its unreliable channel, once in a room
+    InputWindow inputs;                          // ... and the input commands that came over it
 
     bool in_room() const { return peer != kNoPeerId; }
     bool asking() const { return asking_as != kNoPeerId; }

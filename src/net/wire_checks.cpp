@@ -191,6 +191,16 @@ bool is_input_talk(const nlohmann::json& message) {
   return name == kInputMessageName || name == kInputAckMessageName;
 }
 
+std::int64_t input_sequence(const nlohmann::json& message) {
+  const nlohmann::json data = message.value(kData, nlohmann::json());
+  if (!data.is_array() || data.empty() || !data[0].is_number_integer()) return 0;
+  return data[0].get<std::int64_t>();
+}
+
+bool is_input_command(const nlohmann::json& message) {
+  return message[kKind] == kGameMessage && message.value(kName, std::string()) == kInputMessageName;
+}
+
 bool may_come_unreliably(const nlohmann::json& message) {
   return message[kKind] == kPose ? message.contains(kData) : is_input_talk(message);
 }

@@ -158,7 +158,7 @@ void NetworkSession::forget_game_state() {
   unacked_inputs_.clear();
   inputs_due_ = false;
   since_inputs_went_ = 0.0f;
-  newest_inputs_.clear();
+  arrived_inputs_.clear();
   forget_objects();
 }
 

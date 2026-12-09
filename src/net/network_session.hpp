@@ -17,6 +17,7 @@
 #include "core/math.hpp"
 #include "net/byte_allowance.hpp"
 #include "net/connection.hpp"
+#include "net/input_window.hpp"
 #include "net/datagram/datagram_channel.hpp"
 #include "net/datagram/impaired_link.hpp"
 #include "net/movement_validator.hpp"
@@ -410,9 +411,12 @@ class NetworkSession {
   void age_inputs(float seconds);
   // Datagrams to the host fell through: the commands not acked go over TCP.
   void fall_back_inputs(Link& host);
-  // On the host: an input command (passed on: who it is from is known) that is not past the newest
-  // of its machine's, over datagrams or TCP (a repeat), which nobody hears of.
-  bool repeated_input(const nlohmann::json& message);
+  // On the host: an input command of `from`'s that arrived already, over datagrams or TCP (a
+  // repeat), which nobody hears of (see InputWindow).
+  bool repeated_input(int from, const nlohmann::json& message);
+  // On the host of a room on a relay: a game message passed on by the relay that nobody hears of
+  // (a repeated or oversized input command), as one reaching a host directly is not heard of.
+  bool refused_from_relay(const nlohmann::json& message);
 
   // Whether a link is one to keep in touch with: this machine is in the game, and so is the other.
   bool in_touch_with(const Link& link) const;
@@ -672,9 +676,9 @@ class NetworkSession {
   std::deque<UnackedInput> unacked_inputs_;
   bool inputs_due_ = false;         // ... and whether they go again at the next flush
   float since_inputs_went_ = 0.0f;  // ... and how long since they last went
-  // On the host: the newest input command of each machine (directly, or passed on by a relay), from
-  // the time it joined.
-  std::map<int, std::int64_t> newest_inputs_;
+  // On the host: which input commands of each machine (directly, or passed on by a relay) arrived,
+  // from the time it joined.
+  std::map<int, InputWindow> arrived_inputs_;
   // The animations of this machine's objects whose poses over datagrams tell them again.
   struct RepeatedAnimation {
     AnimationPart part;

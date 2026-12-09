@@ -32,6 +32,7 @@ void RelayServer::offer_datagrams(Member& member) {
   if (!offer || channels_.count(offer->channel) != 0) return;
   forget_channel(member);  // (one offered before goes no more)
   member.datagrams.emplace(DatagramRole::Host, *offer);
+  member.inputs = InputWindow();  // (a machine numbers its commands from 1 again as it comes back)
   channels_[offer->channel] = &member;
   member.connection.send(datagram_offer({*offer, udp_.local_port()}));
 }
@@ -72,6 +73,8 @@ void RelayServer::hear_datagram(Member& member, const std::string& bytes) {
   const auto message = unpacked(bytes);
   if (!message || !well_formed(*message) || !may_come_unreliably(*message)) return;
   if (member.asking() || !member.in_room()) return;
+  // (A guest repeats its newest commands in every datagram: each goes on once.)
+  if (is_input_command(*message) && !member.inputs.take(input_sequence(*message))) return;
   try {
     pass_on(member, *message, true);
   } catch (const nlohmann::json::exception&) {

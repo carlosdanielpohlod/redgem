@@ -12,13 +12,6 @@ using namespace wire;
 
 namespace {
 
-// The sequence number an input command carries first in its data ([sequence, command]); 0 when none.
-std::int64_t input_sequence(const nlohmann::json& message) {
-  const nlohmann::json data = message.value(kData, nlohmann::json());
-  if (!data.is_array() || data.empty() || !data[0].is_number_integer()) return 0;
-  return data[0].get<std::int64_t>();
-}
-
 const std::uint8_t* bytes_of(const std::string& text) { return reinterpret_cast<const std::uint8_t*>(text.data()); }
 
 }  // namespace
@@ -34,7 +27,7 @@ void NetworkSession::open_datagrams(std::uint16_t port) {
 void NetworkSession::offer_datagrams(Link& link) {
   link.datagrams.reset();
   link.on_datagrams = false;
-  newest_inputs_.erase(link.peer);  // (a machine numbers its commands from 1 again as it comes back)
+  arrived_inputs_.erase(link.peer);  // (a machine numbers its commands from 1 again as it comes back)
   if (!uses_datagrams_ || !udp_.valid()) return;
   const auto offer = new_datagram_offer(identity_ != nullptr);
   if (!offer) return;
@@ -224,13 +217,18 @@ void NetworkSession::fall_back_inputs(Link& host) {
   unacked_inputs_.clear();
 }
 
-bool NetworkSession::repeated_input(const nlohmann::json& message) {
+bool NetworkSession::repeated_input(int from, const nlohmann::json& message) {
   if (id_ != kHostId || message.value(kName, std::string()) != kInputMessageName) return false;
-  const std::int64_t sequence = input_sequence(message);
-  std::int64_t& newest = newest_inputs_[message.value(kFrom, kNoPeerId)];
-  if (sequence <= newest) return true;
-  newest = sequence;
-  return false;
+  return !arrived_inputs_[from].take(input_sequence(message));
+}
+
+bool NetworkSession::refused_from_relay(const nlohmann::json& message) {
+  if (id_ != kHostId || !is_game_message(message)) return false;
+  if (oversized_input(message)) {
+    ++input_drops_.oversized;
+    return true;
+  }
+  return repeated_input(message.value(kFrom, kNoPeerId), message);
 }
 
 DatagramCounts NetworkSession::datagram_counts() const {

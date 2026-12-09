@@ -223,6 +223,10 @@ nlohmann::json word_about(const char* kind, int peer);
 bool is_game_message(const nlohmann::json& message);
 // Whether a message that is well formed is an input command or the host's ack of one.
 bool is_input_talk(const nlohmann::json& message);
+// The sequence number an input command carries first in its data ([sequence, command]); 0 when none.
+std::int64_t input_sequence(const nlohmann::json& message);
+// Whether a message that is well formed is an input command (not its ack).
+bool is_input_command(const nlohmann::json& message);
 // Whether a message that came over datagrams may: a whole pose, an input command or its ack.
 bool may_come_unreliably(const nlohmann::json& message);
 // The version of the protocol a message says it speaks, whatever else it holds (0 when it says

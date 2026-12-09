@@ -86,7 +86,6 @@ bool NetworkSession::send_pose(const std::string& key, Vec3 position, Quat rotat
 void NetworkSession::hear_from_game(const nlohmann::json& message, std::vector<NetworkEvent>& events) {
   const int from = message.value(kFrom, 0);
   if (message[kKind] == kPose) return hear_pose(from, message, events);
-  if (repeated_input(message)) return;
   // (Only the host's acks count: another guest's would make this machine stop repeating.)
   if (message[kName] == kInputAckMessageName && from == kHostId) note_input_acked(input_ack_of(message));
   // (Only the host goes by when a guest says it saw the others: see Physics.rewind.)

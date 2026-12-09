@@ -5,6 +5,8 @@
 
 #include <algorithm>
 
+#include "net/stun/step_time.hpp"
+
 namespace redgem::net {
 
 using namespace wire;
@@ -64,7 +66,11 @@ std::vector<Watched> RelayServer::watched() const {
   return watched;
 }
 
-float RelayServer::sleep_seconds(float seconds) const { return resting() ? std::min(seconds, accept_rest_) : seconds; }
+float RelayServer::sleep_seconds(float seconds) const {
+  // (A channel's clocks count so much of a turn at most: a longer sleep would slow them.)
+  if (!channels_.empty()) seconds = std::min(seconds, stun::kLongestCountedStepSeconds);
+  return resting() ? std::min(seconds, accept_rest_) : seconds;
+}
 
 void RelayServer::serve(Member& member, float seconds) {
   Connection& connection = member.connection;
