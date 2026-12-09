@@ -628,6 +628,7 @@ redgem_add_library(redgem_runtime
   render/water_ripple_packet.cpp
   render/underwater.cpp
   render/wet_zones.cpp
+  render/piece_culling.cpp
   render/renderer_water_ripples.cpp
   render/renderer_scatter.cpp
   render/renderer_impostors.cpp

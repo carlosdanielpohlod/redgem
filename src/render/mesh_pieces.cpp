@@ -1,5 +1,6 @@
 #include "render/mesh_pieces.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <iterator>
 #include <unordered_map>
@@ -122,10 +123,15 @@ std::vector<PrimitiveDesc> split_primitive(const PrimitiveDesc& primitive, std::
   return splitter.finish();
 }
 
+std::size_t piece_vertices(const PrimitiveDesc& primitive, std::size_t max_vertices) {
+  if (!primitive.ordered_by_place || vertex_count_of(primitive) <= max_vertices) return max_vertices;
+  return std::min(max_vertices, kCutPieceVertices);
+}
+
 std::vector<PrimitiveDesc> mesh_pieces(const MeshDesc& mesh, std::size_t max_vertices) {
   std::vector<PrimitiveDesc> pieces;
   for (const PrimitiveDesc& primitive : mesh.primitives) {
-    std::vector<PrimitiveDesc> split = split_primitive(primitive, max_vertices);
+    std::vector<PrimitiveDesc> split = split_primitive(primitive, piece_vertices(primitive, max_vertices));
     pieces.insert(pieces.end(), std::make_move_iterator(split.begin()), std::make_move_iterator(split.end()));
   }
   return pieces;

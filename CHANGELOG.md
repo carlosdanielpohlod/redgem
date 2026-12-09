@@ -139,6 +139,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- A mesh too large for one draw (a scanned tree of hundreds of thousands of triangles) is cut
+  into small pieces of what lies together, and each piece is drawn only where a view sees it: the
+  crowns of the trees the camera stands under, above the picture, are no longer drawn. On a dense
+  forest view standing among such trees, a tenth fewer frames' time.
 - The first two sun shadow cascades, drawn every frame, leave out the casters whose shadows
   cannot fall on what the camera sees (along the sun's light, behind the camera too); reflections
   read the shadows from the next cascade on. On `high`, shadows (the sun's and the lamps') switch

@@ -109,13 +109,24 @@ std::optional<GpuPrimitive> upload_piece(const PrimitiveDesc& piece, std::size_t
   return part;
 }
 
+// A piece is judged on its own by a view when its primitive was ordered by place and cut into
+// several, and it keeps its shape (no bones or shape keys move its vertices out of its sphere).
+void judge_alone(GpuPrimitive& part, const PrimitiveDesc& source, const PrimitiveDesc& piece, std::size_t pieces) {
+  const bool rigid = !part.skinned && part.morph_first == render_math::kNoMorphs;
+  part.judged_alone = pieces > 1 && rigid && source.ordered_by_place;
+  part.sphere = render_math::piece_sphere(piece);
+}
+
 // Keep the source primitive identity when a large primitive becomes several GPU pieces.
 void append_gpu_primitive(std::vector<GpuPrimitive>& parts, const PrimitiveDesc& source, std::size_t original,
                           const std::string& name, std::size_t& number, std::vector<float>& morph_deltas) {
-  for (const auto& piece : split_primitive(source, config::kMaxVerticesPerMesh)) {
+  const std::vector<PrimitiveDesc> pieces =
+      split_primitive(source, piece_vertices(source, config::kMaxVerticesPerMesh));
+  for (const auto& piece : pieces) {
     auto uploaded = upload_piece(piece, number++, name, morph_deltas);
     if (!uploaded) continue;
     uploaded->primitive = original;
+    judge_alone(*uploaded, source, piece, pieces.size());
     parts.push_back(*uploaded);
   }
 }

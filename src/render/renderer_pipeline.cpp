@@ -185,6 +185,7 @@ void Renderer::Impl::release_frame_buffers() {
   if (texel_texture != 0) rlUnloadTexture(texel_texture);
   texel_texture = 0;
   release_slots(slots);
+  release_slots(piece_slots);
   release_previous_texels();
   release_particle_buffer(particle_buffer);
 }

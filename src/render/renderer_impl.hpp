@@ -54,6 +54,7 @@
 #include "render/instance_batches.hpp"
 #include "render/underwater.hpp"
 #include "render/wet_zones.hpp"
+#include "render/piece_culling.hpp"
 #include "render/water_ripple_packet.hpp"
 #include "render/instance_records.hpp"
 #include "render/level_span.hpp"
@@ -151,6 +152,10 @@ struct GpuPrimitive {
   int terrain = kNoIndex;   // the terrain with ground layers it is a part of (Impl::terrains)
   int blades = kNoIndex;    // the look of the blades it draws (Impl::blade_looks), or none
   int impostor = kNoIndex;  // the impostor whose quad it is (Impl::impostors), or none
+  // One of several pieces of a rigid primitive, judged by a view on its own (piece_culling.hpp):
+  // the sphere round it in its mesh's own space.
+  bool judged_alone = false;
+  render_math::BoundingSphere sphere{};
 };
 
 // An impostor on the graphics card (render/impostor_atlas.hpp): the quad it is drawn with, its
@@ -584,6 +589,8 @@ struct Renderer::Impl {
   render_detail::TemporalState temporal;
   render_math::InstanceBatches batches;  // what the pass being drawn sees, in runs of a mesh
   render_detail::SlotBuffer slots;       // the record numbers of what the frame's passes see
+  render_detail::SlotBuffer piece_slots;  // and of the copies whose piece of a mesh a pass sees (piece_culling.hpp)
+  std::vector<float> seen_pieces;         // (room for them, kept from pass to pass)
   static constexpr std::uint64_t kNeverLaidOut = std::numeric_limits<std::uint64_t>::max();
   std::uint64_t scatter_version = 0;                        // of the scattered copies laid out (see Scattered)
   render_detail::ScatterQuality scatter_quality;            // what of them they were laid out with
@@ -1058,6 +1065,10 @@ struct Renderer::Impl {
   void draw_batch(const render_math::InstanceBatch& batch, std::size_t first, ObjectPass& pass);
   // Turns the pass's winding for mirrored copies (or back), only when it changes.
   static void face_by_winding(bool mirrored, ObjectPass& pass);
+  // The copies of a batch (`run`) a pass draws a part for: all, unless the part is a piece judged
+  // on its own (piece_culling.hpp), then those whose piece it sees.
+  render_detail::InstanceRun piece_run(const GpuPrimitive& part, const render_math::InstanceBatch& batch,
+                                       const render_detail::InstanceRun& run, const ObjectPass& pass);
   // Every pass ends with front faces counter-clockwise, as the rest of the frame draws them.
   static void face_forward(ObjectPass& pass) { face_by_winding(false, pass); }
   // What a lit pass leaves set for whatever draws after it: front faces wound as usual, no terrain.

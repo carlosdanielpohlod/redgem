@@ -12,6 +12,7 @@
 #include "core/safe_path.hpp"
 #include "scene/gltf/gltf_loader.hpp"
 #include "core/stopwatch.hpp"
+#include "render/render_config.hpp"
 #include "scene/auto_lods.hpp"
 #include "scene/detail_level_cache.hpp"
 #include "scene/mesh_welding.hpp"
@@ -50,6 +51,7 @@ std::filesystem::path scene_in_game(const std::string& name) {
 
 void prepare_played_meshes(SceneDesc& scene, bool levels) {
   mesh_welding::weld_meshes(scene);  // (drawn or not: its colliders are the same everywhere)
+  mesh_welding::order_large_by_place(scene, config::kMaxVerticesPerMesh);  // pieces a view leaves out on their own
   if (levels) add_played_levels(scene);
 }
 
