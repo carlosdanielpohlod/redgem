@@ -337,6 +337,10 @@ class Engine {
   bool deterministic_scene_load() const;
   void advance_or_loading(float frame_seconds);
   void advance_and_send(float frame_seconds);
+  // Puts the sound listener where the main camera is, moving as it moved since the last frame
+  // (Audio.follow_camera).
+  void move_ears_with_camera(float frame_seconds);
+  bool ears_moved(ObjectId camera, float frame_seconds) const;
   void request_scene(const std::string& name);
   void begin_scene_load(const std::string& name);
   void cancel_scene_load();
@@ -429,6 +433,12 @@ class Engine {
   int last_generation_ = kFirstSceneGeneration;  // the last one reserved
   AnimationPlayer animations_;
   HeadAims head_aims_;
+  // Where move_ears_with_camera put the listener last frame, on which camera.
+  struct EarsWere {
+    ObjectId camera = kNoObject;
+    Vec3 position;
+  };
+  std::optional<EarsWere> ears_;
   ParticleSystem particles_;
   ParticleEmitters particle_emitters_;
   std::vector<HitboxBody> hitboxes_;  // hit boxes with bodies (note_hitboxes), while they last

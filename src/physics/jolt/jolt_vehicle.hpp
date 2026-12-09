@@ -6,6 +6,7 @@
 
 #include <vector>
 
+#include "physics/body_config.hpp"
 #include "physics/physics_world.hpp"
 
 namespace redgem::jolt {
@@ -19,14 +20,17 @@ struct AxleLayout {
     int left = -1;
     int right = -1;
   };
-  std::vector<Axle> axles;
+  std::vector<Axle> axles;  // the front one first, then the rear one (each when it has wheels)
+  bool has_front = false;
+  bool has_rear = false;
 };
 
 AxleLayout layout_axles(const std::vector<WheelDesc>& wheels);
 
-// Four-wheel-drive car: front wheels steer, rear wheels have the hand brake.
+// A car whose engine drives the wheels `tuning` says (every axle, the front or the rear one), on
+// its suspension: front wheels steer, rear wheels have the hand brake.
 JPH::Ref<JPH::VehicleConstraint> build_vehicle(JPH::Body& chassis, const std::vector<WheelDesc>& wheels,
-                                               JPH::ObjectLayer layer);
+                                               const VehicleTuning& tuning, JPH::ObjectLayer layer);
 // What the wheels stand on: what bodies on `layer` collide with.
 void set_wheels_layer(JPH::VehicleConstraint& vehicle, JPH::ObjectLayer layer);
 

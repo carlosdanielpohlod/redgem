@@ -77,7 +77,18 @@ inline constexpr float kVehicleMaxPitchRollDegrees = 60.0f;
 inline constexpr float kVehicleSuspensionMinLength = 0.05f;
 inline constexpr float kVehicleSuspensionMaxLength = 0.35f;
 inline constexpr float kVehicleHandBrakeTorque = 4000.0f;
-inline constexpr float kVehicleEngineMaxTorque = 600.0f;
+inline constexpr float kVehicleEngineMaxTorque = 600.0f;  // newton meters, unless `engine_torque` says
+// The suspension's spring (unless `suspension_frequency` and `suspension_damping` say): how many
+// times a second it bounces, and how much of a bounce it damps (0 none, 1 just enough to stop it).
+inline constexpr float kVehicleSuspensionFrequency = 1.5f;
+inline constexpr float kVehicleSuspensionDamping = 0.5f;
+// The least and the most a vehicle's tuning props take (physics/body_config.hpp, and the tools'
+// checks): its torque, travel and bounces must be more than none.
+inline constexpr float kLeastVehicleTuning = 0.001f;
+inline constexpr float kMostEngineTorque = 100000.0f;     // newton meters: far past any real car's
+inline constexpr float kMostSuspensionTravel = 2.0f;      // meters
+inline constexpr float kMostSuspensionFrequency = 20.0f;  // bounces a second: stiffer is a solid axle
+inline constexpr float kMostSuspensionDamping = 1.0f;
 // Lowers the chassis center of mass by this fraction of its half height (keeps cars upright).
 inline constexpr float kVehicleCenterOfMassDrop = 0.6f;
 inline constexpr float kVehicleWheelConvexRadiusFraction = 0.1f;

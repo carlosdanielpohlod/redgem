@@ -627,7 +627,9 @@ Sounds and music from the game's sounds/ folder.
 - `Audio.effects(Symbol group, low_pass: Numeric | nil = nil, reverb: Numeric = 0.0) -> nil`: muffles a group's sounds (low_pass in Hz) and sends them to its reverb (0 to 1); with neither, takes them off *Experimental.*
 - `Audio.set(Integer id, volume: Numeric | nil = nil, pitch: Numeric | nil = nil) -> bool`: changes the volume or pitch of a sound that plays; false once it stopped *Experimental.*
 - `Audio.play_at(String | Symbol name, Vector3 position, loop: bool = false, volume: Numeric = 1.0, pitch: Numeric = 1.0, reference_distance: Numeric = 1.0, max_distance: Numeric = 50.0, group: Symbol = :effects, priority: Integer = 128, occlusion: bool = true, velocity: Vector3 = [0, 0, 0]) -> Integer | nil`: plays a sound at a place in the world; returns its id, or nil
-- `Audio.listener(Vector3 position, Vector3 forward, Vector3 up, Vector3 velocity = [0, 0, 0]) -> void`: where the ears are (move it with the camera)
+- `Audio.listener(Vector3 position, Vector3 forward, Vector3 up, Vector3 velocity = [0, 0, 0]) -> void`: where the ears are; the game places them from then on (follow_camera turns false)
+- `Audio.follow_camera -> bool`: whether the engine puts the ears where Camera.main is, every frame (true until Audio.listener is called) *Experimental.*
+- `Audio.follow_camera = bool on`: true: the ears follow Camera.main again; false: they stay where they were put *Experimental.*
 - `Audio.move(Integer id, Vector3 position, Vector3 | nil velocity = [0, 0, 0]) -> bool`: moves a sound played with play_at, at that velocity (m/s; still when none is given)
 - `Audio.playing?(Integer id) -> bool`: whether that sound still plays
 - `Audio.stop(Integer id) -> void`: stops that sound

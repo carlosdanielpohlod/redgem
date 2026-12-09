@@ -5,6 +5,7 @@
 
 #include "physics/buoyancy.hpp"
 #include "physics/collision_layers.hpp"
+#include "physics/physics_config.hpp"
 #include "scene/scene_desc.hpp"
 #include "scene/property.hpp"
 
@@ -12,6 +13,19 @@ namespace redgem {
 
 enum class BodyType { None, Static, Dynamic, Kinematic, Character, Vehicle };
 enum class ColliderShape { Box, Sphere, Capsule, Mesh };
+
+enum class VehicleDrive { All, Front, Rear };
+
+// How a vehicle drives (its props `drive`, `engine_torque`, `suspension_travel`,
+// `suspension_frequency` and `suspension_damping`): the front wheels always steer, the rear ones
+// always take the hand brake.
+struct VehicleTuning {
+  VehicleDrive drive = VehicleDrive::All;
+  float engine_torque = config::kVehicleEngineMaxTorque;  // newton meters, shared by the driven axles
+  float suspension_travel = config::kVehicleSuspensionMaxLength - config::kVehicleSuspensionMinLength;  // meters
+  float suspension_frequency = config::kVehicleSuspensionFrequency;  // bounces a second
+  float suspension_damping = config::kVehicleSuspensionDamping;      // 0 none to 1 just enough
+};
 
 // What a Blender object asks for through its custom properties.
 struct BodyConfig {
@@ -25,6 +39,7 @@ struct BodyConfig {
   // A collision layer's name (physics/collision_layers.hpp); one the game lacks means the default
   // layer (bodies::create warns of it).
   std::string layer = kDefaultLayerName;
+  VehicleTuning vehicle;  // vehicles only
   std::vector<std::string> warnings;
 
   bool wants_physics() const { return type != BodyType::None || trigger; }

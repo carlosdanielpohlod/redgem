@@ -24,6 +24,17 @@ inline constexpr const char* kHitbox = "hitbox";
 inline constexpr const char* kRegion = "region";
 inline constexpr const char* kVisible = "visible";
 inline constexpr const char* kWheel = "wheel";
+// A vehicle's tuning: which wheels the engine drives (`drive`: all, front or rear), its most
+// torque (newton meters), and its suspension (meters of travel, bounces a second, damping 0 to 1).
+inline constexpr const char* kDrive = "drive";
+inline constexpr const char* kDriveAll = "all";
+inline constexpr const char* kDriveFront = "front";
+inline constexpr const char* kDriveRear = "rear";
+inline constexpr const char* kDrives[] = {kDriveAll, kDriveFront, kDriveRear};
+inline constexpr const char* kEngineTorque = "engine_torque";
+inline constexpr const char* kSuspensionTravel = "suspension_travel";
+inline constexpr const char* kSuspensionFrequency = "suspension_frequency";
+inline constexpr const char* kSuspensionDamping = "suspension_damping";
 // A terrain: a square grid mesh made in the editor, whose ground can be sculpted there.
 inline constexpr const char* kTerrain = "terrain";
 inline constexpr const char* kTerrainSize = "terrain_size";    // meters across

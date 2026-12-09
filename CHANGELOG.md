@@ -17,6 +17,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Migrating
 
+- The sound listener now follows `Camera.main` by itself. A game that moved `Audio.listener` with
+  the camera every frame can stop; one that places the ears elsewhere keeps doing so (its first
+  `Audio.listener` call takes them over).
+- A redirect to another origin no longer carries a game's own headers (an `X-Api-Key`): only
+  the standard ones (`Accept`, `Content-Type`, `Range`, `If-None-Match`, `User-Agent` and their
+  kind) go along. Send them again to the new
+  address when it should have them.
 - Normal maps now bend the light the way glTF says (see Fixed): bumps that showed as dents show
   as bumps. A game whose normal maps are OpenGL style (green up, as glTF and most tools export)
   needs no change. A game that worked around the dents must undo the workaround, or its bumps
@@ -42,6 +49,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- A vehicle's `drive` (`all`, `front` or `rear`), `engine_torque`, `suspension_travel`,
+  `suspension_frequency` and `suspension_damping` properties tune how it drives.
+- `Audio.follow_camera` (and `=`): whether the sound listener follows `Camera.main`.
 - Low fog (`fog_falloff`) and `haze` lie over the sky too, lit as they are over the ground, so a
   thick low fog fades into the horizon instead of standing out against it. Fog as thick at every
   height leaves the sky clear, as before.
@@ -168,6 +178,7 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A game's `tests/` folder is no longer shipped in its builds.
 - Gray pictures, ground layers' color pictures, and UI and particle pictures whose import settings
   ask for mipmaps get their smaller copies made in linear light, as 8-bit color pictures did: a
   fine light and dark pattern on them no longer darkens from afar.

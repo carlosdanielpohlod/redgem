@@ -42,8 +42,14 @@ constexpr const char* kCurrentSegment = ".";
 constexpr const char* kParentSegment = "..";
 // What tells of a body: dropped with it when a redirect turns the request into a GET.
 constexpr const char* kBodyHeaders[] = {"content-type", "content-encoding", "content-language", "content-location"};
-// What tells who sends the request: for the origin it was given to only.
-constexpr const char* kCredentialHeaders[] = {"authorization", "cookie", "proxy-authorization"};
+// What a request takes on to another origin (scheme, machine or port): the standard headers that
+// tell of its body, of the answer it wants, and of the part or the version of it (a resumed
+// download's Range). Everything else a game set (credentials, an API key, a session) is for the
+// origin it was given to only.
+constexpr const char* kTravellingHeaders[] = {
+    "accept",           "accept-charset",   "accept-encoding",     "accept-language", "cache-control",
+    "content-encoding", "content-language", "content-type",        "if-match",        "if-modified-since",
+    "if-none-match",    "if-range",         "if-unmodified-since", "range",           "user-agent"};
 
 bool is_redirect_status(int status) {
   return std::find(std::begin(kRedirectStatuses), std::end(kRedirectStatuses), status) != std::end(kRedirectStatuses);
@@ -165,6 +171,16 @@ bool turns_into_get(int status, const std::string& method) {
   return status == kSeeOther || moved_post;
 }
 
+bool travels(const std::pair<std::string, std::string>& header) {
+  const std::string name = lower_case(header.first);
+  return std::find(std::begin(kTravellingHeaders), std::end(kTravellingHeaders), name) != std::end(kTravellingHeaders);
+}
+
+void keep_travelling_headers(HttpHeaders& headers) {
+  const auto stays_behind = [](const auto& header) { return !travels(header); };
+  headers.erase(std::remove_if(headers.begin(), headers.end(), stays_behind), headers.end());
+}
+
 template <std::size_t Count>
 void remove_headers(HttpHeaders& headers, const char* const (&names)[Count]) {
   for (const char* name : names) remove_header(headers, name);
@@ -194,7 +210,7 @@ HttpRequest redirected(HttpRequest request, int status, const Url& from, const U
     request.body.clear();
     remove_headers(request.headers, kBodyHeaders);
   }
-  if (!same_origin(from, to)) remove_headers(request.headers, kCredentialHeaders);
+  if (!same_origin(from, to)) keep_travelling_headers(request.headers);
   request.url = url_text(to);
   return request;
 }

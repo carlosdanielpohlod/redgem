@@ -1266,9 +1266,15 @@ module Audio
   # plays a sound at a place in the world; returns its id, or nil
   %a{redgem:stable}
   def self.play_at: (String | Symbol name, Vector3 position, ?loop: bool, ?volume: Numeric, ?pitch: Numeric, ?reference_distance: Numeric, ?max_distance: Numeric, ?group: Symbol, ?priority: Integer, ?occlusion: bool, ?velocity: Vector3) -> (Integer | nil)
-  # where the ears are (move it with the camera)
+  # where the ears are; the game places them from then on (follow_camera turns false)
   %a{redgem:stable}
   def self.listener: (Vector3 position, Vector3 forward, Vector3 up, ?Vector3 velocity) -> void
+  # whether the engine puts the ears where Camera.main is, every frame (true until Audio.listener is called)
+  %a{redgem:experimental}
+  def self.follow_camera: () -> bool
+  # true: the ears follow Camera.main again; false: they stay where they were put
+  %a{redgem:experimental}
+  def self.follow_camera=: (bool on) -> bool
   # moves a sound played with play_at, at that velocity (m/s; still when none is given)
   %a{redgem:stable}
   def self.move: (Integer id, Vector3 position, ?Vector3 | nil velocity) -> bool

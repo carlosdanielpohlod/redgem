@@ -3832,7 +3832,25 @@
             {"name": "velocity", "type": "Vector3", "optional": true, "default": "[0, 0, 0]"}
           ],
           "returns": {"type": "void"},
-          "about": "where the ears are (move it with the camera)"
+          "about": "where the ears are; the game places them from then on (follow_camera turns false)"
+        },
+        {
+          "name": "follow_camera",
+          "stability": "experimental",
+          "static": true,
+          "params": [],
+          "returns": {"type": "bool"},
+          "about": "whether the engine puts the ears where Camera.main is, every frame (true until Audio.listener is called)"
+        },
+        {
+          "name": "follow_camera=",
+          "stability": "experimental",
+          "static": true,
+          "params": [
+            {"name": "on", "type": "bool"}
+          ],
+          "returns": {"type": "bool"},
+          "about": "true: the ears follow Camera.main again; false: they stay where they were put"
         },
         {
           "name": "move",

@@ -29,8 +29,10 @@ std::optional<Url> redirect_target(const Url& from, const std::string& location,
 
 // The request as it goes on to `to` after an answer of `status` from `from`: a 303, and a 301 or
 // 302 to a POST, turn it into a GET without its body (nor the headers that told of it); and when
-// `to` is another origin (scheme, machine or port), it loses its credentials (Authorization,
-// Cookie, Proxy-Authorization).
+// `to` is another origin (scheme, machine or port), it keeps only the standard headers that tell of
+// its body and of the answer it wants (Accept, Content-Type, Range, If-None-Match, User-Agent and
+// their kind): credentials and every header of the game's own (an X-Api-Key) stay with the origin
+// they were given to.
 HttpRequest redirected(HttpRequest request, int status, const Url& from, const Url& to);
 
 // Follows the redirect `answer` gave to `request`, sent to `url`: both become what goes next.

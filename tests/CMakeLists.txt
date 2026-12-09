@@ -335,6 +335,7 @@ unit/temp_dirs_test.cpp
   integration/prediction_test.cpp
   integration/decals_test.cpp
   integration/camera_switch_test.cpp
+  integration/listener_follow_test.cpp
   integration/scene_parenting_test.cpp
   integration/input_actions_test.cpp
   integration/gameplay_api_test.cpp

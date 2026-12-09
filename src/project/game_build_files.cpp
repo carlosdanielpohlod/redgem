@@ -22,7 +22,7 @@ constexpr char kBackupSuffix = '~';  // of the copies editors leave behind
 // people: not what a link points at (that can be anything on the machine that builds), not hidden
 // files and folders, not editors' backups nor what the editor is still writing, not a signing key
 // left in the folder, not the guide to the game for whoever makes it (AGENTS.md and CLAUDE.md, see
-// assistant_guide.hpp).
+// assistant_guide.hpp), not the game's tests.
 // The file the game's own settings sign its app with, however game.json writes it: relative to
 // the game or absolute, through "..", in another case where the system ignores case. Told by
 // being the same file, not by its name. (A game.json with no keystore names nothing.)
@@ -59,6 +59,14 @@ bool is_makers_guide(const std::filesystem::path& file, const Shipping& shipping
   return inside == tools::kGuideFileName || inside == tools::kPointerFileName || is_type_signature(inside);
 }
 
+// Whether a file or folder is the game's tests folder, at the top of the game's folder: told by
+// being the folder `redgem test` reads (in another case where the system ignores case). A folder
+// of that name deeper in is the game's own, and ships.
+bool is_game_tests(const std::filesystem::path& file, const Shipping& shipping) {
+  std::error_code fs_error;
+  return std::filesystem::equivalent(file, shipping.game_dir / config::kGameTestsDirName, fs_error);
+}
+
 // Whether the editor is still writing a file, under a name it takes off when it is done (a build
 // may read the game while the editor saves it).
 bool being_written(const std::filesystem::path& file) {
@@ -70,7 +78,7 @@ bool ships(const std::filesystem::directory_entry& entry, const Shipping& shippi
   std::error_code fs_error;
   if (entry.is_symlink(fs_error) || is_leftover(entry.path().filename().string())) return false;
   if (being_written(entry.path())) return false;
-  if (is_makers_guide(entry.path(), shipping)) return false;
+  if (is_makers_guide(entry.path(), shipping) || is_game_tests(entry.path(), shipping)) return false;
   return !signing_key_file(entry.path()) && !shipping.is_the_keystore(entry.path());
 }
 

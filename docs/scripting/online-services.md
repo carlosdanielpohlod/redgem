@@ -52,8 +52,10 @@ end
   the body. A redirect from `https://` to `http://` is not followed, and every address a redirect
   leads to is checked as the first one was (`http://` only to this machine or network, never a
   metadata address). When a redirect leaves the origin (another scheme, machine or port), the
-  request goes on without its `Authorization`, `Cookie` and `Proxy-Authorization` headers (other
-  headers go along). A `Location` with spaces or letters beyond ASCII is percent-encoded.
+  request goes on with only the standard headers that tell of its body and of the answer it wants
+  (`Accept` and its kind, `Cache-Control`, `Content-Type` and its kind, `Range`, the `If-` ones,
+  `User-Agent`): credentials and your own headers (an `X-Api-Key`) stay with the origin you sent
+  them to. A `Location` with spaces or letters beyond ASCII is percent-encoded.
   `redirects: false` gives the block the redirect itself (its `status` and its `location` header),
   for a login flow that reads it.
 - **Compressed answers**: requests say `Accept-Encoding: gzip, deflate` (unless your headers name

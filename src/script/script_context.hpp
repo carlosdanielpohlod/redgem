@@ -213,6 +213,9 @@ struct ScriptContext {
   // and parented as the request says (Hitboxes.build); null outside a running engine.
   std::function<ObjectId(const NodeDesc&, const SpawnRequest&)> make_object;
   AudioSystem* audio = nullptr;
+  // Whether the engine puts the sound listener where the main camera is, every frame (Audio.follow_camera).
+  // A script that places the listener itself (Audio.listener) takes it over.
+  bool listener_follows_camera = true;
   // Scene requests are collected at frame end; asynchronous reads keep the old world until ready.
   std::string scene_name;
   std::optional<std::string> requested_scene;

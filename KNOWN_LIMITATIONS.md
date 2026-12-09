@@ -334,9 +334,7 @@ the same pull request.
 - There are no cookies, no streaming, no uploads of files: a request and its answer are each
   held whole in memory (at most 8 MB, decompressed). Answers compressed with anything but gzip
   or deflate (br, zstd) are not decompressed (the engine does not ask for them).
-- Redirects stop after 10. When one leaves the origin, only `Authorization`, `Cookie` and
-  `Proxy-Authorization` are dropped: other headers a game sets (an `X-Api-Key`) go along. Pass
-  `redirects: false` to see the redirect and decide.
+- Redirects stop after 10. Pass `redirects: false` to see the redirect and decide.
 - Looking a name up cannot be cut short: a request to a name the network takes long to answer
   for can outlast its timeout by that long. A game that ends gives its requests up, hangs up
   their connections and joins their threads, 2 seconds at most: a request still looking its name
@@ -364,8 +362,8 @@ the same pull request.
   a frame) and no wipe. The black covers the world, never the UI.
 - The choice of camera (`Camera.main =`) belongs to the scene: a scene loaded anew is seen
   through its own first camera, and a cut in progress stops with the scene it played in.
-- The engine never moves the sound listener: a game that switches cameras moves
-  `Audio.listener` with `Camera.main` itself.
+- The sound listener follows `Camera.main`'s place, not its shake (`Camera.shake`), and its
+  velocity (for the Doppler effect) is worked out from how far the camera went since the last frame.
 - Only kinematic bodies and triggers ride with a moving parent. A dynamic body, a character and
   a vehicle are simulated in the world and keep their own motion; a static collider stays where
   it was made (a script setting its position moves it). A vehicle's wheels cannot change parent,
@@ -492,8 +490,6 @@ the same pull request.
   next release) may use scripting the release does not have yet. Its system tests run with no
   window: they take no pictures, and a click lands on no screen (a template's own tests call
   `walk_to` instead of clicking).
-- A game's `tests/` folder goes into its builds with the rest of the game (the tests are not run
-  there, and the player has no test code).
 - The template scenes are written by `tools/templates/build_template_scenes.py` from the editor's
   primitives in the `empty` and `platformer` templates: a template is not yet made from the
   editor's own primitive code.
@@ -686,8 +682,8 @@ promise of how it will be closed.
   ladders, teleporters), no navigation areas with costs and no bake preview in the editor
   while editing (`Navigation.draw` shows the grid while playing). A bake runs on the main thread as
   the scene loads.
-- A game's vehicle drives every axle, steers the front wheels and brakes the rear ones: drive
-  layout, torque and suspension cannot be set from properties.
+- A vehicle steers its front wheels and takes the hand brake on its rear ones, whatever its
+  `drive`; its gears, its engine's torque curve and its tires' grip cannot be set from properties.
 - `Save` supports named slots, per-object pose/appearance checkpoints, save versions with
   migration hooks, and checkpoints of spawned objects whose behaviours `persist` fields. There is
   no whole-world snapshot: objects of the scene file, a behaviour's other fields, velocities,

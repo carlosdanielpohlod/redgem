@@ -269,7 +269,8 @@ TEST_CASE("a relative redirect is read against the address, and a 307 keeps the 
   CHECK(ends_with(seen, kPoints));
 }
 
-TEST_CASE("a redirect to another origin drops the credentials, and a 302 to a POST becomes a GET") {
+TEST_CASE(
+    "a redirect to another origin drops the credentials and the game's headers, and a 302 to a POST becomes a GET") {
   HttpTestServer landing(HttpTestServer::Kind::Plain, http_answer("200 OK", "{}"));
   HttpTestServer server(HttpTestServer::Kind::Plain, redirect_to("302 Found", landing.url("/landing")));
   net::HttpClient client;
@@ -280,7 +281,7 @@ TEST_CASE("a redirect to another origin drops the credentials, and a 302 to a PO
   CHECK_FALSE(contains(seen, "Authorization"));
   CHECK_FALSE(contains(seen, "Cookie"));
   CHECK_FALSE(contains(seen, "Content-Type"));
-  CHECK(contains(seen, "\r\nX-Game: coins\r\n"));
+  CHECK_FALSE(contains(seen, "X-Game"));
   CHECK(ends_with(seen, "\r\n\r\n"));  // no body
 }
 

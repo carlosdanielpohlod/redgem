@@ -5,6 +5,7 @@
 #include <optional>
 #include <utility>
 
+#include "core/config.hpp"
 #include "core/exit_codes.hpp"
 #include "core/files.hpp"
 #include "core/log.hpp"
@@ -19,7 +20,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr const char* kTestsDir = "tests";
+constexpr const char* kTestsDir = config::kGameTestsDirName;
 constexpr const char* kTestSuffix = "_test.rb";
 constexpr const char* kSystemTestMark = "SystemTest.define";
 
