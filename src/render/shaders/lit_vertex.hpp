@@ -29,6 +29,9 @@ namespace redgem::shaders {
 // lit_vertex() puts its parts together: what it takes, where a copy's vertex is, and its main.
 inline constexpr const char* kVertexHead = R"GLSL(
 #version 330
+// The camera's opaque pass draws a surface's depth, then its light where that same depth was drawn
+// (render_math::DepthStage): both draws must place it alike.
+invariant gl_Position;
 in vec3 vertexPosition;
 in vec2 vertexTexCoord;
 in vec3 vertexNormal;

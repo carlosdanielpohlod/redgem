@@ -216,9 +216,9 @@ them again at once. In a wind that sways foliage by two of their texels or more,
 drawn aside all the time. `msaa = 4` smooths edges with four samples a pixel; cut-out materials
 (grass, leaves) then let those samples smooth their edges too, which keeps a meadow from
 shimmering as the camera moves. Without it, cut-out edges are smoothed afterwards with the rest of
-the picture. With `msaa`, the camera's view draws the depth of its cut-out surfaces first, with
-only their alpha. Their light is then worked out once a pixel, for the surface in front, however
-many layers of grass and leaves are behind it. Each cut-out triangle is drawn twice.
+the picture. With `msaa`, the camera's view draws the depth of its surfaces first (cut-outs with
+only their alpha). Their light is then worked out once a pixel, for the surface in front, however
+many layers of grass and leaves, or rocks and trunks, are behind it. Each opaque or cut-out triangle is drawn twice.
 
 `antialias = "temporal"` goes further: each frame the view moves by less than a pixel, a different
 amount every frame, and the frames before, followed to where each pixel was then, are mixed into

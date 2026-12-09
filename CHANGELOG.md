@@ -118,6 +118,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- With `msaa`, the camera's view draws the depth of its opaque surfaces first too, not only of its
+  cut-outs: a surface hidden by a rock or trunk drawn after it is no longer shaded for nothing. A
+  dense forest view draws about a twentieth faster; the picture is the same.
 - Auto exposure meters the middle of the picture about seven times as much as its corners, and
   leaves out its darkest 5% and brightest 2%: a bright sky at the top or a black corner no longer
   swings the exposure of what the camera looks at.
