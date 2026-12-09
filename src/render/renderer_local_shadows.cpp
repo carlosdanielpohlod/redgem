@@ -58,10 +58,7 @@ std::array<float, render_math::kMaxLocalShadows * kFloatsPerShadow> shadow_views
 }  // namespace
 
 void Renderer::Impl::draw_local_shadows(Vec3 viewer) {
-  if (!local_shadows_wanted()) {
-    send(shader, lit_uniforms.local_shadow_count, 0);
-    return;
-  }
+  if (!local_shadows_wanted()) return send_no_local_shadows();
   send(depth_shader, depth_uniforms.time, now());
   send(depth_shader, depth_uniforms.view_position, to_raylib(viewer));
   const double game_near = rlGetCullDistanceNear();
@@ -80,6 +77,7 @@ bool Renderer::Impl::local_shadows_wanted() { return !local_shadows.empty() && e
 
 void Renderer::Impl::draw_light_shadow(const LocalShadow& light_shadow, Vec3 viewer) {
   const PointLight& light = frame_lights[light_shadow.light];
+  lay_out_lamp_particle_shadows(light);
   rlSetClipPlanes(render_math::kLocalShadowNear, light.range);
   if (light.spot) {
     const Camera3D view = face_camera(light.position, render_math::spot_face(light), render_math::spot_spread(light));
@@ -97,15 +95,26 @@ void Renderer::Impl::draw_shadow_tile(const Camera3D& view, int tile, Vec3 viewe
   rlViewport(atlas_pixels(place.x), atlas_pixels(place.y), kTilePixels, kTilePixels);
   BeginMode3D(view);
   draw_objects(true, viewer, kUsualDetail, level_detail_of(quality).shadow_bias);
+  draw_lamp_particle_shadows();
   EndMode3D();
 }
 
+// The shadows to the lit shader and the particles' (lit particles take them too).
 void Renderer::Impl::send_local_shadows() {
   const auto views = shadow_views(local_shadows, frame_lights);
   const int count = static_cast<int>(local_shadows.size());
   SetShaderValueV(shader, lit_uniforms.local_shadows, views.data(), SHADER_UNIFORM_VEC4, count);
   send(shader, lit_uniforms.local_shadow_count, count);
   bind_for_the_frame(shader, lit_uniforms.local_shadow_map, kLocalShadowTextureSlot, local_shadow.depth.id);
+  const ParticleUniforms& at = particle_uniforms;
+  SetShaderValueV(particle_shader, at.local_shadows, views.data(), SHADER_UNIFORM_VEC4, count);
+  send(particle_shader, at.local_shadow_count, count);
+  bind_for_the_frame(particle_shader, at.local_shadow_map, kLocalShadowTextureSlot, local_shadow.depth.id);
+}
+
+void Renderer::Impl::send_no_local_shadows() {
+  send(shader, lit_uniforms.local_shadow_count, 0);
+  send(particle_shader, particle_uniforms.local_shadow_count, 0);
 }
 
 }  // namespace redgem

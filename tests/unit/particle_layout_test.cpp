@@ -111,3 +111,21 @@ TEST_CASE("sun-facing particle layouts preserve lifetime alpha and flipbook with
   CHECK(length(layout.vertices[1].position - layout.vertices[0].position) == doctest::Approx(particle.size_now()));
   CHECK(particle.age == doctest::Approx(0.75f));
 }
+
+TEST_CASE("particles laid out around a lamp each face it, one straight above it too") {
+  const Vec3 lamp{1.0f, 2.0f, 3.0f};
+  Particle beside = particle_wearing(kNoParticleImage, false);
+  beside.position = lamp + Vec3{4.0f, 0.0f, 0.0f};
+  Particle above = beside;
+  above.position = lamp + Vec3{0.0f, 4.0f, 0.0f};
+  ParticleLayout layout;
+  lay_out_particles_around({beside, above}, {}, 1, lamp, layout);
+  REQUIRE(layout.vertices.size() == 2 * kQuadCorners);
+  for (int corner = 0; corner < kQuadCorners; ++corner) {
+    CHECK(layout.vertices[corner].position.x == doctest::Approx(beside.position.x));  // square across the way to it
+    CHECK(layout.vertices[kQuadCorners + corner].position.y == doctest::Approx(above.position.y));
+  }
+  const Facing at_the_lamp = facing_from(lamp, lamp);
+  CHECK(length(at_the_lamp.right) == doctest::Approx(1.0f));
+  CHECK(length(at_the_lamp.up) == doctest::Approx(1.0f));
+}

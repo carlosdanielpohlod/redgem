@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "render/local_shadows.hpp"
 #include "render/shaders/atmosphere.hpp"
 #include "render/shaders/copy_fade.hpp"
 #include "render/shaders/lit_air.hpp"
@@ -11,7 +12,8 @@
 namespace redgem::shaders {
 
 // Particles: squares that face the camera, each corner given in the world (see particle_layout).
-// One that takes the light (lit) is lit at its corners by the sun, the sky and the point lights,
+// One that takes the light (lit) is lit at its corners by the sun, the sky and the point lights
+// (those that cast shadows, as much as their shadows let through, looked up where each pixel is),
 // as a puff that is lit on about half of it whichever way the light comes from, sending the direct
 // light back as a matte surface does (its color over pi, as the lit shader's diffuse): no brighter
 // than the ground beside it under the same sun, so a white one does not blow out;
@@ -40,6 +42,7 @@ uniform vec3 pointLightPositions[MAX_POINT_LIGHTS];
 uniform vec3 pointLightColors[MAX_POINT_LIGHTS];
 uniform float pointLightRanges[MAX_POINT_LIGHTS];
 uniform vec4 pointLightSpots[MAX_POINT_LIGHTS];  // a spot's axis times its cone's scale, and its offset
+uniform int localShadowCount;                    // the first lights cast shadows (local_shadows.hpp)
 out vec2 fragTexCoord;
 out vec4 fragColor;
 out vec3 fragLocalLight;
@@ -48,6 +51,7 @@ out vec3 fragPosition;
 out float fragSoft;
 out vec3 fragThrough;  // what the air between it and the eye lets through of its light
 out vec3 fragAirGlow;  // and the light that air throws toward the eye of its own
+out vec3 fragShadowedLights[PARTICLE_LOCAL_SHADOWS];  // the light of each that casts a shadow, before it
 const float SWITCH_ON = 0.5;           // switches arrive as floats: on when above this
 const float LIT_SHARE = 0.5;           // of a direct light, what a puff takes in on average
 const float PI = 3.14159265;
@@ -58,18 +62,29 @@ const float SKY_BELOW = 0.2;
 const float LIGHT_FALLOFF_BIAS = 1.0;  // as the lit shader's: meters added so lights do not blow up up close
 const float NEAREST_LIGHT = 0.0001;    // meters: a puff right at a light still has a direction from it
 
+// What point or spot light `i` sends a puff at `position`.
+vec3 pointLightOn(int i, vec3 position) {
+  vec3 away = position - pointLightPositions[i];
+  float distance = length(away);
+  float window = clamp(1.0 - distance / pointLightRanges[i], 0.0, 1.0);
+  // A spot lights a puff within its cone only (a point light: everywhere).
+  float cone = clamp(dot(away / max(distance, NEAREST_LIGHT), pointLightSpots[i].xyz) + pointLightSpots[i].w, 0.0, 1.0);
+  return pointLightColors[i] * (window * window / (distance * distance + LIGHT_FALLOFF_BIAS)) * cone * cone * DIRECT_SHARE;
+}
+
+// The sky's light and the lights' that cast no shadow; those that do go to fragShadowedLights.
 vec3 lightAround(vec3 position) {
   vec3 sky = skyTop * SKY_ABOVE + skyHorizon * SKY_AROUND + groundColor * SKY_BELOW;
   vec3 light = sky * ambientStrength;
   for (int i = 0; i < pointLightCount; ++i) {
-    vec3 away = position - pointLightPositions[i];
-    float distance = length(away);
-    float window = clamp(1.0 - distance / pointLightRanges[i], 0.0, 1.0);
-    // A spot lights a puff within its cone only (a point light: everywhere).
-    float cone = clamp(dot(away / max(distance, NEAREST_LIGHT), pointLightSpots[i].xyz) + pointLightSpots[i].w, 0.0, 1.0);
-    light += pointLightColors[i] * (window * window / (distance * distance + LIGHT_FALLOFF_BIAS)) * cone * cone * DIRECT_SHARE;
+    vec3 sent = pointLightOn(i, position);
+    if (i < localShadowCount) fragShadowedLights[i] = sent; else light += sent;
   }
   return light;
+}
+
+void shadowedLightsOff() {
+  for (int i = 0; i < PARTICLE_LOCAL_SHADOWS; ++i) fragShadowedLights[i] = vec3(0.0);
 }
 )GLSL";
 
@@ -103,6 +118,7 @@ void main() {
   airToEye(vertexPosition);
   fragTexCoord = vertexTexCoord;
   fragColor = vertexColor;
+  shadowedLightsOff();
   fragLocalLight = particleLook.y > SWITCH_ON ? lightAround(vertexPosition) : vec3(boost);
   fragSun = particleLook.y > SWITCH_ON ? sunColor * DIRECT_SHARE : vec3(0.0);
   fragPosition = vertexPosition;
@@ -132,17 +148,18 @@ uniform float nearPlane;
 uniform float farPlane;
 out vec4 finalColor;
 const float HALF = 0.5;
+const float EPSILON = 0.0001;
 const float TWO_PI = 6.28318531;
 const float SOFT_FROM = 0.55;  // share of the radius where the dot starts fading out
 const vec2 CENTER = vec2(0.5);
 const float RADIUS = 0.5;      // of the square, in texture coordinates
 const float SWITCH_ON = 0.5;   // switches arrive as floats: on when above this
-const float DEPTH_RANGE = 2.0; // a depth of 0..1 is -1..1 between the near and far planes
+const float SCENE_DEPTH_RANGE = 2.0; // a depth of 0..1 is -1..1 between the near and far planes
 
 // Meters from the camera of what lies at `depth` in the depth buffer.
 float distanceAt(float depth) {
-  float z = depth * DEPTH_RANGE - 1.0;
-  return DEPTH_RANGE * nearPlane * farPlane / (farPlane + nearPlane - z * (farPlane - nearPlane));
+  float z = depth * SCENE_DEPTH_RANGE - 1.0;
+  return SCENE_DEPTH_RANGE * nearPlane * farPlane / (farPlane + nearPlane - z * (farPlane - nearPlane));
 }
 
 // 1 well in front of what is behind it, down to 0 where it meets it.
@@ -154,13 +171,34 @@ float softness() {
 
  )GLSL";
 
+// The lights whose shadows a particle takes, and the light each sends it before them.
+inline constexpr const char* kParticleFragmentLamps = R"GLSL(
+in vec3 fragShadowedLights[PARTICLE_LOCAL_SHADOWS];
+uniform vec3 pointLightPositions[MAX_POINT_LIGHTS];  // (the local shadows look their lights up)
+uniform vec4 pointLightSpots[MAX_POINT_LIGHTS];
+)GLSL";
+
 inline constexpr const char* kParticleFragmentMain = R"GLSL(
-// Only direct sunlight is occluded: ambient and point lights keep their existing contribution.
+// The light of the point and spot lights that cast shadows, as much as each one's lets through
+// (looked up facing the light, as the sun's is).
+vec3 lampsThroughShadows() {
+  vec3 light = vec3(0.0);
+  for (int i = 0; i < localShadowCount; ++i) {
+    if (dot(fragShadowedLights[i], fragShadowedLights[i]) <= 0.0) continue;  // (it sends none here: no lookup)
+    vec3 toLight = pointLightPositions[i] - fragPosition;
+    vec3 facing = toLight / max(length(toLight), EPSILON);
+    light += fragShadowedLights[i] * localShadow(i, fragPosition, facing);
+  }
+  return light;
+}
+
+// The sun's and the shadowed lamps' light is occluded; the ambient and the other lamps' is not.
 vec3 shadowedLight() {
-  if (dot(fragSun, fragSun) <= 0.0) return fragLocalLight;
+  vec3 light = fragLocalLight + lampsThroughShadows();
+  if (dot(fragSun, fragSun) <= 0.0) return light;
   vec3 toSun = normalize(-sunDirection);
   float visible = sunVisibility(fragPosition, toSun, toSun);
-  return fragLocalLight + fragSun * visible;
+  return light + fragSun * visible;
 }
 
 // Its color as the eye sees it through the air. One that adds its light keeps only what gets
@@ -182,14 +220,19 @@ void main() {
 }
 )GLSL";
 
+// The most lights whose shadows a particle takes: render_math::kMaxLocalShadows.
+inline std::string particle_local_shadow_limit() {
+  return "const int PARTICLE_LOCAL_SHADOWS = " + std::to_string(render_math::kMaxLocalShadows) + ";\n";
+}
+
 inline std::string particle_vertex() {
-  return std::string("#version 330\n") + kAtmosphereCommon + kAtmosphereReading + kParticleVertexHead + kAirLayers +
-         kParticleVertexAir + kParticleVertexMain;
+  return std::string("#version 330\n") + particle_local_shadow_limit() + kAtmosphereCommon + kAtmosphereReading +
+         kParticleVertexHead + kAirLayers + kParticleVertexAir + kParticleVertexMain;
 }
 
 inline std::string particle_fragment() {
-  return std::string(kParticleFragmentHead) + "\n#define SOFT_SHADOWS\n" + kSrgbDecode + kCopyFade + kLitShadows +
-         kParticleFragmentMain;
+  return std::string(kParticleFragmentHead) + particle_local_shadow_limit() + kParticleFragmentLamps +
+         "\n#define SOFT_SHADOWS\n" + kSrgbDecode + kCopyFade + kLitShadows + kLitLocalShadows + kParticleFragmentMain;
 }
 
 // The sun sees a sprite facing it. Alpha is cut out rather than accumulated as volume density.

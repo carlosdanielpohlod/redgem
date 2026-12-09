@@ -133,9 +133,11 @@ the same pull request.
   terrain in the editor) leaves the mark as it was. Skinned meshes, meshes with shape keys, and
   see-through or cut-out materials (glass, leaves, a fence) take none.
 - Particle shadow casting is opt-in sun-facing alpha-cutout sprites (`cast_shadow: true`), not
-  volumetric density shadows. Lit particles receive filtered scene sun shadows. Camera-depth soft
-  fading does not affect the cast shadow silhouette; particles cast no shadows from point or spot
-  lights.
+  volumetric density shadows, from the sun and from point and spot lights that cast shadows (a
+  sprite facing each of their views). Lit particles receive filtered scene sun shadows and those
+  lights' shadows. A particle that both casts shadows and is lit shades the far half of itself,
+  as its own sprite stands in its light. Camera-depth soft fading does not affect the cast shadow
+  silhouette.
 - Grass and other `Scatter` copies stop at the base template's `visible_to`. Distance meshes
   can be supplied with `lods`, lighter copies of each mesh are made as the game loads, and
   far copies can be impostors (`impostor_from:`). Beyond the final range the ground is still its texture alone, unless the copies
@@ -232,8 +234,7 @@ the same pull request.
   the filter does not blend across a point light's cube faces, so a faint seam can show where two
   faces meet. A light that drops out of the budget as the camera moves loses its shadow at once
   (no fade), and every shadowed light is drawn again each frame, moving or not. Lights beyond the
-  budget, and every light on a card that cannot make the atlas, light through walls. Particles
-  are lit by spots within their cones but receive no point or spot shadows.
+  budget, and every light on a card that cannot make the atlas, light through walls.
 - A skinned mesh is taken as mirrored by its first bone: a skeleton whose bones mirror only some
   of the mesh (one negative bone scale) draws that part inside out.
 - Shape keys (glTF morph targets) move positions and normals; their tangents are not morphed. A

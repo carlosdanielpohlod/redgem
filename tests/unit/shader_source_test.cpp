@@ -297,6 +297,15 @@ TEST_CASE("the lit shader's shadows of point and spot lights use the renderer's 
   CHECK(contains(shaders::particle_vertex(), std::string("uniform vec4 ") + shaders::kPointLightSpots));
 }
 
+TEST_CASE("particles take as many lights' shadows as the lit shader, from the same atlas") {
+  const std::string limit = "PARTICLE_LOCAL_SHADOWS = " + std::to_string(render_math::kMaxLocalShadows) + ";";
+  CHECK(contains(shaders::particle_vertex(), limit));
+  CHECK(contains(shaders::particle_fragment(), limit));
+  CHECK(contains(shaders::particle_fragment(), std::string("uniform sampler2D ") + shaders::kLocalShadowMap));
+  CHECK(contains(shaders::particle_fragment(), std::string("uniform int ") + shaders::kLocalShadowCount));
+  CHECK(contains(shaders::particle_vertex(), std::string("uniform int ") + shaders::kLocalShadowCount));
+}
+
 TEST_CASE("the tone mapping pass takes auto exposure's adapted brightness, and the lit pass light through leaves") {
   for (const char* pass : {shaders::kCompositeFragment, shaders::kBrightFragment}) {
     const std::string exposed = shaders::with_adapted_scale(pass);
