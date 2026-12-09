@@ -536,7 +536,9 @@ game played with one holds 4096.
 
 ## Drive a car
 
-Give the chassis a **vehicle** body and mark its wheel children with `wheel = true`.
+Give the chassis a **vehicle** body and mark its wheel children with `wheel = true`. Its props
+`drive` (`all`, `front` or `rear`), `engine_torque`, `suspension_travel`, `suspension_frequency`
+and `suspension_damping` tune how it drives (see the custom properties in [Levels](../levels.md)).
 
 ```ruby
 def fixed_update(_dt)
@@ -881,9 +883,10 @@ scene's first camera, and so does the game when the chosen camera is destroyed.
 `Camera.main` and everything above act on the camera switched to: `follow`, `orbit` and `shake`
 move it. The camera left behind stays where it was, and takes up its follow or orbit again when
 the game is seen through it once more (during a fade, that is from its darkest frame on). The
-choice is the scene's: a scene loaded anew starts at its own first camera. The engine never moves
-the sound listener; move `Audio.listener` with `Camera.main` when the ears should follow the
-picture.
+choice is the scene's: a scene loaded anew starts at its own first camera. The sound listener
+(the ears) goes where `Camera.main` is every frame, moving as fast as the camera moved: a game that
+places it itself with `Audio.listener` takes it over (`Audio.follow_camera` is then false) until
+`Audio.follow_camera = true` gives it back, or a new scene does.
 
 ## Mark things on the screen
 
@@ -1422,7 +1425,7 @@ effect), and so does a listener that moves. Give the velocities as things move:
 ```ruby
 @engine = Audio.play_at(:engine, car.position, loop: true, velocity: car.rigidbody.velocity)
 Audio.move(@engine, car.position, car.rigidbody.velocity)          # every frame
-Audio.listener(Camera.main.position, forward, up, player.character.velocity) # the ears too
+Audio.listener(player.position, forward, up, player.character.velocity) # ears elsewhere than the camera's
 Audio.doppler = 2.0                                                # stronger; 0 turns it off
 ```
 

@@ -44,6 +44,8 @@ inline constexpr int max_steps_per_frame(int tick_hz) {
 inline constexpr const char* kSceneFileName = "scene.glb";
 inline constexpr const char* kImagesDirName = "images";  // pictures drawn with UI.image
 inline constexpr const char* kScriptsDirName = "scripts";
+// A game's own tests (`redgem test`): for whoever makes the game, never shipped in its builds.
+inline constexpr const char* kGameTestsDirName = "tests";
 inline constexpr const char* kSoundsDirName = "sounds";
 inline constexpr const char* kFontsDirName = "fonts";  // game-provided TrueType/OpenType faces
 inline constexpr const char* kScenesDirName = "scenes";

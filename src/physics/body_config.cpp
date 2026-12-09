@@ -147,6 +147,69 @@ void read_layer(const PropertyMap& props, BodyConfig& config) {
   if (layer) config.layer = *layer;
 }
 
+struct DriveName {
+  VehicleDrive drive;
+  const char* name;
+};
+constexpr DriveName kDriveNames[] = {
+    {VehicleDrive::All, props::kDriveAll},
+    {VehicleDrive::Front, props::kDriveFront},
+    {VehicleDrive::Rear, props::kDriveRear},
+};
+
+void read_drive(const PropertyMap& props, BodyConfig& config) {
+  const std::optional<std::string> drive = get_string(props, props::kDrive);
+  if (!drive) return;
+  for (const DriveName& known : kDriveNames) {
+    if (*drive == known.name) {
+      config.vehicle.drive = known.drive;
+      return;
+    }
+  }
+  config.warnings.push_back("unknown drive '" + *drive + "' (all, front or rear), using all");
+}
+
+// A vehicle's number prop, kept when it is from `least` to `most`, else left at its default with a
+// warning.
+struct TuningRange {
+  const char* name;
+  float least;
+  float most;
+};
+
+bool within(double value, const TuningRange& range) {
+  return std::isfinite(value) && value >= range.least && value <= range.most;
+}
+
+void read_tuning(const PropertyMap& props, const TuningRange& range, float& value, BodyConfig& config) {
+  const std::optional<double> asked = get_number(props, range.name);
+  if (!asked) return;
+  if (within(*asked, range)) {
+    value = static_cast<float>(*asked);
+    return;
+  }
+  std::ostringstream warning;
+  warning << range.name << " must be from " << range.least << " to " << range.most << ", using " << value;
+  config.warnings.push_back(warning.str());
+}
+
+using config::kLeastVehicleTuning;
+constexpr TuningRange kTorqueRange{props::kEngineTorque, kLeastVehicleTuning, config::kMostEngineTorque};
+constexpr TuningRange kTravelRange{props::kSuspensionTravel, kLeastVehicleTuning, config::kMostSuspensionTravel};
+constexpr TuningRange kFrequencyRange{props::kSuspensionFrequency, kLeastVehicleTuning,
+                                      config::kMostSuspensionFrequency};
+constexpr TuningRange kDampingRange{props::kSuspensionDamping, 0.0f, config::kMostSuspensionDamping};
+
+void read_vehicle(const PropertyMap& props, BodyConfig& config) {
+  if (config.type != BodyType::Vehicle) return;
+  VehicleTuning& tuning = config.vehicle;
+  read_drive(props, config);
+  read_tuning(props, kTorqueRange, tuning.engine_torque, config);
+  read_tuning(props, kTravelRange, tuning.suspension_travel, config);
+  read_tuning(props, kFrequencyRange, tuning.suspension_frequency, config);
+  read_tuning(props, kDampingRange, tuning.suspension_damping, config);
+}
+
 }  // namespace
 
 bool is_dynamic(BodyType type) { return type == BodyType::Dynamic || type == BodyType::Vehicle; }
@@ -176,6 +239,7 @@ BodyConfig body_config_from_props(const PropertyMap& props) {
   read_mass(props, config);
   read_density(props, config);
   read_layer(props, config);
+  read_vehicle(props, config);
   return config;
 }
 

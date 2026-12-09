@@ -14,6 +14,15 @@
 #include "core/exit_codes.hpp"
 
 namespace redgem {
+namespace {
+
+// Meters a second the ears may move and still be moving: faster is a cut or a teleport of the
+// camera, which they do not hear as a rush through the world (the speed of sound itself).
+constexpr float kFastestEars = 343.0f;
+
+bool cut_away(Vec3 velocity) { return length(velocity) > kFastestEars; }
+
+}  // namespace
 
 bool Engine::finished() const { return context_.quit_requested || !presenter_->open(); }
 
@@ -24,6 +33,7 @@ void Engine::frame(float frame_seconds) {
   answer_requests();
   follow_presenter();
   advance_and_send(frame_seconds);
+  move_ears_with_camera(frame_seconds);
   // Audio can query static bodies. Do this before the next physics step runs in parallel.
   audio().update(frame_seconds);
   begin_prepared_step();
@@ -32,6 +42,27 @@ void Engine::frame(float frame_seconds) {
   keep_bindings();
   switch_scene_if_asked();
   profiler_.finish_frame();
+}
+
+// The camera as the frame draws it (between its last two steps): what the player sees, and what the
+// ears follow without lurching from step to step.
+void Engine::move_ears_with_camera(float frame_seconds) {
+  const ObjectId camera = scene_.main_camera();
+  if (!context_.listener_follows_camera || camera == kNoObject) {
+    ears_.reset();
+    return;
+  }
+  const Transform world = render_poses_.drawn(scene_, camera, drawn_share());
+  AudioListener ears{world.position, rotate(world.rotation, Vec3::forward()), rotate(world.rotation, Vec3::up()), {}};
+  if (ears_moved(camera, frame_seconds)) ears.velocity = (world.position - ears_->position) / frame_seconds;
+  if (cut_away(ears.velocity)) ears.velocity = Vec3::zero();
+  ears_ = EarsWere{camera, world.position};
+  audio().set_listener(ears);
+}
+
+// Whether the ears were on this camera last frame, so that how far it went is how they moved.
+bool Engine::ears_moved(ObjectId camera, float frame_seconds) const {
+  return ears_.has_value() && ears_->camera == camera && frame_seconds > 0.0f;
 }
 
 // The frame's game (or loading), then what its scripts said goes out together: a write a machine.

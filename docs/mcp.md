@@ -170,7 +170,7 @@ environment object, its [settings](#environment) are checked as `environment` ch
 
 | Takes | Properties |
 |-------|------------|
-| one of its words | `body` (`static`, `dynamic`, `kinematic`, `character`, `vehicle`), `collider` (`box`, `sphere`, `capsule`, `mesh`), `joint` (`fixed`, `hinge`, `slider`, `point`, `distance`) |
+| one of its words | `body` (`static`, `dynamic`, `kinematic`, `character`, `vehicle`), `collider` (`box`, `sphere`, `capsule`, `mesh`), `joint` (`fixed`, `hinge`, `slider`, `point`, `distance`), `drive` (`all`, `front`, `rear`) |
 | `true` or `false` (or 0 or 1) | `trigger`, `wheel`, `visible`, `cast_shadow`, `sway`, `view_model`, `prefab`, `hitbox`, `environment` |
 | a text | `layer`, `tag`, `script`, `prefab_file`, `region`, `joint_to` |
 | `"#rrggbb"` | `tint` |
@@ -178,7 +178,10 @@ environment object, its [settings](#environment) are checked as `environment` ch
 | kg/m³, 0.001 to 100000 | `density` |
 | meters, 0 or more | `visible_from`, `visible_to`, `lod_radius`, `impostor_from`, `joint_min`, `joint_max` |
 | a share of the view's height, 0 to 100 | `screen_size_from`, `screen_size_to` |
-| 0 to 1 | `lod_fade`, `joint_damping` |
+| 0 to 1 | `lod_fade`, `joint_damping`, `suspension_damping` |
+| newton meters, 0.001 to 100000 | `engine_torque` |
+| meters, 0.001 to 2 | `suspension_travel` |
+| bounces a second, 0.001 to 20 | `suspension_frequency` |
 | a whole number, 1 to 16 | `lod_level` |
 | pixels, a power of two from 256 to 2048 | `impostor_atlas` |
 | any number of meters or degrees | `joint_anchor_x`, `joint_anchor_y`, `joint_anchor_z`, `joint_other_anchor_x`, `joint_other_anchor_y`, `joint_other_anchor_z`, `joint_axis_x`, `joint_axis_y`, `joint_axis_z`, `joint_low`, `joint_high` |

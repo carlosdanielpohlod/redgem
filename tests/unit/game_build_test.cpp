@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -60,6 +61,18 @@ TEST_CASE("a build ships no file the editor is still writing") {
   std::ofstream(scratch.game / (std::string(config::kSceneFileName) + config::kSceneWritingSuffix)) << "half";
   std::ofstream(scratch.game / (std::string("player.rb") + config::kAgentWritingSuffix)) << "half";
   CHECK(shipped_files(scratch.game) == std::vector<std::filesystem::path>{config::kSceneFileName});
+}
+
+TEST_CASE("a build ships no test of the game, but a tests folder deeper in is the game's own") {
+  const Scratch scratch;
+  std::filesystem::create_directories(scratch.game / config::kGameTestsDirName);
+  std::ofstream(scratch.game / config::kGameTestsDirName / "walk_test.rb") << "# a test";
+  const std::filesystem::path levels_tests = std::filesystem::path("levels") / config::kGameTestsDirName;
+  std::filesystem::create_directories(scratch.game / levels_tests);
+  std::ofstream(scratch.game / levels_tests / "trial.json") << "{}";
+  std::vector<std::filesystem::path> shipped{config::kSceneFileName, levels_tests / "trial.json"};
+  std::sort(shipped.begin(), shipped.end());
+  CHECK(shipped_files(scratch.game) == shipped);
 }
 
 TEST_CASE("only a game is built, and what is not one is named") {

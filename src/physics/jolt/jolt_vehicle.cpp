@@ -25,34 +25,50 @@ AxleLayout::Axle pair_sides(const std::vector<WheelDesc>& wheels, const std::vec
   return axle;
 }
 
-// Suspension hangs from above the modeled wheel center so the car rests near its Blender pose.
-constexpr float kSuspensionRestLength =
-    (config::kVehicleSuspensionMinLength + config::kVehicleSuspensionMaxLength) * kHalf;
+// The suspension hangs from above the modeled wheel center, half its travel, so the car rests near
+// its Blender pose.
+void hang_suspension(const WheelDesc& wheel, const VehicleTuning& tuning, JPH::WheelSettingsWV& settings) {
+  const float longest = config::kVehicleSuspensionMinLength + tuning.suspension_travel;
+  const float rest = (config::kVehicleSuspensionMinLength + longest) * kHalf;
+  settings.mPosition = to_jolt(wheel.center) + to_jolt(Vec3::up()) * rest;
+  settings.mSuspensionMinLength = config::kVehicleSuspensionMinLength;
+  settings.mSuspensionMaxLength = longest;
+  settings.mSuspensionSpring.mFrequency = tuning.suspension_frequency;
+  settings.mSuspensionSpring.mDamping = tuning.suspension_damping;
+}
 
 // Front wheels steer, rear wheels have the hand brake.
-JPH::Ref<JPH::WheelSettings> wheel_settings(const WheelDesc& wheel) {
-  const JPH::Vec3 up = to_jolt(Vec3::up());
+JPH::Ref<JPH::WheelSettings> wheel_settings(const WheelDesc& wheel, const VehicleTuning& tuning) {
   const bool front = is_front(wheel);
   JPH::Ref<JPH::WheelSettingsWV> settings = new JPH::WheelSettingsWV();
-  settings->mPosition = to_jolt(wheel.center) + up * kSuspensionRestLength;
+  hang_suspension(wheel, tuning, *settings);
   settings->mWheelForward = to_jolt(Vec3::forward());
-  settings->mWheelUp = up;
+  settings->mWheelUp = to_jolt(Vec3::up());
   settings->mRadius = wheel.radius;
   settings->mWidth = wheel.width;
-  settings->mSuspensionMinLength = config::kVehicleSuspensionMinLength;
-  settings->mSuspensionMaxLength = config::kVehicleSuspensionMaxLength;
   settings->mMaxSteerAngle = front ? JPH::DegreesToRadians(config::kVehicleMaxSteerDegrees) : 0.0f;
   settings->mMaxHandBrakeTorque = front ? 0.0f : config::kVehicleHandBrakeTorque;
   return JPH::Ref<JPH::WheelSettings>(settings.GetPtr());
 }
 
-// An engine whose torque is shared equally between the axles.
-JPH::Ref<JPH::WheeledVehicleControllerSettings> controller_settings(const std::vector<WheelDesc>& wheels) {
+// The axles the engine drives, as `drive` asks; every one when the asked one has no wheels (a car
+// modeled with its wheels all ahead of its middle still drives).
+std::vector<AxleLayout::Axle> driven_axles(const AxleLayout& layout, VehicleDrive drive) {
+  const bool front_only = drive == VehicleDrive::Front && layout.has_front;
+  const bool rear_only = drive == VehicleDrive::Rear && layout.has_rear;
+  if (front_only) return {layout.axles.front()};
+  if (rear_only) return {layout.axles.back()};
+  return layout.axles;
+}
+
+// An engine whose torque is shared equally between the axles it drives.
+JPH::Ref<JPH::WheeledVehicleControllerSettings> controller_settings(const std::vector<WheelDesc>& wheels,
+                                                                    const VehicleTuning& tuning) {
   JPH::Ref<JPH::WheeledVehicleControllerSettings> controller = new JPH::WheeledVehicleControllerSettings();
-  controller->mEngine.mMaxTorque = config::kVehicleEngineMaxTorque;
-  const AxleLayout layout = layout_axles(wheels);
-  const float torque_share = layout.axles.empty() ? 0.0f : 1.0f / static_cast<float>(layout.axles.size());
-  for (const AxleLayout::Axle& axle : layout.axles) {
+  controller->mEngine.mMaxTorque = tuning.engine_torque;
+  const std::vector<AxleLayout::Axle> driven = driven_axles(layout_axles(wheels), tuning.drive);
+  const float torque_share = driven.empty() ? 0.0f : 1.0f / static_cast<float>(driven.size());
+  for (const AxleLayout::Axle& axle : driven) {
     JPH::VehicleDifferentialSettings differential;
     differential.mLeftWheel = axle.left;
     differential.mRightWheel = axle.right;
@@ -69,19 +85,21 @@ AxleLayout layout_axles(const std::vector<WheelDesc>& wheels) {
   for (int i = 0; i < static_cast<int>(wheels.size()); ++i) {
     (is_front(wheels[i]) ? layout.front_wheels : layout.rear_wheels).push_back(i);
   }
-  if (!layout.front_wheels.empty()) layout.axles.push_back(pair_sides(wheels, layout.front_wheels));
-  if (!layout.rear_wheels.empty()) layout.axles.push_back(pair_sides(wheels, layout.rear_wheels));
+  layout.has_front = !layout.front_wheels.empty();
+  layout.has_rear = !layout.rear_wheels.empty();
+  if (layout.has_front) layout.axles.push_back(pair_sides(wheels, layout.front_wheels));
+  if (layout.has_rear) layout.axles.push_back(pair_sides(wheels, layout.rear_wheels));
   return layout;
 }
 
 JPH::Ref<JPH::VehicleConstraint> build_vehicle(JPH::Body& chassis, const std::vector<WheelDesc>& wheels,
-                                               JPH::ObjectLayer layer) {
+                                               const VehicleTuning& tuning, JPH::ObjectLayer layer) {
   JPH::VehicleConstraintSettings settings;
   settings.mUp = to_jolt(Vec3::up());
   settings.mForward = to_jolt(Vec3::forward());
   settings.mMaxPitchRollAngle = JPH::DegreesToRadians(config::kVehicleMaxPitchRollDegrees);
-  for (const WheelDesc& wheel : wheels) settings.mWheels.push_back(wheel_settings(wheel));
-  settings.mController = controller_settings(wheels);
+  for (const WheelDesc& wheel : wheels) settings.mWheels.push_back(wheel_settings(wheel, tuning));
+  settings.mController = controller_settings(wheels, tuning);
 
   JPH::Ref<JPH::VehicleConstraint> vehicle = new JPH::VehicleConstraint(chassis, settings);
   set_wheels_layer(*vehicle, layer);

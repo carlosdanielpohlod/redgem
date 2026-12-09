@@ -258,7 +258,18 @@ mrb_value audio_listener(mrb_state* mrb, mrb_value) {
   if (!finite_velocity(listener.velocity)) mrb_raise(mrb, E_ARGUMENT_ERROR, "Audio.listener's velocity must be finite");
   if (!valid_audio_listener(listener))
     mrb_raise(mrb, E_ARGUMENT_ERROR, "Audio.listener requires nonzero, nonparallel forward and up directions");
+  context(mrb).listener_follows_camera = false;  // (the game places the ears from now on)
   return mrb_bool_value(audio(mrb).set_listener(listener));
+}
+// Audio.follow_camera: whether the engine puts the listener where Camera.main is, every frame.
+mrb_value audio_follows_camera(mrb_state* mrb, mrb_value) {
+  return mrb_bool_value(context(mrb).listener_follows_camera);
+}
+mrb_value audio_set_follow_camera(mrb_state* mrb, mrb_value) {
+  const mrb_value on = single_arg(mrb);
+  if (!mrb_true_p(on) && !mrb_false_p(on)) mrb_raise(mrb, E_TYPE_ERROR, "Audio.follow_camera must be true or false");
+  context(mrb).listener_follows_camera = mrb_true_p(on);
+  return on;
 }
 // A sound's id; nil (what Audio.play returns for a sound that does not play) is no source.
 SoundSourceId spatial_source_id(mrb_state* mrb, mrb_value value) {
@@ -309,6 +320,8 @@ void install_spatial_audio_bindings(mrb_state* mrb, RClass* module) {
   mrb_define_module_function(mrb, module, "play_at", audio_play_at,
                              MRB_ARGS_REQ(2) | MRB_ARGS_KEY(SpatialOptionCount, 0));
   mrb_define_module_function(mrb, module, "listener", audio_listener, MRB_ARGS_ARG(1, 3));
+  mrb_define_module_function(mrb, module, "follow_camera", audio_follows_camera, MRB_ARGS_NONE());
+  mrb_define_module_function(mrb, module, "follow_camera=", audio_set_follow_camera, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, module, "move", audio_move, MRB_ARGS_ARG(2, 1));
   mrb_define_module_function(mrb, module, "doppler=", audio_set_doppler, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, module, "playing?", audio_playing, MRB_ARGS_REQ(1));

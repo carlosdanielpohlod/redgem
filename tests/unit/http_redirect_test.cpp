@@ -52,6 +52,7 @@ HttpRequest post_with_credentials() {
   request.headers = {{"Authorization", "Bearer token"},
                      {"Cookie", "session=1"},
                      {"Content-Type", "application/json"},
+                     {"Range", "bytes=1000-"},
                      {"X-Game", "coins"}};
   request.body = "{\"points\":120}";
   return request;
@@ -131,18 +132,21 @@ TEST_CASE("a 307 or 308 keeps the method and the body") {
   }
 }
 
-TEST_CASE("credentials go to the origin they were given to, and no further") {
+TEST_CASE("credentials and a game's own headers go to the origin they were given to, and no further") {
   const Url from = parsed("https://api.example.com/scores");
   const HttpRequest same =
       redirected(post_with_credentials(), kTemporaryRedirect, from, parsed("https://api.example.com/x"));
   CHECK(has(same, "authorization"));
   CHECK(has(same, "cookie"));
+  CHECK(has(same, "x-game"));
   for (const char* elsewhere :
        {"https://evil.example.com/x", "https://api.example.com:8443/x", "http://api.example.com/x"}) {
     const HttpRequest next = redirected(post_with_credentials(), kTemporaryRedirect, from, parsed(elsewhere));
     CHECK_FALSE_MESSAGE(has(next, "authorization"), elsewhere);
     CHECK_FALSE_MESSAGE(has(next, "cookie"), elsewhere);
-    CHECK_MESSAGE(has(next, "x-game"), elsewhere);
+    CHECK_FALSE_MESSAGE(has(next, "x-game"), elsewhere);  // (an API key would be)
+    CHECK_MESSAGE(has(next, "content-type"), elsewhere);
+    CHECK_MESSAGE(has(next, "range"), elsewhere);  // (a resumed download stays one)
   }
 }
 

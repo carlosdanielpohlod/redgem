@@ -6,6 +6,7 @@
 #include <iterator>
 
 #include "core/config.hpp"
+#include "physics/physics_config.hpp"
 #include "project/closest_words.hpp"
 #include "project/scene_text.hpp"
 #include "render/environment_settings.hpp"
@@ -28,6 +29,11 @@ constexpr double kMostLodLevels = 16.0;      // the levels of detail the editor 
 constexpr double kFastestMotor = 1.0e5;      // degrees per second
 constexpr double kStrongest = 1.0e12;        // newtons or newton meters
 constexpr double kStiffestSpring = 1000.0;   // hertz
+using config::kLeastVehicleTuning;
+using config::kMostEngineTorque;
+using config::kMostSuspensionDamping;
+using config::kMostSuspensionFrequency;
+using config::kMostSuspensionTravel;
 constexpr int kDecimals = 3;
 
 struct Word {
@@ -52,6 +58,11 @@ constexpr Word kWords[] = {
     choice(props::kCollider, props::kColliders),
     flag(props::kTrigger),
     flag(props::kWheel),
+    choice(props::kDrive, props::kDrives),
+    number(props::kEngineTorque, kLeastVehicleTuning, kMostEngineTorque),
+    number(props::kSuspensionTravel, kLeastVehicleTuning, kMostSuspensionTravel),
+    number(props::kSuspensionFrequency, kLeastVehicleTuning, kMostSuspensionFrequency),
+    number(props::kSuspensionDamping, 0.0, kMostSuspensionDamping),
     number(props::kMass, kLightest, kHeaviest),
     number(props::kDensity, kLightest, kDensest),
     text(props::kLayer),

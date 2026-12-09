@@ -27,10 +27,10 @@ WheelPose wheel_pose(const Record& record, std::size_t wheel) {
 // constraint is handed to the physics system: a step takes the step-listener lock, then every
 // body's, then the constraints', so taking either of those while holding a body's would invert it.
 JPH::Ref<JPH::VehicleConstraint> build_locked(const JPH::BodyLockInterface& locks, JPH::BodyID chassis,
-                                              const std::vector<WheelDesc>& wheels, JPH::ObjectLayer layer) {
+                                              const BodyDesc& desc, JPH::ObjectLayer layer) {
   const JPH::BodyLockWrite lock(locks, chassis);
   if (!lock.Succeeded()) return nullptr;
-  return build_vehicle(lock.GetBody(), wheels, layer);
+  return build_vehicle(lock.GetBody(), desc.wheels, desc.config.vehicle, layer);
 }
 
 }  // namespace
@@ -38,7 +38,7 @@ JPH::Ref<JPH::VehicleConstraint> build_locked(const JPH::BodyLockInterface& lock
 void World::attach_vehicle(const BodyDesc& desc, Record& record) {
   // (Kept in the record only once the system has it: the record says it is a vehicle from then on.)
   JPH::Ref<JPH::VehicleConstraint> vehicle =
-      build_locked(system_.GetBodyLockInterface(), record.body, desc.wheels, object_layer_of(record));
+      build_locked(system_.GetBodyLockInterface(), record.body, desc, object_layer_of(record));
   if (vehicle == nullptr) return;
   system_.AddConstraint(vehicle.GetPtr());
   system_.AddStepListener(vehicle.GetPtr());

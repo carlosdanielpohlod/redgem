@@ -37,6 +37,11 @@ constexpr float kWheelHeightTolerance = 0.1f;
 constexpr ObjectId kGround = 0;
 constexpr ObjectId kCar = 1;
 constexpr ObjectId kFirstWheel = 2;
+constexpr double kWeakTorque = 100.0;  // newton meters, a sixth of the default
+constexpr float kMuchSlower = 0.6f;    // of the default car's speed after the same time at full throttle
+constexpr double kLongTravel = 0.8;    // meters of suspension travel, against 0.3 by default
+constexpr float kHigherBy = 0.1f;      // meters the longer suspension holds the chassis up, at least
+constexpr double kStiffSpring = 3.0;   // bounces a second
 
 Bounds box_bounds(Vec3 half) {
   Bounds bounds;
@@ -59,7 +64,7 @@ std::vector<WheelDesc> four_wheels() {
   return wheels;
 }
 
-std::unique_ptr<PhysicsWorld> world_with_car() {
+std::unique_ptr<PhysicsWorld> world_with_car(PropertyMap tuning = {}) {
   auto world = create_jolt_physics_world({0.0f, config::kGravityY, 0.0f});
   BodyDesc ground;
   ground.object = kGround;
@@ -70,7 +75,8 @@ std::unique_ptr<PhysicsWorld> world_with_car() {
 
   BodyDesc car;
   car.object = kCar;
-  car.config = body_config_from_props({{"body", std::string("vehicle")}});
+  tuning["body"] = std::string("vehicle");
+  car.config = body_config_from_props(tuning);
   car.world.position = {0, kChassisHeight, 0};
   car.bounds = box_bounds(kChassisHalfExtents);
   car.wheels = four_wheels();
@@ -98,6 +104,59 @@ TEST_CASE("wheels are grouped into front and rear axles by position") {
   CHECK(layout.axles[0].right == 1);
   CHECK(layout.axles[1].left == 2);
   CHECK(layout.axles[1].right == 3);
+}
+
+TEST_CASE("a vehicle's drive, torque and suspension come from its props, and wrong ones are named") {
+  const VehicleTuning standard;
+  CHECK(standard.drive == VehicleDrive::All);
+  CHECK(standard.engine_torque == doctest::Approx(config::kVehicleEngineMaxTorque));
+  const BodyConfig tuned = body_config_from_props({{"body", std::string("vehicle")},
+                                                   {"drive", std::string("rear")},
+                                                   {"engine_torque", kWeakTorque},
+                                                   {"suspension_travel", kLongTravel},
+                                                   {"suspension_frequency", kStiffSpring},
+                                                   {"suspension_damping", 0.0}});
+  CHECK(tuned.warnings.empty());
+  CHECK(tuned.vehicle.drive == VehicleDrive::Rear);
+  CHECK(tuned.vehicle.engine_torque == doctest::Approx(kWeakTorque));
+  CHECK(tuned.vehicle.suspension_travel == doctest::Approx(kLongTravel));
+  CHECK(tuned.vehicle.suspension_frequency == doctest::Approx(kStiffSpring));
+  CHECK(tuned.vehicle.suspension_damping == doctest::Approx(0.0));
+  const BodyConfig wrong = body_config_from_props({{"body", std::string("vehicle")},
+                                                   {"drive", std::string("sideways")},
+                                                   {"engine_torque", -1.0},
+                                                   {"suspension_damping", 2.0}});
+  CHECK(wrong.warnings.size() == 3);
+  CHECK(wrong.vehicle.drive == VehicleDrive::All);
+  CHECK(wrong.vehicle.engine_torque == doctest::Approx(config::kVehicleEngineMaxTorque));
+  CHECK(wrong.vehicle.suspension_damping == doctest::Approx(config::kVehicleSuspensionDamping));
+}
+
+TEST_CASE("a weaker engine drives slower, and a car driven by either axle alone still drives") {
+  auto standard = world_with_car();
+  auto weak = world_with_car({{"engine_torque", kWeakTorque}});
+  for (PhysicsWorld* world : {standard.get(), weak.get()}) {
+    run(*world, kSettleSteps);
+    world->set_vehicle_input(kCar, kFullThrottle);
+    run(*world, kDriveSteps);
+  }
+  CHECK(weak->vehicle_forward_speed(kCar) < standard->vehicle_forward_speed(kCar) * kMuchSlower);
+  for (const char* axle : {"front", "rear"}) {
+    auto world = world_with_car({{"drive", std::string(axle)}});
+    run(*world, kSettleSteps);
+    world->set_vehicle_input(kCar, kFullThrottle);
+    run(*world, kDriveSteps);
+    CHECK_MESSAGE(world->vehicle_forward_speed(kCar) > kMinCruiseSpeed, axle);
+  }
+}
+
+TEST_CASE("a longer suspension holds the car higher") {
+  auto standard = world_with_car();
+  auto raised = world_with_car({{"suspension_travel", kLongTravel}});
+  run(*standard, kSettleSteps);
+  run(*raised, kSettleSteps);
+  const float lifted = raised->simulated_pose(kCar)->position.y - standard->simulated_pose(kCar)->position.y;
+  CHECK(lifted > kHigherBy);
 }
 
 TEST_CASE("vehicles default to a car-like mass") {
