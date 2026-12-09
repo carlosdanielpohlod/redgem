@@ -1,7 +1,10 @@
 // Animation clips of a glTF file.
 
+#include <utility>
+
 #include "core/safe_path.hpp"
 #include "scene/animation/animation_markers.hpp"
+#include "scene/animation/cubic_spline.hpp"
 #include "scene/gltf/extras_parser.hpp"
 #include "scene/gltf/gltf_accessors.hpp"
 #include "scene/gltf/gltf_reader.hpp"
@@ -52,8 +55,35 @@ bool has_cubic_spline_keys(const cgltf_animation_channel& channel) {
   return channel.sampler->interpolation == cgltf_interpolation_type_cubic_spline;
 }
 
+constexpr std::size_t kVectorWidth = 3;
+constexpr std::size_t kRotationWidth = 4;
+constexpr std::size_t kSplinePartsPerKey = 3;  // in-tangent, value, out-tangent
+
+// Floats a value of the channel holds: a vector's, a rotation's, or a weight per shape key.
+std::size_t width_of(const AnimationChannel& track) {
+  if (track.path == AnimationPath::Rotation) return kRotationWidth;
+  if (track.path != AnimationPath::Weights) return kVectorWidth;
+  return track.values.size() / (track.times.size() * kSplinePartsPerKey);
+}
+
+// A cubic-spline channel's keys laid along its curve as linear ones (see cubic_spline.hpp).
+void lay_out_spline(AnimationChannel& track) {
+  const bool rotation = track.path == AnimationPath::Rotation;
+  LinearKeys keys = linear_keys_of_spline(track.times, track.values, width_of(track), rotation);
+  track.times = std::move(keys.times);
+  track.values = std::move(keys.values);
+}
+
 std::string refused_marker_warning(const std::string& clip_name, const std::string& entry) {
   return "animation '" + clip_name + "': event '" + entry + "' is not name@time with a time from 0 to 1, skipped";
+}
+
+// A channel's keys, linear ones laid along a cubic spline (none for a spline without its three
+// parts a key).
+void read_keys(const cgltf_animation_channel& channel, AnimationChannel& track) {
+  track.times = gltf_accessors::unpack_floats(channel.sampler->input);
+  track.values = gltf_accessors::unpack_floats(channel.sampler->output);
+  if (!track.times.empty() && has_cubic_spline_keys(channel)) lay_out_spline(track);
 }
 
 }  // namespace
@@ -93,28 +123,23 @@ std::vector<AnimationMarker> GltfReader::load_markers(const cgltf_animation& ani
 
 std::optional<AnimationChannel> GltfReader::load_channel(const cgltf_animation_channel& channel,
                                                          const std::string& clip_name, const std::vector<int>& nodes) {
-  const std::optional<AnimationPath> path = playable_path(channel, clip_name);
+  const std::optional<AnimationPath> path = playable_path(channel);
   if (!path) return std::nullopt;
   AnimationChannel track;
   track.path = *path;
   track.node = nodes[static_cast<std::size_t>(index_of(channel.target_node, data_.nodes))];
   if (track.node == kNoIndex) return std::nullopt;
-  track.times = gltf_accessors::unpack_floats(channel.sampler->input);
-  track.values = gltf_accessors::unpack_floats(channel.sampler->output);
+  read_keys(channel, track);
   if (track.times.empty()) return std::nullopt;
   if (keys_fit(track, *channel.target_node)) return track;
   warn("animation '" + clip_name + "': shape key weights that do not fit their mesh, skipped");
   return std::nullopt;
 }
 
-std::optional<AnimationPath> GltfReader::playable_path(const cgltf_animation_channel& channel,
-                                                       const std::string& clip_name) {
+std::optional<AnimationPath> GltfReader::playable_path(const cgltf_animation_channel& channel) {
   if (!is_whole(channel)) return std::nullopt;
   const std::optional<AnimationPath> path = path_of(channel.target_path);
-  if (!path) return std::nullopt;
-  if (!has_cubic_spline_keys(channel)) return path;
-  warn("animation '" + clip_name + "': cubic spline keys are not supported, skipped");
-  return std::nullopt;
+  return path;
 }
 
 }  // namespace redgem

@@ -1,12 +1,14 @@
-// The moments of a character's own clips that scripts listen for (animation.on): which ones each
-// advance went past, queued for the scripts' update.
+// The moments of the clips that scripts listen for (animation.on): which ones each advance went
+// past, queued for the scripts' update: a character's own clips, or the scene's that pose it.
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 #include <utility>
 
 #include "scene/animation/animation_markers.hpp"
 #include "scene/animation/animation_player.hpp"
+#include "scene/animation/character_parts.hpp"
 
 namespace redgem {
 namespace {
@@ -136,6 +138,30 @@ const Step* firing_layer(const std::optional<Step>& layer, const Step* main, flo
   return leads_already ? nullptr : &*layer;
 }
 
+// How far ahead of the scene's clocks a character's parts are posed: its copy's animation_offset.
+double copy_offset(const Scene& scene, ObjectId character) {
+  const ObjectId root = scene.at(character).copy_root;
+  return root == kNoObject ? 0.0 : static_cast<double>(scene.at(root).animation_offset);
+}
+
+// A span moved `ahead` seconds on: a loop's start brought back into its first lap, a clip played
+// once held at its ends (as its pose is).
+ClipSpan run_ahead(ClipSpan span, double ahead) {
+  if (ahead == 0.0 || span.duration <= 0.0) return span;
+  span.from += ahead;
+  span.to += ahead;
+  const double lap = span.loop ? std::floor(span.from / span.duration) * span.duration : 0.0;
+  span.from = span.loop ? span.from - lap : std::clamp(span.from, 0.0, span.duration);
+  span.to = span.loop ? span.to - lap : std::clamp(span.to, 0.0, span.duration);
+  return span;
+}
+
+// Whether two events are one moment heard twice: by one listener, at a marker of one name, from two
+// clips shown at once (a walk and a run blended both stepping). A clip's own laps stay apart.
+bool same_moment(const AnimationEvent& a, const AnimationEvent& b) {
+  return a.listener == b.listener && a.name == b.name && a.clip != b.clip;
+}
+
 }  // namespace
 
 void AnimationPlayer::queue_events(const Scene& scene, ObjectId character, const CharacterSteps& steps) {
@@ -143,9 +169,66 @@ void AnimationPlayer::queue_events(const Scene& scene, ObjectId character, const
   if (found == listeners_.end()) return;
   const auto lead = std::max_element(steps.to.begin(), steps.to.end(), lighter<ClipStep>);  // the first of equals
   const ClipStep* main = lead != steps.to.end() ? &*lead : nullptr;
+  const std::size_t first = events_.size();
+  std::vector<std::size_t> heard;
   if (main != nullptr) queue_step_events(found->second, *main);
+  if (main != nullptr) heard.push_back(main->clip);
+  queue_side_events(found->second, steps.to, steps.blend, heard);
+  queue_side_events(found->second, steps.from, kWhole - steps.blend, heard);
+  drop_repeats(first);
   const ClipStep* layer = firing_layer(steps.layer, main, kLayerEventWeight);
   if (layer != nullptr) queue_step_events(found->second, *layer);
+}
+
+void AnimationPlayer::queue_side_events(const std::vector<Listener>& listeners, const std::vector<ClipStep>& side,
+                                        float share, std::vector<std::size_t>& heard) {
+  for (const ClipStep& step : side) {
+    const bool shown_enough = step.weight * share >= kBlendEventWeight;
+    const bool heard_already = std::find(heard.begin(), heard.end(), step.clip) != heard.end();
+    if (!shown_enough || heard_already) continue;
+    queue_step_events(listeners, step);
+    heard.push_back(step.clip);
+  }
+}
+
+void AnimationPlayer::queue_scene_events(const Scene& scene) {
+  for (const auto& [handle, listeners] : listeners_) {
+    const ObjectId character = scene.resolve(handle);
+    const bool follows_scene = character != kNoObject && owned_.count(handle) == 0;
+    if (follows_scene) queue_scene_clips(scene, character, listeners);
+  }
+}
+
+void AnimationPlayer::queue_scene_clips(const Scene& scene, ObjectId character,
+                                        const std::vector<Listener>& listeners) {
+  const std::size_t first = events_.size();
+  const double ahead = copy_offset(scene, character);
+  for (std::size_t clip = 0; clip < clocks_.size(); ++clip) {
+    if (poses_scene_clip(scene, clip, character)) {
+      queue_step_events(listeners, {clip, scene_spans_[clip], clocks_[clip].loop, kWhole, ahead});
+    }
+  }
+  drop_repeats(first);
+}
+
+bool AnimationPlayer::poses_scene_clip(const Scene& scene, std::size_t clip, ObjectId character) const {
+  if (!clocks_[clip].posing) return false;
+  const auto poses_part = [&](const AnimationChannel& channel) {
+    return is_index_of(channel.node, scene.size()) &&
+           part_of(scene, shown_as(scene, static_cast<ObjectId>(channel.node), character), character);
+  };
+  const std::vector<AnimationChannel>& channels = (*clips_)[clip].channels;
+  return std::any_of(channels.begin(), channels.end(), poses_part);
+}
+
+void AnimationPlayer::drop_repeats(std::size_t first) {
+  std::vector<AnimationEvent> kept;
+  for (std::size_t i = first; i < events_.size(); ++i) {
+    const auto heard = [&](const AnimationEvent& each) { return same_moment(each, events_[i]); };
+    if (std::none_of(kept.begin(), kept.end(), heard)) kept.push_back(std::move(events_[i]));
+  }
+  events_.resize(first);
+  std::move(kept.begin(), kept.end(), std::back_inserter(events_));
 }
 
 void AnimationPlayer::queue_step_events(const std::vector<Listener>& listeners, const ClipStep& step) {
@@ -155,7 +238,8 @@ void AnimationPlayer::queue_step_events(const std::vector<Listener>& listeners, 
   std::vector<double> seconds;
   seconds.reserve(marks.size());
   for (const ListenedMark& mark : marks) seconds.push_back(static_cast<double>(mark.at) * duration);
-  const ClipSpan span{step.span.from, unwrapped_end(step.span, duration), duration, step.loop};
+  const ClipSpan span =
+      run_ahead({step.span.from, unwrapped_end(step.span, duration), duration, step.loop}, step.ahead);
   for (const std::size_t index : marks_passed(span, seconds)) {
     const ListenedMark& mark = marks[index];
     events_.push_back({mark.listener->object, mark.listener->id, (*clips_)[step.clip].name, mark.name, mark.at});

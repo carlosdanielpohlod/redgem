@@ -387,6 +387,8 @@ redgem_add_library(redgem_runtime
   scene/animation/animation_graph.cpp
   scene/animation/animation_graph_player.cpp
   scene/animation/clip_clock.cpp
+  scene/animation/cubic_spline.cpp
+  scene/animation/character_parts.cpp
   scene/animation/animation_player.cpp
   scene/animation/head_aim.cpp
   scene/animation/animation_player_characters.cpp

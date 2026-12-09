@@ -35,6 +35,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   `exposure` a little.
 - An object checkpoint (`capture_state`) now also says whether its parent was a spawned copy: one
   saved by the release before is refused on `restore_state`. Capture it again.
+- Animation events (`Animator#on`) now also fire from the scene's clips (`Animation`) that pose a
+  character, and from every clip of a blend or a fade shown with at least a quarter of the weight
+  (a moment two of them pass in one frame is heard once). A script that only expected the leading
+  clip's events may hear more.
 
 ### Added
 
@@ -174,6 +178,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - A removed `Grass.field` or `GroundCover.field` lets its blade meshes go at once, not when the
   scene changes.
 
+- Animation keys with cubic-spline interpolation are played along their curve instead of skipped,
+  and a node's own glTF `weights` set where its shape keys start.
 - A kinematic body a script moves in `fixed_update` (a moving platform) is drawn between its
   steps, as a dynamic body is, and what rides it with it: it no longer moves in jerks at high frame
   rates.

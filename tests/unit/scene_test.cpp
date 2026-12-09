@@ -324,3 +324,30 @@ TEST_CASE("wind sways an object's foliage unless it says not to, or a skeleton m
   CHECK_FALSE(scene.at(2).sways);  // a character's hair follows its head
   CHECK(scene.at(3).sways);
 }
+
+TEST_CASE("a node's own shape key weights are where its keys start and rest, over its mesh's") {
+  constexpr float kMeshWeight = 0.25f;
+  constexpr float kNodeWeight = 0.75f;
+  SceneDesc desc;
+  desc.meshes.resize(1);
+  desc.meshes[0].target_names = {"Smile", "Blink"};
+  desc.meshes[0].target_weights = {kMeshWeight, kMeshWeight};
+  NodeDesc own;
+  own.mesh = 0;
+  own.morph_weights = {kNodeWeight, 0.0f};
+  NodeDesc plain;
+  plain.mesh = 0;
+  NodeDesc misfit;  // weights for keys its mesh does not have: the mesh's are taken
+  misfit.mesh = 0;
+  misfit.morph_weights = {kNodeWeight};
+  desc.nodes = {own, plain, misfit};
+  const Scene scene = Scene::from_desc(desc);
+  CHECK(scene.at(0).morph_weights == std::vector<float>{kNodeWeight, 0.0f});
+  CHECK(scene.at(0).morph_rest == std::vector<float>{kNodeWeight, 0.0f});
+  CHECK(scene.at(1).morph_weights == std::vector<float>{kMeshWeight, kMeshWeight});
+  CHECK(scene.at(2).morph_weights == std::vector<float>{kMeshWeight, kMeshWeight});
+  // A prefab's copies start where their node does too.
+  Scene copies;
+  const ObjectId copy = copies.instantiate_rigid({own}, 0, desc).front();
+  CHECK(copies.at(copy).morph_weights == std::vector<float>{kNodeWeight, 0.0f});
+}

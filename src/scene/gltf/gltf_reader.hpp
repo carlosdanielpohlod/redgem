@@ -121,8 +121,8 @@ class GltfReader {
   std::vector<AnimationMarker> load_markers(const cgltf_animation& animation, const std::string& clip_name);
   std::optional<AnimationChannel> load_channel(const cgltf_animation_channel& channel, const std::string& clip_name,
                                                const std::vector<int>& nodes);
-  // What a channel animates; nullopt (warned about when it is worth it) for one that cannot be played.
-  std::optional<AnimationPath> playable_path(const cgltf_animation_channel& channel, const std::string& clip_name);
+  // What a channel animates; nullopt for one that cannot be played.
+  static std::optional<AnimationPath> playable_path(const cgltf_animation_channel& channel);
 
   const cgltf_data& data_;
   std::vector<std::filesystem::path> image_files_;

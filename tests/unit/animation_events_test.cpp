@@ -20,8 +20,9 @@ constexpr int kFramesPerClip = 60;
 constexpr float kQuarter = 0.25f;
 constexpr float kHalfway = 0.5f;
 constexpr float kThreeQuarters = 0.75f;
-constexpr float kLight = 0.4f;  // a mix too light to fire events
-constexpr float kHeavy = 0.6f;  // and one heavy enough
+constexpr float kLight = 0.4f;   // a mix too light to fire events
+constexpr float kHeavy = 0.6f;   // and one heavy enough
+constexpr float kBarely = 0.1f;  // a blend parameter that shows the second clip barely
 
 AnimationDesc clip(const std::string& name, bool moving = true) {
   AnimationChannel channel;
@@ -150,17 +151,30 @@ TEST_CASE("a listener taken off hears nothing more") {
   CHECK(stage.player.listen_at(stage.scene, kHero, "Dance", kHalfway) == kNoAnimationListener);
 }
 
-TEST_CASE("a character that only follows the scene's clips fires no events") {
+TEST_CASE("a character that follows the scene's clips hears those that pose it") {
   Stage stage;
   stage.on("Walk", kHalfway);
+  CHECK(stage.count_over(kFramesPerClip * 2) == 2u);  // once a lap
+  // A clip the scene stopped poses nothing, and fires nothing.
+  REQUIRE(stage.player.stop("Walk"));
   CHECK(stage.count_over(kFramesPerClip * 2) == 0u);
 }
 
-TEST_CASE("in a blend, only the clip with the most weight fires; a mix fires when heavy enough") {
+TEST_CASE("an object no scene clip poses hears none of them") {
+  Stage stage;
+  stage.desc.nodes.resize(3);
+  stage.desc.nodes[2].name = "Lamp";
+  stage.scene = Scene::from_desc(stage.desc);
+  stage.player.reset(stage.desc.animations, stage.scene);
+  REQUIRE(stage.player.listen_at(stage.scene, 2, "Walk", kHalfway) != kNoAnimationListener);
+  CHECK(stage.count_over(kFramesPerClip * 2) == 0u);
+}
+
+TEST_CASE("in a blend, each clip shown enough fires, the lightest do not; a mix fires when heavy enough") {
   Stage stage;
   AnimationGraphDefinition graph;
   graph.initial = "Move";
-  graph.parameters = {{"speed", kQuarter}};
+  graph.parameters = {{"speed", kBarely}};
   graph.states = {{"Move", "speed", {{0.0f, "Walk"}, {1.0f, "Run"}}}};
   std::string error;
   REQUIRE(stage.player.use_graph(stage.scene, kHero, graph, error));
@@ -168,10 +182,36 @@ TEST_CASE("in a blend, only the clip with the most weight fires; a mix fires whe
   stage.on("Run", 0.1f);
   stage.on("Wave", 0.1f);
   REQUIRE(stage.player.mix_on(stage.scene, kHero, "Wave", kLight, true, 1.0f));
-  CHECK(stage.heard(0.2f) == Heard{at("Walk", 0.1f)});
-  REQUIRE(stage.player.set_parameter(stage.scene, kHero, "speed", kThreeQuarters));
+  CHECK(stage.heard(0.2f) == Heard{at("Walk", 0.1f)});  // Run, a tenth of the blend, is silent
+  REQUIRE(stage.player.set_parameter(stage.scene, kHero, "speed", kHeavy));
   REQUIRE(stage.player.mix_on(stage.scene, kHero, "Wave", kHeavy, true, 1.0f));
-  CHECK(stage.heard(kClipSeconds) == Heard{at("Run", 0.1f), at("Wave", 0.1f)});
+  CHECK(stage.heard(kClipSeconds) == Heard{at("Run", 0.1f), at("Walk", 0.1f), at("Wave", 0.1f)});
+}
+
+TEST_CASE("a marker two blended clips pass in one frame is heard once") {
+  Stage stage;
+  stage.desc.animations[1].markers = {{"footstep", kQuarter}, {"footstep", kThreeQuarters}};
+  stage.scene = Scene::from_desc(stage.desc);
+  stage.player.reset(stage.desc.animations, stage.scene);
+  AnimationGraphDefinition graph;
+  graph.initial = "Move";
+  graph.parameters = {{"speed", kHalfway}};
+  graph.states = {{"Move", "speed", {{0.0f, "Walk"}, {1.0f, "Run"}}}};
+  std::string error;
+  REQUIRE(stage.player.use_graph(stage.scene, kHero, graph, error));
+  REQUIRE(stage.player.listen_marker(stage.scene, kHero, "footstep") != kNoAnimationListener);
+  CHECK(stage.count_over(kFramesPerClip) == 2u);  // two steps a lap, not four
+}
+
+TEST_CASE("a clip a character fades from fires while it still shows enough") {
+  Stage stage;
+  stage.play("Walk");
+  stage.on("Walk", kHalfway);
+  stage.on("Run", kHalfway);
+  CHECK(stage.heard(0.4f).empty());
+  REQUIRE(stage.player.play_on(stage.scene, kHero, "Run", {true, 1.0f, kClipSeconds, true}));
+  // A fifth into a second's fade, Walk still shows four fifths of it: it passes its middle.
+  CHECK(stage.heard(0.2f) == Heard{at("Walk", kHalfway)});
 }
 
 TEST_CASE("a state transition fires the new state's moments from its start, and no more of the old one's") {
@@ -193,4 +233,42 @@ TEST_CASE("a state transition fires the new state's moments from its start, and 
   stage.on("Attack", 1.0f);
   CHECK(stage.heard(kClipSeconds) == Heard{at("Attack", 1.0f)});
   CHECK(stage.heard(kClipSeconds).empty());
+}
+
+TEST_CASE("a spawned copy hears the scene's clips where its own offset poses it") {
+  Stage stage;
+  const std::vector<ObjectId> copy = stage.scene.clone(kHero);
+  REQUIRE(copy.size() == 2);
+  stage.scene.at(copy[0]).animation_offset = kHalfway;
+  REQUIRE(stage.player.listen_at(stage.scene, copy[0], "Walk", kThreeQuarters) != kNoAnimationListener);
+  CHECK(stage.heard(0.3f) == Heard{at("Walk", kThreeQuarters)});  // its parts are at 0.8 of the clip
+  CHECK(stage.heard(0.6f).empty());
+  CHECK(stage.heard(0.4f) == Heard{at("Walk", kThreeQuarters)});  // a lap on
+}
+
+TEST_CASE("a clip shown on both sides of a cross-fade is heard once") {
+  Stage stage;
+  AnimationGraphDefinition graph;
+  graph.initial = "Move";
+  graph.parameters = {{"stroll", false}};
+  graph.states = {{"Move", "", {{0.0f, "Walk"}}}, {"Stroll", "", {{0.0f, "Walk"}}}};
+  graph.transitions = {{"Move", "Stroll", "stroll", AnimationComparison::Equal, true, kClipSeconds}};
+  std::string error;
+  REQUIRE(stage.player.use_graph(stage.scene, kHero, graph, error));
+  stage.on("Walk", 0.0f);
+  CHECK(stage.heard(0.9f) == Heard{at("Walk", 0.0f)});
+  REQUIRE(stage.player.set_parameter(stage.scene, kHero, "stroll", true));
+  // The new state starts the walk again as the old one laps it: one moment, heard once.
+  CHECK(stage.heard(0.2f) == Heard{at("Walk", 0.0f)});
+}
+
+TEST_CASE("a clip mixed over a character keeps its own moments of a shared name") {
+  Stage stage;
+  stage.desc.animations[3].markers = {{"footstep", 0.8f}};
+  stage.scene = Scene::from_desc(stage.desc);
+  stage.player.reset(stage.desc.animations, stage.scene);
+  stage.play("Walk");
+  REQUIRE(stage.player.mix_on(stage.scene, kHero, "Attack", kHeavy, true, 1.0f));
+  REQUIRE(stage.player.listen_marker(stage.scene, kHero, "footstep") != kNoAnimationListener);
+  CHECK(stage.heard(0.9f).size() == 3u);  // Walk's two and Attack's one
 }

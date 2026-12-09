@@ -257,6 +257,7 @@ unit/temp_dirs_test.cpp
   unit/graph_animation_codec_test.cpp
   unit/animation_sync_test.cpp
   unit/clip_clock_test.cpp
+  unit/cubic_spline_test.cpp
   unit/animation_markers_test.cpp
   unit/animation_events_test.cpp
   unit/root_motion_test.cpp

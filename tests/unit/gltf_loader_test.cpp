@@ -8,6 +8,7 @@
 #include <string>
 
 #include "editor/document/glb_file.hpp"
+#include "scene/animation/animation.hpp"
 #include "scene/gltf/gltf_loader.hpp"
 #include "scene/props.hpp"
 #include "scene/scene_ids.hpp"
@@ -17,6 +18,43 @@
 using namespace redgem;
 using redgem::test::fixture;
 using redgem::test::kTolerance;
+
+namespace {
+
+// A glTF whose one clip moves Hips along a cubic spline: two key times, then for each key an
+// in-tangent, a position and an out-tangent (from 0 to 2 on x, flat at both ends).
+LoadResult load_spline() {
+  constexpr std::size_t kFloats = 2 + 2 * 3 * 3;
+  const std::array<float, kFloats> keys{0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0};
+  const std::filesystem::path file = redgem::test::temp_root() / ("redgem-spline-" + make_scene_id() + ".glb");
+  GlbFile glb;
+  glb.bin.resize(sizeof(keys));
+  std::memcpy(glb.bin.data(), keys.data(), sizeof(keys));
+  glb.json = nlohmann::json::parse(R"({
+    "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}],
+    "nodes": [{"name": "Hips"}],
+    "buffers": [{"byteLength": 80}],
+    "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": 8}, {"buffer": 0, "byteOffset": 8, "byteLength": 72}],
+    "accessors": [
+      {"bufferView": 0, "componentType": 5126, "count": 2, "type": "SCALAR", "min": [0], "max": [1]},
+      {"bufferView": 1, "componentType": 5126, "count": 6, "type": "VEC3"}],
+    "animations": [{
+      "name": "Ease",
+      "channels": [{"sampler": 0, "target": {"node": 0, "path": "translation"}}],
+      "samplers": [{"input": 0, "output": 1, "interpolation": "CUBICSPLINE"}]}]})");
+  std::string error;
+  REQUIRE_MESSAGE(write_glb(file, glb, error), error);
+  LoadResult result = load_gltf_scene(file.string());
+  std::filesystem::remove(file);
+  return result;
+}
+
+bool warned_of_cubic(const LoadResult& result) {
+  return std::any_of(result.warnings.begin(), result.warnings.end(),
+                     [](const std::string& warning) { return warning.find("cubic") != std::string::npos; });
+}
+
+}  // namespace
 
 TEST_CASE("loads the Blender hierarchy fixture with extras") {
   const LoadResult result = load_gltf_scene(fixture("hierarchy.glb"));
@@ -183,4 +221,16 @@ TEST_CASE("a clip's markers are read from the redgem_events property of its extr
     return warning.find("oops@2") != std::string::npos;
   });
   CHECK(warned);
+}
+
+TEST_CASE("a clip's cubic-spline keys are played along their curve, not skipped") {
+  const LoadResult result = load_spline();
+  REQUIRE_MESSAGE(result.ok, result.error);
+  REQUIRE(result.scene.animations.size() == 1);
+  const AnimationChannel& channel = result.scene.animations[0].channels.at(0);
+  CHECK(result.scene.animations[0].duration == doctest::Approx(1.0f));
+  CHECK(sample_channel(channel, 0.5f)[0] == doctest::Approx(1.0f));  // halfway along the curve
+  CHECK(sample_channel(channel, 0.25f)[0] < 0.5f);                   // eased in: slower than a line
+  CHECK(sample_channel(channel, 1.0f)[0] == doctest::Approx(2.0f));
+  CHECK_FALSE(warned_of_cubic(result));
 }
