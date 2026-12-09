@@ -496,7 +496,7 @@ the same pull request.
 - The scripts that record the site's video are not part of the repository.
 - The CI example every new game gets (`.github/workflows/test.yml`) is for GitHub Actions on
   Linux only, and downloads the latest release: a game made from templates newer than that
-  release (the `third-person`, `top-down`, `menu-only` and `multiplayer-levels` ones, until the
+  release (the `third-person`, `top-down`, `menu-only`, `multiplayer-levels` and `fps` ones, until the
   next release) may use scripting the release does not have yet. Its system tests run with no
   window: they take no pictures, and a click lands on no screen (a template's own tests call
   `walk_to` instead of clicking).

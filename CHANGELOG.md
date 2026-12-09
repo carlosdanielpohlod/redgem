@@ -52,6 +52,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - Particles and the shadows of point and spot lights: a particle that casts shadows
   (`cast_shadow: true`) casts them from a lamp whose object casts shadows too, as it does from the
   sun, and lit particles are darkened where such a lamp's shadow falls on them.
+- The `fps` template (`redgem new my_game --template fps`): first person in a walled yard of CC0
+  concrete, with a blaster whose hit regions do their own damage (a head shot kills), health, two
+  teams fighting rounds to five wins, a bot that patrols, sees and shoots, a HUD, and online play
+  where the host judges each shot back at the moment the shooter saw. Its tests win a round,
+  lose one to the bot and check the damage of each region.
 - A vehicle's `drive` (`all`, `front` or `rear`), `engine_torque`, `suspension_travel`,
   `suspension_frequency` and `suspension_damping` properties tune how it drives.
 - `Audio.follow_camera` (and `=`): whether the sound listener follows `Camera.main`.
