@@ -190,6 +190,7 @@ Where an object is, how it is turned and how big it is.
 - `local_position -> Vector3`: its position relative to its parent
 - `local_position = Vector3 vector`: moves it relative to its parent
 - `rotation -> Vector3`: its rotation, Euler degrees (Vector3)
+- `yaw -> Float`: the heading it faces, degrees about the vertical from -180 to 180 (0 faces -Z, 90 faces -X), whatever Euler angles rotation reads back as, looking up or down too: rotation = Vector3.new(0, yaw, 0) turns it back to it *Experimental.*
 - `rotation = Vector3 degrees`: turns it to those Euler degrees
 - `local_rotation -> Vector3`: its rotation relative to its parent, Euler degrees (Vector3) *Experimental.*
 - `local_rotation = Vector3 degrees`: turns it to those Euler degrees relative to its parent *Experimental.*
@@ -1046,7 +1047,7 @@ Games played together: on a local network, through a relay or on a dedicated ser
 - `Network.take_input(Integer peer) -> [Integer, untyped] | nil`: on the host, the next command of that machine, [seq, command], applied from now on (and acked); nil when none waits. With more than 3 waiting, the oldest are skipped *Experimental.*
 - `Network.input_acked -> Integer`: the number of this machine's last command the host applied (0: none yet) *Experimental.*
 - `Network.pending_inputs -> Array[[Integer, untyped]]`: this machine's commands the host has not applied yet, oldest first: [[seq, command]...] *Experimental.*
-- `Network.input_stats -> Hash[Symbol, Integer]`: the commands the host dropped: {old:, overflow:, caught_up:, oversized:} (repeats, past half a second waiting, skipped to catch up, too long) *Experimental.*
+- `Network.input_stats -> Hash[Symbol, Integer]`: the commands the host dropped: {old:, overflow:, caught_up:, oversized:} (repeats, older than one taken or skipped or half a second older than the newest, past half a second waiting, skipped to catch up, too long) *Experimental.*
 - `Network.view_time -> Float | nil`: the host time this machine shows the others' objects at; every message a guest sends carries it (on the host and offline: Network.time; on a guest, nil until it shows an object the host passed on) *Experimental.*
 - `Network.host? -> bool`: whether this machine hosts
 - `Network.server? -> bool`: whether this machine is a dedicated server

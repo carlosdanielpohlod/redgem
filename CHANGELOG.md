@@ -49,6 +49,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `Transform#yaw`: the heading an object faces, in degrees, whatever Euler angles `rotation` reads
+  back as (past a quarter turn, `rotation.y` reads as `180 - yaw` with x and z at 180).
 - Particles and the shadows of point and spot lights: a particle that casts shadows
   (`cast_shadow: true`) casts them from a lamp whose object casts shadows too, as it does from the
   sun, and lit particles are darkened where such a lamp's shadow falls on them.
@@ -204,6 +206,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- The host no longer drops a player's input command that arrives after a newer one (the network
+  delivered them out of order): it takes its place in line. Only repeats, and commands older than
+  one already taken or skipped, count as `old` in `Network.input_stats`.
 - Characters with clips of their own (animation graphs, `play_on`) no longer slow a scene with many
   animated objects: each is posed through its own nodes' channels, not every channel of every
   scene clip. In a forest scene with 52 clips and 24 characters, posing went from 14 ms a frame

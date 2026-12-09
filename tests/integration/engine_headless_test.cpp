@@ -47,6 +47,8 @@ constexpr int kExpectedBehaviours = 9;    // probe, coin, lift, family, kid, gc_
 constexpr int kExpectedScriptErrors = 2;  // the missing script and the broken one
 constexpr float kPushSpeed = 5.0f;
 constexpr float kQuarterTurnDegrees = 90.0f;
+constexpr float kPastQuarterTurns[] = {135.0f, -150.0f, 179.0f, 30.0f};  // headings rotation.y reads wrong
+constexpr float kYawTolerance = 0.001f;                                   // of the heading
 constexpr float kTeleportHeadroom = 1.0f;
 
 // The sandbox game shown by nobody, a fixed step each frame, playing through `audio` when one is given.
@@ -275,6 +277,24 @@ TEST_CASE("rotating a moving rigidbody keeps its velocity") {
                     ", 0, 0)");
   ruby(*engine, "$crate.transform.rotation = Vector3.new(0, " + std::to_string(kQuarterTurnDegrees) + ", 0)");
   CHECK(std::stof(ruby(*engine, "$crate.rigidbody.velocity.x")) == doctest::Approx(kPushSpeed));
+}
+
+TEST_CASE("a transform's yaw is the heading it was turned to, past a quarter turn too") {
+  auto engine = sandbox();
+  for (const float heading : kPastQuarterTurns) {
+    CAPTURE(heading);
+    ruby(*engine, "$crate = Scene.find('Crate'); $crate.transform.rotation = Vector3.new(0, " +
+                      std::to_string(heading) + ", 0)");
+    CHECK(std::stof(ruby(*engine, "$crate.transform.yaw")) == doctest::Approx(heading).epsilon(kYawTolerance));
+  }
+}
+
+TEST_CASE("looking up or down does not change a transform's yaw") {
+  auto engine = sandbox();
+  ruby(*engine, "$crate = Scene.find('Crate'); $crate.transform.rotation = Vector3.new(" +
+                    std::to_string(kQuarterTurnDegrees) + ", " + std::to_string(kPastQuarterTurns[0]) + ", 0)");
+  CHECK(std::stof(ruby(*engine, "$crate.transform.yaw")) ==
+        doctest::Approx(kPastQuarterTurns[0]).epsilon(kYawTolerance));
 }
 
 TEST_CASE("kinematic platforms move from scripts") {

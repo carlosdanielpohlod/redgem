@@ -267,6 +267,9 @@ class Transform
   # its rotation, Euler degrees (Vector3)
   %a{redgem:stable}
   def rotation: () -> Vector3
+  # the heading it faces, degrees about the vertical from -180 to 180 (0 faces -Z, 90 faces -X), whatever Euler angles rotation reads back as, looking up or down too: rotation = Vector3.new(0, yaw, 0) turns it back to it
+  %a{redgem:experimental}
+  def yaw: () -> Float
   # turns it to those Euler degrees
   %a{redgem:stable}
   def rotation=: (Vector3 degrees) -> Vector3
@@ -2126,7 +2129,7 @@ module Network
   # this machine's commands the host has not applied yet, oldest first: [[seq, command]...]
   %a{redgem:experimental}
   def self.pending_inputs: () -> Array[[Integer, untyped]]
-  # the commands the host dropped: {old:, overflow:, caught_up:, oversized:} (repeats, past half a second waiting, skipped to catch up, too long)
+  # the commands the host dropped: {old:, overflow:, caught_up:, oversized:} (repeats, older than one taken or skipped or half a second older than the newest, past half a second waiting, skipped to catch up, too long)
   %a{redgem:experimental}
   def self.input_stats: () -> Hash[Symbol, Integer]
   # the host time this machine shows the others' objects at; every message a guest sends carries it (on the host and offline: Network.time; on a guest, nil until it shows an object the host passed on)

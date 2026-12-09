@@ -49,8 +49,9 @@ module Network
       queue = (@inputs || {})[peer]
       return nil if queue.nil? || queue.empty?
 
-      catch_up(queue)
+      catch_up(peer, queue)
       command = queue.shift
+      passed(peer, command[0])
       (@applied_inputs ||= {})[peer] = command[0]
       acknowledge(peer, command[0])
       command
@@ -106,27 +107,49 @@ module Network
       keep_input(peer, *data)
     end
 
-    # Keeps a command of machine `peer` to be taken in its turn (a repeat or an old one is dropped).
+    # Keeps a command of machine `peer` to be taken in its turn, in the order of its number: one that
+    # comes after a newer one (the network delivered them out of order) still takes its place. A
+    # repeat, one older than those already taken or skipped, or one half a second older than the
+    # newest come, is dropped.
     def keep_input(peer, seq, command)
-      return dropped_inputs(old: 1) unless newer_input?(peer, seq)
+      queue = ((@inputs ||= {})[peer] ||= [])
+      return dropped_inputs(old: 1) unless fresh_input?(peer, seq, queue)
 
-      (@last_input ||= {})[peer] = seq
-      queue = ((@inputs ||= {})[peer] ||= []) << [seq, command]
-      overflow(queue)
+      (@newest_input ||= {})[peer] = [newest_input(peer), seq].max
+      in_order(queue, [seq, command])
+      overflow(peer, queue)
     end
+
+    def in_order(queue, input) = queue.insert(queue.index { |waiting, _| waiting > input[0] } || queue.size, input)
 
     # More than half a second waits: the oldest go.
-    def overflow(queue)
+    def overflow(peer, queue)
       past = queue.size - most_queued_inputs
-      dropped_inputs(overflow: queue.shift(past).size) if past.positive?
+      dropped_inputs(overflow: skip_inputs(peer, queue, past)) if past.positive?
     end
 
-    def newer_input?(peer, seq) = seq > ((@last_input || {})[peer] || 0)
+    def fresh_input?(peer, seq, queue) = in_window?(peer, seq) && queue.none? { |waiting, _| waiting == seq }
+
+    def in_window?(peer, seq) = seq > input_floor(peer) && seq > newest_input(peer) - most_queued_inputs
+
+    def newest_input(peer) = (@newest_input || {})[peer] || 0
+
+    # The number of machine `peer`'s last command taken or skipped: none up to it is kept again.
+    def input_floor(peer) = (@input_floor || {})[peer] || 0
+
+    def passed(peer, seq) = (@input_floor ||= {})[peer] = [input_floor(peer), seq].max
+
+    # Skips the `count` oldest waiting commands; how many.
+    def skip_inputs(peer, queue, count)
+      skipped = queue.shift(count)
+      passed(peer, skipped.last[0])
+      skipped.size
+    end
 
     # Too many waiting (they came together): the oldest are skipped, down to INPUT_CATCH_UP.
-    def catch_up(queue)
+    def catch_up(peer, queue)
       extra = queue.size - INPUT_CATCH_UP
-      dropped_inputs(caught_up: queue.shift(extra).size) if extra.positive?
+      dropped_inputs(caught_up: skip_inputs(peer, queue, extra)) if extra.positive?
     end
 
     def dropped_inputs(old: 0, overflow: 0, caught_up: 0, oversized: 0)
@@ -156,13 +179,15 @@ module Network
       @input_seq = @input_acked = nil
       @pending_inputs = []
       @inputs = {}
-      @last_input = {}
+      @input_floor = {}
+      @newest_input = {}
       @applied_inputs = {}
     end
 
     def forget_inputs_of(peer)
       (@inputs || {}).delete(peer)
-      (@last_input || {}).delete(peer)
+      (@input_floor || {}).delete(peer)
+      (@newest_input || {}).delete(peer)
       (@applied_inputs || {}).delete(peer)
     end
   end
