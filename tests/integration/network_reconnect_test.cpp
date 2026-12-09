@@ -187,12 +187,15 @@ struct Stranger {
 bool hosts_on_its_port(const NetworkSession& session) { return session.hosting() && session.room().empty(); }
 
 // Until every machine connected to `host` has sent it something it can read, unpolled.
+// Whether a watched entry is a connection that is open (not the UDP port the host watches too).
+bool open_connection(const Watched& watched) { return watched.socket != nullptr && watched.socket->valid(); }
+
 void wait_for_every_connection(const NetworkSession& host) {
   REQUIRE(hosts_on_its_port(host));
   const std::vector<Watched> watched = host.watched();
   // (The first is what the host listens on: it hosts on its own port, not in a room on a relay.)
   for (std::size_t i = 1; i < watched.size(); ++i) {
-    if (watched[i].socket->valid()) REQUIRE(Socket::wait({{watched[i].socket}}, kArrivalPatience));
+    if (open_connection(watched[i])) REQUIRE(Socket::wait({{watched[i].socket}}, kArrivalPatience));
   }
 }
 

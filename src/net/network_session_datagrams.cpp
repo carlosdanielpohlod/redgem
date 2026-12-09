@@ -12,25 +12,12 @@ using namespace wire;
 
 namespace {
 
-// Whether a game message is an input command or the host's ack of one.
-bool is_input_talk(const nlohmann::json& message) {
-  if (message[kKind] != kGameMessage) return false;
-  const std::string name = message.value(kName, std::string());
-  return name == kInputMessageName || name == kInputAckMessageName;
-}
-
-// The sequence number an input command carries first in its data ([sequence, command]); 0 when none.
-std::int64_t input_sequence(const nlohmann::json& message) {
-  const nlohmann::json data = message.value(kData, nlohmann::json());
-  if (!data.is_array() || data.empty() || !data[0].is_number_integer()) return 0;
-  return data[0].get<std::int64_t>();
-}
-
 const std::uint8_t* bytes_of(const std::string& text) { return reinterpret_cast<const std::uint8_t*>(text.data()); }
 
 }  // namespace
 
 void NetworkSession::open_datagrams(std::uint16_t port) {
+  if (!uses_datagrams_) return;  // (told to send everything over TCP: no port is taken for nothing)
   std::string error;
   udp_ = Datagrams::open_alone(port, error);
   if (!udp_.valid()) udp_ = Datagrams::open_alone(0, error);
@@ -40,7 +27,7 @@ void NetworkSession::open_datagrams(std::uint16_t port) {
 void NetworkSession::offer_datagrams(Link& link) {
   link.datagrams.reset();
   link.on_datagrams = false;
-  link.newest_datagram_input = 0;  // (a machine numbers its commands from 1 again as it comes back)
+  arrived_inputs_.erase(link.peer);  // (a machine numbers its commands from 1 again as it comes back)
   if (!uses_datagrams_ || !udp_.valid()) return;
   const auto offer = new_datagram_offer(identity_ != nullptr);
   if (!offer) return;
@@ -94,14 +81,10 @@ void NetworkSession::hear_datagram(Link& link, const std::string& bytes, std::ve
   const auto message = unpacked(bytes);
   if (!message || !well_formed(*message) || !may_come_unreliably(*message)) return;
   police(link, bytes.size(), 0.0f);
-  if (link.connection.closed() || !police_message(link) || repeated_input(link, *message)) return;
+  if (link.connection.closed() || !police_message(link)) return;
   unreliable_turn_ = true;
   handle(link, *message, events);
   unreliable_turn_ = false;
-}
-
-bool NetworkSession::may_come_unreliably(const nlohmann::json& message) {
-  return message[kKind] == kPose ? message.contains(kData) : is_input_talk(message);
 }
 
 void NetworkSession::tend_datagrams(float seconds) {
@@ -120,7 +103,8 @@ void NetworkSession::tend_channel(Link& link, float seconds) {
   link.on_datagrams = usable;
   if (!link.datagrams->gave_up() || link.told_given_up) return;
   link.told_given_up = true;
-  log::info("no datagrams get through to the host: poses and input commands go over TCP");
+  log::info(std::string("no datagrams get through to the ") + (through_relay_ ? "relay" : "host") +
+            ": poses and input commands go over TCP");
 }
 
 void NetworkSession::flush_datagrams() {
@@ -233,12 +217,18 @@ void NetworkSession::fall_back_inputs(Link& host) {
   unacked_inputs_.clear();
 }
 
-bool NetworkSession::repeated_input(Link& link, const nlohmann::json& message) {
-  if (!relaying() || message.value(kName, std::string()) != kInputMessageName) return false;
-  const std::int64_t sequence = input_sequence(message);
-  if (sequence <= link.newest_datagram_input) return true;
-  link.newest_datagram_input = sequence;
-  return false;
+bool NetworkSession::repeated_input(int from, const nlohmann::json& message) {
+  if (id_ != kHostId || message.value(kName, std::string()) != kInputMessageName) return false;
+  return !arrived_inputs_[from].take(input_sequence(message));
+}
+
+bool NetworkSession::refused_from_relay(const nlohmann::json& message) {
+  if (id_ != kHostId || !is_game_message(message)) return false;
+  if (oversized_input(message)) {
+    ++input_drops_.oversized;
+    return true;
+  }
+  return repeated_input(message.value(kFrom, kNoPeerId), message);
 }
 
 DatagramCounts NetworkSession::datagram_counts() const {

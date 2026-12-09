@@ -62,15 +62,19 @@ struct GuardedRoom {
 
   // The next message the relay sent the opener, waited for.
   nlohmann::json next_message() {
-    std::optional<std::string> text;
-    REQUIRE(until([&] {
-      std::vector<std::uint8_t> arrived;
-      opener.read(arrived, kMaxReadBytesPerPoll);
-      heard.append(arrived.data(), arrived.size());
-      text = heard.next();
-      return text.has_value();
-    }));
-    return redgem::test::message_in(*text);
+    nlohmann::json message;
+    do {  // (not the relay's offer of datagrams: the opener here has no UDP port)
+      std::optional<std::string> text;
+      REQUIRE(until([&] {
+        std::vector<std::uint8_t> arrived;
+        opener.read(arrived, kMaxReadBytesPerPoll);
+        heard.append(arrived.data(), arrived.size());
+        text = heard.next();
+        return text.has_value();
+      }));
+      message = redgem::test::message_in(*text);
+    } while (message[wire::kKind] == wire::kDatagramOffer);
+    return message;
   }
 
   // A raw connection the relay took in, that has said nothing yet.

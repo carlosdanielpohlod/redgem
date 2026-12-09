@@ -73,13 +73,14 @@ struct Table {
   }
 };
 
-// A host and two guests, all in the game.
+// A host and two guests, all in the game; over TCP alone when told no `datagrams`.
 struct Party {
   NetworkSession host, first, second;
   Table table;
   static constexpr std::size_t kHostSeat = 0, kFirstSeat = 1, kSecondSeat = 2;
 
-  Party() {
+  explicit Party(bool datagrams = true) {
+    for (NetworkSession* session : {&host, &first, &second}) session->use_datagrams(datagrams);
     std::string error;
     REQUIRE_MESSAGE(host.host(0, error), error);
     table.seat(host);
@@ -118,7 +119,10 @@ TEST_CASE("a host and the machines that join it know who is in the game") {
 TEST_CASE("a wait on a session's network watches what it listens on, then every connection") {
   NetworkSession offline;
   CHECK(offline.watched().empty());
-  Party party;
+  Party with_datagrams;
+  CHECK(with_datagrams.host.watched().size() == 4);  // and its UDP port, for poses and input commands
+  // (Over TCP alone here: no probe or keepalive over UDP ends a wait.)
+  Party party(false);
   const std::vector<Watched> hosts = party.host.watched();
   REQUIRE(hosts.size() == 3);  // its listener and the two guests'
   CHECK(hosts.front().socket->local_port() == party.host.port());

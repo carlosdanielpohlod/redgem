@@ -64,6 +64,7 @@ std::vector<Watched> NetworkSession::watched() const {
   std::vector<Watched> watched;
   if (listener_.valid()) watched.push_back({&listener_, false});
   for (const Link& link : links_) watched.push_back(link.connection.watched());
+  if (udp_.valid()) watched.push_back({nullptr, false, &udp_});  // (poses and input commands come there too)
   return watched;
 }
 
@@ -157,6 +158,7 @@ void NetworkSession::forget_game_state() {
   unacked_inputs_.clear();
   inputs_due_ = false;
   since_inputs_went_ = 0.0f;
+  arrived_inputs_.clear();
   forget_objects();
 }
 
