@@ -139,6 +139,20 @@ TEST_CASE("ultra draws made levels where they were made for, the presets below n
   const LevelDetail low = level_detail_of(preset_caps(QualityPreset::Low));
   CHECK(low.made_reach == doctest::Approx(0.25f));  // a pixel off where they take over
   CHECK(low.shadow_bias == doctest::Approx(2.0f));
+  CHECK(level_detail_of(preset_caps(QualityPreset::High)).shadow_bias == doctest::Approx(1.6f));
+}
+
+TEST_CASE("a custom level detail's shadow bias runs through high's, from medium's to ultra's") {
+  QualityCaps caps = preset_caps(QualityPreset::High);
+  float before = level_detail_of(preset_caps(QualityPreset::Medium)).shadow_bias;
+  constexpr float kCustomDetails[] = {0.4f, 0.55f, 0.7f, 0.85f, 1.0f};  // from past medium's to ultra's
+  for (const float at : kCustomDetails) {
+    caps.level_detail = at;
+    const float bias = level_detail_of(caps).shadow_bias;
+    CHECK(bias < before);
+    before = bias;
+  }
+  CHECK(before == doctest::Approx(1.0f));
 }
 
 TEST_CASE("ultra and high draw the scene at the output's size, medium at two thirds of it, low at half") {

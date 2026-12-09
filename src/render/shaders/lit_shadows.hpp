@@ -36,6 +36,7 @@ uniform mat4 lightViewProjection[MAX_CASCADES];
 uniform vec4 shadowTiles[MAX_CASCADES];    // where each cascade is in the map: its corner (xy) and size (zw)
 uniform float shadowScales[MAX_CASCADES];  // how much larger a texel of each is than one of the map taken whole
 uniform int shadowCascades;
+uniform int firstShadowCascade;    // the first looked up: a reflection passes the ones with only the casters the camera sees
 uniform float shadowStrength;      // 0 = no shadows
 // Where the sun's shadow is looked up instead of at each point (xyz), when w is 1: the eye, for
 // the view model, which is drawn over a wall it goes into but is not behind it.
@@ -54,11 +55,12 @@ float edgeDistance(vec3 coords) {
   return min(border.x, border.y);
 }
 
-// The first cascade a point lies well inside (the last one takes everything else), and how much
-// of the next one it takes instead (`toNext`): 0 well inside, up to 1 where it fades out.
+// The first cascade a point lies well inside, from firstShadowCascade on (the last one takes
+// everything else), and how much of the next one it takes instead (`toNext`): 0 well inside, up to
+// 1 where it fades out.
 int cascadeOf(vec3 position, out float toNext) {
   toNext = 0.0;
-  for (int i = 0; i < shadowCascades - 1; ++i) {
+  for (int i = firstShadowCascade; i < shadowCascades - 1; ++i) {
     vec3 coords = shadowCoords(i, position);
     float edge = edgeDistance(coords);
     if (edge <= SHADOW_FADE || coords.z > 1.0) continue;

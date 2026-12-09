@@ -48,15 +48,11 @@ constexpr std::pair<int TerrainUniforms::*, const char*> kTerrainUniforms[] = {
 };
 
 constexpr std::pair<int ShadowUniforms::*, const char*> kShadowUniforms[] = {
-    {&ShadowUniforms::map, shaders::kShadowMap},
-    {&ShadowUniforms::matrices, shaders::kLightViewProjection},
-    {&ShadowUniforms::strength, shaders::kShadowStrength},
-    {&ShadowUniforms::texel, shaders::kShadowTexel},
-    {&ShadowUniforms::tiles, shaders::kShadowTiles},
-    {&ShadowUniforms::scales, shaders::kShadowScales},
-    {&ShadowUniforms::cascades, shaders::kShadowCascades},
-    {&ShadowUniforms::sun_size, shaders::kSunSize},
-    {&ShadowUniforms::depth_range, shaders::kShadowDepthRange},
+    {&ShadowUniforms::map, shaders::kShadowMap},           {&ShadowUniforms::matrices, shaders::kLightViewProjection},
+    {&ShadowUniforms::strength, shaders::kShadowStrength}, {&ShadowUniforms::texel, shaders::kShadowTexel},
+    {&ShadowUniforms::tiles, shaders::kShadowTiles},       {&ShadowUniforms::scales, shaders::kShadowScales},
+    {&ShadowUniforms::cascades, shaders::kShadowCascades}, {&ShadowUniforms::first, shaders::kFirstShadowCascade},
+    {&ShadowUniforms::sun_size, shaders::kSunSize},        {&ShadowUniforms::depth_range, shaders::kShadowDepthRange},
     {&ShadowUniforms::anchor, shaders::kShadowAnchor},
 };
 

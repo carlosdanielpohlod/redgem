@@ -644,6 +644,12 @@ struct Renderer::Impl {
   int shadow_nearer_count = 0;
   render_math::Casters shadow_casters = render_math::Casters::All;
   render_math::CasterShare shadow_share{};
+  // Where, across the sun's view, the frame's camera sees (its margin unset), and while a cascade
+  // looked up only for that is drawn, where its casters are; off in every other pass.
+  render_math::ShadowReach view_reach{};
+  render_math::ShadowReach shadow_reach{};
+  float shadow_sun_size = 0.0f;  // the tangent of the sun's radius this frame
+  int whole_cascade = 0;         // this frame's first cascade with all its casters (a reflection's first)
   // The frame's point and spot lights as the lit shader takes them (those casting shadows first),
   // and the shadows they cast.
   std::vector<PointLight> frame_lights;
@@ -1297,6 +1303,8 @@ struct Renderer::Impl {
   // Each cascade into its tile of the map, its matrix into light_matrices; a far one kept as it was
   // drawn instead when it may be (`cascades` then holds it as it was drawn), what moves drawn over it.
   void draw_cascades(render_math::Cascades& cascades, Vec3 viewer, Vec3 to_sun);
+  void note_view_reach(const Camera3D& camera, Vec3 to_sun, float sun_size);
+  render_math::ShadowReach reach_of(const render_math::Cascades& cascades, int cascade) const;
   void draw_or_keep_cascade(render_math::Cascades& cascades, int cascade, Vec3 viewer, Vec3 to_sun);
   bool may_keep(const render_math::Cascades& cascades, int cascade) const;
   bool stays_kept(const render_math::Cascades& cascades, int cascade, Vec3 to_sun) const;

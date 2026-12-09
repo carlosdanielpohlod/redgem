@@ -213,6 +213,7 @@ std::size_t Renderer::Impl::draw_objects(bool depth_pass, Vec3 viewer, float det
   view.level_scale = level_bias;
   view.blades = blades_drawn;
   view.sway = render_math::kSwayPerWind * wind;
+  if (depth_pass) view.reach = shadow_reach;
   send_level_scale(depth_pass ? depth_shader : shader, depth_pass ? depth_uniforms.levels : lit_uniforms.levels,
                    level_bias);
   gather_copies(view, depth_pass);

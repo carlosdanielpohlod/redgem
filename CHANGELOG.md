@@ -121,6 +121,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- The first two sun shadow cascades, drawn every frame, leave out the casters whose shadows
+  cannot fall on what the camera sees (along the sun's light, behind the camera too); reflections
+  read the shadows from the next cascade on. On `high`, shadows (the sun's and the lamps') switch
+  every level of detail at five eighths of the camera's distance, where it was seven tenths. A dense forest view draws its shadows about 30% faster (about a tenth of
+  the frame); the shadows look the same.
 - With `msaa`, the camera's view draws the depth of its opaque surfaces first too, not only of its
   cut-outs: a surface hidden by a rock or trunk drawn after it is no longer shaded for nothing. A
   dense forest view draws about a twentieth faster; the picture is the same.

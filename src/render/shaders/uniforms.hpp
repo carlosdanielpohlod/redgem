@@ -111,6 +111,7 @@ inline constexpr const char* kSkyIntensity = "skyIntensity";
 inline constexpr const char* kShadowTiles = "shadowTiles";
 inline constexpr const char* kShadowScales = "shadowScales";
 inline constexpr const char* kShadowCascades = "shadowCascades";
+inline constexpr const char* kFirstShadowCascade = "firstShadowCascade";
 inline constexpr const char* kSunSize = "sunSize";
 inline constexpr const char* kWaterEnabled = "waterEnabled";
 inline constexpr const char* kWaterWaveParameters = "waterWaves";

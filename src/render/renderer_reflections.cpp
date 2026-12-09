@@ -82,7 +82,9 @@ void Renderer::Impl::draw_surroundings(const render_math::CubeFace& face, Vector
   ClearBackground(kBlack);
   BeginMode3D(view);
   draw_sky(view);
+  send(shader, lit_uniforms.shadows.first, whole_cascade);  // (looking all around)
   draw_see_through(draw_reflected_objects(eye), to_vec3(eye));
+  send(shader, lit_uniforms.shadows.first, 0);
   EndMode3D();
   EndTextureMode();
 }

@@ -165,6 +165,20 @@ bool wants_rebuild(const KeptCascade& kept, const Cascades& used, int index, flo
 // and the one after begun from it, before either drifts past kKeptCascadeDrift.
 int build_parts(const KeptCascade& kept, float wind, float step);
 
+// A cascade drawn afresh every frame and not the last is looked up only for what the camera sees
+// (a kept one is read for a while after, as the camera turns; the last takes everything else): it
+// draws only the casters whose shadows may fall there (shadow_reach.hpp).
+bool skips_casters_out_of_view(const Cascades& used, int index);
+// Meters around what the camera sees, across the sun's view, that cascade `index`'s lookups read:
+// its filter and the lookup's offset off the surface, soft edges as wide as the sun (`sun_size`,
+// the tangent of its radius) makes them over the sun's whole depth, and the sway in `wind`.
+float reach_margin(const Cascades& used, int index, float sun_size, float wind);
+inline constexpr float kReachSlack = 0.5f;  // meters more, for what rounding and jitter move
+// The first cascade that draws all its casters: the ones before skip those out of view, so a
+// reflection, which looks all around, looks up from this one on, and the cascades after it leave
+// out only the casters held whole by it or the whole ones between (nearer_cascade).
+int first_whole_cascade(const Cascades& used);
+
 // Whether what is in `sphere` lies in a cascade's view, `sun_distance` (Cascades::sun_distance) back.
 bool in_cascade(const Cascade& cascade, float sun_distance, const BoundingSphere& sphere);
 
