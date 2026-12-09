@@ -19,10 +19,6 @@ module Combat
   WORLD_LAYERS = %i[default hitbox].freeze
   HERO_PREFIX = "hero-".freeze  # a player's key, followed by its machine's id
   BOT_KEY = "bot".freeze
-  HOLE_SIZE = 0.12            # meters across a bullet hole
-  HOLE_ALPHA = 220
-  DUST_COUNT = 8
-  DUST_SPEED = 2.0            # meters a second the dust of an impact flies at
   MOST_ORIGIN_DRIFT = 3.0     # meters from its body a guest's shot may start (its lag, running)
 
   class << self
@@ -140,8 +136,7 @@ module Combat
       heard_shot(impact)
       return if impact[:point].nil?
 
-      Decals.place(impact[:point], impact[:normal], size: HOLE_SIZE, color: :black, alpha: HOLE_ALPHA)
-      Particles.burst(impact[:point], count: DUST_COUNT, color: :gray, speed: DUST_SPEED)
+      Impacts.land(impact[:point], impact[:normal])
     end
 
     # The shooter's body shows the shot, and everyone but the shooter hears it from where it was.

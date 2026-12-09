@@ -9,11 +9,9 @@ class Weapon < Behaviour
   KICK_DEGREES = 3.0       # the blaster tips up as it fires ...
   KICK_RECOVERY = 12.0     # ... and settles back this many times its kick a second
   SHAKE = 0.08
-  FLASH_COUNT = 6
-  FLASH_SPEED = 3.0
-  FLASH_SECONDS = 0.06
-  MUZZLE_AHEAD = 0.6       # meters in front of the eyes the flash shows
+  MUZZLE_AHEAD = 0.6       # meters in front of the eyes the flash shows, if the gun marks no muzzle
   VIEW_BLASTER = "ViewBlaster".freeze
+  MUZZLE = "Muzzle".freeze  # an object under the view gun at its muzzle, where the flash shows (if any)
   HELD = Vector3.new(0, 180, 0) # the view blaster's turn in the eyes' hand: its barrel ahead
   TRIGGER_PULLED = 0.5     # how far the gamepad's right trigger is pulled to fire
 
@@ -24,6 +22,7 @@ class Weapon < Behaviour
     @next_shot = 0.0
     @kick = 0.0
     @blaster = find(VIEW_BLASTER)
+    @muzzle = @blaster && socket_under(@blaster)
     @blaster_rest = HELD
   end
 
@@ -74,8 +73,23 @@ class Weapon < Behaviour
     @kick = KICK_DEGREES
     Audio.play(:shot)
     Camera.shake(SHAKE)
-    muzzle = player.eye_position + player.aim * MUZZLE_AHEAD
-    Particles.burst(muzzle, count: FLASH_COUNT, color: :orange, speed: FLASH_SPEED, life: FLASH_SECONDS, glow: true)
+    Impacts.flash(muzzle, player.aim)
+  end
+
+  # Where the world shows the view gun's muzzle (the view gun is drawn through its own lens).
+  def muzzle
+    return player.eye_position + player.aim * MUZZLE_AHEAD if @muzzle.nil?
+
+    Camera.from_view_model(@muzzle.transform.position)
+  end
+
+  # The view gun's muzzle socket, anywhere under it (nil if it marks none).
+  def socket_under(object)
+    object.children.each do |child|
+      found = child.name == MUZZLE ? child : socket_under(child)
+      return found if found
+    end
+    nil
   end
 
   def reload
