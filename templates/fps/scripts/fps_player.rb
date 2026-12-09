@@ -1,6 +1,6 @@
 # This machine's player, seen through its eyes: the mouse looks around (it is caught while the game
 # plays), WASD or the left stick walks the way the eyes look, Space jumps. Needs body = "character"
-# on the object, the camera "Eye" under it and the player's soldier body under it too, which only
+# on the object, the camera "Camera" (its eyes) under it and the player's soldier body under it too, which only
 # the others see. In a game played together each machine moves its own player and shows it to the
 # others (a NetworkSync it owns); a dead player stands still until the next round.
 class FpsPlayer < Behaviour
@@ -9,7 +9,7 @@ class FpsPlayer < Behaviour
   LOOK_SPEED = 0.12         # degrees a pixel of mouse movement turns the eyes
   STICK_LOOK_SPEED = 160.0  # degrees a second the right stick turns them at full tilt
   MOST_PITCH = 85.0         # degrees up or down the eyes can look
-  EYE = "Eye".freeze
+  EYE = "Camera".freeze
   DEGREES_PER_RADIAN = 180.0 / Math::PI
 
   attr_reader :pitch

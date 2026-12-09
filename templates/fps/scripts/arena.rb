@@ -54,18 +54,22 @@ class Arena < Behaviour
   # the host moves the bot for everyone.
   def enter
     rekey_my_player
+    @online_key = self.class.my_key
     sync(my_player, Teams.my_id, self.class.my_key)
     sync(bot, Teams::FIRST_ID, Combat::BOT_KEY)
     Network.players.each { |peer| add_other(peer) }
+    Match.instance&.restart if Network.host?  # a new match, on the network's clock
   end
 
   # (Offline it was the host's key; online it is its machine's.)
-  def rekey_my_player
-    player = my_player
-    return if player.nil?
+  def rekey_my_player = rekey(Teams.offline_key, self.class.my_key)
 
-    Combat.leave(Teams.offline_key)
-    take_part(self.class.my_key, player)
+  def rekey(old_key, new_key)
+    player = my_player
+    return if player.nil? || old_key == new_key
+
+    Combat.leave(old_key)
+    take_part(new_key, player)
     Teams.place_player(player, Teams.my_id)
   end
 
@@ -87,14 +91,15 @@ class Arena < Behaviour
 
   def remove_other(peer)
     Combat.leave(self.class.key_of(peer))
-    @others.delete(peer)&.destroy
+    @others[peer]&.destroy
+    @others = @others.reject { |other, _copy| other == peer }
   end
 
-  # The game is over: alone again, against the bot.
+  # The game is over: alone again, against the bot, under the offline key.
   def leave
-    @others.each_key { |peer| Combat.leave(self.class.key_of(peer)) }
-    @others.each_value(&:destroy)
-    @others = {}
+    @others.each_key { |peer| remove_other(peer) }
+    rekey(@online_key, Teams.offline_key) if @online_key
+    @online_key = nil
     Match.instance&.restart
   end
 end

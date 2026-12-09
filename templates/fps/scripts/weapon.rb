@@ -14,6 +14,7 @@ class Weapon < Behaviour
   FLASH_SECONDS = 0.06
   MUZZLE_AHEAD = 0.6       # meters in front of the eyes the flash shows
   VIEW_BLASTER = "ViewBlaster".freeze
+  HELD = Vector3.new(0, 180, 0) # the view blaster's turn in the eyes' hand: its barrel ahead
   TRIGGER_PULLED = 0.5     # how far the gamepad's right trigger is pulled to fire
 
   attr_reader :rounds
@@ -23,17 +24,21 @@ class Weapon < Behaviour
     @next_shot = 0.0
     @kick = 0.0
     @blaster = find(VIEW_BLASTER)
-    @blaster_rest = @blaster&.transform&.local_rotation
+    @blaster_rest = HELD
   end
 
   def update(dt)
     return if dt.zero?
 
     settle(dt)
+    refill if reloaded?
     act unless player.nil? || dead?
   end
 
   def reloading? = !@reloaded_at.nil? && Time.elapsed < @reloaded_at
+
+  # A reload just ended: the magazine is full from this frame on.
+  def reloaded? = !@reloaded_at.nil? && Time.elapsed >= @reloaded_at
 
   # Full again (a new round gives everyone a full magazine).
   def refill
@@ -78,7 +83,6 @@ class Weapon < Behaviour
 
     @reloaded_at = Time.elapsed + RELOAD_SECONDS
     Audio.play(:reload)
-    after(RELOAD_SECONDS) { @rounds = MAGAZINE }
   end
 
   def settle(dt)

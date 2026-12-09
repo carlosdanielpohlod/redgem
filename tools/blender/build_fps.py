@@ -78,8 +78,8 @@ CAPSULE_RADIUS = 0.35
 CAPSULE_HEIGHT = 1.8
 EYE_HEIGHT = 0.7                          # meters above the capsule's middle: 1.6 above the feet
 # The blaster in first person, in front of and below the eye (meters, the camera's axes).
-VIEW_BLASTER_OFFSET = (0.22, -0.2, -0.45)
-VIEW_BLASTER_SCALE = 0.5
+VIEW_BLASTER_OFFSET = (0.16, -0.16, -0.35)
+VIEW_BLASTER_SCALE = 0.3
 FIGHTER_LAYER = "fighter"                 # the capsules' collision layer (see game.json)
 PLAYER_SPAWN = ("Red", 0)                 # the player stands on red's first spawn as the scene opens
 BOT_SPAWN = ("Blue", 0)
@@ -275,7 +275,7 @@ def view_blaster(eye):
     blaster.parent = eye
     blaster.matrix_parent_inverse = Matrix.Identity(4)
     blaster.location = VIEW_BLASTER_OFFSET
-    blaster.rotation_euler = (0.0, math.radians(HALF_TURN), 0.0)  # (the eye looks down its own -Z)
+    blaster.rotation_euler = (0.0, math.radians(HALF_TURN), 0.0)  # (its turn in the eyes is Weapon::HELD)
     blaster.scale = (VIEW_BLASTER_SCALE,) * 3
     blaster["view_model"] = True
 
@@ -284,15 +284,16 @@ def build_people():
     player = capsule("Player", PLAYER_SPAWN, {"script": "fps_player.rb, weapon.rb, health.rb", "tag": "player",
                                               "team": "red"})
     soldier_reference("PlayerBody", "Red", parent=player)
-    eye = kit.camera("Eye", (0.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+    eye = kit.camera("Camera", (0.0, 0.0, 0.0), (0.0, 1.0, 0.0))
     eye.parent = player
     eye.location = (0.0, 0.0, EYE_HEIGHT)
     eye.rotation_euler = (math.radians(QUARTER_TURN), 0.0, 0.0)  # level, looking along the body's +Y
     view_blaster(eye)
     bot = capsule("Bot", BOT_SPAWN, {"script": "bot.rb, health.rb", "tag": "bot", "team": "blue"})
     soldier_reference("BotBody", "Blue", parent=bot)
-    for team, _ in TEAMS:  # what the other players are copied from
-        soldier_reference(f"Soldier{team}", team, props={"prefab": True})
+    for team, _ in TEAMS:  # what the other players are copied from: a capsule's middle, the soldier under it
+        holder = kit.empty(f"Soldier{team}", (0.0, 0.0, CAPSULE_HEIGHT * HALF), props={"prefab": True})
+        soldier_reference(f"Soldier{team}Body", team, parent=holder)
 
 
 def build_world():

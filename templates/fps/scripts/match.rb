@@ -4,7 +4,7 @@
 # spawn. The first team to win WINS_NEEDED rounds wins the match, and a new one starts.
 #
 # The host (or the machine playing alone) decides; the score and the clock are GameVariables, which
-# every machine sees: round, score_red, score_blue, round_ends (Network.time), winner.
+# every machine sees: round, score_red, score_blue, round_ends (Match.now), winner.
 class Match < Behaviour
   ROUND_SECONDS = 120.0
   PAUSE_SECONDS = 4.0        # between two rounds
@@ -23,7 +23,10 @@ class Match < Behaviour
 
   def self.score(team) = GameVariables["score_#{team}"] || 0
 
-  def self.seconds_left = [(GameVariables[:round_ends] || 0) - Network.time, 0.0].max
+  def self.seconds_left = [(GameVariables[:round_ends] || 0) - now, 0.0].max
+
+  # The clock rounds go by: the network's, which every machine shares, or offline the game's.
+  def self.now = Network.online? ? Network.time : Time.elapsed
 
   def start
     Network.on(ROUND_STARTS) { |_data, _from, _time| respawn }
@@ -31,7 +34,7 @@ class Match < Behaviour
   end
 
   def update(dt)
-    return if dt.zero? || !Combat.judge? || paused?
+    return if dt.zero? || !deciding?
 
     winner = round_winner
     finish(winner) if winner
@@ -39,6 +42,7 @@ class Match < Behaviour
 
   # A new match: no score, and its first round.
   def restart
+    @pause&.cancel
     GameVariables.replace(score_red: 0, score_blue: 0, round: 0)
     start_round
   end
@@ -53,7 +57,13 @@ class Match < Behaviour
 
   def paused? = !GameVariables[:winner].nil?
 
+  # This machine decides, and a round is being fought.
+  def deciding? = Combat.judge? && !paused? && contested?
+
   def time_up? = self.class.seconds_left <= 0
+
+  # Both teams have someone in the yard (a dedicated server waits for its first player).
+  def contested? = Teams::ALL.all? { |team| Combat.fighter_keys.any? { |key| self.class.team_of(key) == team } }
 
   # DRAW when nobody stands, the other team when one team has nobody standing, else nil.
   def fallen_winner(standing)
@@ -75,14 +85,18 @@ class Match < Behaviour
   def finish(winner)
     GameVariables[:winner] = winner.to_s
     GameVariables["score_#{winner}"] = self.class.score(winner) + 1 unless winner == DRAW
-    after(PAUSE_SECONDS) { match_won? ? restart : start_round }
+    @pause = after(PAUSE_SECONDS) { next_round if Combat.judge? }
+  end
+
+  def next_round
+    match_won? ? restart : start_round
   end
 
   def match_won? = Teams::ALL.any? { |team| self.class.score(team) >= WINS_NEEDED }
 
   def start_round
     GameVariables[:round] = (GameVariables[:round] || 0) + 1
-    GameVariables[:round_ends] = Network.time + ROUND_SECONDS
+    GameVariables[:round_ends] = self.class.now + ROUND_SECONDS
     GameVariables[:winner] = nil
     Network.emit(ROUND_STARTS) if Network.online?
     respawn
@@ -93,7 +107,14 @@ class Match < Behaviour
   def respawn
     Combat.fighter_keys.each { |key| revive(Combat.fighter(key)) }
     place_my_player(Arena.instance.my_player)
-    Teams.place(Arena.instance.bot, Teams::BLUE, 0) if Combat.judge?
+    place_bot(Arena.instance.bot) if Combat.judge?
+  end
+
+  # The bot takes the blue spawn after the blue players'.
+  def place_bot(bot)
+    blue_players = Combat.fighter_keys.count { |key| key != Combat::BOT_KEY && self.class.team_of(key) == Teams::BLUE }
+    Teams.place(bot, Teams::BLUE, blue_players)
+    bot.get_component(Bot)&.forget
   end
 
   def place_my_player(player)

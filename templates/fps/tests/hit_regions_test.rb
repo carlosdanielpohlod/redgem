@@ -24,4 +24,8 @@ SystemTest.define do |t|
   Combat.fire(Arena.my_key, eye, (box.call("Head") - eye).normalized)
   t.wait(ONE_FRAME)
   t.assert("a shot in the head kills at once") { hits.last[:region] == "head" && bot.get_component(Health).dead? }
+
+  Combat.fire(Arena.my_key, eye, (box.call("Head") - eye).normalized)
+  t.wait(ONE_FRAME)
+  t.assert("a shot at the fallen passes through them") { hits.size == 2 }
 end

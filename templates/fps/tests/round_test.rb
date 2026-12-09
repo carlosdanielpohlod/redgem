@@ -10,6 +10,7 @@ SystemTest.define do |t|
   bot = Scene.find!("Bot")
   t.wait(SETTLE_FRAMES)
   t.assert("the first round is on") { GameVariables[:round] == 1 && GameVariables[:winner].nil? }
+  t.assert("and its clock runs") { Match.seconds_left < Match::ROUND_SECONDS }
 
   bot_health = bot.get_component(Health)
   aim = -> { player.get_component(FpsPlayer).look_at(bot.transform.position + Vector3.new(0, CHEST, 0)) }
@@ -25,5 +26,6 @@ SystemTest.define do |t|
 
   t.wait_until(frames: PAUSE_FRAMES) { GameVariables[:round] == 2 }
   t.assert("the next round heals the bot") { bot_health.hp == Health::MAX }
+  t.assert("and stands it up") { !Soldier.body_of(bot).animation.clip.end_with?("Death") }
   t.assert("and gives the player a full magazine") { player.get_component(Weapon).rounds == Weapon::MAGAZINE }
 end

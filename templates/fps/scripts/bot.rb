@@ -13,6 +13,8 @@ class Bot < Behaviour
   FIRE_INTERVAL = 0.35
   AIM_ERROR = 0.035        # how far off a shot goes, at most, per meter of aim
   REACHED = 0.8            # meters from a point that count as there
+  STUCK_SECONDS = 1.5      # walking this long ...
+  STUCK_DISTANCE = 1.0     # ... for less than this many meters means a wall is in the way: on to the next point
   HALF_TURN = 180.0
   FULL_TURN = 360.0
   DEGREES_PER_RADIAN = HALF_TURN / Math::PI
@@ -31,6 +33,14 @@ class Bot < Behaviour
 
     @target = enemy_in_sight
     @target ? fight(dt) : walk_on(dt)
+  end
+
+  # A new round: no one seen yet, and the route from its start.
+  def forget
+    @last_seen = nil
+    @spotted = nil
+    @checked = nil
+    @leg = 0
   end
 
   private
@@ -57,7 +67,7 @@ class Bot < Behaviour
     to = aim_point(body) - eye
     return false if to.length > SIGHT || angle_to(to) > HALF_FOV
 
-    hit = Physics.raycast(eye, to.normalized, SIGHT, layers: LAYERS, ignore: Soldier.hitboxes_of(game_object))
+    hit = Physics.raycast(eye, to.normalized, SIGHT, layers: LAYERS, ignore: Combat.see_through(Combat::BOT_KEY))
     !hit.nil? && Soldier.hangs_from?(hit[:object], body)
   end
 
@@ -68,6 +78,7 @@ class Bot < Behaviour
 
   def fight(dt)
     @last_seen = @target.transform.position
+    @checked = nil # (standing to fight is not being stuck)
     character.move(Vector3.zero)
     turn_toward(@target.transform.position, dt)
     @next_shot = Time.elapsed + REACTION if @spotted.nil?
@@ -89,7 +100,7 @@ class Bot < Behaviour
   def walk_on(dt)
     @spotted = nil
     goal = @last_seen || @route[@leg % @route.size]
-    return arrived if (goal - transform.position).flat.length < REACHED
+    return arrived if (goal - transform.position).flat.length < REACHED || stuck?
 
     turn_toward(goal, dt)
     character.move(transform.forward.flat.normalized * SPEED)
@@ -97,7 +108,18 @@ class Bot < Behaviour
 
   def arrived
     @last_seen ? @last_seen = nil : @leg += 1
+    @checked = nil
     character.move(Vector3.zero)
+  end
+
+  # Whether it has hardly moved for a while (checked every STUCK_SECONDS).
+  def stuck?
+    @checked ||= [Time.elapsed, transform.position]
+    return false if Time.elapsed - @checked[0] < STUCK_SECONDS
+
+    moved = (transform.position - @checked[1]).flat.length
+    @checked = [Time.elapsed, transform.position]
+    moved < STUCK_DISTANCE
   end
 
   def turn_toward(point, dt)

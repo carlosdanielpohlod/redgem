@@ -90,11 +90,13 @@ class Hud < Behaviour
     format("%<minutes>d:%<seconds>02d", minutes: seconds / SECONDS_PER_MINUTE, seconds: seconds % SECONDS_PER_MINUTE)
   end
 
+  def team_name(team) = team == Teams::RED ? I18n.t("hud.team.red") : I18n.t("hud.team.blue")
+
   def draw_winner
     winner = GameVariables[:winner]
     return if winner.nil?
 
-    said = winner == Match::DRAW ? I18n.t("hud.draw") : I18n.t("hud.won", team: I18n.t("hud.team.#{winner}"))
+    said = winner == Match::DRAW ? I18n.t("hud.draw") : I18n.t("hud.won", team: team_name(winner.to_sym))
     color = TEAM_COLORS.fetch(winner.to_sym, NEUTRAL)
     UI.text(said, x: UI.width * HALF, y: UI.height * HALF - BIG_TEXT * WINNER_LIFT, size: BIG_TEXT, align: :center,
                   color: color)

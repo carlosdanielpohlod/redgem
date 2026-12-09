@@ -23,6 +23,7 @@ module Combat
   HOLE_ALPHA = 220
   DUST_COUNT = 8
   DUST_SPEED = 2.0            # meters a second the dust of an impact flies at
+  MOST_ORIGIN_DRIFT = 3.0     # meters from its body a guest's shot may start (its lag, running)
 
   class << self
     # Starts listening for shots and their outcome (from the game's first object, once a level).
@@ -42,6 +43,12 @@ module Combat
     def fighter(key) = (@fighters || {})[key]
 
     def fighter_keys = (@fighters || {}).keys
+
+    # What a ray from that fighter passes through: its own hit boxes, and the fallen's.
+    def see_through(key)
+      passed = (@fighters || {}).select { |other, _fighter| see_through?(other, key) }
+      passed.values.flat_map { |fighter| Soldier.hitboxes_of(fighter[:body]) }
+    end
 
     # |hit| for each shot that hurt someone, on every machine.
     def on_hit(&block) = (@hit_listeners ||= []) << block
@@ -65,21 +72,31 @@ module Combat
       shooter = fighter(shot[:key])
       return if shooter.nil? || shooter[:health].dead?
 
-      hit = Physics.rewind(view_time) { trace(shot, shooter) }
+      hit = Physics.rewind(view_time) { trace(shot) }
       hit && hurt(shot, hit) || mark(shot, hit)
     end
 
     private
 
-    # (A guest speaks for its own hero only.)
+    def see_through?(other, key) = other == key || fighter(other)[:health].dead?
+
+    # (A guest speaks for its own hero only, from where its hero stands.)
     def judge_guest_shot(shot, from, view_time)
-      judge(shot, view_time) if shot.is_a?(Hash) && shot[:key] == "#{HERO_PREFIX}#{from}"
+      judge(shot, view_time) if fair_shot?(shot, from)
     end
 
+    def fair_shot?(shot, from)
+      shooter = shot.is_a?(Hash) && shot[:key] == "#{HERO_PREFIX}#{from}" && fighter(shot[:key])
+      shooter && well_formed?(shot) && near_body?(shot[:from], shooter)
+    end
+
+    def well_formed?(shot) = shot[:from].is_a?(Vector3) && shot[:aim].is_a?(Vector3)
+
+    def near_body?(point, shooter) = (point - shooter[:body].transform.position).length <= MOST_ORIGIN_DRIFT
+
     # (The fighters' capsules are on a layer shots pass through: they meet the hit boxes inside.)
-    def trace(shot, shooter)
-      Physics.raycast(shot[:from], shot[:aim].normalized, RANGE,
-                      layers: WORLD_LAYERS, ignore: Soldier.hitboxes_of(shooter[:body]))
+    def trace(shot)
+      Physics.raycast(shot[:from], shot[:aim].normalized, RANGE, layers: WORLD_LAYERS, ignore: see_through(shot[:key]))
     end
 
     # The fighter a hit box hangs from, and the damage; false when the hit was no hit box.

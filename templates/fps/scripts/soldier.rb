@@ -54,6 +54,7 @@ class Soldier < Behaviour
 
   def die
     @dead = true
+    @playing = :Death
     animation.play(clip(:Death), loop: false, fade: FADE)
   end
 
