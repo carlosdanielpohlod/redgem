@@ -267,9 +267,9 @@ the same pull request.
 - Leaves lit from behind (`foliage_translucency`) let the same share of light through all over a
   material (its `translucency`): there is no thickness or translucency map, so a leaf's veins
   and its thin edge glow alike.
-- With `msaa`, the camera's view draws each cut-out triangle twice: once for its depth, then for
-  its light.
-  Far, dense grass that covers few pixels pays for its triangles twice and saves little light.
+- With `msaa`, the camera's view draws each opaque or cut-out triangle twice: once for its depth,
+  then for its light. Far, dense grass that covers few pixels pays for its triangles twice and saves little
+  light, and so does a level whose surfaces seldom hide each other.
 - The graphics card's tier has been seen on Linux with an NVIDIA card only. A Windows driver
   that reports OpenGL 4.3 but lacks one of the compute tier's functions draws at the basic tier.
   A Mac is always the basic tier (its OpenGL stops at 4.1), and so is a phone, even one with

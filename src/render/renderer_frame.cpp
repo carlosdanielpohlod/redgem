@@ -163,9 +163,10 @@ void Renderer::Impl::begin_camera_view(const Camera3D& camera) {
 // The opaque and cut-out objects; the index of the first see-through one is returned.
 std::size_t Renderer::Impl::draw_opaque(Vec3 viewer, bool sampled, bool own_motion) {
   covering = sampled;
-  // With alpha to coverage, a cut-out keeps the card from skipping hidden fragments early; with
-  // one sample a pixel it does not, and drawing cut-outs twice costs more than it saves. (The
-  // camera's view only: a reflection's triangles cost more than its pixels would save.)
+  // With alpha to coverage, a cut-out keeps the card from skipping hidden fragments early, and
+  // whatever is drawn before what hides it is shaded for nothing; with one sample a pixel drawing
+  // everything twice costs more than it saves. (The camera's view only: a reflection's triangles
+  // cost more than its pixels would save.)
   depth_first = sampled;
   if (own_motion) begin_lit_motion();
   begin_screen_shade();
