@@ -49,7 +49,15 @@ struct PoseOptions {
   std::function<void(GameObject&)> before_weighing;
   // Only the clip's weights channels: its placements are laid some other way (animation graphs).
   bool only_shape_keys = false;
+  // When not empty, only the channels of these nodes of the loaded scene (sorted, each once) are
+  // laid: a character's (clip_nodes), so posing one costs what its own nodes do, not every node the
+  // clip moves. `wanted` still says which of their objects are posed.
+  std::vector<int> nodes;
 };
+
+// The nodes of the loaded scene whose channels move `root` and what it holds, sorted, each once:
+// their own, or for copies (Scene::clone) the ones they were copied from.
+std::vector<int> clip_nodes(const Scene& scene, ObjectId root);
 void apply_animation(const AnimationDesc& clip, float time, Scene& scene, const PoseOptions& options);
 
 }  // namespace redgem

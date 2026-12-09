@@ -70,6 +70,7 @@ void RelayServer::open_room(Member& member) {
   place_in(member, code);
   member.peer = kHostId;
   member.connection.send(welcome(member.peer, {}, code));
+  offer_datagrams(member);
 }
 
 void RelayServer::join_room(Member& member, const std::string& room, const nlohmann::json& auth) {
@@ -91,6 +92,7 @@ void RelayServer::let_in(Member& member, int id) {
   member.peer = id;
   member.asking_as = kNoPeerId;
   member.connection.send(welcome(id, ids, member.room));
+  offer_datagrams(member);
   tell_room(member.room, id, {{kKind, kArrived}, {kFrom, id}});
 }
 

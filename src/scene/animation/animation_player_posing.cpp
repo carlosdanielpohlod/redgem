@@ -1,6 +1,8 @@
 // What every frame does: the clips move on and the objects are posed.
 
 #include <iterator>
+#include <memory>
+#include <vector>
 
 #include "scene/animation/animation.hpp"
 #include "scene/animation/animation_player.hpp"
@@ -47,10 +49,19 @@ void AnimationPlayer::advance_characters(float dt, Scene& scene) {
 void AnimationPlayer::pose_followers(Scene& scene) {
   // Characters with a clip of their own are left out of the scene's.
   PoseOptions everyone_else;
-  if (!owned_.empty()) {
-    everyone_else.wanted = [this, &scene](ObjectId object) { return owner_of(scene, object) == kNoObject; };
-  }
+  if (!owned_.empty()) everyone_else.wanted = follows_the_scene(scene);
   apply_scene_clips(scene, everyone_else);
+}
+
+// Whether an object follows the scene's clips (no character has clips of its own for it), found out
+// once an object: every clip asks again for each of its channels.
+std::function<bool(ObjectId)> AnimationPlayer::follows_the_scene(const Scene& scene) const {
+  auto known = std::make_shared<std::vector<Answer>>(scene.size(), Answer::Unknown);
+  return [this, &scene, known](ObjectId object) {
+    Answer& answer = (*known)[static_cast<std::size_t>(object)];
+    if (answer == Answer::Unknown) answer = owner_of(scene, object) == kNoObject ? Answer::Yes : Answer::No;
+    return answer == Answer::Yes;
+  };
 }
 
 void AnimationPlayer::apply_scene_clips(Scene& scene, PoseOptions options) const {
@@ -99,6 +110,7 @@ void AnimationPlayer::pose_character(ObjectId character, const std::optional<Tra
 PoseOptions AnimationPlayer::character_options(ObjectId character, float weight, const Scene& scene) {
   PoseOptions options;
   options.weight = weight;
+  options.nodes = clip_nodes(scene, character);
   options.wanted = [this, &scene, character](ObjectId object) { return owner_of(scene, object) == character; };
   options.before = [this, &scene, weight](ObjectId object, AnimationPath path, Transform& local) {
     before_posing(scene, object, path, local, weight);

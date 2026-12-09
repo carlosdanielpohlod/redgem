@@ -143,6 +143,18 @@ bool left_alone(const AnimationChannel& channel, const PoseOptions& options) {
   return options.only_shape_keys && channel.path != AnimationPath::Weights;
 }
 
+// Whether a channel's node is among those asked for (any, when none are).
+bool among_nodes(const AnimationChannel& channel, const PoseOptions& options) {
+  return options.nodes.empty() || std::binary_search(options.nodes.begin(), options.nodes.end(), channel.node);
+}
+
+bool laid(const AnimationChannel& channel, const PoseOptions& options) {
+  return !left_alone(channel, options) && among_nodes(channel, options);
+}
+
+// The node of the loaded scene whose channels move an object: itself, or the one it is a copy of.
+int clip_node(const GameObject& object) { return object.copy_of != kNoObject ? object.copy_of : object.id; }
+
 void pose_original(const AnimationChannel& channel, const Playback& playback, Scene& scene) {
   const bool posed = scene.is_alive(channel.node) && playback.wants(channel.node);
   if (!posed) return;
@@ -175,10 +187,24 @@ void apply_animation(const AnimationDesc& clip, float time, Scene& scene, const 
   if (options.weight <= 0.0f) return;
   const Playback playback{clip, time, options};
   for (const AnimationChannel& channel : clip.channels) {
-    if (left_alone(channel, options)) continue;
+    if (!laid(channel, options)) continue;
     pose_original(channel, playback, scene);
     pose_copies(channel, playback, scene);
   }
+}
+
+std::vector<int> clip_nodes(const Scene& scene, ObjectId root) {
+  std::vector<int> nodes;
+  std::vector<ObjectId> open{root};
+  while (!open.empty()) {
+    const GameObject& object = scene.at(open.back());
+    open.pop_back();
+    nodes.push_back(clip_node(object));
+    open.insert(open.end(), object.children.begin(), object.children.end());
+  }
+  std::sort(nodes.begin(), nodes.end());
+  nodes.erase(std::unique(nodes.begin(), nodes.end()), nodes.end());
+  return nodes;
 }
 
 }  // namespace redgem

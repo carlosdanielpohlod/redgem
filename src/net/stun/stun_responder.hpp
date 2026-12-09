@@ -25,11 +25,11 @@ class StunResponder {
 
   // Answers what arrived since the last poll; how many requests were answered.
   std::size_t poll();
-
- private:
-  // Answers one arrival when it is a Binding request; whether it was.
+  // Answers one arrival when it is a Binding request; whether it was. (A relay reads its port
+  // itself, and hands over what is not a datagram of its own.)
   bool answer(const Datagram& arrival);
 
+ private:
   DatagramLink& link_;
 };
 

@@ -74,6 +74,7 @@ void NetworkSession::note_dropped_inputs(const InputDrops& dropped) {
 
 void NetworkSession::take_from_game(Link& link, const nlohmann::json& given, std::vector<NetworkEvent>& events) {
   if (given[kKind] == kPose && stale_pose(link.peer, given)) return;  // (a newer one of it came first)
+  if (repeated_input(link.peer, given)) return;  // (before it is weighed or passed on: it was, once)
   if (oversized_input(given)) {
     ++input_drops_.oversized;  // (nobody hears of it: a cheat flooding the host with long commands)
     return;

@@ -307,6 +307,7 @@ redgem_add_library(redgem_net
   net/rooms/relay_server_visitors.cpp
   net/rooms/relay_server_rooms.cpp
   net/rooms/relay_server_approval.cpp
+  net/rooms/relay_server_datagrams.cpp
   net/rooms/relay_program.cpp
   net/rooms/relay_texts.cpp
   net/turn_away.cpp

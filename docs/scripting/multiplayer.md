@@ -104,10 +104,11 @@ One address may hold 24 machines and 8 open rooms on a relay. When many players 
 address (a campus, some mobile networks), raise them: `--per-address <number>` (up to 1024) and
 `--rooms-per-address <number>` (up to 256).
 
-The relay also answers STUN Binding requests on the same port number over UDP (open UDP 7778 as
-well as TCP to let them through): a machine that asks learns the public address and port its
-router gives it. Games do not use this yet (see KNOWN_LIMITATIONS.md); when the UDP port cannot be
-had, the relay says so and runs without it. Behind a proxy of UDP (Docker's userland proxy,
+The relay also uses the same port number over UDP (open UDP 7778 as well as TCP): the poses and
+input commands of the machines in its rooms go through it there (see "Poses and input commands
+over UDP"), and it answers STUN Binding requests, so a machine that asks learns the public address
+and port its router gives it (games do not use that yet, see KNOWN_LIMITATIONS.md). When the UDP
+port cannot be had, the relay says so and runs without it: everything goes over TCP. Behind a proxy of UDP (Docker's userland proxy,
 rootless Docker) the relay sees the proxy's address and its answers name that one: publish the
 port without a proxy (rootful Docker with `"userland-proxy": false`, or host networking).
 
@@ -147,7 +148,11 @@ Everything else (messages, joins, approval, reconnecting) stays on the connectio
 - A player whose router gives it another UDP port mid-game is followed there.
 - When a player goes back to TCP, its commands the host has not acked go again over TCP. Commands
   sent over UDP in the last seconds before that, while nothing came back, may be lost.
-- A room on a relay or a dedicated server sends everything over TCP for now.
+- In a room on a relay, each machine has its own UDP channel to the relay, which passes poses and
+  input commands on over them the same way. The relay sends nothing larger than what it got to an
+  address until that address shows it hears the relay, so nobody can aim its traffic at a third
+  machine. What comes over UDP counts against what a machine may send through the relay.
+- A game on a dedicated server sends everything over TCP for now.
 
 A host reached directly, whether it is a player or a dedicated server, lets go of a machine that
 sends far more than a game does: more than 256 KB a second over time (and a burst of 2 MB), or
@@ -680,8 +685,8 @@ and join `127.0.0.1` in the other.
 There is no matchmaking or public list of games: players are on the same network, share a room
 code, or know the host's or the server's address. No relay or server is run for you: each game
 runs its own. Every message passes through the host (or the relay), over TCP, but for poses and
-input commands in a game hosted directly, which go over UDP when it gets through: on a relay or a
-dedicated server, a packet lost on the way holds up the ones after it. Lag compensation (experimental) rewinds only what a
+input commands in a game hosted directly or in a room on a relay, which go over UDP when it gets
+through: on a dedicated server, a packet lost on the way holds up the ones after it. Lag compensation (experimental) rewinds only what a
 `NetworkSync` keeps in step, and not in a room on a relay: there the host's handlers get no view
 time, and a shot is judged where things are now. Connections are
 encrypted, but who answers is checked only when the game gives its fingerprint (see "Encrypted
