@@ -204,6 +204,9 @@ struct PrimitiveDesc {
   // Shape keys, as many as the mesh has (MeshDesc::target_names), in its order.
   std::vector<MorphTarget> targets;
   int material = kNoIndex;
+  // Its triangles ordered by where they are (mesh_welding::order_by_place): cut into pieces, each
+  // is a compact part of it, worth drawing only where a view sees it (render/piece_culling.hpp).
+  bool ordered_by_place = false;
 };
 
 // How a scene's image is read: as a color when a material's color slot shows it.

@@ -64,6 +64,11 @@ const float* TexelRows::row(int index) const {
   return floats_.data() + static_cast<std::size_t>(index) * kFloatsPerRow;
 }
 
+const float* TexelRows::texel(std::size_t index) const {
+  const std::size_t at = index * kFloatsPerTexel;
+  return at + kFloatsPerTexel <= floats_.size() ? floats_.data() + at : nullptr;
+}
+
 void TexelRows::take_changed(std::vector<RowRun>& runs) {
   runs.clear();
   for (int row = 0; row < rows(); ++row) {

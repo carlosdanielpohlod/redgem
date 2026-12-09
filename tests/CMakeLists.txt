@@ -169,6 +169,7 @@ unit/temp_dirs_test.cpp
   unit/device_quality_test.cpp
   unit/culling_test.cpp
   unit/render_math_test.cpp
+  unit/piece_culling_test.cpp
   unit/wet_zones_test.cpp
   unit/atmosphere_test.cpp
   unit/font_chain_test.cpp

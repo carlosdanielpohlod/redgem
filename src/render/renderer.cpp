@@ -153,8 +153,10 @@ void Renderer::refresh_mesh(const SceneDesc& desc, int mesh) {
   const MeshDesc& source = desc.meshes[index];
   // The mesh is cut as it was when it was uploaded: each part gets the piece it was made from.
   const std::vector<PrimitiveDesc> pieces = mesh_pieces(source, config::kMaxVerticesPerMesh);
-  for (const GpuPrimitive& part : impl_->meshes[index]) {
-    if (part.piece < pieces.size()) move_vertices(part.mesh, pieces[part.piece]);
+  for (GpuPrimitive& part : impl_->meshes[index]) {
+    if (part.piece >= pieces.size()) continue;
+    move_vertices(part.mesh, pieces[part.piece]);
+    part.sphere = render_math::piece_sphere(pieces[part.piece]);
   }
   impl_->mesh_bounds[index] = render_math::drawn_bounds(source);
   impl_->mesh_spray[index] = render_math::spray_box(source, desc.materials);

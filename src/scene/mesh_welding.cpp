@@ -19,10 +19,75 @@ using Streams = std::vector<meshopt_Stream>;
 constexpr std::size_t kFloatsPerNormal = config::kFloatsPerNormal;
 constexpr std::size_t kFloatsPerWeight = config::kJointsPerVertex;
 constexpr float kUnitLength = 1.0f;
+constexpr std::size_t kPerTriangle = config::kVerticesPerTriangle;
+constexpr std::uint32_t kPlaceSteps = 1024;  // steps along each axis a triangle's place is told in
+constexpr std::uint32_t kAxisBits = 10;      // (2^10 of them)
+constexpr std::size_t kCacheRun = 4096;      // triangles reordered for the card's reuse at a time
 
 std::size_t vertex_count_of(const PrimitiveDesc& primitive) {
   return primitive.positions.size() / config::kFloatsPerPosition;
 }
+
+// Spreads a 10-bit number's bits two apart, for a Morton code.
+std::uint32_t spread_bits(std::uint32_t value) {
+  std::uint32_t code = 0;
+  for (std::uint32_t bit = 0; bit < kAxisBits; ++bit) code |= ((value >> bit) & 1u) << (bit * 3);
+  return code;
+}
+
+// Which of kPlaceSteps a coordinate is at, `span` meters from `low` (0 where it is not a number).
+std::uint32_t place_step(float value, float low, float span) {
+  const float share = span > 0.0f ? (value - low) / span : 0.0f;
+  if (!std::isfinite(share)) return 0;
+  return std::min(kPlaceSteps - 1, static_cast<std::uint32_t>(std::max(share, 0.0f) * static_cast<float>(kPlaceSteps)));
+}
+
+// A triangle's place along the curve: its middle's steps on each axis, interleaved.
+std::uint32_t place_code(const PrimitiveDesc& primitive, std::size_t triangle, const Bounds& box) {
+  Vec3 middle = Vec3::zero();
+  for (std::size_t corner = 0; corner < kPerTriangle; ++corner) {
+    const std::size_t vertex = primitive.indices[triangle * kPerTriangle + corner];
+    middle = middle + vec3_from(&primitive.positions[vertex * config::kFloatsPerPosition]);
+  }
+  middle = middle / static_cast<float>(kPerTriangle);
+  const Vec3 size = box.max - box.min;
+  const float span = std::max({size.x, size.y, size.z});  // (steps alike on every axis: pieces about as deep as wide)
+  return spread_bits(place_step(middle.x, box.min.x, span)) | (spread_bits(place_step(middle.y, box.min.y, span)) << 1) |
+         (spread_bits(place_step(middle.z, box.min.z, span)) << 2);
+}
+
+Bounds box_of(const PrimitiveDesc& primitive) {
+  Bounds box;
+  for (std::size_t at = 0; at + config::kFloatsPerPosition <= primitive.positions.size();
+       at += config::kFloatsPerPosition)
+    box.include(vec3_from(&primitive.positions[at]));
+  return box;
+}
+
+// The primitive's triangle numbers, ordered by their places.
+std::vector<std::uint32_t> triangles_by_place(const PrimitiveDesc& primitive) {
+  const Bounds box = box_of(primitive);
+  const std::size_t triangles = primitive.indices.size() / kPerTriangle;
+  std::vector<std::pair<std::uint32_t, std::uint32_t>> places(triangles);
+  for (std::size_t triangle = 0; triangle < triangles; ++triangle)
+    places[triangle] = {place_code(primitive, triangle, box), static_cast<std::uint32_t>(triangle)};
+  std::stable_sort(places.begin(), places.end());
+  std::vector<std::uint32_t> order;
+  order.reserve(triangles);
+  for (const auto& place : places) order.push_back(place.second);
+  return order;
+}
+
+// Each run of kCacheRun triangles reordered for the card's reuse of the corners it shaded.
+void reuse_corners_by_run(std::vector<std::uint32_t>& indices, std::size_t vertices) {
+  const std::size_t run = kCacheRun * kPerTriangle;
+  for (std::size_t first = 0; first < indices.size(); first += run) {
+    const std::size_t count = std::min(run, indices.size() - first);
+    meshopt_optimizeVertexCache(indices.data() + first, indices.data() + first, count, vertices);
+  }
+}
+
+bool see_through(const SceneDesc& scene, const PrimitiveDesc& primitive);
 
 // Whether an attribute has `per` values for each of `vertices` vertices, or none.
 template <typename T>
@@ -226,6 +291,28 @@ Welded weld_meshes(SceneDesc& scene) {
     }
   }
   return total;
+}
+
+void order_by_place(PrimitiveDesc& primitive) {
+  const bool rigid = primitive.joints.empty() && primitive.targets.empty();
+  if (!rigid || !primitive_shape_problem(primitive).empty() || !box_of(primitive).valid) return;
+  std::vector<std::uint32_t> ordered;
+  ordered.reserve(primitive.indices.size());
+  for (const std::uint32_t triangle : triangles_by_place(primitive)) {
+    for (std::size_t corner = 0; corner < kPerTriangle; ++corner)
+      ordered.push_back(primitive.indices[triangle * kPerTriangle + corner]);
+  }
+  reuse_corners_by_run(ordered, vertex_count_of(primitive));
+  primitive.indices = std::move(ordered);
+  primitive.ordered_by_place = true;
+}
+
+void order_large_by_place(SceneDesc& scene, std::size_t most_vertices) {
+  for (MeshDesc& mesh : scene.meshes) {
+    for (PrimitiveDesc& primitive : mesh.primitives) {
+      if (vertex_count_of(primitive) > most_vertices && !see_through(scene, primitive)) order_by_place(primitive);
+    }
+  }
 }
 
 }  // namespace redgem::mesh_welding

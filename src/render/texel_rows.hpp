@@ -55,6 +55,8 @@ class TexelRows {
   // How many rows there are: whole powers of two, so that growing is seldom.
   int rows() const { return static_cast<int>(changed_.size()); }
   const float* row(int index) const;
+  // Texel `index`'s four floats; null past the rows there are.
+  const float* texel(std::size_t index) const;
   // Runs of changed rows, in order, into `runs` (emptied first); they then count as unchanged.
   void take_changed(std::vector<RowRun>& runs);
   // Whether the rows grew since the texture last took them all (it has to be made again).

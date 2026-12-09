@@ -24,12 +24,20 @@ struct VertexData {
 
 VertexData vertex_data_of(const PrimitiveDesc& primitive);
 
+// Vertices a piece of a primitive too large for one draw holds at most: smaller pieces than a draw
+// could hold, so that a view leaves out more of it (render/piece_culling.hpp), for a few more draws.
+inline constexpr std::size_t kCutPieceVertices = 8192;
+// The most vertices each piece of `primitive` holds: kCutPieceVertices (or `max_vertices`, when
+// that is less) when it is too large for one draw and ordered by place (each piece a compact part
+// of it), `max_vertices` otherwise.
+std::size_t piece_vertices(const PrimitiveDesc& primitive, std::size_t max_vertices);
+
 // Splits a primitive into pieces of at most `max_vertices` vertices each (raylib meshes use 16-bit
 // indices). Triangles are kept whole; each piece holds only the vertices its triangles use.
 std::vector<PrimitiveDesc> split_primitive(const PrimitiveDesc& primitive, std::size_t max_vertices);
 
 // The pieces a mesh is drawn as, in order: each of its primitives, split where it has more than
-// `max_vertices`. The same mesh with its vertices moved gives the same pieces, moved: what is on
+// `max_vertices` (into pieces of piece_vertices). The same mesh with its vertices moved gives the same pieces, moved: what is on
 // the graphics card and what a reshaped mesh is cut into line up, piece for piece.
 std::vector<PrimitiveDesc> mesh_pieces(const MeshDesc& mesh, std::size_t max_vertices);
 

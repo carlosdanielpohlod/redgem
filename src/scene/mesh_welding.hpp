@@ -34,6 +34,16 @@ Welded weld(PrimitiveDesc& primitive, bool keep_triangle_order);
 // primitives had and have.
 Welded weld_meshes(SceneDesc& scene);
 
+// Orders a primitive's triangles by where they are (along a curve that keeps near ones together),
+// then, a run of them at a time, so that the card reuses the corners it just shaded: cut into
+// pieces in that order (render/mesh_pieces.hpp), each piece is a compact part of it that a view
+// can leave out on its own (render/piece_culling.hpp). Its vertices keep their order. Only a rigid
+// one (no bones or shape keys move its vertices) with a box is ordered.
+void order_by_place(PrimitiveDesc& primitive);
+// Orders so every primitive of a played scene that has more than `most_vertices` vertices (too
+// many for one draw), but those drawn in the file's order (blended and water materials).
+void order_large_by_place(SceneDesc& scene, std::size_t most_vertices);
+
 // Orders a primitive's vertices by when its triangles first use them, leaving out those none uses.
 void keep_used_vertices(PrimitiveDesc& primitive);
 

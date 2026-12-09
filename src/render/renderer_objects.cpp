@@ -325,7 +325,25 @@ void Renderer::Impl::draw_batch(const render_math::InstanceBatch& batch, std::si
   face_by_winding(batch.mirrored, pass);
   use_level_range(batch.range, pass);
   use_mesh_sphere(batch.mesh, pass);
-  for (const GpuPrimitive& primitive : parts_of(batch.mesh)) draw_primitive(primitive, run, pass);
+  for (const GpuPrimitive& primitive : parts_of(batch.mesh)) {
+    const MaterialDesc& factors = part_factors(primitive);
+    if (omits_water(factors, pass.alpha) || waits_for_shading(factors, pass)) continue;  // (before judging its pieces)
+    const InstanceRun seen = piece_run(primitive, batch, run, pass);
+    if (seen.count > 0) draw_primitive(primitive, seen, pass);
+  }
+}
+
+InstanceRun Renderer::Impl::piece_run(const GpuPrimitive& part, const render_math::InstanceBatch& batch,
+                                      const InstanceRun& run, const ObjectPass& pass) {
+  if (!part.judged_alone || part.blades != kNoIndex) return run;  // (a blade field lays its own vertices)
+  render_math::copies_seeing_piece(texels, batches.slots(), batch.first, batch.count, part.sphere, pass.view,
+                                   seen_pieces);
+  if (seen_pieces.size() == batch.count) return run;
+  if (seen_pieces.empty()) return InstanceRun{run.buffer, run.first, 0};
+  // (Drawn at once: a piece's copies after another's in the buffer, which may move as it grows,
+  // so its id is read once they are in.)
+  const std::size_t first = append_slots(piece_slots, seen_pieces);
+  return InstanceRun{piece_slots.id, first, seen_pieces.size()};
 }
 
 void Renderer::Impl::face_by_winding(bool mirrored, ObjectPass& pass) {
