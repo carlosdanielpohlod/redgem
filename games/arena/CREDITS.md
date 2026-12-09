@@ -12,8 +12,17 @@ Every asset is CC0 (no attribution required):
     `barrel_03`, `metal_trash_can`, `utility_box_01`, `old_tyre`, `plastic_crate_03`,
     `cardboard_box_01`, `street_lamp_01`, `rollershutter_door`, `exterior_aircon_unit`
   - textures: `asphalt_02`, `red_brick_03`, `concrete_wall_008`
-- from [Kenney](https://kenney.nl): the soldiers (Animated Characters Protagonists, their clothes
-  dyed each team's color), the blasters (Blaster Kit) and the sounds (Sci-fi Sounds, Impact Sounds)
+- from [MakeHuman](https://static.makehumancommunity.org)'s CC0 asset packs: the soldiers' body
+  and skin (`young_caucasian_male`, system assets), wool sweater (`toigo_fisherman_sweater`, dyed
+  each team's color), cargo pants (`cortu_cargo_pants`), M1 helmet (`mrgreaterthan_m1_helmet`),
+  boots (`toigo_ankle_boots_male`) and gloves (`toigo_gloves_short`). They are put together and
+  rigged by [MPFB](https://extensions.blender.org/add-ons/mpfb/), MakeHuman's Blender add-on (GPL,
+  run only while building; what it makes is CC0)
+- from [OpenGameArt](https://opengameart.org): the rifle (`AKM` by LonesomeDucky) and its shot (cut
+  from `Gunshots` by kurt)
+- from [Kenney](https://kenney.nl): the soldiers' clips (Animated Characters Protagonists, carried
+  over to the MakeHuman body, the arms reaching for the rifle) and the other sounds (Sci-fi Sounds,
+  Impact Sounds)
 
 Nothing but this file is committed: the scene, the soldiers, the sky, and the template's settings,
 scripts, texts and tests are written by the build:

@@ -15,11 +15,13 @@ import math
 import os
 import shutil
 import sys
+import wave
 
 import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import arena_soldier as soldier  # noqa: E402
 import build_fps as fps  # noqa: E402
 import scene_kit as kit  # noqa: E402
 
@@ -72,15 +74,20 @@ PROPS = [
 ]
 PROP_TRIANGLES = 15000     # a prop with more is decimated down to about this many
 MIRROR = fps.MIRROR
+CAMERA = "Camera"           # the player's eyes (build_fps.build_people)
 
 # --- Light ---------------------------------------------------------------------------------------
 SUN_LOCATION = (-22.0, -14.0, 16.0)   # a low afternoon sun: long shadows across the yard
 SUN_TARGET = (0.0, 0.0, 0.0)
 SUN_STRENGTH = 4.5
+# A photograph's finish: the filmic curve, a little less color and more contrast than the light
+# gives, a lens's dark corners and fringes, film grain, and eyes that adapt between sun and shade.
 ENVIRONMENT = {"environment": True, "sky_image": SKY, "sky_rotation": 0.0, "ambient": 1.0,
-               "shadows": 1.0, "shadow_cascades": 4, "shadow_distance": 80.0, "shadow_softness": 0.9,
-               "ambient_occlusion": 1.0, "fog_density": 0.003, "fog_color": "#b7c3cc", "bloom": 0.12,
-               "aerial_perspective": 1.0, "exposure": 1.0, "contrast": 1.05, "antialias": "temporal"}
+               "shadows": 1.0, "shadow_cascades": 4, "shadow_distance": 80.0, "shadow_softness": 0.6,
+               "ambient_occlusion": 1.0, "fog_density": 0.003, "fog_color": "#b7c3cc", "fog_sun_scatter": 0.15,
+               "bloom": 0.1, "aerial_perspective": 1.0, "exposure": 1.0, "contrast": 1.12, "saturation": 0.9,
+               "tone_mapping": "filmic", "vignette": 0.3, "aberration": 0.2, "grain": 0.03,
+               "auto_exposure": True, "exposure_min_ev": -1.0, "exposure_max_ev": 1.0, "antialias": "temporal"}
 
 
 # --- Materials -------------------------------------------------------------------------------------
@@ -197,6 +204,38 @@ def build_props():
             place(source, f"{model}{index}{suffix}", (x * side, y * side, lift), turn, collides)
 
 
+# --- The rifle's sound: one shot cut out of a CC0 recording of several --------------------------
+SHOTS_RECORDING = os.path.join(ARENA_ASSETS, "sounds", "rifle_shots.wav")
+SHOT_FROM, SHOT_TO = 0.25, 0.95   # seconds: the first shot and its echo off the range
+SHOT_FADE = 0.3                   # seconds the echo fades out over at the end
+SHOT_GAIN = 0.8                   # (the recording clips at its loudest)
+SHOT_RATE_STEP = 2                # samples averaged into one: 96 kHz down to 48 kHz
+SHOT_SAMPLE_BYTES = 2             # 16-bit samples ...
+SHOT_RECORDED_RATE = 96000        # ... at 96 kHz, as the recording comes
+TEMPLATE_SHOT = "shot.ogg"        # the template's laser, which the rifle's shot takes the place of
+
+
+def rifle_shot(out_dir):
+    import numpy
+
+    with wave.open(SHOTS_RECORDING) as recording:
+        rate, channels = recording.getframerate(), recording.getnchannels()
+        assert (recording.getsampwidth(), rate) == (SHOT_SAMPLE_BYTES, SHOT_RECORDED_RATE), "not the recording expected"
+        samples = numpy.frombuffer(recording.readframes(recording.getnframes()), dtype=numpy.int16)
+    mono = samples.reshape(-1, channels).mean(axis=1)[int(SHOT_FROM * rate):int(SHOT_TO * rate)]
+    mono = mono[:len(mono) // SHOT_RATE_STEP * SHOT_RATE_STEP].reshape(-1, SHOT_RATE_STEP).mean(axis=1)  # (pairs averaged: less aliasing)
+    rate //= SHOT_RATE_STEP
+    fade = int(SHOT_FADE * rate)
+    mono[-fade:] *= numpy.linspace(1.0, 0.0, fade)
+    sounds = os.path.join(out_dir, "sounds")
+    os.remove(os.path.join(sounds, TEMPLATE_SHOT))
+    with wave.open(os.path.join(sounds, "shot.wav"), "wb") as shot:
+        shot.setnchannels(1)
+        shot.setsampwidth(SHOT_SAMPLE_BYTES)
+        shot.setframerate(rate)
+        shot.writeframes((mono * SHOT_GAIN).astype(numpy.int16).tobytes())
+
+
 # --- The game --------------------------------------------------------------------------------------
 def build_world(out_dir):
     kit.sun("Sun", SUN_LOCATION, SUN_TARGET, SUN_STRENGTH)
@@ -226,8 +265,9 @@ def build_scene(out_dir):
     build_props()
     fps.build_spawns()
     fps.build_people()
+    soldier.view_rifle(bpy.data.objects[CAMERA])
     build_world(out_dir)
-    fps.export(os.path.join(out_dir, "scene.glb"), animations=False)
+    fps.export(os.path.join(out_dir, "scene.glb"), animations=False, image_format="JPEG")
 
 
 def main():
@@ -235,9 +275,10 @@ def main():
     if not (os.path.isdir(fps.CHARACTERS) and os.path.isdir(ARENA_ASSETS)):
         raise SystemExit("CC0 sources missing: run tools/assets/fetch_fps.sh and tools/assets/fetch_arena.py first")
     for team, _ in fps.TEAMS:
-        fps.build_soldier(team, out_dir)
+        soldier.build_soldier(team, out_dir)
     build_scene(out_dir)
     fps.copy_sounds(out_dir)
+    rifle_shot(out_dir)
     copy_template(out_dir)
 
 
