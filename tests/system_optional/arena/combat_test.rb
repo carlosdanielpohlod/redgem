@@ -25,13 +25,12 @@ SystemTest.define do |t|
   t.assert("the round is on") { GameVariables[:round] == 1 }
   t.assert("the yard has its props") { Scene.objects.count { |object| colliding_prop?(object) } > MIN_PROPS }
 
-  # The bot fires at the player from across the yard: healed every frame, the player lasts however well it aims.
+  # The bot fires at the player from across the yard: one of its shots in the head would end the
+  # round before the player's fire does, so the player takes no damage here.
   player_health = player.get_component(Health)
+  def player_health.take(_amount, attacker:) = attacker
   start = player.transform.position
-  WALK_FRAMES.times do
-    player_health.heal
-    t.hold(:w, frames: 1)
-  end
+  t.hold(:w, frames: WALK_FRAMES)
   t.assert("W walks the player out") { (player.transform.position - start).flat.length > MIN_WALK }
 
   cover = Scene.find!(COVER).transform.position + Vector3.new(0, COVER_HEIGHT, 0)
@@ -43,7 +42,6 @@ SystemTest.define do |t|
   FIRE_FRAMES.times do
     break if health.dead?
 
-    player_health.heal
     player.get_component(FpsPlayer).look_at(bot.transform.position + Vector3.new(0, CHEST, 0))
     t.hold_button(:right_bumper, frames: 1)
   end

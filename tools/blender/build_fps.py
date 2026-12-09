@@ -340,12 +340,12 @@ def build_scene(out_dir):
     export(os.path.join(out_dir, "scene.glb"), animations=False)
 
 
-def export(path, animations):
+def export(path, animations, image_format="AUTO"):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_extras=True, export_cameras=True,
                               export_lights=True, export_yup=True, export_apply=True,
                               export_import_convert_lighting_mode="RAW", export_animations=animations,
-                              export_animation_mode="NLA_TRACKS", export_image_format="AUTO")
+                              export_animation_mode="NLA_TRACKS", export_image_format=image_format)
     print(f"[build_fps] exported {path}")
 
 
