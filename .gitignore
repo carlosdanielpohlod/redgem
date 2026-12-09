@@ -38,6 +38,10 @@ games/river/scene.glb
 games/river/textures/
 games/river/images/
 games/river/terrains/
+# The fps arena demo: everything but its credits is built (tools/assets/fetch_arena.py and
+# tools/blender/build_arena.py), and its game is the fps template's
+games/arena/*
+!games/arena/CREDITS.md
 
 # The built manual (mkdocs build)
 site/

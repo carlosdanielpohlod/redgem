@@ -58,7 +58,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   concrete, with a blaster whose hit regions do their own damage (a head shot kills), health, two
   teams fighting rounds to five wins, a bot that patrols, sees and shoots, a HUD, and online play
   where the host judges each shot back at the moment the shooter saw. Its tests win a round,
-  lose one to the bot and check the damage of each region.
+  lose one to the bot and check the damage of each region. Both teams wear the same uniform, dyed
+  maroon or navy, so a blue soldier no longer wears a red helmet.
+- The `arena` demo (`games/arena`, built from CC0 downloads by `tools/assets/fetch_arena.py` and
+  `tools/blender/build_arena.py`): the `fps` template's rounds in a brick-walled asphalt yard
+  under a cloudy sky, with scanned cars, road barriers, barrels and crates for cover. Its test
+  walks, checks that the cover stops shots and wins a round against the bot.
 - A vehicle's `drive` (`all`, `front` or `rear`), `engine_torque`, `suspension_travel`,
   `suspension_frequency` and `suspension_damping` properties tune how it drives.
 - `Audio.follow_camera` (and `=`): whether the sound listener follows `Camera.main`.
