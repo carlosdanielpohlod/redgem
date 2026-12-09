@@ -461,7 +461,7 @@ travel on the reliable connection, so they can arrive in bursts after a hiccup. 
 3 wait, `take_input` skips the oldest down to 3, so a player is never far behind. A command that
 arrives after a newer one (the network delivered them out of order) still takes its place in
 line. `Network.input_stats` counts what the host dropped: `old` (repeats, and commands older than
-one already taken or skipped), `overflow`, `caught_up` and
+one already taken or skipped, or half a second older than the newest), `overflow`, `caught_up` and
 `oversized`. A dedicated server shows the same counts per room in its status. Numbers start
 again in every game.
 

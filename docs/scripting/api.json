@@ -749,7 +749,7 @@
           "stability": "experimental",
           "params": [],
           "returns": {"type": "Float"},
-          "about": "the heading it faces, degrees about the vertical from -180 to 180 (0 faces -Z, 90 faces -X), whatever Euler angles rotation reads back as: rotation = Vector3.new(0, yaw, 0) turns it back to it",
+          "about": "the heading it faces, degrees about the vertical from -180 to 180 (0 faces -Z, 90 faces -X), whatever Euler angles rotation reads back as, looking up or down too: rotation = Vector3.new(0, yaw, 0) turns it back to it",
           "example": "transform.rotation = Vector3.new(0, transform.yaw + turn * dt, 0)"
         },
         {
@@ -6723,7 +6723,7 @@
           "static": true,
           "params": [],
           "returns": {"type": "Hash[Symbol, Integer]"},
-          "about": "the commands the host dropped: {old:, overflow:, caught_up:, oversized:} (repeats or older than one taken or skipped, past half a second waiting, skipped to catch up, too long)"
+          "about": "the commands the host dropped: {old:, overflow:, caught_up:, oversized:} (repeats, older than one taken or skipped or half a second older than the newest, past half a second waiting, skipped to catch up, too long)"
         },
         {
           "name": "view_time",

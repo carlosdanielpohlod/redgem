@@ -289,6 +289,14 @@ TEST_CASE("a transform's yaw is the heading it was turned to, past a quarter tur
   }
 }
 
+TEST_CASE("looking up or down does not change a transform's yaw") {
+  auto engine = sandbox();
+  ruby(*engine, "$crate = Scene.find('Crate'); $crate.transform.rotation = Vector3.new(" +
+                    std::to_string(kQuarterTurnDegrees) + ", " + std::to_string(kPastQuarterTurns[0]) + ", 0)");
+  CHECK(std::stof(ruby(*engine, "$crate.transform.yaw")) ==
+        doctest::Approx(kPastQuarterTurns[0]).epsilon(kYawTolerance));
+}
+
 TEST_CASE("kinematic platforms move from scripts") {
   auto engine = sandbox();
   const float start_y = position_of(*engine, "Lift").y;

@@ -109,14 +109,18 @@ module Network
 
     # Keeps a command of machine `peer` to be taken in its turn, in the order of its number: one that
     # comes after a newer one (the network delivered them out of order) still takes its place. A
-    # repeat, or one older than those already taken or skipped, is dropped.
+    # repeat, one older than those already taken or skipped, or one half a second older than the
+    # newest come, is dropped.
     def keep_input(peer, seq, command)
       queue = ((@inputs ||= {})[peer] ||= [])
       return dropped_inputs(old: 1) unless fresh_input?(peer, seq, queue)
 
-      queue.insert(queue.index { |waiting, _| waiting > seq } || queue.size, [seq, command])
+      (@newest_input ||= {})[peer] = [newest_input(peer), seq].max
+      in_order(queue, [seq, command])
       overflow(peer, queue)
     end
+
+    def in_order(queue, input) = queue.insert(queue.index { |waiting, _| waiting > input[0] } || queue.size, input)
 
     # More than half a second waits: the oldest go.
     def overflow(peer, queue)
@@ -124,7 +128,11 @@ module Network
       dropped_inputs(overflow: skip_inputs(peer, queue, past)) if past.positive?
     end
 
-    def fresh_input?(peer, seq, queue) = seq > input_floor(peer) && queue.none? { |waiting, _| waiting == seq }
+    def fresh_input?(peer, seq, queue) = in_window?(peer, seq) && queue.none? { |waiting, _| waiting == seq }
+
+    def in_window?(peer, seq) = seq > input_floor(peer) && seq > newest_input(peer) - most_queued_inputs
+
+    def newest_input(peer) = (@newest_input || {})[peer] || 0
 
     # The number of machine `peer`'s last command taken or skipped: none up to it is kept again.
     def input_floor(peer) = (@input_floor || {})[peer] || 0
@@ -172,12 +180,14 @@ module Network
       @pending_inputs = []
       @inputs = {}
       @input_floor = {}
+      @newest_input = {}
       @applied_inputs = {}
     end
 
     def forget_inputs_of(peer)
       (@inputs || {}).delete(peer)
       (@input_floor || {}).delete(peer)
+      (@newest_input || {}).delete(peer)
       (@applied_inputs || {}).delete(peer)
     end
   end

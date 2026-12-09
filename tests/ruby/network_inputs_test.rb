@@ -65,6 +65,23 @@ class NetworkInputsTest < RedGemTest::Case
     assert_equal before + 1, dropped(:old)
   end
 
+  def test_a_command_older_than_those_overflowed_is_dropped
+    most = (Network::MAX_QUEUED_INPUT_SECONDS / Time.fixed_delta).ceil
+    (most + 4).times { |i| Network.__send__(:keep_input, 7, i + 1, STEP) }
+    before = dropped(:old)
+    Network.__send__(:keep_input, 7, 2, STEP)
+    assert_equal before + 1, dropped(:old)
+  end
+
+  def test_a_command_half_a_second_older_than_the_newest_is_dropped
+    most = (Network::MAX_QUEUED_INPUT_SECONDS / Time.fixed_delta).ceil
+    Network.__send__(:keep_input, 7, most + 5, STEP)
+    before = dropped(:old)
+    Network.__send__(:keep_input, 7, 5, STEP)
+    Network.__send__(:keep_input, 7, 6, STEP)
+    assert_equal before + 1, dropped(:old)
+  end
+
   def test_with_more_waiting_than_the_catch_up_the_oldest_are_skipped
     before = dropped(:caught_up)
     BURST.times { |i| Network.__send__(:keep_input, 7, i + 1, STEP) }

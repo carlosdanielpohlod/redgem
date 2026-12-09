@@ -16,10 +16,11 @@ class Transform
 
   # The heading it faces, in degrees about the vertical, from -180 to 180 (0 faces -Z, 90 faces -X):
   # what rotation = Vector3.new(0, yaw, 0) turns it back to. Unlike rotation.y, which past a
-  # quarter turn reads back as (180, 180 - yaw, 180), it is the same however it was turned.
+  # quarter turn reads back as (180, 180 - yaw, 180), it is the same however it was turned, and
+  # looking up or down does not change it (it is read from its right side, which stays level).
   def yaw
-    ahead = forward
-    Math.atan2(-ahead.x, -ahead.z) * DEGREES_PER_RADIAN
+    side = right
+    Math.atan2(-side.z, side.x) * DEGREES_PER_RADIAN
   end
 
   def inspect = "#<Transform position=#{position} rotation=#{rotation}>"
