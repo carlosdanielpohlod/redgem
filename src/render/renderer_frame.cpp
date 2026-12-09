@@ -110,6 +110,7 @@ void Renderer::Impl::draw_frame_maps(const Camera3D& camera, const Environment& 
 
 void Renderer::Impl::prepare_scene_data(const Scene& scene, const Environment& env, Vec3 eye, SceneLights lights) {
   write_frame_texels(scene);
+  send_wet_zones(eye);
   gather_decals(scene, eye);
   send_frame_texels();
   apply_lights(std::move(lights), env, eye);

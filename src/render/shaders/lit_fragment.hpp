@@ -23,6 +23,7 @@
 #include "render/shaders/motion.hpp"
 #include "render/shaders/lit_terrain.hpp"
 #include "render/shaders/lit_water.hpp"
+#include "render/shaders/lit_wet.hpp"
 #include "render/shaders/water_waves.hpp"
 #include "render/shaders/water_filter.hpp"
 #include "render/shaders/water_flow.hpp"
@@ -265,7 +266,7 @@ inline std::string lit_fragment(const LitFeatures& features = {}) {
                        kLitFoliage + fast_trig() + kLitSky;
   if (features.atmosphere) source += std::string(kAtmosphereCommon) + kAtmosphereReading + kCloudLayer;
   source += std::string(kAirLayers) + kLitAir + kLitClearcoat + kLitSkin;
-  if (features.water) source += std::string(kWaterWaves) + kWaterFilter + kLitWater + kLitWaterFlow;
+  if (features.water) source += std::string(kWaterWaves) + kWaterFilter + kLitWater + kLitWaterFlow + lit_wet();
   source += lit_terrain() + kImpostorCommon + kImpostorPictures + kImpostorFragment + kImpostorLit + kLitMain;
   const std::size_t version = source.find(kVersionLine);
   return source.insert(version + std::string(kVersionLine).size(), switches);

@@ -55,6 +55,13 @@ void main() {
     groundOcclusion = ground.occlusion;
   }
 #endif
+#ifdef WATER
+  if (wetZoneCount > 0) {  // spray darkens what it wets and leaves a film of water on it
+    float wet = wetness(here) * (1.0 - metal) * (1.0 - shadowAnchor.w);
+    albedo *= mix(1.0, WET_DARKENING, wet);
+    rough = min(rough, mix(rough, WET_FILM_ROUGHNESS, wet));
+  }
+#endif
 #ifdef CLEARCOAT
   prepareCoat(flatNormal);
 #endif

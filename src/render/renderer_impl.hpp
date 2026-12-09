@@ -53,6 +53,7 @@
 #include "render/impostor_bake.hpp"
 #include "render/instance_batches.hpp"
 #include "render/underwater.hpp"
+#include "render/wet_zones.hpp"
 #include "render/water_ripple_packet.hpp"
 #include "render/instance_records.hpp"
 #include "render/level_span.hpp"
@@ -504,6 +505,7 @@ struct Renderer::Impl {
   Material fallback_material{};
   std::vector<std::vector<GpuPrimitive>> meshes;  // per MeshDesc
   std::vector<Bounds> mesh_bounds;                // per MeshDesc, in the mesh's own space
+  std::vector<Bounds> mesh_spray;  // per MeshDesc, in its own space: round its falls and pools (render_math::spray_box)
   float size_angle_drawn = 0.0f;                  // the smallest the last lit pass drew a copy at (send_size_angle)
   std::vector<GpuBlades> blade_looks;             // of the blade meshes' parts (GpuPrimitive::blades)
   std::vector<int> blade_meshes;                  // which meshes are of blades
@@ -745,6 +747,14 @@ struct Renderer::Impl {
   void draw_water_copies(const GpuPrimitive& primitive, const render_detail::InstanceRun& run, ObjectPass& pass);
   void draw_water_surface(const GpuPrimitive& primitive, const render_detail::InstanceRun& run, ObjectPass& pass);
   float mesh_wave_height(int mesh) const;
+  // How far round a mesh its water's spray wets (WaterDesc::wet; 0: none of it wets).
+  float mesh_wet_reach(int mesh) const;
+  // Where the frame's spray wets the scene (render/wet_zones.hpp), the zones nearest `eye` sent to
+  // the lit shader. After the frame's sights: from where each object is now.
+  void send_wet_zones(Vec3 eye);
+  // A mesh's bounds, and the box its spray rises from, of the scene's mesh `mesh`.
+  void note_mesh_bounds(const SceneDesc& desc, std::size_t mesh);
+  std::vector<render_math::WetZone> wet_zones_of_frame() const;
   void ensure_glow_target();
   // The atlas of point and spot lights' shadows; false when the card cannot make it (it is not
   // asked again: see GpuAbilities::local_shadows).

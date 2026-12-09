@@ -36,9 +36,10 @@ constexpr mrb_float kNoFoam = 0.0;
 constexpr mrb_float kAllFoam = 1.0;
 constexpr int kRiverArgs = 6;
 constexpr int kFallArgs = 8;
-constexpr mrb_int kDensityAt = 0;  // in a waterfall's [density, aeration]
+constexpr mrb_int kDensityAt = 0;  // in a waterfall's [density, aeration, wet]
 constexpr mrb_int kAerationAt = 1;
-constexpr mrb_int kBodyNumbers = 2;
+constexpr mrb_int kWetAt = 2;
+constexpr mrb_int kBodyNumbers = 3;
 constexpr mrb_float kWholeSheet = 1.0;  // the most density: whole down to its foot
 
 // (Every water adds its mesh and material to it: none in the editor's scenery.)
@@ -184,16 +185,17 @@ MeshDesc fall_with_basin(mrb_state* mrb, const std::string& name, const FallShap
   return mesh;
 }
 
-// A sheet's density and aeration ([density, aeration]) into `fall`, checked.
+// A sheet's density, aeration and how far its spray wets ([density, aeration, wet]) into `fall`, checked.
 void body_arg(mrb_state* mrb, mrb_value body, FallShape& fall) {
   if (!is_list(body) || RARRAY_LEN(body) != kBodyNumbers)
-    mrb_raise(mrb, E_ARGUMENT_ERROR, "a waterfall's body is [density, aeration]");
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "a waterfall's body is [density, aeration, wet]");
   fall.density = static_cast<float>(from_to(mrb, look_number(mrb, body, kDensityAt), 0.0, kWholeSheet, "density:"));
   fall.aeration =
       static_cast<float>(from_to(mrb, look_number(mrb, body, kAerationAt), 0.0, kMostAeration, "aeration:"));
+  fall.wet = static_cast<float>(from_to(mrb, look_number(mrb, body, kWetAt), 0.0, kMostWet, "wet:"));
 }
 
-// Waterfall.__make(name, points, width, speed, pool, basin, [density, aeration], look) -> its object
+// Waterfall.__make(name, points, width, speed, pool, basin, [density, aeration, wet], look) -> its object
 mrb_value fall_make(mrb_state* mrb, mrb_value) {
   mrb_value points, body, look;
   mrb_float width = 0.0, speed = 0.0, pool = 0.0, basin = 0.0;
