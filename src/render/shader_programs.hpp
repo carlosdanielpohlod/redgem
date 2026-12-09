@@ -32,6 +32,7 @@ struct ShadowUniforms {
   int tiles = kNoLocation;
   int scales = kNoLocation;
   int cascades = kNoLocation;
+  int first = kNoLocation;
   int sun_size = kNoLocation;
   int depth_range = kNoLocation;
   int anchor = kNoLocation;

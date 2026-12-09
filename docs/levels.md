@@ -206,7 +206,11 @@ distance to what casts them (a tree's shadow is sharp at its trunk and soft at i
 cascade covers the ground all around the camera, so turning in place changes no shadow, and a
 shadow passes from one cascade to the next through a blend, with no seam. Each
 cascade draws the scene's casters once more: a forest of tens of thousands of copies costs more
-with four than with one. The cascades after the second are kept as they were drawn
+with four than with one. The first two cascades (only the first, when there are two), drawn
+afresh every frame, draw only the casters whose shadows can fall on what the camera sees: what
+stands along the sun's light from it, behind the camera too when the sun is behind it.
+Reflections, which look all around, read the shadows from the next cascade on. The cascades after
+the second are kept as they were drawn
 while the camera, the sun and what stands still in them stay where they were (turning the camera
 keeps them). What moves is drawn
 over a copy of them every frame. As the camera moves, the next of each is drawn aside a share of
@@ -476,7 +480,7 @@ The player's quality sets how little is little enough:
 | Quality | A made copy is drawn once it is off by | Shadows and reflections switch every level at |
 |---|---|---|
 | ultra | a quarter of a pixel at 1080p | the camera's distance |
-| high | about a third of a pixel | about seven tenths of it (shadows), the camera's distance (reflections) |
+| high | about a third of a pixel | about five eighths of it (shadows), the camera's distance (reflections) |
 | medium, low | a pixel | half the camera's distance |
 
 The shadow maps and reflection captures show less detail, so on the lower qualities they take

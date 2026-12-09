@@ -6,6 +6,7 @@
 
 #include <raymath.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -87,6 +88,7 @@ void send_shadow_cascades(const Shader& program, const ShadowUniforms& at, const
   SetShaderValueV(program, at.tiles, values.tiles.data(), SHADER_UNIFORM_VEC4, cascades.count);
   SetShaderValueV(program, at.scales, values.scales.data(), SHADER_UNIFORM_FLOAT, cascades.count);
   send(program, at.cascades, cascades.count);
+  send(program, at.first, 0);
   send(program, at.sun_size, sun_size);
   send(program, at.depth_range, static_cast<float>(shadow_far_plane(cascades) - kShadowNearPlane));
 }
@@ -117,11 +119,38 @@ void Renderer::Impl::draw_sun_depth(const Camera3D& camera, Vec3 to_sun, const E
   send(depth_shader, depth_uniforms.view_position, camera.position);
   const double game_near = rlGetCullDistanceNear();
   const double game_far = rlGetCullDistanceFar();
+  note_view_reach(camera, to_sun, sun_size_of(env));
   rlSetClipPlanes(kShadowNearPlane, shadow_far_plane(cascades));
   lay_out_particle_shadows(sun_camera(cascades.cascades.front()));
   draw_cascades(cascades, to_vec3(camera.position), to_sun);
   rlSetClipPlanes(game_near, game_far);
+  whole_cascade = render_math::first_whole_cascade(cascades);
   send_cascades(cascades, sun_size_of(env));
+}
+
+// Where the camera sees, across the sun's view, as far as it sees (game clip planes still set). An
+// orthographic camera's view is not followed: every cascade draws all its casters.
+void Renderer::Impl::note_view_reach(const Camera3D& camera, Vec3 to_sun, float sun_size) {
+  shadow_sun_size = sun_size;
+  view_reach = {};
+  if (camera.projection != CAMERA_PERSPECTIVE) return;
+  const render_math::ViewVolume volume{to_vec3(camera.position),
+                                       to_vec3(Vector3Subtract(camera.target, camera.position)),
+                                       to_vec3(camera.up),
+                                       view_tan_half_fov,
+                                       view_aspect,
+                                       static_cast<float>(rlGetCullDistanceNear()),
+                                       static_cast<float>(rlGetCullDistanceFar())};
+  view_reach = render_math::shadow_reach_of(render_math::view_corners(volume), to_sun, 0.0f);
+}
+
+// Where cascade `cascade`'s casters may be: where the camera sees and as far around as its lookups
+// read, when it is looked up only for that; anywhere else.
+render_math::ShadowReach Renderer::Impl::reach_of(const Cascades& cascades, int cascade) const {
+  if (!render_math::skips_casters_out_of_view(cascades, cascade)) return {};
+  render_math::ShadowReach reach = view_reach;
+  reach.margin = render_math::reach_margin(cascades, cascade, shadow_sun_size, wind);
+  return reach;
 }
 
 void Renderer::Impl::draw_cascades(Cascades& cascades, Vec3 viewer, Vec3 to_sun) {
@@ -296,8 +325,10 @@ void Renderer::Impl::draw_cascade(const Cascades& cascades, int cascade, Vec3 vi
   if (casters != Casters::Moving) ClearBackground(kWhite);
   note_nearer_cascades(cascades, cascade);
   shadow_casters = casters;
+  shadow_reach = reach_of(cascades, cascade);
   light_matrices[static_cast<std::size_t>(cascade)] = draw_depth_from(sun_camera(fitted), viewer);
   shadow_casters = Casters::All;
+  shadow_reach = {};
 }
 
 void Renderer::Impl::aim_at_tile(const Cascade& cascade) {
@@ -323,12 +354,14 @@ DepthSquare Renderer::Impl::far_square(const RenderTexture2D& target, int cascad
 }
 
 // The casters cascade `cascade` may leave out: those whose shadows fall only where a nearer one
-// (drawn before it, its matrix in light_matrices) is looked up.
+// that draws all its casters (drawn before it, its matrix in light_matrices) is looked up.
 void Renderer::Impl::note_nearer_cascades(const Cascades& cascades, int cascade) {
-  shadow_nearer_count = render_math::leaves_out_nearer(cascade) ? cascade : 0;
+  const int first = render_math::first_whole_cascade(cascades);  // (those before hold only what is in view)
+  shadow_nearer_count = render_math::leaves_out_nearer(cascade) ? std::max(cascade - first, 0) : 0;
   for (int i = 0; i < shadow_nearer_count; ++i) {
-    const auto at = static_cast<std::size_t>(i);
-    shadow_nearer[at] = render_math::nearer_cascade(cascades, i, light_matrices[at], cascade, wind);
+    const int nearer = first + i;
+    shadow_nearer[static_cast<std::size_t>(i)] =
+        render_math::nearer_cascade(cascades, nearer, light_matrices[static_cast<std::size_t>(nearer)], cascade, wind);
   }
 }
 

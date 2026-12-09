@@ -77,6 +77,7 @@ bool has_something_to_draw(const GameObject& object, bool show_prefabs, std::siz
 
 bool worth_drawing(const View& view, const BoundingSphere& sphere, float from, float to) {
   if (!sphere_in_frustum(view.frustum, sphere.center, sphere.radius)) return false;
+  if (!casts_into_view(view.reach, sphere.center, sphere.radius)) return false;
   if (too_small_to_see(sphere.center, sphere.radius, view.viewer, view.min_angle)) return false;
   if (outside_distance_range(sphere.center, view.viewer, from, to)) return false;
   return !shadowed_nearer(view, sphere);

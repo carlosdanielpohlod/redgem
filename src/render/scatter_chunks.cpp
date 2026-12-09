@@ -71,12 +71,14 @@ bool partly_too_small(const View& view, const ScatterChunk& chunk) {
 bool drawn_whole(const View& view, const ScatterChunk& chunk, Reach reach) {
   if (reach != Reach::All) return false;
   return sphere_inside_frustum(view.frustum, chunk.sphere.center, chunk.sphere.radius) &&
-         !partly_too_small(view, chunk);
+         wholly_in_reach(view.reach, chunk.sphere.center, chunk.sphere.radius) && !partly_too_small(view, chunk);
 }
 
-// Whether any of a copy may show in the view, swaying in the wind as it does.
+// Whether any of a copy may show in the view (or, for a cascade of the sun's shadows, cast into
+// what the camera sees), swaying in the wind as it does.
 bool copy_in_view(const View& view, const ScatterChunk& chunk, Vec3 center) {
-  return sphere_in_frustum(view.frustum, center, chunk.largest_copy * kCopyReach + view.sway);
+  const float reach = chunk.largest_copy * kCopyReach;  // (a cascade's reach has room for the sway)
+  return sphere_in_frustum(view.frustum, center, reach + view.sway) && casts_into_view(view.reach, center, reach);
 }
 
 // Whether the copy at `center` (its place: for a set with levels of detail, its pivot) is in the
@@ -196,6 +198,7 @@ std::vector<ScatterChunk> chunk_copies(const std::vector<Transform>& places, con
 
 bool chunk_worth_drawing(const View& view, const ScatterChunk& chunk) {
   if (!sphere_in_frustum(view.frustum, chunk.sphere.center, chunk.sphere.radius)) return false;
+  if (!casts_into_view(view.reach, chunk.sphere.center, chunk.sphere.radius)) return false;
   // Too small to see even from the nearest point of the cell (radius over distance, as for objects).
   const float nearest = std::max(length(chunk.sphere.center - view.viewer) - chunk.sphere.radius, 0.0f);
   return chunk.largest_copy >= copy_angle(view) * nearest && !shadowed_nearer(view, chunk.sphere);

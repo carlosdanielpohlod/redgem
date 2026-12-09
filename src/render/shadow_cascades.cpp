@@ -153,6 +153,25 @@ bool holds_sway(const Cascade& cascade, int count, float wind) {
 
 bool keepable(const Cascades& used, int index) { return used.count > index && leaves_out_nearer(index); }
 
+bool skips_casters_out_of_view(const Cascades& used, int index) {
+  return index < used.count - 1 && !keepable(used, index);
+}
+
+int first_whole_cascade(const Cascades& used) {
+  int first = 0;
+  while (first < used.count && skips_casters_out_of_view(used, first)) ++first;
+  return first;
+}
+
+float reach_margin(const Cascades& used, int index, float sun_size, float wind) {
+  const Cascade& cascade = used.cascades[static_cast<std::size_t>(index)];
+  const float texel = cascade.extent / static_cast<float>(cascade_texels(used.count));
+  const float lookup =
+      (kShadowFilterTexels + kSpareShadowTexels) * texel + kShadowNormalOffset * cascade_scale(cascade, used.count);
+  const auto depth = static_cast<float>(shadow_far_plane(used) - kShadowNearPlane);
+  return lookup + sun_size * depth + kSwayPerWind * wind + kReachSlack;
+}
+
 bool in_cascade(const Cascade& cascade, float sun_distance, const BoundingSphere& sphere) {
   const SunViewPlace place = place_in(cascade.view, sphere.center);
   return across_within(place, cascade.extent * kHalf + sphere.radius) &&

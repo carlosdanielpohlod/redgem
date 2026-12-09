@@ -588,6 +588,7 @@ redgem_add_library(redgem_runtime
   render/cloud_noise.cpp
   render/renderer_atmosphere.cpp
   render/shadow_cascades.cpp
+  render/shadow_reach.cpp
   render/still_casters.cpp
   render/temporal.cpp
   render/gl_extras.cpp

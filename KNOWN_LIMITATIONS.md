@@ -279,6 +279,11 @@ the same pull request.
   changes no shadow. Its texels are about a third wider than those of a cascade fitted to the view
   alone (at a 60 degree view, 16:9; more for a wider view). The single map of one cascade reaches
   45 m every way, where it reached about 70 m ahead.
+- The first two shadow cascades (the first, of two) draw only the casters whose shadows can fall
+  on what the camera sees. The reflections, which look all around, read the shadows from the next
+  cascade on: in them, shadows near the camera are as coarse as that cascade's texels and not
+  softened by the sun's size. The next cascade holds the casters the first two hold, so a moving
+  camera draws it with more of them.
 - With three or four shadow cascades, the ones after the second are kept from frame to frame.
   Their foliage keeps the sway it had when they were drawn, until they are drawn again: in a wind
   that sways it by two of their texels or more, that is every few frames, and its shadow there

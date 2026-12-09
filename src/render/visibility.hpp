@@ -14,6 +14,7 @@
 #include "core/math.hpp"
 #include "render/culling.hpp"
 #include "render/level_span.hpp"
+#include "render/shadow_reach.hpp"
 #include "scene/scene.hpp"
 #include "scene/scene_desc.hpp"
 #include "scene/transform.hpp"
@@ -88,6 +89,7 @@ struct View {
   float level_scale = kNoLevelBias;  // how much farther than they are levels of detail judge copies (level_span.hpp)
   bool blades = true;                // whether it draws blade fields (Grass.field): a reflection does not
   float sway = 0.0f;                 // meters the wind may carry a copy past its bounds
+  ShadowReach reach{};               // a cascade looked up only for what the camera sees: where its casters are
 };
 // The smallest angle a scattered copy is drawn at in `view`.
 inline float copy_angle(const View& view) { return std::max(view.min_angle, view.copy_min_angle); }
@@ -97,7 +99,8 @@ bool draws_caster(const View& view, bool moving);
 bool draws_blades(const View& view, bool blades);
 // Whether a caster known by `key` (an object's slot, a cell's number) is in the view's share.
 bool in_share(const View& view, std::size_t key);
-// True when the sphere is in the view, looks big enough and is within [from, to) meters.
+// True when the sphere is in the view, looks big enough, is within [from, to) meters and, for a
+// cascade of the sun's shadows, may cast into what the camera sees.
 bool worth_drawing(const View& view, const BoundingSphere& sphere, float from, float to);
 // Whether every shadow a caster in `sphere` casts falls well inside a nearer cascade, which holds the
 // caster: the lit shader looks every point there up in that cascade (or a nearer one), never in

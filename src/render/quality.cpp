@@ -50,6 +50,9 @@ constexpr float kLowSceneResolution = 0.5f;
 // The water shows the reflection sharp: from high's level detail up, it takes the picture's levels.
 constexpr float kLeastDetailShadowBias = 2.0f;
 constexpr float kMostDetailShadowBias = 1.0f;
+// High's: the most a dense forest's shadows took with no change seen (1.8 began to show on the
+// nearest tree's leaves), for about a twentieth of the shadows' cost.
+constexpr float kHighDetailShadowBias = 1.6f;
 constexpr float kLeastDetailReflectionBias = 2.0f;
 constexpr float kSharpReflectionBias = 1.0f;
 
@@ -58,6 +61,13 @@ constexpr float kSharpReflectionBias = 1.0f;
 float along_detail(float at, float full, float least, float most) {
   const float share = (std::min(at, full) - kLeastLevelDetail) / (full - kLeastLevelDetail);
   return least + (most - least) * share;
+}
+
+// The shadows' level bias at `at`: from the least level detail's to high's, then on to the most's.
+float shadow_bias_at(float at) {
+  if (at <= kHighLevelDetail) return along_detail(at, kHighLevelDetail, kLeastDetailShadowBias, kHighDetailShadowBias);
+  const float share = (at - kHighLevelDetail) / (kMostLevelDetail - kHighLevelDetail);
+  return kHighDetailShadowBias + (kMostDetailShadowBias - kHighDetailShadowBias) * share;
 }
 
 QualityCaps high_caps() {
@@ -118,8 +128,7 @@ bool operator==(const QualityCaps& a, const QualityCaps& b) {
 
 LevelDetail level_detail_of(const QualityCaps& caps) {
   const float at = std::clamp(caps.level_detail, kLeastLevelDetail, kMostLevelDetail);
-  return {at, along_detail(at, kMostLevelDetail, kLeastDetailShadowBias, kMostDetailShadowBias),
-          along_detail(at, kHighLevelDetail, kLeastDetailReflectionBias, kSharpReflectionBias)};
+  return {at, shadow_bias_at(at), along_detail(at, kHighLevelDetail, kLeastDetailReflectionBias, kSharpReflectionBias)};
 }
 
 const char* quality_name(QualityPreset quality) {
