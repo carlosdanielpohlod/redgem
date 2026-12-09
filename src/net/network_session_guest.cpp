@@ -39,7 +39,7 @@ void NetworkSession::hear_of_the_game(const nlohmann::json& message, std::vector
   if (kind == kAsking) hear_asking(message, events);
   if (kind == kDatagramOffer) accept_offer(message);
   hear_of_reconnects(kind, message);
-  if (is_game_message(message)) hear_from_game(message, events);
+  if (is_game_message(message) && !refused_from_relay(message)) hear_from_game(message, events);
 }
 
 void NetworkSession::hear_of_reconnects(const std::string& kind, const nlohmann::json& message) {
@@ -96,6 +96,7 @@ void NetworkSession::peer_arrived(int peer, std::vector<NetworkEvent>& events) {
   // What a host says is checked like anything else.
   if (!can_arrive(peer)) return;
   poses_.sent.start_over();  // the newcomer knows none of this machine's objects
+  arrived_inputs_.erase(peer);
   peers_.push_back(peer);
   events.push_back(NetworkEvent::of(NetworkEvent::Kind::PeerJoined, peer));
 }
@@ -125,7 +126,7 @@ bool NetworkSession::send_through_host(const nlohmann::json& message, int to) {
   if (message[kKind] == kGameMessage && message.value(kName, std::string()) == kInputMessageName &&
       queue_input(message))
     return true;
-  links_.front().connection.send(message);
+  send_on(links_.front(), message);  // (input talk over datagrams when it can)
   return true;
 }
 

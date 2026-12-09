@@ -24,11 +24,14 @@ enum class IoStatus {
 };
 
 class Socket;
+class Datagrams;
 
 // A socket a wait watches: always for what arrives on it, and, when `sending`, for room to send.
+// Or a UDP port, for what arrives on it (a relay waits on both).
 struct Watched {
   const Socket* socket = nullptr;
   bool sending = false;
+  const Datagrams* datagrams = nullptr;
 };
 
 // A TCP connection, or a port being listened on. A game calls these every frame, so nothing here
@@ -93,6 +96,8 @@ class Socket {
  private:
   static constexpr std::intptr_t kNoHandle = -1;
   explicit Socket(std::intptr_t handle) : handle_(handle) {}
+  // The system's handle of what `watched` names (see can_be_watched).
+  static std::intptr_t handle_of(const Watched& watched);
 
   std::intptr_t handle_ = kNoHandle;
 };
@@ -128,6 +133,8 @@ class Datagrams {
   void close();
 
  private:
+  friend class Socket;  // (whose wait watches it too)
+
   static constexpr std::intptr_t kNoHandle = -1;
   explicit Datagrams(std::intptr_t handle) : handle_(handle) {}
   // `datagrams` bound to `port`; closed, with `error` set, when the port cannot be had.

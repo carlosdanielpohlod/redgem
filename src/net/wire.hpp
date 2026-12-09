@@ -78,6 +78,15 @@ inline constexpr const char* kResumeRefused = "the game holds no place for this 
 // Why a machine that was reconnecting is out of the game: nobody answered in time.
 inline constexpr const char* kReconnectTimedOut = "the game could not be reached again in time";
 
+// A machine's input command to the host (Network.input): a game message of this name, whose data
+// is [sequence number, the command]. The host refuses one longer than kMaxInputBytes, as it
+// travels (MessagePack): a command says what a player asked for in one step, a few keys and axes.
+inline constexpr const char* kInputMessageName = "$input";
+inline constexpr std::size_t kMaxInputBytes = 512;
+// The host's word to a machine that its commands were applied up to [sequence number]
+// (Network.input_acked): over the link's datagrams when it can, as input commands go.
+inline constexpr const char* kInputAckMessageName = "$input_ack";
+
 namespace wire {
 
 // The version of what machines say to each other and how (the kinds of message, what each holds,
@@ -212,6 +221,14 @@ nlohmann::json word(const char* kind);
 nlohmann::json word_about(const char* kind, int peer);
 // Whether a message that is well formed is one a game sent (under a name to hear it by), or a pose.
 bool is_game_message(const nlohmann::json& message);
+// Whether a message that is well formed is an input command or the host's ack of one.
+bool is_input_talk(const nlohmann::json& message);
+// The sequence number an input command carries first in its data ([sequence, command]); 0 when none.
+std::int64_t input_sequence(const nlohmann::json& message);
+// Whether a message that is well formed is an input command (not its ack).
+bool is_input_command(const nlohmann::json& message);
+// Whether a message that came over datagrams may: a whole pose, an input command or its ack.
+bool may_come_unreliably(const nlohmann::json& message);
 // The version of the protocol a message says it speaks, whatever else it holds (0 when it says
 // none, or nothing that is a version), and whether that is this one's.
 int protocol_of(const nlohmann::json& message);

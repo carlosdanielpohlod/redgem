@@ -9,7 +9,6 @@
 #include "core/log.hpp"
 #include "core/ports.hpp"
 #include "core/translations.hpp"
-#include "net/stun/stun_responder.hpp"
 
 namespace redgem::net {
 
@@ -85,29 +84,28 @@ void report_rooms(const RelayServer& relay, std::size_t& rooms) {
   log::info(std::to_string(rooms) + " room(s) open, " + std::to_string(relay.connection_count()) + " machine(s)");
 }
 
-[[noreturn]] void serve_until_stopped(RelayServer& relay, stun::UdpStunServer& stun) {
+[[noreturn]] void serve_until_stopped(RelayServer& relay) {
   const Clock& clock = steady_clock();
   std::size_t rooms = 0;
   double before = clock.now();
   for (;;) {
     const double now = clock.now();
     serve_relay_once(relay, static_cast<float>(now - before));
-    stun.poll();
     before = now;
     report_rooms(relay, rooms);
   }
 }
 
-// Answers STUN Binding requests on the relay's port number, over UDP, so the games that meet in
-// its rooms can learn the address the internet sees them at. The relay works without it: a port
-// that cannot be had is only warned about.
-void start_stun(stun::UdpStunServer& stun, std::uint16_t port) {
-  std::string error;
-  if (stun.open(port, error)) {
-    log::info("answering STUN on UDP port " + std::to_string(stun.port()));
+// Says whether the relay has its UDP port: poses and input commands over datagrams, and STUN
+// answers, so the games that meet in its rooms can learn the address the internet sees them at.
+// The relay works without it: a port that cannot be had is only warned about.
+void report_datagrams(const RelayServer& relay) {
+  const std::string port = std::to_string(relay.port());
+  if (relay.answers_datagrams()) {
+    log::info("datagrams and STUN on UDP port " + port);
     return;
   }
-  log::warning("cannot answer STUN on UDP port " + std::to_string(port) + ": " + error);
+  log::warning("cannot have UDP port " + port + " (everything goes over TCP): " + relay.datagram_failure());
 }
 
 // Starts the relay, proving itself with the identity kept in its data folder; false, with the
@@ -131,9 +129,8 @@ bool start_relay(RelayServer& relay, const RelayCommand& command) {
 int run_relay(const RelayCommand& command) {
   RelayServer relay(command.limits);
   if (!start_relay(relay, command)) return kExitFailure;
-  stun::UdpStunServer stun;
-  start_stun(stun, relay.port());
-  serve_until_stopped(relay, stun);
+  report_datagrams(relay);
+  serve_until_stopped(relay);
 }
 
 int show_fingerprint(const RelayCommand& command) {

@@ -306,8 +306,8 @@ the same pull request.
   cores by default). With more rooms open than threads, rooms share them, and a level loading in
   one holds up the others on its thread for that moment.
 - Messages travel over TCP: a packet lost on the way holds up the ones after it. In a game hosted
-  directly, poses and input commands go over UDP instead while it gets through; in a room on a
-  relay or a dedicated server they still go over TCP. What others
+  directly or in a room on a relay, poses and input commands go over UDP instead while it gets
+  through; on a dedicated server they still go over TCP. What others
   move is shown a moment behind them (interpolated). The host can judge a hit where its shooter
   saw the target (`Physics.rewind`, experimental), for what a `NetworkSync` keeps in step only,
   and no further back than `network.max_rewind_ms`. In a room on a relay the host does not stamp
@@ -896,11 +896,11 @@ promise of how it will be closed.
   connections in (a forwarded port, UPnP done by hand). TCP hole punching (simultaneous open) is
   not done: routers handle it unevenly, and both ends would have to agree on which is the TLS
   client. Everyone else plays through the relay, as now.
-- The relay's STUN answers are IPv4 only, unauthenticated (no MESSAGE-INTEGRITY or FINGERPRINT)
-  and only as fast as the relay wakes: about once a second while no TCP traffic arrives, 64
-  requests a wake at most (a game asks again every half second for five seconds). Its UDP port is
-  not limited per address; an answer is 32 bytes for a request of at least 20, and none goes to
-  a broadcast or multicast address, little to bounce traffic with. Behind something that proxies
+- The relay's STUN answers are IPv4 only and unauthenticated (no MESSAGE-INTEGRITY or
+  FINGERPRINT). Its UDP port is read 64 datagrams a poll at most, STUN and rooms together, and
+  is not limited per address: a flood of forged datagrams there crowds out the real ones, whose
+  machines then go on over TCP. An answer is 32 bytes for a request of at least 20, and none goes
+  to a broadcast or multicast address, little to bounce traffic with. Behind something that proxies
   UDP (Docker's userland proxy, rootless Docker), the relay sees the proxy's address and names
   that instead of the player's.
 - A change of level is the host's alone, one at a time, and waits for every machine
