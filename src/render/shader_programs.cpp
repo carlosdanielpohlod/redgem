@@ -173,6 +173,9 @@ constexpr ParticleUniform kParticleUniforms[] = {
     {&ParticleUniforms::point_colors, shaders::kPointLightColors},
     {&ParticleUniforms::point_ranges, shaders::kPointLightRanges},
     {&ParticleUniforms::point_spots, shaders::kPointLightSpots},
+    {&ParticleUniforms::local_shadow_map, shaders::kLocalShadowMap},
+    {&ParticleUniforms::local_shadow_count, shaders::kLocalShadowCount},
+    {&ParticleUniforms::local_shadows, shaders::kLocalShadows},
 };
 
 // The motion pass's uniforms, and where each one's location is kept.

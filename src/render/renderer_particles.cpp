@@ -65,7 +65,8 @@ void Renderer::Impl::prepare_particles(const ParticleSystem& system, const Camer
   send_particles(particle_buffer, particle_layout.vertices);
 }
 
-void Renderer::Impl::prepare_particle_shadows(const ParticleSystem* system, const Camera3D& sun_view) {
+// The particles that cast shadows this frame, for the sun's and the lamps' shadow views.
+void Renderer::Impl::gather_particle_casters(const ParticleSystem* system) {
   particle_shadow_layout.runs.clear();
   particle_casters.clear();
   if (system == nullptr) return;
@@ -74,10 +75,36 @@ void Renderer::Impl::prepare_particle_shadows(const ParticleSystem* system, cons
   if (particle_casters.empty()) return;
   load_particle_shadow_shader();
   batch_particle_pictures(*system);
-  const auto view = render_math::facing(to_vec3(sun_view.position), to_vec3(sun_view.target), to_vec3(sun_view.up));
-  render_math::lay_out_particles(particle_casters, particle_batch_of, particle_batches.size(), view,
+}
+
+// The casters as one shadow view sees them: each a square facing it.
+void Renderer::Impl::lay_out_particle_shadows(const Camera3D& view) {
+  particle_shadow_layout.runs.clear();
+  if (particle_casters.empty()) return;
+  const auto facing = render_math::facing(to_vec3(view.position), to_vec3(view.target), to_vec3(view.up));
+  render_math::lay_out_particles(particle_casters, particle_batch_of, particle_batches.size(), facing,
                                  particle_shadow_layout);
   send_particles(particle_buffer, particle_shadow_layout.vertices);
+}
+
+// The casters a point or spot light reaches, each a square facing it: the same in each of its
+// tiles, so its shadow does not change where two of a point light's cube faces meet.
+void Renderer::Impl::lay_out_lamp_particle_shadows(const PointLight& light) {
+  particle_shadow_layout.runs.clear();
+  lamp_particle_casters.clear();
+  const auto reached = [&light](const Particle& particle) {
+    return length(particle.position - light.position) < light.range;
+  };
+  std::copy_if(particle_casters.begin(), particle_casters.end(), std::back_inserter(lamp_particle_casters), reached);
+  if (lamp_particle_casters.empty()) return;
+  render_math::lay_out_particles_around(lamp_particle_casters, particle_batch_of, particle_batches.size(),
+                                        light.position, particle_shadow_layout);
+  send_particles(particle_buffer, particle_shadow_layout.vertices);
+}
+
+// The lamp's casters drawn into the tile being drawn (its mode begun).
+void Renderer::Impl::draw_lamp_particle_shadows() {
+  draw_particle_shadows(MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection()));
 }
 
 void Renderer::Impl::load_particle_shadow_shader() {

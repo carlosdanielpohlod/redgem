@@ -658,6 +658,7 @@ struct Renderer::Impl {
   render_math::ParticleLayout particle_layout;
   render_math::ParticleLayout particle_shadow_layout;
   std::vector<Particle> particle_casters;
+  std::vector<Particle> lamp_particle_casters;  // those the lamp whose shadow is being drawn reaches
   Shader particle_shadow_shader{};
   int particle_shadow_textured = -1;
   render_detail::ParticleBuffer particle_buffer;
@@ -1162,7 +1163,10 @@ struct Renderer::Impl {
   // What every run of particles is drawn with: the shader, its view, and what soft ones fade into.
   void begin_particles();
   // Sun-facing caster quads are uploaded once and reused by all cascades before color quads.
-  void prepare_particle_shadows(const ParticleSystem* system, const Camera3D& sun_view);
+  void gather_particle_casters(const ParticleSystem* system);
+  void lay_out_particle_shadows(const Camera3D& view);
+  void lay_out_lamp_particle_shadows(const PointLight& light);
+  void draw_lamp_particle_shadows();
   void draw_particle_shadows(const Matrix& light_matrix);
   void load_particle_shadow_shader();
   void draw_particle_shadow_run(const render_math::ParticleRun& run);
@@ -1289,7 +1293,7 @@ struct Renderer::Impl {
   void forget_kept_cascades();                  // none kept, none being drawn aside
   void release_far_targets();
   void prepare_held_shadow(const render_math::Cascades& cascades);
-  void draw_sun_depth(const Camera3D& camera, Vec3 to_sun, const Environment& env, const ParticleSystem* particles);
+  void draw_sun_depth(const Camera3D& camera, Vec3 to_sun, const Environment& env);
   // Each cascade into its tile of the map, its matrix into light_matrices; a far one kept as it was
   // drawn instead when it may be (`cascades` then holds it as it was drawn), what moves drawn over it.
   void draw_cascades(render_math::Cascades& cascades, Vec3 viewer, Vec3 to_sun);
@@ -1333,6 +1337,7 @@ struct Renderer::Impl {
   void draw_light_shadow(const render_math::LocalShadow& shadow, Vec3 viewer);
   void draw_shadow_tile(const Camera3D& view, int tile, Vec3 viewer);
   void send_local_shadows();
+  void send_no_local_shadows();
 
   // --- Reflections (renderer_reflections.cpp) ---------------------------------------------------
 

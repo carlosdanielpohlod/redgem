@@ -504,3 +504,67 @@ TEST_CASE("fog between the eye and a particle hides it as it hides the wall behi
   CHECK(foggy.r > clear.r + kNoticeably);  // the white fog's light over its blue
   CHECK(foggy.g > clear.g + kNoticeably);
 }
+
+namespace {
+
+constexpr float kLampWatts = 20000.0f;
+constexpr float kLampRange = 15.0f;
+constexpr float kLampCone = 0.6f;               // radians: a spot reaching well past what it is aimed at
+constexpr Vec3 kLampBeside{-4.0f, 0.0f, 3.0f};  // level with the receiving puff, a block between them
+constexpr Vec3 kLampBlockerAt{-2.0f, 0.0f, 3.0f};
+constexpr Vec3 kLampAbove{-5.0f, 5.0f, 6.0f};  // the particle at kShadowParticleAt is between it and the wall's middle
+
+// A scene with no sunlight: what lights it is a lamp of `type` at `at` aimed at `toward`, casting shadows.
+SceneDesc lamp_scene(LightType type, Vec3 at, Vec3 toward) {
+  SceneDesc desc = particle_shadow_scene();
+  desc.nodes[static_cast<std::size_t>(desc.find_node("Sun"))].light->intensity = 0.0f;
+  desc.nodes[static_cast<std::size_t>(desc.find_node("Environment"))].props["atmosphere"] = false;
+  NodeDesc lamp;
+  lamp.name = "Lamp";
+  lamp.light = LightDesc{type, {1.0f, 1.0f, 1.0f, 1.0f}, kLampWatts, kLampRange};
+  lamp.light->outer_cone = kLampCone;
+  lamp.local.position = at;
+  lamp.local.rotation = quat_look_rotation(toward - at, Vec3::up());
+  lamp.props["cast_shadow"] = true;
+  desc.nodes.push_back(lamp);
+  return desc;
+}
+
+}  // namespace
+
+TEST_CASE("lit particles receive the shadows of point and spot lights") {
+  LightType type = LightType::Point;
+  SUBCASE("point") {}
+  SUBCASE("spot") { type = LightType::Spot; }
+  SceneDesc desc = lamp_scene(type, kLampBeside, kReceivingPuffAt);
+  NodeDesc blocker;
+  blocker.name = "LampBlocker";
+  blocker.mesh = 0;
+  blocker.local.position = kLampBlockerAt;
+  desc.nodes.push_back(blocker);
+  Scene scene = Scene::from_desc(desc);
+  const auto particles = receiving_puff(true);
+  RenderStage stage;
+  stage.upload(desc);
+  const auto shadowed = puff_center(stage, scene, particles, "particle_receives_lamp_shadow");
+  scene.at(scene.find("LampBlocker")).cast_shadow = false;
+  const auto lit = puff_center(stage, scene, particles, "particle_receives_lamp_clear");
+  CHECK(static_cast<int>(lit.r) - shadowed.r > kPuffShadowLoss);
+  CHECK(static_cast<int>(lit.g) - shadowed.g > kPuffShadowLoss);
+  CHECK(static_cast<int>(lit.b) - shadowed.b > kPuffShadowLoss);
+}
+
+TEST_CASE("particles that cast shadows cast them from point and spot lights too") {
+  LightType type = LightType::Point;
+  SUBCASE("point") {}
+  SUBCASE("spot") { type = LightType::Spot; }
+  const SceneDesc desc = lamp_scene(type, kLampAbove, Vec3::zero());
+  const Scene scene = Scene::from_desc(desc);
+  RenderStage stage;
+  stage.set_clock(0.0);
+  stage.upload(desc);
+  const ParticleSystem disabled = shadow_particles(false);
+  const Picture plain = stage.draw(scene, "particle_lamp_shadow_plain", &disabled);
+  const ParticleSystem enabled = shadow_particles(true);
+  CHECK(receiver_shadow_pixels(plain, stage.draw(scene, "particle_lamp_shadow", &enabled)) > kShadowPixels);
+}

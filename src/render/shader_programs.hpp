@@ -269,6 +269,9 @@ struct ParticleUniforms {
   int point_colors = kNoLocation;
   int point_ranges = kNoLocation;
   int point_spots = kNoLocation;
+  int local_shadow_map = kNoLocation;  // the shadows of point and spot lights (local_shadows.hpp)
+  int local_shadow_count = kNoLocation;
+  int local_shadows = kNoLocation;
   int look = kNoLocation;  // the vertex attribute of how soft and how lit a particle is
 };
 

@@ -60,4 +60,12 @@ struct ParticleLayout {
 void lay_out_particles(const std::vector<Particle>& particles, const std::vector<std::size_t>& batch_of,
                        std::size_t batches, const Facing& view, ParticleLayout& layout);
 
+// The same, each particle facing `eye` (a lamp casting their shadows): the same squares whichever
+// of its views (a point light's cube faces) sees them.
+void lay_out_particles_around(const std::vector<Particle>& particles, const std::vector<std::size_t>& batch_of,
+                              std::size_t batches, Vec3 eye, ParticleLayout& layout);
+
+// How a particle at `position` faces `eye` (any way, when it is right there).
+Facing facing_from(Vec3 eye, Vec3 position);
+
 }  // namespace redgem::render_math

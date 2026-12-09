@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "render/local_shadows.hpp"  // shadow_up: a view straight up or down takes another up
+
 namespace redgem::render_math {
 namespace {
 
@@ -80,15 +82,34 @@ UvCell flipbook_cell(const Flipbook& book, int frame) {
   return {left, top, left + width, top + height};
 }
 
-void lay_out_particles(const std::vector<Particle>& particles, const std::vector<std::size_t>& batch_of,
-                       std::size_t batches, const Facing& view, ParticleLayout& layout) {
+// Lays particles out run by run, each facing as `facing_of` says.
+template <typename FacingOf>
+void lay_out_facing(const std::vector<Particle>& particles, const std::vector<std::size_t>& batch_of,
+                    std::size_t batches, FacingOf facing_of, ParticleLayout& layout) {
   count_runs(particles, batch_of, batches, layout);
   open_runs(batches, layout);
   layout.vertices.resize(particles.size() * kQuadCorners);
   for (const Particle& particle : particles) {
     const std::size_t place = layout.next[run_key(particle, batch_of, batches)]++;
-    write_quad(particle, view, &layout.vertices[place * kQuadCorners]);
+    write_quad(particle, facing_of(particle), &layout.vertices[place * kQuadCorners]);
   }
+}
+
+void lay_out_particles(const std::vector<Particle>& particles, const std::vector<std::size_t>& batch_of,
+                       std::size_t batches, const Facing& view, ParticleLayout& layout) {
+  lay_out_facing(particles, batch_of, batches, [&view](const Particle&) { return view; }, layout);
+}
+
+void lay_out_particles_around(const std::vector<Particle>& particles, const std::vector<std::size_t>& batch_of,
+                              std::size_t batches, Vec3 eye, ParticleLayout& layout) {
+  const auto toward_eye = [eye](const Particle& particle) { return facing_from(eye, particle.position); };
+  lay_out_facing(particles, batch_of, batches, toward_eye, layout);
+}
+
+Facing facing_from(Vec3 eye, Vec3 position) {
+  const Vec3 away = position - eye;
+  const Vec3 forward = length(away) > 0.0f ? normalize(away) : Vec3{0.0f, 0.0f, 1.0f};
+  return facing(eye, eye + forward, shadow_up(forward));
 }
 
 }  // namespace redgem::render_math

@@ -49,6 +49,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- Particles and the shadows of point and spot lights: a particle that casts shadows
+  (`cast_shadow: true`) casts them from a lamp whose object casts shadows too, as it does from the
+  sun, and lit particles are darkened where such a lamp's shadow falls on them.
 - A vehicle's `drive` (`all`, `front` or `rear`), `engine_torque`, `suspension_travel`,
   `suspension_frequency` and `suspension_damping` properties tune how it drives.
 - `Audio.follow_camera` (and `=`): whether the sound listener follows `Camera.main`.

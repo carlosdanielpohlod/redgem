@@ -96,8 +96,10 @@ void send_shadow_cascades(const Shader& program, const ShadowUniforms& at, const
 void Renderer::Impl::draw_shadow_map(const Camera3D& camera, const Environment& env, const ParticleSystem* particles) {
   const Vec3 to_sun = normalize(Vec3{-sun_travel.x, -sun_travel.y, -sun_travel.z});
   const float strength = render_math::sun_shadow_strength(to_sun, env.shadows);
+  const bool draws_shadows = strength > 0.0f || !local_shadows.empty();
+  gather_particle_casters(draws_shadows ? particles : nullptr);
   if (strength > 0.0f)
-    draw_sun_depth(camera, to_sun, env, particles);
+    draw_sun_depth(camera, to_sun, env);
   else
     forget_kept_cascades();  // (what changes meanwhile is not followed: they are drawn afresh after)
   sun_shadow_strength = strength;
@@ -108,8 +110,7 @@ void Renderer::Impl::draw_shadow_map(const Camera3D& camera, const Environment& 
 }
 
 // The scene's depth as the sun sees it, and the matrices that lead the lit shader into that view.
-void Renderer::Impl::draw_sun_depth(const Camera3D& camera, Vec3 to_sun, const Environment& env,
-                                    const ParticleSystem* particles) {
+void Renderer::Impl::draw_sun_depth(const Camera3D& camera, Vec3 to_sun, const Environment& env) {
   Cascades cascades = render_math::fit_cascades(cascade_camera(camera, view_tan_half_fov, view_aspect), to_sun,
                                                 env.shadow_cascades, env.shadow_distance);
   send(depth_shader, depth_uniforms.time, now());
@@ -117,7 +118,7 @@ void Renderer::Impl::draw_sun_depth(const Camera3D& camera, Vec3 to_sun, const E
   const double game_near = rlGetCullDistanceNear();
   const double game_far = rlGetCullDistanceFar();
   rlSetClipPlanes(kShadowNearPlane, shadow_far_plane(cascades));
-  prepare_particle_shadows(particles, sun_camera(cascades.cascades.front()));
+  lay_out_particle_shadows(sun_camera(cascades.cascades.front()));
   draw_cascades(cascades, to_vec3(camera.position), to_sun);
   rlSetClipPlanes(game_near, game_far);
   send_cascades(cascades, sun_size_of(env));
