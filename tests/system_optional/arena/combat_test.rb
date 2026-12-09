@@ -6,10 +6,16 @@ WALK_FRAMES = 60
 MIN_WALK = 3.0                  # meters a second of walking takes the player, at least
 FIRE_FRAMES = 300               # five seconds of fire at most
 CHEST = 0.45                    # meters above a capsule's middle
-COVER = "concrete_road_barrier1A".freeze  # a barrier on the red half
+COVER = "concrete_road_barrier1A".freeze  # a barrier on the red half: PROPS[1] of build_arena.py, copy A
 COVER_HEIGHT = 0.4              # meters above the floor the shot at it flies
 SHOT_FROM = 3.0                 # meters in front of the barrier the shot is fired from
-MIN_PROPS = 30                  # scanned props in the yard, both halves
+MIN_PROPS = 30                  # scanned props that collide, both halves
+PROP_HALVES = %w[A B].freeze     # a prop copy is named model, its index in PROPS, then its half
+DIGITS = ("0".."9")
+
+def prop_copy?(name) = PROP_HALVES.include?(name[-1]) && DIGITS.cover?(name[-2])
+
+def colliding_prop?(object) = object.props[:collider] == "box" && prop_copy?(object.name)
 
 SystemTest.define do |t|
   player = Scene.find!("Player")
@@ -17,10 +23,15 @@ SystemTest.define do |t|
   t.wait(SETTLE_FRAMES)
   t.screenshot("spawn")
   t.assert("the round is on") { GameVariables[:round] == 1 }
-  t.assert("the yard has its props") { Scene.objects.count { |object| object.props[:collider] == "box" } > MIN_PROPS }
+  t.assert("the yard has its props") { Scene.objects.count { |object| colliding_prop?(object) } > MIN_PROPS }
 
+  # The bot fires at the player from across the yard: healed every frame, the player lasts however well it aims.
+  player_health = player.get_component(Health)
   start = player.transform.position
-  t.hold(:w, frames: WALK_FRAMES)
+  WALK_FRAMES.times do
+    player_health.heal
+    t.hold(:w, frames: 1)
+  end
   t.assert("W walks the player out") { (player.transform.position - start).flat.length > MIN_WALK }
 
   cover = Scene.find!(COVER).transform.position + Vector3.new(0, COVER_HEIGHT, 0)
@@ -32,6 +43,7 @@ SystemTest.define do |t|
   FIRE_FRAMES.times do
     break if health.dead?
 
+    player_health.heal
     player.get_component(FpsPlayer).look_at(bot.transform.position + Vector3.new(0, CHEST, 0))
     t.hold_button(:right_bumper, frames: 1)
   end

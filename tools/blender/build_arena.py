@@ -45,7 +45,8 @@ HALF = 0.5
 
 # Scanned props, as (model, x, y, heading in degrees, height above the floor, collides), on the red
 # half; the blue half is the same turned half a turn about the middle. (Blender axes: y is the
-# engine's -z.) The line between the two teams' spawns stays clear of them.
+# engine's -z.) The lines between the spawns (x = ±3, and across the middle), where the bot walks,
+# stay clear of them. A copy is named model + index here + A (red) or B (blue): tests find them so.
 PROPS = [
     ("covered_car", 7.0, 0.5, 10.0, 0.0, True),
     ("concrete_road_barrier", -6.0, -4.0, 0.0, 0.0, True),
@@ -63,9 +64,9 @@ PROPS = [
     ("plastic_crate_03", -8.4, -12.2, 80.0, 0.0, True),
     ("cardboard_box_01", -12.0, -13.2, 20.0, 0.0, True),
     ("cardboard_box_01", -12.5, -12.6, -10.0, 0.0, True),
-    ("old_tyre", -1.5, -9.0, 30.0, 0.3, True),
-    ("street_lamp_01", 14.8, -14.8, 225.0, 0.0, True),
-    ("street_lamp_01", -14.8, -14.8, 135.0, 0.0, True),
+    ("old_tyre", -6.0, -10.0, 30.0, 0.3, True),
+    ("street_lamp_01", 14.8, -14.8, 225.0, 0.0, False),  # a box about the arm would be an unseen wall
+    ("street_lamp_01", -14.8, -14.8, 135.0, 0.0, False),
     ("rollershutter_door", 7.0, -15.75, 0.0, 0.0, False),
     ("exterior_aircon_unit", -6.0, -15.55, 0.0, 2.6, False),
 ]

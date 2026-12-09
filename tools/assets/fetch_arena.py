@@ -17,7 +17,8 @@ DEST = os.path.join(REPO_ROOT, ".deps", "assets", "arena")
 HEADERS = {"User-Agent": "redgem-asset-fetch/1.0"}  # Poly Haven refuses Python's default one
 POLYHAVEN_API = "https://api.polyhaven.com/files/{}"
 HDRI_URL = "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/{res}/{id}_{res}.hdr"
-TEXTURE_MAPS = ("Diffuse", "nor_gl", "arm")  # color, OpenGL normal, AO/roughness/metal
+TEXTURE_MAPS = {"Diffuse": "diff", "nor_gl": "nor_gl", "arm": "arm"}  # API name -> file name part:
+# color, OpenGL normal, AO/roughness/metal
 TIMEOUT_SECONDS = 300
 
 HDRIS = {"kloofendal_48d_partly_cloudy_puresky": "2k"}
@@ -64,23 +65,29 @@ def fetch_hdri(asset_id, res):
 def fetch_model(asset_id, res):
     """Poly Haven glTF: the .gltf plus every file it includes, at their relative paths."""
     folder = os.path.join(DEST, "models", asset_id)
-    entry = json.loads(fetch(POLYHAVEN_API.format(asset_id)))["gltf"][res]["gltf"]
-    gltf_path = os.path.join(folder, os.path.basename(entry["url"]))
+    gltf_path = os.path.join(folder, f"{asset_id}_{res}.gltf")
     if os.path.exists(gltf_path):
         return
+    entry = json.loads(fetch(POLYHAVEN_API.format(asset_id)))["gltf"][res]["gltf"]
     for relative, include in entry.get("include", {}).items():
         save(os.path.join(folder, relative), fetch(include["url"]))
     save(gltf_path, fetch(entry["url"]))
 
 
+def texture_path(asset_id, kind, res):
+    return os.path.join(DEST, "textures", asset_id, f"{asset_id}_{kind}_{res}.jpg")
+
+
 def fetch_texture(asset_id, res):
-    folder = os.path.join(DEST, "textures", asset_id)
+    missing = {name: kind for name, kind in TEXTURE_MAPS.items() if not os.path.exists(texture_path(asset_id, kind, res))}
+    if not missing:
+        return
     files = json.loads(fetch(POLYHAVEN_API.format(asset_id)))
-    for map_name in TEXTURE_MAPS:
+    for map_name, kind in missing.items():
         image = files.get(map_name, {}).get(res, {}).get("jpg")
-        path = image and os.path.join(folder, os.path.basename(image["url"]))
-        if path and not os.path.exists(path):
-            save(path, fetch(image["url"]))
+        if image is None:
+            raise SystemExit(f"Poly Haven has no {res} jpg {map_name} map for {asset_id}")
+        save(texture_path(asset_id, kind, res), fetch(image["url"]))
 
 
 def main():
