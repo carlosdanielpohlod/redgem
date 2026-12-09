@@ -179,6 +179,21 @@ TEST_CASE("graph pose blending fills missing channels from rest without feedback
   CHECK(stage.position().x == 0.0f);
 }
 
+TEST_CASE("a blended pose holds only the channels of the nodes asked for") {
+  GraphScene stage;
+  AnimationChannel other = stage.desc.animations[0].channels[0];
+  other.node = kHero;
+  stage.desc.animations[0].channels.push_back(other);
+  const std::vector<Transform> rest(stage.desc.nodes.size());
+  const auto layout = animation_blend_layout(stage.desc.animations, rest.size());
+  const std::vector<AnimationGraphSample> samples{{0, 0.0f, 1.0f, true}};
+  const AnimationDesc pose = blended_animation(stage.desc.animations, samples, rest, layout, {kBone});
+  REQUIRE(pose.channels.size() == 1);
+  CHECK(pose.channels[0].node == kBone);
+  CHECK(pose.channels[0].values[0] == doctest::Approx(kDistance));
+  CHECK(blended_animation(stage.desc.animations, samples, rest, layout, {}).channels.size() == 2);  // every node
+}
+
 TEST_CASE("graph rotation blending treats opposite quaternion signs as the same orientation") {
   GraphScene stage;
   for (auto& clip : stage.desc.animations) {

@@ -109,15 +109,37 @@ AnimationBlendLayout animation_blend_layout(const std::vector<AnimationDesc>& cl
   return layout;
 }
 
+namespace {
+
+// The blend of one (node, path) of the layout, as a one-key channel.
+AnimationChannel blended_entry(const std::vector<AnimationDesc>& clips,
+                               const std::vector<AnimationGraphSample>& samples, const std::vector<Transform>& rest,
+                               const AnimationBlendLayout::value_type& entry) {
+  const auto& key = entry.first;
+  const auto fallback = rest_value(rest[static_cast<std::size_t>(key.first)], key.second);
+  return merged_channel(key, blended_value(clips, samples, entry, fallback));
+}
+
+// The layout's entries of one node, its paths in order. (Translation is the first path: a node's
+// entries start there in the layout's order.)
+template <typename Visit>
+void each_entry_of(const AnimationBlendLayout& layout, int node, Visit visit) {
+  for (auto entry = layout.lower_bound({node, AnimationPath::Translation});
+       entry != layout.end() && entry->first.first == node; ++entry)
+    visit(*entry);
+}
+
+}  // namespace
+
 AnimationDesc blended_animation(const std::vector<AnimationDesc>& clips,
                                 const std::vector<AnimationGraphSample>& samples, const std::vector<Transform>& rest,
-                                const AnimationBlendLayout& layout) {
+                                const AnimationBlendLayout& layout, const std::vector<int>& nodes) {
   AnimationDesc pose;
-  for (const auto& entry : layout) {
-    const auto& key = entry.first;
-    const auto fallback = rest_value(rest[static_cast<std::size_t>(key.first)], key.second);
-    pose.channels.push_back(merged_channel(key, blended_value(clips, samples, entry, fallback)));
-  }
+  const auto add = [&](const AnimationBlendLayout::value_type& entry) {
+    pose.channels.push_back(blended_entry(clips, samples, rest, entry));
+  };
+  if (nodes.empty()) std::for_each(layout.begin(), layout.end(), add);
+  for (const int node : nodes) each_entry_of(layout, node, add);
   return pose;
 }
 
