@@ -17,20 +17,23 @@ module Particles
   HARD_EDGE = 0.0         # meters a particle fades over where it meets the ground: none
   ONE_PICTURE = [1, 1].freeze  # columns and rows of an image that is not a sprite sheet
   OVER_LIFE = 0.0         # frames per second that show a sprite sheet once over the life
+  EVEN_SCATTER = 0.0      # a lit particle sends the sun's light every way alike
 
   # glow: true makes them shine (sparks, magic); otherwise they cover what is behind (dust, smoke).
   # image: a picture from the game's images/ folder drawn on each particle (image: :smoke draws
   # images/smoke.png), tinted by the color; without one they are soft round dots. spin: degrees
   # per second each picture turns. size, color and alpha may each be a list of up to 8 values the
-  # particle goes through over its life (see docs/scripting/gameplay.md).
+  # particle goes through over its life (see docs/scripting/gameplay.md). scatter: how much of the
+  # sun's light a lit one sends on forward, from 0 (every way alike) to 0.6: droplets (mist, spray)
+  # glow seen against the sun, as they do, and dim with the sun behind the eye.
   def self.parameters(position, count: DEFAULT_COUNT, color: :white, alpha: UI::OPAQUE, speed: DEFAULT_SPEED,
                       spread: DEFAULT_SPREAD, direction: Vector3.up, life: DEFAULT_LIFE, size: DEFAULT_SIZE,
                       gravity: WORLD_GRAVITY, glow: false, lit: false, cast_shadow: false, soft: HARD_EDGE, image: nil,
-                      frames: ONE_PICTURE, fps: OVER_LIFE, spin: NO_SPIN)
+                      frames: ONE_PICTURE, fps: OVER_LIFE, spin: NO_SPIN, scatter: EVEN_SCATTER)
     columns, rows = frames
     [position, direction, count.to_i, speed.to_f, spread.to_f, life.to_f, gravity.to_f, spin.to_f,
      numbers(size), colors(color), numbers(alpha), glow, lit, soft.to_f, image.to_s, columns.to_i, rows.to_i,
-     fps.to_f, cast_shadow]
+     fps.to_f, cast_shadow, scatter.to_f]
   end
 
   def self.burst(position, **)

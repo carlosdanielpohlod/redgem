@@ -1546,6 +1546,16 @@ shadow cascades as surfaces, and the shadows of point and spot lights that cast 
 where each pixel is). Shadows leave the sky's light and that of lamps without shadows intact.
 Unlit particles, including unlit glowing ones, keep their own color in shadows.
 
+`scatter:` (0 to 0.6, 0 by default) is how much of the sun's light a lit particle sends on forward
+rather than every way alike, as droplets do: mist and spray glow seen against the sun and are a
+faint veil with the sun behind the eye. In all, it sends as much light as with 0. A waterfall's
+mist, spray and drops scatter.
+
+```ruby
+Particles.emitter(fall_foot, rate: 12, lit: true, scatter: 0.4, soft: 1.5, size: [0.8, 4.0],
+                  alpha: [0, 15, 0], gravity: -0.02, speed: 0.6, life: 4.5)
+```
+
 ## Leave marks: decals
 
 Experimental. `Decals.place` projects a mark onto the surfaces under it: a bullet hole on a wall, a

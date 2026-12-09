@@ -53,11 +53,34 @@ const float WATER_SHEET_CLUMPING = 0.5;     // how much the clumps move that thr
 const float WATER_SHEET_SOFTNESS = 0.1;
 const float WATER_SHEET_FEATHER = 0.15;  // how solid the mesh is before the sheet shows whole
 const float WATER_SHEET_THIN = 0.2;         // how much a rope's thin parts let through
-const float WATER_SHEET_HOLLOW = 0.55;      // how dark the hollows between ropes are
+const float WATER_SHEET_HOLLOW = 0.55;      // how dark the hollows between ropes are,
+const float WATER_SHEET_CREST_LOW = 0.3;    // all of it up to this far into a rope,
+const float WATER_SHEET_CREST_HIGH = 0.7;   // none from here on: a rope's edges are sharp
 const float WATER_SHEET_CLEAR_HOLLOWS = 0.35;  // how white the hollows are of the ropes: clear water shows there
 const float WATER_SHEET_WRAP = 0.35;        // light wrapping round the falling water
 const float WATER_SHEET_FOAM_ALBEDO = 0.6;  // how much of the light white water sends back (it is wet)
 const float WATER_SHEET_GLASS_ROUGHNESS = 0.12;  // clear falling water is smooth: it mirrors the sky
+// Its ropes stand out of it: lit on the side toward the sun, shaded on the other. They are this many
+// meters high for the pattern's whole range, their slope taken this far across (the pattern a little
+// way over), and they flatten out where a pixel cannot resolve them.
+const float WATER_SHEET_ROPE_HEIGHT = 0.2;
+const float WATER_SHEET_RELIEF_STEP = 0.04;  // meters
+const float WATER_SHEET_RELIEF_START = 0.1;  // strands per pixel: all of their relief up to here,
+const float WATER_SHEET_RELIEF_END = 0.4;    // none from here on
+// White water is thick with air: the sun's light scatters on through it. Seen against the sun, a
+// sheet glows round it, most where it is thin (in the hollows, where it breaks up); some light comes
+// through whenever the sun is behind it.
+const float WATER_SHEET_FORWARD = 1.6;       // of the sun's light sent on toward the eye straight through
+const float WATER_SHEET_DIFFUSE_THROUGH = 0.3;  // of the sun behind it that comes through it anyway
+const float WATER_SHEET_THICK = 0.4;         // how much of that a rope's thick middle lets through
+const float WATER_SHEET_DEEP_TINT = 0.3;     // how much the hollows take the water's own color: light
+                                             // coming back from deep in it, through clear water
+// Fine streaks down it, and packets of air it falls in one after another, moving with it (inverse
+// meters across and along): what shows how fast it falls, and keeps it from looking like a curtain.
+const vec2 WATER_SHEET_STREAK_FREQUENCY = vec2(14.0, 0.8);
+const vec2 WATER_SHEET_PACKET_FREQUENCY = vec2(2.5, 1.4);
+const float WATER_SHEET_PACKING = 0.4;      // how much lighter and darker than the mean the packets are
+const float WATER_SHEET_STREAKING = 0.35;    // how much lighter and darker than the mean the streaks are
 const float WATER_LAYER_CUTOFF = 0.02;      // less cover than this is a hole
 const float WATER_POOL_COVER = 0.9;         // the most of the water a pool's foam hides
 const float WATER_LAYER_FEATHER = 0.45;     // how white or solid a layer is before it shows whole:
@@ -194,13 +217,17 @@ float waterFlowPattern(vec2 p, vec2 broad, vec2 fine, float footprint, int octav
     grain = mix(grain, waterFlowNoise(p * fine + WATER_FOAM_GRAIN_OFFSET, octaves - 1), resolved);
   return mix(waterFlowNoise(p * broad, octaves), grain, WATER_FLOW_FINE_SHARE);
 }
-// A pattern scrolling with the flow, both phases mixed (0 to 1, a half on average).
-float waterFlowMixed(vec2 broad, vec2 fine, float footprint, int octaves) {
+// A pattern scrolling with the flow at `at` (the flow's meters), both phases mixed (0 to 1, a half on
+// average).
+float waterFlowMixed(vec2 at, vec2 broad, vec2 fine, float footprint, int octaves) {
   WaterFlowPhases phases = waterFlowPhases();
-  float first = waterFlowPattern(fragTexCoord - phases.first, broad, fine, footprint, octaves);
-  float second = waterFlowPattern(fragTexCoord - phases.second, broad, fine, footprint, octaves);
+  float first = waterFlowPattern(at - phases.first, broad, fine, footprint, octaves);
+  float second = waterFlowPattern(at - phases.second, broad, fine, footprint, octaves);
   float w = phases.weight;
   return HALF + (first * w + second * (1.0 - w) - HALF) * waterFlowContrast(w);
+}
+float waterFlowMixed(vec2 broad, vec2 fine, float footprint, int octaves) {
+  return waterFlowMixed(fragTexCoord, broad, fine, footprint, octaves);
 }
 // How much of the water a pattern covers where it is `amount` white.
 float waterFlowCover(vec2 broad, vec2 fine, float footprint, float amount) {
@@ -276,12 +303,15 @@ float waterFlowShoreFoam(float distance, vec2 away, float footprint) {
 float waterSheetWhite() {
   return smoothstep(WATER_SHEET_CLEAR_SPEED, WATER_SHEET_WHITE_SPEED, waterFlowSpeed() * waterFlow.w);
 }
-// A falling sheet at this pixel: how much of what is behind it hides, how white it is, and how
-// far into a rope (1) or a hollow between ropes (0) it is.
+// A falling sheet at this pixel: how much of what is behind it hides, how white it is, how far into
+// a rope (1) or a hollow between ropes (0) it is, how steeply its ropes rise across it (meters up for
+// each meter across), and how much lighter or darker its white water is than on average (over 1).
 struct WaterSheet {
   float cover;
   float white;
   float rope;
+  float slope;
+  float texture;
 };
 // Where a broken sheet holds together in clumps, flowing down with it (both phases, so it never jumps).
 float waterSheetClumps() {
@@ -291,10 +321,38 @@ float waterSheetClumps() {
   float w = phases.weight;
   return HALF + (first * w + second * (1.0 - w) - HALF) * waterFlowContrast(w);
 }
+// How steeply the ropes rise across the sheet here: the pattern a little way across against `rope`
+// here, as high as the ropes are, flattening out where they are too fine to resolve.
+float waterSheetSlope(float rope, vec2 fine, float footprint) {
+  float relief = 1.0 - smoothstep(WATER_SHEET_RELIEF_START, WATER_SHEET_RELIEF_END, footprint * fine.x);
+  if (relief <= 0.0) return 0.0;
+  vec2 beside = fragTexCoord + vec2(WATER_SHEET_RELIEF_STEP, 0.0);
+  float there = waterFlowMixed(beside, WATER_SHEET_FREQUENCY, fine, footprint, WATER_SHEET_OCTAVES);
+  return (there - rope) / WATER_SHEET_RELIEF_STEP * WATER_SHEET_ROPE_HEIGHT * relief;
+}
+// A pattern of `frequency` moving down the sheet with it (0 to 1), its mean where a pixel cannot
+// resolve it.
+float waterSheetMoving(vec2 frequency, float footprint) {
+  float resolved = 1.0 - smoothstep(WATER_FOAM_FILTER_START, WATER_FOAM_FILTER_END, footprint * frequency.x);
+  if (resolved <= 0.0) return HALF;
+  WaterFlowPhases phases = waterFlowPhases();
+  float first = waterFoamNoise((fragTexCoord - phases.first) * frequency);
+  float second = waterFoamNoise((fragTexCoord - phases.second) * frequency + WATER_FLOW_PHASE_SHIFT);
+  float w = phases.weight;
+  return HALF + (first * w + second * (1.0 - w) - HALF) * waterFlowContrast(w) * resolved;
+}
+// How much lighter (over 1) or darker white water is here than on average: its fine streaks, and the
+// packets of air it falls in, one after another.
+float waterSheetTexture(float footprint) {
+  float streaks = waterSheetMoving(WATER_SHEET_STREAK_FREQUENCY, footprint) - HALF;
+  float packets = smoothstep(0.0, 1.0, waterSheetMoving(WATER_SHEET_PACKET_FREQUENCY, footprint)) - HALF;
+  return 1.0 + (streaks * WATER_SHEET_STREAKING + packets * WATER_SHEET_PACKING) / HALF;  // (each half a range)
+}
 WaterSheet waterSheet(float footprint) {
   float broken = 1.0 - waterFlowWhite();  // the mesh: 0 where the sheet is whole
   vec2 fine = WATER_SHEET_FINE_FREQUENCY * vec2(1.0, 1.0 + WATER_SHEET_DROPS * broken);
   float rope = waterFlowMixed(WATER_SHEET_FREQUENCY, fine, footprint, WATER_SHEET_OCTAVES);
+  float slope = waterSheetSlope(rope, fine, footprint);
   float clumps = broken > 0.0 ? waterSheetClumps() : HALF;
   float threshold = mix(WATER_SHEET_WHOLE, WATER_SHEET_BROKEN, broken) + (HALF - clumps) * WATER_SHEET_CLUMPING * broken;
   float whole = smoothstep(threshold - WATER_SHEET_SOFTNESS, threshold + WATER_SHEET_SOFTNESS, rope);
@@ -304,13 +362,48 @@ WaterSheet waterSheet(float footprint) {
   float start = smoothstep(0.0, WATER_SHEET_START_FEATHER, fragTexCoord.y);  // melting into the river
   float thinned = smoothstep(WATER_SHEET_CLEAR_SPEED, WATER_SHEET_THIN_SPEED, waterFlowSpeed());
   float clear = mix(WATER_SHEET_LIP_COVER, WATER_SHEET_CLEAR_COVER, thinned);
-  return WaterSheet(whole * thickness * feather * start * mix(clear, 1.0, white), white, rope);
+  float cover = whole * thickness * feather * start * mix(clear, 1.0, white);
+  return WaterSheet(cover, white, rope, slope, waterSheetTexture(footprint));
 }
-// How much of what is behind a pool's foam hides, feathered out to its rim.
-float waterPoolCover(float footprint) {
+// A pool churns where the sheet plunges in: boils of white water well up and roll over, the darker
+// water between them showing. Two layers of them drift different ways and change shape as they pass
+// over each other; their heights light the foam on their sides.
+const float WATER_POOL_BOIL_FREQUENCY = 0.8;  // inverse meters: the boils
+const float WATER_POOL_BOIL_FINER = 2.1;      // the second layer's, this much finer
+const vec2 WATER_POOL_BOIL_DRIFT = vec2(0.45, -0.3);  // m/s each layer drifts (the second turned round)
+const vec2 WATER_POOL_BOIL_SHIFT = vec2(3.7, 8.3);    // cells: the second layer is another
+const float WATER_POOL_BROAD_SHARE = 0.6;     // of a boil's height, the broader layer's
+const float WATER_POOL_BOIL_LOW = 0.2;        // the layers' sum where the seams are lowest,
+const float WATER_POOL_BOIL_TOP = 0.8;        // and where a boil is at its top
+const float WATER_POOL_SEAMS = 0.55;          // how much the seams between boils thin the foam
+const float WATER_POOL_BOIL_HEIGHT = 0.35;    // meters a boil wells up over the seams
+const float WATER_POOL_BOIL_STEP = 0.1;       // meters: how far apart its slope is taken
+const float WATER_POOL_BOIL_START = 0.15;     // boils per pixel: all of their relief up to here,
+const float WATER_POOL_BOIL_END = 0.5;        // none from here on
+// How high the boils stand at `p` (level world meters), 0 to 1.
+float waterPoolBoil(vec2 p) {
+  float broad = waterFoamNoise(p * WATER_POOL_BOIL_FREQUENCY + time * WATER_POOL_BOIL_DRIFT);
+  vec2 turned = WATER_FLOW_TURN * p * WATER_POOL_BOIL_FREQUENCY * WATER_POOL_BOIL_FINER;
+  float fine = waterFoamNoise(turned - time * WATER_POOL_BOIL_DRIFT.yx + WATER_POOL_BOIL_SHIFT);
+  return smoothstep(WATER_POOL_BOIL_LOW, WATER_POOL_BOIL_TOP, mix(fine, broad, WATER_POOL_BROAD_SHARE));
+}
+// The pool's face (`level`, facing the eye) tilted by its boils where they stand `boil` high (level
+// where a pixel cannot resolve them).
+vec3 waterPoolNormal(vec3 level, float boil, float footprint) {
+  float relief = 1.0 - smoothstep(WATER_POOL_BOIL_START, WATER_POOL_BOIL_END, footprint * WATER_POOL_BOIL_FREQUENCY);
+  if (relief <= 0.0) return level;
+  float east = waterPoolBoil(fragPosition.xz + vec2(WATER_POOL_BOIL_STEP, 0.0));
+  float south = waterPoolBoil(fragPosition.xz + vec2(0.0, WATER_POOL_BOIL_STEP));
+  vec2 slope = vec2(east - boil, south - boil) / WATER_POOL_BOIL_STEP * WATER_POOL_BOIL_HEIGHT * relief;
+  return normalize(level - vec3(slope.x, 0.0, slope.y));
+}
+// How much of what is behind a pool's foam hides, feathered out to its rim and thinned in the seams
+// between its boils (less so out at its rim, where it is thin already).
+float waterPoolCover(float footprint, float boil) {
   float white = waterFlowWhite();
   float feather = smoothstep(0.0, WATER_LAYER_FEATHER, white);
-  return waterFlowCover(waterFoamFrequency(), WATER_FLOW_FINE_FREQUENCY, footprint, white) * WATER_POOL_COVER * feather;
+  float seams = mix(1.0 - WATER_POOL_SEAMS * feather, 1.0, boil);
+  return waterFlowCover(waterFoamFrequency(), WATER_FLOW_FINE_FREQUENCY, footprint, white) * WATER_POOL_COVER * feather * seams;
 }
 // The light a sheet gets: how much of the sun reaches it, and the light from all around its face,
 // as much as the rock it falls down and the gorge round it let through (their ambient occlusion).
@@ -320,16 +413,56 @@ struct WaterSheetShade {
   float open;
   vec3 around;
 };
+// How much of the sun one cascade lets reach a layer here (1 lit), its shadow's edges filtered as a
+// far cascade's are.
+float waterLayerCascadeLit(int cascade, vec3 n, vec3 toSun) {
+  float scale = shadowScales[cascade];
+  vec3 coords = shadowCoords(cascade, fragPosition + n * SHADOW_NORMAL_OFFSET * scale);
+  if (coords.z > 1.0) return 1.0;
+  float bias = max(SHADOW_SLOPE_BIAS * (1.0 - max(dot(n, toSun), 0.0)), SHADOW_MIN_BIAS) * scale / shadowDepthRange;
+  vec4 tile = shadowTiles[cascade];
+  float lit = filteredShadow(tile.xy + coords.xy * tile.zw, coords.z - bias);
+  return mix(1.0, lit, smoothstep(0.0, SHADOW_FADE, edgeDistance(coords)));
+}
+// How much of the sun reaches a layer here. Never the soft shadows' search for their casters: a
+// second one in the lit shader, which draws every surface, tips the card into running the layers
+// several times slower, and spray and foam blur a shadow's edge anyway.
+float waterLayerSunlit(vec3 n, vec3 toSun) {
+  if (shadowStrength <= 0.0) return 1.0;
+  float toNext;
+  int cascade = cascadeOf(fragPosition, toNext);
+  float lit = waterLayerCascadeLit(cascade, n, toSun);
+  if (toNext > 0.0) lit = mix(lit, waterLayerCascadeLit(cascade + 1, n, toSun), toNext);
+  return mix(1.0, lit, shadowStrength);
+}
 WaterSheetShade waterSheetShade(vec3 n) {
   vec3 toSun = normalize(-sunDirection);
   float open = screenShadeHere().x;
-  return WaterSheetShade(toSun, sunVisibility(fragPosition, n, toSun), open,
+  return WaterSheetShade(toSun, waterLayerSunlit(n, toSun), open,
                          waterAmbientIrradiance(n) * ambientStrength * open);
 }
-// Foam's light, the sun wrapping round falling water and missing what faces away from it.
-vec3 waterSheetFoamLight(vec3 n, WaterSheetShade light) {
+// How much of the sun's light comes on through white water from behind it, seen `against` the sun
+// this much (the cosine between the way to the eye and the sun's light): some whenever the sun is
+// behind it, a glow round the sun, most where it is thin. (By the view alone, not the face's normal:
+// every surface is drawn with this shader, and keeping what the layers hold on to small keeps the
+// card from running all of them several times slower.)
+float waterSheetThrough(float against, float rope) {
+  float squared = against * against;
+  float forward = squared * squared * squared;  // (a lobe of the sixth power round the sun)
+  return mix(1.0, WATER_SHEET_THICK, rope) * (against * WATER_SHEET_DIFFUSE_THROUGH + forward * WATER_SHEET_FORWARD);
+}
+// Foam's light, `lit` as much as its shade lets (in a hollow, less): the sun wrapping round falling
+// water and missing what faces away from it, and coming on through it from behind (`through`, of the
+// sun's light).
+vec3 waterSheetFoamLight(vec3 n, WaterSheetShade light, float lit, float through) {
   float facing = clamp((dot(n, light.toSun) + WATER_SHEET_WRAP) / (1.0 + WATER_SHEET_WRAP), 0.0, 1.0);
-  return (light.around + sunColor * facing * light.sunlit) * WATER_SHEET_FOAM_ALBEDO;
+  vec3 sent = (light.around + sunColor * facing * light.sunlit) * WATER_SHEET_FOAM_ALBEDO * lit;
+  return sent + sunColor * light.sunlit * through;
+}
+// White water's color: the hollows, light coming back from deep in it, take the water's own hue.
+vec3 waterSheetTint(float rope) {
+  vec3 hue = colDiffuse.rgb / max(max(colDiffuse.r, max(colDiffuse.g, colDiffuse.b)), EPSILON);
+  return mix(vec3(1.0), hue, WATER_SHEET_DEEP_TINT * (1.0 - rope));
 }
 // Clear water's own light: the glint of the sky and sun on its smooth face over its body color.
 vec3 waterClearLight(vec3 n, vec3 v, WaterSheetShade light) {
@@ -338,32 +471,47 @@ vec3 waterClearLight(vec3 n, vec3 v, WaterSheetShade light) {
     shade(n, v, light.toSun, sunColor * PI, vec3(0.0), f0, WATER_SHEET_GLASS_ROUGHNESS, 1.0) * light.sunlit;
   return colDiffuse.rgb * (light.around + sunColor * max(light.toSun.y, 0.0) * light.sunlit) + glint;
 }
+// White water's own light: lit round its ropes, the hollows between them in their shade and deeper in
+// its color, the sun coming through it, its fine streaks lighter and darker.
+vec3 waterSheetWhiteLight(vec3 n, vec3 v, WaterSheetShade light, WaterSheet sheet) {
+  float crest = smoothstep(WATER_SHEET_CREST_LOW, WATER_SHEET_CREST_HIGH, sheet.rope);
+  float through = waterSheetThrough(max(-dot(v, light.toSun), 0.0), sheet.rope);
+  vec3 own = waterSheetFoamLight(n, light, mix(1.0 - WATER_SHEET_HOLLOW, 1.0, crest), through);
+  return own * waterSheetTint(sheet.rope) * sheet.texture;
+}
 // A sheet's own light: clear water and white water as much as it is of each.
-vec3 waterSheetLight(vec3 n, vec3 v, WaterSheet sheet) {
-  WaterSheetShade light = waterSheetShade(n);
+vec3 waterSheetLight(vec3 n, vec3 v, WaterSheetShade light, WaterSheet sheet) {
   vec3 own = vec3(0.0);
   if (sheet.white < 1.0) own = waterClearLight(n, v, light) * (1.0 - sheet.white);
-  if (sheet.white > 0.0)
-    own += waterSheetFoamLight(n, light) * mix(1.0 - WATER_SHEET_HOLLOW, 1.0, sheet.rope) * sheet.white;
+  if (sheet.white > 0.0) own += waterSheetWhiteLight(n, v, light, sheet) * sheet.white;
   return own;
 }
+// A layer's face: a sheet's, its ropes standing out of it; a pool's, its boils.
+vec3 waterLayerNormal(WaterFlowFrame frame, WaterSheet sheet, float footprint) {
+  if (waterPool()) return waterPoolNormal(frame.normal, sheet.rope, footprint);
+  return normalize(frame.normal - frame.across * sheet.slope);
+}
+// The sheet, or a pool's foam, at this pixel. A pool's foam is white all over, its boils as its
+// ropes: lit as a sheet's white water is (one way of lighting for both keeps the lit shader small).
+WaterSheet waterLayerHere(float footprint) {
+  if (!waterPool()) return waterSheet(footprint);
+  float boil = waterPoolBoil(fragPosition.xz);
+  return WaterSheet(waterPoolCover(footprint, boil), 1.0, boil, 0.0, 1.0);
+}
 // A layer as it reaches the eye: through the air between, its cover as its alpha. Its cover is
-// worked out first: what it does not cover costs no light. A pool's foam is lit through its own
-// face (it is rough: ripples would not show); a sheet (white water and clear) through its own face,
-// its ropes lit and the hollows between them in their shade.
+// worked out first: what it does not cover costs no light. A pool's foam is lit on its boils (it is
+// rough: ripples would not show), the seams between them in their shade; a sheet (white water and
+// clear) on its ropes, the hollows between them in their shade.
 vec4 waterLayerPixel() {
   vec3 dx = dFdx(fragPosition);
   vec3 dy = dFdy(fragPosition);
   float footprint = max(length(dx), length(dy));
   WaterFlowFrame frame = waterFlowFrame();  // derivatives before the discard: they need the whole quad
-  WaterSheet sheet = waterPool() ? WaterSheet(waterPoolCover(footprint), 1.0, 1.0) : waterSheet(footprint);
+  WaterSheetShade light = waterSheetShade(frame.normal);
+  WaterSheet sheet = waterLayerHere(footprint);
   if (sheet.cover < WATER_LAYER_CUTOFF) discard;
   vec3 v = normalize(viewPos - fragPosition);
-  vec3 own;
-  if (waterPool())
-    own = waterFoamLight(frame.normal, v, waterSunlit());  // foam is rough: its ripples do not show
-  else
-    own = waterSheetLight(frame.normal, v, sheet);
+  vec3 own = waterSheetLight(waterLayerNormal(frame, sheet, footprint), v, light, sheet);
   Air air = airTo(fragPosition);
   own = own * air.through + air.glow * (1.0 - air.through);
 #ifdef ATMOSPHERE

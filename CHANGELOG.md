@@ -51,6 +51,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 - `Transform#yaw`: the heading an object faces, in degrees, whatever Euler angles `rotation` reads
   back as (past a quarter turn, `rotation.y` reads as `180 - yaw` with x and z at 180).
+- `scatter:` for particles (`Particles.burst`, `Particles.emitter`): how much of the sun's light a
+  lit particle sends on forward, as droplets do. Mist and spray glow seen against the sun and are a
+  faint veil with the sun behind the eye. A waterfall's mist, spray and drops scatter.
 - Particles and the shadows of point and spot lights: a particle that casts shadows
   (`cast_shadow: true`) casts them from a lamp whose object casts shadows too, as it does from the
   sun, and lit particles are darkened where such a lamp's shadow falls on them.
@@ -138,6 +141,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   read the shadows from the next cascade on. On `high`, shadows (the sun's and the lamps') switch
   every level of detail at five eighths of the camera's distance, where it was seven tenths. A dense forest view draws its shadows about 30% faster (about a tenth of
   the frame); the shadows look the same.
+- A waterfall's sheet looks more like falling water. Its ropes stand out of it, lit on their sides
+  toward the sun and shaded on the others, the hollows between them deeper in the water's color.
+  Fine streaks and packets of air move down it at its speed. Seen against the sun it glows with the
+  light coming through it, most where it is thin. Its foam pool churns: boils of white water well
+  up and drift over each other, with darker seams between them, lit on their sides. Its mist is
+  thicker.
 - With `msaa`, the camera's view draws the depth of its opaque surfaces first too, not only of its
   cut-outs: a surface hidden by a rock or trunk drawn after it is no longer shaded for nothing. A
   dense forest view draws about a twentieth faster; the picture is the same.

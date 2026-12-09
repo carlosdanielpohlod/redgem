@@ -23,8 +23,9 @@ struct ParticleVertex {
   // Red, green, blue and alpha, 0 to 255 as color pickers show them (raylib's batches took the
   // same bytes, made the same way).
   std::array<std::uint8_t, kColorChannels> color{};
-  float soft = 0.0f;  // meters it fades over where it meets what is behind it
-  float lit = kOff;   // kOn when it takes the light around it
+  float soft = 0.0f;     // meters it fades over where it meets what is behind it
+  float lit = kOff;      // kOn when it takes the light around it
+  float scatter = 0.0f;  // how much of the sun's light it sends on forward (ParticleLook::scatter)
 };
 
 // Where in its picture a cell of a sprite sheet is, in texture coordinates (0, 0 the top left).

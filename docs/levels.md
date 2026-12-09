@@ -1055,15 +1055,19 @@ river just before the lip and bends over it in a round curve, its crest bowed ou
 It is `width` meters wide at the lip and spreads a little, its sides rounded back like thick
 water's. It leaves the lip as dark, glassy water of the river's color and takes in air as it falls
 faster, turning white, the clear water still showing in the hollows between its ropes; it falls in
-ropes and finer strands that scroll down it, lit and shadowed by the sun and darkened where the rock
-round it keeps the sky off (the camera's ambient occlusion), and breaks into clumps and drops near
-its foot. `density:` is how solid it stays down to its foot, from `0` (broken into clumps and drops,
+ropes and finer strands that scroll down it, fine streaks moving at its speed over them. Its ropes
+stand out of it, lit on their sides toward the sun and shaded on the others, the hollows between them
+deeper in the water's color, and the whole of it darkened where the rock round it keeps the sky off
+(the camera's ambient occlusion). White water scatters the sun's light on through it: seen against
+the sun it glows, most where it is thin. It breaks into clumps and drops near its foot. `density:` is how solid it stays down to its foot, from `0` (broken into clumps and drops,
 the rock behind showing through) to `1` (whole; `0.8` unless given). `aeration:` is how soon it takes
 in air and turns white, from `0` (clear all the way down) to `4` (`1` unless given: white from about
 halfway down a fall of a few meters). Drops fly off both sides of
 the lip. Where it lands a round, lobed foam pool (`pool:` meters, its width unless given; `0` for
-none), clear at its rim, boils on whatever water is there, and mist and spray rise from it
-(`mist: false` leaves out the mist, spray and drops: they are particle emitters on its object).
+none), clear at its rim, churns on whatever water is there, boils of white water welling up and
+drifting over each other, darker seams between them; mist and spray rise from it, glowing seen
+against the sun as droplets do (`scatter:` in the scripting guide's particles). `mist: false`
+leaves out the mist, spray and drops: they are particle emitters on its object.
 The water lands at a few places across the foot, each throwing droplets high and splashing low,
 churning the pool.
 The sheet and the pool are layers drawn over the water they fall into, not water to stand in.

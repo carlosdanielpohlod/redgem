@@ -43,21 +43,23 @@ struct BurstArgs {
   const char* image = nullptr;
   mrb_int columns = 1, rows = 1;  // of a sprite sheet
   mrb_float fps = 0.0;
+  mrb_float scatter = 0.0;  // how much of the sun's light it sends on forward
 };
 
 constexpr std::size_t kEmitterPrefixArgs = 2;  // attached object and particles per second
-constexpr std::size_t kBurstArgs = 19;
+constexpr std::size_t kBurstArgs = 20;
 constexpr std::size_t kEmitterArgs = kBurstArgs + kEmitterPrefixArgs;
-constexpr const char* kBurstFormat = "ooifffffAAAbbfziifb";
-constexpr const char* kEmitterFormat = "ofooifffffAAAbbfziifb";
+constexpr const char* kBurstFormat = "ooifffffAAAbbfziifbf";
+constexpr const char* kEmitterFormat = "ofooifffffAAAbbfziifbf";
 
 BurstArgs burst_args(mrb_state* mrb, bool emitter = false) {
   BurstArgs args;
   void* image_pointer = static_cast<void*>(&args.image);
   std::array<void*, kEmitterArgs> pointers{
-      &args.object, &args.rate,    &args.position, &args.direction, &args.count,  &args.speed,  &args.spread,
-      &args.life,   &args.gravity, &args.spin,     &args.sizes,     &args.colors, &args.alphas, &args.glow,
-      &args.lit,    &args.soft,    image_pointer,  &args.columns,   &args.rows,   &args.fps,    &args.cast_shadow};
+      &args.object, &args.rate, &args.position,    &args.direction, &args.count,   &args.speed,
+      &args.spread, &args.life, &args.gravity,     &args.spin,      &args.sizes,   &args.colors,
+      &args.alphas, &args.glow, &args.lit,         &args.soft,      image_pointer, &args.columns,
+      &args.rows,   &args.fps,  &args.cast_shadow, &args.scatter};
   mrb_get_args_a(mrb, emitter ? kEmitterFormat : kBurstFormat, pointers.data() + (emitter ? 0 : kEmitterPrefixArgs));
   for (mrb_float* number : {&args.speed, &args.spread, &args.gravity, &args.spin}) *number = finite(mrb, *number);
   args.life = at_least(mrb, args.life, 0.0, "a burst's life");
@@ -85,6 +87,7 @@ void set_look(mrb_state* mrb, const BurstArgs& args, ParticleBurst& burst) {
   burst.look.lit = args.lit;
   burst.look.cast_shadow = args.cast_shadow;
   burst.look.soft = static_cast<float>(at_least(mrb, args.soft, 0.0, "a burst's soft edge"));
+  burst.look.scatter = static_cast<float>(from_to(mrb, args.scatter, 0.0, kMostScatter, "a burst's scatter"));
   burst.look.flipbook = flipbook_of(mrb, args.columns, args.rows, args.fps);
   burst.image = args.image;
 }
