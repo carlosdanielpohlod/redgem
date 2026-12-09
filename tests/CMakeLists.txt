@@ -888,7 +888,7 @@ endif()
 # there, and reported as skipped when it is not: a test that did not run never counts as passed.
 set(REDGEM_RUN_IF_BUILT ${CMAKE_CURRENT_SOURCE_DIR}/system_optional/run_if_built.sh)
 set(REDGEM_SKIPPED_EXIT_CODE 77)  # what run_if_built.sh ends with when the scene is missing
-foreach(game showcase)
+foreach(game showcase arena)
   file(GLOB optional_tests CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/system_optional/${game}/*_test.rb)
   foreach(test_file IN LISTS optional_tests)
     get_filename_component(test_name ${test_file} NAME_WE)

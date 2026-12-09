@@ -1,0 +1,244 @@
+"""Builds the fps arena demo: the fps template's game (its scripts, soldiers, bot and rounds) in a
+back lot of scanned CC0 props, brick walls and asphalt under an open sky, to play and to look at.
+
+    tools/assets/fetch_fps.sh                      # the soldiers, blasters and sounds
+    python3 -I tools/assets/fetch_arena.py         # the props, textures and sky, into .deps/assets/arena
+    tools/blender/run.sh build_arena.py games/arena
+
+It writes games/arena: the scene, the soldier prefabs, the sky, and the template's game.json,
+scripts, texts, sounds and tests (none of it committed but CREDITS.md). Everything here is CC0
+(see games/arena/CREDITS.md).
+"""
+
+import json
+import math
+import os
+import shutil
+import sys
+
+import bpy
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import build_fps as fps  # noqa: E402
+import scene_kit as kit  # noqa: E402
+
+ARENA_ASSETS = os.path.join(fps.ASSETS, "arena")
+TEMPLATE = os.path.join(fps.REPO_ROOT, "templates", "fps")
+TEMPLATE_COPIES = ("scripts", "locales", "tests")   # what the game takes from the template as it is
+GAME_SETTINGS = {"studio": "RedGem Demos", "title": "Arena"}
+SKY = "kloofendal_48d_partly_cloudy_puresky"
+SKY_RESOLUTION = "2k"
+TEXTURE_RESOLUTION = "2k"
+MODEL_RESOLUTION = "1k"
+
+# --- The yard: the template's size (its spawns and tests hold), its walls taller -----------------
+HALF_YARD = fps.HALF_YARD
+WALL_HEIGHT = 5.0
+WALL_THICKNESS = 0.5
+FLOOR_THICKNESS = 0.4
+FLOOR_TILE = 4.0           # meters an asphalt repeat covers
+WALL_TILE = 2.5            # ... a brick one
+COPING_HEIGHT = 0.25       # the concrete band along the walls' top
+COPING_OVERHANG = 0.08
+HALF = 0.5
+
+# Scanned props, as (model, x, y, heading in degrees, height above the floor, collides), on the red
+# half; the blue half is the same turned half a turn about the middle. (Blender axes: y is the
+# engine's -z.) The line between the two teams' spawns stays clear of them.
+PROPS = [
+    ("covered_car", 7.0, 0.5, 10.0, 0.0, True),
+    ("concrete_road_barrier", -6.0, -4.0, 0.0, 0.0, True),
+    ("concrete_road_barrier", -4.4, -4.0, 0.0, 0.0, True),
+    ("concrete_road_barrier", 9.5, -8.0, 90.0, 0.0, True),
+    ("concrete_road_barrier_02", 5.0, -3.0, 15.0, 0.0, True),
+    ("concrete_road_barrier_02", -11.0, -8.0, 0.0, 0.0, True),
+    ("Barrel_01", 12.0, -12.0, 0.0, 0.0, True),
+    ("Barrel_01", 12.7, -11.3, 40.0, 0.0, True),
+    ("barrel_03", 11.3, -12.6, 10.0, 0.0, True),
+    ("metal_trash_can", -14.7, -4.0, 90.0, 0.0, True),
+    ("utility_box_01", 15.5, -2.0, -90.0, 0.0, True),
+    ("plastic_crate_03", -9.0, -12.5, 0.0, 0.0, True),
+    ("plastic_crate_03", -9.0, -12.5, 5.0, 0.27, True),
+    ("plastic_crate_03", -8.4, -12.2, 80.0, 0.0, True),
+    ("cardboard_box_01", -12.0, -13.2, 20.0, 0.0, True),
+    ("cardboard_box_01", -12.5, -12.6, -10.0, 0.0, True),
+    ("old_tyre", -1.5, -9.0, 30.0, 0.3, True),
+    ("street_lamp_01", 14.8, -14.8, 225.0, 0.0, True),
+    ("street_lamp_01", -14.8, -14.8, 135.0, 0.0, True),
+    ("rollershutter_door", 7.0, -15.75, 0.0, 0.0, False),
+    ("exterior_aircon_unit", -6.0, -15.55, 0.0, 2.6, False),
+]
+PROP_TRIANGLES = 15000     # a prop with more is decimated down to about this many
+MIRROR = fps.MIRROR
+
+# --- Light ---------------------------------------------------------------------------------------
+SUN_LOCATION = (-22.0, -14.0, 16.0)   # a low afternoon sun: long shadows across the yard
+SUN_TARGET = (0.0, 0.0, 0.0)
+SUN_STRENGTH = 4.5
+ENVIRONMENT = {"environment": True, "sky_image": SKY, "sky_rotation": 0.0, "ambient": 1.0,
+               "shadows": 1.0, "shadow_cascades": 4, "shadow_distance": 80.0, "shadow_softness": 0.9,
+               "ambient_occlusion": 1.0, "fog_density": 0.003, "fog_color": "#b7c3cc", "bloom": 0.12,
+               "aerial_perspective": 1.0, "exposure": 1.0, "contrast": 1.05, "antialias": "temporal"}
+
+
+# --- Materials -------------------------------------------------------------------------------------
+def texture(nodes, name, kind, colorspace):
+    node = nodes.new("ShaderNodeTexImage")
+    path = os.path.join(ARENA_ASSETS, "textures", name, f"{name}_{kind}_{TEXTURE_RESOLUTION}.jpg")
+    node.image = bpy.data.images.load(path, check_existing=True)
+    node.image.colorspace_settings.name = colorspace
+    return node
+
+
+def scanned(name):
+    """A material of a Poly Haven texture: color, OpenGL normal, and roughness and metal (from its
+    AO/rough/metal map, as glTF packs them)."""
+    existing = bpy.data.materials.get(name)
+    if existing:
+        return existing
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bsdf = nodes[kit.PRINCIPLED_BSDF]
+    links.new(texture(nodes, name, "diff", "sRGB").outputs["Color"], bsdf.inputs["Base Color"])
+    channels = nodes.new("ShaderNodeSeparateColor")
+    links.new(texture(nodes, name, "arm", "Non-Color").outputs["Color"], channels.inputs["Color"])
+    links.new(channels.outputs["Green"], bsdf.inputs["Roughness"])
+    links.new(channels.outputs["Blue"], bsdf.inputs["Metallic"])
+    normal_map = nodes.new("ShaderNodeNormalMap")
+    links.new(texture(nodes, name, "nor_gl", "Non-Color").outputs["Color"], normal_map.inputs["Color"])
+    links.new(normal_map.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def tiled_box(name, location, dimensions, material, tile, props=None):
+    """A box whose texture repeats every `tile` meters, whatever its size."""
+    obj = kit.box(name, location, dimensions, mat=scanned(material), props=props, bake_scale=True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.cube_project(cube_size=tile)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return obj
+
+
+# --- The yard --------------------------------------------------------------------------------------
+def walls():
+    """(name, center, size across) of the four walls."""
+    span = 2 * HALF_YARD + 2 * WALL_THICKNESS
+    middle = HALF_YARD + WALL_THICKNESS * HALF
+    return (("WallSouth", (0.0, -middle), (span, WALL_THICKNESS)), ("WallNorth", (0.0, middle), (span, WALL_THICKNESS)),
+            ("WallWest", (-middle, 0.0), (WALL_THICKNESS, span)), ("WallEast", (middle, 0.0), (WALL_THICKNESS, span)))
+
+
+def build_yard():
+    tiled_box("Floor", (0.0, 0.0, -FLOOR_THICKNESS * HALF), (2 * HALF_YARD, 2 * HALF_YARD, FLOOR_THICKNESS),
+              "asphalt_02", FLOOR_TILE, {"collider": "box"})
+    for name, (x, y), (width, depth) in walls():
+        tiled_box(name, (x, y, WALL_HEIGHT * HALF), (width, depth, WALL_HEIGHT), "red_brick_03", WALL_TILE,
+                  {"collider": "box"})
+        coping = (width + 2 * COPING_OVERHANG, depth + 2 * COPING_OVERHANG, COPING_HEIGHT)
+        tiled_box(f"{name}Coping", (x, y, WALL_HEIGHT + COPING_HEIGHT * HALF), coping, "concrete_wall_008", WALL_TILE)
+
+
+# --- Props -----------------------------------------------------------------------------------------
+def imported_model(model):
+    """A Poly Haven glTF as one mesh object, its parts joined with their transforms, decimated when
+    it has more than PROP_TRIANGLES; kept out of the scene, to copy."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(ARENA_ASSETS, "models", model, f"{model}_{MODEL_RESOLUTION}.gltf"))
+    made = [obj for obj in bpy.data.objects if obj not in before]
+    meshes = [obj for obj in made if obj.type == "MESH"]
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in meshes:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+    for obj in made:
+        if obj.type != "MESH":
+            bpy.data.objects.remove(obj, do_unlink=True)
+    if len(meshes) > 1:
+        bpy.ops.object.join()
+    joined = bpy.context.view_layer.objects.active
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    decimate(joined)
+    bpy.context.collection.objects.unlink(joined)
+    return joined
+
+
+def decimate(obj):
+    triangles = sum(len(polygon.vertices) - 2 for polygon in obj.data.polygons)
+    if triangles <= PROP_TRIANGLES:
+        return
+    modifier = obj.modifiers.new("Decimate", "DECIMATE")
+    modifier.ratio = PROP_TRIANGLES / triangles
+    bpy.ops.object.modifier_apply(modifier=modifier.name)
+
+
+def place(source, name, location, heading, collides):
+    """A copy of `source` (sharing its mesh) standing at `location`, turned `heading` degrees."""
+    copy = source.copy()
+    bpy.context.collection.objects.link(copy)
+    copy.name = name
+    copy.location = location
+    copy.rotation_euler = (0.0, 0.0, math.radians(heading))
+    if collides:
+        copy["collider"] = "box"
+    return copy
+
+
+def build_props():
+    sources = {}
+    for index, (model, x, y, heading, lift, collides) in enumerate(PROPS):
+        source = sources.get(model) or sources.setdefault(model, imported_model(model))
+        for side, suffix in ((1.0, "A"), (MIRROR, "B")):
+            turn = heading + (fps.HALF_TURN if side < 0 else 0.0)
+            place(source, f"{model}{index}{suffix}", (x * side, y * side, lift), turn, collides)
+
+
+# --- The game --------------------------------------------------------------------------------------
+def build_world(out_dir):
+    kit.sun("Sun", SUN_LOCATION, SUN_TARGET, SUN_STRENGTH)
+    kit.empty("Environment", (0.0, 0.0, 0.0), props=ENVIRONMENT)
+    kit.empty("Game", (0.0, 0.0, 0.0), props={"script": fps.GAME_SCRIPTS})
+    os.makedirs(os.path.join(out_dir, "images"), exist_ok=True)
+    shutil.copy(os.path.join(ARENA_ASSETS, "hdri", f"{SKY}_{SKY_RESOLUTION}.hdr"),
+                os.path.join(out_dir, "images", f"{SKY}.hdr"))
+
+
+def copy_template(out_dir):
+    """The template's game: its scripts, texts and tests as they are, its settings named for the demo."""
+    for folder in TEMPLATE_COPIES:
+        shutil.rmtree(os.path.join(out_dir, folder), ignore_errors=True)
+        shutil.copytree(os.path.join(TEMPLATE, folder), os.path.join(out_dir, folder))
+    with open(os.path.join(TEMPLATE, "game.json")) as file:
+        settings = json.load(file)
+    settings.update(GAME_SETTINGS)
+    with open(os.path.join(out_dir, "game.json"), "w") as file:
+        json.dump(settings, file, indent=2)
+        file.write("\n")
+
+
+def build_scene(out_dir):
+    kit.reset_scene()
+    build_yard()
+    build_props()
+    fps.build_spawns()
+    fps.build_people()
+    build_world(out_dir)
+    fps.export(os.path.join(out_dir, "scene.glb"), animations=False)
+
+
+def main():
+    out_dir = kit.output_path_from_argv("games/arena")
+    if not (os.path.isdir(fps.CHARACTERS) and os.path.isdir(ARENA_ASSETS)):
+        raise SystemExit("CC0 sources missing: run tools/assets/fetch_fps.sh and tools/assets/fetch_arena.py first")
+    for team, _ in fps.TEAMS:
+        fps.build_soldier(team, out_dir)
+    build_scene(out_dir)
+    fps.copy_sounds(out_dir)
+    copy_template(out_dir)
+
+
+if __name__ == "__main__":
+    main()

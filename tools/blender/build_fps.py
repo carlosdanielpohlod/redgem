@@ -65,7 +65,10 @@ TEAMS = (("Red", 1.0), ("Blue", MIRROR))  # and which side of the middle it star
 SOLDIER_HEIGHT = 1.8                      # meters
 CHARACTER_MODEL = "character-medium"
 CHARACTER_HEIGHT = 3.765                  # the model's height in its own units
-SKINS = {"Red": "criminal-masculine", "Blue": "cyborg-feminine"}
+UNIFORM_SKIN = "adventurer"               # both teams wear it, their clothes dyed their team's color
+TEAM_DYES = {"Red": (0.55, 0.13, 0.11), "Blue": (0.13, 0.24, 0.55)}  # linear-ish RGB of each uniform
+CLOTHES_FROM_ROW = 490                    # the skin's rows from the top below which the clothes are
+DYE_BASE = 0.35                           # a dyed pixel: the dye times (this + its brightness)
 CLIPS = {"idle": "Idle", "run": "Run", "shoot": "Shoot", "death": "Death"}
 TARGETING_POSE = "Targeting Pose"         # a rest pose every clip file carries too: left out
 BLASTER = "blaster-a"
@@ -208,8 +211,31 @@ def clip_actions(armature):
     armature.animation_data.action = None
 
 
+def bare_skin(rgb):
+    """Whether pixels are skin (warm orange-pink), which dyeing leaves alone."""
+    red, green, blue = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    return (red > 0.9) & (green > 0.45) & (green < 0.7) & (blue > 0.3) & (blue < 0.55)
+
+
+def team_skin(team):
+    """The uniform skin with its clothes dyed the team's color: the face, hair and hands as they are."""
+    import numpy
+
+    image = bpy.data.images.load(os.path.join(CHARACTERS, "Skins", UNIFORM_SKIN + ".png"))
+    image.name = f"soldier_{team.lower()}_skin"
+    width, height = image.size
+    pixels = numpy.array(image.pixels[:]).reshape(height, width, 4)  # (rows from the bottom)
+    clothes = pixels[: height - CLOTHES_FROM_ROW, :, :3]
+    brightness = clothes.mean(axis=2, keepdims=True)
+    dyed = numpy.clip(numpy.array(TEAM_DYES[team]) * (DYE_BASE + brightness), 0.0, 1.0)
+    clothes[...] = numpy.where(bare_skin(clothes)[..., None], clothes, dyed)
+    image.pixels[:] = pixels.ravel()
+    image.pack()
+    return image
+
+
 def skin(mesh, team):
-    image = bpy.data.images.load(os.path.join(CHARACTERS, "Skins", SKINS[team] + ".png"))
+    image = team_skin(team)
     mat = mesh.data.materials[0]
     nodes = mat.node_tree.nodes
     texture = nodes.new("ShaderNodeTexImage")
