@@ -476,8 +476,8 @@ struct Renderer::Impl {
   RenderTexture2D occlusion_b{};
   render_detail::Multisampled scene_samples;  // the lit scene of several samples a pixel (msaa), resolved into hdr
   bool covering = false;                      // the pass being drawn smooths cut-out edges with those samples
-  // The camera's opaque pass, with several samples a pixel, draws the depth of what an alpha test
-  // cuts first (see render_math::depth_drawn_first), and the stage it is at.
+  // The camera's opaque pass, with several samples a pixel, draws the depth of what it draws first
+  // (see render_math::depth_drawn_first), and the stage it is at.
   bool depth_first = false;
   render_math::DepthStage depth_stage = render_math::DepthStage::Whole;
   // The depth of the scene's surfaces, copied for soft particles (no color): made when first needed.
@@ -1023,13 +1023,13 @@ struct Renderer::Impl {
   // What the pass being set up sees (in the shadow map's, the nearer cascades and which casters).
   render_math::View view_of(bool depth_pass, Vec3 viewer, float detail_angle) const;
   void draw_batches(std::size_t first, ObjectPass& pass);
-  // The pass's batches; when `cut_first`, in the camera's opaque stages (see depth_first).
-  void draw_staged(std::size_t first, ObjectPass& pass, bool cut_first);
+  // The pass's batches; when `depth_stages`, in the camera's opaque stages (see depth_first).
+  void draw_staged(std::size_t first, ObjectPass& pass, bool depth_stages);
   // The depth stage of the camera's opaque pass (see depth_first), leaving it at the next stage.
   void draw_depth_first(std::size_t first, ObjectPass& pass);
   void enter_depth_stage(render_math::DepthStage stage);
   // At the stage that shades on the drawn depth: how a material is drawn, on its own depth or whole.
-  void follow_drawn_depth(const render_math::AlphaTest& test);
+  void follow_drawn_depth(const MaterialDesc& factors, const render_math::AlphaTest& test);
   // Whether a material waits for the stage after the depth one (it was not drawn first).
   bool waits_for_shading(const MaterialDesc& factors, const ObjectPass& pass) const;
   // The pass draw_objects draws with: the lit shader's, or the depth shader's for a shadow map.

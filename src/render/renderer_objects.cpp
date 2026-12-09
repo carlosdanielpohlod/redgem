@@ -101,7 +101,7 @@ void Renderer::Impl::send_lit_material(const MaterialDesc& factors, const render
   send_surface(factors);
   cover_edges(smooths_edges(test));
   send_alpha(test);
-  follow_drawn_depth(test);
+  follow_drawn_depth(factors, test);
 }
 
 // What of a material is drawn in the lit pass, and how it sways.
@@ -251,10 +251,10 @@ void Renderer::Impl::draw_batches(std::size_t first, ObjectPass& pass) {
   use_level_range(render_math::kOwnRange, pass);  // (what draws after the pass reads its records')
 }
 
-void Renderer::Impl::draw_staged(std::size_t first, ObjectPass& pass, bool cut_first) {
-  if (cut_first) draw_depth_first(first, pass);
+void Renderer::Impl::draw_staged(std::size_t first, ObjectPass& pass, bool depth_stages) {
+  if (depth_stages) draw_depth_first(first, pass);
   draw_batches(first, pass);
-  if (cut_first) enter_depth_stage(render_math::DepthStage::Whole);
+  if (depth_stages) enter_depth_stage(render_math::DepthStage::Whole);
 }
 
 void Renderer::Impl::draw_depth_first(std::size_t first, ObjectPass& pass) {
@@ -275,14 +275,14 @@ void Renderer::Impl::enter_depth_stage(render_math::DepthStage stage) {
   if (stage == render_math::DepthStage::Whole) set_on_drawn_depth(false);
 }
 
-void Renderer::Impl::follow_drawn_depth(const render_math::AlphaTest& test) {
+void Renderer::Impl::follow_drawn_depth(const MaterialDesc& factors, const render_math::AlphaTest& test) {
   if (depth_stage != render_math::DepthStage::OnDrawnDepth) return;
-  set_on_drawn_depth(render_math::depth_drawn_first(test));
+  set_on_drawn_depth(render_math::depth_drawn_first(factors, test));
 }
 
 bool Renderer::Impl::waits_for_shading(const MaterialDesc& factors, const ObjectPass& pass) const {
   if (depth_stage != render_math::DepthStage::DepthOnly) return false;
-  return !render_math::depth_drawn_first(render_math::alpha_test(factors, wind, pass.alpha));
+  return !render_math::depth_drawn_first(factors, render_math::alpha_test(factors, wind, pass.alpha));
 }
 
 Renderer::Impl::ObjectPass Renderer::Impl::object_pass(bool depth_pass, const render_math::View& view) {

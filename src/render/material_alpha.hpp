@@ -47,11 +47,11 @@ struct AlphaTest {
 };
 AlphaTest alpha_test(const MaterialDesc& material, float wind, AlphaPass pass);
 // Whether the camera's opaque pass (with several samples a pixel) draws a material's depth first,
-// before shading anything, then shades only where that depth was drawn: one with an alpha test
-// (cut-out, a blended one's core, dithered), not mixed with what is behind it. Alpha to coverage
-// keeps the card from skipping hidden fragments early, so leaves and grass would be shaded layer
-// under layer.
-bool depth_drawn_first(const AlphaTest& test);
+// before shading anything, then shades only where that depth was drawn: every one it draws, not
+// mixed with what is behind it (water is drawn later). Alpha to coverage keeps the card from
+// skipping hidden fragments early, so leaves and grass would be shaded layer under layer; and an
+// opaque surface drawn before the rock or trunk in front of it would be shaded for nothing.
+bool depth_drawn_first(const MaterialDesc& material, const AlphaTest& test);
 // The stages of the camera's opaque pass (see depth_drawn_first): a material drawn whole (its
 // depth and colors at once), only the depth of the ones drawn first, then their colors where their
 // own depth is the one drawn. (Their alpha test runs again then: a surface in the same plane may
