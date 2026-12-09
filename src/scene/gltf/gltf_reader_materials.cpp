@@ -132,8 +132,13 @@ WaterDesc water_of(const cgltf_material& material) {
   return water;
 }
 
-// The UV set a texture slot reads: glTF's texCoord, when it is one the engine keeps (else the first).
-int uv_set_of(const cgltf_texture_view& view) { return view.texcoord == kSecondUvSet ? kSecondUvSet : kFirstUvSet; }
+// The UV set a texture slot reads: glTF's texCoord (its texture transform's, when that says one),
+// when it is one the engine keeps (else the first).
+int uv_set_of(const cgltf_texture_view& view) {
+  const bool own = view.has_transform && view.transform.has_texcoord;
+  const int set = own ? view.transform.texcoord : view.texcoord;
+  return set == kSecondUvSet ? kSecondUvSet : kFirstUvSet;
+}
 
 UvSets uv_sets_of(const cgltf_material& material) {
   UvSets sets;
@@ -143,6 +148,32 @@ UvSets uv_sets_of(const cgltf_material& material) {
   sets.occlusion = uv_set_of(material.occlusion_texture);
   sets.emissive = uv_set_of(material.emissive_texture);
   return sets;
+}
+
+// Whether a slot moves the coordinates of the UV set `set`.
+bool moves_set(const cgltf_texture_view& view, int set) { return view.has_transform && uv_set_of(view) == set; }
+
+// The first texture slot of the material that says how the base color's UV set is moved (the base
+// color's own first), or none: a slot on the other set moves nothing the engine moves.
+const cgltf_texture_view* transformed_view(const cgltf_material& material, int base_set) {
+  const cgltf_texture_view* views[] = {&material.pbr_metallic_roughness.base_color_texture, &material.normal_texture,
+                                       &material.pbr_metallic_roughness.metallic_roughness_texture,
+                                       &material.occlusion_texture, &material.emissive_texture};
+  for (const cgltf_texture_view* view : views) {
+    if (moves_set(*view, base_set)) return view;
+  }
+  return nullptr;
+}
+
+// KHR_texture_transform's offset, rotation (radians, counterclockwise as the picture shows it) and
+// scale, as one matrix: offset times rotation times scale.
+UvTransform uv_transform_of(const cgltf_material& material, int base_set) {
+  const cgltf_texture_view* view = transformed_view(material, base_set);
+  if (view == nullptr) return {};
+  const cgltf_texture_transform& t = view->transform;
+  const float cosine = std::cos(t.rotation);
+  const float sine = std::sin(t.rotation);
+  return {cosine * t.scale[0], sine * t.scale[1], -sine * t.scale[0], cosine * t.scale[1], t.offset[0], t.offset[1]};
 }
 
 // How the material is shaded, as its custom properties say: dithered, skin, foliage.
@@ -232,6 +263,7 @@ MaterialDesc GltfReader::load_material(const cgltf_material& material) const {
   read_clearcoat(material, out);
   read_specular(material, out);
   out.uv_sets = uv_sets_of(material);
+  out.uv_transform = uv_transform_of(material, out.uv_sets.base_color);
   out.water = water_of(material);
   out.emissive = emissive_of(material);
   out.alpha_mode = alpha_mode_of(material.alpha_mode);

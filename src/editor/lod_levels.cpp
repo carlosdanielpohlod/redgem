@@ -26,8 +26,8 @@ constexpr float kLeastGain = 0.9f;
 constexpr float kHalf = 0.5f;
 constexpr const char* kLevelMark = " LOD ";
 // What a level copies of its mesh node's props, so that it looks and behaves the same when drawn.
-constexpr const char* kDrawnProps[] = {props::kTint,        props::kCastShadow, props::kSway,     props::kVisible,
-                                       props::kVisibleFrom, props::kVisibleTo,  props::kViewModel};
+constexpr const char* kDrawnProps[] = {props::kTint,    props::kGlow,        props::kCastShadow, props::kSway,
+                                       props::kVisible, props::kVisibleFrom, props::kVisibleTo,  props::kViewModel};
 
 using Parts = std::vector<std::vector<std::uint32_t>>;
 

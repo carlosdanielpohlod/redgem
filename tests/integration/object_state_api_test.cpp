@@ -64,7 +64,7 @@ TEST_CASE("invalid checkpoint data leaves pose appearance and physics unchanged"
   SUBCASE("wrong source") { ruby(*engine, "$state['source'] = 'different'"); }
   SUBCASE("a parent not in the scene") { ruby(*engine, "$state['parent'] = 'different'"); }
   SUBCASE("wrong body") { ruby(*engine, "$state['body'] = 'dynamic'"); }
-  SUBCASE("wrong version") { ruby(*engine, "$state['schema'] = 2"); }
+  SUBCASE("wrong version") { ruby(*engine, "$state['schema'] = 3"); }
   SUBCASE("collider scaling") { ruby(*engine, "$state['local_scale'] = [2, 2, 2]"); }
   SUBCASE("unknown extra field") { ruby(*engine, "$state['extra'] = true"); }
   CHECK(ruby(*engine, "begin; $parent.restore_state($state); rescue ArgumentError; 'rejected'; end") == "rejected");

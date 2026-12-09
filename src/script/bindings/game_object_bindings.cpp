@@ -1,5 +1,7 @@
 // GameObject natives.
 
+#include <algorithm>
+
 #include <mruby.h>
 #include <mruby/array.h>
 #include <mruby/hash.h>
@@ -93,6 +95,16 @@ mrb_value game_object_set_tint(mrb_state* mrb, mrb_value self) {
   const Vec3 tint = to_vec3(mrb, color);
   set_with_levels(mrb, self, [tint](GameObject& object) { object.tint = tint; });
   return color;
+}
+
+mrb_value game_object_glow(mrb_state* mrb, mrb_value self) {
+  return mrb_float_value(mrb, alive_object(mrb, self).glow);
+}
+
+mrb_value game_object_set_glow(mrb_state* mrb, mrb_value self) {
+  const float glow = std::clamp(static_cast<float>(float_arg(mrb)), 0.0f, props::kBrightestGlow);
+  set_with_levels(mrb, self, [glow](GameObject& object) { object.glow = glow; });
+  return mrb_float_value(mrb, glow);
 }
 
 mrb_value game_object_animation_offset(mrb_state* mrb, mrb_value self) {
@@ -219,6 +231,8 @@ void install_look_bindings(RClass* game_object, mrb_state* mrb) {
   mrb_define_method(mrb, game_object, "view_model=", game_object_set_view_model, MRB_ARGS_REQ(1));
   mrb_define_method(mrb, game_object, "tint", game_object_tint, MRB_ARGS_NONE());
   mrb_define_method(mrb, game_object, "tint=", game_object_set_tint, MRB_ARGS_REQ(1));
+  mrb_define_method(mrb, game_object, "glow", game_object_glow, MRB_ARGS_NONE());
+  mrb_define_method(mrb, game_object, "glow=", game_object_set_glow, MRB_ARGS_REQ(1));
   mrb_define_method(mrb, game_object, "animation_offset", game_object_animation_offset, MRB_ARGS_NONE());
   mrb_define_method(mrb, game_object, "animation_offset=", game_object_set_animation_offset, MRB_ARGS_REQ(1));
 }

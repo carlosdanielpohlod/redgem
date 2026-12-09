@@ -68,7 +68,7 @@ level or the other, so nothing is drawn twice.
 
 Each level carries the properties that decide when it is drawn: `screen_size_from`,
 `screen_size_to`, `lod_radius` and `lod_fade` (see the scene properties), and `lod_level`, its
-number. It copies the mesh object's `tint`, `cast_shadow`, `sway`, `visible`, `visible_from` and
+number. It copies the mesh object's `tint`, `glow`, `cast_shadow`, `sway`, `visible`, `visible_from` and
 `visible_to`; its own `visible_from` and `visible_to` still apply on top of the sizes.
 
 Where two parts of a mesh (two materials) meet, the simplification keeps their vertices where

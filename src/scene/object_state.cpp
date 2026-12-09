@@ -1,6 +1,10 @@
 #include "scene/object_state.hpp"
+
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
+
+#include "scene/props.hpp"
 
 namespace redgem {
 namespace {
@@ -8,7 +12,7 @@ using Json = nlohmann::json;
 constexpr std::size_t kVectorParts = 3;
 constexpr std::size_t kQuaternionParts = 4;
 enum Component : std::size_t { kVectorX, kVectorY, kVectorZ, kTurnW };
-constexpr std::size_t kStateFields = 5;
+constexpr std::size_t kStateFields = 6;
 
 void require_state(bool valid, const char* reason) {
   if (!valid) throw std::invalid_argument(reason);
@@ -66,7 +70,7 @@ void add_children(const Scene& scene, const ObjectPlacement& parent, std::vector
 }  // namespace
 
 ObjectState capture_object_state(const GameObject& object) {
-  const ObjectState state{object.local, object.tint, object.visible};
+  const ObjectState state{object.local, object.tint, object.glow, object.visible};
   return read_object_state(object_state_json(state));
 }
 Json object_state_json(const ObjectState& state) {
@@ -75,6 +79,7 @@ Json object_state_json(const ObjectState& state) {
           {"local_scale", vector_json(state.local.scale)},
           {"local_rotation", Json::array({turn.x, turn.y, turn.z, turn.w})},
           {"tint", vector_json(state.tint)},
+          {"glow", state.glow},
           {"visible", state.visible}};
 }
 ObjectState read_object_state(const Json& data) {
@@ -84,6 +89,8 @@ ObjectState read_object_state(const Json& data) {
   result.local.scale = vector(data.at("local_scale"));
   result.local.rotation = rotation(data.at("local_rotation"));
   result.tint = vector(data.at("tint"));
+  require_state(data.at("glow").is_number(), "checkpoint glow must be a number");
+  result.glow = std::clamp(data.at("glow").get<float>(), 0.0f, props::kBrightestGlow);
   require_state(data.at("visible").is_boolean(), "checkpoint visibility must be a boolean");
   result.visible = data.at("visible").get<bool>();
   return result;
@@ -103,6 +110,7 @@ std::vector<ObjectPlacement> plan_object_restore(const Scene& scene, ObjectId id
 void apply_object_state(GameObject& object, const ObjectState& state) {
   object.local = state.local;
   object.tint = state.tint;
+  object.glow = state.glow;
   object.visible = state.visible;
 }
 }  // namespace redgem

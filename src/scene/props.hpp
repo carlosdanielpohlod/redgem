@@ -54,6 +54,8 @@ inline constexpr const char* kPrefabParent = "prefab_parent";
 // editor can import it again when its import settings change.
 inline constexpr const char* kModelFile = "model_file";
 inline constexpr const char* kTint = "tint";
+inline constexpr const char* kGlow = "glow";
+inline constexpr float kBrightestGlow = 1000.0f;  // times a material's own glow, at most
 // Levels of detail: an object is drawn only while its distance from the camera (meters) is at
 // least `visible_from` and less than `visible_to`. Several versions of a model, each with its own
 // range, make a detailed one up close and a light one far away.

@@ -51,6 +51,18 @@ TEST_CASE("scene objects keep names, tags and visibility from props") {
   CHECK(scene.main_camera() == 2);
 }
 
+TEST_CASE("an object's glow is as its materials' unless its prop says, and never below none") {
+  constexpr double kBrighter = 2.5;
+  constexpr double kBelowNone = -1.0;
+  SceneDesc desc = family();
+  desc.nodes[0].props["glow"] = kBrighter;
+  desc.nodes[1].props["glow"] = kBelowNone;
+  const Scene scene = Scene::from_desc(desc);
+  CHECK(scene.at(0).glow == doctest::Approx(kBrighter));
+  CHECK(scene.at(1).glow == 0.0f);
+  CHECK(scene.at(2).glow == 1.0f);
+}
+
 TEST_CASE("world transforms follow the hierarchy") {
   Scene scene = Scene::from_desc(family());
   CHECK(approx_equal(scene.world_transform(1).position, Vec3{1, 5, 0}, kTolerance));

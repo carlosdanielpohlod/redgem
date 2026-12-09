@@ -139,3 +139,15 @@ TEST_CASE("a new pass starts with no copies, and an empty run does not split a b
   CHECK(batches.batches()[0].mesh == kTree);
   CHECK(same(batches.slots(), {1.0f, 2.0f}));
 }
+
+TEST_CASE("an instance's record carries how much its materials glow, as they are unless said") {
+  constexpr float kDimmed = 0.25f;
+  TexelRows rows;
+  REQUIRE(write_instance(rows, 0, MatrixIdentity(), InstanceLook{}));
+  CHECK(texel(rows, record_texel(0) + kGlowTexel)[3] == 1.0f);
+  InstanceLook dim;
+  dim.glow = kDimmed;
+  REQUIRE(write_instance(rows, 1, MatrixIdentity(), dim));
+  CHECK(texel(rows, record_texel(1) + kGlowTexel)[3] == kDimmed);
+  CHECK(texel(rows, record_texel(1) + kGlowTexel)[2] == 1.0f);  // (the normal matrix's own, kept)
+}

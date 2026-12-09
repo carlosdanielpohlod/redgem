@@ -84,7 +84,7 @@ bool Renderer::Impl::apply_material(int index, render_math::AlphaPass pass) {
 
 bool Renderer::Impl::apply_factors(const MaterialDesc& factors, render_math::AlphaPass pass) {
   send_water(factors.water, pass);
-  send_uv_sets(factors.uv_sets, pass);
+  send_uv_sets(factors, pass);
   const render_math::AlphaTest test = render_math::alpha_test(factors, wind, pass);
   if (pass == render_math::AlphaPass::Shadow) {
     send(depth_shader, depth_uniforms.alpha_cutoff, test.cutoff);
@@ -115,16 +115,27 @@ void Renderer::Impl::send_alpha(const render_math::AlphaTest& test) {
 
 // Which UV set each texture slot reads: the base color's in every pass (it cuts the alpha), the
 // others' in the lit one.
-void Renderer::Impl::send_uv_sets(const UvSets& sets, render_math::AlphaPass pass) {
-  const auto base = static_cast<float>(sets.base_color);
+void Renderer::Impl::send_uv_sets(const MaterialDesc& factors, render_math::AlphaPass pass) {
+  const auto base = static_cast<float>(factors.uv_sets.base_color);
   if (pass == render_math::AlphaPass::Shadow) {
-    send(depth_shader, depth_uniforms.base_color_set, base);
+    send_base_uv(depth_shader, {depth_uniforms.base_color_set, depth_uniforms.uv_turn, depth_uniforms.uv_offset}, base,
+                 factors.uv_transform);
   } else if (for_temporal(pass)) {
-    send(motion_shader, motion_uniforms.base_color_set, base);
+    send_base_uv(motion_shader, {motion_uniforms.base_color_set, motion_uniforms.uv_turn, motion_uniforms.uv_offset},
+                 base, factors.uv_transform);
   } else {
-    send(shader, lit_uniforms.base_color_set, base);
-    send(shader, lit_uniforms.uv_sets, render_math::uv_sets_vector(sets));
+    send_base_uv(shader, {lit_uniforms.base_color_set, lit_uniforms.uv_turn, lit_uniforms.uv_offset}, base,
+                 factors.uv_transform);
+    send(shader, lit_uniforms.uv_sets, render_math::uv_sets_vector(factors.uv_sets));
   }
+}
+
+// The UV set the base color reads, and how the material moves it.
+void Renderer::Impl::send_base_uv(const Shader& program, const BaseUvUniforms& at, float base,
+                                  const UvTransform& transform) const {
+  send(program, at.set, base);
+  send(program, at.turn, render_math::uv_turn_vector(transform));
+  send(program, at.offset, Vector2{transform.offset_u, transform.offset_v});
 }
 
 // What of a material the motion pass leaves out, and how it sways: as the lit pass.

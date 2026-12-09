@@ -47,6 +47,7 @@ in vec2 fragOtherTexCoord;           // the other one
 in vec4 fragColor;
 in vec3 fragNormal;
 flat in vec3 fragTint;             // per copy of the mesh, multiplies the base color
+flat in float fragGlow;            // per copy, multiplies the glow
 flat in vec4 fragCopy;                 // per copy: how much is kept as it fades out (x) and in (y), how much it is lit as facing up (z), of blades (w)
 flat in vec3 fragUp;                   // the copy's own up, in the world
 in vec3 fragLocal;                     // where the pixel is on its mesh, before it is placed

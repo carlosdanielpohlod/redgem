@@ -40,6 +40,7 @@ render_math::InstanceLook level_look(const ScatterSet& set, const render_math::L
       set.tint, render_math::kNoBones, render_math::said_from(span), render_math::said_to(span),
       set.fade, set.normals_up};
   look.sway = set.sways ? render_math::kSways : render_math::kStill;
+  look.glow = set.glow;
   return look;
 }
 

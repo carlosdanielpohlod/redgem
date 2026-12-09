@@ -175,6 +175,7 @@ ScatterSet set_of(mrb_state* mrb, const GameObject& object, const PlaceArgs& arg
   ScatterSet set;
   set.mesh = object.mesh;
   set.tint = object.tint;
+  set.glow = object.glow;
   set.visible_from = object.visible_from;
   set.visible_to = end;
   set.cast_shadow = object.cast_shadow;

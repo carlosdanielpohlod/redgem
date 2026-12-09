@@ -60,6 +60,7 @@ struct ScatterSet {
   int mesh = kNoIndex;
   std::vector<ScatterDetail> details{};  // the base mesh's levels of detail, nearest first
   Vec3 tint = Vec3::one();
+  float glow = 1.0f;  // times its materials' glow (see GameObject)
   // Drawn only while this far from the camera, in meters (see GameObject).
   float visible_from = 0.0f;
   float visible_to = std::numeric_limits<float>::infinity();

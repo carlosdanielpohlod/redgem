@@ -79,8 +79,8 @@ SceneDesc card_with(const MaterialDesc& material) {
   sun.name = "Sun";
   sun.light = LightDesc{};
   sun.light->intensity = 0.0f;
-  const PropertyMap look = {{"ambient", kFullSky},   {"fog_density", kStill},  {"bloom", kStill},
-                            {"sun_glow", kStill},    {"auto_exposure", false}, {"vignette", kStill}};
+  const PropertyMap look = {{"ambient", kFullSky}, {"fog_density", kStill},  {"bloom", kStill},
+                            {"sun_glow", kStill},  {"auto_exposure", false}, {"vignette", kStill}};
   desc.nodes = {test::camera_at(kCamera), node, sun, environment_of(look)};
   return desc;
 }
@@ -113,4 +113,31 @@ TEST_CASE("a base color map reads the UV set its material says") {
   CHECK(red(middle_of(stage, card_with(painted), "uv_set_base_first")));
   painted.uv_sets.base_color = kSecondUvSet;
   CHECK(green(middle_of(stage, card_with(painted), "uv_set_base_second")));
+}
+
+TEST_CASE("a material's texture transform moves where its pictures are read") {
+  constexpr float kHalfOver = 0.5f;  // from the red half to the green one
+  RenderStage stage;
+  MaterialDesc painted;
+  painted.base_color_image = 0;
+  painted.uv_transform.offset_u = kHalfOver;
+  CHECK(green(middle_of(stage, card_with(painted), "uv_transform_offset")));
+  painted.uv_transform = UvTransform{};
+  painted.uv_transform.u_u = -1.0f;  // a mirror: 0.25 becomes -0.25, which repeats as 0.75
+  CHECK(green(middle_of(stage, card_with(painted), "uv_transform_mirror")));
+}
+
+TEST_CASE("an object's glow multiplies its material's, apart from other objects sharing it") {
+  RenderStage stage;
+  MaterialDesc glowing;
+  glowing.base_color = kBlack;
+  glowing.emissive = Vec3::one() * kGlow;
+  glowing.emissive_image = 0;
+  SceneDesc desc = card_with(glowing);
+  const ::Color lit = middle_of(stage, desc, "glow_as_its_material");
+  CHECK(red(lit));
+  desc.nodes[1].props["glow"] = 0.0;
+  const ::Color dark = middle_of(stage, desc, "glow_off");
+  CHECK(dark.r + kClearly < lit.r);  // only the sky's light on the black card is left
+  CHECK_FALSE(red(dark));
 }

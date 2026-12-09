@@ -5,8 +5,8 @@
 namespace redgem {
 namespace {
 using Json = nlohmann::json;
-constexpr int kCheckpointSchema = 1;
-constexpr std::size_t kCheckpointFields = 13;
+constexpr int kCheckpointSchema = 2;  // 2: an object's glow
+constexpr std::size_t kCheckpointFields = 14;
 constexpr const char* kParentField = "parent";
 constexpr const char* kParentCopyField = "parent_copy";
 constexpr float kColliderScaleTolerance = 1e-5f;

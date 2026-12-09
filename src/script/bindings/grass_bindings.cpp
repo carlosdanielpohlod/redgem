@@ -380,6 +380,7 @@ void set_looks(mrb_state* mrb, const FieldArgs& args, const GameObject& object, 
   looks.tints = tints_arg(mrb, args.tints);
   looks.tint_variation = static_cast<float>(from_to(mrb, args.variation, kNoShare, kWholeShare, "tint_variation"));
   set.tint = object.tint;
+  set.glow = object.glow;
   set.cast_shadow = object.cast_shadow;
   set.sways = object.sways;
   set.tints = scatter_tints(looks, args.request.seed, set.places.size());

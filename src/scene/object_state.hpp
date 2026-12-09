@@ -13,6 +13,7 @@ inline constexpr float kMaxCheckpointComponent = 1.0e6f;
 struct ObjectState {
   Transform local;
   Vec3 tint = Vec3::one();
+  float glow = 1.0f;
   bool visible = true;
 };
 struct ObjectPlacement {

@@ -253,7 +253,9 @@ loop until a script says otherwise (see [Control animations](scripting/gameplay.
 `tools/blender/walk_rig.py` gives a scanned standing person leg bones and a walk cycle.
 
 **Per-object color.** The property `tint = "#rrggbb"` multiplies the colors of an object's mesh, so
-copies sharing one mesh (cars, crates) can each have their own color.
+copies sharing one mesh (cars, crates) can each have their own color. Likewise `glow = 0.0`
+darkens the glow of one object's materials (one window of a street left dark while the rest are
+lit), and `glow = 2.0` makes it twice as bright; scripts set it with `GameObject#glow=`.
 
 **No shadow.** `cast_shadow = false` keeps an object out of the shadows (a sky dome, a glow, a
 light's shade): it is still drawn and still receives shadows. On a point or spot light the same
@@ -842,6 +844,7 @@ regenerates a whole level from code; `tools/blender/scene_kit.py` has helpers to
 | `impostor_from`, `impostor_atlas` | meters, pixels | Past `impostor_from` meters the object is drawn as pictures of its mesh on one quad (see "Impostors for far copies"); `impostor_atlas` is how many pixels across they are (1024 unless said, 256 to 2048, a power of two) |
 | `screen_size_from`, `screen_size_to`, `lod_radius`, `lod_fade`, `lod_level` | numbers | Experimental. The object is drawn only while its bounding sphere (`lod_radius` meters, times its scale) covers that share of the view's height, cross-fading with the next level over `lod_fade`. The editor writes them when it makes a model's levels of detail (see [import settings](import-settings.md)) |
 | `tint`     | `"#rrggbb"`                                    | Multiplies the colors of this object's mesh (copies sharing a mesh can differ) |
+| `glow`     | number, 0 or more                              | Multiplies the glow of this object's materials (1, the default, as they are) |
 | `cast_shadow` | `false` / `true`                            | `false` keeps the object out of the shadows (a sky dome); `true` on a point or spot light makes it cast shadows (off unless said) |
 | `view_model` | `false` / `true`                            | `true` draws the object and what is under it as the view model: a first-person weapon drawn over the world, never into a wall (see "A first-person weapon" in [gameplay.md](scripting/gameplay.md)) |
 | `sway`     | `true` / `false`                               | Whether the wind sways its foliage: unless said, yes, except on objects a skeleton moves (see "See-through materials and wind") |

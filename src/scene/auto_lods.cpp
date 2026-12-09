@@ -19,7 +19,7 @@ constexpr const char* kLevelMark = " LOD ";
 // not stray at all may take over at any size.
 constexpr float kAnySize = 1000.0f;
 // What a level copies of its object's props, so that it looks and behaves the same when drawn.
-constexpr const char* kDrawnProps[] = {props::kTint,    props::kCastShadow,  props::kSway,
+constexpr const char* kDrawnProps[] = {props::kTint,    props::kGlow,        props::kCastShadow, props::kSway,
                                        props::kVisible, props::kVisibleFrom, props::kVisibleTo};
 
 // A level made for a mesh: its own mesh, and the share of the view's height under which the

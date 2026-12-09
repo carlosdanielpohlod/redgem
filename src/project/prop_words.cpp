@@ -73,6 +73,7 @@ constexpr Word kWords[] = {
     flag(props::kSway),
     flag(props::kViewModel),
     {props::kTint, Kind::Color},
+    number(props::kGlow, 0.0, props::kBrightestGlow),
     flag(props::kPrefab),
     text(props::kPrefabFile),
     number(props::kVisibleFrom, 0.0, kFar),

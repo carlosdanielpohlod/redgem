@@ -124,6 +124,17 @@ struct UvSets {
   int emissive = kFirstUvSet;
 };
 
+// How a material's texture coordinates are moved, turned and stretched before its pictures are read
+// (glTF's KHR_texture_transform, the base color's): u' = u_u * u + u_v * v + offset_u, and so v'.
+struct UvTransform {
+  float u_u = 1.0f;
+  float u_v = 0.0f;
+  float v_u = 0.0f;
+  float v_v = 1.0f;
+  float offset_u = 0.0f;
+  float offset_v = 0.0f;
+};
+
 struct MaterialDesc {
   std::string name;
   Color base_color;
@@ -148,6 +159,7 @@ struct MaterialDesc {
   // shines with two soft highlights of its own (the material's custom property `shading = "skin"`).
   bool skin = false;
   UvSets uv_sets;
+  UvTransform uv_transform;  // of the base color's UV set: every picture read through that set
   // Leaves, grass, ferns: swaying in the wind, drawn on both sides and lit through by the sun from
   // behind (the material's custom property `foliage`). Not said, the engine tells from the material
   // and how it is drawn (see render_math::with_found_foliage).

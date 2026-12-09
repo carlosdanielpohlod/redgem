@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <nlohmann/json.hpp>
@@ -233,4 +234,58 @@ TEST_CASE("a clip's cubic-spline keys are played along their curve, not skipped"
   CHECK(sample_channel(channel, 0.25f)[0] < 0.5f);                   // eased in: slower than a line
   CHECK(sample_channel(channel, 1.0f)[0] == doctest::Approx(2.0f));
   CHECK_FALSE(warned_of_cubic(result));
+}
+
+TEST_CASE("a material's texture transform is read as one matrix: offset, then rotation, then scale") {
+  constexpr float kQuarterTurn = 1.5707964f;  // radians, as the file below says
+  constexpr float kScaleU = 2.0f;
+  constexpr float kScaleV = 3.0f;
+  constexpr float kOffsetU = 0.25f;
+  constexpr float kOffsetV = 0.5f;
+  const std::filesystem::path file = redgem::test::temp_root() / ("redgem-uv-" + make_scene_id() + ".glb");
+  GlbFile glb;
+  glb.json = nlohmann::json::parse(R"({
+    "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": []}],
+    "extensionsUsed": ["KHR_texture_transform"], "textures": [{}],
+    "materials": [
+      {"name": "Turned", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0, "extensions":
+        {"KHR_texture_transform": {"offset": [0.25, 0.5], "rotation": 1.5707964, "scale": [2, 3]}}}}},
+      {"name": "Plain", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}]})");
+  std::string error;
+  REQUIRE_MESSAGE(write_glb(file, glb, error), error);
+  const LoadResult result = load_gltf_scene(file.string());
+  std::filesystem::remove(file);
+  REQUIRE_MESSAGE(result.ok, result.error);
+  REQUIRE(result.scene.materials.size() == 2);
+  const UvTransform& turned = result.scene.materials[0].uv_transform;
+  // A quarter turn: u' = sin * scale_v * v, v' = -sin * scale_u * u.
+  CHECK(turned.u_u == doctest::Approx(std::cos(kQuarterTurn) * kScaleU).epsilon(kTolerance));
+  CHECK(turned.u_v == doctest::Approx(kScaleV));
+  CHECK(turned.v_u == doctest::Approx(-kScaleU));
+  CHECK(turned.v_v == doctest::Approx(std::cos(kQuarterTurn) * kScaleV).epsilon(kTolerance));
+  CHECK(turned.offset_u == doctest::Approx(kOffsetU));
+  CHECK(turned.offset_v == doctest::Approx(kOffsetV));
+  const UvTransform& plain = result.scene.materials[1].uv_transform;
+  CHECK(plain.u_u == 1.0f);
+  CHECK(plain.u_v == 0.0f);
+  CHECK(plain.offset_u == 0.0f);
+}
+
+TEST_CASE("a texture transform on the other UV set than the base color's moves nothing") {
+  const std::filesystem::path file = redgem::test::temp_root() / ("redgem-uv-other-" + make_scene_id() + ".glb");
+  GlbFile glb;
+  glb.json = nlohmann::json::parse(R"({
+    "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": []}],
+    "extensionsUsed": ["KHR_texture_transform"], "textures": [{}],
+    "materials": [{"name": "Tiled shade", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}},
+      "occlusionTexture": {"index": 0, "texCoord": 1, "extensions":
+        {"KHR_texture_transform": {"scale": [4, 4]}}}}]})");
+  std::string error;
+  REQUIRE_MESSAGE(write_glb(file, glb, error), error);
+  const LoadResult result = load_gltf_scene(file.string());
+  std::filesystem::remove(file);
+  REQUIRE_MESSAGE(result.ok, result.error);
+  REQUIRE(result.scene.materials.size() == 1);
+  CHECK(result.scene.materials[0].uv_transform.u_u == 1.0f);
+  CHECK(result.scene.materials[0].uv_sets.occlusion == kSecondUvSet);
 }
