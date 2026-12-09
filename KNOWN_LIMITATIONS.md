@@ -246,8 +246,11 @@ the same pull request.
   cache of welded meshes). The editor keeps the file's vertices (it writes them back), so its
   views, and the first scene of a Play run from the editor, draw unwelded meshes, more slowly. A material changed to `blend` while the game runs
   keeps the triangle order welding gave it, not the file's.
-- Of glTF's material extensions the engine reads clearcoat, emissive strength and WebP textures.
-  Transmission, sheen, specular, IOR, anisotropy, volume and texture transforms are ignored.
+- Of glTF's material extensions the engine reads clearcoat, emissive strength, specular, IOR,
+  WebP textures and texture transforms. A material takes one texture transform, its base color's
+  (or its first slot's that has one), for every picture read through the base color's UV set;
+  pictures on the other set are not moved, and far trees' impostor pictures ignore it.
+  Transmission, sheen, anisotropy and volume are ignored.
 - Indirect light comes from the sky and one live capture around the camera: no lightmaps, light
   probes or baked lighting, so interiors and deep shade are lit by the sky. Baked lightmaps are a
   planned follow-up.
@@ -292,9 +295,9 @@ the same pull request.
   OpenGL only, not on a phone.
   On OpenGL ES 3 they rely on what the engine already needs there (half-float textures that can
   be drawn into): a phone that cannot draw several samples a pixel draws one, and says so.
-- `Material.set_emission` changes every material of that name at once: one object cannot glow
-  apart from the others that share its material. Each machine keeps its own glow, so a networked
-  game sets it on every machine.
+- `Material.set_emission` changes every material of that name at once; one object's glow apart
+  from the others is only a multiple of it (`GameObject#glow=`, kept in a checkpoint), not
+  another color. Each machine keeps its own glow, so a networked game sets it on every machine.
 
 ## Multiplayer
 

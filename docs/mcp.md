@@ -174,6 +174,7 @@ environment object, its [settings](#environment) are checked as `environment` ch
 | `true` or `false` (or 0 or 1) | `trigger`, `wheel`, `visible`, `cast_shadow`, `sway`, `view_model`, `prefab`, `hitbox`, `environment` |
 | a text | `layer`, `tag`, `script`, `prefab_file`, `region`, `joint_to` |
 | `"#rrggbb"` | `tint` |
+| times its materials' glow, 0 to 1000 | `glow` |
 | kilograms, 0.001 to 1000000 | `mass` |
 | kg/m³, 0.001 to 100000 | `density` |
 | meters, 0 or more | `visible_from`, `visible_to`, `lod_radius`, `impostor_from`, `joint_min`, `joint_max` |

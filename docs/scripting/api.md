@@ -174,6 +174,8 @@ An object of the scene, as scripts see it. See [behaviours.md](behaviours.md).
 - `add_component(Class klass, **untyped settings) -> Behaviour | nil`: attaches a behaviour; settings are what its prop reads
 - `tint -> Vector3`: the color its colors are multiplied by
 - `tint = Vector3 | Array[Numeric] color`: multiplies its colors: [1.0, 0.5, 0.5]
+- `glow -> Float`: how much its materials' glow is multiplied by (1 as they are)
+- `glow = Numeric amount`: multiplies its materials' glow, apart from other objects sharing them: 0 dark, 2 twice as bright
 - `morph(String | Symbol name, Numeric | nil weight = nil) -> Numeric | nil`: the weight of a shape key (morph target) of its mesh and the meshes under it, or sets it: morph(:Smile, 0.7); nil when no part has the key, ArgumentError when setting one none has *Experimental.*
 - `morph_names -> Array[Symbol]`: the names of the shape keys of its mesh and the meshes under it, as symbols *Experimental.*
 

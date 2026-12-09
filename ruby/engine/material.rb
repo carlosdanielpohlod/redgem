@@ -1,6 +1,7 @@
 # The glow of the scene's materials, by the name they have in the scene's file, changed while the
 # game runs: lit windows at night, a sign switched on. Every material of that name glows, in every
-# object that has it, spawned copies and later scenes too, until reset_emission.
+# object that has it, spawned copies and later scenes too, until reset_emission. One object's glow
+# apart from the others sharing its material is its own: GameObject#glow= multiplies it (0 dark).
 #
 #   Material.set_emission("window_glass", [255, 190, 120], strength: 4.0)
 #   Material.reset_emission("window_glass")    # as the file says again

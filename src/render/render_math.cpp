@@ -35,6 +35,10 @@ Vector4 uv_sets_vector(const UvSets& sets) {
           static_cast<float>(sets.occlusion), static_cast<float>(sets.emissive)};
 }
 
+Vector4 uv_turn_vector(const UvTransform& transform) {
+  return {transform.u_u - 1.0f, transform.u_v, transform.v_u, transform.v_v - 1.0f};
+}
+
 std::array<float, kColorChannels> color_floats(::Color color) {
   const float full = static_cast<float>(config::kMaxColorByte);
   return {static_cast<float>(color.r) / full, static_cast<float>(color.g) / full, static_cast<float>(color.b) / full,

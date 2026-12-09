@@ -1,5 +1,7 @@
 // A scene's objects, made out of what a file describes.
 
+#include <algorithm>
+
 #include "scene/props.hpp"
 #include "scene/scene.hpp"
 
@@ -69,6 +71,7 @@ void apply_props(const PropertyMap& props, GameObject& object) {
   if (const auto tint = get_string(props, props::kTint)) {
     object.tint = parse_hex_color(*tint).value_or(Vec3::one());
   }
+  object.glow = std::clamp(number_or(props, props::kGlow, 1.0f), 0.0f, props::kBrightestGlow);
   apply_distances(props, object);
 }
 

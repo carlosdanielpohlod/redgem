@@ -86,6 +86,8 @@ struct LitUniforms {
   int has_surface_map = kNoLocation;
   int occlusion_strength = kNoLocation;
   int base_color_set = kNoLocation;
+  int uv_turn = kNoLocation;
+  int uv_offset = kNoLocation;
   int uv_sets = kNoLocation;
   int water_ready = kNoLocation;
   int water_absorption = kNoLocation;
@@ -185,6 +187,8 @@ struct DepthUniforms {
   ImpostorUniforms impostor;
   int alpha_cutoff = kNoLocation;
   int base_color_set = kNoLocation;
+  int uv_turn = kNoLocation;
+  int uv_offset = kNoLocation;
   int view_position = kNoLocation;
   int wind = kNoLocation;
   int time = kNoLocation;
@@ -204,6 +208,8 @@ struct MotionUniforms {
   int alpha_cutoff = kNoLocation;
   int alpha_ceiling = kNoLocation;
   int base_color_set = kNoLocation;
+  int uv_turn = kNoLocation;
+  int uv_offset = kNoLocation;
   int covering = kNoLocation;
   int alpha_dithered = kNoLocation;
   int wind = kNoLocation;

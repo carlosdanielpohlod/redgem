@@ -229,6 +229,12 @@ class GameObject
   # multiplies its colors: [1.0, 0.5, 0.5]
   %a{redgem:stable}
   def tint=: (Vector3 | Array[Numeric] color) -> (Vector3 | Array[Numeric])
+  # how much its materials' glow is multiplied by (1 as they are)
+  %a{redgem:stable}
+  def glow: () -> Float
+  # multiplies its materials' glow, apart from other objects sharing them: 0 dark, 2 twice as bright
+  %a{redgem:stable}
+  def glow=: (Numeric amount) -> Float
   # the weight of a shape key (morph target) of its mesh and the meshes under it, or sets it: morph(:Smile, 0.7); nil when no part has the key, ArgumentError when setting one none has
   %a{redgem:experimental}
   def morph: (String | Symbol name, ?Numeric | nil weight) -> (Numeric | nil)

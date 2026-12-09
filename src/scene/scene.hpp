@@ -74,6 +74,9 @@ struct GameObject {
   PropertyMap props;
   bool visible = true;
   Vec3 tint = Vec3::one();  // multiplies the colors of this object's mesh (prop `tint = "#rrggbb"`)
+  // Multiplies the glow of this object's materials (prop `glow`): 0 dark, 1 as they are, 2 twice as
+  // bright. One window of many sharing a material lit, the rest dark.
+  float glow = 1.0f;
   // The shape keys (morph targets) of its mesh by name, and how much of each it shows: the mesh's
   // own weights at first, then what clips (weights channels) and scripts (GameObject#morph) set.
   std::vector<std::string> morph_names;

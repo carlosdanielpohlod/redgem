@@ -97,7 +97,7 @@ void main() {
   color += ambientOf(n, v, albedo, f0, rough, metal, occlusion) * ambientStrength;
   color += aroundThroughLeaf(flatNormal, albedo) * ambientStrength * occlusion;
 
-  vec3 glow = emissive;
+  vec3 glow = emissive * fragGlow;
   if (hasEmissiveMap > SWITCH_ON) glow *= linearFromSrgb(texture(emissiveMap, uvOf(uvSets.w)).rgb);
 #ifdef CLEARCOAT
   if (coatWeight > 0.0) glow *= 1.0 - coatBlend(v);

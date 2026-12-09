@@ -59,9 +59,17 @@ uniform float levelScale;
 uniform vec4 levelRange;
 // The UV set the material's base color reads (0 or 1), and so the one every pass cuts its alpha by.
 uniform float baseColorSet;
+// How the material moves, turns and stretches that set's coordinates (KHR_texture_transform): how
+// far its matrix is from none (u_u - 1, u_v, v_u, v_v - 1, so that unsent it is none), and its offset.
+uniform vec4 uvTurn;
+uniform vec2 uvOffset;
 const float SECOND_UV_SET = 0.5;  // a set above this is the second
 
-vec2 baseUv() { return baseColorSet > SECOND_UV_SET ? vertexTexCoord2 : vertexTexCoord; }
+vec2 transformedUv(vec2 uv) {
+  return uv + vec2(dot(uvTurn.xy, uv), dot(uvTurn.zw, uv)) + uvOffset;
+}
+
+vec2 baseUv() { return transformedUv(baseColorSet > SECOND_UV_SET ? vertexTexCoord2 : vertexTexCoord); }
 vec2 otherUv() { return baseColorSet > SECOND_UV_SET ? vertexTexCoord : vertexTexCoord2; }
 )GLSL";
 
@@ -229,6 +237,7 @@ out vec2 fragOtherTexCoord;              // the other one
 out vec4 fragColor;
 out vec3 fragNormal;
 flat out vec3 fragTint;
+flat out float fragGlow;                 // times the material's glow, per copy
 flat out vec4 fragCopy;                  // kept as it fades out (x) and in (y), lit as facing up (z), of blades (w)
 flat out vec3 fragUp;
 out vec3 fragLocal;                      // the vertex in its mesh's own space (terrains' weights are laid over it)
@@ -237,8 +246,10 @@ void main() {
   int record = int(instanceSlot) * TEXELS_PER_INSTANCE;
   vec4 look = texelOf(frameTexels, record + LOOK_TEXEL);
   mat4 toWorld = matrixOf(frameTexels, record);
+  vec4 lastNormalColumn = texelOf(frameTexels, record + NORMAL_TEXEL + 2);  // (its fourth float: the glow)
   mat3 normalToWorld = mat3(texelOf(frameTexels, record + NORMAL_TEXEL).xyz, texelOf(frameTexels, record + NORMAL_TEXEL + 1).xyz,
-                            texelOf(frameTexels, record + NORMAL_TEXEL + 2).xyz);
+                            lastNormalColumn.xyz);
+  fragGlow = lastNormalColumn.w;
   vec4 copy = copyOf(record);
   fragCopy = bladesCopy(vec4(keptOf(copy, length(toWorld[3].xyz - viewPos)), copy.w, 0.0));
   fragUp = copy.w > 0.0 ? normalize(mat3(toWorld) * UP) : UP;  // (only grass asks for it)

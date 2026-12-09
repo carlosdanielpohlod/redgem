@@ -52,6 +52,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - A vehicle's `drive` (`all`, `front` or `rear`), `engine_torque`, `suspension_travel`,
   `suspension_frequency` and `suspension_damping` properties tune how it drives.
 - `Audio.follow_camera` (and `=`): whether the sound listener follows `Camera.main`.
+- `GameObject#glow=` and the object property `glow`: multiply one object's glow apart from the
+  others sharing its material, so one window of a street lights up while the rest stay dark (0
+  dark, 1 as the material says).
+- glTF texture transforms (KHR_texture_transform) are read: a material's pictures are moved,
+  turned and stretched as its base color's transform says.
+
 - Low fog (`fog_falloff`) and `haze` lie over the sky too, lit as they are over the ground, so a
   thick low fog fades into the horizon instead of standing out against it. Fog as thick at every
   height leaves the sky clear, as before.

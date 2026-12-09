@@ -41,6 +41,7 @@ TEST_CASE("no two properties share a name") {
                                props::kTerrainCells,
                                props::kPrefab,
                                props::kTint,
+                               props::kGlow,
                                props::kVisibleFrom,
                                props::kVisibleTo,
                                props::kCastShadow,

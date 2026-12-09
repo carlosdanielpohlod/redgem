@@ -24,12 +24,14 @@ TEST_CASE("object state round trips quaternion poses without Euler conversion") 
   object.local.scale = {2, 3, 4};
   object.tint = {0.2f, 0.5f, 0.7f};
   object.visible = false;
+  object.glow = 0.25f;
   const auto restored = read_object_state(object_state_json(capture_object_state(object)));
   CHECK(approx_equal(restored.local.position, object.local.position, test::kTolerance));
   CHECK(approx_equal(rotate(restored.local.rotation, Vec3::up()), object.local.up(), test::kTolerance));
   CHECK(approx_equal(restored.local.scale, object.local.scale, test::kTolerance));
   CHECK_FALSE(restored.visible);
   CHECK(approx_equal(restored.tint, object.tint, test::kTolerance));
+  CHECK(restored.glow == doctest::Approx(object.glow));
 }
 
 TEST_CASE("malformed object states reject missing values and invalid quaternion components") {
@@ -39,6 +41,7 @@ TEST_CASE("malformed object states reject missing values and invalid quaternion 
   SUBCASE("oversized position") { data["local_position"][0] = double(kMaxCheckpointComponent) * 2; }
   SUBCASE("wrong vector length") { data["tint"] = {1, 0}; }
   SUBCASE("wrong visibility") { data["visible"] = 1; }
+  SUBCASE("wrong glow") { data["glow"] = "bright"; }
   SUBCASE("missing field") { data.erase("local_scale"); }
   CHECK_THROWS(read_object_state(data));
 }

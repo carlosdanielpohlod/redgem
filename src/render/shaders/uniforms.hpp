@@ -141,6 +141,8 @@ inline constexpr const char* kHasSpecularColorMap = "hasSpecularColorMap";
 inline constexpr const char* kSpecularMap = "specularMap";
 inline constexpr const char* kSpecularColorMap = "specularColorMap";
 inline constexpr const char* kBaseColorSet = "baseColorSet";
+inline constexpr const char* kUvTurn = "uvTurn";
+inline constexpr const char* kUvOffset = "uvOffset";
 inline constexpr const char* kUvSets = "uvSets";
 // Post-processing.
 inline constexpr const char* kThreshold = "threshold";

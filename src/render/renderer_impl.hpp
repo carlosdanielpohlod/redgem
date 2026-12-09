@@ -247,6 +247,7 @@ struct RecordSource {
   float first_bone = 0.0f;
   float first_morph = 0.0f;
   float sway = 0.0f;
+  float glow = 0.0f;
   float record = 0.0f;            // its number
   render_math::DrawnRange range;  // where it fades
 };
@@ -995,7 +996,13 @@ struct Renderer::Impl {
   bool apply_material(int index, render_math::AlphaPass pass);
   bool apply_factors(const MaterialDesc& factors, render_math::AlphaPass pass);
   void send_surface(const MaterialDesc& factors);
-  void send_uv_sets(const UvSets& sets, render_math::AlphaPass pass);
+  void send_uv_sets(const MaterialDesc& factors, render_math::AlphaPass pass);
+  struct BaseUvUniforms {
+    int set;
+    int turn;
+    int offset;
+  };
+  void send_base_uv(const Shader& program, const BaseUvUniforms& at, float base, const UvTransform& transform) const;
   void send_clearcoat(const ClearcoatDesc& coat);
   void send_specular(const SpecularDesc& specular);
   void cover_edges(bool cut_out);

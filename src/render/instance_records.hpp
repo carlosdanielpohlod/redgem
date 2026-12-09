@@ -5,7 +5,8 @@
 //   texels 0-3  where it is: its model matrix, a column each
 //   texels 4-6  how its normals turn: the columns of its normal matrix; the first one's fourth float
 //               is how much the wind sways it (1, or 0 for one that does not sway), the second
-//               one's where the shape keys it shows are (kNoMorphs: none; see morph_shapes.hpp)
+//               one's where the shape keys it shows are (kNoMorphs: none; see morph_shapes.hpp),
+//               the third one's how much its materials glow (GameObject::glow)
 //   texel  7    its tint (red, green, blue), and where its skeleton's first bone is (kNoBones: none)
 //   texel  8    how a scattered copy fades: the distances it is drawn from and to, the meters it
 //               fades over at their ends (0: it does not), and how much it is lit as facing up
@@ -27,6 +28,7 @@ inline constexpr int kNormalTexel = 4;  // where a record's normal matrix starts
 inline constexpr int kLookTexel = 7;    // where its tint and first bone are
 inline constexpr int kCopyTexel = 8;    // where how it fades is
 inline constexpr int kMorphTexel = 5;   // the normal matrix's second column, whose fourth float has room
+inline constexpr int kGlowTexel = 6;    // the normal matrix's third column, likewise
 
 inline constexpr float kSways = 1.0f;
 inline constexpr float kStill = 0.0f;
@@ -44,6 +46,7 @@ struct InstanceLook {
   // Where the shape keys it shows are (none: kNoMorphs). Last, so the copies made field by field
   // above (renderer_scatter.cpp) keep their order.
   float first_morph = kNoMorphs;
+  float glow = 1.0f;  // times its materials' glow
 };
 
 // The first texel of instance `number`'s record.

@@ -40,7 +40,8 @@ render_math::LevelSpan span_of(const render_math::DrawnRange& range) {
 // Whether a record would be written from the very same as last time.
 bool same(const RecordSource& a, const RecordSource& b) {
   return same(a.world, b.world) && same(a.tint, b.tint) && a.first_bone == b.first_bone &&
-         a.first_morph == b.first_morph && a.sway == b.sway && a.record == b.record && same(a.range, b.range);
+         a.first_morph == b.first_morph && a.sway == b.sway && a.glow == b.glow && a.record == b.record &&
+         same(a.range, b.range);
 }
 
 // Where a fading object's record says it fades (none for the rest, whose shader then works out no noise).
@@ -69,6 +70,7 @@ bool in_view_model(const Scene& scene, const GameObject& object) {
 render_math::InstanceLook look_of(const GameObject& object, float first_bone, const render_math::DrawnRange& range) {
   render_math::InstanceLook look{object.tint, first_bone};
   look.sway = object.sways ? render_math::kSways : render_math::kStill;
+  look.glow = object.glow;
   fade_in_look(range, look);
   return look;
 }
@@ -185,7 +187,8 @@ bool Renderer::Impl::write_record(std::size_t slot, const render_math::InstanceL
                                   const render_math::DrawnRange& range) {
   const std::size_t record = scattered_records + slot;
   const RecordSource source{
-      worlds[slot], look.tint, look.first_bone, look.first_morph, look.sway, static_cast<float>(record), range};
+      worlds[slot], look.tint, look.first_bone, look.first_morph, look.sway, look.glow, static_cast<float>(record),
+      range};
   RecordSource& last = record_sources[slot];
   if (same(source, last)) return true;
   if (!render_math::write_instance(texels, record, model_matrix(worlds[slot]), look)) return false;

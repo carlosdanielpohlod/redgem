@@ -42,6 +42,8 @@ Vec3 to_vec3(Vector3 v);
 // The UV sets of a material's metallic-roughness, normal, occlusion and emissive maps, as the lit
 // shader's uvSets takes them (x, y, z, w).
 Vector4 uv_sets_vector(const UvSets& sets);
+// A material's texture transform as the vertex shader's uvTurn takes it: its matrix less none's.
+Vector4 uv_turn_vector(const UvTransform& transform);
 // A color's four channels as the 0..1 numbers shaders take.
 std::array<float, kColorChannels> color_floats(::Color color);
 // A glTF matrix (16 floats, column by column) as a raylib Matrix (whose fields are declared row by row).

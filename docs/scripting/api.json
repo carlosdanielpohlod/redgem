@@ -642,6 +642,23 @@
           "about": "multiplies its colors: [1.0, 0.5, 0.5]"
         },
         {
+          "name": "glow",
+          "stability": "stable",
+          "params": [],
+          "returns": {"type": "Float"},
+          "about": "how much its materials' glow is multiplied by (1 as they are)"
+        },
+        {
+          "name": "glow=",
+          "stability": "stable",
+          "params": [
+            {"name": "amount", "type": "Numeric"}
+          ],
+          "returns": {"type": "Float"},
+          "about": "multiplies its materials' glow, apart from other objects sharing them: 0 dark, 2 twice as bright",
+          "example": "window.glow = 0.0"
+        },
+        {
           "name": "morph",
           "stability": "experimental",
           "params": [
