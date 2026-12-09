@@ -106,7 +106,9 @@ void Renderer::Impl::draw_motion(std::size_t first, Vec3 viewer) {
   ObjectPass objects{begin_mesh_pass(motion_shader, motion_instance_slot), motion_uniforms.skinned,
                      motion_morph_locations(), render_math::AlphaPass::Motion, render_math::View{}};
   send_motion_frame(viewer);
+  send_size_angle(motion_shader, size_angle_drawn);
   draw_batches(first, objects);
+  send_size_angle(motion_shader, kNoSizeFade);
   face_forward(objects);
   end_mesh_pass();
   rlEnableColorBlend();

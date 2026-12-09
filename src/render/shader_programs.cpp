@@ -301,7 +301,8 @@ ImpostorUniforms find_impostor_uniforms(const Shader& program) {
 }
 
 LevelUniforms find_level_uniforms(const Shader& program) {
-  return {GetShaderLocation(program, shaders::kLevelScale), GetShaderLocation(program, shaders::kLevelRange)};
+  return {GetShaderLocation(program, shaders::kLevelScale), GetShaderLocation(program, shaders::kLevelRange),
+          GetShaderLocation(program, shaders::kSizeAngle), GetShaderLocation(program, shaders::kMeshSphere)};
 }
 
 DepthUniforms find_depth_uniforms(const Shader& depth) {

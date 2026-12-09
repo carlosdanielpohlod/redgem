@@ -71,6 +71,8 @@ ImpostorUniforms find_impostor_uniforms(const Shader& program);
 struct LevelUniforms {
   int scale = kNoLocation;
   int range = kNoLocation;
+  int size_angle = kNoLocation;   // the smallest a copy is drawn at (copies fade out before it)
+  int mesh_sphere = kNoLocation;  // the sphere around the drawn mesh (middle, radius)
 };
 LevelUniforms find_level_uniforms(const Shader& program);
 

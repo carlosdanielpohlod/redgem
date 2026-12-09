@@ -188,6 +188,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- Small plants and other small objects no longer pop in as the camera walks toward them: a part
+  shrinking toward the smallest size a frame draws fades out through dithered pixels before it is
+  left out.
+- Glass and leaf cards in front of a waterfall's sheet or foam pool show over it, not behind it: a
+  lake's or river's water is drawn before every other see-through thing, and sheets and pools are
+  sorted with the rest by distance.
 - A game's `tests/` folder is no longer shipped in its builds.
 - A relay's, a server's or a hosted game's TLS private key is wiped from memory once it is read:
   its PEM text is read and written past the file streams' buffers and zeroed before it is freed.

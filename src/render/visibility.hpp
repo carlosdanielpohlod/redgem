@@ -43,6 +43,9 @@ BoundingSphere skinned_sphere(const Bounds& bounds, const Matrix& first_bone);
 // The smallest angle (radians) a part may look to still be drawn: `asked` when positive, or the
 // usual one of the pass.
 float smallest_angle_drawn(float asked, bool depth_pass);
+
+// Half of a box's diagonal: the radius of the sphere around it.
+float half_diagonal(const Bounds& bounds);
 // False for objects that are never drawn: destroyed, hidden, without a (known) mesh, or prefabs
 // outside the editor.
 bool has_something_to_draw(const GameObject& object, bool show_prefabs, std::size_t mesh_count);

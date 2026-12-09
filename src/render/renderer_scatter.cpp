@@ -217,10 +217,37 @@ void Renderer::Impl::send_level_scale(const Shader& program, const render_detail
   render_detail::send(program, levels.scale, bias);
 }
 
-int Renderer::Impl::level_range_location(const Shader& program) const {
-  if (program.id == depth_shader.id) return depth_uniforms.levels.range;
-  if (program.id == motion_shader.id) return motion_uniforms.levels.range;
-  return lit_uniforms.levels.range;
+const render_detail::LevelUniforms& Renderer::Impl::levels_of(const Shader& program) const {
+  if (program.id == depth_shader.id) return depth_uniforms.levels;
+  if (program.id == motion_shader.id) return motion_uniforms.levels;
+  return lit_uniforms.levels;
+}
+
+int Renderer::Impl::level_range_location(const Shader& program) const { return levels_of(program).range; }
+
+// The sphere a mesh's copies are sized by as they shrink out of sight (see send_size_angle).
+void Renderer::Impl::use_mesh_sphere(int mesh, const ObjectPass& pass) {
+  const Vector4 sphere = fading_sphere(mesh);
+  render_detail::send(pass.meshes.shader, levels_of(pass.meshes.shader).mesh_sphere, sphere);
+}
+
+// The sphere around a mesh (an impostor's: around the mesh it pictures) in its own space, as the
+// frame judges its size by (render_math::world_sphere): its middle, and its radius in w.
+Vector4 Renderer::Impl::fading_sphere(int mesh) const {
+  if (render_math::is_impostor_mesh(mesh)) {
+    const render_math::ImpostorSphere& sphere = impostors[render_math::impostor_number(mesh)].sphere;
+    return {sphere.center.x, sphere.center.y, sphere.center.z, sphere.radius};
+  }
+  if (!is_index_of(mesh, mesh_bounds.size())) return {0.0f, 0.0f, 0.0f, render_detail::kNoSizeFade};
+  const Bounds& bounds = mesh_bounds[static_cast<std::size_t>(mesh)];
+  const Vec3 middle = bounds.center();
+  return {middle.x, middle.y, middle.z, render_math::half_diagonal(bounds)};
+}
+
+// The smallest a pass draws a copy at (View::min_angle; 0: copies do not fade by their size). The
+// see-through and motion passes draw what the last lit pass gathered, so they take its angle.
+void Renderer::Impl::send_size_angle(const Shader& program, float angle) {
+  render_detail::send(program, levels_of(program).size_angle, angle);
 }
 
 void Renderer::Impl::use_level_range(int range, ObjectPass& pass) {

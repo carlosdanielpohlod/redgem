@@ -57,6 +57,12 @@ uniform float time;
 // distances (from, to, faded over) instead of its record's.
 uniform float levelScale;
 uniform vec4 levelRange;
+// Copies too small to see are not drawn (render_math::too_small_to_see): one that looks smaller than
+// SIZE_FADE_FROM times sizeAngle (radians, radius over distance; 0: none) fades out until it is
+// left out, so a fern does not pop in as one walks toward it. meshSphere: the sphere around the
+// mesh, in its own space (its middle, and its radius in w; 0: no fade).
+uniform float sizeAngle;
+uniform vec4 meshSphere;
 // The UV set the material's base color reads (0 or 1), and so the one every pass cuts its alpha by.
 uniform float baseColorSet;
 // How the material moves, turns and stretches that set's coordinates (KHR_texture_transform): how
@@ -200,6 +206,26 @@ vec2 keptOf(vec4 copy, float distance) {
   return vec2(clamp((abs(copy.y) - judgedAt(copy.y, distance)) / copy.z, 0.0, 1.0), fadingIn);
 }
 
+const float SIZE_FADE_FROM = 2.0;  // times sizeAngle: drawn whole down to this
+const float SIZE_FADE_TO = 1.05;   // and gone a little before the engine leaves it out
+
+// How much of a copy placed by `toWorld` is kept as it shrinks out of sight: judged by its sphere,
+// as the engine judges it. (A posed copy's skeleton sizes it: it does not fade by its size.)
+float keptBySize(mat4 toWorld, bool posedCopy) {
+  if (posedCopy || sizeAngle <= 0.0 || meshSphere.w <= 0.0) return 1.0;
+  float scale = max(length(toWorld[0].xyz), max(length(toWorld[1].xyz), length(toWorld[2].xyz)));
+  float radius = meshSphere.w * scale;
+  float distance = length((toWorld * vec4(meshSphere.xyz, 1.0)).xyz - viewPos);
+  float looks = radius / (max(distance, radius) * sizeAngle);
+  return clamp((looks - SIZE_FADE_TO) / (SIZE_FADE_FROM - SIZE_FADE_TO), 0.0, 1.0);
+}
+
+// How much of a copy is kept: its record's (or its level's) fade at its distance, and its size's.
+vec2 keptCopy(vec4 copy, mat4 toWorld, bool posedCopy) {
+  vec2 kept = keptOf(copy, length(toWorld[3].xyz - viewPos));
+  return vec2(kept.x * keptBySize(toWorld, posedCopy), kept.y);
+}
+
 // How the copy whose record starts at `record` fades: its record's distances, or the level's it is drawn as.
 vec4 copyOf(int record) {
   vec4 own = texelOf(frameTexels, record + COPY_TEXEL);
@@ -251,7 +277,7 @@ void main() {
                             lastNormalColumn.xyz);
   fragGlow = lastNormalColumn.w;
   vec4 copy = copyOf(record);
-  fragCopy = bladesCopy(vec4(keptOf(copy, length(toWorld[3].xyz - viewPos)), copy.w, 0.0));
+  fragCopy = bladesCopy(vec4(keptCopy(copy, toWorld, posed(look)), copy.w, 0.0));
   fragUp = copy.w > 0.0 ? normalize(mat3(toWorld) * UP) : UP;  // (only grass asks for it)
   float ground = toWorld[3].y;
   Blade blade = Blade(vertexPosition, vertexNormal, baseUv(), vec3(1.0), NOT_ACROSS);

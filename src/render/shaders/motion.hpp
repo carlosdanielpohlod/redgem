@@ -38,14 +38,14 @@ out vec3 fragLocal;  // the vertex in its mesh's own space (where an impostor's 
 void main() {
   int record = int(instanceSlot) * TEXELS_PER_INSTANCE;
   mat4 toWorld = matrixOf(frameTexels, record);
-  fragCopy = bladesCopy(vec4(keptOf(copyOf(record), length(toWorld[3].xyz - viewPos)), 0.0, 0.0));
+  vec4 look = texelOf(frameTexels, record + LOOK_TEXEL);
+  fragCopy = bladesCopy(vec4(keptCopy(copyOf(record), toWorld, posed(look)), 0.0, 0.0));
   Blade blade = Blade(vertexPosition, vertexNormal, baseUv(), vec3(1.0), NOT_ACROSS);
   if (drawsBlades()) blade = bladeAt(vertexPosition, toWorld[3].xyz);
   if (drawsImpostor()) blade = impostorVertex(toWorld);
   fragTexCoord = blade.uv;
   fragBladeAcross = blade.across;
   fragColor = drawsBlades() ? bladeColor(blade) : vertexColor;
-  vec4 look = texelOf(frameTexels, record + LOOK_TEXEL);
   float ground = toWorld[3].y;
   if (posed(look)) toWorld = skeletonPose(frameTexels, int(look.a));
   vec3 origin = toWorld[3].xyz;

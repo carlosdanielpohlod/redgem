@@ -85,6 +85,7 @@ namespace redgem {
 namespace render_detail {
 
 inline constexpr float kUsualDetail = 0.0f;  // the smallest angle a pass draws: smallest_angle_drawn's own
+inline constexpr float kNoSizeFade = 0.0f;   // a size angle that fades no copy (send_size_angle)
 inline constexpr int kNoLevelRangeYet = -2;  // no level range sent yet (kOwnRange is one: the records')
 inline constexpr int kNoMaterialYet = -2;    // no material index (kNoIndex is the fallback material)
 inline constexpr ::Color kWhite{config::kMaxColorByte, config::kMaxColorByte, config::kMaxColorByte,
@@ -503,6 +504,7 @@ struct Renderer::Impl {
   Material fallback_material{};
   std::vector<std::vector<GpuPrimitive>> meshes;  // per MeshDesc
   std::vector<Bounds> mesh_bounds;                // per MeshDesc, in the mesh's own space
+  float size_angle_drawn = 0.0f;                  // the smallest the last lit pass drew a copy at (send_size_angle)
   std::vector<GpuBlades> blade_looks;             // of the blade meshes' parts (GpuPrimitive::blades)
   std::vector<int> blade_meshes;                  // which meshes are of blades
   // Impostors, by number (render_math::impostor_mesh names one as a mesh), and the bake's shader.
@@ -673,13 +675,13 @@ struct Renderer::Impl {
   std::vector<render_math::SeeThroughDraw> see_through;  // the frame's, in the order they are drawn
   std::vector<bool> see_through_meshes;                  // by mesh: whether a part of it is drawn see-through
   bool any_see_through = false;                          // of any mesh: when none is, nothing is gathered
-  std::vector<bool> water_layer_meshes;                  // by mesh: whether it has a falling sheet or foam pool
-  int next_face = 0;                                     // the cube face captured this frame
-  int faces_captured = 0;                                // reflections switch on once all six exist
-  int frames_since_face = 0;                             // frames since a face was captured
-  Vector3 face_eye{};                                    // where the last face was captured from
-  float face_time = 0.0f;                                // and when (seconds, the renderer's clock)
-  bool blades_drawn = true;                              // whether passes draw blade fields (reflections do not)
+  std::vector<bool> opaque_water_meshes;  // by mesh: whether it is a lake's or river's water (opaque_water_mesh)
+  int next_face = 0;                      // the cube face captured this frame
+  int faces_captured = 0;                 // reflections switch on once all six exist
+  int frames_since_face = 0;              // frames since a face was captured
+  Vector3 face_eye{};                     // where the last face was captured from
+  float face_time = 0.0f;                 // and when (seconds, the renderer's clock)
+  bool blades_drawn = true;               // whether passes draw blade fields (reflections do not)
 
   // --- What lives as long as the window (renderer_pipeline.cpp) ----------------------------------
 
@@ -1062,7 +1064,6 @@ struct Renderer::Impl {
   // The gathered see-through draws, in the order they were sorted in.
   void draw_sorted_see_through(ObjectPass& pass);
   // How far a see-through draw is, to sort them back to front (water layers go last).
-  float see_through_distance(int mesh, Vec3 middle, Vec3 viewer) const;
   void draw_see_through_copies(const render_math::SeeThroughDraw& draw, ObjectPass& pass);
 
   // --- Scattered copies (renderer_scatter.cpp) -------------------------------------------------
@@ -1123,6 +1124,11 @@ struct Renderer::Impl {
   void lay_out_made(const render_math::DrawnLevel& level, int source, float fade);
   // Where the shader of a pass takes the distances of a level drawn from another's records.
   int level_range_location(const Shader& program) const;
+  const render_detail::LevelUniforms& levels_of(const Shader& program) const;
+  void use_mesh_sphere(int mesh, const ObjectPass& pass);
+  Vector4 fading_sphere(int mesh) const;
+  void send_size_angle(const Shader& program, float angle);
+  void draw_sized(std::size_t first, ObjectPass& objects, bool depth_pass);
   // Sends a pass's level scale, its `bias` (level_span.hpp), to `levels`' shader.
   void send_level_scale(const Shader& program, const render_detail::LevelUniforms& levels, float bias);
   // Hands the pass's shader the distances of `range` (InstanceBatch::range), when it changes.
