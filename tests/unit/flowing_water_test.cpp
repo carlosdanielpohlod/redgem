@@ -438,3 +438,11 @@ TEST_CASE("a falling sheet's material carries how soon it takes in air") {
   CHECK(sheet.water.aeration == doctest::Approx(2.0f));
   CHECK(flowing_material("River", WaterFlow::River, FlowLook{}).water.aeration == doctest::Approx(kSheetAeration));
 }
+
+TEST_CASE("a falling sheet's material carries how far its spray wets; a river's wets nothing") {
+  FallShape fall;
+  fall.wet = 3.0f;
+  CHECK(sheet_material("Sheet", fall, FlowLook{}).water.wet == doctest::Approx(3.0f));
+  CHECK(sheet_material("Sheet", FallShape{}, FlowLook{}).water.wet == doctest::Approx(kSheetWet));
+  CHECK(flowing_material("River", WaterFlow::River, FlowLook{}).water.wet == doctest::Approx(0.0f));
+}

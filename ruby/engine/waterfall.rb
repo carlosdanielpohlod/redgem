@@ -14,13 +14,15 @@
 # a little irregular; cheaper than still water from the scene file. mist: false leaves out the mist,
 # spray and drops. density: how solid the sheet stays down to its foot, from 0 (broken into clumps
 # and drops) to 1 (whole). aeration: how soon it takes in air and turns white, from 0 (clear all the
-# way down) to 4 (1 as usual: white from about halfway down a fall of a few meters).
+# way down) to 4 (1 as usual: white from about halfway down a fall of a few meters). wet: how many
+# meters round the fall its spray wets the rock and ground, darker and glossy (0 dry, up to 10).
 # color:, absorption:, ripple:, ripple_length: as River.new's.
 # sound: a looping sound of the game's sounds/ folder played at its foot, at volume:.
 class Waterfall
   SPEED = 1.5
   DENSITY = 0.8
   AERATION = 1.0
+  WET = 1.5
   SOUND_NEAR = 6.0   # meters within which its sound is at full volume
   SOUND_FAR = 90.0   # and beyond which it is not heard
   # Where the water lands, at a few places across its foot (shares of its width from the middle):
@@ -42,18 +44,18 @@ class Waterfall
   attr_reader :object
 
   def initialize(points:, width:, speed: SPEED, pool: nil, basin: nil, density: DENSITY, aeration: AERATION,
-                 mist: true, sound: nil, volume: River::VOLUME, name: "Waterfall", **look)
+                 wet: WET, mist: true, sound: nil, volume: River::VOLUME, name: "Waterfall", **look)
     points = River.vectors(points)
-    body = Waterfall.body(density, aeration)
+    body = Waterfall.body(density, aeration, wet)
     @object = Waterfall.__make(name.to_s, points, width.to_f, speed.to_f, (pool || width).to_f, basin.to_f, body,
                                River.look(**look))
     @emitters = mist ? Waterfall.emitters(@object, points, width) : []
     @sounds = sound ? River.sounds([points.last], sound, volume) : []
   end
 
-  # What the engine makes its sheet of: [density, aeration], each its default when nil.
-  def self.body(density, aeration)
-    [(density || DENSITY).to_f, (aeration || AERATION).to_f]
+  # What the engine makes its sheet of: [density, aeration, wet], each its default when nil.
+  def self.body(density, aeration, wet)
+    [(density || DENSITY).to_f, (aeration || AERATION).to_f, (wet || WET).to_f]
   end
 
   # Takes the waterfall away, its mist and its sound: true the first time.

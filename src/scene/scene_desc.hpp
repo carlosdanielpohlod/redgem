@@ -109,6 +109,7 @@ struct WaterDesc {
   float refraction = kWaterRefraction;
   WaterFlow flow = WaterFlow::Still;
   float aeration = 1.0f;  // a falling sheet's: how soon it takes in air and whitens (1 as usual)
+  float wet = 0.0f;       // meters round its mesh that its spray wets (darker, glossy): 0 none
 };
 
 // glTF metallic-roughness material. Image fields index SceneDesc::images (kNoIndex when absent).

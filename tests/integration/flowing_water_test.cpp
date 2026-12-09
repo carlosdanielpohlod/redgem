@@ -188,6 +188,20 @@ TEST_CASE("Waterfall.new takes how solid its sheet stays and how soon it whitens
   CHECK(fails(*engine, "Waterfall.new(points: [Vector3[0, 5, 0], Vector3[0, 0, 1]], width: 2, aeration: 9)"));
 }
 
+TEST_CASE("Waterfall.new takes how far its spray wets the rock round it") {
+  const SceneDesc scene = dry_scene();
+  auto engine = engine_for(scene);
+  const std::size_t materials = engine->scene_desc().materials.size();
+  ruby(*engine, "Waterfall.new(points: [Vector3[10, 8, 0], Vector3[10, 2, 2]], width: 2.0, wet: 4)");
+  CHECK(engine->scene_desc().materials[materials].water.wet == doctest::Approx(4.0f));
+  ruby(*engine, "Waterfall.new(points: [Vector3[10, 8, 0], Vector3[10, 2, 2]], width: 2.0, wet: 0)");
+  CHECK(engine->scene_desc().materials[materials + 2].water.wet == doctest::Approx(0.0f));
+  ruby(*engine, "Waterfall.new(points: [Vector3[10, 8, 0], Vector3[10, 2, 2]], width: 2.0)");
+  CHECK(engine->scene_desc().materials[materials + 4].water.wet == doctest::Approx(kSheetWet));
+  CHECK(fails(*engine, "Waterfall.new(points: [Vector3[0, 5, 0], Vector3[0, 0, 1]], width: 2, wet: -1)"));
+  CHECK(fails(*engine, "Waterfall.new(points: [Vector3[0, 5, 0], Vector3[0, 0, 1]], width: 2, wet: 11)"));
+}
+
 TEST_CASE("a river and a waterfall are taken away once, with their mist") {
   const SceneDesc scene = dry_scene();
   auto engine = engine_for(scene);

@@ -49,6 +49,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- Waterfalls wet the rock and ground round them: darker, and glossy under a film of water, out to
+  `wet:` meters from the sheet and its pool (`Waterfall.new`, `1.5` unless given; `0` keeps them
+  dry), the edge of the wet ragged. The four waterfalls nearest the camera wet what is round them.
 - `Transform#yaw`: the heading an object faces, in degrees, whatever Euler angles `rotation` reads
   back as (past a quarter turn, `rotation.y` reads as `180 - yaw` with x and z at 180).
 - `scatter:` for particles (`Particles.burst`, `Particles.emitter`): how much of the sun's light a

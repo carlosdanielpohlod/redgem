@@ -239,7 +239,7 @@ void Renderer::Impl::adopt_staged(const SceneDesc& desc) {
   textures = std::move(staged.textures);
   meshes = std::move(staged.meshes);
   morph_deltas = std::move(staged.morph_deltas);
-  for (std::size_t m = 0; m < meshes.size(); ++m) mesh_bounds.push_back(render_math::drawn_bounds(desc.meshes[m]));
+  for (std::size_t m = 0; m < meshes.size(); ++m) note_mesh_bounds(desc, m);
   note_blade_meshes(desc, 0);
   staged = {};
 }
@@ -306,11 +306,16 @@ void Renderer::Impl::refresh_material_values(const SceneDesc& desc) {
   skins = desc.skins;
 }
 
+void Renderer::Impl::note_mesh_bounds(const SceneDesc& desc, std::size_t mesh) {
+  mesh_bounds.push_back(render_math::drawn_bounds(desc.meshes[mesh]));
+  mesh_spray.push_back(render_math::spray_box(desc.meshes[mesh], desc.materials));
+}
+
 void Renderer::Impl::upload_new_meshes(const SceneDesc& desc) {
   const std::size_t first = meshes.size();
   for (std::size_t m = meshes.size(); m < desc.meshes.size(); ++m) {
     meshes.push_back(upload_mesh(desc.meshes[m], morph_deltas));
-    mesh_bounds.push_back(render_math::drawn_bounds(desc.meshes[m]));
+    note_mesh_bounds(desc, m);
   }
   note_blade_meshes(desc, first);
   if (morph_deltas.size() != morph_texture_floats) remake_morph_texture();
@@ -414,6 +419,7 @@ void Renderer::Impl::release_meshes() {
   }
   meshes.clear();
   mesh_bounds.clear();
+  mesh_spray.clear();
   blade_looks.clear();
   blade_meshes.clear();
   blade_columns.clear();

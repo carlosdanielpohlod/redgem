@@ -562,6 +562,34 @@ TEST_CASE("a waterfall down a cliff: ropes lit on their sunward sides, glowing a
   CHECK(pool_middle(raking).detail() > kBoilDetail);  // its pool churns: boils, darker seams between them
 }
 
+namespace {
+
+// The cliff beside a showcase's sheet, in its spray, and far out to its left, out of it (shares of
+// the picture as kSheetMiddle's).
+constexpr std::array<float, 4> kCliffBeside{0.3f, 0.4f, 0.3f, 0.6f};
+constexpr std::array<float, 4> kCliffAway{0.0f, 0.06f, 0.3f, 0.6f};
+constexpr double kWetDarker = 0.85;  // of the dry rock's brightness: wet rock is no brighter than this
+constexpr double kDryAlike = 0.02;   // how much rock out of the spray may change, of its brightness
+
+Picture wet_picture(RenderStage& stage, float wet, const std::string& name) {
+  SceneDesc desc = showcase(kRakingSun, true);
+  desc.materials[kSheetMaterial].water.wet = wet;
+  stage.set_clock(0.0);
+  stage.upload(desc);
+  return stage.draw(Scene::from_desc(desc), name);
+}
+
+}  // namespace
+
+TEST_CASE("a waterfall's spray darkens the rock beside it, and none out of its reach") {
+  RenderStage stage(kShowWidth, kShowHeight);
+  const Picture dry = wet_picture(stage, 0.0f, "waterfall_rock_dry");
+  const Picture wet = wet_picture(stage, kSheetWet, "waterfall_rock_wet");
+  CHECK(region(wet, kCliffBeside).mean() < region(dry, kCliffBeside).mean() * kWetDarker);
+  const double away = region(dry, kCliffAway).mean();
+  CHECK(std::abs(region(wet, kCliffAway).mean() - away) < away * kDryAlike);
+}
+
 TEST_CASE("a waterfall's mist glows seen against the sun, and is a faint veil with the sun behind the eye") {
   RenderStage stage;
   SceneDesc desc = misty_valley();

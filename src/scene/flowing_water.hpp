@@ -47,12 +47,15 @@ MeshDesc river_mesh(const std::string& name, const RiverShape& river, int materi
 inline constexpr float kSheetDensity = 0.8f;   // how solid a sheet still is at its foot (1 at its lip)
 inline constexpr float kSheetAeration = 1.0f;  // how soon it takes in air and whitens (as usual)
 inline constexpr float kMostAeration = 4.0f;
+inline constexpr float kSheetWet = 1.5f;  // meters round a fall that its spray wets
+inline constexpr float kMostWet = 10.0f;
 
 // A waterfall: the curve its sheet falls along (from the lip down; with only the lip and the
 // foot, the arc of water thrown off the lip), how wide it is at the lip, how fast it leaves the
-// lip, the radius of the foam pool where it lands (0: none), how solid it stays and how soon it
-// whitens. The sheet starts on the water just before the lip and bends over it in a round curve,
-// its crest bowed and its sides rounded back like thick water's; the pool is a soft round blob.
+// lip, the radius of the foam pool where it lands (0: none), how solid it stays, how soon it
+// whitens and how far round it its spray wets the rock. The sheet starts on the water just before
+// the lip and bends over it in a round curve, its crest bowed and its sides rounded back like
+// thick water's; the pool is a soft round blob.
 struct FallShape {
   std::vector<Vec3> points;
   float width = 1.0f;
@@ -60,6 +63,7 @@ struct FallShape {
   float pool = 0.0f;
   float density = kSheetDensity;    // 0 (all broken into clumps and drops at its foot) to 1 (whole)
   float aeration = kSheetAeration;  // 0 (clear all the way down) to kMostAeration (white soon)
+  float wet = kSheetWet;            // meters, 0 (dry round it) to kMostWet
 };
 
 // The curve the sheet falls along: from the water before the lip, through the given points (or for

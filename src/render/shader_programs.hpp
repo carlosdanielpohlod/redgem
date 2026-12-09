@@ -99,6 +99,8 @@ struct LitUniforms {
   int water_planes = kNoLocation;
   int water_background = kNoLocation;
   int water_depth = kNoLocation;
+  int wet_zones = kNoLocation;       // per frame: where spray wets the scene (render/wet_zones.hpp)
+  int wet_zone_count = kNoLocation;
   int coat_factor = kNoLocation;
   int coat_roughness = kNoLocation;
   int has_coat_factor_map = kNoLocation;
