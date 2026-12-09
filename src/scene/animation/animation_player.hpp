@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -272,6 +273,8 @@ class AnimationPlayer {
   void pose_followers(Scene& scene);
   // Lays every scene clip that is posing over the objects `options` wants.
   void apply_scene_clips(Scene& scene, PoseOptions options) const;
+  enum class Answer : unsigned char { Unknown, Yes, No };
+  std::function<bool(ObjectId)> follows_the_scene(const Scene& scene) const;
   void advance_track(std::optional<Track>& track, float dt) const;
   // Moves one character's own clips on and poses it. True once nothing of its own is left.
   bool advance_manual_own(ObjectId character, Own& own, float dt, Scene& scene);

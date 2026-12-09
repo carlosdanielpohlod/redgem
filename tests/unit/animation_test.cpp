@@ -102,3 +102,45 @@ TEST_CASE("copies of animated nodes move like the original, each at its own offs
   scene.finalize_destroy(copy[1]);
   CHECK(scene.copies_of(1) == std::vector<ObjectId>{copy_of_copy[1]});
 }
+
+namespace {
+
+constexpr ObjectId kRoot = 0;
+constexpr ObjectId kChild = 1;
+constexpr ObjectId kStranger = 2;
+
+// A root holding a child, and a third node on its own.
+Scene family() {
+  SceneDesc desc;
+  desc.nodes.resize(3);
+  desc.nodes[kRoot].children = {kChild};
+  desc.nodes[kChild].parent = kRoot;
+  return Scene::from_desc(desc);
+}
+
+}  // namespace
+
+TEST_CASE("a character's clip nodes are its own and what it holds, a copy's those it was copied from") {
+  Scene scene = family();
+  CHECK(clip_nodes(scene, kRoot) == std::vector<int>{kRoot, kChild});
+  CHECK(clip_nodes(scene, kStranger) == std::vector<int>{kStranger});
+  const std::vector<ObjectId> copy = scene.clone(kRoot);
+  REQUIRE(copy.size() == 2);
+  CHECK(clip_nodes(scene, copy.front()) == std::vector<int>{kRoot, kChild});
+}
+
+TEST_CASE("a clip laid over some nodes only leaves the others where they are") {
+  Scene scene = family();
+  AnimationDesc clip;
+  clip.duration = 2.0f;
+  for (const ObjectId node : {kChild, kStranger}) {
+    AnimationChannel channel = slide();
+    channel.node = node;
+    clip.channels.push_back(channel);
+  }
+  PoseOptions options;
+  options.nodes = clip_nodes(scene, kRoot);
+  apply_animation(clip, 1.0f, scene, options);
+  CHECK(scene.at(kChild).local.position.x == doctest::Approx(10.0f));
+  CHECK(scene.at(kStranger).local.position.x == doctest::Approx(0.0f));
+}

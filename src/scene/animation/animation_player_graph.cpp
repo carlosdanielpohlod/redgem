@@ -173,9 +173,9 @@ void AnimationPlayer::pose_graph(ObjectId character, const GraphAnimation& graph
   std::vector<AnimationGraphSample> samples;
   append_samples(graph.from, 1.0f - graph.blend, *clips_, samples);
   append_samples(graph.to, graph.blend, *clips_, samples);
-  const AnimationDesc pose = blended_animation(*clips_, samples, rest_, blend_layout_);
   PoseOptions options = character_options(character, kWhole, scene);
   options.offsets = false;
+  const AnimationDesc pose = blended_animation(*clips_, samples, rest_, blend_layout_, options.nodes);
   apply_animation(pose, 0.0f, scene, options);
   weigh_graph_samples(character, samples, scene);
 }

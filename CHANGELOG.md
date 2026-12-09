@@ -188,6 +188,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- Characters with clips of their own (animation graphs, `play_on`) no longer slow a scene with many
+  animated objects: each is posed through its own nodes' channels, not every channel of every
+  scene clip. In a forest scene with 52 clips and 24 characters, posing went from 14 ms a frame
+  to under 2 ms.
 - Small plants and other small objects no longer pop in as the camera walks toward them: a part
   shrinking toward the smallest size a frame draws fades out through dithered pixels before it is
   left out.
