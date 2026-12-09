@@ -1,0 +1,18 @@
+{
+  "studio": "My Studio",
+  "network": true,
+  "physics": {
+    "layers": ["default", "hitbox", "fighter"],
+    "collides": { "hitbox": [] }
+  },
+  "input": {
+    "actions": {
+      "fire": ["mouse:left", "pad:right_bumper"],
+      "reload": ["key:r", "pad:x"]
+    },
+    "axes": {
+      "look_x": { "pad_axis": "right_x" },
+      "look_y": { "pad_axis": "right_y" }
+    }
+  }
+}

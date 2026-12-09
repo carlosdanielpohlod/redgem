@@ -98,7 +98,7 @@ TEST_CASE("the templates are the folders of templates/ with a template.json, eac
     CHECK(icon_of_its_own(known));
   }
   CHECK(names == folders);
-  CHECK(template_names("|") == "empty|menu-only|multiplayer-levels|platformer|third-person|top-down");
+  CHECK(template_names("|") == "empty|fps|menu-only|multiplayer-levels|platformer|third-person|top-down");
   // What a new game starts from when nothing else is asked for is one of them.
   CHECK(std::find(names.begin(), names.end(), kDefaultTemplate) != names.end());
 }
@@ -250,8 +250,8 @@ TEST_CASE("games are not created over existing work or from unknown templates") 
   CHECK(error.find("not empty") != std::string::npos);
   CHECK_FALSE(create_game(fresh("nope"), "racing", error));
   CHECK(error ==
-        "unknown template 'racing': the templates are empty, menu-only, multiplayer-levels, platformer, third-person, "
-        "top-down");
+        "unknown template 'racing': the templates are empty, fps, menu-only, multiplayer-levels, platformer, "
+        "third-person, top-down");
   // The files every game gets are no template of their own.
   CHECK_FALSE(create_game(fresh("shared"), "_shared", error));
   CHECK(error.rfind("unknown template '_shared'", 0) == 0);

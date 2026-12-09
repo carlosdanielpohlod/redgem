@@ -1,0 +1,10 @@
+{
+  "hud.health": "Health {hp}",
+  "hud.rounds": "{rounds} rounds",
+  "hud.reloading": "Reloading",
+  "hud.score": "Red {red} : {blue} Blue    Round {round}    {clock}",
+  "hud.won": "{team} wins the round",
+  "hud.draw": "Draw",
+  "hud.team.red": "Red",
+  "hud.team.blue": "Blue"
+}
