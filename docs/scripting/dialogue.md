@@ -60,7 +60,7 @@ itself calls `Dialogue.start("baker", actor: hero, speaker: baker)` from its own
 
 | Key | What it is |
 |---|---|
-| `text` | The line: an I18n key. Every node has one. |
+| `text` | The line: an I18n key. Every node has one. Its `{placeholders}` show GameVariables. |
 | `speaker` | Who says it: the I18n key of the name shown. |
 | `voice` | A sound in `sounds/` for the line, named as `Audio.play` names one (`"baker/hello"` is `sounds/baker/hello.ogg`). See [Voice](#voice). |
 | `effects` | What happens as the conversation reaches the node. |

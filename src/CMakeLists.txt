@@ -282,6 +282,7 @@ redgem_add_library(redgem_net
   net/movement_rules.cpp
   net/secure/tls_basics.cpp
   net/secure/fingerprint.cpp
+  net/secure/secret_text.cpp
   net/secure/tls_identity.cpp
   net/secure/tls_session.cpp
   net/secure/server_pins.cpp

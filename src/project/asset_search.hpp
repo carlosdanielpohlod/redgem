@@ -26,6 +26,8 @@ enum class AssetKind { Model, Texture, Sound, Script, Prefab };
 inline constexpr std::size_t kDefaultSearchLimit = 20;
 // A search that lists everything it finds: its limit.
 inline constexpr std::size_t kNoSearchLimit = 0;
+// A kind's folder is read no further than this many files: a search answers, it does not walk a disk.
+inline constexpr std::size_t kMostAssetsOfAKind = 10000;
 
 // An asset of a game.
 struct AssetEntry {
@@ -52,11 +54,20 @@ struct SearchResult {
 // The word a kind is called by ("model", "texture", "sound", "script", "prefab"), and back.
 const char* kind_word(AssetKind kind);
 std::optional<AssetKind> kind_named(const std::string& word);
+// The folder of a game a kind's assets are in ("models", "images"...).
+const char* kind_folder(AssetKind kind);
 // Every kind's word, between `separator`s: "model|texture|...".
 std::string kind_words(const std::string& separator);
 
-// Every asset of a game, by path. Links and hidden files (".name") are left out.
-std::vector<AssetEntry> game_assets(const std::filesystem::path& game_dir);
+// A game's assets, by path, and the kinds whose folder held more than were read.
+struct GameAssets {
+  std::vector<AssetEntry> entries;
+  std::vector<AssetKind> cut_short;
+};
+
+// Every asset of a game, at most `most_of_a_kind` of each kind (the rest of a kind's folder is
+// left unread, and the kind is in `cut_short`). Links and hidden files (".name") are left out.
+GameAssets game_assets(const std::filesystem::path& game_dir, std::size_t most_of_a_kind = kMostAssetsOfAKind);
 
 SearchResult<AssetEntry> search_assets(const std::vector<AssetEntry>& assets, const AssetQuery& query);
 SearchResult<GameTemplate> search_templates(const std::vector<GameTemplate>& templates, const std::string& words,

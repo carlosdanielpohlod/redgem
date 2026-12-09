@@ -24,8 +24,6 @@ constexpr int kTextHoldsWord = 10;
 constexpr int kNoMatch = 0;
 // The score of everything when no word is asked for: all match, none better.
 constexpr int kEveryMatch = 1;
-// A kind's folder is read no further than this many files: a search answers, it does not walk a disk.
-constexpr std::size_t kMostAssetsOfAKind = 10000;
 constexpr char kHiddenMark = '.';
 
 struct KindFolder {
@@ -94,9 +92,11 @@ AssetEntry entry_of(const KindFolder& kind, const fs::path& folder, const fs::pa
   return {(fs::path(kind.folder) / relative).generic_string(), kind.kind, folder_tags(relative)};
 }
 
-// Whether a walk of a folder goes on: it did not fail, has files left, and found few enough.
-bool keeps_reading(const fs::recursive_directory_iterator& files, const std::error_code& error, std::size_t found) {
-  return !error && files != fs::recursive_directory_iterator() && found < kMostAssetsOfAKind;
+// Whether a walk of a folder goes on: it did not fail, has files left, and has not yet found one
+// more than it keeps (which tells it the folder held more).
+bool keeps_reading(const fs::recursive_directory_iterator& files, const std::error_code& error, std::size_t found,
+                   std::size_t most) {
+  return !error && files != fs::recursive_directory_iterator() && found <= most;
 }
 
 // Takes the file a walk is at as an asset; a hidden one is left out, and so is what a hidden folder holds.
@@ -109,14 +109,18 @@ void visit(fs::recursive_directory_iterator& files, const KindFolder& kind, cons
   if (listed_file(*files)) assets.push_back(entry_of(kind, folder, files->path()));
 }
 
-void add_kind(const fs::path& game_dir, const KindFolder& kind, std::vector<AssetEntry>& assets) {
+// Adds a kind's assets, at most `most` of them: true when its folder held more.
+bool add_kind(const fs::path& game_dir, const KindFolder& kind, std::size_t most, std::vector<AssetEntry>& assets) {
   const fs::path folder = game_dir / kind.folder;
   std::error_code error;
-  if (fs::is_symlink(folder, error)) return;
+  if (fs::is_symlink(folder, error)) return false;
   fs::recursive_directory_iterator files(folder, fs::directory_options::skip_permission_denied, error);
   const std::size_t before = assets.size();
-  for (; keeps_reading(files, error, assets.size() - before); files.increment(error))
+  for (; keeps_reading(files, error, assets.size() - before, most); files.increment(error))
     visit(files, kind, folder, assets);
+  if (assets.size() - before <= most) return false;
+  assets.pop_back();
+  return true;
 }
 
 SearchFields asset_fields(const AssetEntry& asset) {
@@ -206,11 +210,21 @@ std::string kind_words(const std::string& separator) {
   return words;
 }
 
-std::vector<AssetEntry> game_assets(const fs::path& game_dir) {
-  std::vector<AssetEntry> assets;
-  for (const KindFolder& kind : kKindFolders) add_kind(game_dir, kind, assets);
-  std::sort(assets.begin(), assets.end(), [](const AssetEntry& a, const AssetEntry& b) { return a.path < b.path; });
+GameAssets game_assets(const fs::path& game_dir, std::size_t most_of_a_kind) {
+  GameAssets assets;
+  for (const KindFolder& kind : kKindFolders) {
+    if (add_kind(game_dir, kind, most_of_a_kind, assets.entries)) assets.cut_short.push_back(kind.kind);
+  }
+  std::sort(assets.entries.begin(), assets.entries.end(),
+            [](const AssetEntry& a, const AssetEntry& b) { return a.path < b.path; });
   return assets;
+}
+
+const char* kind_folder(AssetKind kind) {
+  for (const KindFolder& known : kKindFolders) {
+    if (known.kind == kind) return known.folder;
+  }
+  return kKindFolders[0].folder;
 }
 
 int match_score(const SearchFields& fields, const std::string& words) {

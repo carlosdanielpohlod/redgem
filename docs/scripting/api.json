@@ -7503,6 +7503,24 @@
           "about": "whether this machine's player is in a conversation, or left one this frame"
         },
         {
+          "name": "placeholders",
+          "stability": "experimental",
+          "static": true,
+          "params": [],
+          "returns": {"type": "Hash[Symbol, untyped]"},
+          "about": "what a line's, a speaker's and a choice's {placeholders} are filled from: every GameVariable, by its name"
+        },
+        {
+          "name": "shown",
+          "stability": "experimental",
+          "static": true,
+          "params": [
+            {"name": "key", "type": "String | Symbol"}
+          ],
+          "returns": {"type": "String"},
+          "about": "the text of a dialogue's I18n key with its {placeholders} filled from GameVariables"
+        },
+        {
           "name": "stop",
           "stability": "experimental",
           "static": true,

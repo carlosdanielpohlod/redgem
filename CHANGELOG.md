@@ -58,6 +58,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - glTF texture transforms (KHR_texture_transform) are read: a material's pictures are moved,
   turned and stretched as its base color's transform says.
 
+- A dialogue's line, speaker name and choices fill their `{placeholders}` from GameVariables
+  (`"Bread costs {price}"` shows `GameVariables[:price]`); `Dialogue.placeholders` lists them.
+- `redgem assets` (and MCP `asset_search`) says which asset folder held more than the 10,000
+  files it searches.
 - Low fog (`fog_falloff`) and `haze` lie over the sky too, lit as they are over the ground, so a
   thick low fog fades into the horizon instead of standing out against it. Fog as thick at every
   height leaves the sky clear, as before.
@@ -185,6 +189,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 ### Fixed
 
 - A game's `tests/` folder is no longer shipped in its builds.
+- A relay's, a server's or a hosted game's TLS private key is wiped from memory once it is read:
+  its PEM text is read and written past the file streams' buffers and zeroed before it is freed.
 - Gray pictures, ground layers' color pictures, and UI and particle pictures whose import settings
   ask for mipmaps get their smaller copies made in linear light, as 8-bit color pictures did: a
   fine light and dark pattern on them no longer darkens from afar.

@@ -1,6 +1,7 @@
 add_executable(redgem_tests
   test_main.cpp
   unit/math_test.cpp
+  unit/secret_text_test.cpp
   unit/collision_layers_test.cpp
   unit/body_limit_test.cpp
   unit/nav_settings_test.cpp

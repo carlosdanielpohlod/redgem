@@ -60,7 +60,7 @@ module EditorPreview
     # Every choice of the line, those whose conditions do not hold too.
     def choices_of(node)
       (node["choices"] || []).each_with_index.map do |choice, index|
-        { index: index, text: I18n.t(choice["text"]), if: choice["if"] || [], effects: choice["effects"] || [],
+        { index: index, text: Dialogue.shown(choice["text"]), if: choice["if"] || [], effects: choice["effects"] || [],
           next: choice["next"], offered: Dialogue::Rules.hold?(choice["if"]) }
       end
     end

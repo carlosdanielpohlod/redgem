@@ -54,11 +54,26 @@ std::string more_line(std::size_t shown, std::size_t matched) {
   return tr("project.search.more", {{"count", std::to_string(matched - shown)}}) + "\n";
 }
 
-std::string assets_text(const SearchResult<AssetEntry>& result) {
+// A line for each kind whose folder held more files than a search reads.
+std::string cut_short_lines(const std::vector<AssetKind>& cut_short) {
+  std::string text;
+  for (const AssetKind kind : cut_short) {
+    text +=
+        tr("project.search.cut_short", {{"count", std::to_string(kMostAssetsOfAKind)}, {"folder", kind_folder(kind)}}) +
+        "\n";
+  }
+  return text;
+}
+
+std::string found_lines(const SearchResult<AssetEntry>& result) {
   if (result.found.empty()) return std::string(tr("project.search.no_assets")) + "\n";
   std::string text;
   for (const AssetEntry& asset : result.found) text += std::string(kind_word(asset.kind)) + " " + asset.path + "\n";
   return text + more_line(result.found.size(), result.matched);
+}
+
+std::string assets_text(const GameAssets& assets, const AssetQuery& query) {
+  return found_lines(search_assets(assets.entries, query)) + cut_short_lines(assets.cut_short);
 }
 
 std::vector<std::string> template_list() {
@@ -119,7 +134,7 @@ ToolResult search_game(const ToolLine& line) {
   std::string problem;
   const auto query = asset_query(line, problem);
   if (!query) return usage_failure(problem, assets_usage());
-  return answer(assets_text(search_assets(game_assets(game_dir), *query)));
+  return answer(assets_text(game_assets(game_dir), *query));
 }
 
 }  // namespace
