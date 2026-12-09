@@ -156,6 +156,15 @@ Vec3 at_least(Vec3 value, float lowest) {
   return {std::max(value.x, lowest), std::max(value.y, lowest), std::max(value.z, lowest)};
 }
 
+float away_from_zero(float value, float least) {
+  if (std::fabs(value) >= least) return value;
+  return std::signbit(value) ? -least : least;
+}
+
+Vec3 away_from_zero(Vec3 value, float least) {
+  return {away_from_zero(value.x, least), away_from_zero(value.y, least), away_from_zero(value.z, least)};
+}
+
 SculptMode reversed(SculptMode mode) {
   if (mode == SculptMode::Raise) return SculptMode::Lower;
   return mode == SculptMode::Lower ? SculptMode::Raise : mode;

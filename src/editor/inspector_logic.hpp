@@ -86,7 +86,8 @@ enum class TransformPart { Position, Rotation, Scale };
 inline constexpr int kAxes = 3;  // x, y, z
 // One part of a placement as the Inspector shows it (the rotation in degrees about each axis).
 Vec3 part_of(const Transform& local, TransformPart part);
-// The placement with one number of one part changed to `value` (a scale never below `min_scale`).
+// The placement with one number of one part changed to `value` (a scale never nearer zero than
+// `min_scale`: a negative one mirrors).
 Transform with_axis(Transform local, TransformPart part, int axis, float value, float min_scale);
 // One number of a vector: x, y or z.
 float axis_of(Vec3 value, int axis);

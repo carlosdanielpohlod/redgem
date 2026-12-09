@@ -198,6 +198,12 @@ class Engine {
   void start_scripts();
 
  private:
+  // A hit box with a body, and the size (its world scale) the body was made at.
+  struct HitboxBody {
+    ObjectHandle handle;
+    Vec3 scale;
+  };
+
   explicit Engine(const EngineOptions& options);
 
   // Starting up, in this order (the first scene is in place by then).
@@ -312,9 +318,15 @@ class Engine {
   // character controller goes there through the physics, sliding along walls; anything else is
   // moved there.
   void apply_root_motion();
+  // The frame's pose before the scripts run: the clips moved on, heads turned, root motion taken
+  // and the hit boxes where their bones are.
+  void pose_by_clips(float delta);
   // Puts the bodies of the hit boxes where their bones are now, at once: a ray cast in this frame's
-  // scripts meets the pose this frame shows, not the one of the last physics step.
+  // scripts meets the pose this frame shows, not the one of the last physics step. A box whose
+  // bone was scaled gets a body of its new size.
   void snap_hitboxes();
+  void snap_hitbox(HitboxBody& hitbox);
+  void rebuild_hitbox(ObjectId id);
   void move_by(ObjectId object, const RootMotion& motion);
   // Hands the moments the characters' clips went past to the scripts listening (animation.on).
   void hand_on_animation_events();
@@ -419,7 +431,7 @@ class Engine {
   HeadAims head_aims_;
   ParticleSystem particles_;
   ParticleEmitters particle_emitters_;
-  std::vector<ObjectHandle> hitboxes_;  // hit boxes with bodies (note_hitboxes), while they last
+  std::vector<HitboxBody> hitboxes_;  // hit boxes with bodies (note_hitboxes), while they last
   DecalSystem decals_;
   WaterInteractions water_;
   std::vector<ControlCircle> controls_;  // the touch controls of the frame being shown

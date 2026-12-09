@@ -4,6 +4,7 @@
 #include <iterator>
 #include <set>
 
+#include "editor/editor_logic.hpp"
 #include "scene/props.hpp"
 
 namespace redgem::inspector_logic {
@@ -52,7 +53,8 @@ Transform with_axis(Transform local, TransformPart part, int axis, float value, 
   const Vec3 changed = with_axis(part_of(local, part), axis, value);
   if (part == TransformPart::Position) local.position = changed;
   if (part == TransformPart::Rotation) local.rotation = quat_from_euler_degrees(changed);
-  if (part == TransformPart::Scale) local.scale = with_axis(local.scale, axis, std::max(value, min_scale));
+  if (part == TransformPart::Scale)
+    local.scale = with_axis(local.scale, axis, editor_logic::away_from_zero(value, min_scale));
   return local;
 }
 

@@ -18,8 +18,12 @@
 #include "scene/props.hpp"
 
 namespace redgem {
-
 namespace {
+
+// How far (meters a side) a hit box's size may drift from its body's before the body is made again:
+// far less than a scaled bone changes it, more than a float's rounding.
+constexpr float kHitboxScaleTolerance = 1e-4f;
+
 // How many loading frames a bake was spread over, when more than one.
 std::string frames_spread(int frames) {
   if (frames <= 1) return "";
@@ -134,7 +138,7 @@ void Engine::install_world(SceneActivation& incoming) {
   runtime_prefab_bytes_ = 0;
   scene_desc_ = std::move(incoming.desc());
   scene_ = std::move(incoming.scene());
-  render_poses_.clear();  // (the old scene's objects are not the new one's)
+  render_poses_.forget();  // (the old scene's objects are not the new one's)
   lag_.clear();
   adopt_physics(incoming.take_physics());
   water_.reset(scene_desc_);
@@ -174,17 +178,35 @@ bool Engine::is_hitbox(ObjectId id) const {
 
 void Engine::note_hitboxes(const std::vector<std::pair<ObjectId, ObjectId>>& copies) {
   for (const auto& [original, id] : copies) {
-    if (is_hitbox(id)) hitboxes_.push_back(scene_.handle(id));
+    if (is_hitbox(id)) hitboxes_.push_back({scene_.handle(id), scene_.world_transform(id).scale});
   }
 }
 
 void Engine::snap_hitboxes() {
-  const auto gone = [this](ObjectHandle hitbox) { return scene_.resolve(hitbox) == kNoObject; };
+  const auto gone = [this](const HitboxBody& hitbox) { return scene_.resolve(hitbox.handle) == kNoObject; };
   hitboxes_.erase(std::remove_if(hitboxes_.begin(), hitboxes_.end(), gone), hitboxes_.end());
-  for (const ObjectHandle hitbox : hitboxes_) {
-    const ObjectId id = scene_.resolve(hitbox);
-    physics_->teleport(id, scene_.world_transform(id));
+  for (HitboxBody& hitbox : hitboxes_) snap_hitbox(hitbox);
+}
+
+void Engine::snap_hitbox(HitboxBody& hitbox) {
+  const ObjectId id = scene_.resolve(hitbox.handle);
+  const Transform world = scene_.world_transform(id);
+  if (!approx_equal(world.scale, hitbox.scale, kHitboxScaleTolerance)) {
+    rebuild_hitbox(id);
+    hitbox.scale = world.scale;
   }
+  physics_->teleport(id, world);
+}
+
+// A collider's size is baked into its body: a new one is made at the new size, on the layer and of
+// the type scripts left the old one (a corpse's hit boxes stay off the bullets' layer).
+void Engine::rebuild_hitbox(ObjectId id) {
+  const std::size_t layer = physics_->layer(id);
+  const BodyType type = physics_->body_type(id);
+  physics_->remove_object(id);
+  bodies::create({scene_, scene_desc_}, *physics_, id);
+  physics_->set_layer(id, layer);
+  if (physics_->body_type(id) != type) physics_->set_body_type(id, type);
 }
 
 ObjectId Engine::finish_spawn(const std::vector<std::pair<ObjectId, ObjectId>>& copies, const SpawnRequest& request) {

@@ -21,6 +21,8 @@ namespace {
 constexpr Vec3 kMirrorX{-1.0f, 1.0f, 1.0f};
 constexpr Vec3 kMirrorZ{1.0f, 1.0f, -1.0f};
 constexpr float kMiddle = 0.5f;  // of the picture, across and down
+constexpr std::size_t kFloatsPerPosition = 3;
+constexpr std::size_t kInfluences = 4;  // joints (and weights) a vertex has
 
 // The drawing test: a small glowing square lying face up, to the right of its parent, seen from above.
 constexpr Vec3 kLookingDown{0.0f, 3.0f, 0.5f};
@@ -93,6 +95,26 @@ SceneDesc glowing_square(Vec3 parent_scale) {
   desc.meshes = {mesh_of(PrimitiveShape::Plane, 0)};
   desc.nodes = {test::camera_at(kLookingDown)};
   add_square(desc, 0, parent_scale, Vec3{kAside, 0.0f, 0.0f}, kSquareScale);
+  return desc;
+}
+
+// The glowing square skinned to one bone: the square under the mirror (as add_square places it) is
+// that bone, and the mesh hangs from no object, placed by the bone alone.
+SceneDesc skinned_glowing_square(Vec3 parent_scale) {
+  SceneDesc desc = glowing_square(parent_scale);
+  PrimitiveDesc& square = desc.meshes[0].primitives[0];
+  const std::size_t vertices = square.positions.size() / kFloatsPerPosition;
+  square.joints.assign(vertices * kInfluences, 0);
+  square.weights.assign(vertices * kInfluences, 0.0f);
+  for (std::size_t v = 0; v < vertices; ++v) square.weights[v * kInfluences] = 1.0f;
+  const int bone = static_cast<int>(desc.nodes.size()) - 1;
+  desc.nodes[static_cast<std::size_t>(bone)].mesh = kNoIndex;
+  desc.skins = {SkinDesc{{bone}, {{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}}}};
+  NodeDesc body;
+  body.name = "Body";
+  body.mesh = 0;
+  body.skin = 0;
+  desc.nodes.push_back(body);
   return desc;
 }
 
@@ -185,6 +207,18 @@ TEST_CASE("a mirrored object is drawn as the unmirrored one is, mirrored") {
   CHECK(about_the_same(left.count, right.count, kSameSize));
   CHECK(left.across < kMiddle);
   CHECK(std::fabs(left.across + right.across - 1.0f) < kSameSpot);
+}
+
+TEST_CASE("a skinned mesh its skeleton mirrors is drawn as the unmirrored one is, mirrored") {
+  RenderStage stage;
+  const Picture plain = draw(stage, skinned_glowing_square(Vec3::one()), "mirrored_skinned_plain");
+  const Picture mirrored = draw(stage, skinned_glowing_square(kMirrorX), "mirrored_skinned");
+  const Picture::Found right = plain.find(green);
+  const Picture::Found left = mirrored.find(green);
+  REQUIRE(right.count > kSeen);
+  CHECK(right.across > kMiddle);
+  CHECK(about_the_same(left.count, right.count, kSameSize));  // drawn, not culled as facing away
+  CHECK(left.across < kMiddle);
 }
 
 TEST_CASE("a mirrored object casts the shadow of the unmirrored one in the sun") {

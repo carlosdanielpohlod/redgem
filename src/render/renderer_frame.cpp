@@ -55,6 +55,13 @@ float view_model_fov_of(const Scene& scene) {
   return fov > 0.0f ? radians_to_degrees(fov) : config::kDefaultViewModelFovYDegrees;
 }
 
+// The view model's fill light (color times brightness): the main camera's own, else the engine's.
+Vec3 view_model_fill_of(const Scene& scene) {
+  const ObjectId id = scene.main_camera();
+  const std::optional<CameraDesc>& lens = id == kNoObject ? std::nullopt : scene.at(id).camera;
+  return lens ? lens->view_model_fill : Vec3::one() * config::kDefaultViewModelFill;
+}
+
 }  // namespace
 
 Camera3D Renderer::Impl::camera_for(const Scene& scene) const {
@@ -87,6 +94,7 @@ void Renderer::Impl::prepare_frame(const Scene& scene, const Camera3D& camera, c
   prepare_scene_data(scene, env, to_vec3(camera.position), std::move(lights));
   view_aspect = aspect;
   view_model_fov = view_model_fov_of(scene);
+  view_model_fill = view_model_fill_of(scene);
   draw_frame_maps(camera, env, particles);
 }
 

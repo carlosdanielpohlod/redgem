@@ -6,7 +6,10 @@ namespace redgem {
 namespace {
 using Json = nlohmann::json;
 constexpr int kCheckpointSchema = 1;
-constexpr std::size_t kCheckpointFields = 12;
+constexpr std::size_t kCheckpointFields = 13;
+constexpr const char* kParentField = "parent";
+constexpr const char* kParentCopyField = "parent_copy";
+constexpr float kColliderScaleTolerance = 1e-5f;
 
 ObjectId checkpoint_target(const Scene& scene, ObjectHandle handle) {
   const auto id = scene.resolve(handle);
@@ -22,15 +25,43 @@ std::string source_identity(const Scene& scene, ObjectId id) {
   if (identity.empty()) throw std::invalid_argument("checkpoint source has no scene-file identity");
   return identity;
 }
+bool is_copy(const Scene& scene, ObjectId id) { return id != kNoObject && scene.at(id).copy_of != kNoObject; }
 Json checkpoint_header(const Scene& scene, const PhysicsWorld& physics, const std::string& name, ObjectId id) {
   const auto& object = scene.at(id);
   return {{"schema", kCheckpointSchema},
           {"scene", name},
           {"source", source_identity(scene, id)},
           {"copy", object.copy_of != kNoObject},
-          {"parent", source_identity(scene, object.parent)},
+          {kParentField, source_identity(scene, object.parent)},
+          {kParentCopyField, is_copy(scene, object.parent)},
           {"body", body_type_name(physics.body_type(id))},
           {"trigger", physics.is_trigger(id)}};
+}
+// What a header must say whatever parent its object has now: the parent is put back (see
+// checkpoint_parent).
+Json parent_free(Json header) {
+  header.erase(kParentField);
+  header.erase(kParentCopyField);
+  return header;
+}
+bool same_parent(const Json& data, const Json& now) {
+  return data.at(kParentField) == now.at(kParentField) && data.at(kParentCopyField) == now.at(kParentCopyField);
+}
+// The scene object (by its scene-file identity) the checkpoint's object hung from, or the root.
+// A spawned copy cannot be told from its template's other copies: its child is not moved off it.
+ObjectId kept_parent(const Scene& scene, const Json& data) {
+  const std::string identity = data.at(kParentField).get<std::string>();
+  if (identity.empty()) return kNoObject;
+  const ObjectId parent = data.at(kParentCopyField).get<bool>() ? kNoObject : scene.find_by_stable_id(identity);
+  if (parent == kNoObject) throw std::invalid_argument("the checkpoint's parent " + identity + " cannot be found");
+  return parent;
+}
+// The parent the object goes back under: the one it has when it is the checkpoint's, else that one.
+ObjectId checkpoint_parent(const Scene& scene, ObjectId id, const Json& data, const Json& now) {
+  if (same_parent(data, now)) return scene.at(id).parent;
+  const ObjectId parent = kept_parent(scene, data);
+  if (scene.would_cycle(id, parent)) throw std::invalid_argument("the checkpoint's parent is under the object now");
+  return parent;
 }
 void require_header(const Json& data, const Json& expected) {
   const bool shaped = data.is_object() && data.size() == kCheckpointFields;
@@ -38,15 +69,18 @@ void require_header(const Json& data, const Json& expected) {
   if (!data.at("schema").is_number_integer()) throw std::invalid_argument("invalid object checkpoint schema");
   for (auto entry = expected.begin(); entry != expected.end(); ++entry) {
     if (data.at(entry.key()) != entry.value())
-      throw std::invalid_argument("checkpoint does not match this scene, source, parent or physics body");
+      throw std::invalid_argument("checkpoint does not match this scene, source or physics body");
   }
 }
-bool same_scale(Vec3 left, Vec3 right) { return left.x == right.x && left.y == right.y && left.z == right.z; }
-void require_collider_scales(const GameObject& target, const ObjectState& state, const PhysicsWorld& physics,
+// A collider's size is baked into its body: a restore that would change the world scale of any
+// object with a body (its own scale, or a parent of another scale) is refused.
+void require_collider_scales(const Scene& scene, const PhysicsWorld& physics,
                              const std::vector<ObjectPlacement>& placements) {
-  if (same_scale(target.local.scale, state.local.scale)) return;
   for (const auto& placement : placements) {
-    if (physics.has_object(placement.id)) throw std::invalid_argument("checkpoint cannot rescale an existing collider");
+    const bool rescales =
+        !approx_equal(scene.world_transform(placement.id).scale, placement.world.scale, kColliderScaleTolerance);
+    if (rescales && physics.has_object(placement.id))
+      throw std::invalid_argument("checkpoint cannot rescale an existing collider");
   }
 }
 void stop_checkpoint_kinematic(PhysicsWorld& physics, ObjectId id) {
@@ -64,10 +98,13 @@ nlohmann::json Engine::capture_object_checkpoint(ObjectHandle handle) {
 }
 void Engine::restore_object_checkpoint(ObjectHandle handle, const nlohmann::json& data) {
   const auto id = checkpoint_target(scene_, handle);
-  require_header(data, checkpoint_header(scene_, *physics_, context_.scene_name, id));
+  const Json now = checkpoint_header(scene_, *physics_, context_.scene_name, id);
+  require_header(data, parent_free(now));
+  const ObjectId parent = checkpoint_parent(scene_, id, data, now);
   const auto state = read_object_state(data);
-  const auto placements = plan_object_restore(scene_, id, state);
-  require_collider_scales(scene_.at(id), state, *physics_, placements);
+  const auto placements = plan_object_restore(scene_, id, state, parent);
+  require_collider_scales(scene_, *physics_, placements);
+  if (parent != scene_.at(id).parent) scene_.set_parent(id, parent, false);
   apply_object_state(scene_.at(id), state);
   for (const auto& placement : placements) {
     physics_->teleport(placement.id, placement.world);

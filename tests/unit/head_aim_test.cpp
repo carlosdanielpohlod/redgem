@@ -46,7 +46,10 @@ struct Character {
 
   Vec3 head_forward() const { return rotate(scene.world_transform(kHead).rotation, Vec3::forward()); }
   void frames(int count) {
-    for (int i = 0; i < count; ++i) aims.apply(scene, kFrame);
+    for (int i = 0; i < count; ++i) {
+      aims.apply_on_clips(scene);  // as a frame does: on the clips' pose, then after the scripts
+      aims.apply(scene, kFrame);
+    }
   }
   void look_right(float most_degrees) { aims.aim(scene, kBody, kHead, Vec3{kFar, kHeadHeight, 0.0f}, most_degrees); }
 };
@@ -110,4 +113,21 @@ TEST_CASE("a pose a clip or a script sets is what the head turns from") {
   character.scene.at(kHead).local.rotation = quat_from_axis_angle(Vec3::up(), degrees_to_radians(-kClipTurn));
   character.frames(1);
   CHECK(degrees_off_forward(character.head_forward()) == doctest::Approx(kClipTurn + kSmallTurn).epsilon(kTolerance));
+}
+
+TEST_CASE("what a script adds to a turned head stays on top of the turn, not turned again") {
+  Character character;
+  character.look_right(kSmallTurn);
+  character.frames(kEaseFrames);
+  character.aims.apply_on_clips(character.scene);
+  // The script nods the turned head down a little, by its own axis.
+  const Quat nod = quat_from_axis_angle(Vec3::right(), degrees_to_radians(-kClipTurn));
+  GameObject& head = character.scene.at(kHead);
+  head.local.rotation = head.local.rotation * nod;
+  character.aims.apply(character.scene, kFrame);
+  // Turned from the nodded pose no further than its limit: not the turn again on top of the turn.
+  const Vec3 nodded = rotate(nod, Vec3::forward());
+  const float off = radians_to_degrees(std::acos(std::clamp(dot(character.head_forward(), nodded), -1.0f, 1.0f)));
+  CHECK(off <= kSmallTurn + kTolerance);
+  CHECK(off >= kSmallTurn - kTolerance);
 }

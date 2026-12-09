@@ -200,6 +200,8 @@ constexpr std::pair<int MotionUniforms::*, const char*> kMotionUniforms[] = {
     {&MotionUniforms::morph_texels, shaders::kMorphTexels},
     {&MotionUniforms::noise_shift, shaders::kNoiseShift},
     {&MotionUniforms::view_position, shaders::kViewPosition},
+    {&MotionUniforms::view_model_depths, shaders::kViewModelDepths},
+    {&MotionUniforms::depth_projection, shaders::kMotionDepthProjection},
     {&MotionUniforms::time, shaders::kTime},
     {&MotionUniforms::previous_time, shaders::kPreviousTime},
     {&MotionUniforms::frame_texels, shaders::kFrameTexels},

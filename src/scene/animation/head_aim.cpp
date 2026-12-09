@@ -45,16 +45,20 @@ void HeadAims::release(const Scene& scene, ObjectId bone) {
 
 bool HeadAims::aiming(const Scene& scene, ObjectId bone) const { return aims_.count(scene.handle(bone)) != 0; }
 
-void HeadAims::apply(Scene& scene, float dt) {
+void HeadAims::apply_on_clips(Scene& scene) { apply_all(scene, 0.0f, false); }
+
+void HeadAims::apply(Scene& scene, float dt) { apply_all(scene, dt, true); }
+
+void HeadAims::apply_all(Scene& scene, float dt, bool after_scripts) {
   for (auto entry = aims_.begin(); entry != aims_.end();) {
     const ObjectId bone = scene.resolve(entry->first);
-    const bool kept = bone != kNoObject && turn(scene, bone, entry->second, dt);
+    const bool kept = bone != kNoObject && turn(scene, bone, entry->second, dt, after_scripts);
     entry = kept ? std::next(entry) : aims_.erase(entry);
   }
 }
 
-bool HeadAims::turn(Scene& scene, ObjectId bone, Aim& aim, float dt) {
-  aim.pose = pose_of(scene.at(bone), aim);
+bool HeadAims::turn(Scene& scene, ObjectId bone, Aim& aim, float dt, bool after_scripts) {
+  aim.pose = pose_of(scene.at(bone), aim, after_scripts);
   scene.at(bone).local.rotation = aim.pose;
   aim.weight = eased(aim, dt);
   if (!aim.held && aim.weight <= kNoWeight) return false;
@@ -66,9 +70,12 @@ bool HeadAims::turn(Scene& scene, ObjectId bone, Aim& aim, float dt) {
   return true;
 }
 
-Quat HeadAims::pose_of(const GameObject& bone, const Aim& aim) {
-  const bool untouched = aim.turned && approx_equal(bone.local.rotation, aim.written, kRotationTolerance);
-  return untouched ? aim.pose : bone.local.rotation;
+Quat HeadAims::pose_of(const GameObject& bone, const Aim& aim, bool after_scripts) {
+  if (!aim.turned) return bone.local.rotation;
+  if (approx_equal(bone.local.rotation, aim.written, kRotationTolerance)) return aim.pose;
+  // (What the scripts added to the turned bone, in its own space, goes on its pose instead.)
+  const Quat added = conjugate(aim.written) * bone.local.rotation;
+  return after_scripts ? normalize(aim.pose * added) : bone.local.rotation;
 }
 
 float HeadAims::eased(const Aim& aim, float dt) {

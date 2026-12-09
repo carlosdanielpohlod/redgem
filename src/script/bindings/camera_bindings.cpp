@@ -22,6 +22,7 @@ constexpr double kMinFovDegrees = 10.0;
 constexpr double kMaxFovDegrees = 150.0;
 constexpr double kNoBlur = 0.0;
 constexpr double kFullBlur = 1.0;
+constexpr double kNoFill = 0.0;        // the view model's fill light off
 constexpr mrb_int kNoLight = 0;        // a channel of black, and a cover that hides nothing
 constexpr mrb_int kFullChannel = 255;  // a channel at its most: a cover that hides everything
 
@@ -160,6 +161,30 @@ mrb_value camera_set_view_model_fov(mrb_state* mrb, mrb_value) {
   return mrb_float_value(mrb, degrees);
 }
 
+// Camera.view_model_fill: the fill light's color times its brightness, as a Vector3 (linear r, g, b).
+mrb_value camera_view_model_fill(mrb_state* mrb, mrb_value) {
+  const CameraDesc* camera = main_camera(mrb);
+  return camera == nullptr ? mrb_nil_value() : vec3_value(mrb, camera->view_model_fill);
+}
+
+// A brightness of white light, or a color times its brightness (a Vector3 or [r, g, b]).
+Vec3 fill_of(mrb_state* mrb, mrb_value value) {
+  if (mrb_float_p(value) || mrb_integer_p(value)) return Vec3::one() * static_cast<float>(mrb_as_float(mrb, value));
+  return to_vec3(mrb, value);
+}
+
+// Camera.view_model_fill = brightness or color: each part 0 (none) to the brightest.
+mrb_value camera_set_view_model_fill(mrb_state* mrb, mrb_value) {
+  const mrb_value value = single_arg(mrb);
+  const Vec3 fill = fill_of(mrb, value);
+  for (const float part : {fill.x, fill.y, fill.z}) {
+    from_to(mrb, part, kNoFill, config::kBrightestViewModelFill, "Camera.view_model_fill");
+  }
+  CameraDesc* camera = main_camera(mrb);
+  if (camera != nullptr) camera->view_model_fill = fill;
+  return value;
+}
+
 mrb_value camera_motion_blur(mrb_state* mrb, mrb_value) { return mrb_float_value(mrb, context(mrb).motion_blur); }
 
 mrb_value camera_set_motion_blur(mrb_state* mrb, mrb_value) {
@@ -205,6 +230,8 @@ void install_camera_lens_functions(mrb_state* mrb, RClass* camera_module) {
   mrb_define_module_function(mrb, camera_module, "fov=", camera_set_fov, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, camera_module, "view_model_fov", camera_view_model_fov, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, camera_module, "view_model_fov=", camera_set_view_model_fov, MRB_ARGS_REQ(1));
+  mrb_define_module_function(mrb, camera_module, "view_model_fill", camera_view_model_fill, MRB_ARGS_NONE());
+  mrb_define_module_function(mrb, camera_module, "view_model_fill=", camera_set_view_model_fill, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, camera_module, "motion_blur", camera_motion_blur, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, camera_module, "motion_blur=", camera_set_motion_blur, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, camera_module, "backdrop_blur", camera_backdrop_blur, MRB_ARGS_NONE());

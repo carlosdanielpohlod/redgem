@@ -213,6 +213,8 @@ struct MotionUniforms {
   int morph_texels = kNoLocation;
   int noise_shift = kNoLocation;
   int view_position = kNoLocation;
+  int view_model_depths = kNoLocation;
+  int depth_projection = kNoLocation;
   int time = kNoLocation;
   int previous_time = kNoLocation;
   int frame_texels = kNoLocation;

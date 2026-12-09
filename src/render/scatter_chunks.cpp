@@ -95,12 +95,13 @@ void gather_cell(InstanceBatches& batches, const View& view, const ScatterLayout
   const Reach reach = reach_of(view, chunk, span.from, span.to);
   if (reach == Reach::None) return;
   if (drawn_whole(view, chunk, reach)) {
-    batches.add_run(layout.mesh, chunk.first, chunk.count, layout.range);
+    batches.add_run(layout.mesh, chunk.first, chunk.count, layout.range, layout.mirrored);
     return;
   }
   for (std::size_t record = chunk.first; record < chunk.first + chunk.count; ++record) {
     const Vec3 center = layout.centers[record - layout.first];
-    if (copy_drawn(view, span, chunk, center)) batches.add_scattered(layout.mesh, record, layout.range);
+    if (copy_drawn(view, span, chunk, center))
+      batches.add_scattered(layout.mesh, record, layout.range, layout.mirrored);
   }
 }
 
@@ -219,6 +220,7 @@ ScatterLayout lay_out_level(const ScatterSet& set, const ScatterLevel& level, co
   ScatterLayout layout{
       level.mesh, level.from, level.to, set.cast_shadow, first, chunk_copies(set.places, coverage, order), {}};
   for (ScatterChunk& chunk : layout.chunks) chunk.first += first;
+  layout.mirrored = set.mirrored;
   for (const std::size_t copy : order) {
     layout.centers.push_back(by_origin ? set.places[copy].position : world_sphere(bounds, set.places[copy]).center);
   }

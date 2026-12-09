@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <string>
 
+#include "render/render_config.hpp"
 #include "render_system/render_stage.hpp"
 #include "scene/props.hpp"
 #include "scene/scene_config.hpp"
@@ -82,6 +83,10 @@ constexpr Vec3 kLampAt{0.6f, 0.3f, -0.5f};
 constexpr float kLampWatts = 300.0f;
 constexpr float kLampRange = 5.0f;
 constexpr float kLampOverFill = 1.5f;  // the barrel's brightest face by the lamp, over by the fill alone
+constexpr float kHalfway = 0.5f;       // the blocker stands halfway from the eye to the lamp
+constexpr float kBlockerSize = 0.2f;
+constexpr float kNoFill = 0.0f;
+constexpr float kBrightFill = 0.5f;
 
 // The self-shadow test: a plate held over the weapon, between it and the default sun (which shines
 // from +x, +y, +z down), above the eye so that it is seen only in the picture's upper half.
@@ -224,6 +229,26 @@ NodeDesc lamp() {
 SceneDesc dark_room_with_lamp(bool lit) {
   SceneDesc scene = in_a_dark_room(true);
   if (lit) add(scene, lamp());
+  return scene;
+}
+
+// The dark room with the weapon held and a lamp that casts shadows; with `blocked`, a box between
+// the lamp and the eye (above the picture's lower half, where the barrel is).
+SceneDesc dark_room_with_shadowing_lamp(bool blocked) {
+  SceneDesc scene = dark_room_with_lamp(true);
+  scene.nodes.back().props[props::kCastShadow] = true;
+  for (NodeDesc& each : scene.nodes) {
+    if (each.name == "Environment")
+      each.props[props::environment::kLocalShadows] = static_cast<double>(config::kMostLocalShadows);
+  }
+  if (blocked) add(scene, node("Blocker", kPlainMaterial, kLampAt * kHalfway, Vec3::one() * kBlockerSize));
+  return scene;
+}
+
+// The dark room with the weapon held, its fill light as bright as `fill`.
+SceneDesc dark_room_with_fill(float fill) {
+  SceneDesc scene = in_a_dark_room(true);
+  scene.nodes[0].camera->view_model_fill = Vec3::one() * fill;
   return scene;
 }
 
@@ -405,6 +430,23 @@ TEST_CASE("the world's lamps light the view model") {
   const int lamp_lit = brightest_barrel(draw(stage, dark_room_with_lamp(true), "view_model_by_a_lamp"));
   REQUIRE(fill > 0);
   CHECK(static_cast<float>(lamp_lit) > static_cast<float>(fill) * kLampOverFill);
+}
+
+TEST_CASE("a lamp's shadow falls on the view model where it falls on the eye") {
+  RenderStage stage;
+  const int open = brightest_barrel(draw(stage, dark_room_with_shadowing_lamp(false), "view_model_lamp_open"));
+  const int blocked = brightest_barrel(draw(stage, dark_room_with_shadowing_lamp(true), "view_model_lamp_blocked"));
+  REQUIRE(blocked > 0);  // the fill light still shows it
+  CHECK(static_cast<float>(open) > static_cast<float>(blocked) * kLampOverFill);
+}
+
+TEST_CASE("Camera.view_model_fill sets how bright the view model's own light is, or turns it off") {
+  RenderStage stage;
+  const Picture unlit = draw(stage, dark_room_with_fill(kNoFill), "view_model_no_fill");
+  const Picture usual = draw(stage, in_a_dark_room(true), "view_model_usual_fill");
+  const Picture bright = draw(stage, dark_room_with_fill(kBrightFill), "view_model_bright_fill");
+  CHECK(unlit.find(lit_barrel).count <= kNone);
+  CHECK(brightest_barrel(bright) > brightest_barrel(usual));
 }
 
 TEST_CASE("the view model casts no shadow on the world") {

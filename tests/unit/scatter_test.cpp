@@ -220,6 +220,22 @@ TEST_CASE("two levels of detail meeting across a cell draw each copy once, by wh
   CHECK(batches.slots() == std::vector<float>{0.0f, 1.0f});  // the near copy by the near set, the far by the far
 }
 
+TEST_CASE("a mirrored set's copies are drawn mirrored, whole cells and single copies alike") {
+  ScatterLayout whole{kNearMesh, 0.0f, kForever, true, 0, {small_chunk_in_the_middle()}, {kNearCopy}};
+  whole.mirrored = true;
+  ScatterLayout split = whole;
+  split.visible_to = kLodBoundary;  // across the cell: copy by copy
+  InstanceBatches batches;
+  batches.start();
+  gather_set(batches, identity_view(kNearViewer), whole);
+  REQUIRE(batches.batches().size() == 1);
+  CHECK(batches.batches()[0].mirrored);
+  batches.start();
+  gather_set(batches, identity_view(kNearViewer), split);
+  REQUIRE(batches.batches().size() == 1);
+  CHECK(batches.batches()[0].mirrored);
+}
+
 TEST_CASE("a cell drawn whole leaves out the copies on its far side that look too small from there") {
   constexpr float kTinyCopy = 0.03f;              // meters: big enough to see at 3 m, not at 7 (kMinAngle)
   constexpr Vec3 kCellMiddle{0.0f, 0.0f, -2.0f};  // 5 m from the near viewer

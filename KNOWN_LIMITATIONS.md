@@ -84,10 +84,10 @@ the same pull request.
   reports GL_OUT_OF_MEMORY: some drivers move textures to the computer's memory instead, and get
   slow without an error. Textures are kept uncompressed unless imported as KTX2, so a scene of many
   4K textures can fill a 6 GB card.
-- Only dynamic bodies, characters and vehicles (and what hangs from them) are drawn between their
-  last two steps. A kinematic body a script moves in `fixed_update` is drawn in steps, so a body
-  riding a moving kinematic platform shifts against it by up to a step at high frame rates. An
-  object a script places each `update` from a body's `transform.position` follows the step pose.
+- A kinematic body a script moves less than 5 meters in one `fixed_update` is drawn sliding there
+  over the step, even when the script meant it as a jump (further is drawn where it lands). An
+  object a script places each `update` from a body's `transform.position` follows the step pose
+  (`render_position` is where it is drawn).
 - Animation graphs support clip states, one-dimensional blends and rectangular two-dimensional grids. State fades complete
   before another transition is evaluated; there are no hierarchical trees or irregular two-dimensional point clouds.
 - Animation events and root motion come from a character's own clips only: the scene's clips
@@ -105,21 +105,18 @@ the same pull request.
   the physics only: root motion leaves them alone. Root motion is not sent over the network:
   `NetworkSync` sends where the owner's character went, and on the other machines a character
   following a graph received from the owner is not pinned (its root moves in the pose).
-- Hit boxes (`Hitboxes.build`) are placed where their bones are after the clips pose them, before
-  scripts run: a head turned by `Animator#look_at` (which turns after the scripts) is met where the
-  clips put it. Their bodies keep the size they were made with when a bone is scaled (the box
-  object's own scale follows the bone), and they are made at run time only (the editor does not
-  show or place them). The host judges hits against its own pose of another player's character,
-  which follows that player's synced animation a moment behind.
+- Hit boxes (`Hitboxes.build`) are made at run time only (the editor does not show or place them).
+  A hit box whose bone is scaled gets a new body (on the layer and of the type it had): a joint a
+  script added to it goes, and a clip that animates the bone's scale rebuilds it every frame.
+  The host judges hits against its own pose of another player's character, which follows that
+  player's synced animation a moment behind.
 - The view model (`view_model = true`) is drawn over the world in one layer: particles, lights
   and debug lines are the world's, drawn with the world's field of view (start them at
-  `Camera.from_view_model`), and the weapon is never hidden behind particles. It writes no motion
-  for temporal anti-aliasing: where it is, the frames before count for less, so its edges are
-  smoothed less. The world's ambient occlusion may darken its edges a little. The scene's point
-  and spot lights nearest the eye light it without their shadows (a lamp behind a wall still
-  does), and its own fill light is fixed
-  (white, from the eye). It takes the sun's shadow of the eye, all of it at once: a leaf's shadow
-  does not cross it.
+  `Camera.from_view_model`), and the weapon is never hidden behind particles. Its see-through parts
+  (a scope's glass) write no motion for temporal anti-aliasing. The world's ambient occlusion may
+  darken its edges a little. It takes the sun's and the lamps' shadows of the eye, all of it at
+  once: a leaf's shadow does not cross it, and its fill light (`Camera.view_model_fill`) always
+  shines from the eye.
   `Camera.from_view_model` works from the steady camera: while it shakes, what starts there is
   off the muzzle by as much as the shake moves the picture.
 - Scattered copies (`Scatter.place`) are drawn only: they are not objects, so no decal lands on
@@ -236,10 +233,8 @@ the same pull request.
   (no fade), and every shadowed light is drawn again each frame, moving or not. Lights beyond the
   budget, and every light on a card that cannot make the atlas, light through walls. Particles
   are lit by spots within their cones but receive no point or spot shadows.
-- Mirrored objects (a negative scale) are drawn the right way out, but only Blender makes them:
-  the Inspector keeps a mirror it is given and the command-line tools refuse negative scales. A
-  skeleton that mirrors a skinned mesh through its bones alone, and a mirrored parent of
-  scattered copies, still draw those inside out.
+- A skinned mesh is taken as mirrored by its first bone: a skeleton whose bones mirror only some
+  of the mesh (one negative bone scale) draws that part inside out.
 - Shape keys (glTF morph targets) move positions and normals; their tangents are not morphed. A
   copy of a mesh shows its eight heaviest keys at once, and is culled by where its keys can take
   it with weights between -1 and 1 (weights beyond that may be culled early). Their weights are
@@ -380,8 +375,8 @@ the same pull request.
   (a board under its feet): make such a board the parent, or keep it out of the character.
 - An object that an animation clip poses keeps being posed by it under a new parent; a part taken
   out of a spawned copy is no longer posed by that copy's clip.
-- An object checkpoint (`Save`) is tied to the parent its object had: after a change of parent it
-  no longer restores.
+- An object checkpoint (`Save`) of an object that hung from a spawned copy does not restore once
+  the object has another parent: copies of one template cannot be told apart in it.
 - Custom properties that are lists or objects in the scene file are dropped with a warning: a
   property is a number, a text or true/false.
 - Limits a game can reach: 65,536 physics bodies a scene (`max_bodies`), 64 hits per physics query, 4096 live particles and 256 emitters, 4096

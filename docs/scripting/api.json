@@ -2894,6 +2894,24 @@
           "about": "sets the view model's field of view (10 to 150 degrees); the world's (fov) does not change it"
         },
         {
+          "name": "view_model_fill",
+          "stability": "experimental",
+          "static": true,
+          "params": [],
+          "returns": {"type": "Vector3 | nil"},
+          "about": "the view model's own fill light from the eye: its color times its brightness (0.08 white unless set); nil without a camera"
+        },
+        {
+          "name": "view_model_fill=",
+          "stability": "experimental",
+          "static": true,
+          "params": [
+            {"name": "fill", "type": "Numeric | Vector3 | Array[Numeric]"}
+          ],
+          "returns": {"type": "Numeric | Vector3 | Array[Numeric]"},
+          "about": "sets the view model's fill light: a brightness of white, or a color times its brightness (a Vector3 or [r, g, b]), each part 0 (off) to 1"
+        },
+        {
           "name": "from_view_model",
           "stability": "experimental",
           "static": true,

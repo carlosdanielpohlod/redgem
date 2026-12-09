@@ -77,8 +77,12 @@ std::vector<int> materials_of(const MeshDesc& mesh);
 
 // --- Numbers ---------------------------------------------------------------------------------
 
-// The vector with no part below `lowest` (a scale that never reaches zero, a glow that is never negative).
+// The vector with no part below `lowest` (a glow that is never negative).
 Vec3 at_least(Vec3 value, float lowest);
+// The number at least `least` from zero, on its own side of it (a scale that never reaches zero:
+// a negative one mirrors). Zero itself goes to `least`.
+float away_from_zero(float value, float least);
+Vec3 away_from_zero(Vec3 value, float least);
 
 // --- Scene view ------------------------------------------------------------------------------
 

@@ -72,12 +72,13 @@ bool drag_rotation(Quat& rotation) {
   return true;
 }
 
-// Only touches the scale when it was itself edited: a mirrored object (negative scale) must survive a move.
+// Only touches the scale when it was itself edited: a mirrored object (negative scale) must survive a
+// move. A negative side mirrors the object; a side never comes nearer zero than kMinScale.
 bool drag_scale(Vec3& scale) {
   Vec3 edited = scale;
   const char* label = tr("editor.inspector.transform.scale");
-  if (!drag_vec3(label, kScaleId, edited, kDragSpeedScale, kMinScale, FLT_MAX)) return false;
-  scale = editor_logic::at_least(edited, kMinScale);
+  if (!drag_vec3(label, kScaleId, edited, kDragSpeedScale, -FLT_MAX, FLT_MAX)) return false;
+  scale = editor_logic::away_from_zero(edited, kMinScale);
   return true;
 }
 

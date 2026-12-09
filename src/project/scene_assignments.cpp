@@ -114,11 +114,11 @@ bool within_reach(const Sides& sides) {
                      [](double side) { return std::fabs(side) <= config::kLargestCoordinate; });
 }
 
-// Whether a side of a scale is at least the smallest the Inspector takes: zero flattens the object
-// to nothing (its transform has no inverse) and a negative one turns it inside out. (Compared as the
-// float it is saved as, so that 0.001 itself is taken; a side past kNarrowable is no small one.)
+// Whether a side of a scale is at least as far from zero as the smallest the Inspector takes: zero
+// flattens the object to nothing (its transform has no inverse); a negative side mirrors it. (Compared
+// as the float it is saved as, so that 0.001 itself is taken; a side past kNarrowable is no small one.)
 bool keeps_shape(double side) {
-  return static_cast<float>(std::clamp(side, -kNarrowable, kNarrowable)) >= editor_config::kMinScale;
+  return std::fabs(static_cast<float>(std::clamp(side, -kNarrowable, kNarrowable))) >= editor_config::kMinScale;
 }
 
 // Whether a side of a scale is one the Inspector could set, and is within reach.

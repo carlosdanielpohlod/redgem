@@ -166,19 +166,27 @@ int Engine::fixed_steps_due(float frame_seconds, float scale) {
 
 void Engine::update_frame(float delta) {
   context_.time.delta = delta;
-  // Every animation of the scene plays in a loop unless a script said otherwise (Animation);
-  // scripts run after and may override poses.
-  animations_.advance(delta, scene_);
-  apply_root_motion();
-  snap_hitboxes();
+  pose_by_clips(delta);
   particles_.update(delta);
   // (Animation events are part of the scripts' update: they come first in it.)
   hand_on_animation_events();
   scripts_->update(delta);
   process_destroyed();
   head_aims_.apply(scene_, delta);  // heads turn on top of the clips' pose and the scripts'
+  snap_hitboxes();                  // (the steps until the next frame meet the heads turned)
   if (context_.renders_particles) particle_emitters_.advance(delta, scene_, particles_);
   record_lag();  // (where the frame shows them, all moved)
+}
+
+void Engine::pose_by_clips(float delta) {
+  // Every animation of the scene plays in a loop unless a script said otherwise (Animation);
+  // scripts run after and may override poses.
+  animations_.advance(delta, scene_);
+  // Heads turned as the scripts last asked, on the clips' new pose (nothing eases): what the
+  // scripts read, and their rays meet, is the pose the frame shows.
+  head_aims_.apply_on_clips(scene_);
+  apply_root_motion();
+  snap_hitboxes();
 }
 
 void Engine::apply_root_motion() {
@@ -224,6 +232,7 @@ void Engine::fixed_step(float dt) {
 void Engine::prepare_fixed_step(float dt) {
   const FrameProfileScope phase(profiler_, ProfilePhase::Physics);
   context_.time.delta = dt;
+  render_poses_.before_scripts(scene_, *physics_);
   scripts_->fixed_update(dt);
   process_destroyed();
   push_poses_and_float();

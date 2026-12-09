@@ -27,7 +27,12 @@ class HeadAims {
   void release(const Scene& scene, ObjectId bone);
   // Whether the bone is turned, or on its way back.
   bool aiming(const Scene& scene, ObjectId bone) const;
-  // Turns every aimed bone, `dt` seconds on (0 while paused: nothing eases).
+  // Turns every aimed bone on the clips' new pose, before the scripts run (nothing eases): what
+  // they read, and their rays meet, is the head the frame shows.
+  void apply_on_clips(Scene& scene);
+  // After the scripts: turns every aimed bone `dt` seconds on (0 while paused: nothing eases). A
+  // script's change to a bone turned before it ran is taken as on top of the turn (a nod, a
+  // recoil), not as a new pose to turn again.
   void apply(Scene& scene, float dt);
   // A new scene: no bone is aimed.
   void clear() { aims_.clear(); }
@@ -44,10 +49,12 @@ class HeadAims {
     Quat pose;            // the bone's local rotation before it was turned
   };
 
+  void apply_all(Scene& scene, float dt, bool after_scripts);
   // Turns one bone; false once it is eased all the way out.
-  static bool turn(Scene& scene, ObjectId bone, Aim& aim, float dt);
-  // The bone's pose this frame: what the clips or a script set, or what it had before this turned it.
-  static Quat pose_of(const GameObject& bone, const Aim& aim);
+  static bool turn(Scene& scene, ObjectId bone, Aim& aim, float dt, bool after_scripts);
+  // The bone's pose this frame: what the clips or a script set, or what it had before this turned
+  // it; after the scripts, that pose with what a script added to the turn.
+  static Quat pose_of(const GameObject& bone, const Aim& aim, bool after_scripts);
   static float eased(const Aim& aim, float dt);
 
   std::map<ObjectHandle, Aim> aims_;  // by bone

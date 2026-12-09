@@ -62,7 +62,7 @@ TEST_CASE("invalid checkpoint data leaves pose appearance and physics unchanged"
   SUBCASE("missing field") { ruby(*engine, "$state.delete('tint')"); }
   SUBCASE("wrong scene") { ruby(*engine, "$state['scene'] = 'another'"); }
   SUBCASE("wrong source") { ruby(*engine, "$state['source'] = 'different'"); }
-  SUBCASE("wrong parent") { ruby(*engine, "$state['parent'] = 'different'"); }
+  SUBCASE("a parent not in the scene") { ruby(*engine, "$state['parent'] = 'different'"); }
   SUBCASE("wrong body") { ruby(*engine, "$state['body'] = 'dynamic'"); }
   SUBCASE("wrong version") { ruby(*engine, "$state['schema'] = 2"); }
   SUBCASE("collider scaling") { ruby(*engine, "$state['local_scale'] = [2, 2, 2]"); }
@@ -112,4 +112,52 @@ TEST_CASE("kinematic checkpoint restoration clears translation and spin") {
   ruby(*engine, "$object.restore_state($state)");
   CHECK(engine->physics().velocity(id).x == 0);
   CHECK(engine->physics().angular_velocity(id).y == 0);
+}
+
+TEST_CASE("a checkpoint puts its object back under the parent it had, after a change of parent") {
+  const TempGame game(kShooterGame);
+  auto desc = checkpoint_scene({node("Shelf", {5, 0, 0}, {1, 1, 1}, {}), node("Cart", {-5, 0, 0}, {1, 1, 1}, {}),
+                                node("Lamp", {0, 1, 0}, {1, 1, 1}, {})});
+  desc.nodes[2].children = {4};
+  desc.nodes[4].parent = 2;
+  auto engine = engine_for(game, desc);
+  ruby(*engine, "$lamp = Scene.find('Lamp'); $state = $lamp.capture_state");
+  ruby(*engine, "$lamp.parent = Scene.find('Cart'); $lamp.transform.position = [0, 9, 0]");
+  CHECK(ruby(*engine, "$lamp.restore_state($state).parent.name") == "Shelf");
+  CHECK(number(*engine, "$lamp.transform.position.x") == doctest::Approx(5));
+  CHECK(number(*engine, "$lamp.transform.position.y") == doctest::Approx(1));
+  // Taken off any parent, it goes back under the shelf too; one at the root goes back to the root.
+  ruby(*engine, "$lamp.parent = nil");
+  CHECK(ruby(*engine, "$lamp.restore_state($state).parent.name") == "Shelf");
+  ruby(*engine, "$cart = Scene.find('Cart'); $loose = $cart.capture_state; $cart.parent = Scene.find('Shelf')");
+  CHECK(ruby(*engine, "$cart.restore_state($loose).parent.inspect") == "nil");
+}
+
+TEST_CASE("a checkpoint does not put its object under what hangs from it now") {
+  const TempGame game(kShooterGame);
+  auto desc = checkpoint_scene({node("Shelf", {5, 0, 0}, {1, 1, 1}, {}), node("Lamp", {0, 1, 0}, {1, 1, 1}, {})});
+  desc.nodes[2].children = {3};
+  desc.nodes[3].parent = 2;
+  auto engine = engine_for(game, desc);
+  ruby(*engine, "$lamp = Scene.find('Lamp'); $state = $lamp.capture_state; $lamp.parent = nil");
+  ruby(*engine, "Scene.find('Shelf').parent = $lamp");
+  CHECK(ruby(*engine, "begin; $lamp.restore_state($state); rescue ArgumentError; 'rejected'; end") == "rejected");
+  CHECK(ruby(*engine, "$lamp.parent.inspect") == "nil");
+}
+
+TEST_CASE("a checkpoint that moves a body under a parent of another scale is refused unless its size holds") {
+  const TempGame game(kShooterGame);
+  auto desc = checkpoint_scene({node("Big", {0, 0, 0}, {2, 2, 2}, {}), node("Small", {9, 0, 0}, {1, 1, 1}, {}),
+                                node("Crate", {0, 5, 0}, {1, 1, 1}, moving("kinematic"))});
+  desc.nodes[2].children = {4};
+  desc.nodes[4].parent = 2;
+  auto engine = engine_for(game, desc);
+  ruby(*engine, "$crate = Scene.find('Crate'); $state = $crate.capture_state");
+  // Moved keeping its size, it can go back under the big parent: its collider is as large there.
+  ruby(*engine, "$crate.set_parent(Scene.find('Small'))");
+  CHECK(ruby(*engine, "$crate.restore_state($state).parent.name") == "Big");
+  // Moved at half its size, going back would double what its collider is now.
+  ruby(*engine, "$crate.set_parent(Scene.find('Small'), keep_world: false)");
+  CHECK(ruby(*engine, "begin; $crate.restore_state($state); rescue ArgumentError; 'rejected'; end") == "rejected");
+  CHECK(ruby(*engine, "$crate.parent.name") == "Small");
 }
