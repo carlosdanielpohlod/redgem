@@ -27,15 +27,17 @@ class Waterfall
   # droplets thrown high and low splashes churning the pool. The fine mist drifting up from its
   # middle is the engine's (scene/fall_mist.hpp).
   IMPACT = [-0.35, 0.0, 0.35].freeze
+  # Droplets send the sun's light on forward (Particles' scatter:): they glow seen against it.
+  DROPLET_SCATTER = 0.5
   SPRAY = { rate: 16.0, color: :white, alpha: [220, 140, 0], speed: 4.0, spread: 40.0, life: 0.8,
-            size: [0.03, 0.08], gravity: 1.0, lit: true }.freeze
+            size: [0.03, 0.08], gravity: 1.0, lit: true, scatter: DROPLET_SCATTER }.freeze
   CHURN = { rate: 20.0, color: :white, alpha: [180, 90, 0], speed: 1.6, spread: 80.0, life: 0.6,
-            size: [0.08, 0.18], gravity: 1.0, lit: true }.freeze
+            size: [0.08, 0.18], gravity: 1.0, lit: true, scatter: DROPLET_SCATTER }.freeze
   HALF = 0.5
   TWICE = 2.0
   # Drops torn off the sheet's sides as it leaves the lip.
   DROPS = { rate: 30.0, color: :white, alpha: [200, 140, 0], speed: 1.2, spread: 25.0, life: 1.4,
-            size: [0.025, 0.05], gravity: 1.0, lit: true }.freeze
+            size: [0.025, 0.05], gravity: 1.0, lit: true, scatter: DROPLET_SCATTER }.freeze
 
   attr_reader :object
 

@@ -36,6 +36,7 @@ void write_quad(const Particle& particle, const Facing& view, ParticleVertex* ou
   vertex.color = {color_byte(color.x), color_byte(color.y), color_byte(color.z), color_byte(particle.alpha_now())};
   vertex.soft = particle.look.soft;
   vertex.lit = particle.look.takes_light() ? kOn : kOff;
+  vertex.scatter = particle.look.scatter;
   for (int corner = 0; corner < kQuadCorners; ++corner) {
     vertex.position = corners[corner];
     vertex.u = cell.left + kQuadU[corner] * (cell.right - cell.left);

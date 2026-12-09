@@ -34,10 +34,14 @@ constexpr float kBedBelow = 0.6f;  // meters under the water
 constexpr float kWidth = 6.0f;
 constexpr Vec3 kAbove{0.0f, 16.0f, 9.0f};   // looking down at the river from above its bank
 constexpr Vec3 kFacing{0.0f, 4.0f, 14.0f};  // looking at a falling sheet head-on
-constexpr float kTallLip = 7.0f;            // meters over the water a sheet falls from
-constexpr float kLowLip = 1.0f;             // too little a fall for it to take in air
-constexpr double kWhiter = 1.3;             // how much brighter white water is than clear
-constexpr double kLater = 0.37;             // seconds: less than a flow phase
+// The way the sun's light goes, the eye looking down -z: from behind the water toward the eye, and
+// from behind the eye onto it.
+constexpr Vec3 kSunBehind{0.1f, -0.5f, 0.85f};
+constexpr Vec3 kSunAhead{-0.1f, -0.5f, -0.85f};
+constexpr float kTallLip = 7.0f;  // meters over the water a sheet falls from
+constexpr float kLowLip = 1.0f;   // too little a fall for it to take in air
+constexpr double kWhiter = 1.3;   // how much brighter white water is than clear
+constexpr double kLater = 0.37;   // seconds: less than a flow phase
 constexpr std::size_t kMovingPixels = 2000;
 constexpr int kSettlingFrames = 12;
 constexpr double kFrameSeconds = 1.0 / 60.0;
@@ -444,10 +448,129 @@ TEST_CASE("a waterfall's mist is lit by the sun, not shining on its own") {
   RenderStage stage;
   SceneDesc desc = misty_valley();
   desc.nodes[1].props["auto_exposure"] = false;  // (or the eye would open up in the shade)
+  // Seen against the sun: its droplets send most of the sun's light on forward.
+  desc.nodes[2].local.rotation = quat_look_rotation(normalize(kSunBehind), Vec3::up());
   stage.upload(desc);
   Scene scene = Scene::from_desc(desc);
   const ParticleSystem mist = risen_mist(scene);
   const double sunlit = mist_gain(stage, scene, mist, "waterfall_mist_sunlit");
   scene.at(scene.find("Sun")).light->intensity = 0.0f;
   CHECK(mist_gain(stage, scene, mist, "waterfall_mist_shade") < sunlit);
+}
+
+namespace {
+
+// A waterfall as a game shows it, on a larger picture: a sheet falling down a dark rock cliff into a
+// churning pool, mist rising at its foot, the sun raking across it from one side or shining at the
+// eye through it or from behind the eye onto it (with no cliff to shade it).
+constexpr int kShowWidth = 960;
+constexpr int kShowHeight = 540;
+constexpr Vec3 kShowCamera{-2.5f, 3.0f, 12.0f};
+constexpr Vec3 kShowTarget{0.0f, 3.0f, 0.0f};
+constexpr Vec3 kCliffAt{0.0f, 3.0f, -1.3f};    // its face just behind the lip, its top level with it
+constexpr Vec3 kCliffSize{16.0f, 8.0f, 2.0f};  // meters
+constexpr float kShowPool = 3.0f;
+constexpr Vec3 kShowFoot{0.0f, 0.0f, 1.5f};
+constexpr Vec3 kRakingSun{0.85f, -0.45f, -0.25f};  // the way its light goes: from the left, a little behind the eye
+
+MaterialDesc rock_material() {
+  MaterialDesc rock;
+  rock.name = "Rock";
+  rock.base_color = {0.24f, 0.22f, 0.2f, 1.0f};
+  rock.roughness = 0.85f;
+  return rock;
+}
+
+SceneDesc showcase(Vec3 sun_way, bool cliff) {
+  SceneDesc desc = fall_scene(kShowPool);
+  desc.nodes[0].local.position = kShowCamera;
+  desc.nodes[0].local.rotation = quat_look_rotation(kShowTarget - kShowCamera, Vec3::up());
+  desc.nodes[1].props["auto_exposure"] = false;  // (each picture as bright as its light makes it)
+  desc.nodes[2].local.rotation = quat_look_rotation(normalize(sun_way), Vec3::up());
+  NodeDesc foot;
+  foot.name = "Foot";
+  foot.local.position = kShowFoot;
+  desc.nodes.push_back(foot);
+  if (!cliff) return desc;
+  desc.materials.push_back(rock_material());
+  add_object(desc, test::cube_mesh(static_cast<int>(desc.materials.size() - 1)), kCliffAt);
+  desc.nodes.back().local.scale = kCliffSize;
+  return desc;
+}
+
+// How bright a share of the picture is (its channels' sum, all its pixels together), and how much
+// it changes from each pixel to the next across it.
+struct Region {
+  double sum = 0.0;
+  double steps = 0.0;
+  int count = 0;
+
+  double mean() const { return sum / count; }
+  double detail() const { return steps / sum; }  // for each unit of brightness: its fine detail
+};
+int channels(::Color c) { return c.r + c.g + c.b; }
+::Color pixel(const Picture& picture, int x, int y) {
+  return picture
+      .pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(picture.width) + static_cast<std::size_t>(x)];
+}
+Region region(const Picture& picture, float left, float right, float top, float bottom) {
+  Region seen;
+  for (int y = static_cast<int>(top * picture.height); y < static_cast<int>(bottom * picture.height); ++y) {
+    for (int x = static_cast<int>(left * picture.width); x < static_cast<int>(right * picture.width); ++x) {
+      seen.sum += channels(pixel(picture, x, y));
+      seen.steps += std::abs(channels(pixel(picture, x, y)) - channels(pixel(picture, x + 1, y)));
+      ++seen.count;
+    }
+  }
+  return seen;
+}
+// The sheet's middle and the pool round its foot, in a showcase picture: shares of its width (left,
+// right) and of its height (top, bottom).
+constexpr std::array<float, 4> kSheetMiddle{0.45f, 0.55f, 0.3f, 0.6f};
+constexpr std::array<float, 4> kPoolMiddle{0.42f, 0.62f, 0.8f, 0.88f};
+Region region(const Picture& picture, const std::array<float, 4>& share) {
+  return region(picture, share[0], share[1], share[2], share[3]);
+}
+Region sheet_middle(const Picture& picture) { return region(picture, kSheetMiddle); }
+Region pool_middle(const Picture& picture) { return region(picture, kPoolMiddle); }
+constexpr double kAgainstSun = 0.9;    // a sheet seen against the sun: about as bright as lit from the eye's side
+constexpr double kRopeDetail = 0.024;  // a sheet's ropes lit on their sunward sides, its streaks (a smooth
+                                       // curtain of soft stripes had 0.017)
+constexpr double kMistGlow = 1.25;     // how much brighter mist is seen against the sun than away from it
+constexpr double kBoilDetail = 0.008;  // a pool's boils and the seams between them (flat foam had 0.004)
+
+Picture showcase_picture(RenderStage& stage, Vec3 sun_way, bool cliff, const std::string& name) {
+  const SceneDesc desc = showcase(sun_way, cliff);
+  stage.set_clock(0.0);
+  stage.upload(desc);
+  const Scene scene = Scene::from_desc(desc);
+  const ParticleSystem mist = risen_mist(scene);
+  return stage.draw(scene, name, &mist);
+}
+
+}  // namespace
+
+TEST_CASE("a waterfall down a cliff: ropes lit on their sunward sides, glowing against the sun, its pool churning") {
+  RenderStage stage(kShowWidth, kShowHeight);
+  const Picture raking = showcase_picture(stage, kRakingSun, true, "waterfall_show_raking");
+  const Picture front = showcase_picture(stage, kSunAhead, false, "waterfall_show_front");
+  const Picture backlit = showcase_picture(stage, kSunBehind, false, "waterfall_show_backlit");
+  for (const Picture* picture : {&raking, &front, &backlit})
+    CHECK(picture->find(clipped).count < picture->pixels.size() / 10);
+  CHECK(sheet_middle(raking).detail() > kRopeDetail);  // its ropes lit on their sunward sides, streaks down them
+  CHECK(sheet_middle(backlit).mean() > sheet_middle(front).mean() * kAgainstSun);  // glowing against the sun
+  CHECK(pool_middle(raking).detail() > kBoilDetail);  // its pool churns: boils, darker seams between them
+}
+
+TEST_CASE("a waterfall's mist glows seen against the sun, and is a faint veil with the sun behind the eye") {
+  RenderStage stage;
+  SceneDesc desc = misty_valley();
+  desc.nodes[1].props["auto_exposure"] = false;
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  const ParticleSystem mist = risen_mist(scene);
+  scene.at(scene.find("Sun")).local.rotation = quat_look_rotation(normalize(kSunBehind), Vec3::up());
+  const double against = mist_gain(stage, scene, mist, "waterfall_mist_against_sun");
+  scene.at(scene.find("Sun")).local.rotation = quat_look_rotation(normalize(kSunAhead), Vec3::up());
+  CHECK(against > mist_gain(stage, scene, mist, "waterfall_mist_sun_behind_eye") * kMistGlow);
 }

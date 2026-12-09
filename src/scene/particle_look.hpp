@@ -16,6 +16,10 @@ inline constexpr int kMaxLifeKeys = 8;  // the most values a particle goes throu
 // What one value becomes (see held_then): as particles always did, it holds for the first half of
 // the life, then a size shrinks to a share of itself and an alpha fades to nothing.
 inline constexpr float kEndSizeShare = 0.3f;
+// How much of the sun's light a lit particle sends on forward rather than every way alike (see
+// ParticleLook::scatter): at most this, sixteen times as much seen straight against the sun as
+// with none.
+inline constexpr double kMostScatter = 0.6;
 
 // A value over a particle's life: `count` keys spread evenly from its birth (the first) to its end
 // (the last), going in a straight line from one to the next. One key holds all life long.
@@ -64,10 +68,13 @@ struct ParticleLook {
   OverLife<float> size = steady(0.0f);         // meters across
   OverLife<Vec3> color = steady(Vec3::one());  // red, green, blue from 0 to 1, as color pickers show them
   OverLife<float> alpha = steady(1.0f);
-  bool glow = false;             // lit from within: adds light instead of covering what is behind
-  bool cast_shadow = false;      // sun-facing alpha-cutout sprite in the sun shadow map
-  bool lit = false;              // takes the light of the sun, the sky and the lights near it (smoke, dust)
-  float soft = 0.0f;             // meters over which it fades where it meets what is behind it (0: a hard edge)
+  bool glow = false;         // lit from within: adds light instead of covering what is behind
+  bool cast_shadow = false;  // sun-facing alpha-cutout sprite in the sun shadow map
+  bool lit = false;          // takes the light of the sun, the sky and the lights near it (smoke, dust)
+  float soft = 0.0f;         // meters over which it fades where it meets what is behind it (0: a hard edge)
+  // How much of the sun's light it sends on forward (mist, spray: droplets): 0 every way alike, up
+  // to kMostScatter, glowing seen against the sun and dimmer with it behind the eye.
+  float scatter = 0.0f;
   int image = kNoParticleImage;  // index into ParticleSystem::images()
   Flipbook flipbook;
 

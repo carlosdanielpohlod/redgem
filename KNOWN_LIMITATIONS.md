@@ -206,7 +206,8 @@ the same pull request.
   land in: nothing floats or swims in them, objects do not pass through the sheet's water, and the
   sheet is not seen in water reflections. Sheets and pools are sorted with the other see-through
   things by their middle, so a leaf card behind a wide sheet but nearer than its middle shows in
-  front of it. Removing a river or a
+  front of it. The rocks round a waterfall are not darkened or made glossy by its spray: wet rock is
+  up to the level's materials. Removing a river or a
   waterfall keeps its material and mesh until the scene loads again. They are made by scripts
   while the game runs, not placed in the editor.
 - KTX2 pictures that bring their own smaller copies keep them as made; deeper than 8-bit pictures

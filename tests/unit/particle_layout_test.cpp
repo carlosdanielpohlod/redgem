@@ -59,7 +59,7 @@ TEST_CASE("particles are laid out in runs: those that cover first, by picture, t
   CHECK_FALSE(layout.any_soft);
 }
 
-TEST_CASE("a particle's corners carry its color, its cell of the sheet, and how soft and lit it is") {
+TEST_CASE("a particle's corners carry its color, its cell of the sheet, and how soft, lit and scattering it is") {
   Particle flame = particle_wearing(0, false);
   flame.look.color = steady(Vec3{1.0f, kHalf, 0.0f});
   flame.look.alpha = steady(1.0f);
@@ -67,6 +67,7 @@ TEST_CASE("a particle's corners carry its color, its cell of the sheet, and how 
   flame.age = 0.8f;  // the last of four cells: bottom right
   flame.look.soft = 0.5f;
   flame.look.lit = true;
+  flame.look.scatter = kHalf;
   ParticleLayout layout;
   lay_out_particles({flame}, {1}, kTwoBatches, kFacingForward, layout);
   REQUIRE(layout.vertices.size() == kQuadCorners);
@@ -80,6 +81,7 @@ TEST_CASE("a particle's corners carry its color, its cell of the sheet, and how 
   CHECK(layout.vertices[2].v == doctest::Approx(kHalf));
   CHECK(bottom_left.soft == doctest::Approx(0.5f));
   CHECK(bottom_left.lit == doctest::Approx(kOn));
+  CHECK(bottom_left.scatter == doctest::Approx(kHalf));
   CHECK(layout.any_soft);
 }
 

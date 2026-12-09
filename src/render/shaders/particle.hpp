@@ -16,7 +16,9 @@ namespace redgem::shaders {
 // (those that cast shadows, as much as their shadows let through, looked up where each pixel is),
 // as a puff that is lit on about half of it whichever way the light comes from, sending the direct
 // light back as a matte surface does (its color over pi, as the lit shader's diffuse): no brighter
-// than the ground beside it under the same sun, so a white one does not blow out;
+// than the ground beside it under the same sun, so a white one does not blow out. One that scatters
+// (droplets: mist, spray) sends more of the sun's light on forward, glowing seen against the sun,
+// as much in all as one that does not;
 // the others shine with their own color, `boost` times brighter when they glow (so they bloom).
 inline constexpr const char* kParticleBoost = "boost";
 inline constexpr const char* kParticleTextured = "textured";
@@ -28,7 +30,8 @@ inline constexpr const char* kParticleVertexHead = R"GLSL(
 in vec3 vertexPosition;
 in vec2 vertexTexCoord;
 in vec4 vertexColor;
-in vec2 particleLook;  // x: meters it fades over where it meets what is behind it; y: on when lit
+in vec3 particleLook;  // x: meters it fades over where it meets what is behind it; y: on when lit;
+                       // z: how much of the sun's light it sends on forward (0 every way alike)
 uniform mat4 mvp;
 uniform float boost;
 uniform vec3 sunColor;
@@ -49,6 +52,7 @@ out vec3 fragLocalLight;
 out vec3 fragSun;
 out vec3 fragPosition;
 out float fragSoft;
+out float fragScatter;  // how much of the sun's light it sends on forward
 out vec3 fragThrough;  // what the air between it and the eye lets through of its light
 out vec3 fragAirGlow;  // and the light that air throws toward the eye of its own
 out vec3 fragShadowedLights[PARTICLE_LOCAL_SHADOWS];  // the light of each that casts a shadow, before it
@@ -121,6 +125,7 @@ void main() {
   shadowedLightsOff();
   fragLocalLight = particleLook.y > SWITCH_ON ? lightAround(vertexPosition) : vec3(boost);
   fragSun = particleLook.y > SWITCH_ON ? sunColor * DIRECT_SHARE : vec3(0.0);
+  fragScatter = particleLook.z;
   fragPosition = vertexPosition;
   fragSoft = particleLook.x;
   gl_Position = mvp * vec4(vertexPosition, 1.0);
@@ -138,6 +143,8 @@ in vec3 fragSun;
 in vec3 fragPosition;
 uniform vec3 sunDirection;
 in float fragSoft;
+in float fragScatter;
+uniform vec3 viewPos;
 in vec3 fragThrough;
 in vec3 fragAirGlow;
 uniform float additive;      // 1 when it adds its light to what is behind it (glowing ones)
@@ -192,13 +199,25 @@ vec3 lampsThroughShadows() {
   return light;
 }
 
+const float NEAREST_EYE = 0.0001;  // meters: a pixel at the eye still has a way to it
+// How much more (or less) of the sun's light a puff that scatters `forward` sends the eye than one
+// that sends it every way alike: the Henyey-Greenstein phase over the even one's.
+const float PHASE_POWER = 1.5;  // of the Henyey-Greenstein phase's denominator
+float sunScatter(vec3 position, float forward) {
+  if (forward <= 0.0) return 1.0;
+  vec3 toEye = viewPos - position;
+  float cosine = dot(normalize(sunDirection), toEye / max(length(toEye), NEAREST_EYE));
+  float g2 = forward * forward;
+  return (1.0 - g2) / pow(1.0 + g2 - 2.0 * forward * cosine, PHASE_POWER);
+}
+
 // The sun's and the shadowed lamps' light is occluded; the ambient and the other lamps' is not.
 vec3 shadowedLight() {
   vec3 light = fragLocalLight + lampsThroughShadows();
   if (dot(fragSun, fragSun) <= 0.0) return light;
   vec3 toSun = normalize(-sunDirection);
   float visible = sunVisibility(fragPosition, toSun, toSun);
-  return light + fragSun * visible;
+  return light + fragSun * visible * sunScatter(fragPosition, fragScatter);
 }
 
 // Its color as the eye sees it through the air. One that adds its light keeps only what gets
