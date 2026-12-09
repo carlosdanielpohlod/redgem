@@ -1046,7 +1046,7 @@ Games played together: on a local network, through a relay or on a dedicated ser
 - `Network.take_input(Integer peer) -> [Integer, untyped] | nil`: on the host, the next command of that machine, [seq, command], applied from now on (and acked); nil when none waits. With more than 3 waiting, the oldest are skipped *Experimental.*
 - `Network.input_acked -> Integer`: the number of this machine's last command the host applied (0: none yet) *Experimental.*
 - `Network.pending_inputs -> Array[[Integer, untyped]]`: this machine's commands the host has not applied yet, oldest first: [[seq, command]...] *Experimental.*
-- `Network.input_stats -> Hash[Symbol, Integer]`: the commands the host dropped: {old:, overflow:, caught_up:, oversized:} (repeats, past half a second waiting, skipped to catch up, too long) *Experimental.*
+- `Network.input_stats -> Hash[Symbol, Integer]`: the commands the host dropped: {old:, overflow:, caught_up:, oversized:} (repeats or older than one taken or skipped, past half a second waiting, skipped to catch up, too long) *Experimental.*
 - `Network.view_time -> Float | nil`: the host time this machine shows the others' objects at; every message a guest sends carries it (on the host and offline: Network.time; on a guest, nil until it shows an object the host passed on) *Experimental.*
 - `Network.host? -> bool`: whether this machine hosts
 - `Network.server? -> bool`: whether this machine is a dedicated server

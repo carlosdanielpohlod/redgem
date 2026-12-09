@@ -31,14 +31,38 @@ class NetworkInputsTest < RedGemTest::Case
     assert_equal [2, 3], Network.pending_inputs.map(&:first)
   end
 
-  def test_a_repeat_or_an_old_command_is_dropped_and_counted
+  def test_a_repeat_is_dropped_and_counted
     before = dropped(:old)
     Network.__send__(:keep_input, 7, 5, STEP)
     Network.__send__(:keep_input, 7, 5, STEP)
-    Network.__send__(:keep_input, 7, 4, STEP)
-    assert_equal before + 2, dropped(:old)
+    assert_equal before + 1, dropped(:old)
     assert_equal [5, STEP], Network.take_input(7)
     assert_nil Network.take_input(7)
+  end
+
+  def test_a_command_that_comes_after_a_newer_one_takes_its_place
+    before = dropped(:old)
+    Network.__send__(:keep_input, 7, 6, STEP)
+    Network.__send__(:keep_input, 7, 5, STEP)
+    assert_equal before, dropped(:old)
+    assert_equal [5, 6], [Network.take_input(7)[0], Network.take_input(7)[0]]
+  end
+
+  def test_a_command_older_than_one_taken_is_dropped
+    Network.__send__(:keep_input, 7, 6, STEP)
+    Network.take_input(7)
+    before = dropped(:old)
+    Network.__send__(:keep_input, 7, 5, STEP)
+    assert_equal before + 1, dropped(:old)
+    assert_nil Network.take_input(7)
+  end
+
+  def test_a_command_older_than_those_skipped_is_dropped
+    BURST.times { |i| Network.__send__(:keep_input, 7, i + 2, STEP) }
+    Network.take_input(7)
+    before = dropped(:old)
+    Network.__send__(:keep_input, 7, 1, STEP)
+    assert_equal before + 1, dropped(:old)
   end
 
   def test_with_more_waiting_than_the_catch_up_the_oldest_are_skipped

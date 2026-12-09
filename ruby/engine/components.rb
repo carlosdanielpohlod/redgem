@@ -8,8 +8,18 @@ class Transform
     transform
   end
 
+  DEGREES_PER_RADIAN = 180.0 / Math::PI
+
   def translate(offset)
     self.position = position + offset
+  end
+
+  # The heading it faces, in degrees about the vertical, from -180 to 180 (0 faces -Z, 90 faces -X):
+  # what rotation = Vector3.new(0, yaw, 0) turns it back to. Unlike rotation.y, which past a
+  # quarter turn reads back as (180, 180 - yaw, 180), it is the same however it was turned.
+  def yaw
+    ahead = forward
+    Math.atan2(-ahead.x, -ahead.z) * DEGREES_PER_RADIAN
   end
 
   def inspect = "#<Transform position=#{position} rotation=#{rotation}>"
