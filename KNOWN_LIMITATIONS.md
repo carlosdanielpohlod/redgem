@@ -202,8 +202,9 @@ the same pull request.
   rings them, the water does not part round them), and its surface is a ribbon of the given width
   that the level's banks must hold. A falling sheet and its foam pool are layers over the water they
   land in: nothing floats or swims in them, objects do not pass through the sheet's water, and the
-  sheet is not seen in water reflections. Sheets and pools are drawn after every other see-through
-  thing, so glass or leaf cards in front of a waterfall show behind it. Removing a river or a
+  sheet is not seen in water reflections. Sheets and pools are sorted with the other see-through
+  things by their middle, so a leaf card behind a wide sheet but nearer than its middle shows in
+  front of it. Removing a river or a
   waterfall keeps its material and mesh until the scene loads again. They are made by scripts
   while the game runs, not placed in the editor.
 - KTX2 pictures that bring their own smaller copies keep them as made; deeper than 8-bit pictures

@@ -90,9 +90,13 @@ struct SeeThroughDraw {
   std::size_t count = 0;
   bool mirrored = false;  // drawn with clockwise front faces (see InstanceBatch)
   int range = kOwnRange;  // the distances a scattered level drawn from another's records is drawn over
+  // Water that comes out opaque and keeps its depth (a lake's, a river's): drawn before the rest,
+  // which is then mixed over it where in front of it and hidden by it where under it. A falling
+  // sheet or a foam pool is sorted with the rest, over the water it lands on.
+  bool water = false;
 };
-// The farthest first, so that each is mixed over what lies behind it; at the same distance, in
-// the order they came.
+// Water first; then the farthest first, so that each is mixed over what lies behind it; at the
+// same distance, in the order they came.
 void sort_back_to_front(std::vector<SeeThroughDraw>& draws);
 
 }  // namespace redgem::render_math

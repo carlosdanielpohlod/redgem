@@ -218,11 +218,21 @@ std::size_t Renderer::Impl::draw_objects(bool depth_pass, Vec3 viewer, float det
   gather_copies(view, depth_pass);
   const std::size_t first = append_slots(slots, batches.slots());
   ObjectPass objects = object_pass(depth_pass, view);
-  draw_staged(first, objects, depth_first && !depth_pass);
+  draw_sized(first, objects, depth_pass);
   finish_lit_pass(objects);
   if (covering) cover_edges(false);
   end_mesh_pass();
   return first;
+}
+
+// A lit pass fades the copies that shrink toward the smallest it draws (see send_size_angle); the
+// shadows' do not.
+void Renderer::Impl::draw_sized(std::size_t first, ObjectPass& objects, bool depth_pass) {
+  if (depth_pass) return draw_staged(first, objects, false);
+  size_angle_drawn = objects.view.min_angle;
+  send_size_angle(shader, size_angle_drawn);
+  draw_staged(first, objects, depth_first);
+  send_size_angle(shader, kNoSizeFade);
 }
 
 render_math::View Renderer::Impl::view_of(bool depth_pass, Vec3 viewer, float detail_angle) const {
@@ -313,6 +323,7 @@ void Renderer::Impl::draw_batch(const render_math::InstanceBatch& batch, std::si
   const InstanceRun run{slots.id, first + batch.first, batch.count};
   face_by_winding(batch.mirrored, pass);
   use_level_range(batch.range, pass);
+  use_mesh_sphere(batch.mesh, pass);
   for (const GpuPrimitive& primitive : parts_of(batch.mesh)) draw_primitive(primitive, run, pass);
 }
 

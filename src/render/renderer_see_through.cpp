@@ -1,7 +1,7 @@
 // See-through surfaces (see material_alpha.hpp): after the opaque ones, the parts of blended
 // materials that are not nearly opaque, object by object, the farthest first, mixed with what is
-// behind them and writing no depth (but water, which comes out opaque). Scattered copies are sorted
-// with them cell by cell.
+// behind them and writing no depth (but a lake's or river's water, which comes out opaque and goes
+// first). Scattered copies are sorted with them cell by cell.
 
 #include "render/renderer_impl.hpp"
 
@@ -30,18 +30,24 @@ bool shaded_water_layer(AlphaPass pass, const WaterDesc& water) {
   return pass == AlphaPass::SeeThrough && water.flow == WaterFlow::Fall;
 }
 
-// Whether a part of the mesh is a layer of water (a falling sheet, a foam pool).
-bool has_water_layer(const std::vector<GpuPrimitive>& parts, const std::vector<MaterialDesc>& factors) {
+const WaterDesc* water_of(const GpuPrimitive& part, const std::vector<MaterialDesc>& factors) {
+  if (!is_index_of(part.material, factors.size())) return nullptr;
+  const WaterDesc& water = factors[static_cast<std::size_t>(part.material)].water;
+  return water.enabled ? &water : nullptr;
+}
+
+// Whether a part of the mesh is water that comes out opaque, a lake's or a river's (not a layer):
+// the mesh is drawn before every other see-through thing (see SeeThroughDraw::water).
+bool opaque_water_mesh(const std::vector<GpuPrimitive>& parts, const std::vector<MaterialDesc>& factors) {
   return std::any_of(parts.begin(), parts.end(), [&factors](const GpuPrimitive& part) {
-    return is_index_of(part.material, factors.size()) &&
-           water_layer(factors[static_cast<std::size_t>(part.material)].water.flow);
+    const WaterDesc* water = water_of(part, factors);
+    return water != nullptr && !water_layer(water->flow);
   });
 }
 
-// Layers of water go last, over the water they fall into or float on, and among themselves the
-// farthest first: as if nearer than anything else, by a rank below every real (squared) distance
-// that still grows with their own.
-float layer_rank(float distance_squared) { return -1.0f / (1.0f + distance_squared); }
+bool marked(const std::vector<bool>& marks, int index) {
+  return is_index_of(index, marks.size()) && marks[static_cast<std::size_t>(index)];
+}
 
 }  // namespace
 
@@ -63,8 +69,10 @@ void Renderer::Impl::draw_see_through(std::size_t first, Vec3 viewer) {
 }
 
 void Renderer::Impl::draw_sorted_see_through(ObjectPass& pass) {
+  send_size_angle(pass.meshes.shader, size_angle_drawn);
   for (const render_math::SeeThroughDraw& draw : see_through) draw_see_through_copies(draw, pass);
   use_level_range(render_math::kOwnRange, pass);  // (what draws after the pass reads its records')
+  send_size_angle(pass.meshes.shader, kNoSizeFade);
 }
 
 void Renderer::Impl::gather_see_through(std::size_t first, Vec3 viewer) {
@@ -74,6 +82,7 @@ void Renderer::Impl::gather_see_through(std::size_t first, Vec3 viewer) {
   for (const render_math::InstanceBatch& batch : batches.batches()) {
     if (has_see_through(batch.mesh)) add_see_through(batch, first, viewer);
   }
+  for (render_math::SeeThroughDraw& draw : see_through) draw.water = marked(opaque_water_meshes, draw.mesh);
 }
 
 // (An impostor is never see-through: it is cut out.)
@@ -89,14 +98,9 @@ void Renderer::Impl::note_see_through_meshes() {
     }));
   }
   any_see_through = std::find(see_through_meshes.begin(), see_through_meshes.end(), true) != see_through_meshes.end();
-  water_layer_meshes.clear();
+  opaque_water_meshes.clear();
   for (const std::vector<GpuPrimitive>& parts : meshes)
-    water_layer_meshes.push_back(has_water_layer(parts, material_factors));
-}
-
-float Renderer::Impl::see_through_distance(int mesh, Vec3 middle, Vec3 viewer) const {
-  const float apart = distance_squared(middle, viewer);
-  return water_layer_meshes[static_cast<std::size_t>(mesh)] ? layer_rank(apart) : apart;
+    opaque_water_meshes.push_back(opaque_water_mesh(parts, material_factors));
 }
 
 // The objects of a batch one by one, at the distance of their middle; the scattered copies after
@@ -109,7 +113,7 @@ void Renderer::Impl::add_see_through(const render_math::InstanceBatch& batch, st
     if (record < scattered_records) break;
     const Vec3 middle = sights[record - scattered_records].sight.sphere.center;
     see_through.push_back(
-        {see_through_distance(batch.mesh, middle, viewer), batch.mesh, first + batch.first + copy, 1, batch.mirrored});
+        {distance_squared(middle, viewer), batch.mesh, first + batch.first + copy, 1, batch.mirrored});
   }
   const render_math::GatheredRun scattered{batch.mesh, batch.first + copy, batch.count - copy, first, batch.range};
   render_math::add_see_through_cells(see_through, records, scatter_layouts, scattered, viewer);
@@ -119,6 +123,7 @@ void Renderer::Impl::draw_see_through_copies(const render_math::SeeThroughDraw& 
   const InstanceRun run{slots.id, draw.first, draw.count};
   face_by_winding(draw.mirrored, pass);
   use_level_range(draw.range, pass);
+  use_mesh_sphere(draw.mesh, pass);
   for (const GpuPrimitive& part : meshes[static_cast<std::size_t>(draw.mesh)]) {
     if (!render_math::drawn_see_through(factors_of(part.material))) continue;
     if (factors_of(part.material).water.enabled)

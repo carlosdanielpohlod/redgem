@@ -59,6 +59,7 @@ float cutoff_of(const MaterialDesc& material, AlphaPass pass) {
 }
 
 bool farther(const SeeThroughDraw& a, const SeeThroughDraw& b) {
+  if (a.water != b.water) return a.water;
   if (a.distance != b.distance) return a.distance > b.distance;
   return a.first < b.first;
 }

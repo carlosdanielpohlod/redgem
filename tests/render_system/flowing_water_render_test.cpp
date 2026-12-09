@@ -1,7 +1,8 @@
 // Flowing water (River.new, Waterfall.new): a river's ripples and foam move with its flow and it
 // whitens where it is steep; a falling sheet streaks, frays into holes and whitens as it falls; a
 // foam pool whitens the water it lands on; all of it with temporal anti-aliasing and fog. The mist
-// where it lands is a faint haze lit by the sun, never a white blob.
+// where it lands is a faint haze lit by the sun, never a white blob. Glass or a leaf in front of a
+// sheet shows over it.
 #include <doctest/doctest.h>
 #include <raylib.h>
 
@@ -61,6 +62,12 @@ constexpr Vec3 kBankSize{8.0f, 3.0f, 30.0f};  // meters
 constexpr float kBankTilt = 0.35f;            // radians
 constexpr int kHardStep = 150;                // a step this big (sum of channels) between two pixels is a hard edge
 constexpr std::size_t kFewHardEdges = 150;    // (one pixel's porous foam has a few; triangles had hundreds)
+constexpr Vec3 kCardAt{0.0f, 2.5f, 9.0f};     // between the camera and the sheet, before its white lower part
+constexpr Vec3 kCardSize{1.0f, 1.0f, 0.05f};  // meters: a thin pane
+constexpr float kHalfSeen = 0.6f;             // the card's alpha
+constexpr float kCardGlow = 2.0f;
+constexpr int kRedder = 40;                // how much the card's red channel stands over the others where it is
+constexpr std::size_t kCardPixels = 1500;  // (it covers about 3000 of the picture's pixels)
 
 NodeDesc environment() {
   NodeDesc node;
@@ -338,6 +345,19 @@ TEST_CASE("a foam pool whitens the water where the sheet lands") {
   const double bare = brightness(draw(stage, fall_scene(0.0f), "waterfall_no_pool"));
   const double pooled = brightness(draw(stage, fall_scene(3.0f), "waterfall_pool"));
   CHECK(pooled > bare);
+}
+
+TEST_CASE("a see-through card in front of a falling sheet shows over it, not behind it") {
+  SceneDesc desc = fall_scene(0.0f);
+  MaterialDesc card = test::glowing_material({1.0f, 0.0f, 0.0f, kHalfSeen}, kCardGlow);
+  card.alpha_mode = AlphaMode::Blend;
+  desc.materials.push_back(card);
+  add_object(desc, test::cube_mesh(static_cast<int>(desc.materials.size() - 1)), kCardAt);
+  desc.nodes.back().local.scale = kCardSize;
+  RenderStage stage;
+  const Picture picture = draw(stage, desc, "waterfall_card_in_front");
+  const auto red = [](::Color c) { return c.r > c.g + kRedder && c.r > c.b + kRedder; };
+  CHECK(picture.find(red).count > kCardPixels);
 }
 
 TEST_CASE("flowing water settles under temporal anti-aliasing and fog: never black, still moving") {

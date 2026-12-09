@@ -12,9 +12,6 @@ namespace {
 
 float longest_scale(Vec3 scale) { return std::max({std::fabs(scale.x), std::fabs(scale.y), std::fabs(scale.z)}); }
 
-// Half of a box's diagonal: the radius of the sphere around it.
-float half_diagonal(const Bounds& bounds) { return length(bounds.max - bounds.min) * kHalf; }
-
 // Where an object is in the world, from the places already worked out for the objects before
 // it. (When the parent is not there yet, e.g. after a reparent, ask the scene.)
 Transform placed(const Scene& scene, const GameObject& object, const std::vector<Transform>& worlds,
@@ -66,6 +63,8 @@ BoundingSphere skinned_sphere(const Bounds& bounds, const Matrix& first_bone) {
   const float stretch = kSkinnedBoundsMargin * Vector3Length({first_bone.m0, first_bone.m1, first_bone.m2});
   return {to_vec3(moved), half_diagonal(bounds) * stretch};
 }
+
+float half_diagonal(const Bounds& bounds) { return length(bounds.max - bounds.min) * kHalf; }
 
 float smallest_angle_drawn(float asked, bool depth_pass) {
   if (asked > 0.0f) return asked;

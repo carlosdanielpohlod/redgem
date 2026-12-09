@@ -269,7 +269,8 @@ variable (read by `redgem` and `redgem-test`), or `--gpu auto|dedicated|integrat
 environment, which wins over the saved setting.
 
 **Performance.** Objects outside the view, and parts too small to see from where the camera is, are
-not drawn. Objects that share a mesh (linked duplicates in Blender, Alt+D, or copies of one model)
+not drawn; a part shrinking toward that size fades out through dithered pixels first, so a small
+plant does not pop in as one walks toward it. Objects that share a mesh (linked duplicates in Blender, Alt+D, or copies of one model)
 and come one after the other in the level are drawn together, every copy of a part in one call,
 however many there are: a street of the same building costs little more than one. Blender keeps
 duplicates together by their names (Tree, Tree.001, Tree.002...); copies whose turn comes between

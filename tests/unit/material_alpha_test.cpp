@@ -194,6 +194,15 @@ TEST_CASE("see-through surfaces are drawn the farthest first, and in the order t
   CHECK(meshes == std::vector<int>{1, 0, 2, 3});
 }
 
+TEST_CASE("a lake's water is drawn before every other see-through surface, a nearer one too") {
+  std::vector<SeeThroughDraw> draws = {{9.0f, 0, 0, 1}, {1.0f, 1, 1, 1}, {4.0f, 2, 2, 1}};
+  draws[1].water = true;  // nearer than both, yet first: what is in front of it is mixed over it
+  sort_back_to_front(draws);
+  std::vector<int> meshes;
+  for (const SeeThroughDraw& draw : draws) meshes.push_back(draw.mesh);
+  CHECK(meshes == std::vector<int>{1, 0, 2});
+}
+
 TEST_CASE("the cover pass leaves out what the see-through pass leaves out") {
   const MaterialDesc glass = material(AlphaMode::Blend, false);
   const AlphaTest see_through = alpha_test(glass, kWind, AlphaPass::SeeThrough);
