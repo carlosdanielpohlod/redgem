@@ -6130,7 +6130,13 @@
         "look",
         "vectors",
         "spaced",
-        "sounds"
+        "sounds",
+        "alive",
+        "under",
+        "banks",
+        "beside?",
+        "along",
+        "at?"
       ],
       "guide": "../levels.md#rivers-and-waterfalls-experimental",
       "notes": "A river is water like a lake's (refraction, reflections, shore foam round the rocks in it, `Water.height_at`, buoyancy), but its surface may slope: it heaves with no waves, only ripples. Its mesh and material are added to the running scene, so it is made in a scene script or a behaviour, never in the editor's file."
@@ -6189,6 +6195,7 @@
         "drops",
         "emitters",
         "impact",
+        "looks",
         "mist_opacity",
         "opacity?",
         "side_of",
