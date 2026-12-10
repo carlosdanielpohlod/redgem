@@ -1067,7 +1067,22 @@ thrown water does (`speed:` is how fast it leaves the lip); give more points for
 along. The points must lead away from the lip (not all straight under it): the sheet starts on the
 river just before the lip and bends over it in a round curve, its crest bowed out in the middle.
 It is `width` meters wide at the lip and spreads a little, its sides rounded back like thick
-water's. It leaves the lip as dark, glassy water of the river's color and takes in air as it falls
+water's, reaching in and out down the fall and fraying more the further it falls, so no side is a
+straight line.
+
+To make the sheet hug a stepped rock face, give only the lip and the foot as `points:` and a
+`profile:`: the steps its middle passes through, each `[down, out]` or `[down, out, width]`, in
+meters under the lip, meters out from it (the way the water leaves it, toward the foot) and its
+width there (it spreads by itself where a step gives none). The sheet runs straight from one step to
+the next, its bends rounded only about 15 cm wide, and lies flat along the rock below its lip
+instead of bowing out. Keep each step a little out from the rock (15 to 20 cm) and between the lip and
+the foot; each step must be no higher than the one before:
+
+```ruby
+Waterfall.new(points: [Vector3[0, 9, 0], Vector3[0, 0, 2.2]], width: 3.0, pool: 2.6, basin: 3.4,
+              profile: [[0.3, 0.2], [2.9, 0.2, 3.2], [2.9, 1.2, 2.6], [5.9, 1.2, 3.0], [5.9, 2.2, 3.6]])
+```
+ It leaves the lip as dark, glassy water of the river's color and takes in air as it falls
 faster, turning white, the clear water still showing in the hollows between its ropes; it falls in
 ropes and finer strands that scroll down it, fine streaks moving at its speed over them. Its ropes
 stand out of it, lit on their sides toward the sun and shaded on the others, the hollows between them
@@ -1080,7 +1095,8 @@ halfway down a fall of a few meters). Its spray wets the rock and ground round i
 glossy under a film of water, out to `wet:` meters from its sheet and pool (`1.5` unless given;
 `0` keeps them dry, at most `10`), its edge ragged. Drops fly off both sides of
 the lip. Where it lands a round, lobed foam pool (`pool:` meters, its width unless given; `0` for
-none), clear at its rim, churns on whatever water is there, boils of white water welling up and
+none), clear at its rim and fading in softly, its edge ragged, where it meets rock or a bank (no
+straight line shows where the rock cuts it), churns on whatever water is there, boils of white water welling up and
 drifting over each other, darker seams between them; mist and spray rise from it, glowing seen
 against the sun as droplets do (`scatter:` in the scripting guide's particles). `mist_opacity:` is
 how opaque the fine mist rising from its foot is, from `0` (none) to `1` (as usual, unless given).

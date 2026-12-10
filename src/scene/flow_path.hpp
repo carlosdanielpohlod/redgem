@@ -43,6 +43,10 @@ std::vector<FlowSample> sample_flow_path(const std::vector<FlowPoint>& points, f
 // then rounded off about 0.4 m wide, so no corner shows where it turns over a lip.
 std::vector<FlowSample> sample_fall_path(const std::vector<FlowPoint>& points, float spacing);
 
+// The same points joined by straight runs, their bends rounded off only about 0.15 m wide: a sheet
+// that hugs a stepped rock face, down each wall and out over each ledge.
+std::vector<FlowSample> sample_hugging_path(const std::vector<FlowPoint>& points, float spacing);
+
 // How much a path drops over how far it runs across the ground: 0 for a level or climbing one.
 float drop_per_meter(Vec3 from, Vec3 to);
 

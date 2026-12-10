@@ -50,14 +50,26 @@ inline constexpr float kMostAeration = 4.0f;
 inline constexpr float kSheetWet = 1.5f;  // meters round a fall that its spray wets
 inline constexpr float kMostWet = 10.0f;
 
+// A step of a waterfall's profile: where the middle of its sheet passes, `down` meters under its lip
+// and `out` meters out from it (the way the water leaves the lip), and how wide it is there (0: as
+// wide as it spreads by itself).
+struct FallStep {
+  float down = 0.0f;
+  float out = 0.0f;
+  float width = 0.0f;
+};
+
 // A waterfall: the curve its sheet falls along (from the lip down; with only the lip and the
 // foot, the arc of water thrown off the lip), how wide it is at the lip, how fast it leaves the
 // lip, the radius of the foam pool where it lands (0: none), how solid it stays, how soon it
 // whitens and how far round it its spray wets the rock. The sheet starts on the water just before
 // the lip and bends over it in a round curve, its crest bowed and its sides rounded back like
-// thick water's; the pool is a soft round blob.
+// thick water's; the pool is a soft round blob. With a profile (its lip and foot as its points),
+// the sheet runs from the lip through each step to the foot in straight runs, its bends rounded
+// only a little, so it hugs a stepped rock face, as wide at each step as the step says.
 struct FallShape {
   std::vector<Vec3> points;
+  std::vector<FallStep> profile;
   float width = 1.0f;
   float speed = 1.0f;
   float pool = 0.0f;

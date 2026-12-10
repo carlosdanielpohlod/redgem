@@ -35,13 +35,19 @@ constexpr mrb_float kLongestRipple = 10.0;
 constexpr mrb_float kNoFoam = 0.0;
 constexpr mrb_float kAllFoam = 1.0;
 constexpr int kRiverArgs = 6;
-constexpr int kFallArgs = 9;
+constexpr int kFallArgs = 10;
 constexpr int kMistArgs = 3;
 constexpr mrb_int kDensityAt = 0;  // in a waterfall's [density, aeration, wet]
 constexpr mrb_int kAerationAt = 1;
 constexpr mrb_int kWetAt = 2;
 constexpr mrb_int kBodyNumbers = 3;
 constexpr mrb_float kWholeSheet = 1.0;  // the most density: whole down to its foot
+constexpr mrb_int kStepNumbers = 3;     // a profile's step: [down, out, width]
+constexpr mrb_int kDownAt = 0;
+constexpr mrb_int kOutAt = 1;
+constexpr mrb_int kStepWidthAt = 2;
+constexpr std::size_t kApproachPoints = 2;  // the start of a sheet before its lip (flowing_water.hpp)
+constexpr std::size_t kMostSteps = kMostFlowPoints - kLeastFlowPoints - kApproachPoints;  // with its lip, its foot
 
 // (Every water adds its mesh and material to it: none in the editor's scenery.)
 SceneDesc& scene_desc(mrb_state* mrb) {
@@ -172,6 +178,46 @@ FallShape fall_arg(mrb_state* mrb, mrb_value points, mrb_float width, mrb_float 
   return fall;
 }
 
+// A step of a profile, [down, out, width], checked: under the lip and over the foot `drop` meters
+// down, and no higher than the step before it.
+bool is_step(mrb_value step) { return is_list(step) && RARRAY_LEN(step) == kStepNumbers; }
+
+FallStep step_arg(mrb_state* mrb, mrb_value step, float drop, float above) {
+  if (!is_step(step)) mrb_raise(mrb, E_ARGUMENT_ERROR, "a profile's step is [down, out] or [down, out, width]");
+  FallStep fall;
+  fall.down = static_cast<float>(from_to(mrb, look_number(mrb, step, kDownAt), 0.0, drop, "a profile's down"));
+  if (fall.down < above) mrb_raise(mrb, E_ARGUMENT_ERROR, "a profile's steps go down from the lip, never up");
+  fall.out = static_cast<float>(
+      from_to(mrb, look_number(mrb, step, kOutAt), -kMostFlowWidth, kMostFlowWidth, "a profile's out"));
+  fall.width =
+      static_cast<float>(from_to(mrb, look_number(mrb, step, kStepWidthAt), 0.0, kMostFlowWidth, "a profile's width"));
+  return fall;
+}
+
+bool step_count_fits(mrb_value steps) {
+  return is_list(steps) && static_cast<std::size_t>(RARRAY_LEN(steps)) <= kMostSteps;
+}
+
+// Whether a fall has a profile but more points than its lip and its foot.
+bool profile_with_more_points(mrb_value steps, const FallShape& fall) {
+  return RARRAY_LEN(steps) > 0 && fall.points.size() != kLeastFlowPoints;
+}
+
+// A waterfall's profile ([[down, out, width], ...], each step no higher than the one before) into
+// `fall`, checked: only for a fall given its lip and its foot.
+void profile_arg(mrb_state* mrb, mrb_value steps, FallShape& fall) {
+  if (!step_count_fits(steps))
+    mrb_raisef(mrb, E_ARGUMENT_ERROR, "profile: is a list of at most %d steps", static_cast<int>(kMostSteps));
+  if (profile_with_more_points(steps, fall))
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "a waterfall with a profile: has only its lip and its foot as points:");
+  const float drop = fall.points.front().y - fall.points.back().y;
+  float above = 0.0f;
+  for (mrb_int i = 0; i < RARRAY_LEN(steps); ++i) {
+    fall.profile.push_back(step_arg(mrb, mrb_ary_ref(mrb, steps, i), drop, above));
+    above = fall.profile.back().down;
+  }
+}
+
 // The looks of a waterfall's falling water (its sheet and pool) and of its basin's calm water.
 struct FallLooks {
   FlowLook fall;
@@ -203,15 +249,16 @@ void body_arg(mrb_state* mrb, mrb_value body, FallShape& fall) {
   fall.wet = static_cast<float>(from_to(mrb, look_number(mrb, body, kWetAt), 0.0, kMostWet, "wet:"));
 }
 
-// Waterfall.__make(name, points, width, speed, pool, basin, [density, aeration, wet], look, basin_look)
-// -> its object
+// Waterfall.__make(name, points, width, speed, pool, basin, [density, aeration, wet], profile, look,
+// basin_look) -> its object
 mrb_value fall_make(mrb_state* mrb, mrb_value) {
-  mrb_value points, body, look, basin_look;
+  mrb_value points, body, profile, look, basin_look;
   mrb_float width = 0.0, speed = 0.0, pool = 0.0, basin = 0.0;
   const char* name = nullptr;
-  mrb_get_args(mrb, "zoffffooo", &name, &points, &width, &speed, &pool, &basin, &body, &look, &basin_look);
+  mrb_get_args(mrb, "zoffffoooo", &name, &points, &width, &speed, &pool, &basin, &body, &profile, &look, &basin_look);
   FallShape fall = fall_arg(mrb, points, width, speed, pool);
   body_arg(mrb, body, fall);
+  profile_arg(mrb, profile, fall);
   const auto radius = static_cast<float>(from_to(mrb, basin, 0.0, kMostPoolRadius, "basin:"));
   const MeshDesc mesh = fall_with_basin(mrb, name, fall, radius, {look_arg(mrb, look), look_arg(mrb, basin_look)});
   return show_mesh(mrb, mesh, fall.points.front());

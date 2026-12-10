@@ -49,6 +49,15 @@ constexpr float kEdgeWander = 0.45f;
 constexpr float kEdgeWaves = 3.7f;
 constexpr float kEdgeFinerWaves = 8.9f;
 constexpr float kOtherSideStep = 2.1f;  // radians the right side's waves are ahead of the left's
+// The sides fray more as the sheet falls (this much more of its half width at its foot, at most this
+// much in all), and reach in and out with the same waves by this share of its width, so no side is a
+// straight line from the lip down.
+constexpr float kEdgeFray = 0.3f;
+constexpr float kMostEdgeShare = 0.9f;
+constexpr float kSideWander = 0.25f;
+// A sheet given a profile lies along the rock: its crest's bow fades out over this many meters past
+// its lip. Its sides start to wander over as many, so its crest is as wide as the water before it.
+constexpr float kBowFade = 1.0f;
 // A sheet's sides are the round sides of thick water, not a cut: over this much of its half width
 // its face turns round toward each side, by this much at the very edge, and sits back behind
 // itself by this much of its width (at most this many meters) there.
@@ -194,6 +203,36 @@ std::vector<FlowPoint> spread_points(const std::vector<Vec3>& points, float widt
   return curve;
 }
 
+// Which way the water goes over the lip: level, toward the first point past it that is not
+// straight under it (none, for a straight drop).
+Vec3 lip_direction(const std::vector<Vec3>& points) {
+  for (std::size_t i = 1; i < points.size(); ++i) {
+    const Vec3 run{points[i].x - points.front().x, 0.0f, points[i].z - points.front().z};
+    if (length(run) > kEpsilon) return normalize(run);
+  }
+  return {};
+}
+
+// How wide a sheet is `down` meters under its lip, of a fall `drop` meters high: as wide as a step
+// of its profile says, or spreading by itself.
+float step_width(const FallShape& fall, const FallStep& step, float drop) {
+  if (step.width > 0.0f) return step.width;
+  return fall.width * (1.0f + kFallSpread * std::clamp(step.down / std::max(drop, kEpsilon), 0.0f, 1.0f));
+}
+
+// The points of a sheet with a profile: its lip, each step (from there, the way the water leaves it)
+// and its foot.
+std::vector<FlowPoint> profile_points(const FallShape& fall) {
+  const Vec3 lip = fall.points.front();
+  const Vec3 out = lip_direction(fall.points);
+  const float drop = lip.y - fall.points.back().y;
+  std::vector<FlowPoint> curve{{lip, fall.width}};
+  for (const FallStep& step : fall.profile)
+    curve.push_back({lip + out * step.out - kUp * step.down, step_width(fall, step, drop)});
+  curve.push_back({fall.points.back(), step_width(fall, {drop, 0.0f, 0.0f}, drop)});
+  return curve;
+}
+
 // How far a column is from a sheet's edges: 0 at either edge, 1 in its middle.
 float from_edges(int column) {
   return 1.0f - std::fabs(kTwo * static_cast<float>(column) / kFallAcrossSegments - 1.0f);
@@ -206,15 +245,41 @@ struct SheetFrame {
   float approach = 0.0f;
   Vec3 direction;
   float density = kSheetDensity;
+  bool hugs = false;  // it has a profile
 };
 
-// How far in from its edge, at a column `distance` meters down the sheet, it thins out (of its half
-// width): wandering down the fall, each side its own way.
-float edge_share(int column, float distance) {
+// How far down from its lip (past where it starts) a sheet has fallen at `distance`: 0 to 1.
+float fallen_share(float distance, const SheetFrame& frame) {
+  return std::clamp((distance - frame.approach) / std::max(frame.total - frame.approach, kEpsilon), 0.0f, 1.0f);
+}
+
+// The waves a side of the sheet wanders by, `distance` meters down it: -1 to 1, each side its own.
+float side_wave(int column, float distance) {
   const float side =
       kTwo * static_cast<float>(column) < static_cast<float>(kFallAcrossSegments) ? 0.0f : kOtherSideStep;
-  const float wave = std::sin(distance * kEdgeWaves + side) + std::sin(distance * kEdgeFinerWaves + kTwo * side);
-  return kEdgeShare * (1.0f + kEdgeWander * kHalf * wave);
+  return (std::sin(distance * kEdgeWaves + side) + std::sin(distance * kEdgeFinerWaves + kTwo * side)) * kHalf;
+}
+
+// How far in from its edge, at a column `distance` meters down the sheet, it thins out (of its half
+// width): wandering down the fall, each side its own way, and more the further it has fallen.
+float edge_share(int column, float distance, float fallen) {
+  const float share = kEdgeShare * (1.0f + kEdgeWander * side_wave(column, distance)) + kEdgeFray * fallen;
+  return std::min(share, kMostEdgeShare);
+}
+
+// How far out a column reaches, for each meter it would across a straight-sided sheet: its sides
+// reaching in and out down the fall (not yet over the lip, as wide as the water before it), its middle
+// staying.
+float side_reach(int column, float distance, const SheetFrame& frame) {
+  const float over = smooth_between(frame.approach, frame.approach + kBowFade, distance);
+  return 1.0f + kSideWander * over * side_wave(column, distance) * (1.0f - from_edges(column));
+}
+
+// How much of its crest's bow a sheet keeps `distance` meters along: all of it, but one with a profile
+// lies flat along the rock below its lip.
+float bow_kept(const SheetFrame& frame, float distance) {
+  if (!frame.hugs) return 1.0f;
+  return 1.0f - smooth_between(frame.approach, frame.approach + kBowFade, distance);
 }
 
 // How solid a sheet is at a column of a row: thinning out toward its ragged edges, breaking up as it
@@ -222,10 +287,9 @@ float edge_share(int column, float distance) {
 // where it starts on the water by its meters along, in the shader: whole, not broken up, so it
 // melts into the river.)
 float sheet_body(int column, float distance, const SheetFrame& frame) {
-  const float fallen =
-      std::clamp((distance - frame.approach) / std::max(frame.total - frame.approach, kEpsilon), 0.0f, 1.0f);
+  const float fallen = fallen_share(distance, frame);
   const float foot = smooth_between(0.0f, kFootFeather, frame.total - distance);
-  const float edge = smooth_between(0.0f, edge_share(column, distance), from_edges(column));
+  const float edge = smooth_between(0.0f, edge_share(column, distance, fallen), from_edges(column));
   return edge * foot * (1.0f + (frame.density - 1.0f) * fallen);
 }
 
@@ -245,16 +309,6 @@ SheetSide sheet_side(int column, float width, Vec3 normal, Vec3 across) {
   return {normalize(normal * std::cos(turn) + across * (way * std::sin(turn))), normal * -depth};
 }
 
-// Which way the water goes over the lip: level, toward the first point past it that is not
-// straight under it (none, for a straight drop).
-Vec3 lip_direction(const std::vector<Vec3>& points) {
-  for (std::size_t i = 1; i < points.size(); ++i) {
-    const Vec3 run{points[i].x - points.front().x, 0.0f, points[i].z - points.front().z};
-    if (length(run) > kEpsilon) return normalize(run);
-  }
-  return {};
-}
-
 float approach_length(float width) { return std::clamp(width * kApproachShare, kShortestApproach, kLongestApproach); }
 
 // A crest bowed out and rounded down at its sides: the sheet's middle ahead of and over its edges,
@@ -272,9 +326,10 @@ void add_sheet_row(PrimitiveDesc& part, const FlowSample& sample, const FallShap
   const float speed = fall_speed(fall.speed, fall.points.front().y - sample.point.y);
   for (int column = 0; column <= kFallAcrossSegments; ++column) {
     const float offset = column_offset(column, kFallAcrossSegments, sample.width);
+    const float reach = offset * side_reach(column, sample.distance, frame);
     const SheetSide side = sheet_side(column, sample.width, normal, sample.across);
-    const Vec3 at =
-        sample.point + sample.across * offset + crest_bow(column, sample.width, frame.direction) + side.back;
+    const Vec3 bow = crest_bow(column, sample.width, frame.direction) * bow_kept(frame, sample.distance);
+    const Vec3 at = sample.point + sample.across * reach + bow + side.back;
     add_vertex(part,
                {at - origin, side.normal, offset, sample.distance, speed, sheet_body(column, sample.distance, frame)});
   }
@@ -283,10 +338,12 @@ void add_sheet_row(PrimitiveDesc& part, const FlowSample& sample, const FallShap
 PrimitiveDesc sheet_part(const FallShape& fall, int material, Vec3 origin) {
   PrimitiveDesc part;
   part.material = material;
-  const std::vector<FlowSample> samples = sample_fall_path(fall_curve(fall), kFallStep);
+  const std::vector<FlowPoint> curve = fall_curve(fall);
+  const std::vector<FlowSample> samples =
+      fall.profile.empty() ? sample_fall_path(curve, kFallStep) : sample_hugging_path(curve, kFallStep);
   if (samples.empty()) return part;
-  const SheetFrame frame{samples.back().distance, approach_length(fall.width), lip_direction(fall.points),
-                         fall.density};
+  const SheetFrame frame{samples.back().distance, approach_length(fall.width), lip_direction(fall.points), fall.density,
+                         !fall.profile.empty()};
   for (const FlowSample& sample : samples) add_sheet_row(part, sample, fall, frame, origin);
   add_quads(part, samples.size(), kFallAcrossSegments);
   return part;
@@ -302,6 +359,14 @@ std::vector<FlowPoint> with_approach(std::vector<FlowPoint> curve, Vec3 directio
   const float lip_width = curve.front().width;
   curve.insert(curve.begin(), {{lip - reach, lip_width}, {lip - reach * kHalf, lip_width}});
   return curve;
+}
+
+// The points a sheet's curve runs through: its profile's, the arc thrown off its lip (for only a lip
+// and a foot), or its own.
+std::vector<FlowPoint> sheet_points(const FallShape& fall) {
+  if (!fall.profile.empty()) return profile_points(fall);
+  if (fall.points.size() == kTwoPoints) return arc_between(fall.points.front(), fall.points.back(), fall.width);
+  return spread_points(fall.points, fall.width);
 }
 
 // --- Pools --------------------------------------------------------------------------------------
@@ -380,10 +445,7 @@ MeshDesc river_mesh(const std::string& name, const RiverShape& river, int materi
 
 std::vector<FlowPoint> fall_curve(const FallShape& fall) {
   if (fall.points.size() < kLeastFlowPoints) return {};
-  const bool arc = fall.points.size() == kTwoPoints;
-  std::vector<FlowPoint> curve =
-      arc ? arc_between(fall.points.front(), fall.points.back(), fall.width) : spread_points(fall.points, fall.width);
-  return with_approach(std::move(curve), lip_direction(fall.points), fall.width);
+  return with_approach(sheet_points(fall), lip_direction(fall.points), fall.width);
 }
 
 bool falls_away(const std::vector<Vec3>& points) { return length(lip_direction(points)) > kEpsilon; }

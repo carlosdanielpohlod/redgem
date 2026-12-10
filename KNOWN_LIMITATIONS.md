@@ -231,7 +231,11 @@ the same pull request.
   too (metal is not), and only the four waterfalls nearest the camera wet anything: passing more,
   the rock round one dries or wets at once as another comes nearer. A waterfall's basin takes the
   look of a river only when that river was made first: made the other way round, the basin keeps
-  the fall's own look and can show a seam where the two meet. Removing a river or a
+  the fall's own look and can show a seam where the two meet. A sheet given a `profile:` follows its
+  steps, not the rock: the script places them off the face, and a sheet whose steps cut into the
+  rock is hidden there, and steps out past the foot make the sheet fold back to it. A foam pool fades
+  in softly only where what cuts it is steep (a face, a bank): a gentle slope through it still shows
+  its edge. Removing a river or a
   waterfall keeps its material and mesh until the scene loads again. They are made by scripts
   while the game runs, not placed in the editor.
 - KTX2 pictures that bring their own smaller copies keep them as made; deeper than 8-bit pictures

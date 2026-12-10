@@ -264,3 +264,20 @@ TEST_CASE("River.new and Waterfall.new refuse paths, widths and looks out of the
   CHECK(fails(*engine, "Waterfall.new(points: [Vector3[0, 5, 0], Vector3[0, 0, 1]], width: 2, pool: -1)"));
   CHECK(fails(*engine, "Waterfall.new(points: [Vector3[0, 5, 0], Vector3[0, 0, 0]], width: 2)"));  // no way over
 }
+
+TEST_CASE("Waterfall.new takes a profile of steps its sheet hugs, and refuses steps that climb or are not steps") {
+  const SceneDesc scene = dry_scene();
+  auto engine = engine_for(scene);
+  const std::string fall = "Waterfall.new(points: [Vector3[0, 9, 0], Vector3[0, 0, 2]], width: 2, profile: ";
+  const std::size_t meshes = engine->scene_desc().meshes.size();
+  ruby(*engine, fall + "[[0.3, 0.2], [2.9, 0.2, 3.0], [2.9, 1.2], [5.9, 1.2, 2.5]])");
+  CHECK(engine->scene_desc().meshes.size() == meshes + 1);
+  CHECK(fails(*engine, fall + "[[3, 0.2], [2, 0.2]])"));  // climbs
+  CHECK(fails(*engine, fall + "[[12, 0.2]])"));           // under its foot
+  CHECK(fails(*engine, fall + "[[1, 0.2, -1]])"));        // a width under none
+  CHECK(fails(*engine, fall + "[[1]])"));                 // not a step
+  CHECK(fails(*engine, fall + "3)"));
+  CHECK(fails(*engine,
+              "Waterfall.new(points: [Vector3[0, 9, 0], Vector3[0, 5, 1], Vector3[0, 0, 2]], width: 2, "
+              "profile: [[1, 0.2]])"));  // a profile takes only the lip and the foot
+}

@@ -2,9 +2,12 @@
 # breaking into clumps and drops at its sides and near its foot, with a foam pool where it lands
 # (on a River or a lake), mist and spray rising there, drops off the lip's sides, and its roar. Give
 # the lip and the foot (the sheet arcs out from the lip as thrown water does), or more points for the
-# curve it falls along. Experimental.
+# curve it falls along, or the lip and the foot with a profile: the sheet hugs a stepped rock face.
+# Experimental.
 #
 #   fall = Waterfall.new(points: [Vector3[6, 7, 34], Vector3[6, 2, 36]], width: 3.0, sound: :waterfall)
+#   Waterfall.new(points: [Vector3[0, 9, 0], Vector3[0, 0, 2.2]], width: 3.0,
+#                 profile: [[0.3, 0.2], [2.9, 0.2, 3.2], [2.9, 1.2], [5.9, 1.2, 2.6], [5.9, 2.2]])
 #   fall.object   # the GameObject showing it
 #   fall.remove
 #
@@ -19,6 +22,11 @@
 # and drops) to 1 (whole). aeration: how soon it takes in air and turns white, from 0 (clear all the
 # way down) to 4 (1 as usual: white from about halfway down a fall of a few meters). wet: how many
 # meters round the fall its spray wets the rock and ground, darker and glossy (0 dry, up to 10).
+# profile: steps the sheet's middle passes through from its lip to its foot, each [down, out] or
+# [down, out, width]: meters under the lip, meters out from it (the way the water leaves it, toward
+# the foot), and its width there (it spreads by itself where none is given). The sheet runs straight
+# from one to the next, its bends rounded only a little, so it hugs a stepped rock face; each step
+# no higher than the one before. Only with points: of the lip and the foot.
 # color:, absorption:, ripple:, ripple_length: as River.new's.
 # sound: a looping sound of the game's sounds/ folder played at its foot, at volume:.
 class Waterfall
@@ -28,6 +36,7 @@ class Waterfall
   MIST_OPACITY = 1.0
   NO_MIST = 0.0
   WET = 1.5
+  NO_WIDTH = 0.0  # a profile's step with no width of its own
   SOUND_NEAR = 6.0   # meters within which its sound is at full volume
   SOUND_FAR = 90.0   # and beyond which it is not heard
   # Where the water lands, at a few places across its foot (shares of its width from the middle):
@@ -50,11 +59,11 @@ class Waterfall
 
   def initialize(points:, width:, speed: SPEED, pool: nil, basin: nil, density: DENSITY, aeration: AERATION,
                  wet: WET, mist: true, mist_opacity: MIST_OPACITY, sound: nil, volume: River::VOLUME,
-                 name: "Waterfall", **look)
+                 profile: nil, name: "Waterfall", **look)
     opacity = Waterfall.mist_opacity(mist_opacity)
     points = River.vectors(points)
-    body = Waterfall.body(density, aeration, wet)
-    @object = Waterfall.__make(name.to_s, points, width.to_f, speed.to_f, (pool || width).to_f, basin.to_f, body,
+    shape = [Waterfall.body(density, aeration, wet), Waterfall.profile(profile)]
+    @object = Waterfall.__make(name.to_s, points, width.to_f, speed.to_f, (pool || width).to_f, basin.to_f, *shape,
                                *Waterfall.looks(points.last, basin.to_f, River.look(**look)))
     @emitters = mist ? Waterfall.emitters(@object, points, width, opacity) : []
     @sounds = sound ? River.sounds([points.last], sound, volume) : []
@@ -70,6 +79,20 @@ class Waterfall
   # What the engine makes its sheet of: [density, aeration, wet], each its default when nil.
   def self.body(density, aeration, wet)
     [(density || DENSITY).to_f, (aeration || AERATION).to_f, (wet || WET).to_f]
+  end
+
+  # A profile as the engine takes it: each step [down, out, width] (width 0: as it spreads by itself);
+  # none when nil. A step that is not a list of two or three numbers is left for the engine to refuse.
+  def self.profile(steps)
+    return [] unless steps
+    raise ArgumentError, "profile: is a list of [down, out] or [down, out, width] steps" unless steps.is_a?(Array)
+
+    steps.map { |step| without_width?(step) ? [*step, NO_WIDTH] : step }
+  end
+
+  # Whether a profile's step is only [down, out].
+  def self.without_width?(step)
+    step.is_a?(Array) && step.size == 2
   end
 
   # `mist_opacity:` as a Float, refused unless a number from none to as usual.
