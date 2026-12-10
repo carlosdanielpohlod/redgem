@@ -143,7 +143,7 @@ void Renderer::Impl::draw_water_surface(const GpuPrimitive& primitive, const Ins
   const bool keeps_depth = keeps_water_depth(pass.alpha, underwater, water);
   const bool shaded = camera_see_through && shaded_water_layer(pass.alpha, water);
   if (keeps_depth) rlEnableDepthMask();
-  if (shaded) begin_screen_shade();
+  if (shaded) begin_screen_shade(screen_shade_view);
   draw_water_copies(primitive, run, pass);
   if (shaded) end_screen_shade();
   if (keeps_depth) rlDisableDepthMask();

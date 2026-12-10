@@ -130,6 +130,7 @@ struct LitUniforms {
   int screen_shade = kNoLocation;
   int screen_shade_amount = kNoLocation;
   int screen_shade_texel = kNoLocation;
+  int screen_shade_view = kNoLocation;
   int skin = kNoLocation;
   // While the view model is drawn: its own sun shadow (render/view_model_shadow.hpp).
   int view_model_shadow_map = kNoLocation;

@@ -1,6 +1,7 @@
 // A frame: the camera it is seen from, what is prepared before the picture, and the lit picture.
 
 #include "render/renderer_impl.hpp"
+#include <raymath.h>
 
 #include <algorithm>
 #include <cmath>
@@ -155,10 +156,11 @@ void Renderer::Impl::draw_lit_scene(const Camera3D& camera, const ParticleSystem
   if (sampled) resolve_samples();
 }
 
-// The camera's 3D view, kept (camera_view) for the frame's ambient occlusion, then jittered.
+// The camera's 3D view, kept (camera_view, camera_clip) for the frame's ambient occlusion, then jittered.
 void Renderer::Impl::begin_camera_view(const Camera3D& camera) {
   BeginMode3D(camera);
   camera_view = rlGetMatrixModelview();
+  camera_clip = MatrixMultiply(camera_view, rlGetMatrixProjection());
   if (temporal.on) jitter_view();
 }
 
@@ -171,7 +173,7 @@ std::size_t Renderer::Impl::draw_opaque(Vec3 viewer, bool sampled, bool own_moti
   // cost more than its pixels would save.)
   depth_first = sampled;
   if (own_motion) begin_lit_motion();
-  begin_screen_shade();
+  begin_screen_shade(screen_shade_view);
   const std::size_t first = draw_objects(false, viewer);
   camera_objects_view = objects_view;
   end_screen_shade();

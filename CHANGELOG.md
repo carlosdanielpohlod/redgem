@@ -249,6 +249,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- Contact shadows and ambient occlusion no longer slide while the camera turns or moves without
+  temporal anti-aliasing (and wherever the lit pass does not write motion). They are drawn from the
+  frame before and were read at the same spot on the screen, so each frame darkened open ground
+  beside what cast them, as far off as the camera had turned. They are now read where each point
+  was seen that frame. The strip a quick turn brings in at the picture's edge borrows the shade of
+  the nearest spot on the last picture's edge, not of the spot it is at now (the dark foot of a
+  rock the turn had moved inward).
 - A waterfall's sheet no longer ends in square-cut sides and a flat slab at its lip: its sides fray
   into strands over a wider band that wanders in and out down the fall, each side its own way, and
   its crest breaks along its ropes where it starts. A waterfall's basin landing in a river made
