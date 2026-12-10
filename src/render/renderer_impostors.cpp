@@ -53,6 +53,16 @@ MaterialDesc impostor_factors(const MaterialDesc& source) {
   return factors;
 }
 
+// An impostor's factors drawn dithered: each pixel shown by the pixel's noise against how much of
+// it the pictures cover (shaders/impostor.hpp), which the temporal smoothing averages into a soft
+// crown that hides as much of what is behind as the mesh. (Drawn with the opaque surfaces all the
+// same; its shadow map dithers it in its own shader.)
+MaterialDesc dithered(MaterialDesc factors) {
+  factors.alpha_mode = AlphaMode::Blend;
+  factors.dithered = true;
+  return factors;
+}
+
 // The quad an impostor is drawn with, on the card.
 std::vector<GpuPrimitive> quad_parts(std::size_t number) {
   std::string error;
@@ -82,31 +92,34 @@ Texture2D upload_bytes(std::vector<std::uint8_t>& bytes, int side) {
   return smooth(texture);
 }
 
-// The pictures' colors with their smaller copies, made in linear light and keeping what is cut
-// out, compressed where the card takes it (a quarter of the memory).
+// The pictures' colors with their smaller copies, made in linear light, each texel's alpha the
+// share of it that was drawn; compressed where the card takes it (a quarter of the memory).
 Texture2D upload_colors(const std::vector<std::uint8_t>& bytes, int side) {
   MipChain chain = srgb_mip_chain(bytes.data(), side, side, kRgbaChannels);
-  render_math::keep_coverage(chain.bytes, side, chain.levels, kPicturesCutoff);
   const Image image{chain.bytes.data(), side, side, chain.levels, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
   const Texture2D compressed = upload_driver_compressed(image);
   return smooth(compressed.id != 0 ? compressed : LoadTextureFromImage(image));
 }
 
+// Whether the card can take the pictures into an atlas `side` pixels across.
+bool card_holds(int side) { return impostor_atlas_allowed(side) && side <= largest_target_side(); }
+
 }  // namespace
 
-bool Renderer::Impl::impostor_possible(int mesh, int side) const {
+bool Renderer::Impl::impostor_possible(int mesh, const ImpostorDesc& asked) const {
   if (!is_index_of(mesh, meshes.size()) || blade_mesh(mesh)) return false;
   if (skinned_parts(meshes[static_cast<std::size_t>(mesh)])) return false;
-  return has_texture_units(kImpostorSurfaceSlot + 1) && impostor_atlas_allowed(side);
+  return has_texture_units(kImpostorSurfaceSlot + 1) && card_holds(asked.atlas);
 }
 
-int Renderer::Impl::impostor_of(int mesh, int side) {
-  if (!impostor_possible(mesh, side)) return kNoIndex;
-  const auto made = std::find_if(impostors.begin(), impostors.end(), [mesh, side](const GpuImpostor& impostor) {
-    return impostor.mesh == mesh && impostor.atlas.side == side;
+int Renderer::Impl::impostor_of(int mesh, const ImpostorDesc& asked) {
+  if (!impostor_possible(mesh, asked)) return kNoIndex;
+  const render_math::ImpostorAtlas atlas{fitted_impostor_views(asked.views, asked.atlas), asked.atlas};
+  const auto made = std::find_if(impostors.begin(), impostors.end(), [mesh, atlas](const GpuImpostor& impostor) {
+    return impostor.mesh == mesh && impostor.atlas.side == atlas.side && impostor.atlas.frames == atlas.frames;
   });
   if (made != impostors.end()) return render_math::impostor_mesh(static_cast<std::size_t>(made - impostors.begin()));
-  impostors.push_back(bake(mesh, {render_math::kImpostorFrames, side}));
+  impostors.push_back(bake(mesh, atlas));
   return render_math::impostor_mesh(impostors.size() - 1);
 }
 
@@ -164,6 +177,8 @@ void Renderer::Impl::upload_pictures(GpuImpostor& impostor, render_math::Imposto
   render_math::fill_background(pixels, impostor.atlas);
   impostor.color = upload_colors(pixels.color, impostor.atlas.side);
   impostor.surface = upload_bytes(pixels.surface, impostor.atlas.side);
+  limit_texture_levels(impostor.color.id, render_math::deepest_atlas_level(impostor.atlas));
+  limit_texture_levels(impostor.surface.id, render_math::deepest_atlas_level(impostor.atlas));
   impostor.material.maps[MATERIAL_MAP_ALBEDO].texture = impostor.color;
 }
 
@@ -204,9 +219,13 @@ const MaterialDesc& Renderer::Impl::part_factors(const GpuPrimitive& part) const
   return factors_of(part.material);
 }
 
+bool Renderer::Impl::dithers_impostors(render_math::AlphaPass pass) const {
+  return temporal.on && !covering && pass != render_math::AlphaPass::Shadow;
+}
+
 void Renderer::Impl::draw_impostor_part(const GpuPrimitive& part, const InstanceRun& run, ObjectPass& pass) {
   const GpuImpostor& impostor = impostors[static_cast<std::size_t>(part.impostor)];
-  apply_factors(impostor.factors, pass.alpha);
+  apply_factors(dithers_impostors(pass.alpha) ? dithered(impostor.factors) : impostor.factors, pass.alpha);
   bind_material(pass.meshes, impostor.material);
   pass.last_material = kNoMaterialYet;  // (the next part's is sent again)
   use_terrain(kNoIndex, pass);
@@ -220,7 +239,8 @@ void Renderer::Impl::draw_impostor_part(const GpuPrimitive& part, const Instance
 
 void Renderer::Impl::send_impostor(const GpuImpostor& impostor, const ImpostorUniforms& uniforms) const {
   const std::array<float, render_math::kImpostorChannels> shape{
-      static_cast<float>(impostor.atlas.frames), impostor.sphere.radius, render_math::cell_inset(impostor.atlas), kOff};
+      static_cast<float>(impostor.atlas.frames), impostor.sphere.radius, render_math::cell_inset(impostor.atlas),
+      render_math::cell_share(impostor.atlas)};
   rlSetUniform(uniforms.shape, shape.data(), SHADER_UNIFORM_VEC4, 1);
   rlSetUniform(uniforms.center, &impostor.sphere.center.x, SHADER_UNIFORM_VEC3, 1);
   rlActiveTextureSlot(kImpostorSurfaceSlot);

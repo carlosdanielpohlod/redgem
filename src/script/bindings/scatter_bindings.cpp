@@ -56,6 +56,7 @@ struct PlaceArgs {
   float normals_up = 0.0f;
   mrb_value impostor_from{};  // nil: no impostor
   mrb_int impostor_atlas = kDefaultImpostorAtlas;
+  mrb_value impostor_views{};  // nil: as many as the atlas holds, up to the usual
 };
 
 // tints, tint_variation, fade, normals_up: how the copies look.
@@ -88,15 +89,16 @@ void set_request(mrb_state* mrb, ScatterRequest& request, const PlaceNumbers& nu
 
 // Scatter.__place(template, count, corner, corner, ground, seed, smallest, largest, align, layer,
 //                 least, tints, tint_variation, fade, normals_up, lods, cover_from, impostor_from,
-//                 impostor_atlas)
+//                 impostor_atlas, impostor_views)
 PlaceArgs place_args(mrb_state* mrb) {
   PlaceArgs args{};
   mrb_value first, second, tints;
   PlaceNumbers numbers;
   mrb_float variation = 0.0, fade = 0.0, normals_up = 0.0;
-  mrb_get_args(mrb, "ofooofffbofofffoooi", &args.source, &numbers.count, &first, &second, &args.ground, &numbers.seed,
+  mrb_get_args(mrb, "ofooofffbofofffoooio", &args.source, &numbers.count, &first, &second, &args.ground, &numbers.seed,
                &numbers.smallest, &numbers.largest, &numbers.align, &args.layer, &args.least, &tints, &variation, &fade,
-               &normals_up, &args.lods, &args.cover_from, &args.impostor_from, &args.impostor_atlas);
+               &normals_up, &args.lods, &args.cover_from, &args.impostor_from, &args.impostor_atlas,
+               &args.impostor_views);
   set_looks(mrb, args, tints, variation, fade, normals_up);
   set_request(mrb, args.request, numbers);
   args.least = from_to(mrb, args.least, kNoShare, kWholeSpot, "least");
@@ -123,6 +125,17 @@ bool covers(const PlaceArgs& args) { return !mrb_nil_p(args.cover_from); }
 constexpr const char* kImpostorDistance =
     "impostor_from (the last level fades in over fade: meters, and the impostor may take over only once it has)";
 
+// How many pictures along each side of the atlas's grid: as asked, checked, or the usual number
+// the atlas holds.
+int impostor_views_arg(mrb_state* mrb, const PlaceArgs& args, int atlas) {
+  if (mrb_nil_p(args.impostor_views)) return fitted_impostor_views(kDefaultImpostorViews, atlas);
+  const auto views = static_cast<int>(mrb_as_int(mrb, args.impostor_views));
+  if (!impostor_views_allowed(views, atlas))
+    mrb_raisef(mrb, E_ARGUMENT_ERROR, "impostor_views must be %d to %d, each picture at least %d pixels across",
+               kFewestImpostorViews, kMostImpostorViews, kSmallestImpostorView);
+  return views;
+}
+
 // Where the copies are drawn as impostors (none unless asked), checked: once the last of their
 // levels (from `last_from`) has faded in, and before they end at `end`.
 ImpostorDesc impostor_arg(mrb_state* mrb, const PlaceArgs& args, float last_from, float end) {
@@ -131,6 +144,7 @@ ImpostorDesc impostor_arg(mrb_state* mrb, const PlaceArgs& args, float last_from
                kLargestImpostorAtlas);
   ImpostorDesc impostor;
   impostor.atlas = static_cast<int>(args.impostor_atlas);
+  impostor.views = impostor_views_arg(mrb, args, impostor.atlas);
   if (mrb_nil_p(args.impostor_from)) return impostor;
   const mrb_float asked = mrb_as_float(mrb, args.impostor_from);
   impostor.from = static_cast<float>(more_than(mrb, asked, fully_drawn_from(last_from, args.fade), kImpostorDistance));

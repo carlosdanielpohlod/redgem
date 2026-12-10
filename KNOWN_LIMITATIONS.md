@@ -143,10 +143,13 @@ the same pull request.
   far copies can be impostors (`impostor_from:`). Beyond the final range the ground is still its texture alone, unless the copies
   grow on a ground layer and hand over to it (`cover_from:`).
 - Impostors (`impostor_from:`) are pictures taken from above the horizon: a copy seen from below
-  shows its side. A mirrored copy (a negative scale) shows the unmirrored mesh's pictures, and what
+  shows its side, and near (a few crown widths away) it misses what only the crown's far side
+  shows, so its top edge sits a little low. A mirrored copy (a negative scale) shows the unmirrored mesh's pictures, and what
   glows (emission) is not in them. Their shadows are the picture seen from the sun, a little softer
   at its edges than the mesh's.
-  The pictures are baked each time a game starts (about 60 milliseconds a mesh and atlas), not kept on disk.
+  The pictures are baked each time a game starts (about 150 milliseconds a mesh with the usual 2048 atlas
+  and 12 by 12 pictures), not kept on disk. Without temporal anti-aliasing or `msaa`, far crowns
+  are cut out where half of a texel is covered, not dithered, and thin out from afar.
 - The capture of the surroundings (one cube face a frame, for reflections and ambient light) leaves
   out a scattered copy whose radius is under a twentieth of its distance from the camera: a 0.3 m
   clump of grass past 6 m, a 1 m rock past 20 m, a 5 m tree past 100 m. Past that, a reflection

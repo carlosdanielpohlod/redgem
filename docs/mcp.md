@@ -184,7 +184,8 @@ environment object, its [settings](#environment) are checked as `environment` ch
 | meters, 0.001 to 2 | `suspension_travel` |
 | bounces a second, 0.001 to 20 | `suspension_frequency` |
 | a whole number, 1 to 16 | `lod_level` |
-| pixels, a power of two from 256 to 2048 | `impostor_atlas` |
+| pixels, a power of two from 256 to 4096 | `impostor_atlas` |
+| a whole number, 4 to 32 | `impostor_views` |
 | any number of meters or degrees | `joint_anchor_x`, `joint_anchor_y`, `joint_anchor_z`, `joint_other_anchor_x`, `joint_other_anchor_y`, `joint_other_anchor_z`, `joint_axis_x`, `joint_axis_y`, `joint_axis_z`, `joint_low`, `joint_high` |
 | degrees per second, -100000 to 100000 | `joint_motor_speed` |
 | hertz, 0 to 1000 | `joint_spring` |

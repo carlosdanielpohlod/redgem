@@ -361,6 +361,13 @@ void bias_levels(GLenum target, unsigned int texture, float levels) {
 
 void bias_texture_levels(unsigned int texture, float levels) { bias_levels(GL_TEXTURE_2D, texture, levels); }
 
+void limit_texture_levels(unsigned int texture, int deepest) {
+  if (texture == 0) return;
+  glBindTexture(GL_TEXTURE_2D, texture);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, deepest);
+  glBindTexture(GL_TEXTURE_2D, 0);
+}
+
 void bias_array_levels(unsigned int texture, float levels) { bias_levels(GL_TEXTURE_2D_ARRAY, texture, levels); }
 
 void copy_depth_square(const DepthSquare& from, const DepthSquare& to, int size) {

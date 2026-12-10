@@ -17,6 +17,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Migrating
 
+- Impostors now default to a 2048 atlas with 12 by 12 pictures (it was 1024 with 8 by 8). A game
+  that wants the old, lighter ones passes `impostor_atlas: 1024, impostor_views: 8` (or sets the
+  `impostor_atlas` and `impostor_views` properties).
 - The sound listener now follows `Camera.main` by itself. A game that moved `Audio.listener` with
   the camera every frame can stop; one that places the ears elsewhere keeps doing so (its first
   `Audio.listener` call takes them over).
@@ -49,6 +52,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `impostor_views:` for `Scatter.place` (and the `impostor_views` property): how many pictures along
+  each side of an impostor's grid, 4 to 32. `impostor_atlas` now goes up to 4096.
 - Dedicated servers send poses and input commands over UDP, as games hosted directly and relays
   do: every room's players have their channels on the server's one UDP port (the number of its TCP
   port, `--port`), and fall back to TCP when UDP does not get through. Open UDP 7777 beside TCP
@@ -243,6 +248,14 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- Far trees drawn as impostors are no longer blocky, holey cut-outs: each texel of their pictures
+  keeps the share of it the mesh covered, and they are drawn dithered by it (smoothed by temporal
+  anti-aliasing, or by the picture's samples with `msaa`), so a far crown is soft, keeps its holes
+  and hides as much of the sky as its mesh. Near, their edges stay about a pixel wide.
+- A tree cross-fading to its impostor no longer shows a larger, lighter ghost of its crown round
+  the mesh: each pixel of an impostor now follows its own ray from the eye (seen in perspective, as
+  the mesh is), its pictures' depth is followed in two steps instead of one, and the three pictures
+  blended cover no more than one.
 - The host no longer drops a player's input command that arrives after a newer one (the network
   delivered them out of order): it takes its place in line. Only repeats, and commands older than
   one already taken or skipped, count as `old` in `Network.input_stats`.

@@ -1116,11 +1116,15 @@ struct Renderer::Impl {
 
   // --- Impostors (renderer_impostors.cpp) -------------------------------------------------------
 
-  // The impostor mesh (render_math::impostor_mesh) a mesh is drawn with far away, with an atlas
-  // `side` pixels across: baked the first time it is asked for. kNoIndex where none can be (a mesh
+  // The impostor mesh (render_math::impostor_mesh) a mesh is drawn with far away, with the atlas
+  // and grid `asked` says: baked the first time it is asked for. kNoIndex where none can be (a mesh
   // that is not the scene's, of blades or skinned, or a card without the texture unit).
-  int impostor_of(int mesh, int side);
-  bool impostor_possible(int mesh, int side) const;
+  int impostor_of(int mesh, const ImpostorDesc& asked);
+  bool impostor_possible(int mesh, const ImpostorDesc& asked) const;
+  // Whether impostors are drawn dithered in `pass`, for the temporal smoothing to soften: not where
+  // the picture's samples share each pixel out (alpha to coverage), nor without the smoothing (cut
+  // out instead), nor into the shadow map (which dithers its own).
+  bool dithers_impostors(render_math::AlphaPass pass) const;
   render_detail::GpuImpostor bake(int mesh, const render_math::ImpostorAtlas& atlas);
   std::vector<render_detail::BakePart> bake_parts(int mesh) const;
   render_math::ImpostorSphere sphere_of(int mesh) const;

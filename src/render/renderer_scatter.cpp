@@ -135,7 +135,7 @@ std::size_t Renderer::Impl::lay_out_set(const ScatterSet& authored, std::size_t 
       render_math::strong_levels(render_math::opaque_details(std::move(thinned), see_through_meshes), mesh_triangles);
   add_cover_source(set);
   std::vector<int> own(set.lods.size() + 1, kNoLayout);
-  const int impostor = set.impostor.on() ? impostor_of(set.mesh, set.impostor.atlas) : kNoIndex;
+  const int impostor = set.impostor.on() ? impostor_of(set.mesh, set.impostor) : kNoIndex;
   for (const render_math::DrawnLevel& level : render_math::drawn_levels(
            set, render_math::largest_scale(set), laid_out_tan, scatter_quality.made_reach, impostor)) {
     first = lay_out_level(set, level, first, own);

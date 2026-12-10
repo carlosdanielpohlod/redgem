@@ -92,6 +92,9 @@ void stretch_depth(unsigned int from, unsigned int to, PictureSides from_sides, 
 // pixels it covers pick: a 2D texture, or an array of them. (OpenGL ES has no such bias: there the
 // texture is read as it is.)
 void bias_texture_levels(unsigned int texture, float levels);
+// Reads a 2D texture's smaller copies no further than `deepest` (0: the picture itself), however
+// small it is drawn.
+void limit_texture_levels(unsigned int texture, int deepest);
 void bias_array_levels(unsigned int texture, float levels);
 // A square of depth `size` texels across, from one framebuffer's corner `x`, `y` to another's.
 struct DepthSquare {

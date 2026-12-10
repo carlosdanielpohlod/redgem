@@ -41,13 +41,17 @@ ScreenLevel screen_level_of(const PropertyMap& props) {
 }
 
 // Where an object is drawn as an impostor, and how sharp: none unless its props say (one too near,
-// or an atlas that is no power of two from 256 to 2048, is left as if not said).
+// or an atlas that is no power of two within the limits, is left as if not said; a grid finer than
+// its atlas holds is made as fine as it holds).
 ImpostorDesc impostor_of(const PropertyMap& props) {
   ImpostorDesc impostor;
   const auto from = get_number(props, props::kImpostorFrom);
   if (from && *from >= kNearestImpostor) impostor.from = static_cast<float>(*from);
   const auto atlas = get_number(props, props::kImpostorAtlas);
   if (atlas && impostor_atlas_allowed(static_cast<int>(*atlas))) impostor.atlas = static_cast<int>(*atlas);
+  const auto views = get_number(props, props::kImpostorViews);
+  const int asked = views ? static_cast<int>(*views) : kDefaultImpostorViews;
+  impostor.views = fitted_impostor_views(asked, impostor.atlas);
   return impostor;
 }
 

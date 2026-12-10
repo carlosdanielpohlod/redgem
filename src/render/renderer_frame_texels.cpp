@@ -165,15 +165,14 @@ render_math::DrawnRange Renderer::Impl::drawn_range_of(const GameObject& object)
 render_math::DrawnRange Renderer::Impl::mesh_range_of(const GameObject& object) {
   const render_math::ImpostorSplit split = split_of(object);
   if (split.impostor) {
-    note_impostor(static_cast<std::size_t>(object.id), impostor_of(object.mesh, object.impostor.atlas),
-                  *split.impostor);
+    note_impostor(static_cast<std::size_t>(object.id), impostor_of(object.mesh, object.impostor), *split.impostor);
   }
   return split.mesh;
 }
 
 render_math::ImpostorSplit Renderer::Impl::split_of(const GameObject& object) {
   const render_math::DrawnRange range = drawn_range_of(object);
-  const bool drawable = object.impostor.on() && impostor_of(object.mesh, object.impostor.atlas) != kNoIndex;
+  const bool drawable = object.impostor.on() && impostor_of(object.mesh, object.impostor) != kNoIndex;
   return drawable ? render_math::split_at_impostor(range, object.impostor) : render_math::ImpostorSplit{range, {}};
 }
 
