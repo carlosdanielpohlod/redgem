@@ -217,6 +217,7 @@ std::size_t Renderer::Impl::draw_objects(bool depth_pass, Vec3 viewer, float det
   send_level_scale(depth_pass ? depth_shader : shader, depth_pass ? depth_uniforms.levels : lit_uniforms.levels,
                    level_bias);
   gather_copies(view, depth_pass);
+  objects_view = view;
   const std::size_t first = append_slots(slots, batches.slots());
   ObjectPass objects = object_pass(depth_pass, view);
   draw_sized(first, objects, depth_pass);

@@ -117,6 +117,10 @@ class Renderer {
   // Whether environments that ask for temporal anti-aliasing get it (on unless said): a view whose
   // overlays are drawn with the camera unjittered afterwards (the editor's) does without.
   void allow_temporal_antialias(bool allowed);
+  // Whether where the opaque surfaces moved from (for temporal anti-aliasing) is drawn by a pass of
+  // its own after the lit pass, as on cards without textures of several samples a pixel (OpenGL ES),
+  // instead of by the lit pass itself (off unless said): to compare the two ways on any card.
+  void draw_motion_apart(bool apart);
   // The clock what moves with time (wind, film grain) follows, in seconds; nothing for the real
   // one. A recording sets it to the game's, which advances a fixed step every frame.
   void set_clock(std::optional<double> seconds);

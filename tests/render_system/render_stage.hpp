@@ -65,6 +65,8 @@ class RenderStage {
   void drop_staged() { renderer_->drop_staged(); }
   // What the frames drawn since timing went on cost, pass by pass (Renderer::gpu_timings).
   void set_gpu_timing(bool on) { renderer_->set_gpu_timing(on); }
+  // Whether the motion pass draws where things moved from, not the lit pass (Renderer::draw_motion_apart).
+  void draw_motion_apart(bool apart) { renderer_->draw_motion_apart(apart); }
   GpuTimings gpu_timings() const { return renderer_->gpu_timings(); }
   void begin_scene_texture_use() { renderer_->begin_scene_texture_use(); }
   void end_scene_texture_use() { renderer_->end_scene_texture_use(); }
