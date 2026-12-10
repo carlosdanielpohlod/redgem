@@ -27,7 +27,7 @@ TEXTURE_MAPS = {"Diffuse": "diff", "nor_gl": "nor_gl", "arm": "arm"}  # API name
 # color, OpenGL normal, AO/roughness/metal
 TIMEOUT_SECONDS = 300
 
-HDRIS = {"kloofendal_48d_partly_cloudy_puresky": "2k"}
+HDRIS = {"qwantani_late_afternoon_puresky": "2k"}
 MODELS = {  # Poly Haven model id -> glTF resolution
     "concrete_road_barrier": "1k",
     "concrete_road_barrier_02": "1k",
@@ -42,6 +42,16 @@ MODELS = {  # Poly Haven model id -> glTF resolution
     "street_lamp_01": "1k",
     "rollershutter_door": "1k",
     "exterior_aircon_unit": "1k",
+    "fire_hydrant": "1k",
+    "water_manhole_cover": "1k",
+    "barrel_stove": "1k",
+    "rusted_wheel_rim_01": "1k",
+    "utility_box_02": "1k",
+    "propane_tank": "1k",
+    "portable_generator": "1k",
+    "security_light": "1k",
+    "rollershutter_window_02": "1k",
+    "hand_truck": "1k",
 }
 TEXTURES = {  # the yard: its floor, its walls, and the concrete of its low walls
     "asphalt_02": "2k",

@@ -21,6 +21,7 @@ import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import arena_dressing as dressing  # noqa: E402
 import arena_soldier as soldier  # noqa: E402
 import build_fps as fps  # noqa: E402
 import scene_kit as kit  # noqa: E402
@@ -29,7 +30,7 @@ ARENA_ASSETS = os.path.join(fps.ASSETS, "arena")
 TEMPLATE = os.path.join(fps.REPO_ROOT, "templates", "fps")
 TEMPLATE_COPIES = ("scripts", "locales", "tests")   # what the game takes from the template as it is
 GAME_SETTINGS = {"studio": "RedGem Demos", "title": "Arena"}
-SKY = "kloofendal_48d_partly_cloudy_puresky"
+SKY = "qwantani_late_afternoon_puresky"
 SKY_RESOLUTION = "2k"
 TEXTURE_RESOLUTION = "2k"
 MODEL_RESOLUTION = "1k"
@@ -71,20 +72,40 @@ PROPS = [
     ("street_lamp_01", -14.8, -14.8, 135.0, 0.0, False),
     ("rollershutter_door", 7.0, -15.75, 0.0, 0.0, False),
     ("exterior_aircon_unit", -6.0, -15.55, 0.0, 2.6, False),
+    ("fire_hydrant", -15.3, -9.0, 90.0, 0.0, True),
+    ("water_manhole_cover", 8.0, -8.0, 0.0, 0.0, False),
+    ("barrel_stove", 11.0, -5.5, 0.0, 0.0, True),
+    ("rusted_wheel_rim_01", -13.8, -11.2, 0.0, 0.2, False),  # on its rim
+    ("utility_box_02", -15.6, -6.8, 90.0, 0.0, True),
+    ("propane_tank", 10.6, -13.8, 0.0, 0.0, True),
+    ("portable_generator", 14.6, -6.5, -90.0, 0.0, True),
+    ("security_light", -10.5, -15.98, 180.0, 3.6, False),
+    ("rollershutter_window_02", 12.0, -15.99, 180.0, 1.3, False),
+    ("hand_truck", -7.8, -13.9, 160.0, 0.0, False),
 ]
 PROP_TRIANGLES = 15000     # a prop with more is decimated down to about this many
 MIRROR = fps.MIRROR
 CAMERA = "Camera"           # the player's eyes (build_fps.build_people)
 
 # --- Light ---------------------------------------------------------------------------------------
-SUN_LOCATION = (-22.0, -14.0, 16.0)   # a low afternoon sun: long shadows across the yard
+# A late afternoon sun, low in the southwest: warm, its shadows long across the yard.
+SUN_HEADING = 225.0        # degrees from +x, counterclockwise from above, the sun lies toward
+SUN_ELEVATION = 19.0       # degrees above the horizon, as high as the sky picture's sun
+SUN_DISTANCE = 30.0        # meters (a sun's place only says its direction)
 SUN_TARGET = (0.0, 0.0, 0.0)
-SUN_STRENGTH = 4.5
+SUN_STRENGTH = 4.2
+SUN_COLOR = (1.0, 0.8, 0.62)  # the picture's low sun, through a long way of air
+SKY_SUN_IN_PICTURE = -36.0  # degrees, as SUN_HEADING, the picture's own sun lies at, unturned (19 up)
+# The engine turns the sky picture the other way round from a heading: a direction at heading H shows
+# the picture at H + sky_rotation, so the picture's sun lies at the sun light's heading when turned by
+# its own heading less the light's.
+FULL_TURN = 360.0
+SKY_ROTATION = (SKY_SUN_IN_PICTURE - SUN_HEADING) % FULL_TURN
 # A photograph's finish: the filmic curve, a little less color and more contrast than the light
 # gives, a lens's dark corners and fringes, film grain, and eyes that adapt between sun and shade.
-ENVIRONMENT = {"environment": True, "sky_image": SKY, "sky_rotation": 0.0, "ambient": 1.0,
+ENVIRONMENT = {"environment": True, "sky_image": SKY, "sky_rotation": SKY_ROTATION, "ambient": 1.0,
                "shadows": 1.0, "shadow_cascades": 4, "shadow_distance": 80.0, "shadow_softness": 0.6,
-               "ambient_occlusion": 1.0, "fog_density": 0.003, "fog_color": "#b7c3cc", "fog_sun_scatter": 0.15,
+               "ambient_occlusion": 1.0, "fog_density": 0.004, "fog_color": "#c9bca8", "fog_sun_scatter": 0.35,
                "bloom": 0.1, "aerial_perspective": 1.0, "exposure": 1.0, "contrast": 1.12, "saturation": 0.9,
                "tone_mapping": "filmic", "vignette": 0.3, "aberration": 0.2, "grain": 0.03,
                "auto_exposure": True, "exposure_min_ev": -1.0, "exposure_max_ev": 1.0, "antialias": "temporal"}
@@ -178,6 +199,8 @@ def decimate(obj):
     triangles = sum(len(polygon.vertices) - 2 for polygon in obj.data.polygons)
     if triangles <= PROP_TRIANGLES:
         return
+    if obj.data.shape_keys is not None:  # (a prop stands still: its shape keys only stop the decimation)
+        obj.shape_key_clear()
     modifier = obj.modifiers.new("Decimate", "DECIMATE")
     modifier.ratio = PROP_TRIANGLES / triangles
     bpy.ops.object.modifier_apply(modifier=modifier.name)
@@ -236,9 +259,16 @@ def rifle_shot(out_dir):
         shot.writeframes((mono * SHOT_GAIN).astype(numpy.int16).tobytes())
 
 
+def sun_location():
+    heading, elevation = math.radians(SUN_HEADING), math.radians(SUN_ELEVATION)
+    toward = (math.cos(heading) * math.cos(elevation), math.sin(heading) * math.cos(elevation), math.sin(elevation))
+    return tuple(SUN_DISTANCE * part for part in toward)
+
+
 # --- The game --------------------------------------------------------------------------------------
 def build_world(out_dir):
-    kit.sun("Sun", SUN_LOCATION, SUN_TARGET, SUN_STRENGTH)
+    sun = kit.sun("Sun", sun_location(), SUN_TARGET, SUN_STRENGTH)
+    sun.data.color = SUN_COLOR
     kit.empty("Environment", (0.0, 0.0, 0.0), props=ENVIRONMENT)
     kit.empty("Game", (0.0, 0.0, 0.0), props={"script": fps.GAME_SCRIPTS})
     os.makedirs(os.path.join(out_dir, "images"), exist_ok=True)
@@ -263,6 +293,7 @@ def build_scene(out_dir):
     kit.reset_scene()
     build_yard()
     build_props()
+    dressing.build_dressing(HALF_YARD, WALL_THICKNESS, WALL_HEIGHT, WALL_HEIGHT + COPING_HEIGHT, MIRROR)
     fps.build_spawns()
     fps.build_people()
     soldier.view_rifle(bpy.data.objects[CAMERA])
