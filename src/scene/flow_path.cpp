@@ -13,6 +13,7 @@ constexpr float kMonotoneLimit = 3.0f;  // the steepest a height tangent may be,
 constexpr float kCubicTwo = 2.0f;       // (the cubic Hermite basis' own numbers)
 constexpr float kCubicThree = 3.0f;
 constexpr float kLeastBend = 0.4f;      // meters: a sheet's bends are rounded off about this wide
+constexpr float kHuggingBend = 0.15f;   // and a sheet's that hugs a stepped face, this wide
 constexpr float kPassesPerStep = 2.0f;  // passes of the 1-2-1 filter for each squared step of that width
 constexpr float kFilterSide = 0.25f;    // (the 1-2-1 filter's weights)
 constexpr float kFilterMiddle = 0.5f;
@@ -95,6 +96,11 @@ Vec3 river_point(const std::vector<FlowPoint>& points, std::size_t index, float 
 Vec3 fall_point(const std::vector<FlowPoint>& points, std::size_t index, float t) {
   const PieceTangents tangents = piece_tangents(points, index);
   return hermite_point(points[index].point, tangents.from, points[index + 1].point, tangents.to, t);
+}
+
+// A hugging sheet's: straight from one point to the next.
+Vec3 straight_point(const std::vector<FlowPoint>& points, std::size_t index, float t) {
+  return mix(points[index].point, points[index + 1].point, t);
 }
 
 // The curve as many short straight pieces (kDenseSteps between two given points), with the width
@@ -188,11 +194,11 @@ void smooth_once(std::vector<FlowSample>& samples) {
   }
 }
 
-// The steps' bends rounded off kLeastBend wide (a Gaussian of the steps, by many 1-2-1 passes),
+// The steps' bends rounded off `bend` meters wide (a Gaussian of the steps, by many 1-2-1 passes),
 // and their distances along measured again.
-void round_off(std::vector<FlowSample>& samples) {
+void round_off(std::vector<FlowSample>& samples, float bend) {
   if (samples.size() < kLeastFlowPoints) return;
-  const float steps = kLeastBend / std::max(samples[1].distance, kLeastSpacing);
+  const float steps = bend / std::max(samples[1].distance, kLeastSpacing);
   const int passes = static_cast<int>(kPassesPerStep * steps * steps);
   for (int pass = 0; pass < passes; ++pass) smooth_once(samples);
   for (std::size_t i = 1; i < samples.size(); ++i)
@@ -216,7 +222,14 @@ std::vector<FlowSample> sample_flow_path(const std::vector<FlowPoint>& points, f
 
 std::vector<FlowSample> sample_fall_path(const std::vector<FlowPoint>& points, float spacing) {
   std::vector<FlowSample> samples = sample_curve(points, spacing, fall_point);
-  round_off(samples);
+  round_off(samples, kLeastBend);
+  orient(samples);
+  return samples;
+}
+
+std::vector<FlowSample> sample_hugging_path(const std::vector<FlowPoint>& points, float spacing) {
+  std::vector<FlowSample> samples = sample_curve(points, spacing, straight_point);
+  round_off(samples, kHuggingBend);
   orient(samples);
   return samples;
 }

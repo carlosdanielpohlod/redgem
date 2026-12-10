@@ -484,3 +484,65 @@ TEST_CASE("a waterfall's mist made fainter has its puffs that much more see-thro
   CHECK(fall_mist(0.0f).burst.look.alpha.at(kLived) == doctest::Approx(0.0f));
   CHECK(fall_mist().rate == doctest::Approx(fall_mist(kFainter).rate));
 }
+
+namespace {
+
+// A fall down a stepped face: down 3 m, out 1 m over a ledge, down 3 m more, as wide as each step says.
+FallShape stepped_fall() {
+  FallShape fall;
+  fall.points = {{0.0f, 9.0f, 0.0f}, {0.0f, 0.0f, 2.2f}};
+  fall.width = 2.0f;
+  fall.profile = {{0.3f, 0.2f, 0.0f}, {2.9f, 0.2f, 3.0f}, {2.9f, 1.2f, 0.0f}, {5.9f, 1.2f, 2.4f}, {5.9f, 2.2f, 0.0f}};
+  return fall;
+}
+
+float nearest_to(const std::vector<Vec3>& line, Vec3 point) {
+  float nearest = 1e9f;
+  for (const Vec3& at : line) nearest = std::min(nearest, length(at - point));
+  return nearest;
+}
+
+constexpr float kHugged = 0.12f;     // meters: the most a hugging sheet's middle is off a step
+constexpr std::size_t kQuarter = 4;  // a column halfway from a sheet's edge to its middle
+
+}  // namespace
+
+TEST_CASE("a waterfall given a profile runs straight through its steps, as wide at each as it says") {
+  const FallShape fall = stepped_fall();
+  const PrimitiveDesc sheet = sheet_of(fall_mesh("Fall", fall, 0, 0, fall.points.front()));
+  const std::vector<Vec3> middle = sheet_middle(sheet);
+  for (std::size_t step = 1; step < fall.profile.size(); ++step) {
+    const Vec3 at{0.0f, -fall.profile[step].down, fall.profile[step].out};  // from the lip
+    CHECK(nearest_to(middle, at) < kHugged);
+  }
+  const Vec3 halfway_down{0.0f, -1.6f, 0.2f};  // straight down the first wall, not bowed out from it
+  CHECK(nearest_to(middle, halfway_down) < kHugged * 0.5f);
+  const std::vector<FlowPoint> curve = fall_curve(fall);
+  REQUIRE(curve.size() == fall.profile.size() + 4);  // the start before the lip, the lip, the steps, the foot
+  CHECK(curve[4].width == doctest::Approx(3.0f));
+  CHECK(curve[6].width == doctest::Approx(2.4f));
+  CHECK(curve[5].width > fall.width);  // spreading by itself where a step gives no width
+}
+
+TEST_CASE("a waterfall's sides reach in and out down the fall, and fray more the further it has fallen") {
+  FallShape fall;
+  fall.points = {{0.0f, 10.0f, 0.0f}, {0.0f, 2.0f, 2.0f}};
+  fall.width = 3.0f;
+  fall.density = 1.0f;
+  const PrimitiveDesc sheet = sheet_of(fall_mesh("Fall", fall, 0, 0, {}));
+  const std::size_t rows = vertex_count(sheet) / kSheetColumns;
+  float least = 1e9f;
+  float most = 0.0f;
+  for (std::size_t row = kLeastLipRows; row + kLeastLipRows < rows; ++row) {
+    const Vec3 middle = position_of(sheet, row * kSheetColumns + kSheetMiddle);
+    const float reach = std::fabs(position_of(sheet, row * kSheetColumns).x - middle.x);  // the left edge
+    const float straight = std::fabs(position_of(sheet, row * kSheetColumns + kQuarter).x - middle.x) * 2.0f;
+    least = std::min(least, reach / straight);
+    most = std::max(most, reach / straight);
+  }
+  CHECK(most - least > 0.08f);  // its side no straight line
+  const std::size_t inside = 2;
+  const float high = second_uv(sheet, kLeastLipRows * kSheetColumns + inside, kWhite);
+  const float low = second_uv(sheet, (rows - kLeastLipRows) * kSheetColumns + inside, kWhite);
+  CHECK(low < high);
+}

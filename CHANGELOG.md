@@ -52,6 +52,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `profile:` for `Waterfall.new`: the steps a sheet passes through from its lip to its foot, each
+  `[down, out]` or `[down, out, width]`. The sheet runs straight from one to the next, its bends
+  rounded only a little, and lies flat along the rock below its lip, so it hugs a stepped rock face
+  and changes width along its fall.
 - `impostor_views:` for `Scatter.place` (and the `impostor_views` property): how many pictures along
   each side of an impostor's grid, 4 to 32. `impostor_atlas` now goes up to 4096.
 - Dedicated servers send poses and input commands over UDP, as games hosted directly and relays
@@ -163,6 +167,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- A waterfall's sides reach in and out down the fall and fray more the further it falls, instead of
+  running down in straight lines.
 - A lit particle's forward scatter (`scatter:`) is held to at most two and a half times as bright
   as with none, seen straight into the sun: a waterfall's mist backlit by a low sun stays a bright
   veil instead of adding up to a white glow. Spray and drops glow less straight into the sun too.
@@ -254,6 +260,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A waterfall's foam pool no longer shows a straight hard edge where rock or a bank cuts it: it
+  fades in softly from what it meets, its edge ragged with its boils.
 - A scattered set whose impostor starts farther than asked (where its pictures are sharp) no
   longer shows its last, lightest level over the gap: that level moves out as far, keeping the
   length it was given, and the level before it holds till then. A tree whose far level has a few

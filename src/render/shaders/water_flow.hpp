@@ -404,13 +404,42 @@ vec3 waterPoolNormal(vec3 level, float boil, float footprint) {
   vec2 slope = vec2(east - boil, south - boil) / WATER_POOL_BOIL_STEP * WATER_POOL_BOIL_HEIGHT * relief;
   return normalize(level - vec3(slope.x, 0.0, slope.y));
 }
-// How much of what is behind a pool's foam hides, feathered out to its rim and thinned in the seams
-// between its boils (less so out at its rim, where it is thin already).
+// A pool fades in from where it meets rock or a bank, over this many meters of what is behind it
+// (along the view), so whatever cuts it leaves no hard line; the boils move how far (its least share
+// of that where they are low), so the fade's edge is ragged, never straight. Only where what is
+// behind it is steep (a face, a bank: from the first share of steepness, all from the second): over
+// level ground or a shallow bed close under it, it does not fade.
+const float WATER_POOL_MEETS = 0.6;
+const float WATER_POOL_MEETS_LEAST = 0.3;
+const float WATER_POOL_STEEP_START = 0.3;
+const float WATER_POOL_STEEP_FULL = 0.7;
+// Where the opaque surface behind this pixel is (world meters).
+vec3 waterBehind() {
+  vec2 uv = gl_FragCoord.xy / vec2(textureSize(waterDepth, 0));
+  float here = waterLinearDepth(gl_FragCoord.z);
+  float behind = min(waterLinearDepth(texture(waterDepth, uv).r), WATER_DEPTH_LIMIT);
+  return viewPos + (fragPosition - viewPos) * (behind / max(here, EPSILON));
+}
+// How steep the surface behind is: 0 level, 1 upright.
+float waterBehindSteep() {
+  vec3 behind = waterBehind();
+  vec3 facing = cross(dFdx(behind), dFdy(behind));
+  float size = length(facing);
+  return size > EPSILON ? 1.0 - abs(facing.y) / size : 0.0;
+}
+float waterPoolMeets(float boil) {
+  float steep = smoothstep(WATER_POOL_STEEP_START, WATER_POOL_STEEP_FULL, waterBehindSteep());
+  float fade = smoothstep(0.0, WATER_POOL_MEETS * mix(WATER_POOL_MEETS_LEAST, 1.0, boil), waterColumn());
+  return mix(1.0, fade, steep);
+}
+// How much of what is behind a pool's foam hides, feathered out to its rim and to where it meets
+// rock, and thinned in the seams between its boils (less so out at its rim, where it is thin already).
 float waterPoolCover(float footprint, float boil) {
   float white = waterFlowWhite();
   float feather = smoothstep(0.0, WATER_LAYER_FEATHER, white);
   float seams = mix(1.0 - WATER_POOL_SEAMS * feather, 1.0, boil);
-  return waterFlowCover(waterFoamFrequency(), WATER_FLOW_FINE_FREQUENCY, footprint, white) * WATER_POOL_COVER * feather * seams;
+  float cover = waterFlowCover(waterFoamFrequency(), WATER_FLOW_FINE_FREQUENCY, footprint, white);
+  return cover * WATER_POOL_COVER * feather * seams * waterPoolMeets(boil);
 }
 // The light a sheet gets: how much of the sun reaches it, and the light from all around its face,
 // as much as the rock it falls down and the gorge round it let through (their ambient occlusion).
