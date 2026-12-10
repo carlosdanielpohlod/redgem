@@ -49,6 +49,11 @@ inline constexpr float kSheetAeration = 1.0f;  // how soon it takes in air and w
 inline constexpr float kMostAeration = 4.0f;
 inline constexpr float kSheetWet = 1.5f;  // meters round a fall that its spray wets
 inline constexpr float kMostWet = 10.0f;
+inline constexpr float kLeastRopeSpacing = 0.1f;  // meters
+inline constexpr float kMostRopeSpacing = 2.0f;
+inline constexpr float kLeastRopeLength = 0.5f;
+inline constexpr float kMostRopeLength = 30.0f;
+inline constexpr float kMostRopeIrregularity = 1.0f;
 
 // A step of a waterfall's profile: where the middle of its sheet passes, `down` meters under its lip
 // and `out` meters out from it (the way the water leaves the lip), and how wide it is there (0: as
@@ -80,6 +85,7 @@ struct FallShape {
   float density = kSheetDensity;    // 0 (all broken into clumps and drops at its foot) to 1 (whole)
   float aeration = kSheetAeration;  // 0 (clear all the way down) to kMostAeration (white soon)
   float wet = kSheetWet;            // meters, 0 (dry round it) to kMostWet
+  SheetRopes ropes;                 // its ropes' spacing and length (meters) and how irregular they are
 };
 
 // The ways out from a pool's middle its rim is laid along (the last the first again).

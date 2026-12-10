@@ -212,6 +212,31 @@ TEST_CASE("Waterfall.new takes how solid its sheet stays and how soon it whitens
   CHECK(fails(*engine, "Waterfall.new(points: [Vector3[0, 5, 0], Vector3[0, 0, 1]], width: 2, aeration: 9)"));
 }
 
+TEST_CASE("Waterfall.new takes how far apart its ropes are, how long and how irregular") {
+  const SceneDesc scene = dry_scene();
+  auto engine = engine_for(scene);
+  const std::size_t materials = engine->scene_desc().materials.size();
+  ruby(*engine,
+       "Waterfall.new(points: [Vector3[10, 8, 0], Vector3[10, 2, 2]], width: 2.0, rope_spacing: 0.8, "
+       "rope_length: 1.5, rope_irregularity: 0.6)");
+  const SheetRopes& ropes = engine->scene_desc().materials[materials].water.ropes;
+  CHECK(ropes.spacing == doctest::Approx(0.8f));
+  CHECK(ropes.length == doctest::Approx(1.5f));
+  CHECK(ropes.irregularity == doctest::Approx(0.6f));
+  ruby(*engine, "Waterfall.new(points: [Vector3[10, 8, 0], Vector3[10, 2, 2]], width: 2.0)");
+  const SheetRopes& usual = engine->scene_desc().materials[materials + 2].water.ropes;
+  CHECK(usual.spacing == doctest::Approx(kSheetRopeSpacing));
+  CHECK(usual.length == doctest::Approx(kSheetRopeLength));
+  CHECK(usual.irregularity == doctest::Approx(0.0f));
+  ruby(*engine, "Waterfall.new(points: [Vector3[10, 8, 0], Vector3[10, 2, 2]], width: 2.0, rope_length: nil)");
+  CHECK(engine->scene_desc().materials[materials + 4].water.ropes.length == doctest::Approx(kSheetRopeLength));
+  const std::string fall = "Waterfall.new(points: [Vector3[0, 5, 0], Vector3[0, 0, 1]], width: 2, ";
+  CHECK(fails(*engine, fall + "rope_spacing: 0)"));
+  CHECK(fails(*engine, fall + "rope_length: 50)"));
+  CHECK(fails(*engine, fall + "rope_irregularity: 2)"));
+  CHECK(fails(*engine, fall + "rope_length: \"long\")"));
+}
+
 TEST_CASE("Waterfall.new takes how far its spray wets the rock round it") {
   const SceneDesc scene = dry_scene();
   auto engine = engine_for(scene);

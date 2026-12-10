@@ -1091,7 +1091,12 @@ deeper in the water's color, and the whole of it darkened where the rock round i
 the sun it glows, most where it is thin. It breaks into clumps and drops near its foot. `density:` is how solid it stays down to its foot, from `0` (broken into clumps and drops,
 the rock behind showing through) to `1` (whole; `0.8` unless given). `aeration:` is how soon it takes
 in air and turns white, from `0` (clear all the way down) to `4` (`1` unless given: white from about
-halfway down a fall of a few meters). Its spray wets the rock and ground round it, darker and
+halfway down a fall of a few meters). Its ropes are `rope_spacing:` meters apart across it (`0.42`
+unless given, `0.1` to `2`), and each runs `rope_length:` meters down it before it thins and breaks
+off (`6.25` unless given, `0.5` to `30`): shorter than the drop, they break off and start again on
+the way down instead of running down it as straight stripes. `rope_irregularity:` from `0` (each rope
+like the next, unless given) to `1` makes each rope wider or narrower, nearer or farther from the
+next, and broken off and started again at heights of its own, the gaps falling with the water. Its spray wets the rock and ground round it, darker and
 glossy under a film of water, out to `wet:` meters from its sheet and pool (`1.5` unless given;
 `0` keeps them dry, at most `10`), its edge ragged. Drops fly off both sides of
 the lip. Where it lands a round, lobed foam pool (`pool:` meters, its width unless given; `0` for

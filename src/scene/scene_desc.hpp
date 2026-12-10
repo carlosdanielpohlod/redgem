@@ -97,6 +97,17 @@ inline constexpr float kWaterRefraction = 0.035f;  // scale giving the physical 
 // second the speed (m/s) and how white it is.
 enum class WaterFlow { Still, River, Basin, Fall, Pool };
 
+// A falling sheet's ropes of water: meters from one to the next across it and how long each runs
+// down it before it thins and breaks off, and how irregular they are, from 0 (each like the next) to
+// 1 (each a little wider or narrower, nearer or farther from the next, breaking off higher or lower).
+inline constexpr float kSheetRopeSpacing = 0.42f;  // meters
+inline constexpr float kSheetRopeLength = 6.25f;
+struct SheetRopes {
+  float spacing = kSheetRopeSpacing;
+  float length = kSheetRopeLength;
+  float irregularity = 0.0f;
+};
+
 // A water surface: a horizontal one, unless it flows. Distances are world meters, absorption is
 // per meter. A flowing one's wave_height and wavelength are its ripples', and it does not heave.
 struct WaterDesc {
@@ -110,6 +121,7 @@ struct WaterDesc {
   WaterFlow flow = WaterFlow::Still;
   float aeration = 1.0f;  // a falling sheet's: how soon it takes in air and whitens (1 as usual)
   float wet = 0.0f;       // meters round its mesh that its spray wets (darker, glossy): 0 none
+  SheetRopes ropes;       // a falling sheet's
 };
 
 // glTF metallic-roughness material. Image fields index SceneDesc::images (kNoIndex when absent).

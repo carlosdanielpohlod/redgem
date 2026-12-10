@@ -52,6 +52,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `rope_spacing:`, `rope_length:` and `rope_irregularity:` for `Waterfall.new`: how far apart its
+  ropes of water are across the sheet, how long each runs down it before it breaks off, and how
+  uneven they are (each wider or narrower, nearer or farther, and broken off and started again at
+  heights of its own). Ropes shorter than the drop break off on the way down, so a sheet no longer has to read
+  as straight stripes. A sheet's ropes now get their relief from how they change from pixel to
+  pixel, not from a second look at their pattern: with the defaults a sheet looks as before and
+  costs less, which leaves the lit shader room for the new options.
 - `profile:` for `Waterfall.new`: the steps a sheet passes through from its lip to its foot, each
   `[down, out]` or `[down, out, width]`. The sheet runs straight from one to the next, its bends
   rounded only a little, and lies flat along the rock below its lip, so it hugs a stepped rock face

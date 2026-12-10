@@ -29,6 +29,15 @@ Vector4 flow_of(const WaterDesc& water) {
   return Vector4{static_cast<float>(water.flow), water.wave_height, water.wavelength, water.aeration};
 }
 
+// A falling sheet's ropes as the lit shader takes them: how many times as many of them a meter across
+// and along as usual, and how irregular they are.
+Vector3 ropes_of(const WaterDesc& water) {
+  const SheetRopes& ropes = water.ropes;
+  const float spacing = std::max(ropes.spacing, kLeastRopeSpacing);
+  const float length = std::max(ropes.length, kLeastRopeLength);
+  return Vector3{kSheetRopeSpacing / spacing, kSheetRopeLength / length, ropes.irregularity};
+}
+
 // A zone as the lit shader takes it: its box's middle and its reach, then its half size.
 void pack_wet_zone(const render_math::WetZone& zone, Vector4* out) {
   const Vec3 middle = zone.box.center();
@@ -65,6 +74,7 @@ void Renderer::Impl::send_water(const WaterDesc& water, render_math::AlphaPass p
   send(program, uniforms.waves, heave_of(water));
   if (program.id != shader.id) return;
   send(shader, lit_uniforms.water_flow, flow_of(water));
+  send(shader, lit_uniforms.water_ropes, ropes_of(water));
   send(shader, lit_uniforms.water_absorption, render_math::to_raylib(water.absorption));
   send(shader, lit_uniforms.water_surface, Vector2{water.foam_width, water.refraction});
 }
