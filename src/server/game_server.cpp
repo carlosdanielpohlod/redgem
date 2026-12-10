@@ -13,6 +13,12 @@
 
 namespace redgem::server {
 
+namespace {
+
+constexpr std::uint16_t kAnyFreePort = 0;
+
+}  // namespace
+
 std::filesystem::path data_dir_beside(const std::filesystem::path& game_dir) {
   const std::filesystem::path game = normalized_folder(game_dir);
   return game.parent_path() / (game.filename().string() + kDataFolderSuffix);
@@ -27,8 +33,24 @@ bool GameServer::start(std::string& error) {
   scene_ = std::move(std::get<SceneDesc>(scene));
   read_game_settings();
   started_at_ = clock().now();
-  return open_saves(error) && take_identity(error) &&
-         lobby_.open(settings_.port, error, settings_.connections_per_address, identity_) && open_status(error);
+  return open_saves(error) && take_identity(error) && open_lobby(error) && open_status(error);
+}
+
+bool GameServer::open_lobby(std::string& error) {
+  if (!lobby_.open(settings_.port, error, settings_.connections_per_address, identity_)) return false;
+  open_datagrams();
+  return true;
+}
+
+void GameServer::open_datagrams() {
+  std::string error;
+  datagrams_ = net::SharedDatagramPort::open(lobby_.port(), error);
+  if (datagrams_ != nullptr) return;
+  // (The players are told the port in their offers: any free one works where the firewall lets it.)
+  datagrams_ = net::SharedDatagramPort::open(kAnyFreePort, error);
+  const std::string taken = "UDP port " + std::to_string(lobby_.port()) + " is taken (" + error + ")";
+  if (datagrams_ == nullptr) return log::warning(taken + ": poses and input commands go over TCP");
+  log::warning(taken + ": poses and input commands go over UDP " + std::to_string(datagrams_->port()));
 }
 
 void GameServer::read_game_settings() {

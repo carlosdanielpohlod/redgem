@@ -49,6 +49,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- Dedicated servers send poses and input commands over UDP, as games hosted directly and relays
+  do: every room's players have their channels on the server's one UDP port (the number of its TCP
+  port, `--port`), and fall back to TCP when UDP does not get through. Open UDP 7777 beside TCP
+  7777 (the Docker image and `compose.yaml` publish both).
 - `mist_opacity:` for waterfalls (`Waterfall.new`): how opaque the fine mist rising from the foot
   is, from `0` (none, and no mist emitter) to `1` (as usual, unless given).
 - Waterfalls wet the rock and ground round them: darker, and glossy under a film of water, out to

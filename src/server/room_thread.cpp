@@ -95,6 +95,7 @@ void RoomThread::play(Room& room, float seconds) {
 void RoomThread::open(Room& room) {
   const double started = start_.clock->now();
   room.game = open_game(room.slot->code());
+  room.game->network().serve_datagrams(start_.datagrams);
   loading_seconds_ += start_.clock->now() - started;
 }
 

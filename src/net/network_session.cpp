@@ -132,6 +132,7 @@ void NetworkSession::leave() {
 }
 
 void NetworkSession::go_offline() {
+  for (const Link& link : links_) forget_channel(link);
   links_.clear();
   listener_.close();
   udp_.close();

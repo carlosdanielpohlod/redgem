@@ -2,6 +2,7 @@
 // through (net/datagram/datagram_channel.hpp), and the rest of the game over TCP.
 
 #include <algorithm>
+#include <utility>
 
 #include "core/log.hpp"
 #include "net/network_session.hpp"
@@ -24,15 +25,36 @@ void NetworkSession::open_datagrams(std::uint16_t port) {
   if (!udp_.valid()) log::info("this game sends everything over TCP: no UDP port (" + error + ")");
 }
 
+void NetworkSession::serve_datagrams(const std::shared_ptr<SharedDatagramPort>& port) {
+  if (!uses_datagrams_ || port == nullptr) return;
+  served_udp_ = SharedDatagramPort::room_of(port);
+  served_out_ = std::make_unique<ImpairedLink>(*served_udp_);
+  served_out_->impair(impairment_);
+}
+
+void NetworkSession::impair_datagrams(const DatagramImpairment& impairment) {
+  impairment_ = impairment;
+  impaired_.impair(impairment);
+  if (served_out_) served_out_->impair(impairment);
+}
+
 void NetworkSession::offer_datagrams(Link& link) {
+  forget_channel(link);  // (one offered before goes no more)
   link.datagrams.reset();
   link.on_datagrams = false;
   arrived_inputs_.erase(link.peer);  // (a machine numbers its commands from 1 again as it comes back)
-  if (!uses_datagrams_ || !udp_.valid()) return;
-  const auto offer = new_datagram_offer(identity_ != nullptr);
-  if (!offer) return;
+  if (!uses_datagrams_ || !datagrams_open()) return;
+  const auto offer = new_datagram_offer(encrypts_datagrams());
+  // (A channel id another room has, however unlikely, and this link goes over TCP.)
+  if (!offer || !claims(offer->channel)) return;
   link.datagrams.emplace(DatagramRole::Host, *offer);
-  link.connection.send(datagram_offer({*offer, udp_.local_port()}));
+  link.connection.send(datagram_offer({*offer, datagram_port()}));
+}
+
+bool NetworkSession::claims(std::uint32_t channel) { return served_udp_ == nullptr || served_udp_->claim(channel); }
+
+void NetworkSession::forget_channel(const Link& link) {
+  if (served_udp_ && link.datagrams) served_udp_->release(link.datagrams->id());
 }
 
 void NetworkSession::accept_offer(const nlohmann::json& message) {
@@ -53,10 +75,20 @@ bool NetworkSession::takes_offer(const OfferedDatagrams& offered) const {
 }
 
 void NetworkSession::receive_datagrams(std::vector<NetworkEvent>& events) {
+  if (served_out_) return receive_served_datagrams(events);
   std::string from;
   std::uint16_t port = 0;
   for (int taken = 0; taken < kMaxMessagesPerPoll && !offline() && udp_.receive(udp_arrived_, from, port); ++taken)
     take_datagram(from, port, events);
+}
+
+void NetworkSession::receive_served_datagrams(std::vector<NetworkEvent>& events) {
+  for (int taken = 0; taken < kMaxMessagesPerPoll && !offline(); ++taken) {
+    auto arrival = served_out_->receive();
+    if (!arrival) return;
+    udp_arrived_ = std::move(arrival->bytes);
+    take_datagram(arrival->address, arrival->port, events);
+  }
 }
 
 void NetworkSession::take_datagram(const std::string& from, std::uint16_t port, std::vector<NetworkEvent>& events) {
@@ -108,10 +140,10 @@ void NetworkSession::tend_channel(Link& link, float seconds) {
 }
 
 void NetworkSession::flush_datagrams() {
-  if (!udp_.valid()) return;
+  if (!datagrams_open()) return;
   if (!relaying() && !links_.empty()) repeat_inputs(links_.front());
   for (Link& link : links_)
-    if (link.datagrams) link.datagrams->flush(impaired_);
+    if (link.datagrams) link.datagrams->flush(datagrams_out());
 }
 
 void NetworkSession::send_on(Link& link, const nlohmann::json& message) {
