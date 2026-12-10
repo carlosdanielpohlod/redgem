@@ -12,7 +12,8 @@
 # pool: the foam pool's radius in meters (the sheet's width unless given; 0 for none). basin: the
 # radius in meters of a round plunge basin of calm water around the foot (none unless given), its rim
 # a little irregular; cheaper than still water from the scene file. mist: false leaves out the mist,
-# spray and drops. density: how solid the sheet stays down to its foot, from 0 (broken into clumps
+# spray and drops; mist_opacity: how opaque the fine mist rising from the foot is, from 0 (none) to 1
+# (as usual). density: how solid the sheet stays down to its foot, from 0 (broken into clumps
 # and drops) to 1 (whole). aeration: how soon it takes in air and turns white, from 0 (clear all the
 # way down) to 4 (1 as usual: white from about halfway down a fall of a few meters). wet: how many
 # meters round the fall its spray wets the rock and ground, darker and glossy (0 dry, up to 10).
@@ -22,6 +23,8 @@ class Waterfall
   SPEED = 1.5
   DENSITY = 0.8
   AERATION = 1.0
+  MIST_OPACITY = 1.0
+  NO_MIST = 0.0
   WET = 1.5
   SOUND_NEAR = 6.0   # meters within which its sound is at full volume
   SOUND_FAR = 90.0   # and beyond which it is not heard
@@ -44,18 +47,31 @@ class Waterfall
   attr_reader :object
 
   def initialize(points:, width:, speed: SPEED, pool: nil, basin: nil, density: DENSITY, aeration: AERATION,
-                 wet: WET, mist: true, sound: nil, volume: River::VOLUME, name: "Waterfall", **look)
+                 wet: WET, mist: true, mist_opacity: MIST_OPACITY, sound: nil, volume: River::VOLUME,
+                 name: "Waterfall", **look)
+    opacity = Waterfall.mist_opacity(mist_opacity)
     points = River.vectors(points)
     body = Waterfall.body(density, aeration, wet)
     @object = Waterfall.__make(name.to_s, points, width.to_f, speed.to_f, (pool || width).to_f, basin.to_f, body,
                                River.look(**look))
-    @emitters = mist ? Waterfall.emitters(@object, points, width) : []
+    @emitters = mist ? Waterfall.emitters(@object, points, width, opacity) : []
     @sounds = sound ? River.sounds([points.last], sound, volume) : []
   end
 
   # What the engine makes its sheet of: [density, aeration, wet], each its default when nil.
   def self.body(density, aeration, wet)
     [(density || DENSITY).to_f, (aeration || AERATION).to_f, (wet || WET).to_f]
+  end
+
+  # `mist_opacity:` as a Float, refused unless a number from none to as usual.
+  def self.mist_opacity(value)
+    raise ArgumentError, "mist_opacity: must be a number from 0 to 1" unless opacity?(value)
+
+    value.to_f
+  end
+
+  def self.opacity?(value)
+    value.is_a?(Numeric) && value >= NO_MIST && value <= MIST_OPACITY
   end
 
   # Takes the waterfall away, its mist and its sound: true the first time.
@@ -69,17 +85,19 @@ class Waterfall
     true
   end
 
-  # Mist, spray and splashes across the foot, drops off the lip's sides.
-  def self.emitters(object, points, width)
-    impact(object, points, width) + drops(object, points, width)
+  # Mist (`opacity` as opaque as usual), spray and splashes across the foot, drops off the lip's sides.
+  def self.emitters(object, points, width, opacity)
+    impact(object, points, width, opacity) + drops(object, points, width)
   end
 
-  # The mist at the middle of the foot, spray and churn across it, offset from the object (at the lip).
-  def self.impact(object, points, width)
+  # The mist at the middle of the foot (none when `opacity` is 0), spray and churn across it, offset
+  # from the object (at the lip).
+  def self.impact(object, points, width, opacity)
     foot = points.last - points.first
     side = side_of(points, width)
     splashes = IMPACT.flat_map { |share| splash(object, foot + (side * (share * TWICE))) }
-    [Particles::Emitter.new(__mist(object, foot))] + splashes
+    mist = opacity.positive? ? [Particles::Emitter.new(__mist(object, foot, opacity))] : []
+    mist + splashes
   end
 
   # The spray and churn at one place, `offset` from the object.

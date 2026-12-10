@@ -17,8 +17,8 @@ inline constexpr int kMaxLifeKeys = 8;  // the most values a particle goes throu
 // the life, then a size shrinks to a share of itself and an alpha fades to nothing.
 inline constexpr float kEndSizeShare = 0.3f;
 // How much of the sun's light a lit particle sends on forward rather than every way alike (see
-// ParticleLook::scatter): at most this, sixteen times as much seen straight against the sun as
-// with none.
+// ParticleLook::scatter): at most this. (Seen straight against the sun the particle shader holds
+// it to MOST_FORWARD_GAIN times as bright as with none.)
 inline constexpr double kMostScatter = 0.6;
 
 // A value over a particle's life: `count` keys spread evenly from its birth (the first) to its end

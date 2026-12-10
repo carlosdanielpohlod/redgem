@@ -1,11 +1,13 @@
-// Flowing water's paths, meshes and materials (scene/flow_path.hpp, scene/flowing_water.hpp), and
-// rivers as water the columns under them are in (scene/water_volume.hpp).
+// Flowing water's paths, meshes and materials (scene/flow_path.hpp, scene/flowing_water.hpp), a
+// waterfall's mist (scene/fall_mist.hpp), and rivers as water the columns under them are in
+// (scene/water_volume.hpp).
 #include <doctest/doctest.h>
 
 #include <algorithm>
 #include <cmath>
 #include <vector>
 
+#include "scene/fall_mist.hpp"
 #include "scene/flow_path.hpp"
 #include "scene/flowing_water.hpp"
 #include "scene/water_geometry.hpp"
@@ -445,4 +447,16 @@ TEST_CASE("a falling sheet's material carries how far its spray wets; a river's 
   CHECK(sheet_material("Sheet", fall, FlowLook{}).water.wet == doctest::Approx(3.0f));
   CHECK(sheet_material("Sheet", FallShape{}, FlowLook{}).water.wet == doctest::Approx(kSheetWet));
   CHECK(flowing_material("River", WaterFlow::River, FlowLook{}).water.wet == doctest::Approx(0.0f));
+}
+
+TEST_CASE("a waterfall's mist made fainter has its puffs that much more see-through all their lives") {
+  constexpr float kFainter = 0.25f;
+  constexpr float kLived = 0.3f;  // of a puff's life: once it has faded in
+  const OverLife<float> usual = fall_mist().burst.look.alpha;
+  const OverLife<float> faint = fall_mist(kFainter).burst.look.alpha;
+  REQUIRE(usual.at(kLived) > 0.0f);
+  CHECK(faint.count == usual.count);
+  CHECK(faint.at(kLived) == doctest::Approx(usual.at(kLived) * kFainter));
+  CHECK(fall_mist(0.0f).burst.look.alpha.at(kLived) == doctest::Approx(0.0f));
+  CHECK(fall_mist().rate == doctest::Approx(fall_mist(kFainter).rate));
 }

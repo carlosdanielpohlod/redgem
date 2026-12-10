@@ -30,10 +30,11 @@ OverLife<float> over_life(const std::array<float, kMistKeys>& keys) {
   return values;
 }
 
-ParticleLook mist_look() {
+ParticleLook mist_look(float opacity) {
   ParticleLook look;
   look.size = over_life(kMistSize);
   look.alpha = over_life(kMistAlpha);
+  for (float& key : look.alpha.keys) key *= opacity;
   look.color = steady(kMistColor);
   look.lit = true;
   look.soft = kMistSoft;
@@ -43,14 +44,14 @@ ParticleLook mist_look() {
 
 }  // namespace
 
-FallMist fall_mist() {
+FallMist fall_mist(float opacity) {
   FallMist mist;
   mist.burst.direction = Vec3::up();
   mist.burst.spread_degrees = kMistSpread;
   mist.burst.speed = kMistSpeed;
   mist.burst.life = kMistLife;
   mist.burst.gravity = kMistRise;
-  mist.burst.look = mist_look();
+  mist.burst.look = mist_look(opacity);
   mist.rate = kMistRate;
   return mist;
 }

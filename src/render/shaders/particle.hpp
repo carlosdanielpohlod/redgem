@@ -203,12 +203,15 @@ const float NEAREST_EYE = 0.0001;  // meters: a pixel at the eye still has a way
 // How much more (or less) of the sun's light a puff that scatters `forward` sends the eye than one
 // that sends it every way alike: the Henyey-Greenstein phase over the even one's.
 const float PHASE_POWER = 1.5;  // of the Henyey-Greenstein phase's denominator
+// At most this much more, seen straight into the sun: the many faint puffs of a mist over each
+// other there would otherwise add up to a white glow, blooming over all round it.
+const float MOST_FORWARD_GAIN = 2.5;
 float sunScatter(vec3 position, float forward) {
   if (forward <= 0.0) return 1.0;
   vec3 toEye = viewPos - position;
   float cosine = dot(normalize(sunDirection), toEye / max(length(toEye), NEAREST_EYE));
   float g2 = forward * forward;
-  return (1.0 - g2) / pow(1.0 + g2 - 2.0 * forward * cosine, PHASE_POWER);
+  return min((1.0 - g2) / pow(1.0 + g2 - 2.0 * forward * cosine, PHASE_POWER), MOST_FORWARD_GAIN);
 }
 
 // The sun's and the shadowed lamps' light is occluded; the ambient and the other lamps' is not.

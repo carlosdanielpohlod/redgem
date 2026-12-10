@@ -202,6 +202,18 @@ TEST_CASE("Waterfall.new takes how far its spray wets the rock round it") {
   CHECK(fails(*engine, "Waterfall.new(points: [Vector3[0, 5, 0], Vector3[0, 0, 1]], width: 2, wet: 11)"));
 }
 
+TEST_CASE("Waterfall.new takes how opaque its mist is, from none to as usual") {
+  const SceneDesc scene = dry_scene();
+  auto engine = engine_for(scene);
+  const std::string fall = "Waterfall.new(points: [Vector3[0, 5, 0], Vector3[0, 0, 1]], width: 2, mist_opacity: ";
+  CHECK_FALSE(fails(*engine, fall + "0.4)"));
+  CHECK_FALSE(fails(*engine, fall + "0)"));
+  CHECK(fails(*engine, fall + "1.5)"));
+  CHECK(fails(*engine, fall + "-0.1)"));
+  CHECK(fails(*engine, fall + "nil)"));
+  CHECK(fails(*engine, fall + "5, mist: false)"));
+}
+
 TEST_CASE("a river and a waterfall are taken away once, with their mist") {
   const SceneDesc scene = dry_scene();
   auto engine = engine_for(scene);

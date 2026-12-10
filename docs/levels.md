@@ -1068,8 +1068,9 @@ glossy under a film of water, out to `wet:` meters from its sheet and pool (`1.5
 the lip. Where it lands a round, lobed foam pool (`pool:` meters, its width unless given; `0` for
 none), clear at its rim, churns on whatever water is there, boils of white water welling up and
 drifting over each other, darker seams between them; mist and spray rise from it, glowing seen
-against the sun as droplets do (`scatter:` in the scripting guide's particles). `mist: false`
-leaves out the mist, spray and drops: they are particle emitters on its object.
+against the sun as droplets do (`scatter:` in the scripting guide's particles). `mist_opacity:` is
+how opaque the fine mist rising from its foot is, from `0` (none) to `1` (as usual, unless given).
+`mist: false` leaves out the mist, spray and drops: they are particle emitters on its object.
 The water lands at a few places across the foot, each throwing droplets high and splashing low,
 churning the pool.
 The sheet and the pool are layers drawn over the water they fall into, not water to stand in.

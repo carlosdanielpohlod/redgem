@@ -15,6 +15,10 @@ struct FallMist {
   float rate = 0.0f;
 };
 
-FallMist fall_mist();
+// How opaque the mist is, of its usual: 0 (none) to 1 (as usual).
+inline constexpr float kFullMist = 1.0f;
+
+// The mist, its puffs `opacity` (0 to 1) as opaque as usual.
+FallMist fall_mist(float opacity = kFullMist);
 
 }  // namespace redgem
