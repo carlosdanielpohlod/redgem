@@ -7,10 +7,12 @@ like a real place.
 Every asset is CC0 (no attribution required):
 
 - from [Poly Haven](https://polyhaven.com):
-  - sky: `kloofendal_48d_partly_cloudy_puresky` (HDRI, 2k)
+  - sky: `qwantani_late_afternoon_puresky` (HDRI, 2k)
   - props: `covered_car`, `concrete_road_barrier`, `concrete_road_barrier_02`, `Barrel_01`,
     `barrel_03`, `metal_trash_can`, `utility_box_01`, `old_tyre`, `plastic_crate_03`,
-    `cardboard_box_01`, `street_lamp_01`, `rollershutter_door`, `exterior_aircon_unit`
+    `cardboard_box_01`, `street_lamp_01`, `rollershutter_door`, `exterior_aircon_unit`,
+    `fire_hydrant`, `water_manhole_cover`, `barrel_stove`, `rusted_wheel_rim_01`, `utility_box_02`,
+    `propane_tank`, `portable_generator`, `security_light`, `rollershutter_window_02`, `hand_truck`
   - textures: `asphalt_02`, `red_brick_03`, `concrete_wall_008`
 - from [MakeHuman](https://static.makehumancommunity.org)'s CC0 asset packs: the soldiers' bodies,
   skins (`middleage_caucasian_male`, `middleage_african_male`), hair (`short02`), eyebrows,
