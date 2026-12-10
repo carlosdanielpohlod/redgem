@@ -16,12 +16,12 @@ UP = Vector3.new(0, 1, 0)
 AHEAD = 0.8                     # the least cosine between where a soldier faces and its fighter's forward
 PUDDLES = [[-7.5, 6.5], [7.5, -6.5]].freeze  # (x, z): PUDDLES[0] of arena_dressing.py, on each half
 PUDDLE_DEPTH = 0.05             # meters: a puddle's water is a few centimeters over the asphalt, no deeper
-WEAR = %w[WallGrime WallStreaks WallStains].freeze  # the walls' wear, a strip of each per wall (arena_dressing.py)
+WEAR = "WallWear".freeze       # a strip of grime, streaks and stains per wall (arena_dressing.py)
 WALLS = 4
 
 def puddle_at?(x, z) = Water.height_at(x, z)&.between?(0.0, PUDDLE_DEPTH)
 
-def worn_walls? = WEAR.product((0...WALLS).to_a).all? { |kind, wall| Scene.find("#{kind}#{wall}") }
+def worn_walls? = (0...WALLS).all? { |wall| Scene.find("#{WEAR}#{wall}") }
 
 def prop_copy?(name) = PROP_HALVES.include?(name[-1]) && DIGITS.cover?(name[-2])
 

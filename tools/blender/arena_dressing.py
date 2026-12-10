@@ -65,10 +65,12 @@ def blended(name, image, color, roughness):
 
 
 # --- Grime, streaks and stains on the walls -----------------------------------------------------
-WEAR_PICTURE = (2048, 256)   # pixels along the wall, and up it
+# The three are drawn into one picture of the wall's whole height, one see-through strip a wall:
+# strips of their own a hair apart would be drawn in the order of the strips' middles, which turns
+# over as the eye rises, so where they overlap the wall would change as the eye moves.
 WEAR_REPEAT = 8.0            # meters of wall one picture covers
-WALL_GAP = 0.012             # meters off the bricks the grime and streaks lie
-STAIN_GAP = 0.006            # ... and the stains, under them
+WEAR_TEXELS = 256            # pixels a meter, along the wall and up it
+WALL_GAP = 0.012             # meters off the bricks the wear lies
 GRIME_HEIGHT = 2.2           # meters up the wall the dirt splashed at its foot climbs
 STREAKS_HEIGHT = 3.4         # meters down from the top the rain's streaks run
 # Dirt is not one shade: soot, mud, green damp and rust, mixed over the wall in broad drifts.
@@ -80,7 +82,9 @@ TINT_SPREAD = [((2, 8), 0.7), ((6, 30), 0.3)]  # how the tints drift over a pict
 TINT_SHARPNESS = 3.0         # each spot mostly one tint, not a grey average of all
 # "strength" scales the dirt before it is capped at "most": the filmic curve flattens a light
 # darkening, so the dirt must cover most of the bricks where it is thick to read as dirt at all.
-# "most" stays under the engine's opaque core (0.9), so the dirt is mixed with the bricks everywhere.
+# "most" stays under the engine's opaque core (0.9), and so does WEAR_MOST where the layers overlap,
+# so the dirt is mixed with the bricks everywhere.
+WEAR_MOST = 0.88
 GRIME = {"tints": (SOOT, MUD, ALGAE), "strength": 3.0, "most": 0.88, "falloff": 1.1, "streakiness": 0.5}
 STREAKS = {"tints": (SOOT, SOOT, RUST), "strength": 2.8, "most": 0.86, "falloff": 0.6, "streakiness": 0.95}
 PATCHES = [((3, 24), 0.6), ((8, 80), 0.3), ((32, 320), 0.1)]  # blotches, over a wall picture
@@ -93,11 +97,9 @@ RISE_FLOOR = 0.3             # the least of the picture the dirt climbs, where i
 WEAR_ROUGHNESS = 0.9
 # Stains anywhere up the wall: soot and water marks in sparse blotches, smeared down by the rain.
 STAINS = {"tints": (SOOT, MUD, RUST), "most": 0.75}
-STAIN_PICTURE = (1024, 640)  # pixels along the wall, and up its whole height
-STAIN_REPEAT = 7.0           # meters of wall one stain picture covers (not WEAR_REPEAT: no shared beat)
-STAIN_BLOTCHES = [((2, 6), 0.55), ((5, 20), 0.3), ((16, 96), 0.15)]  # taller than wide: run down by rain
-STAIN_RUNS = [((1, 70), 0.7), ((1, 160), 0.3)]                         # its vertical runs, a hand wide
-STAIN_COVER = 0.55           # the blotches' noise level under which the wall is clean
+STAIN_BLOTCHES = [((2, 7), 0.55), ((5, 23), 0.3), ((16, 110), 0.15)]  # taller than wide: run down by rain
+STAIN_RUNS = [((1, 80), 0.7), ((1, 180), 0.3)]                         # its vertical runs, a hand wide
+STAIN_COVER = 0.58           # the blotches' noise level under which the wall is clean
 STAIN_SOFTNESS = 0.1         # how far over it a stain takes to darken fully
 STAIN_SMEAR = 0.6            # the share of a stain the rain's vertical runs carry
 
@@ -117,12 +119,12 @@ def srgb(linear):
 
 
 def tinted(shape, tints, rng):
-    """An RGB picture (pixels' sRGB) of the tints, each where its own noise is strongest."""
+    """An RGB picture (linear) of the tints, each where its own noise is strongest."""
     import numpy
 
     weights = [fractal(shape, TINT_SPREAD, rng) ** TINT_SHARPNESS for _ in tints]
     mixed = sum(weight[..., None] * numpy.array(tint) for weight, tint in zip(weights, tints, strict=True))
-    return srgb(mixed / (sum(weights)[..., None] + 1e-6))
+    return mixed / (sum(weights)[..., None] + 1e-6)
 
 
 def painted(name, image, roughness):
@@ -134,11 +136,12 @@ def painted(name, image, roughness):
     return mat
 
 
-def wear_picture(name, look, rng):
-    """Dirt thickest at the picture's bottom row, thinning upward, in blotches and vertical drips."""
+def wear_layer(look, height, rng):
+    """Dirt `height` pixels high (RGBA, linear), thickest at its bottom row, thinning upward, in
+    blotches and vertical drips."""
     import numpy
 
-    width, height = WEAR_PICTURE
+    width = round(WEAR_REPEAT * WEAR_TEXELS)
     up = numpy.linspace(0.0, 1.0, height)[:, None]
     patches = PATCH_FLOOR + (1.0 - PATCH_FLOOR) * fractal((height, width), PATCHES, rng) ** PATCH_CONTRAST
     drips = fractal((1, width), DRIPS, rng) ** DRIP_SHARPNESS
@@ -146,23 +149,51 @@ def wear_picture(name, look, rng):
     thinning = numpy.clip(1.0 - up / rise, 0.0, 1.0) ** look["falloff"]
     reach = thinning * (1.0 - look["streakiness"] + look["streakiness"] * drips)
     alpha = numpy.clip(reach * patches * look["strength"], 0.0, look["most"])
-    return picture(name, numpy.dstack((tinted((height, width), look["tints"], rng), alpha)))
+    return numpy.dstack((tinted((height, width), look["tints"], rng), alpha))
 
 
-def stain_picture(name, rng):
-    """Sparse blotches over the wall, each smeared into vertical runs."""
+def stain_layer(height, rng):
+    """Sparse blotches `height` pixels high (RGBA, linear), each smeared into vertical runs."""
     import numpy
 
-    width, height = STAIN_PICTURE
+    width = round(WEAR_REPEAT * WEAR_TEXELS)
     blotches = numpy.clip((fractal((height, width), STAIN_BLOTCHES, rng) - STAIN_COVER) / STAIN_SOFTNESS, 0.0, 1.0)
     smear = 1.0 - STAIN_SMEAR + STAIN_SMEAR * fractal((1, width), STAIN_RUNS, rng)
-    alpha = blotches * smear * STAINS["most"]
-    return picture(name, numpy.dstack((tinted((height, width), STAINS["tints"], rng), alpha)))
+    return numpy.dstack((tinted((height, width), STAINS["tints"], rng), blotches * smear * STAINS["most"]))
 
 
-def wall_faces(half_yard, gap):
-    """(from, to, inward normal) along the foot of each wall's yard side, `gap` off the bricks."""
-    inner = half_yard - gap
+def over(top, under):
+    """`top` laid over `under` (RGBA, linear, as tall as each other)."""
+    import numpy
+
+    top_alpha, under_alpha = top[..., 3:], under[..., 3:] * (1.0 - top[..., 3:])
+    alpha = top_alpha + under_alpha
+    rgb = (top[..., :3] * top_alpha + under[..., :3] * under_alpha) / numpy.maximum(alpha, 1e-6)
+    return numpy.dstack((rgb, alpha))
+
+
+def padded(layer, height, *, at_top):
+    """A layer set at the bottom (or the top) of a clear picture `height` pixels high."""
+    import numpy
+
+    clear = numpy.zeros((height - layer.shape[0], *layer.shape[1:]))
+    return numpy.vstack((clear, layer) if at_top else (layer, clear))
+
+
+def wall_wear_picture(name, wall_height, rng):
+    """The wall's whole height: stains anywhere, grime over them at the foot, streaks from the top."""
+    import numpy
+
+    height = round(wall_height * WEAR_TEXELS)
+    grime = padded(wear_layer(GRIME, round(GRIME_HEIGHT * WEAR_TEXELS), rng), height, at_top=False)
+    streaks = padded(wear_layer(STREAKS, round(STREAKS_HEIGHT * WEAR_TEXELS), rng)[::-1], height, at_top=True)
+    wear = over(streaks, over(grime, stain_layer(height, rng)))
+    return picture(name, numpy.dstack((srgb(wear[..., :3]), numpy.minimum(wear[..., 3], WEAR_MOST))))
+
+
+def wall_faces(half_yard):
+    """(from, to, inward normal) along the foot of each wall's yard side, a hair off the bricks."""
+    inner = half_yard - WALL_GAP
     corners = [(-inner, -inner), (inner, -inner), (inner, inner), (-inner, inner)]
     faces = []
     for index, start in enumerate(corners):
@@ -172,18 +203,15 @@ def wall_faces(half_yard, gap):
     return faces
 
 
-def wall_strip(name, face, span, mat, *, repeat=WEAR_REPEAT, flipped=False):
-    """A strip of the wall's face `span` (low, high) meters up, its picture repeating every `repeat`
-    meters along it (its bottom row at the strip's foot, or at its top when `flipped`)."""
-    (start, end, normal), (low, high) = face, span
-    up = Vector((0.0, 0.0, 1.0))
-    corners = [start + up * low, end + up * low, end + up * high, start + up * high]
+def wall_strip(name, face, height, mat):
+    """The wall's face from its foot to `height` meters up, its picture repeating along it."""
+    start, end, normal = face
+    up = Vector((0.0, 0.0, height))
+    corners = [start, end, end + up, start + up]
     if (corners[1] - corners[0]).cross(corners[3] - corners[0]).dot(normal) < 0:
         corners = [corners[1], corners[0], corners[3], corners[2]]
-    repeats = (end - start).length / repeat
-    rows = (1.0, 1.0, 0.0, 0.0) if flipped else (0.0, 0.0, 1.0, 1.0)
-    columns = (0.0, repeats, repeats, 0.0)
-    return quad(name, corners, list(zip(columns, rows, strict=True)), mat)
+    repeats = (end - start).length / WEAR_REPEAT
+    return quad(name, corners, [(0.0, 0.0), (repeats, 0.0), (repeats, 1.0), (0.0, 1.0)], mat)
 
 
 def quad(name, corners, uvs, mat):
@@ -200,14 +228,9 @@ def quad(name, corners, uvs, mat):
 
 
 def build_wall_wear(half_yard, wall_height, rng):
-    grime = painted("WallGrime", wear_picture("wall_grime", GRIME, rng), WEAR_ROUGHNESS)
-    streaks = painted("WallStreaks", wear_picture("wall_streaks", STREAKS, rng), WEAR_ROUGHNESS)
-    stains = painted("WallStains", stain_picture("wall_stains", rng), WEAR_ROUGHNESS)
-    for index, face in enumerate(wall_faces(half_yard, WALL_GAP)):
-        wall_strip(f"WallGrime{index}", face, (0.0, GRIME_HEIGHT), grime)
-        wall_strip(f"WallStreaks{index}", face, (wall_height - STREAKS_HEIGHT, wall_height), streaks, flipped=True)
-    for index, face in enumerate(wall_faces(half_yard, STAIN_GAP)):
-        wall_strip(f"WallStains{index}", face, (0.0, wall_height), stains, repeat=STAIN_REPEAT)
+    wear = painted("WallWear", wall_wear_picture("wall_wear", wall_height, rng), WEAR_ROUGHNESS)
+    for index, face in enumerate(wall_faces(half_yard)):
+        wall_strip(f"WallWear{index}", face, wall_height, wear)
 
 
 # --- Puddles -------------------------------------------------------------------------------------
