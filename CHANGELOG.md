@@ -76,10 +76,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   `tools/blender/build_arena.py`): the `fps` template's rounds in a brick-walled asphalt yard under
   a late afternoon sky, the sun low and warm and the shadows long, with scanned cars, road barriers,
   barrels, crates, a hydrant, a stove, a generator and gas tanks for cover. The yard is worn: grime
-  up the foot of its walls, rain streaks down from their tops, puddles of still water mirroring the
-  walls and the sky on patches of damp asphalt, and power lines slung across it. Its test walks,
-  checks that the cover stops shots, that both soldiers face the way they look and that puddles lie
-  on both halves, and wins a round against the bot. Its soldiers are realistic people (MakeHuman's
+  in soot, mud and green damp up the foot of its walls, soot and rust streaks down from their
+  tops, rain-run stains between, puddles of still water mirroring the walls and the sky on patches
+  of damp asphalt, and power lines slung across it. Its test walks, checks that the cover stops
+  shots, that both soldiers face the way they look, that every wall is worn and that puddles lie on
+  both halves, and wins a round against the bot. Its soldiers are realistic people (MakeHuman's
   CC0 bodies, weathered skins lit as skin, with pores, cropped hair and lashes, sweater, cargo
   pants, M1 helmet, boots and gloves, built with MPFB at build time), one team's man light-skinned
   and the other's dark, holding an AKM in both hands through every clip; the first-person gun is the
