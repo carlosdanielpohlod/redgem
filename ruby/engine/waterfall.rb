@@ -22,6 +22,11 @@
 # and drops) to 1 (whole). aeration: how soon it takes in air and turns white, from 0 (clear all the
 # way down) to 4 (1 as usual: white from about halfway down a fall of a few meters). wet: how many
 # meters round the fall its spray wets the rock and ground, darker and glossy (0 dry, up to 10).
+# rope_spacing: meters from one rope of water to the next across the sheet (0.42 as usual, 0.1 to 2).
+# rope_length: meters each rope runs down it before it thins and breaks off (6.25 as usual, 0.5 to
+# 30): shorter than the drop, they break off and start again on the way down. rope_irregularity: from
+# 0 (each rope like the next) to 1 (each wider or narrower, nearer or farther from the next, and
+# broken off and started again at heights of its own). nil for any of them: as usual.
 # profile: steps the sheet's middle passes through from its lip to its foot, each [down, out] or
 # [down, out, width]: meters under the lip, meters out from it (the way the water leaves it, toward
 # the foot), and its width there (it spreads by itself where none is given). The sheet runs straight
@@ -36,6 +41,9 @@ class Waterfall
   MIST_OPACITY = 1.0
   NO_MIST = 0.0
   WET = 1.5
+  ROPE_SPACING = 0.42
+  ROPE_LENGTH = 6.25
+  ROPE_IRREGULARITY = 0.0
   NO_WIDTH = 0.0  # a profile's step with no width of its own
   SOUND_NEAR = 6.0   # meters within which its sound is at full volume
   SOUND_FAR = 90.0   # and beyond which it is not heard
@@ -58,11 +66,13 @@ class Waterfall
   attr_reader :object
 
   def initialize(points:, width:, speed: SPEED, pool: nil, basin: nil, density: DENSITY, aeration: AERATION,
-                 wet: WET, mist: true, mist_opacity: MIST_OPACITY, sound: nil, volume: River::VOLUME,
-                 profile: nil, name: "Waterfall", **look)
+                 wet: WET, rope_spacing: ROPE_SPACING, rope_length: ROPE_LENGTH,
+                 rope_irregularity: ROPE_IRREGULARITY, mist: true, mist_opacity: MIST_OPACITY, sound: nil,
+                 volume: River::VOLUME, profile: nil, name: "Waterfall", **look)
     opacity = Waterfall.mist_opacity(mist_opacity)
     points = River.vectors(points)
-    shape = [Waterfall.body(density, aeration, wet), Waterfall.profile(profile)]
+    ropes = Waterfall.ropes(rope_spacing, rope_length, rope_irregularity)
+    shape = [Waterfall.body(density, aeration, wet), ropes, Waterfall.profile(profile)]
     @object = Waterfall.__make(name.to_s, points, width.to_f, speed.to_f, (pool || width).to_f, basin.to_f, *shape,
                                *Waterfall.looks(points.last, basin.to_f, River.look(**look)))
     @emitters = mist ? Waterfall.emitters(@object, points, width, opacity) : []
@@ -79,6 +89,18 @@ class Waterfall
   # What the engine makes its sheet of: [density, aeration, wet], each its default when nil.
   def self.body(density, aeration, wet)
     [(density || DENSITY).to_f, (aeration || AERATION).to_f, (wet || WET).to_f]
+  end
+
+  # What the engine makes its ropes of: [spacing, length, irregularity], each its default when nil. What
+  # is not a number is left for the engine to refuse.
+  def self.ropes(spacing, length, irregularity)
+    given = [spacing, length, irregularity].zip([ROPE_SPACING, ROPE_LENGTH, ROPE_IRREGULARITY])
+    given.map { |value, usual| engine_number(value.nil? ? usual : value) }
+  end
+
+  # A number as the engine takes it (a Float); what is not a number is left for the engine to refuse.
+  def self.engine_number(value)
+    value.is_a?(Numeric) ? value.to_f : value
   end
 
   # A profile as the engine takes it: each step [down, out, width] (width 0: as it spreads by itself);

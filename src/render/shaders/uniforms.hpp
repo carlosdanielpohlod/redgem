@@ -119,6 +119,7 @@ inline constexpr const char* kWaterReady = "waterReady";
 inline constexpr const char* kWaterAbsorption = "waterAbsorption";
 inline constexpr const char* kWaterSurface = "waterSurface";
 inline constexpr const char* kWaterFlow = "waterFlow";
+inline constexpr const char* kWaterRopes = "waterRopes";
 inline constexpr const char* kWaterPlanes = "waterPlanes";
 inline constexpr const char* kWaterBackground = "waterBackground";
 inline constexpr const char* kWaterRippleCount = "waterRippleCount";

@@ -551,6 +551,7 @@ MaterialDesc sheet_material(const std::string& name, const FallShape& fall, cons
   MaterialDesc material = flowing_material(name, WaterFlow::Fall, look);
   material.water.aeration = fall.aeration;
   material.water.wet = fall.wet;
+  material.water.ropes = fall.ropes;
   return material;
 }
 

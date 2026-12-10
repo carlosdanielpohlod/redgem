@@ -10,6 +10,8 @@ namespace redgem::shaders {
 inline constexpr const char* kLitWaterFlow = R"GLSL(
 uniform vec4 waterFlow;  // kind (0 still, 1 river, 2 basin, 3 falling sheet, 4 foam pool), ripple height and
                           // length (m), and how soon a falling sheet takes in air (1 as usual)
+uniform vec3 waterRopes;  // a falling sheet's ropes: how many times as many a meter across and along as
+                          // usual, and how irregular they are (0 each like the next, 1 most)
 const float WATER_KIND_RIVER = 0.5;  // kinds over this flow,
 const float WATER_KIND_BASIN = 1.5;  // over this out from a middle (a basin, and a pool),
 const float WATER_KIND_FALL = 2.5;   // over this are layers,
@@ -36,6 +38,17 @@ const float WATER_FLOW_FOAM_SOFTNESS = 0.16;
 const vec2 WATER_SHEET_FREQUENCY = vec2(2.4, 0.16);
 const vec2 WATER_SHEET_FINE_FREQUENCY = vec2(8.0, 0.55);
 const vec2 WATER_SHEET_CLUMP_FREQUENCY = vec2(3.0, 1.1);
+// Irregular ropes: each moved across (wider and narrower, nearer and farther from the next), by noise
+// across the sheet that stays put as the water falls, and broken off and started again at heights of
+// its own, the gaps falling with the water.
+const float WATER_ROPE_WANDER = 0.35;      // of the spacing: how far a rope strays across, most irregular,
+const float WATER_ROPE_WANDER_SPAN = 0.4;  // ropes: how slowly that changes across (neighbors stray alike)
+const float WATER_ROPE_WANDER_ROW = 7.3;   // cells: where in the noise it is read
+const float WATER_ROPE_BREAKS = 8.0;       // how many times as often along a rope it may break off,
+const float WATER_ROPE_GAPS = 0.5;         // the share of the noise's range that is gaps, most irregular,
+const float WATER_ROPE_GAP_SOFTNESS = 0.15;
+const float WATER_ROPE_GAP_DEPTH = 0.9;    // and how far a rope sinks into the hollows there (the sheet
+                                           // stays as whole: only its light and relief sink)
 const float WATER_SHEET_DROPS = 3.0;        // how much shorter strands get where the sheet breaks up
 const float WATER_SHEET_CLEAR_SPEED = 2.0;  // m/s: a sheet this slow is clear water
 const float WATER_SHEET_WHITE_SPEED = 7.0;  // and this fast all white
@@ -66,10 +79,8 @@ const float WATER_SHEET_WRAP = 0.35;        // light wrapping round the falling 
 const float WATER_SHEET_FOAM_ALBEDO = 0.6;  // how much of the light white water sends back (it is wet)
 const float WATER_SHEET_GLASS_ROUGHNESS = 0.12;  // clear falling water is smooth: it mirrors the sky
 // Its ropes stand out of it: lit on the side toward the sun, shaded on the other. They are this many
-// meters high for the pattern's whole range, their slope taken this far across (the pattern a little
-// way over), and they flatten out where a pixel cannot resolve them.
+// meters high for the pattern's whole range, and they flatten out where a pixel cannot resolve them.
 const float WATER_SHEET_ROPE_HEIGHT = 0.2;
-const float WATER_SHEET_RELIEF_STEP = 0.04;  // meters
 const float WATER_SHEET_RELIEF_START = 0.1;  // strands per pixel: all of their relief up to here,
 const float WATER_SHEET_RELIEF_END = 0.4;    // none from here on
 // White water is thick with air: the sun's light scatters on through it. Seen against the sun, a
@@ -326,14 +337,36 @@ float waterSheetClumps() {
   float w = phases.weight;
   return HALF + (first * w + second * (1.0 - w) - HALF) * waterFlowContrast(w);
 }
-// How steeply the ropes rise across the sheet here: the pattern a little way across against `rope`
-// here, as high as the ropes are, flattening out where they are too fine to resolve.
+// Where the point `at` of a sheet (its meters) falls on its ropes' pattern of `ropes` (a meter):
+// moved across as much as they are irregular.
+vec2 waterRopeAt(vec2 at, vec2 ropes) {
+  if (waterRopes.z <= 0.0) return at;
+  float wander = (waterFoamNoise(vec2(at.x * ropes.x * WATER_ROPE_WANDER_SPAN, WATER_ROPE_WANDER_ROW)) - HALF) / HALF;
+  return vec2(at.x + waterRopes.z * wander * WATER_ROPE_WANDER / ropes.x, at.y);
+}
+// How much of an irregular rope is left at `at` (1 all of it): gaps where it has broken off, at heights
+// of its own, falling with the water (both phases, so they never jump).
+float waterRopeLeft(vec2 at, vec2 ropes) {
+  if (waterRopes.z <= 0.0) return 1.0;
+  WaterFlowPhases phases = waterFlowPhases();
+  vec2 frequency = vec2(ropes.x, ropes.y * WATER_ROPE_BREAKS);
+  float here = mix(waterFoamNoise((at - phases.second) * frequency), waterFoamNoise((at - phases.first) * frequency),
+                   phases.weight);
+  float gaps = waterRopes.z * WATER_ROPE_GAPS;
+  return smoothstep(gaps - WATER_ROPE_GAP_SOFTNESS, gaps + WATER_ROPE_GAP_SOFTNESS, here);
+}
+// How steeply the ropes rise across the sheet here: how `rope` changes a meter across, from how it and
+// the sheet's meters change from this pixel to the next (no second look at the pattern a little way
+// over: every surface is drawn with the lit shader, and keeping the layers small keeps it fast), as
+// high as the ropes are, flattening out where they are too fine to resolve.
 float waterSheetSlope(float rope, vec2 fine, float footprint) {
+  vec2 change = vec2(dFdx(rope), dFdy(rope));  // (derivatives: before any pixel returns)
+  vec2 across = vec2(dFdx(fragTexCoord.x), dFdy(fragTexCoord.x));
+  vec2 along = vec2(dFdx(fragTexCoord.y), dFdy(fragTexCoord.y));
   float relief = 1.0 - smoothstep(WATER_SHEET_RELIEF_START, WATER_SHEET_RELIEF_END, footprint * fine.x);
-  if (relief <= 0.0) return 0.0;
-  vec2 beside = fragTexCoord + vec2(WATER_SHEET_RELIEF_STEP, 0.0);
-  float there = waterFlowMixed(beside, WATER_SHEET_FREQUENCY, fine, footprint, WATER_SHEET_OCTAVES);
-  return (there - rope) / WATER_SHEET_RELIEF_STEP * WATER_SHEET_ROPE_HEIGHT * relief;
+  float turn = across.x * along.y - across.y * along.x;  // (meters a pixel, squared: never 0 on a face seen)
+  if (relief <= 0.0 || abs(turn) < WATER_FLOW_DEGENERATE) return 0.0;
+  return (change.x * along.y - change.y * along.x) / turn * WATER_SHEET_ROPE_HEIGHT * relief;
 }
 // A pattern of `frequency` moving down the sheet with it (0 to 1), its mean where a pixel cannot
 // resolve it.
@@ -355,13 +388,17 @@ float waterSheetTexture(float footprint) {
 }
 WaterSheet waterSheet(float footprint) {
   float broken = 1.0 - waterFlowWhite();  // the mesh: 0 where the sheet is whole
-  vec2 fine = WATER_SHEET_FINE_FREQUENCY * vec2(1.0, 1.0 + WATER_SHEET_DROPS * broken);
-  float rope = waterFlowMixed(WATER_SHEET_FREQUENCY, fine, footprint, WATER_SHEET_OCTAVES);
-  float slope = waterSheetSlope(rope, fine, footprint);
+  vec2 ropes = WATER_SHEET_FREQUENCY * waterRopes.xy;
+  vec2 fine = WATER_SHEET_FINE_FREQUENCY * waterRopes.xy * vec2(1.0, 1.0 + WATER_SHEET_DROPS * broken);
+  float reach = footprint * max(1.0, fine.y / fine.x);  // (short ropes' strands may be finer along than across)
+  vec2 at = waterRopeAt(fragTexCoord, ropes);
+  float pattern = waterFlowMixed(at, ropes, fine, reach, WATER_SHEET_OCTAVES);
+  float rope = pattern * mix(1.0 - WATER_ROPE_GAP_DEPTH, 1.0, waterRopeLeft(at, ropes));
+  float slope = waterSheetSlope(rope, fine, reach);
   float clumps = broken > 0.0 ? waterSheetClumps() : HALF;
   float threshold = mix(WATER_SHEET_WHOLE, WATER_SHEET_BROKEN, broken) + (HALF - clumps) * WATER_SHEET_CLUMPING * broken;
   float softness = mix(WATER_SHEET_SOFTNESS, WATER_SHEET_FRAYED_SOFTNESS, broken);
-  float whole = smoothstep(threshold - softness, threshold + softness, rope);
+  float whole = smoothstep(threshold - softness, threshold + softness, pattern);
   float white = waterSheetWhite() * mix(WATER_SHEET_CLEAR_HOLLOWS, 1.0, rope);
   float thickness = mix(1.0 - WATER_SHEET_THIN, 1.0, rope);
   float feather = smoothstep(0.0, WATER_SHEET_FEATHER, 1.0 - broken);  // to nothing at the mesh's edges

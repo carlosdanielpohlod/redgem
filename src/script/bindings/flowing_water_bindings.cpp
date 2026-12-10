@@ -35,12 +35,16 @@ constexpr mrb_float kLongestRipple = 10.0;
 constexpr mrb_float kNoFoam = 0.0;
 constexpr mrb_float kAllFoam = 1.0;
 constexpr int kRiverArgs = 6;
-constexpr int kFallArgs = 10;
+constexpr int kFallArgs = 11;
 constexpr int kMistArgs = 3;
 constexpr mrb_int kDensityAt = 0;  // in a waterfall's [density, aeration, wet]
 constexpr mrb_int kAerationAt = 1;
 constexpr mrb_int kWetAt = 2;
 constexpr mrb_int kBodyNumbers = 3;
+constexpr mrb_int kSpacingAt = 0;  // in a waterfall's [rope spacing, rope length, rope irregularity]
+constexpr mrb_int kLengthAt = 1;
+constexpr mrb_int kIrregularityAt = 2;
+constexpr mrb_int kRopeNumbers = 3;
 constexpr mrb_float kWholeSheet = 1.0;  // the most density: whole down to its foot
 constexpr mrb_int kStepNumbers = 3;     // a profile's step: [down, out, width]
 constexpr mrb_int kDownAt = 0;
@@ -279,15 +283,29 @@ void body_arg(mrb_state* mrb, mrb_value body, FallShape& fall) {
   fall.wet = static_cast<float>(from_to(mrb, look_number(mrb, body, kWetAt), 0.0, kMostWet, "wet:"));
 }
 
-// Waterfall.__make(name, points, width, speed, pool, basin, [density, aeration, wet], profile, look,
-// basin_look) -> its object
+// A sheet's ropes ([spacing, length, irregularity]) into `fall`, checked.
+void ropes_arg(mrb_state* mrb, mrb_value ropes, FallShape& fall) {
+  if (!is_list(ropes) || RARRAY_LEN(ropes) != kRopeNumbers)
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "a waterfall's ropes are [spacing, length, irregularity]");
+  const auto number = [&](mrb_int at, mrb_float least, mrb_float most, const char* what) {
+    return static_cast<float>(from_to(mrb, look_number(mrb, ropes, at), least, most, what));
+  };
+  fall.ropes.spacing = number(kSpacingAt, kLeastRopeSpacing, kMostRopeSpacing, "rope_spacing:");
+  fall.ropes.length = number(kLengthAt, kLeastRopeLength, kMostRopeLength, "rope_length:");
+  fall.ropes.irregularity = number(kIrregularityAt, 0.0, kMostRopeIrregularity, "rope_irregularity:");
+}
+
+// Waterfall.__make(name, points, width, speed, pool, basin, [density, aeration, wet], [rope spacing,
+// rope length, rope irregularity], profile, look, basin_look) -> its object
 mrb_value fall_make(mrb_state* mrb, mrb_value) {
-  mrb_value points, body, profile, look, basin_look;
+  mrb_value points, body, ropes, profile, look, basin_look;
   mrb_float width = 0.0, speed = 0.0, pool = 0.0, basin = 0.0;
   const char* name = nullptr;
-  mrb_get_args(mrb, "zoffffoooo", &name, &points, &width, &speed, &pool, &basin, &body, &profile, &look, &basin_look);
+  mrb_get_args(mrb, "zoffffooooo", &name, &points, &width, &speed, &pool, &basin, &body, &ropes, &profile, &look,
+               &basin_look);
   FallShape fall = fall_arg(mrb, points, width, speed, pool);
   body_arg(mrb, body, fall);
+  ropes_arg(mrb, ropes, fall);
   profile_arg(mrb, profile, fall);
   fall.pool_stops = pool_stops(mrb, fall);
   const auto radius = static_cast<float>(from_to(mrb, basin, 0.0, kMostPoolRadius, "basin:"));
