@@ -235,8 +235,8 @@ It works with `msaa` on or off and costs one more pass over the scene's opaque s
 History fades out locally between 16 and 32 pixels of motion per frame, and at large motion
 splits around opening edges. Fast scenery therefore favors current detail, while a tracked
 subject with little screen motion still accumulates samples. While the camera moves, the frames
-before are read between pixels, which blurs them a little; the farther between pixels, the less
-they count, so a slow turn does not smear. Reprojected previous-frame depth
+before are read between pixels, which blurs them a little; once a pixel moves half a pixel a
+frame they count for less, so a slow turn does not smear. Reprojected previous-frame depth
 rejects hidden or newly revealed surfaces, including moving and skinned objects. A still view
 holds still and its edges, against the sky or other surfaces, settle smooth: depth is compared
 around where each pixel was, so a silhouette keeps its history. Thin cut-outs and very fast details can still

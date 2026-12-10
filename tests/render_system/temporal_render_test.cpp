@@ -5,7 +5,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cstddef>
 #include <cstdlib>
 #include <string>
 #include <utility>
@@ -1051,40 +1050,44 @@ TEST_CASE("smoothed with the frames before, a thin pole drifting in front of cut
 namespace {
 
 // A camera turning on the spot (a player looking around) over a striped wall: every pixel moves,
-// from about half a pixel to 20 pixels a frame across the middle (256 pixels over 45 degrees), all
-// under REJECT_MOTION_PIXELS, where the frames before are kept and read between texels each frame.
-// The slow turns blurred most: read again and again, the frames before lost a fifth of the detail.
-constexpr std::array<float, 7> kTurnDegrees{0.1f, 0.2f, 0.3f, 0.6f, 1.0f, 1.5f, 3.5f};  // a frame
-constexpr int kTurnFrames = render_math::kJitterPhases;  // the last frame shares the first one's jitter
-constexpr int kTurnTextureWidth = 2048;                  // stripes about two and a half pixels wide in the picture
-constexpr float kTurnGlow = 0.6f;                        // stripes short of white, so that a blur shows
+// from about half a pixel to 8 pixels a frame across the middle (256 pixels over 45 degrees), under
+// FAST_PIXELS, where the frames before count most and are read between texels each frame. Read
+// again and again, they lost up to a fifth of the detail. (Faster: see the chase camera's test.)
+constexpr std::array<float, 6> kTurnDegrees{0.1f, 0.2f, 0.3f, 0.6f, 1.0f, 1.5f};  // a frame
+// Long enough for the blur to add up; the last frame shares the first one's jitter.
+constexpr int kTurnFrames = render_math::kJitterPhases * 4;
+constexpr int kTurnTextureWidth = 2048;  // stripes about two and a half pixels wide in the picture
+constexpr float kTurnGlow = 0.6f;        // stripes short of white, so that a blur shows
 constexpr int kTurnStripeWidth = 2;
 constexpr float kTurnRegionTop = 0.3f;  // rows of wall away from its top and bottom edges
 constexpr float kTurnRegionBottom = 0.7f;
-constexpr std::ptrdiff_t kChaseCarNode = 2;  // chase_scene's nodes: the camera, the wall, the car
 // The stripes' detail (the green steps from pixel to pixel) a smoothed picture keeps of the
 // picture drawn without temporal anti-aliasing: soft edges lose a little, a smear most of it.
 constexpr float kTurnDetailKept = 0.88f;
 constexpr float kStillDetailKept = 0.95f;
-constexpr float kStillSmoothedLeast = 0.02f;  // and yet a still picture is smoothed: it differs from the raw one
+constexpr float kStillSmoothedLeast = 0.02f;
+constexpr float kTurnSmoothedLeast = 0.02f;  // a turning picture differs as much from this frame alone  // and yet a
+                                             // still picture is smoothed: it differs from the raw one
 
 SceneDesc turn_scene(PropertyMap environment) {
   SceneDesc desc = chase_scene(std::move(environment));
   desc.images = {stripes(kTurnTextureWidth, kTurnStripeWidth)};
   desc.materials[0].emissive = Vec3::one() * kTurnGlow;
-  desc.nodes.erase(desc.nodes.begin() + kChaseCarNode);  // the wall alone
+  const auto car =
+      std::remove_if(desc.nodes.begin(), desc.nodes.end(), [](const NodeDesc& node) { return node.name == "Car"; });
+  desc.nodes.erase(car, desc.nodes.end());  // the wall alone
   return desc;
 }
 
-// The last of kTurnFrames pictures of a camera turning `degrees` a frame, ending looking ahead.
-Picture turn_picture(PropertyMap environment, float degrees, const std::string& name) {
+// The last of `frames` + 1 pictures of a camera turning `degrees` a frame, ending looking ahead.
+Picture turn_picture(PropertyMap environment, float degrees, int frames, const std::string& name) {
   RenderStage stage;
   stage.set_clock(0.0);
   const SceneDesc desc = turn_scene(std::move(environment));
   stage.upload(desc);
   Scene scene = Scene::from_desc(desc);
   Picture picture;
-  for (int frame = kTurnFrames; frame >= 0; --frame) {
+  for (int frame = frames; frame >= 0; --frame) {
     scene.set_world_rotation(scene.find("Camera"),
                              quat_from_euler_degrees({0.0f, degrees * static_cast<float>(frame), 0.0f}));
     picture = stage.draw(scene, name);
@@ -1114,19 +1117,23 @@ float stripe_detail(const Picture& picture) {
 
 }  // namespace
 
-TEST_CASE("a camera turning fast keeps the detail of the picture drawn without temporal anti-aliasing") {
-  const float raw = stripe_detail(turn_picture({}, 0.0f, "temporal_turn_raw"));
+TEST_CASE("a camera turning, slowly or fast, keeps the detail of the picture drawn without temporal anti-aliasing") {
+  const float raw = stripe_detail(turn_picture({}, 0.0f, 0, "temporal_turn_raw"));
+  const Picture fresh = turn_picture(temporal(), 0.0f, 0, "temporal_turn_fresh");  // this frame alone
   REQUIRE(raw > 0.0f);
   for (const float degrees : kTurnDegrees) {
-    const float kept = stripe_detail(turn_picture(temporal(), degrees, "temporal_turn_fast")) / raw;
-    MESSAGE("turning " << degrees << " degrees a frame keeps " << kept << " of the detail");
+    const Picture turned = turn_picture(temporal(), degrees, kTurnFrames, "temporal_turn");
+    const float kept = stripe_detail(turned) / raw;
+    const float smoothed = distance_between(turned, fresh) / (total_greenness(fresh) + 1.0f);
+    MESSAGE("turning " << degrees << " degrees a frame keeps " << kept << " of the detail, smoothed " << smoothed);
     CHECK(kept > kTurnDetailKept);
+    CHECK(smoothed > kTurnSmoothedLeast);  // the frames before still count
   }
 }
 
 TEST_CASE("a still camera's smoothed picture keeps its detail, its edges softened") {
-  const Picture raw = turn_picture({}, 0.0f, "temporal_still_raw");
-  const Picture still = turn_picture(temporal(), 0.0f, "temporal_still_smoothed");
+  const Picture raw = turn_picture({}, 0.0f, 0, "temporal_still_raw");
+  const Picture still = turn_picture(temporal(), 0.0f, kTurnFrames, "temporal_still_smoothed");
   const float kept = stripe_detail(still) / stripe_detail(raw);
   const float smoothed = distance_between(still, raw) / (total_greenness(raw) + 1.0f);
   MESSAGE("still: keeps " << kept << " of the detail, " << smoothed << " away from the raw picture");
