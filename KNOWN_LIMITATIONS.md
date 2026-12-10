@@ -39,13 +39,13 @@ the same pull request.
 - Ambient occlusion and contact shadows are drawn from the camera's depth after a frame and read by
   the next one, where each surface was then. A surface that has just come into view (behind a
   moving edge) takes the shade of what hid it for that one frame, and one a turn of the camera has
-  just brought in at the picture's edge takes the shade of what was at that spot of the picture
-  when that was about as far from the eye (within a factor of 1.5), and none otherwise: a quick
-  nod over ground near the horizon, or a fast move past a wall right beside the eye, can leave
-  that strip brighter for a frame. Without temporal anti-aliasing,
-  or where the lit pass does not write its own motion (OpenGL ES with `msaa`), the shade is read
-  where the surface is now, so it trails a frame behind a moving camera, and the first frame after a
-  camera cut takes the last view's.
+  just brought in at the picture's edge takes the shade of the nearest spot on that edge when that
+  was about as far from the eye (within a factor of 1.5), and none otherwise: a quick nod over
+  ground near the horizon, or a fast move past a wall right beside the eye, can leave that strip
+  brighter for a frame. Without temporal anti-aliasing, or where the lit pass does not write its
+  own motion (OpenGL ES with `msaa`), the shade is read where the camera saw each point a frame
+  before, not where a moving object was: the shade of a moving object trails a frame behind it,
+  and the first frame after a camera cut takes the last view's.
 - Ambient occlusion darkens the ambient light (the sky's and the reflections'), and dims the sun in
   creases a little as the sun's angle says. Contact shadows look about 0.6 m toward the sun in the
   picture: something seen in front of that ray, though off to one side of it, can still shadow it

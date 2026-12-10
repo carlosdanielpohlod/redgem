@@ -123,9 +123,10 @@ void Renderer::Impl::light_view_model(Vec3 viewer) {
               render_math::pack_point_lights(view_model_lights(frame_lights, viewer, view_model_fill)));
 }
 
-// (The camera's ambient occlusion is read where it is now: it hardly moves on the picture.)
+// (The camera's ambient occlusion is read where it is now, through its own camera: it hardly moves
+// on the picture.)
 std::size_t Renderer::Impl::draw_view_model_objects(Vec3 viewer) {
-  begin_screen_shade();
+  begin_screen_shade(MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection()));
   batches.start();
   gather_view_model(false, viewer, false);
   gather_view_model(true, viewer, false);

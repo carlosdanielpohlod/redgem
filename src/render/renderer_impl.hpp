@@ -615,9 +615,11 @@ struct Renderer::Impl {
   bool glow_gathered = false;         // this frame's glowing particles wait in `glow`
   Vector3 sun_travel{};               // direction the sun's light travels
   Matrix camera_view{};               // the frame's camera: world to its space
+  Matrix camera_clip{};               // and world to its picture, not jittered
   // How dark the ambient occlusion drawn after the last frame gets (0: none was, or it cannot be read).
   float screen_shade_amount = 0.0f;
   std::uint64_t screen_shade_scene = 0;  // the scene (scene_uploads) it was drawn of
+  Matrix screen_shade_view{};            // the camera it was drawn for (its camera_clip)
   bool camera_see_through = false;       // the camera's own see-through pass is drawing (its layers of
                                          // water read its ambient occlusion: see draw_water_surface)
   render_detail::FrameSun frame_sun;     // the frame's sun and sky light
@@ -1389,10 +1391,13 @@ struct Renderer::Impl {
   void post_process(const Environment& env, const RenderTexture2D* output);
   void draw_occlusion(float amount);
   void blur_occlusion();
+  void note_screen_shade(float amount);
   void send_view_model_depths(const Shader& program) const;
   // Whether the camera's lit pass reads the occlusion drawn after the last frame (see screen_shade_amount).
   bool screen_shade_readable() const;
-  void begin_screen_shade();
+  // Read where each fragment's place is seen through `seen_from` (world to a picture): the camera
+  // the occlusion was drawn for (screen_shade_view), or the view model's own camera now.
+  void begin_screen_shade(const Matrix& seen_from);
   void end_screen_shade();
   void draw_bloom(const AutoExposure& exposure);
   // Blurs `picture` across, then down. `scratch` (the same size) holds the half-way result.
