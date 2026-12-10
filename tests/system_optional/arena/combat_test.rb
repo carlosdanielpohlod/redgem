@@ -12,10 +12,23 @@ SHOT_FROM = 3.0                 # meters in front of the barrier the shot is fir
 MIN_PROPS = 30                  # scanned props that collide, both halves
 PROP_HALVES = %w[A B].freeze     # a prop copy is named model, its index in PROPS, then its half
 DIGITS = ("0".."9")
+UP = Vector3.new(0, 1, 0)
+AHEAD = 0.8                     # the least cosine between where a soldier faces and its fighter's forward
 
 def prop_copy?(name) = PROP_HALVES.include?(name[-1]) && DIGITS.cover?(name[-2])
 
 def colliding_prop?(object) = object.props[:collider] == "box" && prop_copy?(object.name)
+
+def hip(fighter, side) = Soldier.hitboxes_of(fighter).find { |box| box.name.start_with?("#{side}UpLeg") }
+
+# The way a fighter's soldier faces: its left hip on its left.
+def facing(fighter)
+  across = hip(fighter, "Left").transform.position - hip(fighter, "Right").transform.position
+  across.flat.normalized.cross(UP)
+end
+
+# A soldier turned the other way would walk backwards and fight with its back to its foe.
+def faces_forward?(fighter) = facing(fighter).dot(fighter.transform.forward.flat.normalized) > AHEAD
 
 SystemTest.define do |t|
   player = Scene.find!("Player")
@@ -23,6 +36,9 @@ SystemTest.define do |t|
   t.wait(SETTLE_FRAMES)
   t.screenshot("spawn")
   t.assert("the round is on") { GameVariables[:round] == 1 }
+  [player, bot].each do |fighter|
+    t.assert("#{fighter.name}'s soldier faces the way it looks") { faces_forward?(fighter) }
+  end
   t.assert("the yard has its props") { Scene.objects.count { |object| colliding_prop?(object) } > MIN_PROPS }
 
   # The bot fires at the player from across the yard: one of its shots in the head would end the

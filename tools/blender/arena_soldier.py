@@ -23,16 +23,23 @@ RIFLE_OBJECT = "AKM"
 VIEW_HOLDER = "ViewBlaster"   # the name the template's weapon.rb finds its view model by
 
 # --- The body ------------------------------------------------------------------------------------
-BODY = {"gender": 1.0, "age": 0.5, "muscle": 0.7, "weight": 0.55, "height": 0.55, "proportions": 0.6,
-        "race": {"asian": 0.0, "caucasian": 1.0, "african": 0.0}}
-SKIN = "young_caucasian_male/young_caucasian_male.mhmat"
+BODY = {"gender": 1.0, "age": 0.55, "muscle": 0.7, "weight": 0.55, "height": 0.55, "proportions": 0.6}
+# Each team's man: his skin (MakeHuman's weathered middle-aged ones, more lived-in than the young)
+# and the people his body's shape is drawn from.
+PEOPLE = {"Red": ("middleage_caucasian_male/middleage_caucasian_male.mhmat", "caucasian"),
+          "Blue": ("middleage_african_male/middleage_african_male.mhmat", "african")}
+RACES = ("asian", "caucasian", "african")
 RIG = "mixamo"
 UNIFORM = "toigo_fisherman_sweater"   # a wool sweater, the piece dyed the team's color
 GEAR = ["cortu_cargo_pants", "mrgreaterthan_m1_helmet", "toigo_ankle_boots_male", "toigo_gloves_short"]
-FACE = [("Eyebrows", "eyebrows", "eyebrow001/eyebrow001.mhclo"), ("Eyes", "eyes", "low-poly/low-poly.mhclo")]
+FACE = [("Eyebrows", "eyebrows", "eyebrow001/eyebrow001.mhclo"), ("Eyes", "eyes", "low-poly/low-poly.mhclo"),
+        ("Eyelashes", "eyelashes", "eyelashes01/eyelashes01.mhclo"), ("Hair", "hair", "short02/short02.mhclo")]
 NO_SUBDIVISION = 0
 CLOTHES_PREFIX = "Human."   # MPFB names what the body wears after it
-SEE_THROUGH = "eyebrow001"  # the one piece whose picture's alpha draws its edges
+SEE_THROUGH = ("eyebrow001", "eyelashes01", "short02")  # the pieces whose pictures' alpha draws their edges
+HAIR = ("eyelashes01", "short02")  # fine cards over each other: left out in a fine pattern, not blended
+SKIN_LOOK = {"shading": "skin"}     # the engine lights the body's material as skin
+HAIR_LOOK = {"transparency": "dithered"}
 BODY_NAME = "Human"
 EYES = "low-poly"
 EYE_PICTURE = os.path.join(MAKEHUMAN, "data", "eyes", "materials", "brown_eye.png")
@@ -45,9 +52,21 @@ HEAD_BONES = ("Neck", "Head")  # skin these bones mostly move is never hidden un
 MOSTLY = 0.5
 HEAD = "Head"
 WEIGHT_SLACK = 0.01        # how far short of 1 a vertex's bone weights may add up
-MOST_TRIANGLES = 6000      # a piece of clothing with more is decimated down to about this many
+MOST_TRIANGLES = 6000      # a piece of clothing with more is decimated down to about this many ...
+HELMET = "mrgreaterthan_m1_helmet"
+GLOVES = "toigo_gloves_short"
+GLOVE_BONES = ("Hand", "ForeArm")
+FINE_PIECES = {HELMET: 30000}  # ... but these, seen up close on the head (fewer would hole its shell)
+SHARP_PIECES = {HELMET: 2048}  # pixels a side these keep, past CLOTHES_TEXTURE_SIZE
 TEAM_TINTS = {"Red": (0.5, 0.2, 0.17), "Blue": (0.17, 0.23, 0.38)}  # the uniform's color times these: muted, as dyed cloth is
 ROUGHNESS = 0.8            # cloth, skin and leather: none of it shines much
+PORES = "skin_pores"
+PORE_PICTURE = 1024        # pixels a side of the pores' normal map
+PORE_SEED = 7
+PORE_SOFTENING = 2
+PORE_DEPTH = 6.0           # how steep the bumps are, in texels of height per texel across
+PORE_STRENGTH = 0.35
+HALF = 0.5
 
 # The rig's bones by the names the template's soldiers use (its hit boxes hang from them).
 BONE_PREFIX = "mixamorig:"
@@ -120,11 +139,13 @@ def clear_scene():
         bpy.data.batch_remove(list(collection))
 
 
-def dressed_human():
-    """The body, skinned, rigged and dressed: its armature."""
+def dressed_human(team):
+    """The team's man, skinned, rigged and dressed: his armature."""
+    skin, people = PEOPLE[team]
     humans = service("HumanService")
-    body = humans.create_human(macro_detail_dict=dict(service("TargetService").get_default_macro_info_dict(), **BODY))
-    humans.set_character_skin(asset(SKIN, "skins"), body, skin_type="GAMEENGINE")
+    shape = dict(BODY, race={race: float(race == people) for race in RACES})
+    body = humans.create_human(macro_detail_dict=dict(service("TargetService").get_default_macro_info_dict(), **shape))
+    humans.set_character_skin(asset(skin, "skins"), body, skin_type="GAMEENGINE")
     armature = humans.add_builtin_rig(body, RIG)
     for clothing in [UNIFORM] + GEAR:
         humans.add_mhclo_asset(asset(f"{clothing}/{clothing}.mhclo"), body, subdiv_levels=NO_SUBDIVISION)
@@ -213,14 +234,32 @@ def face_on_head(armature, body):
             head.add([vertex.index], head.weight(vertex.index) + missing, "REPLACE")
 
 
+def gloves_on_hands(armature):
+    """MPFB carries the body's weights over to the gloves, a few of them onto the shoulder: the
+    cuff then stretched back to it in spikes as the arm reached for the rifle. A glove follows only
+    the hand (its fingers named after it) and the forearm."""
+    bones = {bone.name for bone in armature.data.bones}
+    for gloves in (obj for obj in meshes_of(armature) if obj.name.endswith(GLOVES)):
+        for group in [group for group in gloves.vertex_groups if group.name in bones and not on_hand(group.name)]:
+            gloves.vertex_groups.remove(group)
+        names = [group.name for group in gloves.vertex_groups]
+        bare = [vertex for vertex in gloves.data.vertices if not any(names[g.group] in bones for g in vertex.groups)]
+        assert not bare, f"{len(bare)} of the gloves' vertices follow no bone"
+
+
+def on_hand(bone):
+    return any(part in bone for part in GLOVE_BONES)
+
+
 def decimate(obj):
     if obj.data.shape_keys is not None:  # (clothes are fitted to the body by shape keys: kept as they are)
         service("TargetService").bake_targets(obj)
+    most = piece_setting(obj, FINE_PIECES, MOST_TRIANGLES)
     triangles = sum(len(polygon.vertices) - 2 for polygon in obj.data.polygons)
-    if triangles <= MOST_TRIANGLES:
+    if triangles <= most:
         return
     modifier = obj.modifiers.new("Decimate", "DECIMATE")
-    modifier.ratio = MOST_TRIANGLES / triangles
+    modifier.ratio = most / triangles
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.modifier_apply(modifier=modifier.name)
 
@@ -235,13 +274,27 @@ def is_normal_map(image):
     return "norm" in name or "_nor" in name
 
 
+def is_roughness_map(image):
+    return "rough" in image.name.lower()
+
+
+def is_color_map(image):
+    return not is_normal_map(image) and not is_roughness_map(image)
+
+
+def piece_setting(obj, settings, otherwise):
+    """A piece of clothing's own setting, if it has one."""
+    return next((value for piece, value in settings.items() if obj.name.endswith(piece)), otherwise)
+
+
 def plain_material(mat, tint=None, see_through=False):
     """The material as an image color (and alpha, if it is see-through) and a normal map on a
     Principled BSDF, tinted if asked. (The exporter writes a picture with alpha as PNG, the others
     as JPEG: a tenth of the size.)"""
     images = images_of(mat)
-    color = next((image for image in images if not is_normal_map(image)), None)
+    color = next((image for image in images if is_color_map(image)), None)
     normal = next((image for image in images if is_normal_map(image)), None)
+    rough = next((image for image in images if is_roughness_map(image)), None)
     mat.node_tree.nodes.clear()
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
     bsdf = nodes.new("ShaderNodeBsdfPrincipled")
@@ -256,6 +309,10 @@ def plain_material(mat, tint=None, see_through=False):
         normal_map = nodes.new("ShaderNodeNormalMap")
         links.new(image_node(nodes, normal, "Non-Color").outputs["Color"], normal_map.inputs["Color"])
         links.new(normal_map.outputs["Normal"], bsdf.inputs["Normal"])
+    if rough is not None:
+        channels = nodes.new("ShaderNodeSeparateColor")  # (glTF reads roughness from green)
+        links.new(image_node(nodes, rough, "Non-Color").outputs["Color"], channels.inputs["Color"])
+        links.new(channels.outputs["Green"], bsdf.inputs["Roughness"])
 
 
 def image_node(nodes, image, colorspace):
@@ -281,12 +338,56 @@ def tinted(image, tint):
 def dress_materials(armature, team):
     for obj in meshes_of(armature):
         tint = TEAM_TINTS[team] if obj.name.endswith(UNIFORM) else None
-        for slot in obj.material_slots:
-            if slot.material is not None:
-                if obj.name.endswith(EYES):
-                    eye_color(slot.material)
-                plain_material(slot.material, tint, see_through=obj.name.endswith(SEE_THROUGH))
-                shrink_images(slot.material, SKIN_TEXTURE_SIZE if obj.name == BODY_NAME else CLOTHES_TEXTURE_SIZE)
+        for mat in (slot.material for slot in obj.material_slots if slot.material is not None):
+            if obj.name.endswith(EYES):
+                eye_color(mat)
+            plain_material(mat, tint, see_through=obj.name.endswith(SEE_THROUGH))
+            for key, value in look_of(obj).items():
+                mat[key] = value
+            if obj.name == BODY_NAME:
+                add_pores(mat)
+            shrink_images(mat, size_of(obj))
+
+
+def look_of(obj):
+    """What the engine is told of how the piece is drawn (as the material's custom properties)."""
+    return SKIN_LOOK if obj.name == BODY_NAME else HAIR_LOOK if obj.name.endswith(HAIR) else {}
+
+
+def size_of(obj):
+    return SKIN_TEXTURE_SIZE if obj.name == BODY_NAME else piece_setting(obj, SHARP_PIECES, CLOTHES_TEXTURE_SIZE)
+
+
+def add_pores(mat):
+    """MakeHuman's skins come with color only: a fine normal map of pores and creases (made here,
+    from noise) keeps the light off it from looking like plastic's."""
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bsdf = next(node for node in nodes if node.type == "BSDF_PRINCIPLED")
+    normal_map = nodes.new("ShaderNodeNormalMap")
+    normal_map.inputs["Strength"].default_value = PORE_STRENGTH
+    links.new(image_node(nodes, pores_picture(), "Non-Color").outputs["Color"], normal_map.inputs["Color"])
+    links.new(normal_map.outputs["Normal"], bsdf.inputs["Normal"])
+
+
+def pores_picture():
+    """A normal map of fine bumps: noise, softened a little, its slopes as normals."""
+    import numpy
+
+    existing = bpy.data.images.get(PORES)
+    if existing is not None:
+        return existing
+    rng = numpy.random.default_rng(PORE_SEED)
+    height = rng.random((PORE_PICTURE, PORE_PICTURE))
+    for _ in range(PORE_SOFTENING):  # (each pass averages a texel with its four neighbours)
+        height = (height + numpy.roll(height, 1, 0) + numpy.roll(height, -1, 0) + numpy.roll(height, 1, 1)
+                  + numpy.roll(height, -1, 1)) / 5.0
+    dx, dy = numpy.gradient(height * PORE_DEPTH)
+    normal = numpy.dstack((-dy, -dx, numpy.ones_like(height)))
+    normal /= numpy.linalg.norm(normal, axis=2, keepdims=True)
+    image = bpy.data.images.new(PORES, PORE_PICTURE, PORE_PICTURE)
+    image.pixels[:] = numpy.dstack((normal * HALF + HALF, numpy.ones_like(height))).ravel()
+    image.pack()
+    return image
 
 
 def eye_color(mat):
@@ -656,13 +757,20 @@ def view_rifle(eye):
 
 
 # --- The prefabs ---------------------------------------------------------------------------------
+def face_forward(armature):
+    """MakeHuman's people face -y; the template's soldiers face +y (the engine's -z, the way a
+    fighter looks and walks): a half turn, the clips and the rifle going with the armature."""
+    armature.rotation_euler.z += math.pi
+
+
 def build_soldier(team, out_dir):
     """prefabs/soldier_<team>.glb: the body, its clips and its rifle, under one root, facing as the
     template's soldiers face."""
     clear_scene()
-    armature = dressed_human()
+    armature = dressed_human(team)
     rename_bones(armature)
     face_on_head(armature, body_of(armature))
+    gloves_on_hands(armature)
     hide_covered_skin(armature)
     for obj in meshes_of(armature):
         if obj.name.startswith(CLOTHES_PREFIX):  # (the body keeps its detail: its face is seen close)
@@ -670,5 +778,6 @@ def build_soldier(team, out_dir):
     dress_materials(armature, team)
     add_clips(armature)
     chest_rifle(armature)
+    face_forward(armature)
     fps.scene_to_prefab_root(f"Soldier{team}", {"script": "soldier.rb", "team": team.lower()})
     fps.export(os.path.join(out_dir, "prefabs", f"soldier_{team.lower()}.glb"), animations=True, image_format="JPEG")

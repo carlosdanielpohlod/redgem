@@ -73,13 +73,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   lose one to the bot and check the damage of each region. Both teams wear the same uniform, dyed
   maroon or navy, so a blue soldier no longer wears a red helmet.
 - The `arena` demo (`games/arena`, built from CC0 downloads by `tools/assets/fetch_arena.py` and
-  `tools/blender/build_arena.py`): the `fps` template's rounds in a brick-walled asphalt yard
-  under a cloudy sky, with scanned cars, road barriers, barrels and crates for cover. Its test
-  walks, checks that the cover stops shots and wins a round against the bot. Its soldiers are
-  realistic people (MakeHuman's CC0 body, sweater, cargo pants, M1 helmet, boots and gloves, built
-  with MPFB at build time), holding an AKM in both hands through every clip; the first-person gun
-  is the same AKM, with a recorded rifle shot. Its look is photographic: filmic tone, soft
-  four-cascade shadows, auto exposure, light haze, grain and a slight vignette.
+  `tools/blender/build_arena.py`): the `fps` template's rounds in a brick-walled asphalt yard under
+  a cloudy sky, with scanned cars, road barriers, barrels and crates for cover. Its test walks,
+  checks that the cover stops shots, that both soldiers face the way they look, and wins a round
+  against the bot. Its soldiers are realistic people (MakeHuman's CC0 bodies, weathered skins lit as
+  skin, with pores, cropped hair and lashes, sweater, cargo pants, M1 helmet, boots and gloves,
+  built with MPFB at build time), one team's man light-skinned and the other's dark, holding an AKM
+  in both hands through every clip; the first-person gun is the same AKM, with a recorded rifle
+  shot. Its look is photographic: filmic tone, soft four-cascade shadows, auto exposure, light haze,
+  grain and a slight vignette.
 - The `fps` template's shots land with a hole, hot sparks, stone chips and a lit puff of dust,
   and leave the gun with a short flash and a wisp of smoke at an object named `Muzzle` in the view
   gun (placed through the view gun's own lens), if it has one.
