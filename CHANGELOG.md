@@ -239,6 +239,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A waterfall's sheet no longer ends in square-cut sides and a flat slab at its lip: its sides fray
+  into strands over a wider band that wanders in and out down the fall, each side its own way, and
+  its crest breaks along its ropes where it starts. A waterfall's basin landing in a river made
+  before it takes the river's look (not the falling water's color) and lies 3 cm under its
+  surface: the two no longer meet in a hard seam of pale and dark water, nor flicker where they
+  overlap.
 - The host no longer drops a player's input command that arrives after a newer one (the network
   delivered them out of order): it takes its place in line. Only repeats, and commands older than
   one already taken or skipped, count as `old` in `Network.input_stats`.

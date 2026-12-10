@@ -11,8 +11,10 @@
 # width: meters at the lip (it spreads a little as it falls). speed: m/s it leaves the lip at.
 # pool: the foam pool's radius in meters (the sheet's width unless given; 0 for none). basin: the
 # radius in meters of a round plunge basin of calm water around the foot (none unless given), its rim
-# a little irregular; cheaper than still water from the scene file. mist: false leaves out the mist,
-# spray and drops; mist_opacity: how opaque the fine mist rising from the foot is, from 0 (none) to 1
+# a little irregular; cheaper than still water from the scene file. Landing in a River made before
+# it, the basin takes that river's look and lies just under its surface, so the two meet with no
+# seam. mist: false leaves out the mist, spray and drops; mist_opacity: how opaque the fine mist
+# rising from the foot is, from 0 (none) to 1
 # (as usual). density: how solid the sheet stays down to its foot, from 0 (broken into clumps
 # and drops) to 1 (whole). aeration: how soon it takes in air and turns white, from 0 (clear all the
 # way down) to 4 (1 as usual: white from about halfway down a fall of a few meters). wet: how many
@@ -53,9 +55,16 @@ class Waterfall
     points = River.vectors(points)
     body = Waterfall.body(density, aeration, wet)
     @object = Waterfall.__make(name.to_s, points, width.to_f, speed.to_f, (pool || width).to_f, basin.to_f, body,
-                               River.look(**look))
+                               *Waterfall.looks(points.last, basin.to_f, River.look(**look)))
     @emitters = mist ? Waterfall.emitters(@object, points, width, opacity) : []
     @sounds = sound ? River.sounds([points.last], sound, volume) : []
+  end
+
+  # The fall's look `own` and its basin's round a foot at `foot`, `radius` meters across: the river's
+  # it lands in, else the fall's own.
+  def self.looks(foot, radius, own)
+    river = River.under(foot, radius)
+    [own, river ? river.look : own]
   end
 
   # What the engine makes its sheet of: [density, aeration, wet], each its default when nil.

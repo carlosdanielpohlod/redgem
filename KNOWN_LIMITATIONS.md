@@ -210,7 +210,9 @@ the same pull request.
   meters out from it), not by where the drops land: rock under an overhang or on the far side of a
   boulder is wet as much as rock facing the fall, characters and plants standing in it are wet
   too (metal is not), and only the four waterfalls nearest the camera wet anything: passing more,
-  the rock round one dries or wets at once as another comes nearer. Removing a river or a
+  the rock round one dries or wets at once as another comes nearer. A waterfall's basin takes the
+  look of a river only when that river was made first: made the other way round, the basin keeps
+  the fall's own look and can show a seam where the two meet. Removing a river or a
   waterfall keeps its material and mesh until the scene loads again. They are made by scripts
   while the game runs, not placed in the editor.
 - KTX2 pictures that bring their own smaller copies keep them as made; deeper than 8-bit pictures

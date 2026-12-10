@@ -14,6 +14,8 @@
 # color (a name, [r, g, b]); absorption: [r, g, b] per meter (more: murkier); ripple: and
 # ripple_length: meters. sound: a looping sound of the game's sounds/ folder played along the river
 # (one every SOUND_SPACING meters, at most MOST_SOUNDS), at volume:.
+#
+# A Waterfall made after a river, landing in it, gives its basin the river's look (River.under).
 class River
   SPEED = 1.0
   FOAM = 0.0
@@ -26,20 +28,63 @@ class River
   MOST_SOUNDS = 8
   SOUND_NEAR = 4.0      # meters within which a sound is at its full volume
   SOUND_FAR = 60.0      # and beyond which it is not heard
+  LEVEL = 0.5           # meters up or down from its surface a point still counts as on it
+  HALF = 0.5
 
-  attr_reader :object
+  attr_reader :object, :look
 
   def initialize(points:, width:, speed: SPEED, foam: FOAM, sound: nil, volume: VOLUME, name: "River", **look)
     points = River.vectors(points)
     widths = width.is_a?(Array) ? width.map(&:to_f) : width.to_f
-    @object = River.__make(name.to_s, points, widths, speed.to_f, foam.to_f, River.look(**look))
+    @look = River.look(**look)
+    @object = River.__make(name.to_s, points, widths, speed.to_f, foam.to_f, @look)
     @sounds = sound ? River.sounds(River.spaced(points), sound, volume) : []
+    @banks = River.banks(points, widths)
+    River.made << self
+  end
+
+  # The rivers made and not removed yet.
+  def self.made = (@made ||= [])
+
+  # The first river made whose surface is at `point`, or within `reach` meters of it across (level
+  # with it, within LEVEL): the one a waterfall landing there falls into. Nil when there is none.
+  def self.under(point, reach = 0.0)
+    made.select! { |river| river.object&.alive? }
+    made.find { |river| river.at?(point, reach) }
+  end
+
+  # Each point of the path with half the river's width there.
+  def self.banks(points, widths)
+    points.each_with_index.map { |point, i| [point, (widths.is_a?(Array) ? widths[i] : widths) * HALF] }
+  end
+
+  # Whether `point` is on the surface or within `reach` meters of it, along any reach of its path.
+  def at?(point, reach)
+    @banks.each_cons(2).any? { |(a, half), (b, other)| River.beside?(point, a, b, [half, other].max + reach) }
+  end
+
+  # Whether `point` is level with the path from `a` to `b` there (within LEVEL) and within `reach`
+  # meters of it across.
+  def self.beside?(point, a, b, reach)
+    share = along(point, a, b)
+    nearest = a.lerp(b, share)
+    level = (point.y - nearest.y).abs <= LEVEL
+    level && (point - nearest).flat.length <= reach
+  end
+
+  # How far along the level path from `a` to `b` (0 to 1) `point` is nearest to it.
+  def self.along(point, a, b)
+    run = (b - a).flat
+    return 0.0 if run.length_squared <= Float::EPSILON
+
+    ((point - a).flat.dot(run) / run.length_squared).clamp(0.0, 1.0)
   end
 
   # Takes the river away, and its sounds: true the first time.
   def remove
     @sounds.each { |id| Audio.stop(id) }
     @sounds = []
+    River.made.delete(self)
     return false unless @object&.alive?
 
     @object.destroy
