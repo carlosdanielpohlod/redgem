@@ -92,7 +92,9 @@ bool Datagrams::receive(std::string& message, std::string& from_address, std::ui
   sockaddr_in from{};
   Length size = sizeof(from);
   const auto count = recvfrom(native(handle_), chunk, sizeof(chunk), 0, reinterpret_cast<sockaddr*>(&from), &size);
-  if (count <= 0) return false;
+  // (An empty datagram is one too: it is read, and whatever reads it drops it, so that one does not
+  // keep the datagrams after it waiting.)
+  if (count < 0) return false;
   message.assign(chunk, static_cast<std::size_t>(count));
   from_address = in_numbers(from);
   from_port = ntohs(from.sin_port);

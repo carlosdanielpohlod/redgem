@@ -317,9 +317,8 @@ the same pull request.
 - A dedicated server runs each room on a thread of its own, up to `--threads` (the machine's
   cores by default). With more rooms open than threads, rooms share them, and a level loading in
   one holds up the others on its thread for that moment.
-- Messages travel over TCP: a packet lost on the way holds up the ones after it. In a game hosted
-  directly or in a room on a relay, poses and input commands go over UDP instead while it gets
-  through; on a dedicated server they still go over TCP. What others
+- Messages travel over TCP: a packet lost on the way holds up the ones after it. Poses and input
+  commands go over UDP instead while it gets through. What others
   move is shown a moment behind them (interpolated). The host can judge a hit where its shooter
   saw the target (`Physics.rewind`, experimental), for what a `NetworkSync` keeps in step only,
   and no further back than `network.max_rewind_ms`. In a room on a relay the host does not stamp
@@ -512,9 +511,9 @@ the same pull request.
 
 ## Before 1.0
 
-The 1.0 blockers still open are what a competitive multiplayer first-person shooter needs:
-
-- An unreliable, sequenced channel for inputs and positions beside the reliable one.
+No 1.0 blocker of what a competitive multiplayer first-person shooter needs is open: inputs and
+positions go over an unreliable, sequenced channel (UDP) beside the reliable one whichever way a
+game is played online, hosted directly, on a relay or on a dedicated server.
 
 The menu theme (fonts, colors, buttons, layout, the title screen's background and logo,
 transitions, sounds and music, from `game.json` or Ruby) is in, but marked experimental: its keys

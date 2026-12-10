@@ -9,6 +9,7 @@
 #include "app/engine.hpp"
 #include "core/clock.hpp"
 #include "core/config.hpp"
+#include "net/datagram/shared_datagram_port.hpp"
 #include "server/room_slot.hpp"
 
 namespace redgem::server {
@@ -23,6 +24,8 @@ struct RoomStart {
   Clock* clock = &steady_clock();
   // How long each of its turns is: the game's fixed step (1 / game.json's "tick_hz").
   double tick_seconds = config::kDefaultFixedDeltaSeconds;
+  // The server's UDP port, which the rooms' poses and input commands go through; null: over TCP.
+  std::shared_ptr<net::SharedDatagramPort> datagrams{};
 };
 
 // One of a dedicated server's threads: it runs the rooms it is given, each a frame every turn,

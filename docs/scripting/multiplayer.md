@@ -152,7 +152,11 @@ Everything else (messages, joins, approval, reconnecting) stays on the connectio
   input commands on over them the same way. The relay sends nothing larger than what it got to an
   address until that address shows it hears the relay, so nobody can aim its traffic at a third
   machine. What comes over UDP counts against what a machine may send through the relay.
-- A game on a dedicated server sends everything over TCP for now.
+- On a dedicated server every room's machines have their UDP channels on the server's one UDP
+  port (the number of its TCP port), each datagram handed to the room whose channel it is of; what
+  is no room's is dropped unread, and a machine flooding its channel crowds out no other's. When
+  that port is taken the server uses any free one and says which (open that one too); with none,
+  its rooms send everything over TCP.
 
 A host reached directly, whether it is a player or a dedicated server, lets go of a machine that
 sends far more than a game does: more than 256 KB a second over time (and a burst of 2 MB), or
@@ -687,8 +691,7 @@ and join `127.0.0.1` in the other.
 There is no matchmaking or public list of games: players are on the same network, share a room
 code, or know the host's or the server's address. No relay or server is run for you: each game
 runs its own. Every message passes through the host (or the relay), over TCP, but for poses and
-input commands in a game hosted directly or in a room on a relay, which go over UDP when it gets
-through: on a dedicated server, a packet lost on the way holds up the ones after it. Lag compensation (experimental) rewinds only what a
+input commands, which go over UDP when it gets through. Lag compensation (experimental) rewinds only what a
 `NetworkSync` keeps in step, and not in a room on a relay: there the host's handlers get no view
 time, and a shot is judged where things are now. Connections are
 encrypted, but who answers is checked only when the game gives its fingerprint (see "Encrypted

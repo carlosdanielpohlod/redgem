@@ -847,3 +847,74 @@ TEST_CASE("a machine coming back to its held place does not take another place i
   REQUIRE(slot.hand(coming_back));
   CHECK(slot.places_taken() == 1);  // (its place is counted among the players already)
 }
+
+namespace {
+
+constexpr int kServedInputs = 60;
+constexpr float kServedInputLoss = 0.1f;  // of the player's datagrams to its room
+constexpr int kSettleServedRounds = 30;
+// Rounds of the player's frames (of config::kDefaultFixedDeltaSeconds) for it to give up on UDP.
+constexpr int kRoundsToGiveUp = static_cast<int>(net::kDatagramGiveUpSeconds / config::kDefaultFixedDeltaSeconds) + 10;
+// The room's game counts each input command it is handed (with how many times), by its number.
+constexpr const char* kCountInputs = R"(
+$inputs = Hash.new(0)
+module Network
+  class << self
+    alias_method :counted_keep_received_input, :keep_received_input
+    def keep_received_input(peer, data)
+      $inputs[data[0]] += 1
+      counted_keep_received_input(peer, data)
+    end
+  end
+end
+)";
+
+// Whether the room `player` is in reaches it over datagrams, and has taken some.
+bool room_on_datagrams(Online& online_game, Engine& player) {
+  bool on = false;
+  const bool visited = online_game.server.visit(player.network().room(), [&on](Engine& game) {
+    on = game.network().links_on_datagrams() == 1 && game.network().datagram_counts().taken > 0;
+  });
+  return visited && on;
+}
+
+nlohmann::json input_command(int sequence) { return nlohmann::json::array({sequence, {{"move", 1}}}); }
+
+// Sends the room kServedInputs input commands, one a round, and lets them settle.
+void send_inputs(Online& online_game, Engine& player) {
+  for (int sequence = 1; sequence <= kServedInputs; ++sequence) {
+    REQUIRE(player.network().send(net::kInputMessageName, input_command(sequence), net::kHostId));
+    online_game.round();
+  }
+  for (int i = 0; i < kSettleServedRounds; ++i) online_game.round();
+}
+
+// Whether the room's game was handed every command once: "1" for each of their numbers.
+std::string each_input_once(Online& online_game, Engine& player) {
+  return online_game.served(player, "(1.." + std::to_string(kServedInputs) + ").map { |s| $inputs[s] }.uniq.inspect");
+}
+
+}  // namespace
+
+TEST_CASE("a dedicated server's room and its player take to datagrams, and input commands lost on the way arrive") {
+  Online online_game(kRoomy);
+  Engine& player = online_game.join();
+  REQUIRE(online_game.until(
+      [&] { return player.network().links_on_datagrams() == 1 && room_on_datagrams(online_game, player); }));
+  online_game.served(player, kCountInputs);
+  player.network().impair_datagrams({kServedInputLoss, 0.0f, 0.0f, false});
+  send_inputs(online_game, player);
+  CHECK(each_input_once(online_game, player) == "[1]");
+  CHECK(player.network().links_on_datagrams() == 1);  // (a loss that size keeps it on datagrams)
+}
+
+TEST_CASE("a player of a dedicated server whose UDP is blocked gives up on it, and its input commands go over TCP") {
+  Online online_game(kRoomy);
+  Engine& player = online_game.join();
+  player.network().impair_datagrams({0.0f, 0.0f, 0.0f, true});
+  for (int i = 0; i < kRoundsToGiveUp; ++i) online_game.round();
+  CHECK(player.network().links_on_datagrams() == 0);
+  online_game.served(player, kCountInputs);
+  send_inputs(online_game, player);
+  CHECK(each_input_once(online_game, player) == "[1]");
+}

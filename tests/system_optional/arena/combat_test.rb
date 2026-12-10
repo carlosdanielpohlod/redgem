@@ -12,10 +12,32 @@ SHOT_FROM = 3.0                 # meters in front of the barrier the shot is fir
 MIN_PROPS = 30                  # scanned props that collide, both halves
 PROP_HALVES = %w[A B].freeze     # a prop copy is named model, its index in PROPS, then its half
 DIGITS = ("0".."9")
+UP = Vector3.new(0, 1, 0)
+AHEAD = 0.8                     # the least cosine between where a soldier faces and its fighter's forward
+PUDDLES = [[-7.5, 6.5], [7.5, -6.5]].freeze  # (x, z): PUDDLES[0] of arena_dressing.py, on each half
+PUDDLE_DEPTH = 0.05             # meters: a puddle's water is a few centimeters over the asphalt, no deeper
+WEAR = "WallWear".freeze       # a strip of grime, streaks and stains per wall (arena_dressing.py)
+WALLS = 4
+
+def puddle_at?(x, z) = Water.height_at(x, z)&.between?(0.0, PUDDLE_DEPTH)
+
+def worn_walls? = (0...WALLS).all? { |wall| Scene.find("#{WEAR}#{wall}") }
 
 def prop_copy?(name) = PROP_HALVES.include?(name[-1]) && DIGITS.cover?(name[-2])
 
 def colliding_prop?(object) = object.props[:collider] == "box" && prop_copy?(object.name)
+
+# A hip joint: the thigh bone a thigh's hit box hangs from (the hit box swings as the soldier runs).
+def hip(fighter, side) = Soldier.hitboxes_of(fighter).find { |box| box.name.start_with?("#{side}UpLeg") }.parent
+
+# The way a fighter's soldier faces: its left hip on its left.
+def facing(fighter)
+  across = hip(fighter, "Left").transform.position - hip(fighter, "Right").transform.position
+  across.flat.normalized.cross(UP)
+end
+
+# A soldier turned the other way would walk backwards and fight with its back to its foe.
+def faces_forward?(fighter) = facing(fighter).dot(fighter.transform.forward.flat.normalized) > AHEAD
 
 SystemTest.define do |t|
   player = Scene.find!("Player")
@@ -23,7 +45,12 @@ SystemTest.define do |t|
   t.wait(SETTLE_FRAMES)
   t.screenshot("spawn")
   t.assert("the round is on") { GameVariables[:round] == 1 }
+  [player, bot].each do |fighter|
+    t.assert("#{fighter.name}'s soldier faces the way it looks") { faces_forward?(fighter) }
+  end
   t.assert("the yard has its props") { Scene.objects.count { |object| colliding_prop?(object) } > MIN_PROPS }
+  t.assert("puddles of water lie on both halves") { PUDDLES.all? { |x, z| puddle_at?(x, z) } }
+  t.assert("every wall wears grime, streaks and stains") { worn_walls? }
 
   # The bot fires at the player from across the yard: one of its shots in the head would end the
   # round before the player's fire does, so the player takes no damage here.
