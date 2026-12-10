@@ -24,8 +24,8 @@ constexpr std::size_t kSpeed = 0;  // in TEXCOORD_1
 constexpr std::size_t kWhite = 1;
 constexpr std::size_t kAlong = 1;          // in TEXCOORD_0
 constexpr std::size_t kRiverColumns = 11;  // vertices across a river: 9 on its surface, a skirt each side
-constexpr std::size_t kSheetColumns = 13;  // across a falling sheet
-constexpr std::size_t kSheetMiddle = 6;
+constexpr std::size_t kSheetColumns = 17;  // across a falling sheet
+constexpr std::size_t kSheetMiddle = 8;
 constexpr float kSkirtDrop = 0.25f;
 constexpr float kMostTurnDegrees = 10.0f;  // between one row of a sheet's middle and the next
 constexpr std::size_t kLeastLipRows = 8;   // rows in the bend over a lip, from level to 60 degrees down
@@ -311,6 +311,29 @@ TEST_CASE("a waterfall's crest is bowed, and its sheet fades to nothing at its e
   CHECK(quarter > edge);
 }
 
+TEST_CASE("a waterfall's sides fray over a wide band that wanders down the fall, each side its own way") {
+  FallShape fall;
+  fall.points = {{0.0f, 10.0f, 0.0f}, {0.0f, 2.0f, 2.0f}};
+  fall.width = 3.0f;
+  fall.density = 1.0f;
+  const PrimitiveDesc sheet = sheet_of(fall_mesh("Fall", fall, 0, 0, {}));
+  const std::size_t rows = vertex_count(sheet) / kSheetColumns;
+  const std::size_t inside = 1;  // a column in from each edge: still thinning out, not whole
+  float least = 1.0f;
+  float most = 0.0f;
+  float apart = 0.0f;  // the most the two sides differ at one row
+  for (std::size_t row = kLeastLipRows; row + kLeastLipRows < rows; ++row) {
+    const float left = second_uv(sheet, row * kSheetColumns + inside, kWhite);
+    const float right = second_uv(sheet, row * kSheetColumns + kSheetColumns - 1 - inside, kWhite);
+    CHECK(left < second_uv(sheet, row * kSheetColumns + kSheetMiddle, kWhite));
+    least = std::min(least, left);
+    most = std::max(most, left);
+    apart = std::max(apart, std::fabs(left - right));
+  }
+  CHECK(most - least > 0.15f);  // ragged down the fall, not a straight cut
+  CHECK(apart > 0.1f);          // and the two sides unlike each other
+}
+
 TEST_CASE("a waterfall must lead away from its lip, so it has a way to bend over it") {
   CHECK(falls_away({{0.0f, 10.0f, 0.0f}, {0.0f, 2.0f, 1.0f}}));
   CHECK(falls_away({{0.0f, 10.0f, 0.0f}, {0.0f, 5.0f, 0.0f}, {1.0f, 2.0f, 0.0f}}));
@@ -351,15 +374,16 @@ TEST_CASE("a waterfall's basin is calm round water at its foot: its rim irregula
   REQUIRE(mesh.primitives.size() == 1);
   const PrimitiveDesc& basin = mesh.primitives.front();
   CHECK(basin.material == 7);
-  CHECK(approx_equal(position_of(basin, 0), foot, kTolerance));
+  const Vec3 level = foot - Vec3{0.0f, kBasinSink, 0.0f};  // a little under the foot, under a river there
+  CHECK(approx_equal(position_of(basin, 0), level, kTolerance));
   CHECK(second_uv(basin, 0, kSpeed) > 0.0f);  // it drifts out from its middle, slowly
   CHECK(second_uv(basin, 0, kSpeed) < 1.0f);
   const std::size_t ring = 49;  // vertices round a ring
   std::vector<float> rim;
   for (std::size_t vertex = vertex_count(basin) - 2 * ring; vertex < vertex_count(basin) - ring; ++vertex) {
     rim.push_back(length(position_of(basin, vertex) - foot));
-    CHECK(height_of(basin, vertex) == doctest::Approx(foot.y));
-    CHECK(height_of(basin, vertex + ring) == doctest::Approx(foot.y - kSkirtDrop));
+    CHECK(height_of(basin, vertex) == doctest::Approx(level.y));
+    CHECK(height_of(basin, vertex + ring) == doctest::Approx(level.y - kSkirtDrop));
     CHECK(second_uv(basin, vertex, kSpeed) == doctest::Approx(0.0f));  // still at its rim
   }
   CHECK(*std::max_element(rim.begin(), rim.end()) > *std::min_element(rim.begin(), rim.end()) * 1.15f);

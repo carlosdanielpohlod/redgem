@@ -253,6 +253,19 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   read between texels each frame, blurred a little more every frame (a fifth of a striped wall's
   detail was gone). They now count for less (seven tenths) once a pixel moves half a pixel a
   frame; where nothing moves the picture is as before.
+- Contact shadows and ambient occlusion no longer slide while the camera turns or moves without
+  temporal anti-aliasing (and wherever the lit pass does not write motion). They are drawn from the
+  frame before and were read at the same spot on the screen, so each frame darkened open ground
+  beside what cast them, as far off as the camera had turned. They are now read where each point
+  was seen that frame. The strip a quick turn brings in at the picture's edge borrows the shade of
+  the nearest spot on the last picture's edge, not of the spot it is at now (the dark foot of a
+  rock the turn had moved inward).
+- A waterfall's sheet no longer ends in square-cut sides and a flat slab at its lip: its sides fray
+  into strands over a wider band that wanders in and out down the fall, each side its own way, and
+  its crest breaks along its ropes where it starts. A waterfall's basin landing in a river made
+  before it takes the river's look (not the falling water's color) and lies 3 cm under its
+  surface: the two no longer meet in a hard seam of pale and dark water, nor flicker where they
+  overlap.
 - The fps template's soldiers face the way their fighter looks: they stood turned around, so they
   ran backwards and fought with their backs to their foes. A new template test checks it.
 - `tools/blender/run.sh` fails when its scene builder raises an error, instead of passing with

@@ -85,10 +85,14 @@ inline constexpr Vec3 kFlowAbsorption{0.45f, 0.11f, 0.09f};     // per meter: re
 inline constexpr float kFlowRipple = 0.03f;                     // meters
 inline constexpr float kFlowRippleLength = 0.6f;
 
+// Meters a basin lies under the foot of its fall: a river it lands in, level with the foot, is drawn
+// over it where the two meet, not fighting it for the same pixels.
+inline constexpr float kBasinSink = 0.03f;
+
 // Adds to a waterfall's `mesh` the basin it lands in, `radius` meters (0: none) round `middle` (from
 // the mesh's origin), with `material` (WaterFlow::Basin): water flowing slowly out from its middle,
-// round with the pool's soft lobes, its edge sloping down under the bank past its rim. It is the
-// mesh's first part, drawn before (under) the sheet and the pool.
+// kBasinSink under it, round with the pool's soft lobes, its edge sloping down under the bank past
+// its rim. It is the mesh's first part, drawn before (under) the sheet and the pool.
 void add_basin(MeshDesc& mesh, float radius, int material, Vec3 middle);
 
 // How flowing water looks: its deep color (linear), absorption per meter, and the height and

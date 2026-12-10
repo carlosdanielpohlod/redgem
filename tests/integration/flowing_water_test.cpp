@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 #include <variant>
+#include <vector>
 
 #include <mruby.h>
 #include <mruby/string.h>
@@ -125,7 +126,7 @@ TEST_CASE("a river's and a basin's water is found the moment they are made, in a
   CHECK(ruby(*engine, "Water.depth_at(Vector3[0, 5, 20]).round(2)") == "1.0");
   CHECK(ruby(*engine, "Water.under?(Vector3[0, 5, 20])") == "true");
   ruby(*engine, "$fall = Waterfall.new(points: [Vector3[10, 8, 0], Vector3[10, 2, 2]], width: 2.0, basin: 4.0)");
-  CHECK(ruby(*engine, "Water.height_at(10, 3).round(2)") == "2.0");
+  CHECK(ruby(*engine, "Water.height_at(10, 3).round(2)") == "1.97");  // (just under the foot: kBasinSink)
   CHECK(ruby(*engine, "Water.under?(Vector3[10, 1.5, 3])") == "true");
   CHECK(ruby(*engine, "Water.height_at(50, 0).round(2)") == "0.0");  // the pond is still there
 }
@@ -170,8 +171,30 @@ TEST_CASE("Waterfall.new with a basin: calm water at its foot, to stand in") {
   CHECK(engine->scene_desc().materials.back().water.flow == WaterFlow::Basin);
   CHECK(engine->scene_desc().meshes.back().primitives.size() == 3);
   step(*engine);
-  CHECK(ruby(*engine, "Water.height_at(10, 3).round(2)") == "2.0");
+  CHECK(ruby(*engine, "Water.height_at(10, 3).round(2)") == "1.97");
   CHECK(fails(*engine, "Waterfall.new(points: [Vector3[0, 5, 0], Vector3[0, 0, 1]], width: 2, basin: -1)"));
+}
+
+TEST_CASE(
+    "a waterfall's basin landing in a river made before it takes the river's look, so the two meet with no seam") {
+  const SceneDesc scene = dry_scene();
+  auto engine = engine_for(scene);
+  ruby(*engine, kRiver);
+  const MaterialDesc river = engine->scene_desc().materials.back();
+  const char* into =
+      "Waterfall.new(points: [Vector3[0, 13, -6], Vector3[0, 10, -2]], width: 2.0, basin: 3.0, "
+      "color: [200, 220, 230])";  // its foot 2 m before the river's first point, level with it
+  ruby(*engine, into);
+  const std::vector<MaterialDesc>& materials = engine->scene_desc().materials;
+  const MaterialDesc& basin = materials.back();
+  CHECK(basin.base_color.r == doctest::Approx(river.base_color.r));
+  CHECK(basin.base_color.g == doctest::Approx(river.base_color.g));
+  CHECK(basin.water.absorption.x == doctest::Approx(river.water.absorption.x));
+  CHECK(materials[materials.size() - 3].base_color.r > river.base_color.r);  // the sheet keeps its own color
+  ruby(*engine,
+       "Waterfall.new(points: [Vector3[40, 13, 0], Vector3[40, 4, 2]], width: 2.0, basin: 3.0, "
+       "color: [200, 220, 230])");  // far from the river: its own look
+  CHECK(engine->scene_desc().materials.back().base_color.r > river.base_color.r);
 }
 
 TEST_CASE("Waterfall.new takes how solid its sheet stays and how soon it whitens") {

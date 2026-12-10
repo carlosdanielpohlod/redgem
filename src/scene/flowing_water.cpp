@@ -27,7 +27,7 @@ constexpr float kSkirtOut = 0.3f;    // meters a river's edges reach on past its
 constexpr float kSkirtDrop = 0.25f;  // sloping this far down into them: no hard rim floats
 
 // --- Falls --------------------------------------------------------------------------------------
-constexpr int kFallAcrossSegments = 12;
+constexpr int kFallAcrossSegments = 16;    // (fine enough that its edges thin out over several columns)
 constexpr int kArcSteps = 12;              // points of the arc thrown off a lip, before even steps
 constexpr float kFallStep = 0.1f;          // meters between rows: the bend over the lip stays round
 constexpr float kApproachShare = 0.3f;     // a sheet starts on the water before its lip, this much of
@@ -40,7 +40,15 @@ constexpr float kMostEdgeDroop = 0.3f;  // by at most this many meters
 constexpr float kFallSpread = 0.35f;    // how much wider a sheet is at its foot than at its lip
 constexpr float kGravity = 9.81f;       // m/s²
 constexpr float kFootFeather = 0.8f;    // meters over its foot a sheet fades out into the pool
-constexpr float kEdgeShare = 0.12f;     // of its half width that thins out to nothing at its edges
+// Of its half width that thins out to nothing at its edges: wide, so the sheet frays into strands
+// there rather than ending in a cut, and wandering in and out down the fall (each side out of step
+// with the other) by this share of it, in two sets of waves (radians per meter), so its sides are
+// ragged, never straight.
+constexpr float kEdgeShare = 0.35f;
+constexpr float kEdgeWander = 0.45f;
+constexpr float kEdgeWaves = 3.7f;
+constexpr float kEdgeFinerWaves = 8.9f;
+constexpr float kOtherSideStep = 2.1f;  // radians the right side's waves are ahead of the left's
 // A sheet's sides are the round sides of thick water, not a cut: over this much of its half width
 // its face turns round toward each side, by this much at the very edge, and sits back behind
 // itself by this much of its width (at most this many meters) there.
@@ -200,7 +208,16 @@ struct SheetFrame {
   float density = kSheetDensity;
 };
 
-// How solid a sheet is at a column of a row: thinning out right at its edges, breaking up as it
+// How far in from its edge, at a column `distance` meters down the sheet, it thins out (of its half
+// width): wandering down the fall, each side its own way.
+float edge_share(int column, float distance) {
+  const float side =
+      kTwo * static_cast<float>(column) < static_cast<float>(kFallAcrossSegments) ? 0.0f : kOtherSideStep;
+  const float wave = std::sin(distance * kEdgeWaves + side) + std::sin(distance * kEdgeFinerWaves + kTwo * side);
+  return kEdgeShare * (1.0f + kEdgeWander * kHalf * wave);
+}
+
+// How solid a sheet is at a column of a row: thinning out toward its ragged edges, breaking up as it
 // falls down to its density at its foot, and feathered out into the pool there. (It fades in from
 // where it starts on the water by its meters along, in the shader: whole, not broken up, so it
 // melts into the river.)
@@ -208,7 +225,7 @@ float sheet_body(int column, float distance, const SheetFrame& frame) {
   const float fallen =
       std::clamp((distance - frame.approach) / std::max(frame.total - frame.approach, kEpsilon), 0.0f, 1.0f);
   const float foot = smooth_between(0.0f, kFootFeather, frame.total - distance);
-  const float edge = smooth_between(0.0f, kEdgeShare, from_edges(column));
+  const float edge = smooth_between(0.0f, edge_share(column, distance), from_edges(column));
   return edge * foot * (1.0f + (frame.density - 1.0f) * fallen);
 }
 
@@ -409,7 +426,7 @@ void add_basin(MeshDesc& mesh, float radius, int material, Vec3 middle) {
   if (radius <= 0.0f) return;
   // First: a mesh's parts draw in order, and water draws all it lets through itself, so the sheet
   // and the pool must come after it, over it.
-  mesh.primitives.insert(mesh.primitives.begin(), basin_part(radius, material, middle));
+  mesh.primitives.insert(mesh.primitives.begin(), basin_part(radius, material, middle - kUp * kBasinSink));
   mesh.bounds = bounds_of(mesh);
 }
 
