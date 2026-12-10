@@ -39,7 +39,7 @@ Environment in the editor, or a Blender empty) sets the mood through its propert
 | `fog_sun_scatter` | experimental: how much sunlight the fog throws toward the eye: looking toward the sun, fog glows (0, the default, is none; 1 is a lot) |
 | `haze` | experimental: the thin air of long distances, per meter (0, the default, is none; 0.0002 to 0.001 suits open land): far hills turn pale and blue, as it takes blue out of their light first. It thins with height too, by e every 1200 m |
 | `ambient`, `exposure` | strength of the sky's light, overall brightness |
-| `bloom`, `vignette`, `sun_glow` | glow around bright things (what shows over 3 EV above middle grey, past where the tone curve keeps detail), dark corners, the sun's disc and halo (0 turns each off) |
+| `bloom`, `vignette`, `sun_glow` | glow around bright things (what shows over 3 EV above middle grey, past where the tone curve keeps detail; the sky only over 6 EV, so a bright overcast does not glow over the leaves in front of it but the sun's disc does), dark corners, the sun's disc and halo (0 turns each off) |
 | `wind` | how much foliage sways |
 | `shadows` | darkness of the sun's shadows (0 = none, 1 = full) |
 | `ambient_occlusion` | darkening of the ambient light in creases and contact areas (0 = none, 1 = full); above 0, small contact shadows of the sun too |
@@ -445,27 +445,36 @@ forest = Scatter.place("Tree", count: 2_000, area: [corner_a, corner_b], seed: 7
                        lods: [["TreeMid", 40.0]], impostor_from: 150.0)
 ```
 
-The first time the set is drawn, the engine takes 64 pictures of the template's own mesh (here
-`Tree`, so the far forest keeps its full detail) from directions spread over the upper half of a sphere around it, each with its color,
-its normals and how deep each pixel is, into one texture of `impostor_atlas` pixels across (1024
-unless given; 256 to 2048, a power of two). That takes about 60 milliseconds; the pictures are kept
-for the rest of the game, shared by every set and object of that mesh and size. A 1024 atlas takes
-about 7 MB of graphics memory (its colors compressed where the card can).
+The first time the set is drawn, the engine takes `impostor_views` by `impostor_views` pictures
+of the template's own mesh (12 by 12 unless given; 4 to 32) (here `Tree`, so the far forest keeps
+its full detail) from directions spread over the upper half of a sphere around it, each with its
+color, its normals and how deep each pixel is, into one texture of `impostor_atlas` pixels across
+(2048 unless given; 256 to 4096, a power of two). Each picture must be at least 32 pixels across:
+without `impostor_views`, a small atlas gets as many as it holds. More pictures turn more smoothly
+as the camera goes round a copy; larger ones stay sharp nearer. The pictures are kept for the rest
+of the game, shared by every set and object of that mesh, atlas and grid. A 2048 atlas takes about
+28 MB of graphics memory (its colors compressed where the card can), a 4096 one four times that.
 
 Each copy then shows the three pictures taken nearest to where it is seen from, blended by how
 near each is, shifted by their depth so that they line up instead of swimming as the camera moves,
-and lit by their normals as the mesh is: by the sun, the lamps and the sky, in and out of shadow. A
-copy also casts its shadow as its picture seen from the sun. It cross-fades with the level before
+and lit by their normals as the mesh is: by the sun, the lamps and the sky, in and out of shadow.
+From afar each texel of the pictures says how much of it the mesh covered, and the copy is drawn
+dithered by that (or by the picture's samples, with `msaa`), so that with temporal anti-aliasing a
+far crown is soft and keeps its holes, hiding as much of the sky as the mesh would; near, its edges
+are kept about a pixel wide. A copy also casts its shadow as its picture seen from the sun. It cross-fades with the level before
 over `fade` meters, through the same dithered pixels as the levels of detail. It starts once that
 level has faded in, if `impostor_from` is nearer, and is left out if it would start too late to
-fade in before `visible_to`.
+fade in before `visible_to`. It also starts no nearer than where a pixel of its pictures covers
+at most two of the screen's (a tree 6 m tall, on a 720-pixel-high screen with a 60 degree view, is
+sharp from about 12 m with the default atlas): nearer, it would show blurred and rounder than the
+mesh. A larger `impostor_atlas` or fewer `impostor_views` let it start nearer.
 
 Pictures are taken from above the horizon only: a copy seen from below (a tree on a cliff above
 the camera) shows its side. A turned copy is drawn turned, but a mirrored one (a negative scale)
 shows the pictures of the unmirrored mesh. What glows (emission) is not in the pictures. Grass
 (`Grass.field`) has no impostors: its blades are already a few triangles each.
 
-An object in a level gets one with the `impostor_from` property (and `impostor_atlas`), cross-fading
+An object in a level gets one with the `impostor_from` property (and `impostor_atlas`, `impostor_views`), cross-fading
 with its mesh over a tenth of that distance (or its `fade`, when wider).
 
 ### Levels made as a game loads
@@ -848,7 +857,8 @@ regenerates a whole level from code; `tools/blender/scene_kit.py` has helpers to
 | `prefab`   | `true`                                         | A template: hidden and inert in the game, copied by `Scene.spawn` |
 | `prefab_file` | `prefabs/crate.glb` | An empty object loads a [reusable object file](prefabs.md) at its placement |
 | `visible_from`, `visible_to` | meters                          | The object is drawn only while that far from the camera: give a model a detailed version up close and a light one far away |
-| `impostor_from`, `impostor_atlas` | meters, pixels | Past `impostor_from` meters the object is drawn as pictures of its mesh on one quad (see "Impostors for far copies"); `impostor_atlas` is how many pixels across they are (1024 unless said, 256 to 2048, a power of two) |
+| `impostor_from`, `impostor_atlas` | meters, pixels | Past `impostor_from` meters the object is drawn as pictures of its mesh on one quad (see "Impostors for far copies"); `impostor_atlas` is how many pixels across they are (2048 unless said, 256 to 4096, a power of two) |
+| `impostor_views` | pictures | How many pictures along each side of the impostor's grid (12 unless said, 4 to 32, each at least 32 pixels across) |
 | `screen_size_from`, `screen_size_to`, `lod_radius`, `lod_fade`, `lod_level` | numbers | Experimental. The object is drawn only while its bounding sphere (`lod_radius` meters, times its scale) covers that share of the view's height, cross-fading with the next level over `lod_fade`. The editor writes them when it makes a model's levels of detail (see [import settings](import-settings.md)) |
 | `tint`     | `"#rrggbb"`                                    | Multiplies the colors of this object's mesh (copies sharing a mesh can differ) |
 | `glow`     | number, 0 or more                              | Multiplies the glow of this object's materials (1, the default, as they are) |

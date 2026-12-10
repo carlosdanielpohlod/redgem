@@ -80,6 +80,7 @@ constexpr Word kWords[] = {
     number(props::kVisibleTo, 0.0, kFar),
     number(props::kImpostorFrom, kNearestImpostor, kFar),
     {props::kImpostorAtlas, Kind::Whole, kSmallestImpostorAtlas, kLargestImpostorAtlas},
+    {props::kImpostorViews, Kind::Whole, kFewestImpostorViews, kMostImpostorViews},
     number(props::kScreenSizeFrom, 0.0, kMostScreenShare),
     number(props::kScreenSizeTo, 0.0, kMostScreenShare),
     number(props::kLodRadius, 0.0, kFar),

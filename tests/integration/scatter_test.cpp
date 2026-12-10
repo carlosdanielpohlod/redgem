@@ -346,6 +346,22 @@ TEST_CASE("Scatter.place's impostor_from: draws the copies as impostors past the
   CHECK(sets.front().impostor.on());
   CHECK(sets.front().impostor.from == doctest::Approx(kImpostorFrom));
   CHECK(sets.front().impostor.atlas == kSmallAtlas);
+  CHECK(sets.front().impostor.views == kDefaultImpostorViews);  // (512 / 12 pixels a picture: enough)
+}
+
+TEST_CASE("Scatter.place's impostor_views: sets the pictures along each side, fewer for a small atlas") {
+  constexpr int kViews = 16;
+  constexpr int kSmallestAtlasViews = kSmallestImpostorAtlas / kSmallestImpostorView;
+  const SceneDesc scene = meadow_with_road();
+  auto engine = engine_for(scene);
+  const std::string call = "Scatter.place('Tuft', count: 5, area: [Vector3[-10, 0, -10], Vector3[0, 0, 10]], ";
+  ruby(*engine, call + "impostor_from: 120.0, impostor_views: 16)");
+  ruby(*engine, call + "impostor_from: 120.0, impostor_atlas: 256)");
+  const auto& sets = engine->scene().scattered().sets();
+  REQUIRE(sets.size() == 2);
+  CHECK(sets.front().impostor.views == kViews);
+  CHECK(sets.front().impostor.atlas == kDefaultImpostorAtlas);
+  CHECK(sets.back().impostor.views == kSmallestAtlasViews);
 }
 
 TEST_CASE("Scatter.place without impostor_from: draws no impostor") {
@@ -356,7 +372,7 @@ TEST_CASE("Scatter.place without impostor_from: draws no impostor") {
   CHECK_FALSE(engine->scene().scattered().sets().front().impostor.on());
 }
 
-TEST_CASE("Scatter.place refuses an impostor before its last level fades in, past its end, or an odd atlas") {
+TEST_CASE("Scatter.place refuses an impostor before its last level fades in, past its end, or an odd atlas or grid") {
   const SceneDesc scene = meadow_with_road();
   auto engine = engine_for(scene);
   const std::string call = "Scatter.place('Tuft', count: 1, area: [Vector3[-1, 0, -1], Vector3[1, 0, 1]], ";
@@ -366,6 +382,9 @@ TEST_CASE("Scatter.place refuses an impostor before its last level fades in, pas
       fails(*engine,
             call + "ground: Scene.find('Ground'), layer: 'grass', fade: 4.0, cover_from: 30.0, impostor_from: 28.0)"));
   CHECK(fails(*engine, call + "impostor_from: 50.0, impostor_atlas: 1000)"));
-  CHECK(fails(*engine, call + "impostor_from: 50.0, impostor_atlas: 4096)"));
+  CHECK(fails(*engine, call + "impostor_from: 50.0, impostor_atlas: 8192)"));
+  CHECK(fails(*engine, call + "impostor_from: 50.0, impostor_views: 3)"));
+  CHECK(fails(*engine, call + "impostor_from: 50.0, impostor_views: 33)"));
+  CHECK(fails(*engine, call + "impostor_from: 50.0, impostor_atlas: 512, impostor_views: 32)"));
   CHECK(engine->scene().scattered().sets().empty());
 }

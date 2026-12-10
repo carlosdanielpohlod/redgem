@@ -62,10 +62,11 @@ inline constexpr float kBrightestGlow = 1000.0f;  // times a material's own glow
 inline constexpr const char* kVisibleFrom = "visible_from";
 inline constexpr const char* kVisibleTo = "visible_to";
 // Past `impostor_from` meters (and until `visible_to`) the object is drawn as an impostor of its
-// mesh: a quad showing pictures of it taken from all around, `impostor_atlas` pixels across
-// (scene/impostor.hpp).
+// mesh: a quad showing pictures of it taken from all around, `impostor_atlas` pixels across,
+// `impostor_views` pictures along each side (scene/impostor.hpp).
 inline constexpr const char* kImpostorFrom = "impostor_from";
 inline constexpr const char* kImpostorAtlas = "impostor_atlas";
+inline constexpr const char* kImpostorViews = "impostor_views";
 // Levels of detail by how big an object looks: drawn while its bounding sphere covers at least
 // `screen_size_from` and less than `screen_size_to` of the view's height (sphere of `lod_radius`
 // meters in its own space, times its scale). Next to a switch, the two levels cross over with a

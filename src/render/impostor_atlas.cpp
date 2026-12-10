@@ -95,8 +95,32 @@ void paint_empty(ImpostorPixels& pixels, const Cell& cell, const std::array<std:
 
 int cell_side(const ImpostorAtlas& atlas) { return atlas.side / atlas.frames; }
 
+int cell_padding(const ImpostorAtlas& atlas) {
+  return std::max(kLeastImpostorPadding, cell_side(atlas) / kImpostorPaddingShare);
+}
+
+int deepest_atlas_level(const ImpostorAtlas& atlas) {
+  int level = 0;
+  while ((1 << (level + 1)) <= cell_padding(atlas)) ++level;  // (the next level's texel still fits)
+  return level;
+}
+
+float cell_share(const ImpostorAtlas& atlas) {
+  return static_cast<float>(cell_side(atlas)) / static_cast<float>(atlas.side);
+}
+
+// (Padded on both sides.)
+int picture_side(const ImpostorAtlas& atlas) { return cell_side(atlas) - cell_padding(atlas) - cell_padding(atlas); }
+
+// The sphere shows radius * view_height / (distance * tan_half_fov) pixels across.
+float sharp_impostor_from(const ImpostorAtlas& atlas, float radius, float view_height, float tan_half_fov) {
+  if (view_height <= 0.0f || tan_half_fov <= 0.0f) return 0.0f;
+  const float widest = static_cast<float>(picture_side(atlas)) * kWidestImpostorTexel;
+  return radius * view_height / (widest * tan_half_fov);
+}
+
 float cell_inset(const ImpostorAtlas& atlas) {
-  return static_cast<float>(kImpostorPadding) / static_cast<float>(cell_side(atlas));
+  return static_cast<float>(cell_padding(atlas)) / static_cast<float>(cell_side(atlas));
 }
 
 GridPoint hemi_octahedral(Vec3 toward) {
@@ -147,7 +171,8 @@ std::array<FrameWeight, kFramesBlended> nearest_frames(const ImpostorAtlas& atla
 
 CellView frame_view(const ImpostorAtlas& atlas, int column, int row) {
   const int side = cell_side(atlas);
-  return {column * side + kImpostorPadding, row * side + kImpostorPadding, side - kBothSides * kImpostorPadding};
+  const int padding = cell_padding(atlas);
+  return {column * side + padding, row * side + padding, side - kBothSides * padding};
 }
 
 ImpostorSphere impostor_sphere(const Bounds& bounds, const std::vector<const float*>& positions,
@@ -179,53 +204,6 @@ void fill_background(ImpostorPixels& pixels, const ImpostorAtlas& atlas) {
       const Cell cell = cell_of(atlas, column, row);
       paint_empty(pixels, cell, mean_color(pixels.color, cell), frame_direction(atlas, column, row));
     }
-  }
-}
-
-float coverage(const std::uint8_t* texels, std::size_t count, float cutoff, float scale) {
-  std::size_t drawn = 0;
-  for (std::size_t texel = 0; texel < count; ++texel) {
-    drawn += texels[texel * kImpostorChannels + kAlpha] * scale >= cutoff * kByteMax ? 1 : 0;
-  }
-  return static_cast<float>(drawn) / static_cast<float>(std::max<std::size_t>(count, 1));
-}
-
-namespace {
-
-constexpr int kCoverageSteps = 12;  // halvings of the search for a level's alpha scale
-constexpr float kLargestScale = 8.0f;
-
-// The alpha scale that draws `wanted` of a level's texels at `cutoff` (found by halving).
-float coverage_scale(const std::uint8_t* texels, std::size_t count, float cutoff, float wanted) {
-  float low = 1.0f;
-  float high = kLargestScale;
-  for (int step = 0; step < kCoverageSteps; ++step) {
-    const float middle = (low + high) * kHalf;
-    (coverage(texels, count, cutoff, middle) < wanted ? low : high) = middle;
-  }
-  return high;
-}
-
-void scale_alpha(std::uint8_t* texels, std::size_t count, float scale) {
-  for (std::size_t texel = 0; texel < count; ++texel) {
-    std::uint8_t& alpha = texels[texel * kImpostorChannels + kAlpha];
-    alpha = static_cast<std::uint8_t>(std::min(kByteMax, std::round(alpha * scale)));
-  }
-}
-
-}  // namespace
-
-void keep_coverage(std::vector<std::uint8_t>& chain, int side, int levels, float cutoff) {
-  const auto first = static_cast<std::size_t>(side) * static_cast<std::size_t>(side);
-  const float wanted = coverage(chain.data(), first, cutoff);
-  std::size_t at = first;
-  for (int level = 1; level < levels; ++level) {
-    const auto across = static_cast<std::size_t>(std::max(side >> level, 1));
-    std::uint8_t* texels = chain.data() + at * kImpostorChannels;
-    if (coverage(texels, across * across, cutoff) < wanted) {
-      scale_alpha(texels, across * across, coverage_scale(texels, across * across, cutoff, wanted));
-    }
-    at += across * across;
   }
 }
 

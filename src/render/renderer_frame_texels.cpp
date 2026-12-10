@@ -165,16 +165,18 @@ render_math::DrawnRange Renderer::Impl::drawn_range_of(const GameObject& object)
 render_math::DrawnRange Renderer::Impl::mesh_range_of(const GameObject& object) {
   const render_math::ImpostorSplit split = split_of(object);
   if (split.impostor) {
-    note_impostor(static_cast<std::size_t>(object.id), impostor_of(object.mesh, object.impostor.atlas),
-                  *split.impostor);
+    note_impostor(static_cast<std::size_t>(object.id), impostor_of(object.mesh, object.impostor), *split.impostor);
   }
   return split.mesh;
 }
 
 render_math::ImpostorSplit Renderer::Impl::split_of(const GameObject& object) {
   const render_math::DrawnRange range = drawn_range_of(object);
-  const bool drawable = object.impostor.on() && impostor_of(object.mesh, object.impostor.atlas) != kNoIndex;
-  return drawable ? render_math::split_at_impostor(range, object.impostor) : render_math::ImpostorSplit{range, {}};
+  const int impostor = object.impostor.on() ? impostor_of(object.mesh, object.impostor) : kNoIndex;
+  if (impostor == kNoIndex) return render_math::ImpostorSplit{range, {}};
+  const float scale = render_math::longest_axis(worlds[static_cast<std::size_t>(object.id)].scale);
+  const render_math::LevelEnd end{range.to, range.fade, view_tan_half_fov};
+  return render_math::split_at_impostor(range, sharp_impostor(object.impostor, impostor, scale, end));
 }
 
 void Renderer::Impl::note_impostor(std::size_t slot, int mesh, const render_math::DrawnRange& far) {

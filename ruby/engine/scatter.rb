@@ -12,7 +12,7 @@
 #   meadow.remove
 class Scatter
   LEAST_OF_LAYER = 0.5 # the share of a spot layer: needs when least: is not given
-  IMPOSTOR_ATLAS = 1024 # pixels across an impostor's pictures when impostor_atlas: is not given
+  IMPOSTOR_ATLAS = 2048 # pixels across an impostor's pictures when impostor_atlas: is not given
 
   attr_reader :count
 
@@ -37,7 +37,10 @@ class Scatter
   #                            taken from all around (baked once as the scene loads), lit and
   #                            shadowed: a far forest at two triangles a tree. It cross-fades with
   #                            the last level over fade meters
-  #   impostor_atlas: 1024     pixels across those pictures (256 to 2048, a power of two)
+  #   impostor_atlas: 2048     pixels across those pictures (256 to 4096, a power of two)
+  #   impostor_views: 12       pictures along each side of their grid (4 to 32, each at least
+  #                            32 pixels across): more turn more smoothly as the eye goes round.
+  #                            Without it, 12, or as many as a smaller atlas holds
   def self.place(template, count:, area:, ground: nil, seed: 0, scale: 1.0, align: false, layer: nil, least: nil,
                  **looks)
     low, high = area
@@ -61,9 +64,9 @@ class Scatter
 
   # The look options in the order Scatter.__place takes them.
   def self.look_options(tints: nil, tint_variation: 0.0, fade: 0.0, normals_up: 0.0, lods: nil, cover_from: nil,
-                        impostor_from: nil, impostor_atlas: IMPOSTOR_ATLAS)
+                        impostor_from: nil, impostor_atlas: IMPOSTOR_ATLAS, impostor_views: nil)
     [tints, tint_variation.to_f, fade.to_f, normals_up.to_f, lods, cover_from&.to_f, impostor_from&.to_f,
-     Integer(impostor_atlas)]
+     Integer(impostor_atlas), impostor_views && Integer(impostor_views)]
   end
 
   def initialize(id, count)

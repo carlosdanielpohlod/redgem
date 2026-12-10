@@ -10,6 +10,8 @@
 #include "render/scatter_details.hpp"
 #include "render/screen_levels.hpp"
 #include "scene/impostor.hpp"
+#include "scene/props.hpp"
+#include "scene/scene.hpp"
 
 using namespace redgem;
 using namespace redgem::render_math;
@@ -54,13 +56,27 @@ std::size_t texel_at(const ImpostorAtlas& atlas, int x, int y) {
 
 }  // namespace
 
-TEST_CASE("an impostor atlas is a power of two from 256 to 2048 pixels across") {
+TEST_CASE("an impostor atlas is a power of two from 256 to 4096 pixels across") {
   CHECK(impostor_atlas_allowed(kSmallestImpostorAtlas));
   CHECK(impostor_atlas_allowed(kDefaultImpostorAtlas));
   CHECK(impostor_atlas_allowed(kLargestImpostorAtlas));
   CHECK_FALSE(impostor_atlas_allowed(kSmallestImpostorAtlas / 2));
   CHECK_FALSE(impostor_atlas_allowed(kLargestImpostorAtlas * 2));
   CHECK_FALSE(impostor_atlas_allowed(1000));
+}
+
+TEST_CASE("an impostor's grid has 4 to 32 pictures a side, each at least 32 pixels across") {
+  CHECK(impostor_views_allowed(kFewestImpostorViews, kSmallestImpostorAtlas));
+  CHECK(impostor_views_allowed(kDefaultImpostorViews, kDefaultImpostorAtlas));
+  CHECK(impostor_views_allowed(kMostImpostorViews, kLargestImpostorAtlas));
+  CHECK_FALSE(impostor_views_allowed(kFewestImpostorViews - 1, kDefaultImpostorAtlas));
+  CHECK_FALSE(impostor_views_allowed(kMostImpostorViews + 1, kLargestImpostorAtlas));
+  CHECK_FALSE(impostor_views_allowed(kMostImpostorViews, kSmallestImpostorAtlas));  // 8 pixels a picture
+  CHECK(fitted_impostor_views(kDefaultImpostorViews, kDefaultImpostorAtlas) == kDefaultImpostorViews);
+  CHECK(fitted_impostor_views(kDefaultImpostorViews, kSmallestImpostorAtlas) ==
+        kSmallestImpostorAtlas / kSmallestImpostorView);
+  CHECK(impostor_views_allowed(fitted_impostor_views(kMostImpostorViews, kSmallestImpostorAtlas),
+                               kSmallestImpostorAtlas));
 }
 
 TEST_CASE("the hemi-octahedral grid has the top in its middle and the horizon round its edges") {
@@ -81,16 +97,75 @@ TEST_CASE("a direction comes back from its grid point, and one below the horizon
   CHECK(same(hemi_direction(hemi_octahedral(below)), normalize(Vec3{0.6f, 0.0f, 0.2f})));
 }
 
+TEST_CASE("a cell's share of the atlas is its whole pixels, when the pictures do not divide the side") {
+  constexpr int kSide = 1024;
+  constexpr int kViews = 12;  // 85 pixels a cell, 4 left over
+  const ImpostorAtlas atlas{kViews, kSide};
+  CHECK(cell_side(atlas) == kSide / kViews);
+  CHECK(cell_share(atlas) == doctest::Approx(static_cast<float>(kSide / kViews) / kSide));
+  CHECK(cell_share(atlas) < 1.0f / kViews);
+}
+
+TEST_CASE("a picture's clear edge grows with its cell, and its smaller copies stop before they mix pictures") {
+  constexpr int kLargeSide = 2048;
+  constexpr int kSmallSide = 256;
+  constexpr int kSmallViews = 8;
+  const ImpostorAtlas large{kDefaultImpostorViews, kLargeSide};  // 170 pixels a cell
+  const ImpostorAtlas small{kSmallViews, kSmallSide};            // 32 pixels a cell
+  CHECK(cell_padding(large) == cell_side(large) / kImpostorPaddingShare);
+  CHECK(cell_padding(small) == kLeastImpostorPadding);
+  for (const ImpostorAtlas& atlas : {large, small}) {
+    CHECK((1 << deepest_atlas_level(atlas)) <= cell_padding(atlas));  // a texel within the clear edge
+    CHECK((2 << deepest_atlas_level(atlas)) > cell_padding(atlas));   // and the next level's past it
+  }
+}
+
+TEST_CASE("an impostor starts where a pixel of its pictures covers at most two of the screen's") {
+  constexpr float kRadius = 3.0f;
+  constexpr float kHeight = 720.0f;
+  constexpr float kTan = 0.5f;
+  const ImpostorAtlas fine{kDefaultImpostorViews, kDefaultImpostorAtlas};
+  const ImpostorAtlas coarse{kDefaultImpostorViews, kDefaultImpostorAtlas / 2};
+  const float from = sharp_impostor_from(fine, kRadius, kHeight, kTan);
+  // There the sphere shows twice its picture's pixels across.
+  const float shown = kRadius * kHeight / (from * kTan);
+  CHECK(shown == doctest::Approx(static_cast<float>(picture_side(fine)) * kWidestImpostorTexel));
+  CHECK(sharp_impostor_from(coarse, kRadius, kHeight, kTan) > from);               // a coarser one starts farther
+  CHECK(sharp_impostor_from(fine, kRadius, kHeight * 2.0f, kTan) > from);          // and on a larger screen
+  CHECK(sharp_impostor_from(fine, kRadius, 0.0f, kTan) == doctest::Approx(0.0f));  // no view yet: no limit
+  // Reckoned for the height in steps, a window dragged a few pixels taller keeps it.
+  CHECK(sharp_view_height(kSharpHeightStep * 3 + 1) == kSharpHeightStep * 3);
+  CHECK(sharp_view_height(kSharpHeightStep * 4 - 1) == kSharpHeightStep * 3);
+}
+
+TEST_CASE("an object's impostor_views property is made as fine as its atlas holds") {
+  constexpr double kFrom = 100.0;
+  constexpr double kSmallAtlas = 512.0;
+  constexpr double kTooMany = 32.0;
+  constexpr int kSmallAtlasViews = 512 / kSmallestImpostorView;
+  SceneDesc desc;
+  NodeDesc tree;
+  tree.name = "Tree";
+  tree.props = {{props::kImpostorFrom, kFrom}, {props::kImpostorAtlas, kSmallAtlas}, {props::kImpostorViews, kTooMany}};
+  desc.nodes = {tree};
+  const Scene scene = Scene::from_desc(desc);
+  const ImpostorDesc& impostor = scene.at(scene.find("Tree")).impostor;
+  CHECK(impostor.on());
+  CHECK(impostor.atlas == static_cast<int>(kSmallAtlas));
+  CHECK(impostor.views == kSmallAtlasViews);
+}
+
 TEST_CASE("the atlas lays its pictures out cell by cell, each kept clear along its edges") {
-  const ImpostorAtlas atlas{kImpostorFrames, kAtlasSide};
-  CHECK(cell_side(atlas) == kAtlasSide / kImpostorFrames);
+  const ImpostorAtlas atlas{kDefaultImpostorViews, kAtlasSide};
+  CHECK(cell_side(atlas) == kAtlasSide / kDefaultImpostorViews);
   const CellView view = frame_view(atlas, 3, 5);
-  CHECK(view.x == 3 * cell_side(atlas) + kImpostorPadding);
-  CHECK(view.y == 5 * cell_side(atlas) + kImpostorPadding);
-  CHECK(view.side == cell_side(atlas) - 2 * kImpostorPadding);
-  CHECK(cell_inset(atlas) == doctest::Approx(static_cast<float>(kImpostorPadding) / cell_side(atlas)));
+  CHECK(view.x == 3 * cell_side(atlas) + cell_padding(atlas));
+  CHECK(view.y == 5 * cell_side(atlas) + cell_padding(atlas));
+  CHECK(view.side == cell_side(atlas) - 2 * cell_padding(atlas));
+  CHECK(cell_inset(atlas) == doctest::Approx(static_cast<float>(cell_padding(atlas)) / cell_side(atlas)));
   CHECK(same(frame_direction(atlas, 0, 0), hemi_direction({0.0f, 0.0f})));
-  CHECK(same(frame_direction(atlas, kImpostorFrames - 1, kImpostorFrames - 1), hemi_direction({1.0f, 1.0f})));
+  CHECK(
+      same(frame_direction(atlas, kDefaultImpostorViews - 1, kDefaultImpostorViews - 1), hemi_direction({1.0f, 1.0f})));
 }
 
 TEST_CASE("a picture's basis is right-handed and faces its eye, the top's included") {
@@ -149,7 +224,7 @@ TEST_CASE("an impostor's sphere reaches the mesh's farthest vertex, or its bound
 }
 
 TEST_CASE("texels a picture left empty take its cell's mean color and the normal toward its eye") {
-  const ImpostorAtlas atlas{kImpostorFrames, kAtlasSide};
+  const ImpostorAtlas atlas{kDefaultImpostorViews, kAtlasSide};
   ImpostorPixels pixels = empty_pixels(atlas);
   const CellView view = frame_view(atlas, 1, 0);
   const std::size_t drawn = texel_at(atlas, view.x + 1, view.y + 1);
@@ -230,21 +305,4 @@ TEST_CASE("a level that took over from a nearer one keeps its fade toward its im
   CHECK(split.mesh.fade == doctest::Approx(kFade));
   CHECK(split.impostor->fade == doctest::Approx(kFade));
   CHECK(split.mesh.to == doctest::Approx(kImpostorFrom + kFade));
-}
-
-TEST_CASE("the pictures' smaller copies keep as much drawn as the pictures") {
-  constexpr int kSide = 4;
-  constexpr int kLevels = 3;  // 4x4, 2x2, 1x1
-  constexpr std::size_t kTexels = 16 + 4 + 1;
-  constexpr float kCutoff = 0.5f;
-  constexpr std::uint8_t kFaint = 64;  // a thin leaf averaged with what is around it
-  std::vector<std::uint8_t> chain(kTexels * kImpostorChannels, 0);
-  for (std::size_t texel = 0; texel < 8; ++texel) chain[texel * kImpostorChannels + 3] = kOpaque;  // half drawn
-  for (std::size_t texel = 16; texel < 20; ++texel) chain[texel * kImpostorChannels + 3] = kFaint;
-  const float half = coverage(chain.data(), 16, kCutoff);
-  CHECK(half == doctest::Approx(0.5f));
-  CHECK(coverage(chain.data() + 16 * kImpostorChannels, 4, kCutoff) == doctest::Approx(0.0f));
-  keep_coverage(chain, kSide, kLevels, kCutoff);
-  CHECK(coverage(chain.data() + 16 * kImpostorChannels, 4, kCutoff) >= half);
-  CHECK(coverage(chain.data(), 16, kCutoff) == doctest::Approx(half));  // the picture itself is kept
 }

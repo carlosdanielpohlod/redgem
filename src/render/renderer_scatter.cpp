@@ -68,7 +68,8 @@ int records_holder(const std::vector<int>& own) {
 void Renderer::Impl::lay_out_scattered(const Scattered& scattered) {
   if (laid_out_tan <= 0.0f) laid_out_tan = view_tan_half_fov;  // (set anew whenever the sets are laid out)
   const render_detail::ScatterQuality wanted{quality.scatter_density, quality.scatter_distance,
-                                             level_detail_of(quality).made_reach};
+                                             level_detail_of(quality).made_reach,
+                                             render_math::sharp_view_height(hdr.texture.height)};
   if (!laid_out_as(scattered.version(), wanted)) lay_out_sets(scattered, wanted);
   if (covers_stale) lay_out_ground_covers();
 }
@@ -131,13 +132,15 @@ void Renderer::Impl::refresh_material_factors() {
 
 std::size_t Renderer::Impl::lay_out_set(const ScatterSet& authored, std::size_t first) {
   ScatterSet thinned = render_math::thinned_set(authored, scatter_quality.density, scatter_quality.reach);
-  const ScatterSet set =
+  ScatterSet set =
       render_math::strong_levels(render_math::opaque_details(std::move(thinned), see_through_meshes), mesh_triangles);
   add_cover_source(set);
   std::vector<int> own(set.lods.size() + 1, kNoLayout);
-  const int impostor = set.impostor.on() ? impostor_of(set.mesh, set.impostor.atlas) : kNoIndex;
-  for (const render_math::DrawnLevel& level : render_math::drawn_levels(
-           set, render_math::largest_scale(set), laid_out_tan, scatter_quality.made_reach, impostor)) {
+  const float scale = render_math::largest_scale(set);
+  const int impostor = set.impostor.on() ? impostor_of(set.mesh, set.impostor) : kNoIndex;
+  set.impostor = sharp_impostor(set.impostor, impostor, scale, {set.visible_to, set.fade, laid_out_tan});
+  for (const render_math::DrawnLevel& level :
+       render_math::drawn_levels(set, scale, laid_out_tan, scatter_quality.made_reach, impostor)) {
     first = lay_out_level(set, level, first, own);
   }
   return first;
@@ -162,7 +165,7 @@ std::vector<std::size_t> Renderer::Impl::triangle_counts() const {
 
 bool Renderer::Impl::laid_out_as(std::uint64_t version, const render_detail::ScatterQuality& wanted) const {
   const auto fields = [](const render_detail::ScatterQuality& at) {
-    return std::make_tuple(at.density, at.reach, at.made_reach);
+    return std::make_tuple(at.density, at.reach, at.made_reach, at.view_height);
   };
   return version == scatter_version && fields(wanted) == fields(scatter_quality);
 }

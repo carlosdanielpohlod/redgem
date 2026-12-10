@@ -296,6 +296,7 @@ struct ScatterQuality {
   float density = 1.0f;
   float reach = 1.0f;
   float made_reach = 1.0f;
+  int view_height = 0;  // pixels: impostors start where they are sharp on a picture this high
 };
 
 // A sky picture on the graphics card, and its light (see sky_light.hpp).
@@ -1118,11 +1119,20 @@ struct Renderer::Impl {
 
   // --- Impostors (renderer_impostors.cpp) -------------------------------------------------------
 
-  // The impostor mesh (render_math::impostor_mesh) a mesh is drawn with far away, with an atlas
-  // `side` pixels across: baked the first time it is asked for. kNoIndex where none can be (a mesh
+  // The impostor mesh (render_math::impostor_mesh) a mesh is drawn with far away, with the atlas
+  // and grid `asked` says: baked the first time it is asked for. kNoIndex where none can be (a mesh
   // that is not the scene's, of blades or skinned, or a card without the texture unit).
-  int impostor_of(int mesh, int side);
-  bool impostor_possible(int mesh, int side) const;
+  int impostor_of(int mesh, const ImpostorDesc& asked);
+  bool impostor_possible(int mesh, const ImpostorDesc& asked) const;
+  // `asked`, starting no nearer than where `impostor` (an impostor mesh, or none) is sharp on the
+  // picture drawn, for a copy `scale` times its mesh's size (render_math::sharp_impostor_from);
+  // as asked when that leaves it no room to fade in before `end` (a blurred impostor costs less
+  // than meshes drawn to the end).
+  ImpostorDesc sharp_impostor(ImpostorDesc asked, int impostor, float scale, const render_math::LevelEnd& end) const;
+  // Whether impostors are drawn dithered in `pass`, for the temporal smoothing to soften: not where
+  // the picture's samples share each pixel out (alpha to coverage), nor without the smoothing (cut
+  // out instead), nor into the shadow map (which dithers its own).
+  bool dithers_impostors(render_math::AlphaPass pass) const;
   render_detail::GpuImpostor bake(int mesh, const render_math::ImpostorAtlas& atlas);
   std::vector<render_detail::BakePart> bake_parts(int mesh) const;
   render_math::ImpostorSphere sphere_of(int mesh) const;
@@ -1399,7 +1409,7 @@ struct Renderer::Impl {
   // the occlusion was drawn for (screen_shade_view), or the view model's own camera now.
   void begin_screen_shade(const Matrix& seen_from);
   void end_screen_shade();
-  void draw_bloom(const AutoExposure& exposure);
+  void draw_bloom(const Environment& env);
   // Blurs `picture` across, then down. `scratch` (the same size) holds the half-way result.
   void blur(const RenderTexture2D& picture, const RenderTexture2D& scratch);
   // Auto exposure, before bloom (whose threshold is of the exposed picture): measures the lit

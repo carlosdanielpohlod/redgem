@@ -151,6 +151,7 @@ inline constexpr const char* kUvOffset = "uvOffset";
 inline constexpr const char* kUvSets = "uvSets";
 // Post-processing.
 inline constexpr const char* kThreshold = "threshold";
+inline constexpr const char* kSkyThreshold = "skyThreshold";
 inline constexpr const char* kBlurStep = "blurStep";
 inline constexpr const char* kBloomTexture = "bloomTexture";
 inline constexpr const char* kBloomStrength = "bloomStrength";

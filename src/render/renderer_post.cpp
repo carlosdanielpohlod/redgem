@@ -21,10 +21,12 @@ using render_math::kOff;
 using render_math::kOn;
 
 // Bloom: what is brighter than the threshold (in linear light, as exposed) glows: what shows more
-// than kBloomStartEv over middle grey, nearly white on every tone curve. A bright sky below that
-// keeps its clouds and does not glow over the leaves in front of it.
+// than kBloomStartEv over middle grey, nearly white on every tone curve. The sky glows only from
+// kSkyBloomStartEv: a bright overcast, white on screen, does not spread a pale glow over the
+// leaves in front of it; the sun's disc, far brighter, still glows.
 constexpr float kBloomStartEv = 3.0f;
-float bloom_threshold() { return std::exp2(render_math::kMiddleGreyLog2 + kBloomStartEv); }
+constexpr float kSkyBloomStartEv = 6.0f;
+float bloom_threshold(float start_ev) { return std::exp2(render_math::kMiddleGreyLog2 + start_ev); }
 constexpr int kBloomBlurPasses = 3;
 constexpr float kSharpness = 0.25f;  // how much a picture smoothed with the frames before is sharpened
 
@@ -72,7 +74,7 @@ void Renderer::Impl::post_process(const Environment& env, const RenderTexture2D*
   if (env.ambient_occlusion > 0.0f) draw_occlusion(env.ambient_occlusion);
   gpu_timers.begin(GpuPass::Post);
   adapt_exposure(env.auto_exposure);
-  draw_bloom(env.auto_exposure);
+  draw_bloom(env);
   tone_map(env);
   antialias(output);
   rlEnableColorBlend();
@@ -147,14 +149,14 @@ bool Renderer::Impl::screen_shade_readable() const {
 
 // The bright parts of the picture as it will be exposed, at a fraction of its size, blurred until
 // they glow.
-void Renderer::Impl::draw_bloom(const AutoExposure& exposure) {
-  BeginTextureMode(bloom_a);
-  BeginShaderMode(bright_shader);
-  send(bright_shader, shaders::kThreshold, bloom_threshold());
-  send_exposure(bright_shader, exposure);
-  draw_full(lit_picture(), bloom_a.texture.width, bloom_a.texture.height);
-  EndShaderMode();
-  EndTextureMode();
+void Renderer::Impl::draw_bloom(const Environment& env) {
+  send(bright_shader, shaders::kThreshold, bloom_threshold(kBloomStartEv));
+  send(bright_shader, shaders::kSkyThreshold, bloom_threshold(kSkyBloomStartEv));
+  send(bright_shader, shaders::kExposure, env.exposure);
+  send(bright_shader, shaders::kTargetSize, size_of(bloom_a));
+  send_exposure(bright_shader, env.auto_exposure);
+  const int depth = GetShaderLocation(bright_shader, shaders::kDepthTexture);
+  apply_effect_with(bloom_a, bright_shader, lit_picture(), depth, hdr.depth);
   for (int i = 0; i < kBloomBlurPasses; ++i) blur(bloom_a, bloom_b);
 }
 
