@@ -185,6 +185,7 @@ std::vector<NetworkSession::Link> NetworkSession::take_closed_links() {
       std::stable_partition(links_.begin(), links_.end(), [](const Link& link) { return !link.connection.closed(); });
   std::vector<Link> gone(std::make_move_iterator(open_end), std::make_move_iterator(links_.end()));
   links_.erase(open_end, links_.end());
+  for (const Link& link : gone) forget_channel(link);
   return gone;
 }
 

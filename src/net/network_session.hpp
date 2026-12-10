@@ -20,6 +20,7 @@
 #include "net/input_window.hpp"
 #include "net/datagram/datagram_channel.hpp"
 #include "net/datagram/impaired_link.hpp"
+#include "net/datagram/shared_datagram_port.hpp"
 #include "net/movement_validator.hpp"
 #include "net/placed_objects.hpp"
 #include "net/pose_baselines.hpp"
@@ -123,7 +124,7 @@ struct NetworkEvent {
 // Poses and input commands, which are better lost than late, also go over each link's datagrams
 // (UDP, see net/datagram/datagram_channel.hpp) while they get through both ways, and over TCP when
 // they do not: a pose lost there is made good by the next one, an input command by the repeats.
-// (A game on a relay or a dedicated server sends everything over TCP for now.)
+// (On a dedicated server they go through the server's one UDP port, see SharedDatagramPort.)
 // When the machines cannot reach each other directly they meet in a room on a relay (see
 // RelayServer): whoever opens the room is the game's host in every way but one, the relay does
 // the passing on. On a dedicated server (redgem-server) each room is a game the server hosts,
@@ -167,6 +168,9 @@ class NetworkSession {
   // Starts a game as a room of a dedicated server, under the room's code: this machine is the
   // host, with no player of its own.
   void serve_room(const std::string& code);
+  // On a dedicated server's room: its links' datagrams go through the server's UDP port, `port`,
+  // encrypted as the server's connections are.
+  void serve_datagrams(const std::shared_ptr<SharedDatagramPort>& port);
   // Lets a machine that asked the dedicated server for this room in: it is told its id, and the
   // others of its arrival (with the next poll's events). With no place left it is let go. When
   // the game decides who comes in, it is asked first, with `auth` from the machine's hello.
@@ -243,7 +247,7 @@ class NetworkSession {
   void use_datagrams(bool used) { uses_datagrams_ = used; }
   // What the network does to the datagrams this machine sends from now on: some lost, some sent
   // twice or late, or none getting through (UDP blocked). For the engine's tests, and game_net.
-  void impair_datagrams(const DatagramImpairment& impairment) { impaired_.impair(impairment); }
+  void impair_datagrams(const DatagramImpairment& impairment);
   // Sends this machine's datagrams from another UDP port, as a router that maps it anew would.
   void move_datagram_port();
   // What the host dropped of the others' input commands in this game (oversized ones here, and
@@ -374,11 +378,23 @@ class NetworkSession {
   void open_datagrams(std::uint16_t port);
   // Offers a link let in (or back) its unreliable channel, when this machine hosts it directly.
   void offer_datagrams(Link& link);
+  bool datagrams_open() const { return served_udp_ != nullptr || udp_.valid(); }
+  std::uint16_t datagram_port() const { return served_udp_ ? served_udp_->port() : udp_.local_port(); }
+  // Where this machine's datagrams go out (and, on a dedicated server's room, come in) through.
+  stun::DatagramLink& datagrams_out() { return served_out_ ? *served_out_ : impaired_; }
+  // Whether a channel offered now is encrypted: this machine hosts with an identity, or the room's
+  // server does.
+  bool encrypts_datagrams() const { return identity_ != nullptr || served_udp_ != nullptr; }
+  // Whether the datagrams of `channel` come to this machine (on a dedicated server: to this room).
+  bool claims(std::uint32_t channel);
+  // The datagrams of a link's channel come here no more.
+  void forget_channel(const Link& link);
   // A guest takes its host's offer.
   void accept_offer(const nlohmann::json& message);
   // Whether an offer can be taken: datagrams are used, and it is encrypted when the link is.
   bool takes_offer(const wire::OfferedDatagrams& offered) const;
   void receive_datagrams(std::vector<NetworkEvent>& events);
+  void receive_served_datagrams(std::vector<NetworkEvent>& events);
   void take_datagram(const std::string& from, std::uint16_t port, std::vector<NetworkEvent>& events);
   Link* link_of_channel(std::uint32_t channel);
   // A message that came over `link`'s datagrams: handled as one over TCP, when it is one that may
@@ -665,7 +681,11 @@ class NetworkSession {
   bool uses_datagrams_ = true;
   stun::UdpLink udp_link_{udp_};
   ImpairedLink impaired_{udp_link_};  // what this machine's datagrams go out through
-  bool unreliable_turn_ = false;      // a message that came over datagrams is being handled
+  // On a dedicated server's room: its way to the server's UDP port, and that as impaired.
+  std::unique_ptr<RoomDatagrams> served_udp_;
+  std::unique_ptr<ImpairedLink> served_out_;
+  DatagramImpairment impairment_;  // what impair_datagrams said last
+  bool unreliable_turn_ = false;   // a message that came over datagrams is being handled
   // A guest's input commands sent over datagrams and not acked yet (the newest kRepeatedInputs).
   struct UnackedInput {
     std::int64_t sequence = 0;

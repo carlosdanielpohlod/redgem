@@ -26,7 +26,7 @@ below. The same goes for a [relay](scripting/multiplayer.md#over-the-internet-ro
 
 | Option | Default | What it is |
 |--------|---------|------------|
-| `--port` | 7777 | The TCP port players connect to (0 picks a free one) |
+| `--port` | 7777 | The TCP port players connect to (0 picks a free one), and the UDP port of the same number that poses and input commands go over |
 | `--max-players` | The game's `network.max_players` (16) | Players in one room, up to 63 |
 | `--rooms` | 8 | Rooms open at once, up to 64 |
 | `--threads` | The machine's cores | Threads the rooms run on, up to 64: each room has one of its own while there are no more rooms than threads |
@@ -131,7 +131,7 @@ for its frame that it has at 60, so a machine holds about half as many busy room
 
 ```bash
 docker build -f Dockerfile.server --build-arg GAME=games/platformer -t my-game-server .
-docker run -d --restart unless-stopped -p 7777:7777 -v my-game-data:/data my-game-server --rooms 4
+docker run -d --restart unless-stopped -p 7777:7777 -p 7777:7777/udp -v my-game-data:/data my-game-server --rooms 4
 ```
 
 `GAME` is the game's folder, relative to the repository. `docker compose up server` does the same
@@ -145,7 +145,8 @@ my-game-server --fingerprint` shows the fingerprint).
 1. Rent any small Linux server with a public address, and install Docker on it (or build RedGem
    there, see [Install](install.md)).
 2. Copy the repository and your game there, then build and run the image as above.
-3. Open the port: allow TCP 7777 in the server's firewall and in the provider's control panel.
+3. Open the port: allow TCP and UDP 7777 in the server's firewall and in the provider's control panel
+   (without UDP the game still works, everything over TCP).
 4. Point the game at it. In the platformer demo, set `SERVER` in `scripts/main_scene.rb`; in a game
    made from the platformer template, set `SERVER` in `scripts/online.rb`:
 

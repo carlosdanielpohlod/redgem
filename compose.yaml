@@ -61,6 +61,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     ports:
       - "7777:7777"
+      - "7777:7777/udp"
     volumes:
       - server-data:/data
 

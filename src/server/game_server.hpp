@@ -141,6 +141,11 @@ class GameServer {
   void read_game_settings();
   bool open_saves(std::string& error);
   bool take_identity(std::string& error);
+  // The lobby on the server's port, and the UDP port of the same number beside it (see
+  // open_datagrams).
+  bool open_lobby(std::string& error);
+  // Without it the server still serves: every room's links go over TCP alone.
+  void open_datagrams();
   bool open_status(std::string& error);
   // The status's share of the lobby's turn: the traffic noted, the status port served, and the
   // status logged when it is due.
@@ -174,7 +179,8 @@ class GameServer {
   std::unique_ptr<SaveDatabase> saves_;  // shared by every room
   std::shared_ptr<const net::TlsIdentity> identity_;
   net::Lobby lobby_;
-  std::vector<Room> rooms_;  // in the order they opened
+  std::shared_ptr<net::SharedDatagramPort> datagrams_;  // null: none could be opened
+  std::vector<Room> rooms_;                             // in the order they opened
   std::vector<std::unique_ptr<RoomThread>> threads_;
   double started_at_ = 0.0;  // on the server's clock, when it started
   int tick_hz_ = config::kDefaultTickHz;
