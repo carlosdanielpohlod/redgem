@@ -21,4 +21,4 @@ LIMIT=()
 if [[ -n "${BLENDER_MEMORY_MAX:-}" ]] && command -v systemd-run >/dev/null; then
   LIMIT=(systemd-run --user --scope -q -p "MemoryMax=${BLENDER_MEMORY_MAX}" -p MemorySwapMax=0)
 fi
-HOME="${NEUTRAL_HOME}" "${LIMIT[@]}" "${BLENDER}" -b --factory-startup --python "${SCRIPT_DIR}/$1" -- "$2"
+HOME="${NEUTRAL_HOME}" "${LIMIT[@]}" "${BLENDER}" -b --factory-startup --python-exit-code 1 --python "${SCRIPT_DIR}/$1" -- "$2"
