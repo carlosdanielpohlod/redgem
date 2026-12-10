@@ -511,9 +511,9 @@ struct Renderer::Impl {
   std::vector<std::vector<GpuPrimitive>> meshes;  // per MeshDesc
   std::vector<Bounds> mesh_bounds;                // per MeshDesc, in the mesh's own space
   std::vector<Bounds> mesh_spray;  // per MeshDesc, in its own space: round its falls and pools (render_math::spray_box)
-  float size_angle_drawn = 0.0f;                  // the smallest the last lit pass drew a copy at (send_size_angle)
-  std::vector<GpuBlades> blade_looks;             // of the blade meshes' parts (GpuPrimitive::blades)
-  std::vector<int> blade_meshes;                  // which meshes are of blades
+  float size_angle_drawn = 0.0f;   // the smallest the last lit pass drew a copy at (send_size_angle)
+  std::vector<GpuBlades> blade_looks;  // of the blade meshes' parts (GpuPrimitive::blades)
+  std::vector<int> blade_meshes;       // which meshes are of blades
   // Impostors, by number (render_math::impostor_mesh names one as a mesh), and the bake's shader.
   std::vector<render_detail::GpuImpostor> impostors;
   render_detail::BakeProgram bake_program;
@@ -568,6 +568,7 @@ struct Renderer::Impl {
   std::vector<std::pair<std::size_t, std::size_t>> fresh_texels;
   std::vector<ObjectHandle> record_owners;  // by object slot: whose record it held last frame
   bool temporal_allowed = true;             // Renderer::allow_temporal_antialias
+  bool motion_apart = false;                // Renderer::draw_motion_apart
   // What the card turned out not to do (several samples a pixel copied into hdr, the frame's float
   // texels copied): dropped from every environment from then on (see within_quality).
   GpuAbilities gpu;
@@ -587,10 +588,12 @@ struct Renderer::Impl {
   };
   TextureBias texture_bias;
   render_detail::TemporalState temporal;
-  render_math::InstanceBatches batches;  // what the pass being drawn sees, in runs of a mesh
-  render_detail::SlotBuffer slots;       // the record numbers of what the frame's passes see
+  render_math::InstanceBatches batches;   // what the pass being drawn sees, in runs of a mesh
+  render_detail::SlotBuffer slots;        // the record numbers of what the frame's passes see
   render_detail::SlotBuffer piece_slots;  // and of the copies whose piece of a mesh a pass sees (piece_culling.hpp)
   std::vector<float> seen_pieces;         // (room for them, kept from pass to pass)
+  render_math::View objects_view;         // the view the last objects' pass gathered its copies by
+  render_math::View camera_objects_view;  // and the camera's: the motion pass draws the same pieces
   static constexpr std::uint64_t kNeverLaidOut = std::numeric_limits<std::uint64_t>::max();
   std::uint64_t scatter_version = 0;                        // of the scattered copies laid out (see Scattered)
   render_detail::ScatterQuality scatter_quality;            // what of them they were laid out with
@@ -1272,7 +1275,7 @@ struct Renderer::Impl {
   void send_motion_view(const Shader& program, const render_detail::MotionUniforms& at);
   // Whether the lit pass writes where its opaque surfaces moved from, in place of the motion pass:
   // into the picture's second color (several samples a pixel only where the card has textures of
-  // them; elsewhere the motion pass draws it).
+  // them; elsewhere, or when it is drawn apart, the motion pass draws it).
   bool motion_in_lit() const;
   void begin_lit_motion();
   void end_lit_motion();

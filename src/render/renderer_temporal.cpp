@@ -99,12 +99,13 @@ void Renderer::Impl::jitter_view() {
 
 // --- Where things moved from --------------------------------------------------------------------
 
+// (The camera's copies, by the camera's view: a piece its lit pass left out is left out here too.)
 void Renderer::Impl::draw_motion(std::size_t first, Vec3 viewer) {
   rlEnableFramebuffer(motion.id);
   ClearBackground(kNoMotion);
   rlDisableColorBlend();  // motion is written as it is
   ObjectPass objects{begin_mesh_pass(motion_shader, motion_instance_slot), motion_uniforms.skinned,
-                     motion_morph_locations(), render_math::AlphaPass::Motion, render_math::View{}};
+                     motion_morph_locations(), render_math::AlphaPass::Motion, camera_objects_view};
   send_motion_frame(viewer);
   send_size_angle(motion_shader, size_angle_drawn);
   draw_batches(first, objects);
@@ -142,6 +143,7 @@ bool Renderer::Impl::temporal_wanted(const Environment& env) const {
 
 bool Renderer::Impl::motion_in_lit() const {
   if (!temporal.on) return false;
+  if (motion_apart) return false;
   return scene_samples.framebuffer == 0 || scene_samples.motion != 0;
 }
 

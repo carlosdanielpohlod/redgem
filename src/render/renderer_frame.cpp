@@ -173,6 +173,7 @@ std::size_t Renderer::Impl::draw_opaque(Vec3 viewer, bool sampled, bool own_moti
   if (own_motion) begin_lit_motion();
   begin_screen_shade();
   const std::size_t first = draw_objects(false, viewer);
+  camera_objects_view = objects_view;
   end_screen_shade();
   if (own_motion) end_lit_motion();
   depth_first = false;

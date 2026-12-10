@@ -210,6 +210,8 @@ const QualityCaps& Renderer::quality() const { return impl_->quality; }
 
 void Renderer::allow_temporal_antialias(bool allowed) { impl_->temporal_allowed = allowed; }
 
+void Renderer::draw_motion_apart(bool apart) { impl_->motion_apart = apart; }
+
 void Renderer::set_clock(std::optional<double> seconds) { impl_->clock = seconds; }
 
 void Renderer::set_images_dir(const std::filesystem::path& dir) {
