@@ -107,7 +107,12 @@ the same pull request.
   `NetworkSync` sends where the owner's character went, and on the other machines a character
   following a graph received from the owner is not pinned (its root moves in the pose).
 - A script that scales an object with a body makes its body (and those under it) anew, on the
-  layer and of the type it had: a dynamic body stops, and a joint a script added to it goes.
+  layer and of the type it had: a dynamic body stops, its contacts and a trigger's overlaps start
+  over (their enter events come again), a mass or gravity scale a script set goes back to its
+  properties, and a joint a script added to it goes. One a joint of the scene holds keeps its
+  colliders' size instead (said once). A scale animated every frame remakes the body every frame.
+- A placed object's impostor (the `impostor_from` property) that starts farther than asked, where
+  it is sharp, leaves the object's own last level drawn over the gap; a scattered set's moves out.
 - Hit boxes (`Hitboxes.build`) are made at run time only (the editor does not show or place them).
   A hit box whose bone is scaled gets a new body (on the layer and of the type it had): a joint a
   script added to it goes, and a clip that animates the bone's scale rebuilds it every frame.

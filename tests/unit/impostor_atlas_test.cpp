@@ -274,6 +274,13 @@ TEST_CASE("an impostor moved out to where it is sharp takes its last level out a
   const ScatterSet moved = impostor_moved_out(forest(kImpostorFrom), kImpostorFrom + kMoved);
   CHECK(moved.impostor.from == doctest::Approx(kImpostorFrom + kMoved));
   CHECK(moved.lods.front().from == doctest::Approx(kLodFrom + kMoved));
+  // An impostor that waited for its last level to fade in moves on from where it started.
+  constexpr float kLateLevel = kImpostorFrom - 1.0f;  // fades in till past the impostor asked for
+  ScatterSet late = forest(kImpostorFrom);
+  late.lods.front().from = kLateLevel;
+  const ScatterSet late_moved = impostor_moved_out(late, kImpostorFrom + kMoved);
+  CHECK(impostor_from(late_moved) == doctest::Approx(kImpostorFrom + kMoved));
+  CHECK(late_moved.lods.front().from + kFade == doctest::Approx(kImpostorFrom + kMoved));
   // Not moved nearer than it asked: as it was.
   const ScatterSet kept = impostor_moved_out(forest(kImpostorFrom), kImpostorFrom - kMoved);
   CHECK(kept.impostor.from == doctest::Approx(kImpostorFrom));

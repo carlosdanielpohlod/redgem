@@ -188,11 +188,14 @@ float impostor_from(const ScatterSet& set) {
   return std::max(set.impostor.from, fully_drawn_from(last_own, set.fade));
 }
 
+// (Measured from where the impostor started, not where it was asked for: it waits for the last
+// level to fade in.)
 ScatterSet impostor_moved_out(ScatterSet set, float from) {
-  if (!set.impostor.on() || from <= set.impostor.from) return set;  // (none: its distance is endless)
-  const float moved = from - set.impostor.from;
+  if (!set.impostor.on()) return set;  // (none: its distance is endless)
+  const float started = impostor_from(set);
+  if (from <= started) return set;
   set.impostor.from = from;
-  if (!set.lods.empty()) set.lods.back().from += moved;
+  if (!set.lods.empty()) set.lods.back().from += from - started;
   return set;
 }
 
