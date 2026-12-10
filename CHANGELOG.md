@@ -243,6 +243,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- `tools/blender/run.sh` fails when its scene builder raises an error, instead of passing with
+  the scene half written (Blender ends a script that raised with success unless told otherwise).
 - The host no longer drops a player's input command that arrives after a newer one (the network
   delivered them out of order): it takes its place in line. Only repeats, and commands older than
   one already taken or skipped, count as `old` in `Network.input_stats`.
