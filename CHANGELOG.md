@@ -81,10 +81,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   `tools/blender/build_arena.py`): the `fps` template's rounds in a brick-walled asphalt yard under
   a late afternoon sky, the sun low and warm and the shadows long, with scanned cars, road barriers,
   barrels, crates, a hydrant, a stove, a generator and gas tanks for cover. The yard is worn: grime
-  up the foot of its walls, rain streaks down from their tops, puddles of still water mirroring the
-  walls and the sky on patches of damp asphalt, and power lines slung across it. Its test walks,
-  checks that the cover stops shots, that both soldiers face the way they look and that puddles lie
-  on both halves, and wins a round against the bot. Its soldiers are realistic people (MakeHuman's
+  in soot, mud and green damp up the foot of its walls, soot and rust streaks down from their
+  tops, rain-run stains between, puddles of still water mirroring the walls and the sky on patches
+  of damp asphalt, and power lines slung across it. Its test walks, checks that the cover stops
+  shots, that both soldiers face the way they look, that every wall is worn and that puddles lie on
+  both halves, and wins a round against the bot. Its soldiers are realistic people (MakeHuman's
   CC0 bodies, weathered skins lit as skin, with pores, cropped hair and lashes, sweater, cargo
   pants, M1 helmet, boots and gloves, built with MPFB at build time), one team's man light-skinned
   and the other's dark, holding an AKM in both hands through every clip; the first-person gun is the
@@ -269,6 +270,25 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   with auto exposure adapted to shade). The sky glows only from 6 EV above middle grey: the sun's disc still does. The
   threshold also takes the environment's `exposure` into account, and each glow texel gathers
   every pixel under it, so a thin highlight no longer flickers.
+- Temporal anti-aliasing no longer smears detail while the camera turns slowly: the frames before,
+  read between texels each frame, blurred a little more every frame (a fifth of a striped wall's
+  detail was gone). They now count for less (seven tenths) once a pixel moves half a pixel a
+  frame; where nothing moves the picture is as before.
+- Contact shadows and ambient occlusion no longer slide while the camera turns or moves without
+  temporal anti-aliasing (and wherever the lit pass does not write motion). They are drawn from the
+  frame before and were read at the same spot on the screen, so each frame darkened open ground
+  beside what cast them, as far off as the camera had turned. They are now read where each point
+  was seen that frame. The strip a quick turn brings in at the picture's edge borrows the shade of
+  the nearest spot on the last picture's edge, not of the spot it is at now (the dark foot of a
+  rock the turn had moved inward).
+- A waterfall's sheet no longer ends in square-cut sides and a flat slab at its lip: its sides fray
+  into strands over a wider band that wanders in and out down the fall, each side its own way, and
+  its crest breaks along its ropes where it starts. A waterfall's basin landing in a river made
+  before it takes the river's look (not the falling water's color) and lies 3 cm under its
+  surface: the two no longer meet in a hard seam of pale and dark water, nor flicker where they
+  overlap.
+- The fps template's soldiers face the way their fighter looks: they stood turned around, so they
+  ran backwards and fought with their backs to their foes. A new template test checks it.
 - `tools/blender/run.sh` fails when its scene builder raises an error, instead of passing with
   the scene half written (Blender ends a script that raised with success unless told otherwise).
 - The host no longer drops a player's input command that arrives after a newer one (the network

@@ -11,15 +11,23 @@ inline constexpr const char* kLitScreenShade = R"GLSL(
 uniform sampler2D screenShade;    // r: open to the ambient light, g: open to the sun (contact shadows)
 uniform float screenShadeAmount;  // how dark the ambient occlusion gets; 0: neither is read
 uniform vec2 screenShadeTexel;    // the size of one of the picture's pixels, as a share of it
+uniform mat4 screenShadeView;     // world to the picture of the camera they were drawn for
 
 // Whether `uv` lies on the picture.
 bool onPicture(vec2 uv) { return all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0))); }
 
 // Where the fragment was on the last frame's picture: as the motion says where it is written (with
-// temporal anti-aliasing), else where it is now.
-vec2 lastPictureAt() {
+// temporal anti-aliasing), else where its place is seen by the camera the shade was drawn for (what
+// moved since is read where it is now). Read where the fragment is now instead, a turning camera
+// put the shade of what it saw a frame ago on what it sees now: dark contact shadows on the open
+// ground beside what cast them, slid as far as the camera turned. `behind`: the place was behind
+// that camera, on no picture.
+vec2 lastPictureAt(out bool behind) {
+  behind = false;
   if (writesMotion > SWITCH_ON && beforeClip.w > 0.0) return beforeClip.xy / beforeClip.w * HALF + HALF;
-  return gl_FragCoord.xy * screenShadeTexel;
+  vec4 then = screenShadeView * vec4(fragPosition, 1.0);
+  behind = then.w <= 0.0;
+  return behind ? vec2(0.0) : then.xy / then.w * HALF + HALF;
 }
 
 // How much of the sun an occluded crease still gets (a micro-shadow): in a crease open to only part
@@ -43,18 +51,22 @@ bool sameDistance(vec4 shade) {
 }
 
 // The shade here: read where the fragment was on the last picture. When it was off that picture (a
-// turn of the camera has just brought it into view), it is borrowed from the spot it is at now,
-// which showed what the turn has since moved inward: most often the surface right beside it, of
-// the same kind (grass beside grass). Left open instead, the strip a turn brings in at the
-// picture's edge flashed bright for a frame, all along the turn. But a quick turn brings in a wide
-// strip, where that spot showed something else (looking down from a tree's crown, its leaves and
-// branches): borrowed, their deep shade darkened the ground as a dark rectangle. So it is borrowed
-// only from a surface as far from the eye, and left open otherwise.
+// turn of the camera has just brought it into view), it is borrowed from the nearest spot on that
+// picture's edge, which showed the surface right beside it: most often of the same kind (grass
+// beside grass). Left open instead, the strip a turn brings in at the picture's edge flashed bright
+// for a frame, all along the turn. Borrowed from the spot it is at now instead, a quick turn's wide
+// strip took the shade of whatever the turn had since moved inward: the dark foot of a rock
+// stood on open ground beside it. Behind where the camera looked, it is borrowed from the spot it
+// is at now. Either way the shade read is kept only when it was worked out for a surface as far
+// from the eye, and left open otherwise: ground a step has just uncovered does not take the deep
+// shade of the rock that hid it, nor the ground under a tree's crown that of its leaves and
+// branches (seen at that spot of the picture before, they darkened it as a dark rectangle).
 vec4 screenShadeRead() {
-  vec2 uv = lastPictureAt();
-  if (onPicture(uv)) return texture(screenShade, uv);
-  vec4 borrowed = texture(screenShade, gl_FragCoord.xy * screenShadeTexel);
-  return sameDistance(borrowed) ? borrowed : vec4(1.0);
+  bool behind;
+  vec2 uv = lastPictureAt(behind);
+  vec2 at = behind ? gl_FragCoord.xy * screenShadeTexel : clamp(uv, vec2(0.0), vec2(1.0));
+  vec4 shade = texture(screenShade, at);
+  return sameDistance(shade) ? shade : vec4(1.0);
 }
 
 // Far from the eye the camera's ambient occlusion misses what covers a surface from above: a

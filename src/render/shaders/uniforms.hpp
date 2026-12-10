@@ -168,6 +168,7 @@ inline constexpr const char* kToSunView = "toSunView";
 inline constexpr const char* kViewModelDepths = "viewModelDepths";
 inline constexpr const char* kViewModelTanHalfFov = "viewModelTanHalfFov";
 inline constexpr const char* kScreenShadeTexel = "screenShadeTexel";
+inline constexpr const char* kScreenShadeView = "screenShadeView";
 inline constexpr const char* kContrast = "contrast";
 inline constexpr const char* kToneCurve = "toneCurve";
 inline constexpr const char* kSaturation = "saturation";

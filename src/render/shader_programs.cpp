@@ -111,6 +111,7 @@ constexpr LitUniform kLitUniforms[] = {
     {&LitUniforms::screen_shade, shaders::kScreenShade},
     {&LitUniforms::screen_shade_amount, shaders::kScreenShadeAmount},
     {&LitUniforms::screen_shade_texel, shaders::kScreenShadeTexel},
+    {&LitUniforms::screen_shade_view, shaders::kScreenShadeView},
     {&LitUniforms::skin, shaders::kSkin},
     {&LitUniforms::view_model_shadow_map, shaders::kViewModelShadowMap},
     {&LitUniforms::view_model_light, shaders::kViewModelLight},

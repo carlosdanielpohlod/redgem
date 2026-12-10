@@ -38,14 +38,15 @@ the same pull request.
 
 - Ambient occlusion and contact shadows are drawn from the camera's depth after a frame and read by
   the next one, where each surface was then. A surface that has just come into view (behind a
-  moving edge) takes the shade of what hid it for that one frame, and one a turn of the camera has
-  just brought in at the picture's edge takes the shade of what was at that spot of the picture
-  when that was about as far from the eye (within a factor of 1.5), and none otherwise: a quick
-  nod over ground near the horizon, or a fast move past a wall right beside the eye, can leave
-  that strip brighter for a frame. Without temporal anti-aliasing,
-  or where the lit pass does not write its own motion (OpenGL ES with `msaa`), the shade is read
-  where the surface is now, so it trails a frame behind a moving camera, and the first frame after a
-  camera cut takes the last view's.
+  moving edge) is left unshaded for that one frame (or takes the shade of what hid it, when that
+  was about as far from the eye), and one a turn of the camera has
+  just brought in at the picture's edge takes the shade of the nearest spot on that edge when that
+  was about as far from the eye (within a factor of 1.5), and none otherwise: a quick nod over
+  ground near the horizon, or a fast move past a wall right beside the eye, can leave that strip
+  brighter for a frame. Without temporal anti-aliasing, or where the lit pass does not write its
+  own motion (OpenGL ES with `msaa`), the shade is read where the camera saw each point a frame
+  before, not where a moving object was: the shade of a moving object trails a frame behind it,
+  and the first frame after a camera cut takes the last view's.
 - Ambient occlusion darkens the ambient light (the sky's and the reflections'), and dims the sun in
   creases a little as the sun's angle says. Contact shadows look about 0.6 m toward the sun in the
   picture: something seen in front of that ray, though off to one side of it, can still shadow it
@@ -170,10 +171,13 @@ the same pull request.
 - Ground cover cards (`GroundCover.field`) are flat pictures (crossed in pairs with `crossed:`).
   Each cell's own look (`weights:`, `lies:`) needs an atlas of at most 32 cells. Far off, a cell's
   cut-out thins as its picture's smaller mipmaps blur its alpha.
-- Temporal anti-aliasing (`antialias = "temporal"`) smears detail when the camera moves fast,
-  such as a chase camera behind a fast car. Local high-motion and opening-edge rejection reduces
-  history accumulation. Previous-frame depth rejects history from hidden or newly revealed
-  surfaces, with previous skin and object poses included. The depth check accepts a match within a
+- Temporal anti-aliasing (`antialias = "temporal"`) softens detail a little while the camera
+  moves: the frames before are read between texels each frame, which blurs them. Once a pixel
+  moves half a pixel a frame they count for less, so a slow turn keeps about nine tenths of the
+  detail, at the cost of a little more shimmer while it moves; fast motion (a chase camera behind
+  a fast car) is mostly this frame's, sharp but less smoothed. Local high-motion and opening-edge
+  rejection reduces history accumulation. Previous-frame depth rejects history from hidden or
+  newly revealed surfaces, with previous skin and object poses included. The depth check accepts a match within a
   texel, so history from a surface that disappeared can survive along its outline for a frame,
   held back only by color clipping. Where a cut-out's edge (a leaf's, partly opaque texels) lies
   over another cut-out's edge, the depth check is looser: the frames before are kept, held to the
@@ -216,7 +220,9 @@ the same pull request.
   meters out from it), not by where the drops land: rock under an overhang or on the far side of a
   boulder is wet as much as rock facing the fall, characters and plants standing in it are wet
   too (metal is not), and only the four waterfalls nearest the camera wet anything: passing more,
-  the rock round one dries or wets at once as another comes nearer. Removing a river or a
+  the rock round one dries or wets at once as another comes nearer. A waterfall's basin takes the
+  look of a river only when that river was made first: made the other way round, the basin keeps
+  the fall's own look and can show a seam where the two meet. Removing a river or a
   waterfall keeps its material and mesh until the scene loads again. They are made by scripts
   while the game runs, not placed in the editor.
 - KTX2 pictures that bring their own smaller copies keep them as made; deeper than 8-bit pictures

@@ -95,8 +95,15 @@ void Renderer::Impl::draw_occlusion(float amount) {
   send(occlusion_shader, shaders::kViewModelTanHalfFov, std::tan(view_model_fov * DEG2RAD * kHalf));
   apply_effect(occlusion_a, occlusion_shader, depth_view);
   blur_occlusion();
+  note_screen_shade(amount);
+}
+
+// What the next frame's lit pass reads of the occlusion just drawn: how dark it gets, and the scene
+// and the camera it was drawn of.
+void Renderer::Impl::note_screen_shade(float amount) {
   screen_shade_amount = amount;
   screen_shade_scene = scene_uploads;
+  screen_shade_view = camera_clip;
 }
 
 // Where the view model's depths are in the picture's, for a pass that reads them (none: no view model).
@@ -120,11 +127,12 @@ void Renderer::Impl::blur_occlusion() {
 
 // Only the camera's own opaque surfaces: what is seen through, reflected or held in hand has
 // other depths than the ones the occlusion was drawn from.
-void Renderer::Impl::begin_screen_shade() {
+void Renderer::Impl::begin_screen_shade(const Matrix& seen_from) {
   if (!screen_shade_readable()) return;
   bind_for_the_frame(shader, lit_uniforms.screen_shade, kScreenShadeSlot, occlusion_a.texture.id);
   send(shader, lit_uniforms.screen_shade_amount, screen_shade_amount);
   send(shader, lit_uniforms.screen_shade_texel, Vector2{texel_of(hdr.texture.width), texel_of(hdr.texture.height)});
+  SetShaderValueMatrix(shader, lit_uniforms.screen_shade_view, seen_from);
 }
 
 void Renderer::Impl::end_screen_shade() {
