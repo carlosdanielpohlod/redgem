@@ -39,7 +39,7 @@ Environment in the editor, or a Blender empty) sets the mood through its propert
 | `fog_sun_scatter` | experimental: how much sunlight the fog throws toward the eye: looking toward the sun, fog glows (0, the default, is none; 1 is a lot) |
 | `haze` | experimental: the thin air of long distances, per meter (0, the default, is none; 0.0002 to 0.001 suits open land): far hills turn pale and blue, as it takes blue out of their light first. It thins with height too, by e every 1200 m |
 | `ambient`, `exposure` | strength of the sky's light, overall brightness |
-| `bloom`, `vignette`, `sun_glow` | glow around bright things (what shows over 3 EV above middle grey, past where the tone curve keeps detail), dark corners, the sun's disc and halo (0 turns each off) |
+| `bloom`, `vignette`, `sun_glow` | glow around bright things (what shows over 3 EV above middle grey, past where the tone curve keeps detail; the sky only over 6 EV, so a bright overcast does not glow over the leaves in front of it but the sun's disc does), dark corners, the sun's disc and halo (0 turns each off) |
 | `wind` | how much foliage sways |
 | `shadows` | darkness of the sun's shadows (0 = none, 1 = full) |
 | `ambient_occlusion` | darkening of the ambient light in creases and contact areas (0 = none, 1 = full); above 0, small contact shadows of the sun too |
@@ -462,7 +462,10 @@ far crown is soft and keeps its holes, hiding as much of the sky as the mesh wou
 are kept about a pixel wide. A copy also casts its shadow as its picture seen from the sun. It cross-fades with the level before
 over `fade` meters, through the same dithered pixels as the levels of detail. It starts once that
 level has faded in, if `impostor_from` is nearer, and is left out if it would start too late to
-fade in before `visible_to`.
+fade in before `visible_to`. It also starts no nearer than where a pixel of its pictures covers
+at most two of the screen's (a tree 6 m tall, on a 720-pixel-high screen with a 60 degree view, is
+sharp from about 12 m with the default atlas): nearer, it would show blurred and rounder than the
+mesh. A larger `impostor_atlas` or fewer `impostor_views` let it start nearer.
 
 Pictures are taken from above the horizon only: a copy seen from below (a tree on a cliff above
 the camera) shows its side. A turned copy is drawn turned, but a mirrored one (a negative scale)

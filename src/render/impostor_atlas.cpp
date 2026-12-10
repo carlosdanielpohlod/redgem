@@ -109,6 +109,16 @@ float cell_share(const ImpostorAtlas& atlas) {
   return static_cast<float>(cell_side(atlas)) / static_cast<float>(atlas.side);
 }
 
+// (Padded on both sides.)
+int picture_side(const ImpostorAtlas& atlas) { return cell_side(atlas) - cell_padding(atlas) - cell_padding(atlas); }
+
+// The sphere shows radius * view_height / (distance * tan_half_fov) pixels across.
+float sharp_impostor_from(const ImpostorAtlas& atlas, float radius, float view_height, float tan_half_fov) {
+  if (view_height <= 0.0f || tan_half_fov <= 0.0f) return 0.0f;
+  const float widest = static_cast<float>(picture_side(atlas)) * kWidestImpostorTexel;
+  return radius * view_height / (widest * tan_half_fov);
+}
+
 float cell_inset(const ImpostorAtlas& atlas) {
   return static_cast<float>(cell_padding(atlas)) / static_cast<float>(cell_side(atlas));
 }

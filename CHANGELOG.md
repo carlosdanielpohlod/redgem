@@ -260,7 +260,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - A tree cross-fading to its impostor no longer shows a larger, lighter ghost of its crown round
   the mesh: each pixel of an impostor now follows its own ray from the eye (seen in perspective, as
   the mesh is), its pictures' depth is followed in two steps instead of one, and the three pictures
-  blended cover no more than one.
+  blended cover no more than one. An impostor also starts no nearer than where a pixel of its
+  pictures covers at most two of the screen's, whatever `impostor_from` says: nearer, its crown
+  is blurred and rounder than the mesh's, and a cross-fade shows the mesh's leaf tips as pale
+  cards round it. A larger `impostor_atlas` lets it start nearer.
+- Bloom no longer spreads a bright sky over the dark leaves in front of it as a pale, crown-shaped
+  glow (a photographed sky, `sky_image`, is often several times brighter than white, more so
+  with auto exposure adapted to shade). The sky glows only from 6 EV above middle grey: the sun's disc still does. The
+  threshold also takes the environment's `exposure` into account, and each glow texel gathers
+  every pixel under it, so a thin highlight no longer flickers.
 - `tools/blender/run.sh` fails when its scene builder raises an error, instead of passing with
   the scene half written (Blender ends a script that raised with success unless told otherwise).
 - The host no longer drops a player's input command that arrives after a newer one (the network

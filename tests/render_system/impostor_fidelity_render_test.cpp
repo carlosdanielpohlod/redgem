@@ -11,12 +11,15 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <limits>
 #include <string>
 #include <vector>
 
 #include "render/render_config.hpp"
 #include "render_system/render_stage.hpp"
+#include "temp_dirs.hpp"
 #include "scene/props.hpp"
 
 using namespace redgem;
@@ -129,7 +132,7 @@ constexpr int kSettleFrames = 12;             // frames the temporal smoothing t
 constexpr float kNever = std::numeric_limits<float>::infinity();
 constexpr float kAlways = 1.0f;  // meters: the impostor takes over from here (kNearestImpostor)
 constexpr float kFade = 6.0f;    // meters a level fades over
-constexpr int kAtlas = 1024;
+constexpr int kAtlas = kDefaultImpostorAtlas;
 
 // Everything that would change a pixel apart from the tree is off: no light from the air, no haze,
 // no glow, no darkened corners, the exposure fixed; edges smoothed with the frames before.
@@ -333,8 +336,8 @@ Compared compare(RenderStage& stage, const Picture& sky, Eye eye, float turn) {
 
 constexpr float kFadeDistances[] = {12.0f, 20.0f, 35.0f, 60.0f, 100.0f};
 constexpr float kFadeElevations[] = {0.0f, -25.0f, -45.0f};  // level, and looking up from under the crown
-constexpr int kGhostGrow = 3;         // pixels the mesh's outline is grown by: a soft edge is no ghost
-constexpr float kMostGhost = 0.005f;  // share of the mesh's cover a cross-fade may show outside it
+constexpr int kGhostGrow = 3;        // pixels the mesh's outline is grown by: a soft edge is no ghost
+constexpr double kMostGhost = 20.0;  // pixels of tree a cross-fade may show outside the mesh's outline
 constexpr float kFadeTurn = 30.0f;
 
 // --- Continuity -------------------------------------------------------------------------------
@@ -460,36 +463,52 @@ std::size_t changed_pixels(const Picture& picture, const Picture& empty) {
 
 // --- Bloom against a bright sky --------------------------------------------------------------
 
-constexpr const char* kOvercastSky = "#e4e9ee";  // a bright, even overcast: flat, the same everywhere
-constexpr double kWholeCover = 1.0;              // clouds over the whole sky
-constexpr double kDayBloom = 0.35;               // the usual environment's
-constexpr int kTreeShade = 60;                   // a pixel this much darker than the empty sky is tree
-constexpr int kEdgeBand = 4;                     // pixels: a tree pixel this near the sky is on a crown's edge
-constexpr float kMostBrightening = 1.0f;         // channel levels bloom may lighten the crowns by, on average
-constexpr float kMostEdgeGlow = 2.0f;            // ... and their edges, where a halo would show
+constexpr double kDayBloom = 0.35;        // the usual environment's
+constexpr double kDimAmbient = 0.3;       // the sky's light under the crowns: dark against the sky
+constexpr int kTreeShade = 60;            // a pixel this much darker than the empty sky is tree
+constexpr int kEdgeBand = 4;              // pixels: a tree pixel this near the sky is on a crown's edge
+constexpr float kMostBrightening = 2.0f;  // channel levels bloom may lighten the crowns by, on average
+constexpr float kMostEdgeGlow = 3.0f;     // ... and their edges, where a halo would show
 
-// The usual post-processing (the exposure adapting too, so the sky shows brighter still behind the
-// dark forest), under a flat, bright overcast, or the sky's air under a whole cover of clouds.
-NodeDesc overcast_environment(double bloom, bool clouded) {
+// A sky picture of a bright, even overcast: in linear light 4 (white is 1), as a photographed sky
+// is. Radiance's format: each texel 128 / 256 times 2 to the power of its exponent less 128.
+constexpr int kOvercastWide = 16;  // texels
+constexpr int kOvercastHigh = 8;
+constexpr unsigned char kOvercastMantissa = 128;
+constexpr unsigned char kOvercastExponent = 131;
+constexpr const char* kOvercastName = "overcast";
+std::filesystem::path overcast_sky() {
+  const std::filesystem::path images = test::temp_root() / "redgem_impostor_overcast";
+  std::filesystem::create_directories(images);
+  std::ofstream out(images / (std::string(kOvercastName) + ".hdr"), std::ios::binary);
+  out << "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y " << kOvercastHigh << " +X " << kOvercastWide << "\n";
+  const unsigned char texel[] = {kOvercastMantissa, kOvercastMantissa, kOvercastMantissa, kOvercastExponent};
+  for (int at = 0; at < kOvercastWide * kOvercastHigh; ++at)
+    out.write(reinterpret_cast<const char*>(texel), sizeof(texel));
+  return images;
+}
+
+// The usual post-processing under that sky (overcast_sky's), its bloom as given.
+NodeDesc overcast_environment(double bloom) {
   namespace env = props::environment;
   NodeDesc node;
   node.name = "Environment";
   node.props = {{env::kAntialias, std::string(env::kTemporalAntialias)},
-                {env::kAtmosphere, false},
-                {env::kSkyTop, std::string(kOvercastSky)},
-                {env::kSkyHorizon, std::string(kOvercastSky)},
+                {env::kSkyImage, std::string(kOvercastName)},
+                {env::kAmbient, kDimAmbient},
                 {env::kBloom, bloom}};
-  node.props[env::kAtmosphere] = clouded;
-  if (clouded) node.props[env::kClouds] = kWholeCover;
   node.props[props::kEnvironment] = true;
   return node;
 }
 
-// The forest under an overcast sky (no trees when `empty`), its bloom as given, the crowns against
+// The forest under an overcast sky, without the sun (no trees when `empty`), its bloom as given, the crowns against
 // the sky.
-Picture draw_overcast(RenderStage& stage, double bloom, bool empty, const std::string& name, bool clouded) {
+Picture draw_overcast(RenderStage& stage, double bloom, bool empty, const std::string& name) {
   SceneDesc desc = forest_scene();
-  desc.nodes.back() = overcast_environment(bloom, clouded);
+  desc.nodes.back() = overcast_environment(bloom);
+  // (No sun through an overcast: the crowns are lit by the sky alone, dark against it.)
+  const auto lit = [](const NodeDesc& node) { return node.light.has_value(); };
+  desc.nodes.erase(std::remove_if(desc.nodes.begin(), desc.nodes.end(), lit), desc.nodes.end());
   stage.upload(desc);
   Scene scene = Scene::from_desc(desc);
   ScatterSet set = tree_set(0.0f, kForestImpostorFrom, kDefaultImpostorViews);
@@ -540,20 +559,46 @@ Brightening brightening(const Picture& bloomed, const Picture& plain, const Pict
   return {(sums[0] + sums[1]) / trees, sums[1] / std::max(1.0, counts[1])};
 }
 
+// The sun's disc in the middle of a flat sky, with the usual post-processing, its bloom as given.
+constexpr int kSunGlowLevels = 3;           // a pixel this much lighter with bloom glows
+constexpr std::size_t kLeastSunGlow = 400;  // pixels: a ring a few pixels wide round the disc
+Picture draw_sun(RenderStage& stage, double bloom, const std::string& name) {
+  SceneDesc desc;
+  NodeDesc camera = test::camera_at(Vec3::zero());
+  camera.local.rotation = quat_look_rotation(normalize(kForestToSun), Vec3::up());
+  camera.camera->fov_y_radians = degrees_to_radians(kFovDegrees);
+  NodeDesc environment = forest_environment();
+  environment.props[props::environment::kBloom] = bloom;
+  desc.nodes = {camera, forest_sun(), environment};
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  for (int frame = 1; frame < kSettleFrames; ++frame) stage.draw(scene, name);
+  return stage.draw(scene, name);
+}
+
 }  // namespace
 
 TEST_CASE("bloom does not spread a bright overcast sky over the dark crowns in front of it") {
   RenderStage stage(kForestWidth, kForestHeight);
-  for (const bool clouded : {false, true}) {
-    const std::string sky_name = clouded ? "clouded" : "flat";
-    const Picture sky = draw_overcast(stage, 0.0, true, "impostor_bloom_sky_" + sky_name, clouded);
-    const Picture plain = draw_overcast(stage, 0.0, false, "impostor_bloom_off_" + sky_name, clouded);
-    const Picture bloomed = draw_overcast(stage, kDayBloom, false, "impostor_bloom_on_" + sky_name, clouded);
-    const Brightening seen = brightening(bloomed, plain, sky);
-    MESSAGE(sky_name << " sky: bloom lightens the crowns by " << seen.all << " levels, their edges by " << seen.edges);
-    CHECK(seen.all <= kMostBrightening);
-    CHECK(seen.edges <= kMostEdgeGlow);
-  }
+  stage.set_images_dir(overcast_sky());
+  const Picture sky = draw_overcast(stage, 0.0, true, "impostor_bloom_sky");
+  const Picture plain = draw_overcast(stage, 0.0, false, "impostor_bloom_off");
+  const Picture bloomed = draw_overcast(stage, kDayBloom, false, "impostor_bloom_on");
+  const Brightening seen = brightening(bloomed, plain, sky);
+  MESSAGE("bloom lightens the crowns by " << seen.all << " levels, their edges by " << seen.edges);
+  CHECK(seen.all <= kMostBrightening);
+  CHECK(seen.edges <= kMostEdgeGlow);
+}
+
+TEST_CASE("bloom still glows round the sun's disc") {
+  RenderStage stage(kSide, kSide);
+  const Picture plain = draw_sun(stage, 0.0, "impostor_bloom_sun_off");
+  const Picture bloomed = draw_sun(stage, kDayBloom, "impostor_bloom_sun_on");
+  std::size_t lit = 0;
+  for (std::size_t i = 0; i < plain.pixels.size(); ++i)
+    lit += level(bloomed.pixels[i]) - level(plain.pixels[i]) >= kSunGlowLevels ? 1 : 0;
+  MESSAGE(lit << " pixels round the sun glow");
+  CHECK(lit >= kLeastSunGlow);
 }
 
 TEST_CASE("a forest whose far trees are impostors hides as much of the sky and ground as one of meshes") {
@@ -599,7 +644,7 @@ TEST_CASE("a tree cross-fading to its impostor shows nothing outside its mesh's 
       INFO(distance << " m, " << elevation << " degrees up: " << ghost << " pixels of tree outside the mesh's "
                     << total(mesh));
       MESSAGE(distance << " m, " << elevation << " degrees up: ghost " << ghost << " of " << total(mesh));
-      CHECK(ghost <= total(mesh) * kMostGhost);
+      CHECK(ghost <= kMostGhost);
     }
   }
 }

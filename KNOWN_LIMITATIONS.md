@@ -150,6 +150,9 @@ the same pull request.
   The pictures are baked each time a game starts (about 150 milliseconds a mesh with the usual 2048 atlas
   and 12 by 12 pictures), not kept on disk. Without temporal anti-aliasing or `msaa`, far crowns
   are cut out where half of a texel is covered, not dithered, and thin out from afar.
+- Bloom tells the sky by its depth: a bright blended effect drawn in front of the sky without
+  writing depth (a particle's flame or flash) needs the sky's higher threshold, 6 EV over middle
+  grey instead of 3, to glow there. Against anything solid it glows as before.
 - The capture of the surroundings (one cube face a frame, for reflections and ambient light) leaves
   out a scattered copy whose radius is under a twentieth of its distance from the camera: a 0.3 m
   clump of grass past 6 m, a 1 m rock past 20 m, a 5 m tree past 100 m. Past that, a reflection

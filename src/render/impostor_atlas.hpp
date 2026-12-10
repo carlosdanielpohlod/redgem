@@ -51,6 +51,26 @@ int deepest_atlas_level(const ImpostorAtlas& atlas);
 // The share of the atlas's side one cell takes: a little under 1 / frames when the cells do not fill
 // it to its edge (a side that frames do not divide).
 float cell_share(const ImpostorAtlas& atlas);
+// Pixels across the sphere a picture is taken of: the cell without its padding.
+int picture_side(const ImpostorAtlas& atlas);
+
+// Screen pixels one pixel of a picture may cover: nearer, the impostor shows blurred and rounder
+// than its mesh, and a cross-fade between them shows the mesh's finer edges as a pale ghost.
+inline constexpr float kWidestImpostorTexel = 2.0f;
+// Meters from which an impostor of a sphere of `radius` meters is sharp enough to be drawn on a
+// picture `view_height` pixels high (`tan_half_fov` the tangent of half the view's height): 0 when
+// the view is not known yet.
+float sharp_impostor_from(const ImpostorAtlas& atlas, float radius, float view_height, float tan_half_fov);
+// The picture's height that distance is reckoned for: in steps of kSharpHeightStep pixels, so
+// dragging a window's edge does not lay the scattered copies out again every frame.
+inline constexpr int kSharpHeightStep = 120;
+inline int sharp_view_height(int height) { return height / kSharpHeightStep * kSharpHeightStep; }
+// Where a level ends, and what it fades over, for an impostor to start in (Impl::sharp_impostor).
+struct LevelEnd {
+  float to = 0.0f;  // meters
+  float fade = 0.0f;
+  float tan_half_fov = 0.0f;
+};
 
 // A point of the grid: 0..1 across it each way.
 struct GridPoint {

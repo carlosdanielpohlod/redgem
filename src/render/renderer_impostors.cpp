@@ -106,6 +106,17 @@ bool card_holds(int side) { return impostor_atlas_allowed(side) && side <= large
 
 }  // namespace
 
+ImpostorDesc Renderer::Impl::sharp_impostor(ImpostorDesc asked, int impostor, float scale,
+                                            const render_math::LevelEnd& end) const {
+  if (!render_math::is_impostor_mesh(impostor)) return asked;
+  const GpuImpostor& made = impostors[render_math::impostor_number(impostor)];
+  const auto height = static_cast<float>(render_math::sharp_view_height(hdr.texture.height));
+  const float sharp =
+      render_math::sharp_impostor_from(made.atlas, made.sphere.radius * scale, height, end.tan_half_fov);
+  if (sharp + end.fade < end.to) asked.from = std::max(asked.from, sharp);
+  return asked;
+}
+
 bool Renderer::Impl::impostor_possible(int mesh, const ImpostorDesc& asked) const {
   if (!is_index_of(mesh, meshes.size()) || blade_mesh(mesh)) return false;
   if (skinned_parts(meshes[static_cast<std::size_t>(mesh)])) return false;

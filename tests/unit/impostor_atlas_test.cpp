@@ -120,6 +120,24 @@ TEST_CASE("a picture's clear edge grows with its cell, and its smaller copies st
   }
 }
 
+TEST_CASE("an impostor starts where a pixel of its pictures covers at most two of the screen's") {
+  constexpr float kRadius = 3.0f;
+  constexpr float kHeight = 720.0f;
+  constexpr float kTan = 0.5f;
+  const ImpostorAtlas fine{kDefaultImpostorViews, kDefaultImpostorAtlas};
+  const ImpostorAtlas coarse{kDefaultImpostorViews, kDefaultImpostorAtlas / 2};
+  const float from = sharp_impostor_from(fine, kRadius, kHeight, kTan);
+  // There the sphere shows twice its picture's pixels across.
+  const float shown = kRadius * kHeight / (from * kTan);
+  CHECK(shown == doctest::Approx(static_cast<float>(picture_side(fine)) * kWidestImpostorTexel));
+  CHECK(sharp_impostor_from(coarse, kRadius, kHeight, kTan) > from);               // a coarser one starts farther
+  CHECK(sharp_impostor_from(fine, kRadius, kHeight * 2.0f, kTan) > from);          // and on a larger screen
+  CHECK(sharp_impostor_from(fine, kRadius, 0.0f, kTan) == doctest::Approx(0.0f));  // no view yet: no limit
+  // Reckoned for the height in steps, a window dragged a few pixels taller keeps it.
+  CHECK(sharp_view_height(kSharpHeightStep * 3 + 1) == kSharpHeightStep * 3);
+  CHECK(sharp_view_height(kSharpHeightStep * 4 - 1) == kSharpHeightStep * 3);
+}
+
 TEST_CASE("an object's impostor_views property is made as fine as its atlas holds") {
   constexpr double kFrom = 100.0;
   constexpr double kSmallAtlas = 512.0;
