@@ -49,6 +49,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `mist_opacity:` for waterfalls (`Waterfall.new`): how opaque the fine mist rising from the foot
+  is, from `0` (none, and no mist emitter) to `1` (as usual, unless given).
 - Waterfalls wet the rock and ground round them: darker, and glossy under a film of water, out to
   `wet:` meters from the sheet and its pool (`Waterfall.new`, `1.5` unless given; `0` keeps them
   dry), the edge of the wet ragged. The four waterfalls nearest the camera wet what is round them.
@@ -146,6 +148,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- A lit particle's forward scatter (`scatter:`) is held to at most two and a half times as bright
+  as with none, seen straight into the sun: a waterfall's mist backlit by a low sun stays a bright
+  veil instead of adding up to a white glow. Spray and drops glow less straight into the sun too.
 - A mesh too large for one draw (a scanned tree of hundreds of thousands of triangles) is cut
   into small pieces of what lies together, and each piece is drawn only where a view sees it: the
   crowns of the trees the camera stands under, above the picture, are no longer drawn. On a dense

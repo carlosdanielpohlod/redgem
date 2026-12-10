@@ -36,6 +36,7 @@ constexpr mrb_float kNoFoam = 0.0;
 constexpr mrb_float kAllFoam = 1.0;
 constexpr int kRiverArgs = 6;
 constexpr int kFallArgs = 8;
+constexpr int kMistArgs = 3;
 constexpr mrb_int kDensityAt = 0;  // in a waterfall's [density, aeration, wet]
 constexpr mrb_int kAerationAt = 1;
 constexpr mrb_int kWetAt = 2;
@@ -208,15 +209,18 @@ mrb_value fall_make(mrb_state* mrb, mrb_value) {
   return show_mesh(mrb, mesh, fall.points.front());
 }
 
-// Waterfall.__mist(object, offset) -> the id of an emitter of the mist (scene/fall_mist.hpp) at
-// `offset` from the object; 0 (none) where particles are not drawn.
+// Waterfall.__mist(object, offset, opacity) -> the id of an emitter of the mist (scene/fall_mist.hpp)
+// at `offset` from the object, its puffs `opacity` (0 to 1) as opaque as usual; 0 (none) where
+// particles are not drawn.
 mrb_value fall_mist_emitter(mrb_state* mrb, mrb_value) {
   mrb_value object, offset;
-  mrb_get_args(mrb, "oo", &object, &offset);
+  mrb_float opacity{};
+  mrb_get_args(mrb, "oof", &object, &offset, &opacity);
   alive_id(mrb, object);
+  const auto share = static_cast<float>(from_to(mrb, opacity, 0.0, kFullMist, "mist_opacity:"));
   if (!context(mrb).renders_particles) return mrb_int_value(mrb, kNoEmitter);
   auto& emitters = required(mrb, context(mrb).particle_emitters, "Waterfall mist needs a running game");
-  FallMist mist = fall_mist();
+  FallMist mist = fall_mist(share);
   mist.burst.position = to_vec3(mrb, offset);
   const int id = emitters.create(scene(mrb), wrapped_handle(mrb, object), mist.burst, mist.rate);
   if (id == kNoEmitter) mrb_raise(mrb, E_RUNTIME_ERROR, "no room for another particle emitter");
@@ -230,7 +234,7 @@ void install_flowing_water_bindings(mrb_state* mrb) {
   mrb_define_class_method(mrb, river, "__make", river_make, MRB_ARGS_REQ(kRiverArgs));
   RClass* fall = mrb_define_class(mrb, "Waterfall", mrb->object_class);
   mrb_define_class_method(mrb, fall, "__make", fall_make, MRB_ARGS_REQ(kFallArgs));
-  mrb_define_class_method(mrb, fall, "__mist", fall_mist_emitter, MRB_ARGS_REQ(2));
+  mrb_define_class_method(mrb, fall, "__mist", fall_mist_emitter, MRB_ARGS_REQ(kMistArgs));
 }
 
 }  // namespace redgem

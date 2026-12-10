@@ -405,12 +405,13 @@ SceneDesc misty_valley() {
   return desc;
 }
 
-// The mist a waterfall's foot lets out, after it has been rising for a while.
-ParticleSystem risen_mist(const Scene& scene) {
+// The mist a waterfall's foot lets out, after it has been rising for a while, `opacity` (0 to 1) as
+// opaque as usual.
+ParticleSystem risen_mist(const Scene& scene, float opacity = kFullMist) {
   ParticleSystem particles;
   particles.set_gravity(kWorldGravity);
   ParticleEmitters emitters;
-  const FallMist mist = fall_mist();
+  const FallMist mist = fall_mist(opacity);
   emitters.create(scene, scene.handle(scene.find("Foot")), mist.burst, mist.rate);
   for (int step = 0; step < kMistSteps; ++step) {
     emitters.advance(kMistStep, scene, particles);
@@ -537,6 +538,14 @@ constexpr double kAgainstSun = 0.9;    // a sheet seen against the sun: about as
 constexpr double kRopeDetail = 0.024;  // a sheet's ropes lit on their sunward sides, its streaks (a smooth
                                        // curtain of soft stripes had 0.017)
 constexpr double kMistGlow = 1.25;     // how much brighter mist is seen against the sun than away from it
+// And at most, seen straight into the sun (with no cap on the puffs' forward scatter it was 2.0).
+constexpr double kMistGlowMost = 1.9;
+constexpr Vec3 kSunInView{0.0f, -0.1f, 1.0f};  // the sun low ahead of the eye, just over the mist
+constexpr float kHalfMist = 0.5f;
+constexpr float kNoMistOpacity = 0.0f;
+constexpr double kFainterMist = 0.7;   // of the usual mist's gain: half as opaque lightens it well under that
+constexpr double kNoMist = 0.1;        // of it: a mist with no opacity lightens next to nothing (what is left is
+                                       // the picture's anti-aliasing settling)
 constexpr double kBoilDetail = 0.008;  // a pool's boils and the seams between them (flat foam had 0.004)
 
 Picture showcase_picture(RenderStage& stage, Vec3 sun_way, bool cliff, const std::string& name) {
@@ -590,7 +599,7 @@ TEST_CASE("a waterfall's spray darkens the rock beside it, and none out of its r
   CHECK(std::abs(region(wet, kCliffAway).mean() - away) < away * kDryAlike);
 }
 
-TEST_CASE("a waterfall's mist glows seen against the sun, and is a faint veil with the sun behind the eye") {
+TEST_CASE("a waterfall's mist glows seen against the sun, never into a white glare, and is a faint veil with the sun behind the eye") {
   RenderStage stage;
   SceneDesc desc = misty_valley();
   desc.nodes[1].props["auto_exposure"] = false;
@@ -600,5 +609,20 @@ TEST_CASE("a waterfall's mist glows seen against the sun, and is a faint veil wi
   scene.at(scene.find("Sun")).local.rotation = quat_look_rotation(normalize(kSunBehind), Vec3::up());
   const double against = mist_gain(stage, scene, mist, "waterfall_mist_against_sun");
   scene.at(scene.find("Sun")).local.rotation = quat_look_rotation(normalize(kSunAhead), Vec3::up());
-  CHECK(against > mist_gain(stage, scene, mist, "waterfall_mist_sun_behind_eye") * kMistGlow);
+  const double behind = mist_gain(stage, scene, mist, "waterfall_mist_sun_behind_eye");
+  CHECK(against > behind * kMistGlow);
+  // Straight into the sun its many puffs over each other stay a bright veil, not a white glow.
+  scene.at(scene.find("Sun")).local.rotation = quat_look_rotation(normalize(kSunInView), Vec3::up());
+  CHECK(mist_gain(stage, scene, mist, "waterfall_mist_into_sun") < behind * kMistGlowMost);
+}
+
+TEST_CASE("a waterfall's mist made fainter (mist_opacity:) lightens what is behind it less") {
+  RenderStage stage;
+  SceneDesc desc = misty_valley();
+  desc.nodes[1].props["auto_exposure"] = false;
+  stage.upload(desc);
+  const Scene scene = Scene::from_desc(desc);
+  const double full = mist_gain(stage, scene, risen_mist(scene), "waterfall_mist_full");
+  CHECK(mist_gain(stage, scene, risen_mist(scene, kHalfMist), "waterfall_mist_half") < full * kFainterMist);
+  CHECK(mist_gain(stage, scene, risen_mist(scene, kNoMistOpacity), "waterfall_mist_none") < full * kNoMist);
 }
