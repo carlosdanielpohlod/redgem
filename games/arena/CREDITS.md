@@ -21,7 +21,8 @@ Every asset is CC0 (no attribution required):
   boots (`toigo_ankle_boots_male`) and gloves (`toigo_gloves_short`). They are put together and
   rigged by [MPFB](https://extensions.blender.org/add-ons/mpfb/), MakeHuman's Blender add-on (GPL,
   run only while building; what it makes is CC0)
-- made by the build: the skin's pores (noise drawn into a picture)
+- made by the build: the grime and rain streaks on the walls, the puddles, the power lines and
+  the skin's pores (noise drawn into pictures, wires hung as cables hang)
 - from [OpenGameArt](https://opengameart.org): the rifle (`AKM` by LonesomeDucky) and its shot (cut
   from `Gunshots` by kurt)
 - from [Kenney](https://kenney.nl): the soldiers' clips (Animated Characters Protagonists, carried

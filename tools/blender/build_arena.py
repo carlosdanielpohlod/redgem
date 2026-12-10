@@ -21,6 +21,7 @@ import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import arena_dressing as dressing  # noqa: E402
 import arena_soldier as soldier  # noqa: E402
 import build_fps as fps  # noqa: E402
 import scene_kit as kit  # noqa: E402
@@ -292,6 +293,7 @@ def build_scene(out_dir):
     kit.reset_scene()
     build_yard()
     build_props()
+    dressing.build_dressing(HALF_YARD, WALL_THICKNESS, WALL_HEIGHT, WALL_HEIGHT + COPING_HEIGHT, MIRROR)
     fps.build_spawns()
     fps.build_people()
     soldier.view_rifle(bpy.data.objects[CAMERA])

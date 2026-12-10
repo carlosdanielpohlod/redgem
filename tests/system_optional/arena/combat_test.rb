@@ -14,6 +14,10 @@ PROP_HALVES = %w[A B].freeze     # a prop copy is named model, its index in PROP
 DIGITS = ("0".."9")
 UP = Vector3.new(0, 1, 0)
 AHEAD = 0.8                     # the least cosine between where a soldier faces and its fighter's forward
+PUDDLES = [[-7.5, 6.5], [7.5, -6.5]].freeze  # (x, z): PUDDLES[0] of arena_dressing.py, on each half
+PUDDLE_DEPTH = 0.05             # meters: a puddle's water is a few centimeters over the asphalt, no deeper
+
+def puddle_at?(x, z) = Water.height_at(x, z)&.between?(0.0, PUDDLE_DEPTH)
 
 def prop_copy?(name) = PROP_HALVES.include?(name[-1]) && DIGITS.cover?(name[-2])
 
@@ -40,6 +44,7 @@ SystemTest.define do |t|
     t.assert("#{fighter.name}'s soldier faces the way it looks") { faces_forward?(fighter) }
   end
   t.assert("the yard has its props") { Scene.objects.count { |object| colliding_prop?(object) } > MIN_PROPS }
+  t.assert("puddles of water lie on both halves") { PUDDLES.all? { |x, z| puddle_at?(x, z) } }
 
   # The bot fires at the player from across the yard: one of its shots in the head would end the
   # round before the player's fire does, so the player takes no damage here.
