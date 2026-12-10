@@ -458,7 +458,103 @@ std::size_t changed_pixels(const Picture& picture, const Picture& empty) {
   return count;
 }
 
+// --- Bloom against a bright sky --------------------------------------------------------------
+
+constexpr const char* kOvercastSky = "#e4e9ee";  // a bright, even overcast: flat, the same everywhere
+constexpr double kWholeCover = 1.0;              // clouds over the whole sky
+constexpr double kDayBloom = 0.35;               // the usual environment's
+constexpr int kTreeShade = 60;                   // a pixel this much darker than the empty sky is tree
+constexpr int kEdgeBand = 4;                     // pixels: a tree pixel this near the sky is on a crown's edge
+constexpr float kMostBrightening = 1.0f;         // channel levels bloom may lighten the crowns by, on average
+constexpr float kMostEdgeGlow = 2.0f;            // ... and their edges, where a halo would show
+
+// The usual post-processing (the exposure adapting too, so the sky shows brighter still behind the
+// dark forest), under a flat, bright overcast, or the sky's air under a whole cover of clouds.
+NodeDesc overcast_environment(double bloom, bool clouded) {
+  namespace env = props::environment;
+  NodeDesc node;
+  node.name = "Environment";
+  node.props = {{env::kAntialias, std::string(env::kTemporalAntialias)},
+                {env::kAtmosphere, false},
+                {env::kSkyTop, std::string(kOvercastSky)},
+                {env::kSkyHorizon, std::string(kOvercastSky)},
+                {env::kBloom, bloom}};
+  node.props[env::kAtmosphere] = clouded;
+  if (clouded) node.props[env::kClouds] = kWholeCover;
+  node.props[props::kEnvironment] = true;
+  return node;
+}
+
+// The forest under an overcast sky (no trees when `empty`), its bloom as given, the crowns against
+// the sky.
+Picture draw_overcast(RenderStage& stage, double bloom, bool empty, const std::string& name, bool clouded) {
+  SceneDesc desc = forest_scene();
+  desc.nodes.back() = overcast_environment(bloom, clouded);
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  ScatterSet set = tree_set(0.0f, kForestImpostorFrom, kDefaultImpostorViews);
+  set.fade = kForestFade;
+  set.places = forest_places();
+  if (!empty) scene.scattered().add(set);
+  for (int frame = 1; frame < kSettleFrames; ++frame) stage.draw(scene, name);
+  return stage.draw(scene, name);
+}
+
+int level(::Color c) { return (c.r + c.g + c.b) / 3; }
+
+bool is_tree(const Picture& plain, const Picture& sky, std::size_t i) {
+  return level(sky.pixels[i]) - level(plain.pixels[i]) >= kTreeShade;
+}
+
+// Whether a pixel of sky lies within kEdgeBand of pixel `i`.
+bool near_sky(const Picture& plain, const Picture& sky, std::size_t i) {
+  const int x = static_cast<int>(i) % plain.width;
+  const int y = static_cast<int>(i) / plain.width;
+  for (int dy = -kEdgeBand; dy <= kEdgeBand; ++dy) {
+    for (int dx = -kEdgeBand; dx <= kEdgeBand; ++dx) {
+      const int nx = std::clamp(x + dx, 0, plain.width - 1);
+      const int ny = std::clamp(y + dy, 0, plain.height - 1);
+      if (!is_tree(plain, sky, static_cast<std::size_t>(ny * plain.width + nx))) return true;
+    }
+  }
+  return false;
+}
+
+// How much bloom lightens the pixels that are tree: all of them, and those on the crowns' edges, on
+// average (the frames' dither changes single pixels either way; a halo lifts them all).
+struct Brightening {
+  double all = 0.0;
+  double edges = 0.0;
+};
+Brightening brightening(const Picture& bloomed, const Picture& plain, const Picture& sky) {
+  double sums[2] = {0.0, 0.0};
+  double counts[2] = {0.0, 0.0};
+  for (std::size_t i = 0; i < plain.pixels.size(); ++i) {
+    if (!is_tree(plain, sky, i)) continue;
+    const int lighter = level(bloomed.pixels[i]) - level(plain.pixels[i]);
+    const int band = near_sky(plain, sky, i) ? 1 : 0;
+    sums[band] += lighter;
+    counts[band] += 1.0;
+  }
+  const double trees = std::max(1.0, counts[0] + counts[1]);
+  return {(sums[0] + sums[1]) / trees, sums[1] / std::max(1.0, counts[1])};
+}
+
 }  // namespace
+
+TEST_CASE("bloom does not spread a bright overcast sky over the dark crowns in front of it") {
+  RenderStage stage(kForestWidth, kForestHeight);
+  for (const bool clouded : {false, true}) {
+    const std::string sky_name = clouded ? "clouded" : "flat";
+    const Picture sky = draw_overcast(stage, 0.0, true, "impostor_bloom_sky_" + sky_name, clouded);
+    const Picture plain = draw_overcast(stage, 0.0, false, "impostor_bloom_off_" + sky_name, clouded);
+    const Picture bloomed = draw_overcast(stage, kDayBloom, false, "impostor_bloom_on_" + sky_name, clouded);
+    const Brightening seen = brightening(bloomed, plain, sky);
+    MESSAGE(sky_name << " sky: bloom lightens the crowns by " << seen.all << " levels, their edges by " << seen.edges);
+    CHECK(seen.all <= kMostBrightening);
+    CHECK(seen.edges <= kMostEdgeGlow);
+  }
+}
 
 TEST_CASE("a forest whose far trees are impostors hides as much of the sky and ground as one of meshes") {
   RenderStage stage(kForestWidth, kForestHeight);
