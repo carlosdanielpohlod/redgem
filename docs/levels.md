@@ -1095,8 +1095,9 @@ halfway down a fall of a few meters). Its spray wets the rock and ground round i
 glossy under a film of water, out to `wet:` meters from its sheet and pool (`1.5` unless given;
 `0` keeps them dry, at most `10`), its edge ragged. Drops fly off both sides of
 the lip. Where it lands a round, lobed foam pool (`pool:` meters, its width unless given; `0` for
-none), clear at its rim and fading in softly, its edge ragged, where it meets rock or a bank (no
-straight line shows where the rock cuts it), churns on whatever water is there, boils of white water welling up and
+none), clear at its rim and fading out softly, its edge ragged, before rock or a bank that stands
+in it (what has a static collider when the waterfall is made: no straight line shows where the rock cuts
+it), churns on whatever water is there, boils of white water welling up and
 drifting over each other, darker seams between them; mist and spray rise from it, glowing seen
 against the sun as droplets do (`scatter:` in the scripting guide's particles). `mist_opacity:` is
 how opaque the fine mist rising from its foot is, from `0` (none) to `1` (as usual, unless given).

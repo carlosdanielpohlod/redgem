@@ -3,6 +3,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <variant>
@@ -280,4 +281,62 @@ TEST_CASE("Waterfall.new takes a profile of steps its sheet hugs, and refuses st
   CHECK(fails(*engine,
               "Waterfall.new(points: [Vector3[0, 9, 0], Vector3[0, 5, 1], Vector3[0, 0, 2]], width: 2, "
               "profile: [[1, 0.2]])"));  // a profile takes only the lip and the foot
+}
+
+namespace {
+
+// A dry scene with one box collider: a cube scaled to `scale`, its middle at `position`.
+SceneDesc box_scene(Vec3 position, Vec3 scale) {
+  SceneDesc scene = dry_scene();
+  MeshDesc cube;
+  cube.primitives = {make_primitive(PrimitiveShape::Cube)};
+  const auto& positions = cube.primitives[0].positions;
+  for (std::size_t i = 0; i < positions.size(); i += kPositionChannels) cube.bounds.include(vec3_from(&positions[i]));
+  scene.meshes = {cube};
+  NodeDesc box;
+  box.name = "Box";
+  box.mesh = 0;
+  box.local.position = position;
+  box.local.scale = scale;
+  box.props["collider"] = std::string("box");
+  scene.nodes.push_back(box);
+  return scene;
+}
+
+struct PoolFoam {
+  std::vector<float> z;  // each vertex's, in the world
+  std::vector<float> white;
+};
+
+// The foam of the pool of a waterfall from (0, 5, 0) to (0, 0, 1), made in `scene`.
+PoolFoam pool_foam(const SceneDesc& scene) {
+  auto engine = engine_for(scene);
+  ruby(*engine, "Waterfall.new(points: [Vector3[0, 5, 0], Vector3[0, 0, 1]], width: 2, pool: 3, mist: false)");
+  const PrimitiveDesc& pool = engine->scene_desc().meshes.back().primitives.back();
+  PoolFoam foam;
+  for (std::size_t vertex = 0; vertex * kPositionChannels < pool.positions.size(); ++vertex) {
+    foam.z.push_back(pool.positions[vertex * kPositionChannels + 2]);  // the lip, its origin, is at z = 0
+    foam.white.push_back(pool.texcoords1[vertex * 2 + 1]);
+  }
+  return foam;
+}
+
+}  // namespace
+
+TEST_CASE("Waterfall.new fades its foam pool out before the rock that stands in it, found by physics") {
+  const PoolFoam foam = pool_foam(box_scene({0.0f, 2.0f, -2.0f}, {10.0f, 6.0f, 4.0f}));  // its face at z = 0
+  float in_rock = 0.0f;
+  float out_front = 0.0f;
+  for (std::size_t vertex = 0; vertex < foam.z.size(); ++vertex) {
+    if (foam.z[vertex] < 0.0f) in_rock = std::max(in_rock, foam.white[vertex]);
+    if (foam.z[vertex] > 1.5f) out_front = std::max(out_front, foam.white[vertex]);
+  }
+  CHECK(in_rock == doctest::Approx(0.0f));
+  CHECK(out_front > 0.3f);
+}
+
+TEST_CASE("Waterfall.new keeps all of its foam pool on the ground it lands on, even ground a little over its foot") {
+  const PoolFoam open = pool_foam(dry_scene());
+  const PoolFoam on_ground = pool_foam(box_scene({0.0f, -0.95f, 0.0f}, {20.0f, 2.0f, 20.0f}));  // top 5 cm up
+  CHECK(on_ground.white == open.white);
 }

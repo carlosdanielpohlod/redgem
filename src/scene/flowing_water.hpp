@@ -70,6 +70,10 @@ struct FallStep {
 struct FallShape {
   std::vector<Vec3> points;
   std::vector<FallStep> profile;
+  // How far out from the pool's middle something solid stands (rock, a bank), in meters, along each
+  // of its kPoolDirections + 1 ways out (pool_direction); empty: nothing. The foam fades out softly
+  // before it, so what cuts the pool leaves no hard line (and the shader does no work for it).
+  std::vector<float> pool_stops;
   float width = 1.0f;
   float speed = 1.0f;
   float pool = 0.0f;
@@ -77,6 +81,14 @@ struct FallShape {
   float aeration = kSheetAeration;  // 0 (clear all the way down) to kMostAeration (white soon)
   float wet = kSheetWet;            // meters, 0 (dry round it) to kMostWet
 };
+
+// The ways out from a pool's middle its rim is laid along (the last the first again).
+inline constexpr int kPoolDirections = 48;
+inline constexpr float kNoPoolStop = 1.0e9f;  // meters: nothing stands in the pool that way
+// The `index`-th way out from a pool's middle (level, a unit long).
+Vec3 pool_direction(int index);
+// Where a fall's pool lies: a little over its foot.
+Vec3 pool_middle(const FallShape& fall);
 
 // The curve the sheet falls along: from the water before the lip, through the given points (or for
 // two, the arc between them).
