@@ -4,6 +4,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <string>
 #include <utility>
@@ -403,10 +404,11 @@ constexpr float kChaseRegionTop = 0.15f;
 constexpr float kChaseRegionBottom = 0.40f;
 constexpr float kChaseMeanError = 0.5f;  // byte mean absolute error against a fresh, same-jitter frame
 
-ImageData chase_stripes() {
-  Image image = GenImageColor(kChaseTextureWidth, kChaseTextureHeight, kChaseStripeBackground);
-  for (int x = 0; x < kChaseTextureWidth; x += kChaseStripeWidth * 2)
-    ImageDrawRectangle(&image, x, 0, kChaseStripeWidth, kChaseTextureHeight, kChaseStripeColor);
+// Green stripes `stripe` texels wide on black, across a picture `width` texels wide.
+ImageData stripes(int width, int stripe) {
+  Image image = GenImageColor(width, kChaseTextureHeight, kChaseStripeBackground);
+  for (int x = 0; x < width; x += stripe * 2)
+    ImageDrawRectangle(&image, x, 0, stripe, kChaseTextureHeight, kChaseStripeColor);
   int size = 0;
   unsigned char* png = ExportImageToMemory(image, ".png", &size);
   ImageData data{std::vector<std::uint8_t>(png, png + size), ".png"};
@@ -434,7 +436,7 @@ NodeDesc chase_car() {
 
 SceneDesc chase_scene(PropertyMap environment) {
   SceneDesc desc;
-  desc.images = {chase_stripes()};
+  desc.images = {stripes(kChaseTextureWidth, kChaseStripeWidth)};
   MaterialDesc wall = test::glowing_material(redgem::Color{0.0f, 0.0f, 0.0f, 1.0f}, 0.0f);
   wall.emissive = Vec3::one() * kGlow;
   wall.emissive_image = 0;
@@ -1043,4 +1045,98 @@ TEST_CASE("smoothed with the frames before, a thin pole drifting in front of cut
   const int drifting = green_columns(drifted(desc, kSlowStride, kDriftFrames, "temporal_pole_over_cut_out_drifting"));
   MESSAGE("pole columns over the cut-out: still " << still << ", drifting " << drifting);
   CHECK(drifting <= still + kPoleLooseColumns);
+}
+
+namespace {
+
+// A camera turning on the spot (a player looking around) over a striped wall: every pixel moves,
+// from about half a pixel to 8 pixels a frame across the middle (256 pixels over 45 degrees), under
+// FAST_PIXELS, where the frames before count most and are read between texels each frame. Read
+// again and again, they lost up to a fifth of the detail. (Faster: see the chase camera's test.)
+constexpr std::array<float, 6> kTurnDegrees{0.1f, 0.2f, 0.3f, 0.6f, 1.0f, 1.5f};  // a frame
+// Long enough for the blur to add up; the last frame shares the first one's jitter.
+constexpr int kTurnFrames = render_math::kJitterPhases * 4;
+constexpr int kTurnTextureWidth = 2048;  // stripes about two and a half pixels wide in the picture
+constexpr float kTurnGlow = 0.6f;        // stripes short of white, so that a blur shows
+constexpr int kTurnStripeWidth = 2;
+constexpr float kTurnRegionTop = 0.3f;  // rows of wall away from its top and bottom edges
+constexpr float kTurnRegionBottom = 0.7f;
+// The stripes' detail (the green steps from pixel to pixel) a smoothed picture keeps of the
+// picture drawn without temporal anti-aliasing: soft edges lose a little, a smear most of it.
+constexpr float kTurnDetailKept = 0.88f;
+constexpr float kStillDetailKept = 0.95f;
+constexpr float kStillSmoothedLeast = 0.02f;
+constexpr float kTurnSmoothedLeast = 0.02f;  // a turning picture differs as much from this frame alone  // and yet a
+                                             // still picture is smoothed: it differs from the raw one
+
+SceneDesc turn_scene(PropertyMap environment) {
+  SceneDesc desc = chase_scene(std::move(environment));
+  desc.images = {stripes(kTurnTextureWidth, kTurnStripeWidth)};
+  desc.materials[0].emissive = Vec3::one() * kTurnGlow;
+  const auto car =
+      std::remove_if(desc.nodes.begin(), desc.nodes.end(), [](const NodeDesc& node) { return node.name == "Car"; });
+  desc.nodes.erase(car, desc.nodes.end());  // the wall alone
+  return desc;
+}
+
+// The last of `frames` + 1 pictures of a camera turning `degrees` a frame, ending looking ahead.
+Picture turn_picture(PropertyMap environment, float degrees, int frames, const std::string& name) {
+  RenderStage stage;
+  stage.set_clock(0.0);
+  const SceneDesc desc = turn_scene(std::move(environment));
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  Picture picture;
+  for (int frame = frames; frame >= 0; --frame) {
+    scene.set_world_rotation(scene.find("Camera"),
+                             quat_from_euler_degrees({0.0f, degrees * static_cast<float>(frame), 0.0f}));
+    picture = stage.draw(scene, name);
+  }
+  return picture;
+}
+
+bool in_turn_region(int y, const Picture& picture) {
+  const float down = static_cast<float>(y) / static_cast<float>(picture.height);
+  return down > kTurnRegionTop && down < kTurnRegionBottom;
+}
+
+// The green steps from each pixel to the next across the wall's middle rows, squared: a soft edge
+// spreads a step over pixels, which adds up to less.
+float stripe_detail(const Picture& picture) {
+  float total = 0.0f;
+  for (int y = 0; y < picture.height; ++y) {
+    if (!in_turn_region(y, picture)) continue;
+    for (int x = 0; x + 1 < picture.width; ++x) {
+      const auto i = static_cast<std::size_t>(y * picture.width + x);
+      const auto step = static_cast<float>(picture.pixels[i].g - picture.pixels[i + 1].g);
+      total += step * step;
+    }
+  }
+  return total;
+}
+
+}  // namespace
+
+TEST_CASE("a camera turning, slowly or fast, keeps the detail of the picture drawn without temporal anti-aliasing") {
+  const float raw = stripe_detail(turn_picture({}, 0.0f, 0, "temporal_turn_raw"));
+  const Picture fresh = turn_picture(temporal(), 0.0f, 0, "temporal_turn_fresh");  // this frame alone
+  REQUIRE(raw > 0.0f);
+  for (const float degrees : kTurnDegrees) {
+    const Picture turned = turn_picture(temporal(), degrees, kTurnFrames, "temporal_turn");
+    const float kept = stripe_detail(turned) / raw;
+    const float smoothed = distance_between(turned, fresh) / (total_greenness(fresh) + 1.0f);
+    MESSAGE("turning " << degrees << " degrees a frame keeps " << kept << " of the detail, smoothed " << smoothed);
+    CHECK(kept > kTurnDetailKept);
+    CHECK(smoothed > kTurnSmoothedLeast);  // the frames before still count
+  }
+}
+
+TEST_CASE("a still camera's smoothed picture keeps its detail, its edges softened") {
+  const Picture raw = turn_picture({}, 0.0f, 0, "temporal_still_raw");
+  const Picture still = turn_picture(temporal(), 0.0f, kTurnFrames, "temporal_still_smoothed");
+  const float kept = stripe_detail(still) / stripe_detail(raw);
+  const float smoothed = distance_between(still, raw) / (total_greenness(raw) + 1.0f);
+  MESSAGE("still: keeps " << kept << " of the detail, " << smoothed << " away from the raw picture");
+  CHECK(kept > kStillDetailKept);
+  CHECK(smoothed > kStillSmoothedLeast);
 }

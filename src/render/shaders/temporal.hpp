@@ -55,6 +55,12 @@ const float REJECT_MOTION_PIXELS = 32.0;     // faster motion uses this frame al
 const float SPLIT_PIXELS = 2.0;              // the pixel's motion and its nearest neighbour's this far apart: an edge opening
 const float SPLIT_HISTORY_WEIGHT = 0.5;      // where an edge opens (what was behind is newly seen)
 const float REJECT_SPLIT_PIXELS = 4.0;       // a large foreground/background motion disagreement rejects history
+// Read between texels, the frames before come out a little blurred, and the blur adds up frame
+// after frame while the camera turns slowly. Once the pixel moves RESAMPLED_PIXELS a frame (and
+// faster: a moving pixel is read between texels most of the time) they count for this share of
+// what they would. By speed alone, not by where each read falls, so that neighbours count alike.
+const float RESAMPLED_SHARE = 0.7;
+const float RESAMPLED_PIXELS = 0.5;
 // Standard deviations the frames before may stray from the colors around the pixel: far where it
 // stands still (a thin blade, missed by some of the jittered frames, still adds up), near once it
 // moves CLIP_PIXELS a frame (what moved away leaves no trail).
@@ -348,6 +354,9 @@ float historyWeight(vec2 motion, float split, float covered) {
   return weight * historyRetention(motion, split);
 }
 
+// How much reading the frames before blurs them, by the pixel's motion: none when it stands still.
+float resampling(vec2 motion) { return smoothstep(0.0, RESAMPLED_PIXELS, length(motion / texelSize)); }
+
 bool outside(vec2 uv) { return any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))); }
 
 // Every exit stores this frame's depth; rejected color history must not leave stale depth.
@@ -405,7 +414,7 @@ vec3 resolveColor(vec4 now, Motion motion, float slope) {
   DepthMatch match = matchingDepths(previousDepthAt(motion), motion, slope);
   if (match.count == 0) return current;
   float split = splitOf(motion);
-  float weight = historyWeight(motion.nearest, split, motion.covered);
+  float weight = historyWeight(motion.nearest, split, motion.covered) * mix(1.0, RESAMPLED_SHARE, resampling(motion.nearest));
   if (weight <= 0.0) return current;
   if (upscaling >= SWITCH_ON) weight = upscaledWeight(weight, now.a);
   vec3 held = heldHistory(before, length(motion.nearest / texelSize), match, split);

@@ -249,6 +249,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- Temporal anti-aliasing no longer smears detail while the camera turns slowly: the frames before,
+  read between texels each frame, blurred a little more every frame (a fifth of a striped wall's
+  detail was gone). They now count for less (seven tenths) once a pixel moves half a pixel a
+  frame; where nothing moves the picture is as before.
 - Contact shadows and ambient occlusion no longer slide while the camera turns or moves without
   temporal anti-aliasing (and wherever the lit pass does not write motion). They are drawn from the
   frame before and were read at the same spot on the screen, so each frame darkened open ground

@@ -165,10 +165,13 @@ the same pull request.
 - Ground cover cards (`GroundCover.field`) are flat pictures (crossed in pairs with `crossed:`).
   Each cell's own look (`weights:`, `lies:`) needs an atlas of at most 32 cells. Far off, a cell's
   cut-out thins as its picture's smaller mipmaps blur its alpha.
-- Temporal anti-aliasing (`antialias = "temporal"`) smears detail when the camera moves fast,
-  such as a chase camera behind a fast car. Local high-motion and opening-edge rejection reduces
-  history accumulation. Previous-frame depth rejects history from hidden or newly revealed
-  surfaces, with previous skin and object poses included. The depth check accepts a match within a
+- Temporal anti-aliasing (`antialias = "temporal"`) softens detail a little while the camera
+  moves: the frames before are read between texels each frame, which blurs them. Once a pixel
+  moves half a pixel a frame they count for less, so a slow turn keeps about nine tenths of the
+  detail, at the cost of a little more shimmer while it moves; fast motion (a chase camera behind
+  a fast car) is mostly this frame's, sharp but less smoothed. Local high-motion and opening-edge
+  rejection reduces history accumulation. Previous-frame depth rejects history from hidden or
+  newly revealed surfaces, with previous skin and object poses included. The depth check accepts a match within a
   texel, so history from a surface that disappeared can survive along its outline for a frame,
   held back only by color clipping. Where a cut-out's edge (a leaf's, partly opaque texels) lies
   over another cut-out's edge, the depth check is looser: the frames before are kept, held to the
