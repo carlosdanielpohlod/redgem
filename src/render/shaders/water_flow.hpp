@@ -47,15 +47,16 @@ const float WATER_SHEET_LIP_COVER = 0.95;
 const float WATER_SHEET_THIN_SPEED = 4.5;
 const float WATER_SHEET_START_FEATHER = 0.5;  // meters from where it starts on the river (the
                                               // shortest way it starts before its lip)
-// Where it starts is broken along its ropes, not cut straight across: a rope reaches this many meters
-// further up than the hollows beside it (for its whole range), so the crest is no flat slab.
-const float WATER_SHEET_LIP_RAGGED = 0.8;
+// Where it starts is broken along its ropes, not cut straight across: a rope's crest fades in over
+// this share of the start's feather, the hollows beside it over all of it (no later than the
+// shortest way a sheet starts before its lip), so the crest is no flat slab.
+const float WATER_SHEET_ROPE_START = 0.3;
 const float WATER_SHEET_WHOLE = 0.08;      // the pattern's threshold where the sheet is solid (all of it
 const float WATER_SHEET_BROKEN = 0.8;       // shows) and where it is all broken (only its ropes' crests)
 const float WATER_SHEET_CLUMPING = 0.5;     // how much the clumps move that threshold where it breaks
 const float WATER_SHEET_SOFTNESS = 0.1;
 const float WATER_SHEET_FRAYED_SOFTNESS = 0.3;  // where it is all broken (its frayed sides): soft, not cut
-const float WATER_SHEET_FEATHER = 0.3;  // how solid the mesh is before the sheet shows whole
+const float WATER_SHEET_FEATHER = 0.15;  // how solid the mesh is before the sheet shows whole
 const float WATER_SHEET_THIN = 0.2;         // how much a rope's thin parts let through
 const float WATER_SHEET_HOLLOW = 0.55;      // how dark the hollows between ropes are,
 const float WATER_SHEET_CREST_LOW = 0.3;    // all of it up to this far into a rope,
@@ -364,8 +365,8 @@ WaterSheet waterSheet(float footprint) {
   float white = waterSheetWhite() * mix(WATER_SHEET_CLEAR_HOLLOWS, 1.0, rope);
   float thickness = mix(1.0 - WATER_SHEET_THIN, 1.0, rope);
   float feather = smoothstep(0.0, WATER_SHEET_FEATHER, 1.0 - broken);  // to nothing at the mesh's edges
-  float reach = fragTexCoord.y - (HALF - rope) * WATER_SHEET_LIP_RAGGED;  // (ropes first, hollows after)
-  float start = smoothstep(0.0, WATER_SHEET_START_FEATHER, reach);           // melting into the river
+  float starting = WATER_SHEET_START_FEATHER * mix(1.0, WATER_SHEET_ROPE_START, rope);  // (ropes first)
+  float start = smoothstep(0.0, starting, fragTexCoord.y);                             // melting into the river
   float thinned = smoothstep(WATER_SHEET_CLEAR_SPEED, WATER_SHEET_THIN_SPEED, waterFlowSpeed());
   float clear = mix(WATER_SHEET_LIP_COVER, WATER_SHEET_CLEAR_COVER, thinned);
   float cover = whole * thickness * feather * start * mix(clear, 1.0, white);

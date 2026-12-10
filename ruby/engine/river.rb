@@ -40,17 +40,20 @@ class River
     @object = River.__make(name.to_s, points, widths, speed.to_f, foam.to_f, @look)
     @sounds = sound ? River.sounds(River.spaced(points), sound, volume) : []
     @banks = River.banks(points, widths)
-    River.made << self
+    River.alive << self
   end
 
-  # The rivers made and not removed yet.
-  def self.made = (@made ||= [])
+  # The rivers made and not removed yet, those whose object is gone (a scene unloaded) let go.
+  def self.alive
+    @made ||= []
+    @made.select! { |river| river.object&.alive? }
+    @made
+  end
 
   # The first river made whose surface is at `point`, or within `reach` meters of it across (level
   # with it, within LEVEL): the one a waterfall landing there falls into. Nil when there is none.
   def self.under(point, reach = 0.0)
-    made.select! { |river| river.object&.alive? }
-    made.find { |river| river.at?(point, reach) }
+    alive.find { |river| river.at?(point, reach) }
   end
 
   # Each point of the path with half the river's width there.
@@ -84,7 +87,7 @@ class River
   def remove
     @sounds.each { |id| Audio.stop(id) }
     @sounds = []
-    River.made.delete(self)
+    River.alive.delete(self)
     return false unless @object&.alive?
 
     @object.destroy

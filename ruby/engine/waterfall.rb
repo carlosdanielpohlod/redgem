@@ -63,7 +63,7 @@ class Waterfall
   # The fall's look `own` and its basin's round a foot at `foot`, `radius` meters across: the river's
   # it lands in, else the fall's own.
   def self.looks(foot, radius, own)
-    river = River.under(foot, radius)
+    river = radius.positive? ? River.under(foot, radius) : nil
     [own, river ? river.look : own]
   end
 
