@@ -138,7 +138,8 @@ std::size_t Renderer::Impl::lay_out_set(const ScatterSet& authored, std::size_t 
   std::vector<int> own(set.lods.size() + 1, kNoLayout);
   const float scale = render_math::largest_scale(set);
   const int impostor = set.impostor.on() ? impostor_of(set.mesh, set.impostor) : kNoIndex;
-  set.impostor = sharp_impostor(set.impostor, impostor, scale, {set.visible_to, set.fade, laid_out_tan});
+  const ImpostorDesc sharp = sharp_impostor(set.impostor, impostor, scale, {set.visible_to, set.fade, laid_out_tan});
+  set = render_math::impostor_moved_out(std::move(set), sharp.from);
   for (const render_math::DrawnLevel& level :
        render_math::drawn_levels(set, scale, laid_out_tan, scatter_quality.made_reach, impostor)) {
     first = lay_out_level(set, level, first, own);

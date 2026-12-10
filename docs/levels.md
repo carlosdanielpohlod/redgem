@@ -467,7 +467,9 @@ level has faded in, if `impostor_from` is nearer, and is left out if it would st
 fade in before `visible_to`. It also starts no nearer than where a pixel of its pictures covers
 at most two of the screen's (a tree 6 m tall, on a 720-pixel-high screen with a 60 degree view, is
 sharp from about 12 m with the default atlas): nearer, it would show blurred and rounder than the
-mesh. A larger `impostor_atlas` or fewer `impostor_views` let it start nearer.
+mesh. A larger `impostor_atlas` or fewer `impostor_views` let it start nearer. When it starts
+farther than asked, a set's last level of `lods:` moves out as far, keeping the length it was given
+(a far level of a few leaves is not drawn over the gap); the level before it holds till then.
 
 Pictures are taken from above the horizon only: a copy seen from below (a tree on a cliff above
 the camera) shows its side. A turned copy is drawn turned, but a mirrored one (a negative scale)
@@ -846,7 +848,7 @@ regenerates a whole level from code; `tools/blender/scene_kit.py` has helpers to
 | `suspension_travel` | number, meters (default 0.3)          | On a `vehicle`: how far its wheels move up and down; a longer one holds the chassis higher |
 | `suspension_frequency` | number, bounces a second (default 1.5) | On a `vehicle`: how stiff its springs are |
 | `suspension_damping` | 0 to 1 (default 0.5)                 | On a `vehicle`: how much of a bounce its springs damp (1 stops it at once) |
-| `collider` | `box`, `sphere`, `capsule`, `mesh`             | Shape, sized from the mesh bounds × object scale. `collider` alone = static body |
+| `collider` | `box`, `sphere`, `capsule`, `mesh`             | Shape, sized from the mesh bounds × object scale (a script that changes the scale gets colliders of the new size). `collider` alone = static body |
 | `trigger`  | `true`                                         | Trigger volume: fires `on_trigger_enter/exit`, does not collide |
 | `mass`     | number                                         | Mass of dynamic bodies (and of kinematic ones, should a script make them dynamic) |
 | `density`  | number, kg/m³ (default 500)                    | How a dynamic body or vehicle floats in water (1000): less floats, more sinks (see "Water surfaces") |

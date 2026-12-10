@@ -360,13 +360,17 @@ void Engine::take_identity(const GameIdentityReading& identity) {
   context_.game_version = identity.identity.version;
 }
 
+// A script moved, turned or scaled an object: its body goes along (a scaled one is made anew).
+void Engine::follow_transform_write(ObjectId id, TransformWrite write) {
+  if (write == TransformWrite::Scale) return rebuild_scaled(id);
+  bodies::follow_write(scene_, *physics_, id, write);
+  if (water_teleport_write(*physics_, id, write)) water_.forget(scene_.handle(id));
+}
+
 void Engine::connect_context() {
   connect_object_checkpoints();
   context_.on_bindings_changed = [this] { bindings_changed_ = true; };
-  context_.on_transform_written = [this](ObjectId id, TransformWrite write) {
-    bodies::follow_write(scene_, *physics_, id, write);
-    if (water_teleport_write(*physics_, id, write)) water_.forget(scene_.handle(id));
-  };
+  context_.on_transform_written = [this](ObjectId id, TransformWrite write) { follow_transform_write(id, write); };
   context_.spawn = [this](const SpawnRequest& request) { return spawn(request); };
   context_.make_object = [this](const NodeDesc& node, const SpawnRequest& request) {
     return make_object(node, request);

@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <memory>
 #include <map>
+#include <set>
 #include <optional>
 #include <string>
 #include <variant>
@@ -265,6 +266,7 @@ class Engine {
   GameIdentityReading begin_loading();
   void take_identity(const GameIdentityReading& identity);
   void connect_context();
+  void follow_transform_write(ObjectId id, TransformWrite write);
   void connect_profiling();
   void connect_object_checkpoints();
   nlohmann::json capture_object_checkpoint(ObjectHandle object);
@@ -326,7 +328,10 @@ class Engine {
   // bone was scaled gets a body of its new size.
   void snap_hitboxes();
   void snap_hitbox(HitboxBody& hitbox);
-  void rebuild_hitbox(ObjectId id);
+  void rebuild_body(ObjectId id);
+  void rebuild_scaled(ObjectId id);
+  bool remade_when_scaled(ObjectId id);
+  bool jointed(ObjectId id) const;
   void move_by(ObjectId object, const RootMotion& motion);
   // Hands the moments the characters' clips went past to the scripts listening (animation.on).
   void hand_on_animation_events();
@@ -441,7 +446,8 @@ class Engine {
   std::optional<EarsWere> ears_;
   ParticleSystem particles_;
   ParticleEmitters particle_emitters_;
-  std::vector<HitboxBody> hitboxes_;  // hit boxes with bodies (note_hitboxes), while they last
+  std::set<ObjectHandle> kept_scale_told_;  // jointed objects told once their colliders keep their size
+  std::vector<HitboxBody> hitboxes_;        // hit boxes with bodies (note_hitboxes), while they last
   DecalSystem decals_;
   WaterInteractions water_;
   std::vector<ControlCircle> controls_;  // the touch controls of the frame being shown

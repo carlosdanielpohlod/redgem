@@ -254,6 +254,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A scattered set whose impostor starts farther than asked (where its pictures are sharp) no
+  longer shows its last, lightest level over the gap: that level moves out as far, keeping the
+  length it was given, and the level before it holds till then. A tree whose far level has a few
+  leaves no longer looks bare between where its impostor was asked for and where it starts.
+- A script that scales an object with a body (`transform.scale =`) now gives it, and the bodies
+  under it, colliders of the new size, instead of keeping the ones made when the scene loaded
+  and warning once for every such object. A body is made anew only when the scale changes.
 - Far trees drawn as impostors are no longer blocky, holey cut-outs: each texel of their pictures
   keeps the share of it the mesh covered, and they are drawn dithered by it (smoothed by temporal
   anti-aliasing, or by the picture's samples with `msaa`), so a far crown is soft, keeps its holes

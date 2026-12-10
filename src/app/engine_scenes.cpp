@@ -194,15 +194,38 @@ void Engine::snap_hitbox(HitboxBody& hitbox) {
   const ObjectId id = scene_.resolve(hitbox.handle);
   const Transform world = scene_.world_transform(id);
   if (!approx_equal(world.scale, hitbox.scale, kHitboxScaleTolerance)) {
-    rebuild_hitbox(id);
+    rebuild_body(id);
     hitbox.scale = world.scale;
   }
   physics_->teleport(id, world);
 }
 
+// A script scaled an object: the bodies of it and of what it carries are made anew at their size.
+void Engine::rebuild_scaled(ObjectId id) {
+  if (remade_when_scaled(id)) rebuild_body(id);
+  for (const ObjectId child : scene_.at(id).children) rebuild_scaled(child);
+}
+
+// Whether a scaled object's body is made anew: not a hit box's (snap_hitboxes does), nor one a
+// joint of the scene holds or holds to (it would go with the old body: it keeps its size, said once).
+bool Engine::remade_when_scaled(ObjectId id) {
+  if (!physics_->has_object(id) || is_hitbox(id)) return false;
+  if (!jointed(id)) return true;
+  if (kept_scale_told_.insert(scene_.handle(id)).second) {
+    log::warning("object '" + scene_.at(id).name + "': a joint holds it, so its colliders keep the size they had");
+  }
+  return false;
+}
+
+bool Engine::jointed(ObjectId id) const {
+  const ObjectHandle handle = scene_.handle(id);
+  const auto holds = [handle](const auto& entry) { return entry.first == handle || entry.second.other == handle; };
+  return std::any_of(context_.scene_joints.begin(), context_.scene_joints.end(), holds);
+}
+
 // A collider's size is baked into its body: a new one is made at the new size, on the layer and of
 // the type scripts left the old one (a corpse's hit boxes stay off the bullets' layer).
-void Engine::rebuild_hitbox(ObjectId id) {
+void Engine::rebuild_body(ObjectId id) {
   const std::size_t layer = physics_->layer(id);
   const BodyType type = physics_->body_type(id);
   physics_->remove_object(id);

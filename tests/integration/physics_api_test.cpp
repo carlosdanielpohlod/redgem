@@ -84,6 +84,25 @@ TEST_CASE("Physics.raycast keeps its one ignored object, and takes layers and li
              "[:object].name") == "Ground");
 }
 
+TEST_CASE("a script that scales a solid object gives it colliders of its new size, its children's too") {
+  const TempGame game(kShooterGame);
+  NodeDesc pebble = node("Pebble", {3, 0, 0}, {1, 1, 1}, solid());  // 3 m aside, under the rock
+  NodeDesc rock = node("Rock", {0, 4, 0}, {1, 1, 1}, solid("pickup"));
+  constexpr int kRockNode = 2;  // after the camera and the ground
+  pebble.parent = kRockNode;
+  rock.children = {kRockNode + 1};
+  const SceneDesc scene = scene_with({rock, pebble});
+  auto engine = engine_for(game, scene);
+  ruby(*engine, "$from = Vector3.new(0, 10, 0)");
+  CHECK(number(*engine, "Physics.raycast($from, Vector3.down)[:distance]") == doctest::Approx(5.5f));
+  ruby(*engine, "Scene.find('Rock').transform.scale = Vector3.new(4, 4, 4)");  // its top now 6 m up
+  CHECK(number(*engine, "Physics.raycast($from, Vector3.down)[:distance]") == doctest::Approx(4.0f));
+  // On the layer it had: a ray on the pickup layer alone meets it.
+  CHECK(ruby(*engine, "Physics.raycast($from, Vector3.down, layers: [:pickup])[:object].name") == "Rock");
+  // The pebble, 12 m aside and 4 m across now, is met where it is.
+  CHECK(ruby(*engine, "Physics.raycast(Vector3.new(12, 10, 0), Vector3.down)[:object].name") == "Pebble");
+}
+
 TEST_CASE("raycast_all and casts answer nearest first") {
   const TempGame game(kShooterGame);
   const SceneDesc scene = scene_with({node("Pickup", {0, 4, 0}, {1, 1, 1}, solid("pickup")),

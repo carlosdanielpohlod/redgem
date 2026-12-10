@@ -41,6 +41,11 @@ std::vector<DrawnLevel> drawn_levels(const ScatterSet& set, float scale, float t
 
 // Where a set's impostor takes over: its own distance, or once its last own level has faded in.
 float impostor_from(const ScatterSet& set);
+// The set with its impostor starting at `from` when that is farther than it asked (where the
+// impostor is sharp), its last own level moved out as far: that level keeps the length it was
+// given before the impostor, instead of being drawn over the gap (a far level of a few leaves,
+// made to show a few meters, would leave the trees bare there); the level before it holds till then.
+ScatterSet impostor_moved_out(ScatterSet set, float from);
 
 // The bounds holding the meshes of all of a set's own levels (`bounds` by mesh index, in each
 // mesh's own space), which share its copies' records and cells. Not valid when it has none.
