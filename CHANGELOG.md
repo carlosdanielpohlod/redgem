@@ -261,7 +261,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 ### Fixed
 
 - A waterfall's foam pool no longer shows a straight hard edge where rock or a bank cuts it: it
-  fades in softly from what it meets, its edge ragged with its boils.
+  fades out softly before what stands in it (found by the physics when the waterfall is made), its
+  edge ragged. This costs the shader nothing: a first version that read the depth behind each pool
+  pixel made every surface of a scene with water and terrain draw several times slower.
 - A scattered set whose impostor starts farther than asked (where its pictures are sharp) no
   longer shows its last, lightest level over the gap: that level moves out as far, keeping the
   length it was given, and the level before it holds till then. A tree whose far level has a few

@@ -68,8 +68,8 @@ constexpr float kMostSideDepth = 0.15f;
 constexpr std::size_t kTwoPoints = 2;
 
 // --- Pools --------------------------------------------------------------------------------------
-constexpr int kPoolRings = 6;
-constexpr int kPoolSegments = 48;
+constexpr int kPoolRings = 12;  // (fine enough that it fades out over several before rock near its middle)
+constexpr int kPoolSegments = kPoolDirections;
 constexpr float kFirstLobes = 3.0f;       // a pool's rim bulges in a few soft lobes, not a circle
 constexpr float kFirstLobeDepth = 0.12f;  // (of its radius)
 constexpr float kSecondLobes = 5.0f;
@@ -78,6 +78,11 @@ constexpr float kSecondLobeTurn = 1.3f;  // radians: the two sets of lobes out o
 constexpr float kPoolLift = 0.04f;       // meters over the water it lies on
 constexpr float kPoolSpeed = 1.2f;       // m/s out from its middle, slowing to its rim
 constexpr float kPoolCore = 0.2f;        // of its radius all white
+// Meters a pool fades out over before what stands in it, wider and narrower round it (by this share,
+// in this many waves a turn) so the fade's edge is ragged.
+constexpr float kPoolMeets = 0.8f;
+constexpr float kPoolMeetsWobble = 0.5f;
+constexpr float kPoolMeetsWaves = 7.0f;
 constexpr float kFullTurn = kTwo * kPi;
 
 // --- Basins -------------------------------------------------------------------------------------
@@ -377,22 +382,80 @@ float pool_reach(float angle) {
          kSecondLobeDepth * std::sin(kSecondLobes * angle + kSecondLobeTurn);
 }
 
-// A vertex `out` of the way from the pool's middle to its rim: white in its middle, none at its rim.
-void add_pool_vertex(PrimitiveDesc& part, float out, float angle, float pool, Vec3 middle) {
+float segment_angle(int segment) { return kFullTurn * static_cast<float>(segment) / kPoolSegments; }
+
+// Where something stands in a pool, from its middle (level), along each way it does; none along the
+// others (kNoPoolStop: no point).
+struct PoolStops {
+  std::vector<float> along;  // meters out each way (FallShape::pool_stops)
+  std::vector<Vec3> points;
+};
+
+PoolStops pool_stops_of(const std::vector<float>& along) {
+  PoolStops stops{along, {}};
+  for (std::size_t way = 0; way < along.size(); ++way)
+    stops.points.push_back(pool_direction(static_cast<int>(way)) * along[way]);
+  return stops;
+}
+
+bool stands(float along) { return along < kNoPoolStop; }
+
+// Whether the ways `way` and the next both meet something: the line between their points is its edge.
+bool edge_between(const PoolStops& stops, std::size_t way) {
+  return way + 1 < stops.along.size() && stands(stops.along[way]) && stands(stops.along[way + 1]);
+}
+
+float distance_to_segment(Vec3 point, Vec3 from, Vec3 to) {
+  const Vec3 run = to - from;
+  const float t = std::clamp(dot(point - from, run) / std::max(dot(run, run), kEpsilon), 0.0f, 1.0f);
+  return length(point - (from + run * t));
+}
+
+// How far a point of the pool (from its middle) is from what stands in it: its nearest edge (or
+// stand-alone point); kNoPoolStop for none.
+float distance_to_stops(Vec3 offset, const PoolStops& stops) {
+  float nearest = kNoPoolStop;
+  for (std::size_t way = 0; way < stops.points.size(); ++way) {
+    if (!stands(stops.along[way])) continue;
+    const Vec3 to = edge_between(stops, way) ? stops.points[way + 1] : stops.points[way];
+    nearest = std::min(nearest, distance_to_segment(offset, stops.points[way], to));
+  }
+  return nearest;
+}
+
+float stop_at(const std::vector<float>& stops, int segment) {
+  return segment < static_cast<int>(stops.size()) ? stops[static_cast<std::size_t>(segment)] : kNoPoolStop;
+}
+
+// How much of a pool's foam is left at `offset` from its middle: none past what stands in it that
+// way, fading in from what stands nearest over kPoolMeets meters (wider and narrower round the pool,
+// so its edge is ragged, but the same for all of the middle's vertices), all of it far from anything.
+float before_stops(Vec3 offset, const PoolStops& stops, int segment) {
+  if (length(offset) >= stop_at(stops.along, segment)) return 0.0f;
+  const float angle = std::atan2(offset.z, offset.x);  // 0 in the very middle, whichever way it is from
+  const float fade = kPoolMeets * (1.0f + kPoolMeetsWobble * std::sin(kPoolMeetsWaves * angle));
+  return smooth_between(0.0f, fade, distance_to_stops(offset, stops));
+}
+
+// A vertex `out` of the way from the pool's middle to its rim: white in its middle, none at its rim
+// nor where something stands in it.
+void add_pool_vertex(PrimitiveDesc& part, float out, int segment, float pool, Vec3 middle, const PoolStops& stops) {
+  const float angle = segment_angle(segment);
   const float radius = out * pool * pool_reach(angle);
   const Vec3 offset{std::cos(angle) * radius, 0.0f, std::sin(angle) * radius};
-  const float white = 1.0f - smooth_between(kPoolCore, 1.0f, out);
+  const float white = (1.0f - smooth_between(kPoolCore, 1.0f, out)) * before_stops(offset, stops, segment);
   add_vertex(part, {middle + offset, kUp, offset.x, offset.z, kPoolSpeed * (1.0f - out), white});
 }
 
 // The pool's rings (its middle first, as a ring of no radius), and the quads between them.
-PrimitiveDesc pool_part(float pool, int material, Vec3 middle) {
+PrimitiveDesc pool_part(const FallShape& fall, int material, Vec3 middle) {
   PrimitiveDesc part;
   part.material = material;
+  const PoolStops stops = pool_stops_of(fall.pool_stops);
   for (int ring = 0; ring <= kPoolRings; ++ring) {
     const float out = static_cast<float>(ring) / static_cast<float>(kPoolRings);
     for (int segment = 0; segment <= kPoolSegments; ++segment)
-      add_pool_vertex(part, out, kFullTurn * static_cast<float>(segment) / kPoolSegments, pool, middle);
+      add_pool_vertex(part, out, segment, fall.pool, middle, stops);
   }
   add_quads(part, kPoolRings + 1, kPoolSegments);
   return part;
@@ -412,7 +475,7 @@ PrimitiveDesc basin_part(float basin, int material, Vec3 middle) {
   for (int ring = 0; ring < kBasinRows; ++ring) {
     const float out = ring > kBasinRings ? 1.0f + kBasinSkirt : static_cast<float>(ring) / kBasinRings;
     for (int segment = 0; segment <= kPoolSegments; ++segment)
-      add_basin_vertex(part, out, kFullTurn * static_cast<float>(segment) / kPoolSegments, basin, middle);
+      add_basin_vertex(part, out, segment_angle(segment), basin, middle);
   }
   add_quads(part, kBasinRows, kPoolSegments);
   return part;
@@ -450,6 +513,13 @@ std::vector<FlowPoint> fall_curve(const FallShape& fall) {
 
 bool falls_away(const std::vector<Vec3>& points) { return length(lip_direction(points)) > kEpsilon; }
 
+Vec3 pool_direction(int index) {
+  const float angle = segment_angle(index);
+  return {std::cos(angle), 0.0f, std::sin(angle)};
+}
+
+Vec3 pool_middle(const FallShape& fall) { return fall.points.back() + kUp * kPoolLift; }
+
 float fall_speed(float speed, float drop) { return std::sqrt(speed * speed + kTwo * kGravity * std::max(drop, 0.0f)); }
 
 MeshDesc fall_mesh(const std::string& name, const FallShape& fall, int sheet, int pool, Vec3 origin) {
@@ -457,7 +527,7 @@ MeshDesc fall_mesh(const std::string& name, const FallShape& fall, int sheet, in
   mesh.name = name;
   mesh.primitives.push_back(sheet_part(fall, sheet, origin));
   if (fall.pool > 0.0f && !fall.points.empty())
-    mesh.primitives.push_back(pool_part(fall.pool, pool, fall.points.back() + kUp * kPoolLift - origin));
+    mesh.primitives.push_back(pool_part(fall, pool, pool_middle(fall) - origin));
   mesh.bounds = bounds_of(mesh);
   return mesh;
 }

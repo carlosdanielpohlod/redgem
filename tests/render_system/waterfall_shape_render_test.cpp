@@ -244,6 +244,16 @@ constexpr int kAngles = 180;          // one a degree
 constexpr int kSomeFoam = 2000;       // pixels of foam: the pool shows
 constexpr int kLongestStraight = 60;  // pixels of hard edge on one line (the rock cut one 200 long)
 
+// How far out from the pool's middle the cliff's face (z = 0) stands each way.
+std::vector<float> cliff_stops() {
+  std::vector<float> stops;
+  for (int way = 0; way <= kPoolDirections; ++way) {
+    const Vec3 direction = pool_direction(way);
+    stops.push_back(direction.z < 0.0f ? kFoot.z / -direction.z : kNoPoolStop);
+  }
+  return stops;
+}
+
 // A pool against a cliff, seen from `yaw` round it: on a pond (its bed 0.8 m down), or on dry level
 // rock just under it.
 SceneDesc pool_scene(float yaw, bool with_pool, bool dry = false) {
@@ -257,6 +267,7 @@ SceneDesc pool_scene(float yaw, bool with_pool, bool dry = false) {
   FallShape fall;
   fall.points = {kPoolLip, kFoot};
   fall.pool = kPool;
+  fall.pool_stops = cliff_stops();  // (in a game, the physics finds them)
   MeshDesc mesh = fall_mesh("Fall", fall, kSheetMaterial, kPoolMaterial, {});
   mesh.primitives.erase(mesh.primitives.begin());  // the pool alone: its outline is what is measured
   add_object(desc, std::move(mesh), {});
@@ -324,7 +335,7 @@ TEST_CASE("a waterfall's foam pool meets the rock with no straight hard edge, se
   }
 }
 
-TEST_CASE("a waterfall's foam pool on dry level ground shows as much as on a pond: only rock it meets fades it") {
+TEST_CASE("a waterfall's foam pool on dry level ground shows as much as on a pond") {
   RenderStage stage(kSide, kSide);
   const int pond = foam_pixels(draw(stage, pool_scene(kYaws[0], true), "waterfall_pool_pond"),
                                draw(stage, pool_scene(kYaws[0], false), "waterfall_pool_pond_bare"));

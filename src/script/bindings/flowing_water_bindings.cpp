@@ -218,6 +218,36 @@ void profile_arg(mrb_state* mrb, mrb_value steps, FallShape& fall) {
   }
 }
 
+// How far round a pool its stops are looked for, for each meter of its radius (past its lobes).
+constexpr float kPoolSearch = 1.5f;
+
+// A hit nearer than this began inside what it hit (the pool's middle is in it): it does not count.
+constexpr float kInsideHit = 0.01f;
+// A surface whose normal points up more than this is ground under the pool, not something in it.
+constexpr float kGroundUp = 0.7f;
+
+// Whether a ray out from a pool's middle met rock or a bank standing in it.
+bool stands_in_pool(const RaycastHit& hit) { return hit.distance > kInsideHit && hit.normal.y < kGroundUp; }
+
+// How far out from a fall's pool rock or a bank stands way `way`; kNoPoolStop if nothing does. Only
+// what stays put counts: what moves (a player, a crate) would leave a hole after it went.
+float pool_stop(const PhysicsWorld& physics, const FallShape& fall, int way) {
+  const float search = fall.pool * kPoolSearch;
+  for (const RaycastHit& hit : physics.static_surfaces(pool_middle(fall), pool_direction(way), search))
+    if (stands_in_pool(hit)) return hit.distance;
+  return kNoPoolStop;
+}
+
+// How far out from a fall's pool something solid stands each way (FallShape::pool_stops), from the
+// running game's physics; none without it.
+std::vector<float> pool_stops(mrb_state* mrb, const FallShape& fall) {
+  const PhysicsWorld* physics = context(mrb).physics;
+  if (physics == nullptr || fall.pool <= 0.0f) return {};
+  std::vector<float> stops;
+  for (int way = 0; way <= kPoolDirections; ++way) stops.push_back(pool_stop(*physics, fall, way));
+  return stops;
+}
+
 // The looks of a waterfall's falling water (its sheet and pool) and of its basin's calm water.
 struct FallLooks {
   FlowLook fall;
@@ -259,6 +289,7 @@ mrb_value fall_make(mrb_state* mrb, mrb_value) {
   FallShape fall = fall_arg(mrb, points, width, speed, pool);
   body_arg(mrb, body, fall);
   profile_arg(mrb, profile, fall);
+  fall.pool_stops = pool_stops(mrb, fall);
   const auto radius = static_cast<float>(from_to(mrb, basin, 0.0, kMostPoolRadius, "basin:"));
   const MeshDesc mesh = fall_with_basin(mrb, name, fall, radius, {look_arg(mrb, look), look_arg(mrb, basin_look)});
   return show_mesh(mrb, mesh, fall.points.front());

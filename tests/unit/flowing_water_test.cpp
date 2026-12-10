@@ -546,3 +546,29 @@ TEST_CASE("a waterfall's sides reach in and out down the fall, and fray more the
   const float low = second_uv(sheet, (rows - kLeastLipRows) * kSheetColumns + inside, kWhite);
   CHECK(low < high);
 }
+
+TEST_CASE("a waterfall's foam pool fades out softly before what stands in it, and is whole where nothing does") {
+  FallShape fall;
+  fall.points = {{0.0f, 10.0f, 0.0f}, {0.0f, 2.0f, 2.0f}};
+  fall.pool = 3.0f;
+  const auto whites = [&fall] {
+    const PrimitiveDesc pool = fall_mesh("Fall", fall, 0, 1, {}).primitives[1];
+    std::vector<float> white;
+    for (std::size_t vertex = 0; vertex < vertex_count(pool); ++vertex)
+      white.push_back(second_uv(pool, vertex, kWhite));
+    return white;
+  };
+  const std::vector<float> open = whites();
+  fall.pool_stops.assign(kPoolDirections + 1, kNoPoolStop);
+  CHECK(whites() == open);  // nothing standing in it: as it was
+  const float rock = 2.0f;  // farther out than the widest soft fade, so the middle stays whole
+  fall.pool_stops.assign(kPoolDirections + 1, rock);
+  const std::vector<float> walled = whites();
+  const PrimitiveDesc pool = fall_mesh("Fall", fall, 0, 1, {}).primitives[1];
+  const Vec3 middle = position_of(pool, 0);
+  for (std::size_t vertex = 0; vertex < vertex_count(pool); ++vertex) {
+    const float out = length(position_of(pool, vertex) - middle);
+    if (out >= rock) CHECK(walled[vertex] == doctest::Approx(0.0f));         // none past the rock
+    if (out < 0.1f) CHECK(walled[vertex] == doctest::Approx(open[vertex]));  // its middle whole
+  }
+}
