@@ -48,8 +48,10 @@ the same pull request.
   before, not where a moving object was: the shade of a moving object trails a frame behind it,
   and the first frame after a camera cut takes the last view's.
 - Ambient occlusion darkens the ambient light (the sky's and the reflections'), and dims the sun in
-  creases a little as the sun's angle says. Contact shadows look about 0.6 m toward the sun in the
-  picture: something seen in front of that ray, though off to one side of it, can still shadow it
+  creases a little as the sun's angle says. Only what rises over a surface at more than about 17°
+  shades it: a shallow dip, a gentle ramp meeting the floor and the lowest edge of a wall's crease
+  are not darkened. Contact shadows look about 0.6 m toward the sun in the picture: something
+  seen in front of that ray, though off to one side of it, can still shadow it
   (at the side of a block standing on the ground). Both stop by about 40 m and 110 m from the
   camera. See-through surfaces, particles and the view model are not shaded by either; a scene
   with `ambient_occlusion` at 0 has no contact shadows. On graphics with fewer than 26 texture units

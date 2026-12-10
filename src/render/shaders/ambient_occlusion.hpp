@@ -50,6 +50,7 @@ const float CONTACT_FADE_START = 25.0;  // meters: farther, the shadow map shows
 const float CONTACT_FADE_END = 40.0;
 const float SHADE_LOG_NEAREST = -4.0;  // log2 of the meters b holds as 0 (lit_screen_shade.hpp)
 const float SHADE_LOG_SPAN = 16.0;     // ... and from there to 1
+const float RISE_TO_COVER = 0.3;      // sine of the angle over the surface's plane a cover must rise to
 const vec2 NOISE_DIRECTION = vec2(12.9898, 78.233);  // the usual one-line hash: a sine too fast to follow
 const float NOISE_SCALE = 43758.5453;
 
@@ -136,6 +137,23 @@ bool blocked(vec3 probe, float bias) {
   return gap > bias && gap < CONTACT_THICKNESS;
 }
 
+// Whether the surface the depth shows at a probe's pixel (`occluder`) lies in front of the probe.
+bool inFrontOfProbe(vec3 occluder, vec3 probe, float bias) { return occluder.z >= probe.z + bias; }
+
+// How steeply `point` rises over the plane of the surface at `position`: the sine of its angle.
+float riseOver(vec3 position, vec3 normal, vec3 point) { return dot(normalize(point - position), normal); }
+
+// Whether `occluder` covers the surface at `position`: in front of the probe, and, for the world,
+// rising over the surface's plane at more than a slant. Seen at a grazing angle, the ground's
+// gentle rise a step beyond the probe lies in front of it too, and a bank of a few broad faces
+// came out dark on the faces the camera looked along, light on the others: a straight-edged shade
+// that changed as the camera turned (the sun's crease reads it). The view model keeps every cover:
+// its normals, from the nearest texel's depth, are too coarse to judge a slope by.
+bool covers(vec3 position, vec3 normal, vec3 occluder, vec3 probe, float bias, bool held) {
+  if (!inFrontOfProbe(occluder, probe, bias)) return false;
+  return held || riseOver(position, normal, occluder) > RISE_TO_COVER;
+}
+
 // 1 where the sun reaches the surface at `position` past what is right around it, 0 where it does
 // not: a short march toward the sun through the world's depth.
 float sunOpen(vec3 position, vec3 normal, float jitter) {
@@ -180,9 +198,9 @@ void main() {
     if (probe.z > -nearPlane) continue;  // behind the camera: nothing to compare with
     vec2 probeUv = pictureAt(probe, held);
     if (heldOffPicture(probeUv, held)) continue;
-    float sceneZ = -viewDepth(probeUv, held);
-    float inRange = smoothstep(0.0, 1.0, radius / max(abs(position.z - sceneZ), MIN_DEPTH_GAP));
-    occluded += (sceneZ >= probe.z + bias ? 1.0 : 0.0) * inRange;
+    vec3 occluder = viewPosition(probeUv, held);
+    float inRange = smoothstep(0.0, 1.0, radius / max(abs(position.z - occluder.z), MIN_DEPTH_GAP));
+    occluded += (covers(position, normal, occluder, probe, bias, held) ? 1.0 : 0.0) * inRange;
   }
   float open = 1.0 - occluded / float(SAMPLES);
   open = mix(open, 1.0, smoothstep(FAR_FADE_START, FAR_FADE_END, -position.z));
@@ -191,9 +209,9 @@ void main() {
 }
 )GLSL";
 
-// One direction of the occlusion's blur (r and g; b, the distance, is kept), which keeps to one surface: a texel across a
-// jump in depth (an edge) counts for nothing, so that what is behind an edge is not darkened by what
-// is in front of it.
+// One direction of the occlusion's blur (r and g; b, the distance, is kept), which keeps to one surface: a texel across
+// a jump in depth (an edge) counts for nothing, so that what is behind an edge is not darkened by what is in front of
+// it.
 inline constexpr const char* kOcclusionBlurFragment = R"GLSL(
 #version 330
 in vec2 fragTexCoord;

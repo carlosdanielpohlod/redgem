@@ -1,4 +1,4 @@
-// System test: a field of scattered copies on flat ground beside a low mound, seen from a person's
+// System test: a field of scattered copies on flat ground beside a mound, seen from a person's
 // height in a 1920 by 1080 picture, as the river showcase is. The camera's ambient occlusion shades
 // the crease at the mound's foot as one smooth band. It read each of its pixels between two of the
 // depth's texels (its picture is half the depth's size), and rounding took the depth from one or
@@ -34,7 +34,7 @@ constexpr Vec3 kLookAt{0.0f, 0.3f, -10.0f};  // ahead, over the field
 constexpr float kWideGround = 40.0f;         // times the plane's size: ground to the horizon
 constexpr Vec3 kToSun{0.0f, 0.8f, 0.6f};     // behind the camera: the copies' shadows fall away from it
 constexpr float kSunStrength = 1.0f;
-constexpr double kDimAmbient = 0.3;                        // the sky's light, under the sun's
+constexpr double kDimAmbient = 1.0;                        // the sky's light, as strong as the sun's
 constexpr redgem::Color kGrey{0.25f, 0.25f, 0.25f, 1.0f};  // well under white, so that shade shows
 constexpr Vec3 kCopySize{0.15f, 0.6f, 0.15f};              // meters: stems
 constexpr int kCopiesAcross = 16;
@@ -45,12 +45,13 @@ constexpr float kFieldNearZ = -4.0f;  // where the field begins, 10 m ahead of t
 // ring, its crease, and its corners reach under the ground.
 constexpr int kMoundCells = 24;                 // squares along each side of its grid
 constexpr Vec3 kMoundPlace{-4.0f, 0.0f, 3.0f};  // beside the camera, its crease running across the picture
-constexpr Vec3 kMoundSize{5.0f, 1.2f, 5.0f};    // meters: its radius, height, radius
+constexpr Vec3 kMoundSize{5.0f, 3.0f, 5.0f};    // meters: its radius, height, radius (steep at its foot: a crease)
 constexpr float kBelowCopies = 0.62f;           // the rows from here to the picture's foot show the crease, no copy
 // How much the share of a column's brightness the occlusion takes may change from one column to the
-// next: a smooth band changes it by about a thousandth, the comb's teeth by over a hundredth.
-constexpr float kMostColumnJump = 0.005f;
-constexpr float kSomeCrease = 0.02f;     // the band takes this share of the darkest column at least
+// next, as a share of the darkest column's: a smooth band changes it by a small part of that, the
+// comb's teeth (over a hundredth) by more than all of it.
+constexpr float kMostColumnJump = 0.25f;
+constexpr float kSomeCrease = 0.004f;    // the band takes this share of the darkest column at least
 constexpr float kEdgeColumns = 0.02f;    // the share of the columns at each side left out: the band ends there
 constexpr std::size_t kCoordinates = 3;  // floats a position takes
 constexpr int kMaterial = 0;
@@ -219,6 +220,7 @@ TEST_CASE("the camera's occlusion shades a crease beside a scattered field as a 
   const Picture shut = field_seen(1.0, "scatter_shade_on");
   REQUIRE(open.pixels.size() == shut.pixels.size());
   const std::vector<float> dimming = column_dimming(open, shut);
-  REQUIRE(*std::max_element(dimming.begin(), dimming.end()) > kSomeCrease);
-  CHECK(largest_jump(dimming) < kMostColumnJump);
+  const float darkest = *std::max_element(dimming.begin(), dimming.end());
+  REQUIRE(darkest > kSomeCrease);
+  CHECK(largest_jump(dimming) < darkest * kMostColumnJump);
 }

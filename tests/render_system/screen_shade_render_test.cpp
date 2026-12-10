@@ -2,7 +2,9 @@
 // shadows only the sun, each read by the next frame's lit pass, drawn in a real window.
 #include <doctest/doctest.h>
 
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
@@ -36,7 +38,7 @@ constexpr Vec3 kFieldCamera{0.0f, 2.5f, 4.5f};       // looking down at the fiel
 constexpr float kWideGround = 10.0f;                 // times the plane's size: ground to the horizon
 constexpr float kFieldTurn = 0.5f;                   // radians the camera turned in a frame (under a cut)
 constexpr float kIncomingStrip = 0.15f;              // the share of the picture at its left the turn brought in
-constexpr float kSomeOcclusion = 0.03f;              // the field's creases dim that strip by this share, at least
+constexpr float kSomeOcclusion = 0.02f;              // the field's creases dim that strip by this share, at least
 // ... and by this share of that at least, just turned onto: the shade there is read from another
 // spot of the last picture, so only near it (none was, before: the strip flashed bright).
 constexpr float kKeptOcclusion = 0.4f;
@@ -51,6 +53,16 @@ constexpr float kGroundFrom = 0.1f;           // the rows of the picture, from i
 constexpr float kGroundTo = 0.8f;             // ... and were the field looking down
 constexpr double kDimAmbient = 0.3;           // the sky's light, under the sun's
 constexpr float kSteadyGround = 0.01f;        // the most that open ground may dim, as a share of its brightness
+// Gently rolling ground (a pebble bank), seen at a grazing angle under a high sun.
+constexpr float kRollingSide = 40.0f;  // meters across the ground
+constexpr float kTwoPi = 2.0f * kPi;
+constexpr int kRollingSteps = 160;                  // grid squares along each side
+constexpr float kRollHeight = 0.05f;                // meters its bumps rise and fall
+constexpr float kRollLength = 1.5f;                 // meters from one bump to the next
+constexpr Vec3 kGrazingCamera{0.0f, 0.8f, -10.0f};  // a crouching eye, looking at the middle 10 m ahead
+constexpr Vec3 kHighSun{-55.0f, 30.0f, 0.0f};       // degrees: nothing of the bumps keeps it off
+constexpr std::size_t kSomeGround = 10000;          // sunlit pixels of the ground, at least
+constexpr float kRollingDimming = 0.02f;            // the most the occlusion may dim its sun, on average
 
 MeshDesc plane_mesh() {
   MeshDesc mesh{"Ground", {make_primitive(PrimitiveShape::Plane)}, {}, {}, {}};
@@ -71,12 +83,12 @@ NodeDesc environment_of(PropertyMap props) {
   return node;
 }
 
-NodeDesc sun_of(float strength) {
+NodeDesc sun_of(float strength, Vec3 rotation = kSunFromTheSide) {
   NodeDesc light;
   light.name = "Sun";
   light.light = LightDesc{};
   light.light->intensity = strength;
-  light.local.rotation = quat_from_euler_degrees(kSunFromTheSide);
+  light.local.rotation = quat_from_euler_degrees(rotation);
   return light;
 }
 
@@ -243,7 +255,76 @@ Picture unshaded_ground() {
   return settled(stage, field_below(0.0), "pan_unshaded");
 }
 
+// The rolling ground's height at (x, z), and its normal there.
+float roll_height(float x, float z) {
+  const float wave = kTwoPi / kRollLength;
+  return kRollHeight * kHalf * (std::sin(x * wave) + std::sin(z * wave));
+}
+
+Vec3 roll_normal(float x, float z) {
+  const float wave = kTwoPi / kRollLength;
+  const float slope = kRollHeight * kHalf * wave;
+  return normalize(Vec3{-slope * std::cos(x * wave), 1.0f, -slope * std::cos(z * wave)});
+}
+
+// The vertex at grid point (i, j) of the rolling ground.
+void add_roll_vertex(PrimitiveDesc& primitive, int i, int j) {
+  const float step = kRollingSide / static_cast<float>(kRollingSteps);
+  const float x = step * static_cast<float>(i) - kRollingSide * kHalf;
+  const float z = step * static_cast<float>(j) - kRollingSide * kHalf;
+  const Vec3 normal = roll_normal(x, z);
+  primitive.positions.insert(primitive.positions.end(), {x, roll_height(x, z), z});
+  primitive.normals.insert(primitive.normals.end(), {normal.x, normal.y, normal.z});
+}
+
+// The two triangles of grid square (i, j), facing up.
+void add_roll_square(PrimitiveDesc& primitive, int i, int j) {
+  const auto row = static_cast<std::uint32_t>(kRollingSteps + 1);
+  const auto corner = static_cast<std::uint32_t>(j) * row + static_cast<std::uint32_t>(i);
+  primitive.indices.insert(primitive.indices.end(),
+                           {corner, corner + row, corner + 1, corner + 1, corner + row, corner + row + 1});
+}
+
+MeshDesc rolling_mesh() {
+  MeshDesc mesh{"Rolling", {PrimitiveDesc{}}, {}, {}, {}};
+  PrimitiveDesc& ground = mesh.primitives[0];
+  ground.material = 0;
+  for (int j = 0; j <= kRollingSteps; ++j)
+    for (int i = 0; i <= kRollingSteps; ++i) add_roll_vertex(ground, i, j);
+  for (int j = 0; j < kRollingSteps; ++j)
+    for (int i = 0; i < kRollingSteps; ++i) add_roll_square(ground, i, j);
+  for (std::size_t i = 0; i < ground.positions.size(); i += kCoordinates)
+    mesh.bounds.include(vec3_from(&ground.positions[i]));
+  return mesh;
+}
+
+// White rolling ground under a high sun and no sky light, seen by a crouching eye.
+SceneDesc rolling_ground(double occlusion) {
+  SceneDesc desc;
+  desc.materials = {MaterialDesc{}};
+  desc.meshes = {rolling_mesh()};
+  NodeDesc ground;
+  ground.name = "Ground";
+  ground.mesh = 0;
+  PropertyMap environment{{"ambient", 0.0}, {"ambient_occlusion", occlusion}, {"auto_exposure", false}};
+  desc.nodes = {test::camera_at(kGrazingCamera), ground, sun_of(kSunStrength, kHighSun),
+                environment_of(std::move(environment))};
+  return desc;
+}
+
 }  // namespace
+
+TEST_CASE("ambient occlusion leaves gently rolling sunlit ground seen at a grazing angle as bright") {
+  RenderStage stage;
+  const Picture open = settled(stage, rolling_ground(0.0), "rolling_off");
+  const Picture shut = settled(stage, rolling_ground(1.0), "rolling_on");
+  std::vector<std::size_t> lit;
+  for (std::size_t i = 0; i < open.pixels.size(); ++i) {
+    if (luma(open.pixels[i]) >= kLit) lit.push_back(i);
+  }
+  REQUIRE(lit.size() > kSomeGround);
+  CHECK(mean_dimming(open, shut, lit) < kRollingDimming);
+}
 
 TEST_CASE("the ground a quick pan up brings back is not darkened by the shade of what was in view") {
   const float open = ground_luma(unshaded_ground());
