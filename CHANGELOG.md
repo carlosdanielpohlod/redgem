@@ -248,6 +248,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- The fps template's soldiers face the way their fighter looks: they stood turned around, so they
+  ran backwards and fought with their backs to their foes. A new template test checks it.
 - `tools/blender/run.sh` fails when its scene builder raises an error, instead of passing with
   the scene half written (Blender ends a script that raised with success unless told otherwise).
 - The host no longer drops a player's input command that arrives after a newer one (the network

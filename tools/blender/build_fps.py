@@ -270,6 +270,11 @@ def build_soldier(team, out_dir):
         if obj.type == "MESH" and obj.parent is not armature:
             bpy.data.objects.remove(obj, do_unlink=True)
     armature.scale = (SOLDIER_HEIGHT / CHARACTER_HEIGHT,) * 3
+    # Kenney's characters face glTF's +Z (Blender's -y); a fighter looks along +y (the engine's -z):
+    # a half turn, the clips and the blaster going with the armature. (The importer leaves the armature
+    # turning by quaternion, which would ignore an Euler turn.)
+    armature.rotation_mode = "XYZ"
+    armature.rotation_euler.z += math.radians(HALF_TURN)
     skin(next(obj for obj in armature.children if obj.type == "MESH"), team)
     clip_actions(armature)
     hand_blaster(armature)
