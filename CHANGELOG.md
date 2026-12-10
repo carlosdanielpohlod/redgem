@@ -249,6 +249,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- Temporal anti-aliasing no longer smears detail while the camera turns slowly: the frames before,
+  read between texels each frame, blurred a little more every frame (a fifth of a striped wall's
+  detail was gone). They now count for less the farther between texels they are read; a still
+  camera's picture is as before.
 - The fps template's soldiers face the way their fighter looks: they stood turned around, so they
   ran backwards and fought with their backs to their foes. A new template test checks it.
 - `tools/blender/run.sh` fails when its scene builder raises an error, instead of passing with
