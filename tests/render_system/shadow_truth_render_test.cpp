@@ -56,6 +56,10 @@ constexpr int kSettleFrames = 4;           // frames a still camera is held befo
 // Degrees the camera turns from one frame to the next: slowly, and as a quick flick of the mouse.
 constexpr std::array<float, 2> kTurnSteps{4.0f, 15.0f};
 constexpr int kTurnFrames = 12;
+// A point the turn has just brought into view borrows the shade of the picture's edge beside it
+// for that frame: within this of a still camera's (its own spot of the picture showed something
+// else, often far darker).
+constexpr int kBorrowedShade = 100;
 constexpr int kSameShade = 45;  // the sum of a point's channels (of 3 x 3 pixels' mean), within this
 
 Vec3 to_sun() { return normalize(kToSunRaw); }
@@ -97,6 +101,7 @@ Span within_slab(Span span, float o, float d, float h) {
 // Where a ray from `from` along `way` (unit) enters a box grown by `grow` meters each way, if it does.
 std::optional<float> box_hit(const Shape& box, Vec3 from, Vec3 way, float grow) {
   const Vec3 half = box.size * kHalf + Vec3::one() * grow;
+  if (std::min({half.x, half.y, half.z}) <= 0.0f) return std::nullopt;  // (shrunk to nothing)
   Span span;
   for (int axis = 0; axis < kAxes; ++axis) {
     const float o = (&from.x)[axis] - (&box.center.x)[axis];
@@ -109,6 +114,7 @@ std::optional<float> box_hit(const Shape& box, Vec3 from, Vec3 way, float grow) 
 std::optional<float> ball_hit(const Shape& ball, Vec3 from, Vec3 way, float grow) {
   const Vec3 o = from - ball.center;
   const float radius = ball.size.x + grow;
+  if (radius <= 0.0f) return std::nullopt;  // (shrunk to nothing)
   const float b = dot(o, way);
   const float c = dot(o, o) - radius * radius;
   const float d = b * b - c;
@@ -367,7 +373,7 @@ std::vector<Vec3> ground_points(float first_yaw, float last_yaw, int rays, float
   return points;
 }
 
-// The points right at the cascades' splits (as far out as each slice ends), on a few rays.
+// Points near the cascades' splits (as far out on the ground as each slice ends), on a few rays.
 std::vector<Vec3> split_points() {
   const render_math::CascadeEnds ends = render_math::cascade_ends(kCascades, kSlicesFrom, kShadowDistance);
   std::vector<Vec3> points;
@@ -510,17 +516,29 @@ std::optional<int> shade_at(const Picture& picture, Vec3 point, const View& view
   return patch_at(picture, *shown_at(point, view)) / (kPatchPixels);
 }
 
+// A frame of a turn: the view the frame before was seen from, and its own.
+struct Turn {
+  View before;
+  View now;
+};
+
+// How far a point's shade may be from a still camera's: more where the turn has just brought it in.
+int shade_tolerance(Vec3 point, const Turn& turn) {
+  const std::optional<std::array<float, 2>> before = shown_at(point, turn.before);
+  return before && well_inside(*before) ? kSameShade : kBorrowedShade;
+}
+
 // How many sure points of the ground a turning frame shows unlike a still camera there.
-std::size_t unlike_still(ShadowViews& views, const View& view, const Picture& turning, const std::vector<Vec3>& points,
+std::size_t unlike_still(ShadowViews& views, const Turn& turn, const Picture& turning, const std::vector<Vec3>& points,
                          std::size_t& compared) {
-  const Picture held = views.still(view, "shadow_turning_still");
+  const Picture held = views.still(turn.now, "shadow_turning_still");
   std::size_t unlike = 0;
   for (const Vec3& point : points) {
-    const std::optional<int> moving = shade_at(turning, point, view);
-    const std::optional<int> resting = shade_at(held, point, view);
+    const std::optional<int> moving = shade_at(turning, point, turn.now);
+    const std::optional<int> resting = shade_at(held, point, turn.now);
     if (!moving || !resting) continue;
     ++compared;
-    if (std::abs(*moving - *resting) > kSameShade) ++unlike;
+    unlike += std::abs(*moving - *resting) > shade_tolerance(point, turn) ? 1 : 0;
   }
   return unlike;
 }
@@ -529,12 +547,14 @@ std::size_t unlike_still(ShadowViews& views, const View& view, const Picture& tu
 void check_turning(const Setting& setting, float step, const std::vector<Vec3>& points) {
   ShadowViews views(setting);
   std::size_t compared = 0;
+  const float first = -static_cast<float>(kTurnFrames - 1) * step * kHalf;  // (the turn sweeps across the shapes)
   for (int frame = 0; frame < kTurnFrames; ++frame) {
-    const View view{kEye, look_of(static_cast<float>(frame) * step, kPitches[1])};
-    views.still(View{kEye, look_of(static_cast<float>(frame - 1) * step, kPitches[1])}, "shadow_turning_before");
-    const Picture turning = views.frame(view, "shadow_turning_" + std::to_string(frame));
+    const float yaw = first + static_cast<float>(frame) * step;
+    const Turn turn{{kEye, look_of(yaw - step, kPitches[1])}, {kEye, look_of(yaw, kPitches[1])}};
+    views.still(turn.before, "shadow_turning_before");
+    const Picture turning = views.frame(turn.now, "shadow_turning_" + std::to_string(frame));
     CAPTURE(frame);
-    CHECK(unlike_still(views, view, turning, points, compared) == 0);
+    CHECK(unlike_still(views, turn, turning, points, compared) == 0);
   }
   CHECK(compared >= kLeastPoints);
 }

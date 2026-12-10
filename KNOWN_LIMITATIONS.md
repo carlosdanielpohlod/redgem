@@ -38,7 +38,8 @@ the same pull request.
 
 - Ambient occlusion and contact shadows are drawn from the camera's depth after a frame and read by
   the next one, where each surface was then. A surface that has just come into view (behind a
-  moving edge) takes the shade of what hid it for that one frame, and one a turn of the camera has
+  moving edge) is left unshaded for that one frame (or takes the shade of what hid it, when that
+  was about as far from the eye), and one a turn of the camera has
   just brought in at the picture's edge takes the shade of the nearest spot on that edge when that
   was about as far from the eye (within a factor of 1.5), and none otherwise: a quick nod over
   ground near the horizon, or a fast move past a wall right beside the eye, can leave that strip
