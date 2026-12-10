@@ -5,7 +5,9 @@ SETTLE_FRAMES = 30
 UP = Vector3.new(0, 1, 0)
 AHEAD = 0.8                  # the least cosine between where the body faces and where the fighter looks
 
-def hip(fighter, side) = Soldier.hitboxes_of(fighter).find { |box| box.name.start_with?("#{side}UpLeg") }
+# A hip joint: the thigh bone a thigh's hit box hangs from. (Not the hit box itself, which swings
+# forward and back down the thigh as the soldier runs.)
+def hip(fighter, side) = Soldier.hitboxes_of(fighter).find { |box| box.name.start_with?("#{side}UpLeg") }.parent
 
 # The way a fighter's soldier faces, level: square to the line from its right hip to its left.
 def facing(fighter)
