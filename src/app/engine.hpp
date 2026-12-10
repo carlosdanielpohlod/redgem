@@ -265,6 +265,7 @@ class Engine {
   GameIdentityReading begin_loading();
   void take_identity(const GameIdentityReading& identity);
   void connect_context();
+  void follow_transform_write(ObjectId id, TransformWrite write);
   void connect_profiling();
   void connect_object_checkpoints();
   nlohmann::json capture_object_checkpoint(ObjectHandle object);
@@ -326,7 +327,8 @@ class Engine {
   // bone was scaled gets a body of its new size.
   void snap_hitboxes();
   void snap_hitbox(HitboxBody& hitbox);
-  void rebuild_hitbox(ObjectId id);
+  void rebuild_body(ObjectId id);
+  void rebuild_scaled(ObjectId id);
   void move_by(ObjectId object, const RootMotion& motion);
   // Hands the moments the characters' clips went past to the scripts listening (animation.on).
   void hand_on_animation_events();

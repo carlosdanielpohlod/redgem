@@ -40,7 +40,7 @@ class ParticleEmitters;
 class Navigation;
 
 // What a script changed on a transform; physics reacts differently to each.
-enum class TransformWrite { Position, Rotation };
+enum class TransformWrite { Position, Rotation, Scale };
 
 // What Scene.spawn asks for. More may come: each field has a default that changes nothing.
 struct SpawnRequest {

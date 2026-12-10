@@ -269,6 +269,17 @@ TEST_CASE("a set's impostor is its last level, from its distance, cross-fading w
   CHECK(before.span.switch_out);
 }
 
+TEST_CASE("an impostor moved out to where it is sharp takes its last level out as far, keeping its length") {
+  constexpr float kMoved = 30.0f;
+  const ScatterSet moved = impostor_moved_out(forest(kImpostorFrom), kImpostorFrom + kMoved);
+  CHECK(moved.impostor.from == doctest::Approx(kImpostorFrom + kMoved));
+  CHECK(moved.lods.front().from == doctest::Approx(kLodFrom + kMoved));
+  // Not moved nearer than it asked: as it was.
+  const ScatterSet kept = impostor_moved_out(forest(kImpostorFrom), kImpostorFrom - kMoved);
+  CHECK(kept.impostor.from == doctest::Approx(kImpostorFrom));
+  CHECK(kept.lods.front().from == doctest::Approx(kLodFrom));
+}
+
 TEST_CASE("a set's impostor waits for its last level to fade in, and is left out where it would not fit") {
   const float early = kLodFrom + 1.0f;
   const std::vector<DrawnLevel> late = drawn_levels(forest(early), 1.0f, 0.5f, kFullReach, kImpostor);

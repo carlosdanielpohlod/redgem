@@ -194,15 +194,21 @@ void Engine::snap_hitbox(HitboxBody& hitbox) {
   const ObjectId id = scene_.resolve(hitbox.handle);
   const Transform world = scene_.world_transform(id);
   if (!approx_equal(world.scale, hitbox.scale, kHitboxScaleTolerance)) {
-    rebuild_hitbox(id);
+    rebuild_body(id);
     hitbox.scale = world.scale;
   }
   physics_->teleport(id, world);
 }
 
+// A script scaled an object: the bodies of it and of what it carries are made anew at their size.
+void Engine::rebuild_scaled(ObjectId id) {
+  if (physics_->has_object(id)) rebuild_body(id);
+  for (const ObjectId child : scene_.at(id).children) rebuild_scaled(child);
+}
+
 // A collider's size is baked into its body: a new one is made at the new size, on the layer and of
 // the type scripts left the old one (a corpse's hit boxes stay off the bullets' layer).
-void Engine::rebuild_hitbox(ObjectId id) {
+void Engine::rebuild_body(ObjectId id) {
   const std::size_t layer = physics_->layer(id);
   const BodyType type = physics_->body_type(id);
   physics_->remove_object(id);

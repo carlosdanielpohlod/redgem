@@ -188,6 +188,14 @@ float impostor_from(const ScatterSet& set) {
   return std::max(set.impostor.from, fully_drawn_from(last_own, set.fade));
 }
 
+ScatterSet impostor_moved_out(ScatterSet set, float from) {
+  if (!set.impostor.on() || from <= set.impostor.from) return set;  // (none: its distance is endless)
+  const float moved = from - set.impostor.from;
+  set.impostor.from = from;
+  if (!set.lods.empty()) set.lods.back().from += moved;
+  return set;
+}
+
 std::vector<DrawnLevel> drawn_levels(const ScatterSet& set, float scale, float tan_half_fov, float made_reach,
                                      int impostor) {
   const Placing placing{scale, tan_half_fov, std::max(set.fade, kLeastStretch), set.fade, made_reach};

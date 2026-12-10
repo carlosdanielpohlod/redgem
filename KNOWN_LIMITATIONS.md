@@ -106,6 +106,8 @@ the same pull request.
   the physics only: root motion leaves them alone. Root motion is not sent over the network:
   `NetworkSync` sends where the owner's character went, and on the other machines a character
   following a graph received from the owner is not pinned (its root moves in the pose).
+- A script that scales an object with a body makes its body (and those under it) anew, on the
+  layer and of the type it had: a dynamic body stops, and a joint a script added to it goes.
 - Hit boxes (`Hitboxes.build`) are made at run time only (the editor does not show or place them).
   A hit box whose bone is scaled gets a new body (on the layer and of the type it had): a joint a
   script added to it goes, and a clip that animates the bone's scale rebuilds it every frame.

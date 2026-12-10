@@ -601,6 +601,46 @@ TEST_CASE("bloom still glows round the sun's disc") {
   CHECK(lit >= kLeastSunGlow);
 }
 
+namespace {
+
+// A set whose far level is a red copy of the tree, from kFarLevelFrom, and whose impostor is asked
+// for from kAskedImpostor on a coarse atlas: sharp only from about 60 m.
+constexpr int kFarLevelMesh = 1;
+constexpr int kFarLevelMaterial = 1;
+constexpr float kFarLevelFrom = 30.0f;
+constexpr float kAskedImpostor = 35.0f;
+constexpr int kCoarseAtlas = 512;
+constexpr int kCoarseViews = 8;    // 64 pixels a picture
+constexpr float kBetween = 45.0f;  // meters: past the impostor asked for, before where it is sharp
+constexpr int kRedOver = 60;       // a pixel this much redder than green shows the far level
+
+Picture draw_far_level(RenderStage& stage, const std::string& name) {
+  SceneDesc desc = stage_scene({kBetween, 0.0f});
+  desc.materials.push_back(test::glowing_material(redgem::Color{1.0f, 0.0f, 0.0f, 1.0f}, 1.0f));
+  MeshDesc far = tree_mesh();
+  far.primitives.front().material = kFarLevelMaterial;
+  desc.meshes.push_back(far);
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  ScatterSet set = tree_set(0.0f, kAskedImpostor, kCoarseViews);
+  set.impostor.atlas = kCoarseAtlas;
+  set.lods = {{kFarLevelMesh, kFarLevelFrom, {}}};
+  scene.scattered().add(set);
+  for (int frame = 1; frame < kSettleFrames; ++frame) stage.draw(scene, name);
+  return stage.draw(scene, name);
+}
+
+}  // namespace
+
+TEST_CASE("an impostor that starts farther, where it is sharp, does not leave the far level drawn over the gap") {
+  RenderStage stage(kSide, kSide);
+  const Picture seen = draw_far_level(stage, "impostor_far_level_gap");
+  std::size_t red = 0;
+  for (const ::Color c : seen.pixels) red += c.r > c.g + kRedOver ? 1 : 0;
+  MESSAGE(red << " pixels of the far level at " << kBetween << " m");
+  CHECK(red == 0);
+}
+
 TEST_CASE("a forest whose far trees are impostors hides as much of the sky and ground as one of meshes") {
   RenderStage stage(kForestWidth, kForestHeight);
   const Picture empty = draw_forest(stage, kNever, true, "impostor_forest_empty");

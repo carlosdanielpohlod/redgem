@@ -14,6 +14,8 @@ namespace {
 
 using namespace binding;
 
+constexpr float kSameScale = 1e-5f;  // per axis: a scale set again to what it was changes nothing
+
 void notify_transform_written(mrb_state* mrb, ObjectId id, TransformWrite write) {
   ScriptContext& ctx = context(mrb);
   if (ctx.on_transform_written) ctx.on_transform_written(id, write);
@@ -120,13 +122,14 @@ mrb_value transform_scale(mrb_state* mrb, mrb_value self) {
   return vec3_value(mrb, alive_object(mrb, self).local.scale);
 }
 
+// (Whoever follows transforms remakes the colliders at the new size: only when it changed.)
 mrb_value transform_set_scale(mrb_state* mrb, mrb_value self) {
   const mrb_value value = single_arg(mrb);
   GameObject& object = alive_object(mrb, self);
-  object.local.scale = to_vec3(mrb, value);
-  if (context(mrb).physics->has_object(object.id)) {
-    log::warning("object '" + object.name + "': colliders keep the scale they had when the scene loaded");
-  }
+  const Vec3 scale = to_vec3(mrb, value);
+  const bool changed = !approx_equal(object.local.scale, scale, kSameScale);
+  object.local.scale = scale;
+  if (changed) notify_transform_written(mrb, object.id, TransformWrite::Scale);
   return value;
 }
 
