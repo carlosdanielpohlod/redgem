@@ -1,12 +1,13 @@
 // Distance replacements use the same dither in every pass and keep the original copy's position.
 // They draw the base level's records over their own distances: a see-through one too, and one
-// reaching past the base mesh is not culled with it.
+// reaching past the base mesh is not culled with it. A set of one copy shows at every quality.
 #include <doctest/doctest.h>
 
 #include <cstddef>
 #include <string>
 #include <vector>
 
+#include "render/quality.hpp"
 #include "render_system/render_stage.hpp"
 
 using namespace redgem;
@@ -138,4 +139,14 @@ TEST_CASE("a scatter LOD reaching past the base mesh is drawn where the base mes
   RenderStage stage;
   const Picture far = draw_placed(stage, desc, {-kAside, 0.0f, kCamera.z - kFarView}, "scatter_lod_reaching");
   CHECK(green(far.at(kCenter, kCenter)));
+}
+
+TEST_CASE("a scattered set of one copy shows at every quality, though those below ultra draw only some copies") {
+  RenderStage stage;
+  for (const QualityPreset preset : {QualityPreset::High, QualityPreset::Medium, QualityPreset::Low}) {
+    stage.set_quality(preset_caps(preset));
+    const Picture lone = draw_copy(stage, kNearView, false, true, "scatter_lone_copy");
+    CAPTURE(static_cast<int>(preset));
+    CHECK(red(lone.at(kCenter, kCenter)));
+  }
 }
