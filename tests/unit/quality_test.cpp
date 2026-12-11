@@ -122,6 +122,23 @@ TEST_CASE("a quality draws a share of a scattered set's copies, spread over them
   CHECK(render_math::thinned_set(set, 0.0f, 1.0f).places.empty());
 }
 
+TEST_CASE("a quality keeps a scattered set's lone copy, and the same share of many") {
+  ScatterSet lone;
+  lone.places = {redgem::Transform{}};
+  for (const QualityPreset preset : {QualityPreset::High, QualityPreset::Medium, QualityPreset::Low}) {
+    const float density = preset_caps(preset).scatter_density;
+    CAPTURE(density);
+    CHECK(render_math::thinned_set(lone, density, 1.0f).places.size() == 1u);
+  }
+  ScatterSet many;
+  constexpr std::size_t kMany = 1000;
+  many.places.assign(kMany, redgem::Transform{});
+  constexpr float kThreeQuarters = 0.75f;
+  CHECK(render_math::thinned_set(many, kThreeQuarters, 1.0f).places.size() ==
+        static_cast<std::size_t>(kMany * kThreeQuarters));
+  CHECK(render_math::thinned_set(lone, 0.0f, 1.0f).places.empty());
+}
+
 TEST_CASE("ultra draws made levels where they were made for, the presets below nearer and lighter") {
   const LevelDetail ultra = level_detail_of(preset_caps(QualityPreset::Ultra));
   CHECK(ultra.made_reach == doctest::Approx(1.0f));

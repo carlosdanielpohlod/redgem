@@ -271,6 +271,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A scattered set of one copy shows below ultra quality again: drawing only a share of a set's
+  copies always dropped its first one, so a lone rock or tree placed with `Scatter` was never drawn.
+  The first copy is now kept at every quality, and many copies keep the same share.
 - A waterfall's foam pool no longer shows a straight hard edge where rock or a bank cuts it: it
   fades out softly before what stands in it (found by the physics when the waterfall is made), its
   edge ragged. This costs the shader nothing: a first version that read the depth behind each pool

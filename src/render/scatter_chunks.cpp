@@ -143,11 +143,12 @@ float distance_squared_to(const ScatterChunk* cell, Vec3 viewer) {
   return dot(apart, apart);
 }
 
-// Whether the copy at `index` is among the `density` kept: one more is kept each time the count
-// of those kept so far, as a share of the copies, passes a whole one.
+// Whether the copy at `index` is among the `density` kept: one more is kept each time the share
+// of the copies so far, rounded up to a whole one, goes up. Rounding up (not down) keeps the first
+// copy at any share, so a set of one is not lost, and still keeps that share of many.
 bool kept(std::size_t index, float density) {
   const auto before = static_cast<double>(index) * density;
-  return std::floor(before + density) > std::floor(before);
+  return std::ceil(before + density) > std::ceil(before);
 }
 
 void thin_places(ScatterSet& set, const ScatterSet& from, float density) {
