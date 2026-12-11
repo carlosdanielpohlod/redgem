@@ -52,6 +52,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `--editor-bridge-address <address>` enables the editor's bridge listening at a private IPv4
+  address instead of loopback, such as the Docker bridge's `172.17.0.1`, so MCP clients in a
+  container or a virtual machine can reach it. Its connection file names the address; one
+  without it is taken for loopback, as before ([MCP tools](docs/mcp.md#live-editor)).
 - `rope_spacing:`, `rope_length:` and `rope_irregularity:` for `Waterfall.new`: how far apart its
   ropes of water are across the sheet, how long each runs down it before it breaks off, and how
   uneven they are (each wider or narrower, nearer or farther, and broken off and started again at

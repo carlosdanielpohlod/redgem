@@ -4,15 +4,24 @@
 #include <stdexcept>
 #include <utility>
 
+#include "net/private_address.hpp"
 #include "project/editor_bridge_wire.hpp"
 
 namespace redgem::tools {
 namespace {
 using namespace bridge;
 
-net::Socket listener() {
+std::string listen_address(const std::string& asked) {
+  if (asked.empty()) return net::kThisMachine;
+  if (!bridge_address_allowed(asked)) throw std::runtime_error("the editor bridge listens on private addresses only");
+  return asked;
+}
+
+// (Loopback as before the address could be chosen.)
+net::Socket listener(const std::string& address) {
   std::string error;
-  auto socket = net::Socket::listen_local(0, error);
+  auto socket =
+      address == net::kThisMachine ? net::Socket::listen_local(0, error) : net::Socket::listen_at(address, 0, error);
   if (!socket.valid()) throw std::runtime_error("cannot listen for local editor tools");
   return socket;
 }
@@ -79,9 +88,10 @@ class Peer {
 
 class EditorBridge::Impl {
  public:
-  Impl(const std::filesystem::path& game, const std::filesystem::path& root, EditorBridgeClock clock)
-      : listener_(listener()),
-        address_{std::filesystem::canonical(game), listener_.local_port(), random_token()},
+  Impl(const std::filesystem::path& game, const std::filesystem::path& root, EditorBridgeClock clock,
+       const std::string& host)
+      : listener_(listener(host)),
+        address_{std::filesystem::canonical(game), listener_.local_port(), random_token(), host},
         file_(address_, root),
         clock_(clock_or_steady(std::move(clock))) {}
   const std::filesystem::path& path() const { return file_.path(); }
@@ -104,9 +114,11 @@ class EditorBridge::Impl {
   std::vector<Peer> peers_;
 };
 
+bool bridge_address_allowed(const std::string& address) { return net::is_private_address(address); }
+
 EditorBridge::EditorBridge(const std::filesystem::path& game, const std::filesystem::path& root,
-                           EditorBridgeClock clock)
-    : impl_(std::make_unique<Impl>(game, root, std::move(clock))) {}
+                           EditorBridgeClock clock, const std::string& address)
+    : impl_(std::make_unique<Impl>(game, root, std::move(clock), listen_address(address))) {}
 EditorBridge::~EditorBridge() = default;
 const std::filesystem::path& EditorBridge::connection_file() const { return impl_->path(); }
 void EditorBridge::tick(const mcp::Invoke& invoke) { impl_->tick(invoke); }

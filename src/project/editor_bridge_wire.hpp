@@ -34,6 +34,7 @@ struct Address {
   std::filesystem::path game;
   std::uint16_t port = 0;
   std::string token;
+  std::string host = net::kThisMachine;  // where the editor listens (bridge_address_allowed)
 };
 
 class ConnectionFile {

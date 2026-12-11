@@ -34,6 +34,8 @@ struct CliOptions {
   // --record-seconds and --record-audio); no file: nothing is recorded.
   RecordOptions record;
   bool editor_bridge = false;  // --editor-bridge: opt-in authenticated local tooling
+  // --editor-bridge-address <address>: the bridge, listening there (tools::bridge_address_allowed)
+  std::string editor_bridge_address;
   // --ruby-eval (development builds only): the bridge, answering game_eval too (project/ruby_eval.hpp)
   bool ruby_eval = false;
 };

@@ -58,7 +58,16 @@ Json descriptor(const Address& address) {
   return {{"version", kWireVersion},
           {"game", address.game.generic_u8string()},
           {"port", address.port},
-          {"token", address.token}};
+          {"token", address.token},
+          {"host", address.host}};
+}
+
+// A descriptor without a host is an older editor's, which listens on loopback.
+std::string decode_host(const Json& json) {
+  const auto host = json.value("host", Json(net::kThisMachine));
+  if (!host.is_string() || !bridge_address_allowed(host.get<std::string>()))
+    throw std::runtime_error("invalid bridge host");
+  return host.get<std::string>();
 }
 
 Address decode_address(const Json& json) {
@@ -71,8 +80,8 @@ Address decode_address(const Json& json) {
   const auto token = json.value("token", Json());
   if (!token.is_string() || token.get_ref<const std::string&>().size() != kTokenBytes * kHexWidth)
     throw std::runtime_error("invalid bridge credential");
-  return {std::filesystem::u8path(json["game"].get<std::string>()), port.get<std::uint16_t>(),
-          token.get<std::string>()};
+  return {std::filesystem::u8path(json["game"].get<std::string>()), port.get<std::uint16_t>(), token.get<std::string>(),
+          decode_host(json)};
 }
 }  // namespace
 

@@ -56,10 +56,10 @@ EvalGate eval_gate(bool ruby_eval) {
 }  // namespace
 
 std::unique_ptr<tools::EditorBridge> enable_editor_bridge(EditorApp& app, tools::EditorBridgeClock clock,
-                                                          bool ruby_eval) {
+                                                          bool ruby_eval, const std::string& address) {
   try {
-    auto bridge =
-        std::make_unique<tools::EditorBridge>(app.session().game_dir(), std::filesystem::path{}, std::move(clock));
+    auto bridge = std::make_unique<tools::EditorBridge>(app.session().game_dir(), std::filesystem::path{},
+                                                        std::move(clock), address);
     std::cerr << "editor bridge connection: " << bridge->connection_file().string() << '\n';
     hook(app, bridge.get(), eval_gate(ruby_eval));
     return bridge;

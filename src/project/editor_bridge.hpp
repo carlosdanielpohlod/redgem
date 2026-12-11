@@ -12,11 +12,17 @@
 
 namespace redgem::tools {
 using EditorBridgeClock = std::function<std::chrono::steady_clock::time_point()>;
-// Opt-in local endpoint. tick runs handlers on its caller's thread, without waiting for I/O.
+// Whether the bridge may listen at `address`: an IPv4 address in numbers of this machine or of a
+// network of its own (loopback, 10.x, 172.16.x to 172.31.x, 192.168.x, 169.254.x), never one of
+// the internet nor every address at once (0.0.0.0). A container's or a VM's agent reaches an
+// editor on its host through such an address, the Docker bridge's 172.17.0.1 for one.
+bool bridge_address_allowed(const std::string& address);
+// Opt-in local endpoint. tick runs handlers on its caller's thread, without waiting for I/O. It
+// listens at `address` (loopback when empty), which its connection file names for clients.
 class EditorBridge {
  public:
   explicit EditorBridge(const std::filesystem::path& game, const std::filesystem::path& private_root = {},
-                        EditorBridgeClock clock = {});
+                        EditorBridgeClock clock = {}, const std::string& address = {});
   ~EditorBridge();
   EditorBridge(const EditorBridge&) = delete;
   EditorBridge& operator=(const EditorBridge&) = delete;
