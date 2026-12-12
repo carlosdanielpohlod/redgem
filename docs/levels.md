@@ -459,8 +459,9 @@ Each copy then shows the three pictures taken nearest to where it is seen from, 
 near each is, shifted by their depth so that they line up instead of swimming as the camera moves,
 and lit by their normals as the mesh is: by the sun, the lamps and the sky, in and out of shadow.
 Where the pictures disagree (one taken from farther round shows a gap where another shows a leaf,
-more so on a coarse grid of 6 or 4), the copy covers what the most covering of them does, so the
-crown stays full instead of letting the sky through in pale blotches.
+more so on a coarse grid of 6 or 4), the copy's cover is lifted toward the most covering of them
+inside the crown, and stays near their mean at its edges, so the crown stays full instead of
+letting the sky through in pale blotches. Its shadow keeps their mean.
 From afar each texel of the pictures says how much of it the mesh covered, and the copy is drawn
 dithered by that (or by the picture's samples, with `msaa`), so that with temporal anti-aliasing a
 far crown is soft and keeps its holes, hiding as much of the sky as the mesh would; near, its edges

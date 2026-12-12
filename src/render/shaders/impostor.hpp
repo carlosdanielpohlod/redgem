@@ -283,9 +283,10 @@ ImpostorTexel pictureTexel(vec2 cell, vec3 point, vec3 eye) {
 // side the nearest are far round). So the cover goes from that mean toward the most any one of
 // them covers (each counted in full from a third of the weight up, less below), the more the more
 // the mean already covers: inside a crown, a gap one picture shows and another fills is filled;
-// at its edge, where they cover little, it stays the mean, and no wider ghost of the crown shows
+// at its edge, where they cover little, it stays near the mean, so the crown grows no wider ghost
 // round it. A leaf only one picture shows still fades in and out with that picture's weight as
-// the eye goes round (from 0 at the edge of its triangle on the grid), instead of popping.
+// the eye goes round (from 0 at the edge of its triangle on the grid), instead of popping. (The
+// shadow pass, reading one picture a pixel, keeps the mean.)
 const float COUNTED_IN_FULL = 3.0;  // 1 over the weight a picture's cover is counted in full from
 float blendedCover(vec3 alphas, vec3 weights) {
   vec3 counted = alphas * min(weights * COUNTED_IN_FULL, vec3(1.0));

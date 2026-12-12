@@ -580,6 +580,7 @@ Picture draw_sun(RenderStage& stage, double bloom, const std::string& name) {
 
 TEST_CASE("bloom does not spread a bright overcast sky over the dark crowns in front of it") {
   RenderStage stage(kForestWidth, kForestHeight);
+  stage.set_images_dir(overcast_sky());
   const Picture sky = draw_overcast(stage, 0.0, true, "impostor_bloom_sky");
   const Picture plain = draw_overcast(stage, 0.0, false, "impostor_bloom_off");
   const Picture bloomed = draw_overcast(stage, kDayBloom, false, "impostor_bloom_on");
@@ -721,6 +722,7 @@ constexpr const char* kPaleSky = "#e8e8e8";  // near white, as an overcast
 constexpr double kPaleSkyAmbient = 0.3;      // the sky's light, under the sun's
 constexpr int kInsideGrow = 2;               // pixels every way that are all tree, inside the crown
 constexpr double kMostPale = 0.06;           // share of the inside the impostor may show sky in
+constexpr std::size_t kLeastInside = 1000;   // pixels: the crown's inside is most of its 100 across
 
 // The flat environment (no haze, glow...) under a near white sky, lit by the sun.
 SceneDesc pale_sky_scene() {
@@ -799,9 +801,13 @@ Rgb mean_color(const Picture& mesh, const std::vector<std::size_t>& inside) {
   return {sum.r / count, sum.g / count, sum.b / count};
 }
 
-// The share of the crown's inside where the impostor shows pale: nearer the sky's color there than
-// the mesh's crown's mean color.
-double pale_share(const Picture& impostor, const Picture& mesh, const Picture& sky) {
+// How much of the crown's inside the impostor shows pale (nearer the sky's color there than the
+// mesh's crown's mean color), and how many pixels that inside is.
+struct Pale {
+  double share = 0.0;
+  std::size_t inside = 0;
+};
+Pale pale_inside(const Picture& impostor, const Picture& mesh, const Picture& sky) {
   const std::vector<std::size_t> inside = crown_inside(mesh, sky);
   const Rgb leaves = mean_color(mesh, inside);
   std::size_t pale = 0;
@@ -809,7 +815,8 @@ double pale_share(const Picture& impostor, const Picture& mesh, const Picture& s
     const ::Color seen = impostor.pixels[i];
     pale += squared_distance(seen, rgb(sky.pixels[i])) < squared_distance(seen, leaves) ? 1 : 0;
   }
-  return static_cast<double>(pale) / static_cast<double>(std::max<std::size_t>(inside.size(), 1));
+  const auto count = static_cast<double>(std::max<std::size_t>(inside.size(), 1));
+  return {static_cast<double>(pale) / count, inside.size()};
 }
 
 std::string crown_name(const std::string& what, Grid grid) {
@@ -824,9 +831,11 @@ TEST_CASE("a far crown's impostor on a coarse grid shows no pale blotches of sky
   const Picture mesh = draw_crown(stage, kCoarseGrids[0], kNever, false, "impostor_crown_mesh");
   for (const Grid grid : kCoarseGrids) {
     const Picture impostor = draw_crown(stage, grid, kAlways, false, crown_name("impostor", grid));
-    const double pale = pale_share(impostor, mesh, sky);
-    INFO(grid.views << " pictures a side on a " << grid.atlas << " atlas: " << pale << " of the crown pale");
-    MESSAGE(grid.views << " a side, atlas " << grid.atlas << ": pale share " << pale);
-    CHECK(pale <= kMostPale);
+    const Pale pale = pale_inside(impostor, mesh, sky);
+    INFO(grid.views << " pictures a side on a " << grid.atlas << " atlas: " << pale.share << " of the crown's "
+                    << pale.inside << " pixels pale");
+    MESSAGE(grid.views << " a side, atlas " << grid.atlas << ": pale share " << pale.share);
+    REQUIRE(pale.inside >= kLeastInside);
+    CHECK(pale.share <= kMostPale);
   }
 }

@@ -275,8 +275,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   `impostor_views` than the default 12 (8, 6 or 4, with any `impostor_atlas`, 4096 too). Of the
   three pictures a copy blends, one
   taken from farther round often shows a gap where another shows a leaf, and their mean thinned the
-  crown out. A copy now covers what the most covering of them does (each counted in full from a
-  third of the weight), which also fills the default grid's crowns a little more.
+  crown out. Inside a crown, a copy's cover is now lifted toward the most covering of them (each
+  counted in full from a third of the weight); at its edges it stays near their mean. This also
+  fills the default grid's crowns a little more. Shadows keep the mean.
 - A scattered set of one copy shows below ultra quality again: drawing only a share of a set's
   copies always dropped its first one, so a lone rock or tree placed with `Scatter` was never drawn.
   The first copy is now kept at every quality, and many copies keep the same share.
