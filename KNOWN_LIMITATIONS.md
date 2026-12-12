@@ -156,7 +156,10 @@ the same pull request.
   shows its side, and near (a few crown widths away) it misses what only the crown's far side
   shows, so its top edge sits a little low. A mirrored copy (a negative scale) shows the unmirrored mesh's pictures, and what
   glows (emission) is not in them. Their shadows are the picture seen from the sun, a little softer
-  at its edges than the mesh's.
+  at its edges than the mesh's. On a coarse grid (`impostor_views:` 4 or 6), a copy seen from
+  between its pictures well over the horizon (about 30 degrees up) still lets a little more of the
+  sky through its crown than the mesh does: the nearest pictures are far round it. Its shadow keeps
+  the pictures' mean cover (one picture read a pixel), a little lighter there than its fuller crown.
   The pictures are baked each time a game starts (about 150 milliseconds a mesh with the usual 2048 atlas
   and 12 by 12 pictures), not kept on disk. Without temporal anti-aliasing or `msaa`, far crowns
   are cut out where half of a texel is covered, not dithered, and thin out from afar.

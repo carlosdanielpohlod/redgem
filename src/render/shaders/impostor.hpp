@@ -276,13 +276,30 @@ ImpostorTexel pictureTexel(vec2 cell, vec3 point, vec3 eye) {
   return ImpostorTexel(color, normal, surface);
 }
 
-// Three pictures' texels, each by its weight and how much of it is drawn. What they cover is their
-// weighted mean: a leaf only one picture shows (no two draw it at quite the same place) fades in
-// and out with that picture's weight as the eye goes round, instead of popping, and the three
-// together cover no more than one, so no larger ghost of the crown shows round it.
+// What three pictures cover together. A picture taken from round the crown misses, where the eye's
+// ray lands in it, leaves another one shows (its parallax steps land in its gaps, or past the part
+// of the crown it saw): their weighted mean alone thins the crown out wherever two disagree, the
+// sky showing through it in pale blotches, the more the fewer the pictures (on a grid of 6 or 4 a
+// side the nearest are far round). So the cover goes from that mean toward the most any one of
+// them covers (each counted in full from a third of the weight up, less below), the more the more
+// the mean already covers: inside a crown, a gap one picture shows and another fills is filled;
+// at its edge, where they cover little, it stays near the mean, so the crown grows no wider ghost
+// round it. A leaf only one picture shows still fades in and out with that picture's weight as
+// the eye goes round (from 0 at the edge of its triangle on the grid), instead of popping. (The
+// shadow pass, reading one picture a pixel, keeps the mean.)
+const float COUNTED_IN_FULL = 3.0;  // 1 over the weight a picture's cover is counted in full from
+float blendedCover(vec3 alphas, vec3 weights) {
+  vec3 counted = alphas * min(weights * COUNTED_IN_FULL, vec3(1.0));
+  float most = max(counted.x, max(counted.y, counted.z));
+  float mean = dot(alphas, weights);
+  return mix(mean, max(most, mean), mean);
+}
+
+// Three pictures' texels, each by its weight and how much of it is drawn; what they cover, as
+// blendedCover says.
 ImpostorTexel blended(ImpostorTexel a, ImpostorTexel b, ImpostorTexel c, vec3 weights) {
   vec3 alphas = vec3(a.color.a, b.color.a, c.color.a);
-  float alpha = dot(alphas, weights);
+  float alpha = blendedCover(alphas, weights);
   vec3 share = weights * alphas;
   vec3 w = share / max(share.x + share.y + share.z, IMPOSTOR_TINY);
   vec3 color = linearFromSrgb(a.color.rgb) * w.x + linearFromSrgb(b.color.rgb) * w.y + linearFromSrgb(c.color.rgb) * w.z;

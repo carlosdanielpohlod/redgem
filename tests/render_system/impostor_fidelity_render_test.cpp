@@ -704,3 +704,138 @@ TEST_CASE("a tree's cover changes smoothly as the camera backs away through its 
     before = scaled_cover;
   }
 }
+
+namespace {
+
+// --- Crowns on a coarse grid ------------------------------------------------------------------
+
+// The impostor's grids whose three nearest pictures lie far round the crown from each other: few
+// pictures a side, or a large atlas given fewer than the usual.
+struct Grid {
+  int atlas = 0;
+  int views = 0;
+};
+constexpr Grid kCoarseGrids[] = {{kAtlas, 6}, {kAtlas, 4}, {kLargestImpostorAtlas, 8}};
+constexpr Eye kCrownEye{40.0f, 10.0f};       // between the pictures of each grid
+constexpr float kCrownTurn = 20.0f;          // degrees, the same
+constexpr const char* kPaleSky = "#e8e8e8";  // near white, as an overcast
+constexpr double kPaleSkyAmbient = 0.3;      // the sky's light, under the sun's
+constexpr int kInsideGrow = 2;               // pixels every way that are all tree, inside the crown
+constexpr double kMostPale = 0.06;           // share of the inside the impostor may show sky in
+constexpr std::size_t kLeastInside = 1000;   // pixels: the crown's inside is most of its 100 across
+
+// The flat environment (no haze, glow...) under a near white sky, lit by the sun.
+SceneDesc pale_sky_scene() {
+  SceneDesc desc = stage_scene(kCrownEye);
+  desc.materials = {green_leaves()};
+  NodeDesc environment = flat_environment();
+  for (const char* key :
+       {props::environment::kSkyTop, props::environment::kSkyHorizon, props::environment::kGroundColor})
+    environment.props[key] = std::string(kPaleSky);
+  environment.props[props::environment::kAmbient] = kPaleSkyAmbient;
+  desc.nodes.back() = environment;
+  desc.nodes.push_back(forest_sun());
+  return desc;
+}
+
+// The tree on `grid`, an impostor from `impostor_from` meters (never with kNever); the sky alone
+// when `empty`.
+Picture draw_crown(RenderStage& stage, Grid grid, float impostor_from, bool empty, const std::string& name) {
+  const SceneDesc desc = pale_sky_scene();
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  ScatterSet set = tree_set(kCrownTurn, impostor_from, grid.views);
+  set.impostor.atlas = grid.atlas;
+  if (!empty) scene.scattered().add(set);
+  for (int frame = 1; frame < kSettleFrames; ++frame) stage.draw(scene, name);
+  return stage.draw(scene, name);
+}
+
+// Whether every pixel within kInsideGrow of (x, y) shows the mesh's tree, not the sky.
+bool inside_crown(const Picture& mesh, const Picture& sky, int x, int y) {
+  for (int dy = -kInsideGrow; dy <= kInsideGrow; ++dy) {
+    for (int dx = -kInsideGrow; dx <= kInsideGrow; ++dx) {
+      const int px = std::clamp(x + dx, 0, mesh.width - 1);
+      const int py = std::clamp(y + dy, 0, mesh.height - 1);
+      const auto i = static_cast<std::size_t>(py * mesh.width + px);
+      if (!changed(mesh.pixels[i], sky.pixels[i])) return false;
+    }
+  }
+  return true;
+}
+
+std::vector<std::size_t> crown_inside(const Picture& mesh, const Picture& sky) {
+  std::vector<std::size_t> inside;
+  for (int y = 0; y < mesh.height; ++y) {
+    for (int x = 0; x < mesh.width; ++x) {
+      if (inside_crown(mesh, sky, x, y)) inside.push_back(static_cast<std::size_t>(y * mesh.width + x));
+    }
+  }
+  return inside;
+}
+
+struct Rgb {
+  double r = 0.0;
+  double g = 0.0;
+  double b = 0.0;
+};
+
+double squared_distance(::Color c, Rgb to) {
+  const double r = c.r - to.r;
+  const double g = c.g - to.g;
+  const double b = c.b - to.b;
+  return r * r + g * g + b * b;
+}
+
+Rgb rgb(::Color c) { return {static_cast<double>(c.r), static_cast<double>(c.g), static_cast<double>(c.b)}; }
+
+// The mean color of the mesh's crown inside.
+Rgb mean_color(const Picture& mesh, const std::vector<std::size_t>& inside) {
+  Rgb sum;
+  for (const std::size_t i : inside) {
+    sum.r += mesh.pixels[i].r;
+    sum.g += mesh.pixels[i].g;
+    sum.b += mesh.pixels[i].b;
+  }
+  const auto count = static_cast<double>(std::max<std::size_t>(inside.size(), 1));
+  return {sum.r / count, sum.g / count, sum.b / count};
+}
+
+// How much of the crown's inside the impostor shows pale (nearer the sky's color there than the
+// mesh's crown's mean color), and how many pixels that inside is.
+struct Pale {
+  double share = 0.0;
+  std::size_t inside = 0;
+};
+Pale pale_inside(const Picture& impostor, const Picture& mesh, const Picture& sky) {
+  const std::vector<std::size_t> inside = crown_inside(mesh, sky);
+  const Rgb leaves = mean_color(mesh, inside);
+  std::size_t pale = 0;
+  for (const std::size_t i : inside) {
+    const ::Color seen = impostor.pixels[i];
+    pale += squared_distance(seen, rgb(sky.pixels[i])) < squared_distance(seen, leaves) ? 1 : 0;
+  }
+  const auto count = static_cast<double>(std::max<std::size_t>(inside.size(), 1));
+  return {static_cast<double>(pale) / count, inside.size()};
+}
+
+std::string crown_name(const std::string& what, Grid grid) {
+  return "impostor_crown_" + what + "_" + std::to_string(grid.atlas) + "_" + std::to_string(grid.views);
+}
+
+}  // namespace
+
+TEST_CASE("a far crown's impostor on a coarse grid shows no pale blotches of sky inside it") {
+  RenderStage stage(kSide, kSide);
+  const Picture sky = draw_crown(stage, kCoarseGrids[0], kNever, true, "impostor_crown_sky");
+  const Picture mesh = draw_crown(stage, kCoarseGrids[0], kNever, false, "impostor_crown_mesh");
+  for (const Grid grid : kCoarseGrids) {
+    const Picture impostor = draw_crown(stage, grid, kAlways, false, crown_name("impostor", grid));
+    const Pale pale = pale_inside(impostor, mesh, sky);
+    INFO(grid.views << " pictures a side on a " << grid.atlas << " atlas: " << pale.share << " of the crown's "
+                    << pale.inside << " pixels pale");
+    MESSAGE(grid.views << " a side, atlas " << grid.atlas << ": pale share " << pale.share);
+    REQUIRE(pale.inside >= kLeastInside);
+    CHECK(pale.share <= kMostPale);
+  }
+}
