@@ -123,7 +123,7 @@ void Renderer::Impl::draw_see_through_copies(const render_math::SeeThroughDraw& 
   const InstanceRun run{slots.id, draw.first, draw.count};
   face_by_winding(draw.mirrored, pass);
   use_level_range(draw.range, pass);
-  use_mesh_sphere(draw.mesh, pass);
+  use_mesh_shape(draw.mesh, pass);
   for (const GpuPrimitive& part : meshes[static_cast<std::size_t>(draw.mesh)]) {
     if (!render_math::drawn_see_through(factors_of(part.material))) continue;
     if (factors_of(part.material).water.enabled)

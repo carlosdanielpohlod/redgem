@@ -302,6 +302,12 @@ the same pull request.
 - Leaves lit from behind (`foliage_translucency`) let the same share of light through all over a
   material (its `translucency`): there is no thickness or translucency map, so a leaf's veins
   and its thin edge glow alike.
+- Leaves darkened inside their crown (`foliage_occlusion`) are shaded by where they sit in the box
+  round the mesh's leaves, not by the leaves really between them and the sky: a crown of two
+  clumps is shaded as one, and a tree whose leaves and bark share a material takes its whole
+  mesh's box (the trunk lowers the crown's middle). Bark inside the crown is not darkened on the
+  mesh; on its impostor it is (only what lies below the crown is left alone), a small change at
+  the switch where the trunk shows through the leaves.
 - With `msaa`, the camera's view draws each opaque or cut-out triangle twice: once for its depth,
   then for its light. Far, dense grass that covers few pixels pays for its triangles twice and saves little
   light, and so does a level whose surfaces seldom hide each other.

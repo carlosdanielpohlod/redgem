@@ -158,8 +158,7 @@ void Renderer::refresh_mesh(const SceneDesc& desc, int mesh) {
     move_vertices(part.mesh, pieces[part.piece]);
     part.sphere = render_math::piece_sphere(pieces[part.piece]);
   }
-  impl_->mesh_bounds[index] = render_math::drawn_bounds(source);
-  impl_->mesh_spray[index] = render_math::spray_box(source, desc.materials);
+  impl_->refresh_mesh_boxes(source, desc.materials, index);
   impl_->rebake_impostors(static_cast<int>(index));  // (its far copies show it as it is now)
 }
 

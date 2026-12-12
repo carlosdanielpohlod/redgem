@@ -235,6 +235,9 @@ inline constexpr const char* kExposureSpeedDown = "exposure_speed_down";
 inline constexpr const char* kExposureCompensation = "exposure_compensation";
 // How much sunlight comes through leaves lit from behind (foliage materials), 0 to 1.
 inline constexpr const char* kFoliageTranslucency = "foliage_translucency";
+// How much a tree's leaves darken toward its crown's heart and underside, 0 (off) to 1: the sky and
+// the light around them less, the sun's a little (see render/crown_shade.hpp).
+inline constexpr const char* kFoliageOcclusion = "foliage_occlusion";
 // The air (see render/atmosphere.hpp): whether the sky, its light, the sun's color and the haze on
 // far things come from it; how hazy it is; how far the world's distances reach into it; and a
 // layer of clouds, how much of the sky it covers (0 to 1) and how high (meters).

@@ -67,6 +67,9 @@ struct Environment {
   // How much sunlight comes through leaves lit from behind (textured cut-out and blended
   // materials: see material_alpha.hpp), 0 (none) to 1.
   float foliage_translucency = 0.0f;
+  // How much leaves darken toward their crown's heart and underside (foliage materials: see
+  // crown_shade.hpp), 0 (off) to 1.
+  float foliage_occlusion = 0.0f;
   // The air (see atmosphere.hpp). On, the sky, the light it gives surfaces, the sun's color and the
   // haze on far things come from it; a sky picture still draws the sky and lights the scene, and
   // the air only hazes far things then.
@@ -92,7 +95,7 @@ Environment default_environment();
 //   antialias ("temporal": with the frames before)
 //   auto_exposure (true or false), exposure_min_ev, exposure_max_ev, exposure_compensation (EV,
 //   within kWidestExposureEv either way), exposure_speed_up, exposure_speed_down (per second),
-//   foliage_translucency (0 to 1)
+//   foliage_translucency, foliage_occlusion (0 to 1)
 //   atmosphere (true or false), atmosphere_haze, aerial_perspective, clouds (0 to 1), cloud_height
 //   (meters)
 Environment environment_from_props(const PropertyMap& props);

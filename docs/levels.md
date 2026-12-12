@@ -57,6 +57,7 @@ Environment in the editor, or a Blender empty) sets the mood through its propert
 | `exposure_speed_up`, `exposure_speed_down` | how fast it adapts, per second (0 to 100), when the scene got brighter and when it got darker (3 and 1 unless given: eyes adapt to light faster than to the dark) |
 | `exposure_compensation` | EV the adapted picture is brightened by (negative: darkened; 0 unless given) |
 | `foliage_translucency` | how much light comes through leaves lit from behind, 0 to 1 (0.5 unless given): foliage between the camera and the sun, or under the sky, glows with its own color |
+| `foliage_occlusion` | how much leaves darken toward the heart and the underside of their tree's crown, 0 to 1 (0, off, unless given): the sky's light most, the sun's a little, so a crown is bright on its sunlit top and dark inside. A leaf's depth is read from where it sits in the box round its mesh's leaves, placed or scattered copies, meshes and impostors alike; a flat, wide patch (grass, ground cover) is no crown and is left alone |
 | `glow_limit` | the brightest glowing particles together make a pixel, in linear light (2 to 4 suits fire): many flames or sparks over each other come near it and keep their color instead of washing out to white (0, the default, sets no limit) |
 
 Without one, scenes get a clear day. Other things worth knowing: the 16 point and spot lights

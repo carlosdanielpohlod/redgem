@@ -59,6 +59,7 @@ constexpr NumberProp kStrengthProps[] = {
     {props::environment::kShadows, &Environment::shadows},
     {props::environment::kAmbientOcclusion, &Environment::ambient_occlusion},
     {props::environment::kFoliageTranslucency, &Environment::foliage_translucency},
+    {props::environment::kFoliageOcclusion, &Environment::foliage_occlusion},
     {props::environment::kClouds, &Environment::clouds},
 };
 

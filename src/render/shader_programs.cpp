@@ -10,6 +10,7 @@
 #include "render/shaders/motion.hpp"
 #include "render/shaders/particle.hpp"
 #include "render/shaders/impostor.hpp"
+#include "render/shaders/lit_crown.hpp"
 #include "render/shaders/lit_terrain.hpp"
 #include "render/shaders/temporal.hpp"
 #include "render/shaders/uniforms.hpp"
@@ -109,6 +110,9 @@ constexpr LitUniform kLitUniforms[] = {
     {&LitUniforms::morph_texels, shaders::kMorphTexels},
     {&LitUniforms::wind, shaders::kWindAmount},
     {&LitUniforms::foliage_translucency, shaders::kFoliageTranslucency},
+    {&LitUniforms::foliage_occlusion, shaders::kFoliageOcclusion},
+    {&LitUniforms::crown_middle, shaders::kCrownMiddle},
+    {&LitUniforms::crown_reach, shaders::kCrownReach},
     {&LitUniforms::screen_shade, shaders::kScreenShade},
     {&LitUniforms::screen_shade_amount, shaders::kScreenShadeAmount},
     {&LitUniforms::screen_shade_texel, shaders::kScreenShadeTexel},
