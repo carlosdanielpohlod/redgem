@@ -278,8 +278,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 - Far impostor crowns drawn with `msaa` no longer show a fixed stipple: they are dithered for the
   temporal anti-aliasing to soften, as without `msaa`. An impostor's crown is no longer paler than
-  its mesh: the sun lights its averaged leaf normals by how much they agree, as it lights the
-  leaves themselves.
+  its mesh: the sun and the lamps light its averaged leaf normals by how much they agree, as they
+  light the leaves themselves.
 - Far trees drawn as impostors no longer show pale blotches of sky inside their crowns with fewer
   `impostor_views` than the default 12 (8, 6 or 4, with any `impostor_atlas`, 4096 too). Of the
   three pictures a copy blends, one

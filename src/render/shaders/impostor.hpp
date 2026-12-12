@@ -358,7 +358,9 @@ vec3 surfaceNormal() {
 // their mean. Far, a pixel of a crown's mesh shows leaves facing every way, some away from the sun
 // and dark; its picture's smaller copies average their normals into one, which, made a unit long,
 // faces the eye and catches the sun as no leaf does: the crown came out paler than its mesh. The
-// sun's light on the impostor is scaled by the mean's length, as the leaves' own light averages.
+// sun's light on the impostor, and the lamps', is scaled by the mean's length, as the leaves' own light
+// averages (exactly where the leaves all face one side of the light: the eye's, as its pictures
+// turn each leaf's normal, with the sun behind the eye or behind the crown).
 float normalsAlike() { return drawsImpostor() ? clamp(length(impostorHere.normal), 0.0, 1.0) : 1.0; }
 
 // Where the surface is in the world: on the mesh, or where the impostor's pictures say, off its quad.
