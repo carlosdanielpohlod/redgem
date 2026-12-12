@@ -58,7 +58,8 @@ GLOVES = "toigo_gloves_short"
 GLOVE_BONES = ("Hand", "ForeArm")
 FINE_PIECES = {HELMET: 30000}  # ... but these, seen up close on the head (fewer would hole its shell)
 SHARP_PIECES = {HELMET: 2048}  # pixels a side these keep, past CLOTHES_TEXTURE_SIZE
-TEAM_TINTS = {"Red": (0.5, 0.2, 0.17), "Blue": (0.17, 0.23, 0.38)}  # the uniform's color times these: muted, as dyed cloth is
+# The uniform's color times these: muted, as dyed cloth is.
+TEAM_TINTS = {"Red": (0.5, 0.2, 0.17), "Blue": (0.17, 0.23, 0.38)}
 ROUGHNESS = 0.8            # cloth, skin and leather: none of it shines much
 PORES = "skin_pores"
 PORE_PICTURE = 1024        # pixels a side of the pores' normal map
@@ -266,7 +267,9 @@ def decimate(obj):
 
 # --- Materials the glTF exporter carries over ----------------------------------------------------
 def images_of(mat):
-    return [node.image for node in mat.node_tree.nodes if node.type == "TEX_IMAGE" and node.image] if mat.use_nodes else []
+    if not mat.use_nodes:
+        return []
+    return [node.image for node in mat.node_tree.nodes if node.type == "TEX_IMAGE" and node.image]
 
 
 def is_normal_map(image):
@@ -441,15 +444,18 @@ def facing_turn(source, target):
     """A half turn about the vertical when the two skeletons face opposite ways, else none."""
     def left_side(armature):
         bone = armature.data.bones["LeftUpLeg"]
-        return (armature.matrix_world @ bone.head_local).x - (armature.matrix_world @ armature.data.bones[HIPS].head_local).x
+        hips = armature.data.bones[HIPS].head_local
+        return (armature.matrix_world @ bone.head_local).x - (armature.matrix_world @ hips).x
 
     same = (left_side(source) > 0) == (left_side(target) > 0)
     return Quaternion() if same else Quaternion((0.0, 0.0, 1.0), math.pi)
 
 
-def pose_bones(target, wanted, hips_offset=Vector()):
+def pose_bones(target, wanted, hips_offset=None):
     """Poses the target so each bone in `wanted` (name -> world rotation) turns that way; the hips
     move by `hips_offset` (world meters). Each bone is solved after its parent, with no scene update."""
+    if hips_offset is None:
+        hips_offset = Vector()
     to_armature = target.matrix_world.to_quaternion().inverted()
     posed = {}
     for bone in bones_from_root(target):
@@ -476,7 +482,8 @@ def match_rest(target, source, turn):
         if name is None:
             continue
         rest = world_rotation(target, bone.matrix_local)
-        aim = turn @ (source.matrix_world.to_3x3() @ (source.data.bones[name].tail_local - source.data.bones[name].head_local))
+        source_bone = source.data.bones[name]
+        aim = turn @ (source.matrix_world.to_3x3() @ (source_bone.tail_local - source_bone.head_local))
         now = target.matrix_world.to_3x3() @ (bone.tail_local - bone.head_local)
         wanted[bone.name] = now.rotation_difference(aim) @ rest
     pose_bones(target, wanted)
@@ -532,7 +539,8 @@ def add_clips(target):
         before = set(bpy.data.actions)
         made = fps.imported(os.path.join(fps.CHARACTERS, "Animations", "GLB format", source_file + ".glb"))
         source = next(obj for obj in made if obj.type == "ARMATURE")
-        source.animation_data.action = next(a for a in bpy.data.actions if a not in before and fps.TARGETING_POSE not in a.name)
+        source.animation_data.action = next(a for a in bpy.data.actions
+                                            if a not in before and fps.TARGETING_POSE not in a.name)
         if turn is None:
             turn = facing_turn(source, target)
             scale = hips_height(target) / hips_height(source)
@@ -554,7 +562,8 @@ def body_axes(armature):
     """The body's forward, left and up at rest, in the armature's space."""
     forward, left = facing(armature)
     to_armature = armature.matrix_world.to_3x3().inverted()
-    return (to_armature @ forward).normalized(), (to_armature @ left).normalized(), (to_armature @ Vector((0, 0, 1))).normalized()
+    up = Vector((0, 0, 1))
+    return (to_armature @ forward).normalized(), (to_armature @ left).normalized(), (to_armature @ up).normalized()
 
 
 def rifle_frame(armature, chest_posed):
@@ -597,7 +606,8 @@ def arms_on_rifle(armature, posed, clip_turns):
         wrist = frame @ point - fingers_at * KNUCKLES
         hand = orthonormal(fingers_at, palm_at) @ hand_basis(armature, side).inverted()
         pole = frame.to_3x3() @ Vector((0.0, ELBOW_OUT * outward, -1.0))
-        arm = {name: to_world @ rotation for name, rotation in reach(armature, posed, side, wrist, pole, hand.to_quaternion()).items()}
+        solved = reach(armature, posed, side, wrist, pole=pole, hand=hand.to_quaternion())
+        arm = {name: to_world @ rotation for name, rotation in solved.items()}
         wanted.update(arm)
         wanted.update(fingers_with_hand(clip_turns, f"{side}Hand", arm[f"{side}Hand"]))
     return wanted
@@ -611,7 +621,7 @@ def fingers_with_hand(clip_turns, hand, turned_hand):
     return {name: change @ turn for name, turn in clip_turns.items() if name.startswith(hand) and name != hand}
 
 
-def reach(armature, posed, side, wrist, pole, hand):
+def reach(armature, posed, side, wrist, *, pole, hand):
     """Two-bone IK: armature-space rotations of the upper arm, forearm and hand putting the wrist at
     `wrist`, the elbow bent toward `pole`, the hand turned `hand`."""
     bones = armature.data.bones
@@ -749,7 +759,8 @@ def view_rifle(eye):
     gun.matrix_parent_inverse = Matrix.Identity(4)
     held = Matrix.Rotation(math.radians(fps.HALF_TURN), 4, "Y")
     place = held.inverted() @ (VIEW_RIFLE_MIDDLE - Vector(fps.VIEW_BLASTER_OFFSET))
-    muzzle_ahead = Matrix.Rotation(math.radians(VIEW_RIFLE_TOE_IN - fps.QUARTER_TURN), 4, "Y")  # (its +x toward the eye's back, turned in)
+    # (its +x toward the eye's back, turned in)
+    muzzle_ahead = Matrix.Rotation(math.radians(VIEW_RIFLE_TOE_IN - fps.QUARTER_TURN), 4, "Y")
     muzzle_on_x = Matrix.Identity(4) if _rifle["muzzle"] > 0 else Matrix.Rotation(math.pi, 4, "Y")
     gun.matrix_basis = Y_UP.inverted() @ Matrix.Translation(place) @ muzzle_ahead @ muzzle_on_x @ Y_UP
     muzzle = kit.empty(MUZZLE, (_rifle["muzzle"] * RIFLE_HALF_LENGTH, 0.0, BORE_HEIGHT), parent=gun)

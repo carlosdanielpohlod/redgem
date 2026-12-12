@@ -81,13 +81,13 @@ Camera3D Renderer::Impl::camera_for(const Scene& scene) const {
   return camera;
 }
 
+// (Where every object is, worked out once: each of the frame's passes (shadows, reflections, the
+// view) would otherwise walk every object's chain of parents again. So are its bones.)
 void Renderer::Impl::prepare_frame(const Scene& scene, const Camera3D& camera, const Environment& env, float aspect,
                                    const ParticleSystem* particles) {
   SceneLights lights = scene_lights(scene);
   prepare_air(env, camera, lights);
   use_environment(env, camera);
-  // Where every object is, worked out once: each of the frame's passes (shadows, reflections, the
-  // view) would otherwise walk every object's chain of parents again. So are its bones.
   render_math::world_transforms(scene, worlds);
   ++shadow_frame;  // (counted before the objects: which stand still is told by it)
   slots.used = 0;  // the frame's passes start over in the buffer of what they see
@@ -166,12 +166,12 @@ void Renderer::Impl::begin_camera_view(const Camera3D& camera) {
 }
 
 // The opaque and cut-out objects; the index of the first see-through one is returned.
+// Depth first only when sampled: with alpha to coverage, a cut-out keeps the card from skipping
+// hidden fragments early, and whatever is drawn before what hides it is shaded for nothing; with one
+// sample a pixel drawing everything twice costs more than it saves. (The camera's view only: a
+// reflection's triangles cost more than its pixels would save.)
 std::size_t Renderer::Impl::draw_opaque(Vec3 viewer, bool sampled, bool own_motion) {
   covering = sampled;
-  // With alpha to coverage, a cut-out keeps the card from skipping hidden fragments early, and
-  // whatever is drawn before what hides it is shaded for nothing; with one sample a pixel drawing
-  // everything twice costs more than it saves. (The camera's view only: a reflection's triangles
-  // cost more than its pixels would save.)
   depth_first = sampled;
   if (own_motion) begin_lit_motion();
   begin_screen_shade(screen_shade_view);

@@ -337,8 +337,8 @@ class EditorSession {
   CollisionLayers collision_layers_;
   std::optional<std::pair<std::filesystem::file_time_type, std::uintmax_t>> layer_settings_stamp_;
   SceneDocument document_;
-  std::string scene_name_;  // of the document's file, kept as it opens or is saved as another
-  Scene preview_;  // its scattered copies are the scenery's (lay_scenery), kept as it is made again
+  std::string scene_name_;        // of the document's file, kept as it opens or is saved as another
+  Scene preview_;                 // its scattered copies are the scenery's (lay_scenery), kept as it is made again
   ScriptsStamp scenery_scripts_;  // the scripts the scenery was laid with
   // How many meshes and objects the preview had when the scenery was laid: its copies name them
   // by number, so an edit that changes either leaves the scenery to be laid again.

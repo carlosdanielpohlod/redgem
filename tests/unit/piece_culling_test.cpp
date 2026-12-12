@@ -19,8 +19,8 @@ using redgem::test::kTolerance;
 
 namespace {
 
-constexpr int kSide = 120;               // cards a side of the field: 14400 of them, 57600 vertices
-constexpr float kSpacing = 1.0f;         // meters between cards
+constexpr int kSide = 120;        // cards a side of the field: 14400 of them, 57600 vertices
+constexpr float kSpacing = 1.0f;  // meters between cards
 constexpr std::size_t kPieceVertices = 4096;
 constexpr float kCardSize = 0.2f;
 
@@ -34,7 +34,8 @@ PrimitiveDesc scrambled_cards() {
     const float x = static_cast<float>(card % kSide) * kSpacing;
     const float z = static_cast<float>(card / kSide) * kSpacing;
     const auto first = static_cast<std::uint32_t>(cards.positions.size() / 3);
-    for (const auto& corner : {Vec3{0, 0, 0}, Vec3{kCardSize, 0, 0}, Vec3{kCardSize, 0, kCardSize}, Vec3{0, 0, kCardSize}}) {
+    for (const auto& corner :
+         {Vec3{0, 0, 0}, Vec3{kCardSize, 0, 0}, Vec3{kCardSize, 0, kCardSize}, Vec3{0, 0, kCardSize}}) {
       cards.positions.insert(cards.positions.end(), {x + corner.x, 0.0f, z + corner.z});
       cards.normals.insert(cards.normals.end(), {0.0f, 1.0f, 0.0f});
     }
@@ -113,10 +114,10 @@ TEST_CASE("a piece is drawn only for the copies whose piece is in view") {
   const BoundingSphere crown{{0.0f, 0.0f, 0.0f}, 2.0f};
   std::vector<float> seen;
   View view = view_ahead();
-  copies_seeing_piece(texels, slots, 0, slots.size(), crown, view, seen);
+  copies_seeing_piece(texels, {&slots, 0, slots.size()}, crown, view, seen);
   CHECK(seen == std::vector<float>{0, 3});  // behind the eye, and high above the view: left out
-  view.sway = 30.0f;  // the wind may carry it that far
-  copies_seeing_piece(texels, slots, 2, 1, crown, view, seen);
+  view.sway = 30.0f;                        // the wind may carry it that far
+  copies_seeing_piece(texels, {&slots, 2, 1}, crown, view, seen);
   CHECK(seen == std::vector<float>{2});
 }
 

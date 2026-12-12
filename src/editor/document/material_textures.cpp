@@ -18,7 +18,7 @@ constexpr const char* kMetallicRoughnessTexture = "metallicRoughnessTexture";
 constexpr const char* kNormalTexture = "normalTexture";
 constexpr const char* kOcclusionTexture = "occlusionTexture";
 constexpr const char* kEmissiveTexture = "emissiveTexture";
-constexpr std::size_t kCoatSlots = 3;  // a clearcoat's factor, roughness and normal pictures
+constexpr std::size_t kCoatSlots = 3;      // a clearcoat's factor, roughness and normal pictures
 constexpr std::size_t kSpecularSlots = 2;  // the specular strength and color pictures
 
 // Where a slot is in a material's JSON: under its "pbrMetallicRoughness" or at its top.

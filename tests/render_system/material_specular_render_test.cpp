@@ -23,8 +23,8 @@ constexpr Vec3 kWallTurn{90.0f, 0.0f, 0.0f};  // degrees: the plane, turned to f
 constexpr float kSmooth = 0.0f;
 constexpr double kFullSky = 1.0;
 constexpr double kStill = 0.0;
-constexpr int kNoticeably = 20;  // brighter by more than this, of 765 for white
-constexpr int kDark = 6;         // at most this, of 765: nothing reflected
+constexpr int kNoticeably = 20;          // brighter by more than this, of 765 for white
+constexpr int kDark = 6;                 // at most this, of 765: nothing reflected
 constexpr float kExportedIor = 1000.0f;  // how Blender writes a colored sheen: nearly all of it reflected
 constexpr redgem::Color kBlack{0.0f, 0.0f, 0.0f, 1.0f};
 constexpr Vec3 kRed{1.0f, 0.0f, 0.0f};
@@ -59,8 +59,8 @@ SceneDesc smooth_black(const SpecularDesc& specular, bool grazing) {
   sun.name = "Sun";
   sun.light = LightDesc{};
   sun.light->intensity = 0.0f;
-  const PropertyMap look = {{"ambient", kFullSky},   {"fog_density", kStill},  {"bloom", kStill},
-                            {"sun_glow", kStill},    {"auto_exposure", false}, {"vignette", kStill}};
+  const PropertyMap look = {{"ambient", kFullSky}, {"fog_density", kStill},  {"bloom", kStill},
+                            {"sun_glow", kStill},  {"auto_exposure", false}, {"vignette", kStill}};
   desc.nodes = {test::camera_at(grazing ? kGrazingCamera : kFrontCamera), plane, sun, environment_of(look)};
   return desc;
 }

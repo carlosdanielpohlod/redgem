@@ -59,8 +59,8 @@ SceneDesc meadow() {
 // set of its own.
 void write_game(const std::filesystem::path& game, const std::string& scenery) {
   std::filesystem::create_directories(game / config::kScriptsDirName);
-  const std::string code = "class MainScene < SceneScript\n  def scenery\n    ($order ||= []) << :scenery\n" +
-                           scenery + "  end\n" + kSetup + "end\n";
+  const std::string code = "class MainScene < SceneScript\n  def scenery\n    ($order ||= []) << :scenery\n" + scenery +
+                           "  end\n" + kSetup + "end\n";
   std::string error;
   REQUIRE_MESSAGE(write_text_file(game / config::kScriptsDirName / "main_scene.rb", code, error), error);
 }

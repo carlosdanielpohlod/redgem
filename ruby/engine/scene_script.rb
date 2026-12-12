@@ -42,7 +42,8 @@ class SceneScript
 
   def self.__lays_scenery?(klass)
     own = __checked(klass).ancestors.take_while { |ancestor| ancestor != SceneScript }
-    own.any? { |ancestor| ancestor.instance_methods(false).include?(:scenery) }
+    # (mruby's method_defined? takes no inherit flag.)
+    own.any? { |ancestor| ancestor.instance_methods(false).include?(:scenery) } # rubocop:disable Style/ModuleMemberExistenceCheck
   end
 
   def self.__checked(klass)

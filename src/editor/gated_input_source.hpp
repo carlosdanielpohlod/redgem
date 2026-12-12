@@ -60,9 +60,9 @@ class GatedInputSource final : public InputSource {
   // may report the pointer's warp a frame or two late.
   static constexpr int kSettleFrames = 3;
 
-  int settling_ = 0;       // frames left to leave the mouse's moves out
-  bool jumped_ = true;     // the mouse's move since the last frame is not the game's
-  bool captured_ = false;  // the pointer was captured last frame
+  int settling_ = 0;                             // frames left to leave the mouse's moves out
+  bool jumped_ = true;                           // the mouse's move since the last frame is not the game's
+  bool captured_ = false;                        // the pointer was captured last frame
   std::array<bool, kMouseButtonCount> stale_{};  // held since before the view had the focus
 };
 

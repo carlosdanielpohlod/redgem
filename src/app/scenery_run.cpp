@@ -22,8 +22,8 @@ constexpr Vec3 kNoGravity{0.0f, 0.0f, 0.0f};  // the world never steps: only ray
 
 // The scene's bodies, for Scatter's rays down to the ground.
 std::unique_ptr<PhysicsWorld> ground_world(const Scene& scene, const SceneDesc& desc, const GameSettings& settings) {
-  std::unique_ptr<PhysicsWorld> world = create_jolt_physics_world(kNoGravity, settings.collision_layers,
-                                                                  settings.max_bodies);
+  std::unique_ptr<PhysicsWorld> world =
+      create_jolt_physics_world(kNoGravity, settings.collision_layers, settings.max_bodies);
   bodies::create_all({scene, desc}, *world);
   world->optimize_broad_phase();  // (thousands of rays search it)
   return world;

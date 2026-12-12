@@ -184,6 +184,13 @@ void read_shading(const cgltf_material& material, MaterialDesc& out) {
   out.translucency = translucency(material);
 }
 
+// How the material's alpha is used (its mode and cut-off), and whether both its faces show.
+void read_alpha(const cgltf_material& material, MaterialDesc& out) {
+  out.alpha_mode = alpha_mode_of(material.alpha_mode);
+  out.alpha_cutoff = material.alpha_cutoff;
+  out.double_sided = material.double_sided;
+}
+
 }  // namespace
 
 ImageData GltfReader::load_image(const cgltf_image& image, const std::filesystem::path& file) const {
@@ -266,9 +273,7 @@ MaterialDesc GltfReader::load_material(const cgltf_material& material) const {
   out.uv_transform = uv_transform_of(material, out.uv_sets.base_color);
   out.water = water_of(material);
   out.emissive = emissive_of(material);
-  out.alpha_mode = alpha_mode_of(material.alpha_mode);
-  out.alpha_cutoff = material.alpha_cutoff;
-  out.double_sided = material.double_sided;
+  read_alpha(material, out);
   read_shading(material, out);
   return out;
 }

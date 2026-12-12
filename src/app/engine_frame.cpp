@@ -22,10 +22,16 @@ constexpr float kFastestEars = 343.0f;
 
 bool cut_away(Vec3 velocity) { return length(velocity) > kFastestEars; }
 
+// Whether ears that were on camera `was` last frame moved with `camera`, over some time.
+bool timed_on_camera(ObjectId was, ObjectId camera, float frame_seconds) {
+  return was == camera && frame_seconds > 0.0f;
+}
+
 }  // namespace
 
 bool Engine::finished() const { return context_.quit_requested || !presenter_->open(); }
 
+// (Audio can query static bodies: it updates before the next physics step runs in parallel.)
 void Engine::frame(float frame_seconds) {
   profiler_.begin_frame();
   prepare_frame();
@@ -34,7 +40,6 @@ void Engine::frame(float frame_seconds) {
   follow_presenter();
   advance_and_send(frame_seconds);
   move_ears_with_camera(frame_seconds);
-  // Audio can query static bodies. Do this before the next physics step runs in parallel.
   audio().update(frame_seconds);
   begin_prepared_step();
   present();
@@ -54,15 +59,17 @@ void Engine::move_ears_with_camera(float frame_seconds) {
   }
   const Transform world = render_poses_.drawn(scene_, camera, drawn_share());
   AudioListener ears{world.position, rotate(world.rotation, Vec3::forward()), rotate(world.rotation, Vec3::up()), {}};
-  if (ears_moved(camera, frame_seconds)) ears.velocity = (world.position - ears_->position) / frame_seconds;
+  ears.velocity = ears_velocity(camera, world.position, frame_seconds);
   if (cut_away(ears.velocity)) ears.velocity = Vec3::zero();
   ears_ = EarsWere{camera, world.position};
   audio().set_listener(ears);
 }
 
-// Whether the ears were on this camera last frame, so that how far it went is how they moved.
-bool Engine::ears_moved(ObjectId camera, float frame_seconds) const {
-  return ears_.has_value() && ears_->camera == camera && frame_seconds > 0.0f;
+// How fast the ears go: by how far this camera went since last frame when they were on it, else still.
+Vec3 Engine::ears_velocity(ObjectId camera, Vec3 now, float frame_seconds) const {
+  if (!ears_.has_value()) return Vec3::zero();
+  if (!timed_on_camera(ears_->camera, camera, frame_seconds)) return Vec3::zero();
+  return (now - ears_->position) / frame_seconds;
 }
 
 // The frame's game (or loading), then what its scripts said goes out together: a write a machine.

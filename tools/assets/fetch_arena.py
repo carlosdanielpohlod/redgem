@@ -108,7 +108,8 @@ def texture_path(asset_id, kind, res):
 
 
 def fetch_texture(asset_id, res):
-    missing = {name: kind for name, kind in TEXTURE_MAPS.items() if not os.path.exists(texture_path(asset_id, kind, res))}
+    missing = {name: kind for name, kind in TEXTURE_MAPS.items()
+               if not os.path.exists(texture_path(asset_id, kind, res))}
     if not missing:
         return
     files = json.loads(fetch(POLYHAVEN_API.format(asset_id)))

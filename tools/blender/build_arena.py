@@ -141,7 +141,7 @@ def scanned(name):
     return mat
 
 
-def tiled_box(name, location, dimensions, material, tile, props=None):
+def tiled_box(name, location, dimensions, material, tile, *, props=None):
     """A box whose texture repeats every `tile` meters, whatever its size."""
     obj = kit.box(name, location, dimensions, mat=scanned(material), props=props, bake_scale=True)
     bpy.ops.object.mode_set(mode="EDIT")
@@ -162,10 +162,10 @@ def walls():
 
 def build_yard():
     tiled_box("Floor", (0.0, 0.0, -FLOOR_THICKNESS * HALF), (2 * HALF_YARD, 2 * HALF_YARD, FLOOR_THICKNESS),
-              "asphalt_02", FLOOR_TILE, {"collider": "box"})
+              "asphalt_02", FLOOR_TILE, props={"collider": "box"})
     for name, (x, y), (width, depth) in walls():
         tiled_box(name, (x, y, WALL_HEIGHT * HALF), (width, depth, WALL_HEIGHT), "red_brick_03", WALL_TILE,
-                  {"collider": "box"})
+                  props={"collider": "box"})
         coping = (width + 2 * COPING_OVERHANG, depth + 2 * COPING_OVERHANG, COPING_HEIGHT)
         tiled_box(f"{name}Coping", (x, y, WALL_HEIGHT + COPING_HEIGHT * HALF), coping, "concrete_wall_008", WALL_TILE)
 
@@ -246,7 +246,8 @@ def rifle_shot(out_dir):
         assert (recording.getsampwidth(), rate) == (SHOT_SAMPLE_BYTES, SHOT_RECORDED_RATE), "not the recording expected"
         samples = numpy.frombuffer(recording.readframes(recording.getnframes()), dtype=numpy.int16)
     mono = samples.reshape(-1, channels).mean(axis=1)[int(SHOT_FROM * rate):int(SHOT_TO * rate)]
-    mono = mono[:len(mono) // SHOT_RATE_STEP * SHOT_RATE_STEP].reshape(-1, SHOT_RATE_STEP).mean(axis=1)  # (pairs averaged: less aliasing)
+    # (pairs averaged: less aliasing)
+    mono = mono[:len(mono) // SHOT_RATE_STEP * SHOT_RATE_STEP].reshape(-1, SHOT_RATE_STEP).mean(axis=1)
     rate //= SHOT_RATE_STEP
     fade = int(SHOT_FADE * rate)
     mono[-fade:] *= numpy.linspace(1.0, 0.0, fade)

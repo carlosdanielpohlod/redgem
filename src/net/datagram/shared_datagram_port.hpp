@@ -86,7 +86,7 @@ class SharedDatagramPort {
   // Puts a datagram read from the port where it goes (with the lock held).
   void route_locked(stun::Datagram arrival);
   // The room a datagram's channel is of, its queue, and how many of that channel wait in it;
-  // nothing when it is no room's.
+  // nothing when it is no room's, or too many of that channel wait already.
   struct Route {  // (of a room's queue, under the lock)
     std::uint32_t channel = 0;
     std::deque<Waiting>* queue = nullptr;

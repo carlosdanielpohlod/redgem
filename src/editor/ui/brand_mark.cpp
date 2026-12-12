@@ -31,7 +31,7 @@ constexpr ImVec4 kWire = rgb(0xff5a74);
 
 constexpr std::size_t kMostCorners = 4;
 struct Facet {
-  std::size_t corners;
+  std::size_t corners = 0;
   ImVec2 points[kMostCorners];
   ImVec4 fill;
 };

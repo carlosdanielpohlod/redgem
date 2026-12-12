@@ -803,6 +803,8 @@ struct Renderer::Impl {
   void bind_textures(Material& material, const MaterialDesc& source) const;
   void release_assets();
   void release_meshes();
+  // Textures the scene still draws with are retired (retired_scene_textures), the others unloaded.
+  void release_textures();
   void release_morphs();
 
   // --- Terrains with ground layers (renderer_terrain.cpp) ----------------------------------------
@@ -1058,6 +1060,9 @@ struct Renderer::Impl {
                            float level_bias = render_math::kNoLevelBias, float copy_angle = 0.0f);
   // What the pass being set up sees (in the shadow map's, the nearer cascades and which casters).
   render_math::View view_of(bool depth_pass, Vec3 viewer, float detail_angle) const;
+  // view_of's, with draw_objects' settings, the wind's sway and (in the shadow map's) its reach.
+  render_math::View objects_view_of(bool depth_pass, Vec3 viewer, float detail_angle, float level_bias,
+                                    float copy_angle) const;
   void draw_batches(std::size_t first, ObjectPass& pass);
   // The pass's batches; when `depth_stages`, in the camera's opaque stages (see depth_first).
   void draw_staged(std::size_t first, ObjectPass& pass, bool depth_stages);

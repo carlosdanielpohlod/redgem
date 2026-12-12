@@ -155,18 +155,21 @@ void ScriptHost::on_destroyed(ObjectId object) {
   }
 }
 
+void ScriptHost::drop_behaviours(ObjectId object) {
+  if (behaviours_by_object_.count(object) == 0) return;
+  for (const std::size_t i : behaviours_of(object)) stop_walked_by(mrb_ptr(behaviours_[i].instance));
+  behaviours_.erase(std::remove_if(behaviours_.begin(), behaviours_.end(),
+                                   [object](const BehaviourSlot& slot) { return slot.object.id == object; }),
+                    behaviours_.end());
+  index_behaviours();  // the others moved down
+  unroot_behaviours(object);
+}
+
 void ScriptHost::detach(ObjectId object) {
   // Never called while the behaviours are being walked (only between the steps of a frame), so
   // their slots can go: a destroyed object leaves nothing behind for a game that keeps spawning.
   context_.character_walkers.erase(object);
-  if (behaviours_by_object_.count(object) != 0) {
-    for (const std::size_t i : behaviours_of(object)) stop_walked_by(mrb_ptr(behaviours_[i].instance));
-    behaviours_.erase(std::remove_if(behaviours_.begin(), behaviours_.end(),
-                                     [object](const BehaviourSlot& slot) { return slot.object.id == object; }),
-                      behaviours_.end());
-    index_behaviours();  // the others moved down
-    unroot_behaviours(object);
-  }
+  drop_behaviours(object);
   const int arena = mrb_gc_arena_save(vm_.state());
   const RubyResult removed = vm_.call(object_value(object), kDestroyedEntry);
   mrb_gc_arena_restore(vm_.state(), arena);

@@ -200,14 +200,14 @@ std::optional<PrimitiveDesc> GltfReader::load_primitive(const cgltf_primitive& p
   PrimitiveDesc out;
   out.material = index_of(primitive.material, data_.materials);
   const bool second_wanted = reads_second_set(result_.scene.materials, out.material);
-  if (!read_attributes(primitive, second_wanted, out)) return dropped(mesh_name, "an attribute is not of the kind glTF gives it");
+  if (!read_attributes(primitive, second_wanted, out))
+    return dropped(mesh_name, "an attribute is not of the kind glTF gives it");
   if (out.positions.empty()) return dropped(mesh_name, "its positions cannot be read");
   ensure_normals(out, mesh_name);
   fit_second_uv_set(out, mesh_name);
   out.targets = read_targets(primitive, out.positions.size());
   out.indices = gltf_accessors::triangle_corners(primitive.indices, vertex_count_of(out));
-  if (out.indices.empty()) return dropped(mesh_name, "its triangles cannot be read");
-  const std::string problem = primitive_shape_problem(out);
+  const std::string problem = out.indices.empty() ? "its triangles cannot be read" : primitive_shape_problem(out);
   if (!problem.empty()) return dropped(mesh_name, problem);
   return out;
 }

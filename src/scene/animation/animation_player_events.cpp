@@ -138,6 +138,13 @@ const Step* firing_layer(const std::optional<Step>& layer, const Step* main, flo
   return leads_already ? nullptr : &*layer;
 }
 
+// The clip that leads (the heaviest; the first of equals), or null when none plays.
+template <typename Step>
+const Step* leading_step(const std::vector<Step>& steps) {
+  const auto lead = std::max_element(steps.begin(), steps.end(), lighter<Step>);
+  return lead != steps.end() ? &*lead : nullptr;
+}
+
 // How far ahead of the scene's clocks a character's parts are posed: its copy's animation_offset.
 double copy_offset(const Scene& scene, ObjectId character) {
   const ObjectId root = scene.at(character).copy_root;
@@ -167,8 +174,7 @@ bool same_moment(const AnimationEvent& a, const AnimationEvent& b) {
 void AnimationPlayer::queue_events(const Scene& scene, ObjectId character, const CharacterSteps& steps) {
   const auto found = listeners_.find(scene.handle(character));
   if (found == listeners_.end()) return;
-  const auto lead = std::max_element(steps.to.begin(), steps.to.end(), lighter<ClipStep>);  // the first of equals
-  const ClipStep* main = lead != steps.to.end() ? &*lead : nullptr;
+  const ClipStep* main = leading_step(steps.to);
   const std::size_t first = events_.size();
   std::vector<std::size_t> heard;
   if (main != nullptr) queue_step_events(found->second, *main);
@@ -176,8 +182,8 @@ void AnimationPlayer::queue_events(const Scene& scene, ObjectId character, const
   queue_side_events(found->second, steps.to, steps.blend, heard);
   queue_side_events(found->second, steps.from, kWhole - steps.blend, heard);
   drop_repeats(first);
-  const ClipStep* layer = firing_layer(steps.layer, main, kLayerEventWeight);
-  if (layer != nullptr) queue_step_events(found->second, *layer);
+  if (const ClipStep* layer = firing_layer(steps.layer, main, kLayerEventWeight))
+    queue_step_events(found->second, *layer);
 }
 
 void AnimationPlayer::queue_side_events(const std::vector<Listener>& listeners, const std::vector<ClipStep>& side,

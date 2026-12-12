@@ -44,11 +44,11 @@ constexpr float kWalkedEnough = kWalkSpeed * kWalkedShare;
 
 // Rolling ground as a game's terrain is: a mesh of triangles, rising toward -X like the hill, with
 // bumps, so that the triangles under the character lean a few degrees apart.
-constexpr int kGroundCells = 40;            // along each side
-constexpr float kGroundCellSize = 0.5f;     // metres
-constexpr float kGroundRise = 0.35f;        // metres up for each metre toward -X (about 20 degrees)
-constexpr float kBumpHeight = 0.15f;        // metres
-constexpr float kBumpsPerMetre = 0.6f;      // radians of the bumps' wave a metre
+constexpr int kGroundCells = 40;         // along each side
+constexpr float kGroundCellSize = 0.5f;  // metres
+constexpr float kGroundRise = 0.35f;     // metres up for each metre toward -X (about 20 degrees)
+constexpr float kBumpHeight = 0.15f;     // metres
+constexpr float kBumpsPerMetre = 0.6f;   // radians of the bumps' wave a metre
 constexpr Vec3 kGroundHalf{kGroundCells * kGroundCellSize / 2, 5.0f, kGroundCells * kGroundCellSize / 2};
 
 float ground_height(float x, float z) {

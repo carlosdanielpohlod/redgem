@@ -11,11 +11,8 @@ namespace {
 
 const std::uint8_t* bytes_of(const std::string& text) { return reinterpret_cast<const std::uint8_t*>(text.data()); }
 
-// Whether a datagram is let wait for its room: it is some room's, and not too many of its channel wait.
-template <typename Route>
-bool takes_more(const std::optional<Route>& route) {
-  return route.has_value() && *route->waiting < kMostWaitingDatagrams;
-}
+// Whether a channel's datagrams may still wait for their room: not too many of them wait already.
+bool takes_more(std::size_t waiting) { return waiting < kMostWaitingDatagrams; }
 
 }  // namespace
 
@@ -129,7 +126,7 @@ void SharedDatagramPort::release(std::uint32_t channel, int room) {
 
 void SharedDatagramPort::route_locked(stun::Datagram arrival) {
   const std::optional<Route> route = route_of_locked(arrival);
-  if (!takes_more(route)) {
+  if (!route) {
     ++dropped_;
     return;
   }
@@ -145,7 +142,9 @@ std::optional<SharedDatagramPort::Route> SharedDatagramPort::route_of_locked(con
   if (channel == rooms_of_channels_.end()) return std::nullopt;
   const auto room = waiting_.find(channel->second);
   if (room == waiting_.end()) return std::nullopt;
-  return Route{header->channel, &room->second, &waiting_of_channels_[header->channel]};
+  std::size_t& waiting = waiting_of_channels_[header->channel];
+  if (!takes_more(waiting)) return std::nullopt;
+  return Route{header->channel, &room->second, &waiting};
 }
 
 }  // namespace redgem::net

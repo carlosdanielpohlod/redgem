@@ -27,6 +27,8 @@ bool RelayServer::start(std::uint16_t port, std::string& error, std::shared_ptr<
   return true;
 }
 
+// (What a poll passed on goes out together, a write a machine, before what is still held is
+// weighed; the news of who left goes out in the same poll.)
 void RelayServer::poll(float seconds) {
   if (!listener_.valid()) return;
   guessers_.forgive(seconds);
@@ -36,8 +38,6 @@ void RelayServer::poll(float seconds) {
   for (std::size_t i = 0; i < members_.size(); ++i) serve(*members_[i], seconds);
   receive_datagrams();
   tend_datagrams(seconds);
-  // What a poll passed on goes out together, a write a machine, before what is still held is
-  // weighed; the news of who left goes out in the same poll.
   flush_datagrams();
   flush_members();
   shed_load();

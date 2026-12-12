@@ -439,12 +439,7 @@ void Renderer::Impl::release_assets() {
   release_terrains();
   release_meshes();
   skins.clear();
-  if (scene_textures_in_use) {
-    retired_scene_textures.insert(retired_scene_textures.end(), textures.begin(), textures.end());
-  } else {
-    for (const Texture2D& texture : textures) UnloadTexture(texture);
-  }
-  textures.clear();
+  release_textures();
   // Materials share the shader and textures released above; only free their map arrays.
   for (Material& material : materials) MemFree(material.maps);
   materials.clear();
@@ -452,6 +447,15 @@ void Renderer::Impl::release_assets() {
   loaded_factors.clear();
   skinned_materials.clear();
   planted_meshes.clear();  // (the next scene's meshes are other ones)
+}
+
+void Renderer::Impl::release_textures() {
+  if (scene_textures_in_use) {
+    retired_scene_textures.insert(retired_scene_textures.end(), textures.begin(), textures.end());
+  } else {
+    for (const Texture2D& texture : textures) UnloadTexture(texture);
+  }
+  textures.clear();
 }
 
 void Renderer::Impl::release_morphs() {

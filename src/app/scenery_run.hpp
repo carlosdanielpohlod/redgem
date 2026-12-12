@@ -21,8 +21,8 @@ namespace redgem {
 
 struct SceneryRun {
   std::filesystem::path game_dir;
-  std::string scene_name;  // which scene script runs: scripts/<scene_name>_scene.rb
-  const SceneDesc& desc;   // the scene as it is now (only read)
+  std::string scene_name;        // which scene script runs: scripts/<scene_name>_scene.rb
+  const SceneDesc& desc;         // the scene as it is now (only read)
   const GameSettings& settings;  // its physics (collision layers, most bodies) and script budget
 };
 
