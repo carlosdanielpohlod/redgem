@@ -164,6 +164,8 @@ struct LitUniforms {
   int fog_falloff = kNoLocation;
   int fog_sun_scatter = kNoLocation;
   int haze_density = kNoLocation;
+  int fog_start = kNoLocation;
+  int fog_ramp = kNoLocation;
   int time = kNoLocation;
   int sky_top = kNoLocation;
   int sky_horizon = kNoLocation;

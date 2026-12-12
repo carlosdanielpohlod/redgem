@@ -230,3 +230,15 @@ TEST_CASE("with a sky picture, the picture draws the sky and the air still hazes
   const ::Color far = middle_of(stage, wall, "air_picture_wall_hazed");
   CHECK(far.b > near.b + kNoticeably);
 }
+
+TEST_CASE("far things past where the air starts are as clear as without the atmosphere's reach") {
+  constexpr double kStartPastTheWall = 1000.0;  // meters: the wall is 900 m away
+  constexpr int kSameChannel = 2;               // of 255: as near as two draws of the same air come
+  RenderStage stage;
+  const ::Color clear = middle_of(stage, far_wall(kNone), "air_start_no_reach");
+  SceneDesc started = far_wall(kFarReach);
+  started.nodes[3].props["fog_start"] = kStartPastTheWall;
+  const ::Color past = middle_of(stage, started, "air_start_past_the_wall");
+  CHECK(std::abs(past.b - clear.b) <= kSameChannel);
+  CHECK(std::abs(past.r - clear.r) <= kSameChannel);
+}

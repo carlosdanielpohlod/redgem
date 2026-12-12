@@ -82,6 +82,11 @@ the same pull request.
   reflects is fogged as before, as thick at any height. The fog's light is the sky's average, the
   same everywhere, and its sunlight is not shadowed: fog in the shade of a hill is as bright as in
   the open.
+- Where the air starts (`fog_start`, `fog_ramp`) is measured along each ray's length, its height
+  change shared out evenly, so low fog climbing a slope in the first meters past the start is a
+  little off. A scene with every lit feature at once (water, the atmosphere, a terrain's layers, a
+  coating, soft shadows and a sky picture) and the air starting away from the eye draws its
+  surfaces slower: its lit shader no longer fits the card's fast memory (NVIDIA's at least).
 - Graphics memory is told only by NVIDIA's drivers (used and total) and AMD's (what is free); Intel's,
   Apple's and Android's drivers tell nothing. Running out of it is noticed only when the driver
   reports GL_OUT_OF_MEMORY: some drivers move textures to the computer's memory instead, and get

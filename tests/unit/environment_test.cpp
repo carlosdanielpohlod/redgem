@@ -189,3 +189,19 @@ TEST_CASE("low fog, its sunlight and the haze are read from the environment obje
   CHECK(environment_from_props(props).fog_falloff == doctest::Approx(0.0f));
   CHECK(environment_from_props(props).haze == doctest::Approx(0.0f));
 }
+
+TEST_CASE("the air starts at the eye unless the environment says how far off, and comes in over its ramp") {
+  constexpr double kStart = 120.0;
+  constexpr double kRamp = 40.0;
+  const Environment defaults = default_environment();
+  CHECK(defaults.fog_start == doctest::Approx(0.0f));
+  CHECK(defaults.fog_ramp == doctest::Approx(0.0f));
+  PropertyMap props{{"fog_start", kStart}, {"fog_ramp", kRamp}};
+  const Environment env = environment_from_props(props);
+  CHECK(env.fog_start == doctest::Approx(kStart));
+  CHECK(env.fog_ramp == doctest::Approx(kRamp));
+  props["fog_start"] = -1.0;  // no air before the eye: from it
+  props["fog_ramp"] = -1.0;
+  CHECK(environment_from_props(props).fog_start == doctest::Approx(0.0f));
+  CHECK(environment_from_props(props).fog_ramp == doctest::Approx(0.0f));
+}

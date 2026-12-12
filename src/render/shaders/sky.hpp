@@ -107,7 +107,8 @@ const float LOW_FOG_FROM = 0.01;      // per meter: fog thinning slower than thi
 // along `d` from the eye out to the sky: as for a surface the reach away, so the sky just under the
 // horizon meets the fog there as the sky just over it does.
 float layerToSky(float density, float falloff, float base, vec3 d) {
-  return layerDepth(density, falloff, base, eyePosition, eyePosition + d * SKY_FOG_REACH);
+  return layerDepth(density, falloff, base, eyePosition, eyePosition + d * SKY_FOG_REACH) *
+         airShare(0.0, SKY_FOG_REACH);
 }
 
 // Fog that hardly thins going up fades off the sky, down to none as thick at every height (as far

@@ -28,6 +28,8 @@ struct Environment {
   float fog_falloff = 0.0f;        // per meter up, the fog thins by e this many times (0: as thick everywhere)
   float fog_sun_scatter = 0.0f;    // how much sunlight the fog throws toward the eye (0: none)
   float haze = 0.0f;               // the thin air of long distances, per meter at height 0 (0: none)
+  float fog_start = 0.0f;          // meters from the eye with no air (fog, haze, the atmosphere's) at all
+  float fog_ramp = 0.0f;           // meters past fog_start over which the air comes in (0: all at once)
   float ambient = 0.0f;            // strength of the sky's light on surfaces
   float exposure = 0.0f;           // brightness multiplier before tone mapping
   float bloom = 0.0f;              // glow around bright things (0 = off)
@@ -80,24 +82,23 @@ struct Environment {
   float cloud_height = 0.0f;        // meters: the clouds' underside
 };
 
+// Whether the air (fog, haze, the atmosphere's) starts away from the eye.
+bool air_starts_away(const Environment& env);
+
 // A clear day: what scenes without an environment object get.
 Environment default_environment();
 
 // The defaults with whatever the props override:
 //   sky_top, sky_horizon, ground_color, fog_color   "#rrggbb"
-//   fog_density, fog_falloff, fog_sun_scatter, haze, ambient, exposure, bloom, vignette, sun_glow, wind, shadows,
-//   ambient_occlusion, contrast, saturation, grain, aberration, glow_limit   numbers fog_height (meters, any sign)
-//   tone_mapping ("filmic" or "agx"; anything else is the standard curve)
-//   sky_image (a name), sky_rotation (degrees), sky_intensity
-//   msaa (samples: 2, 4 or 8), shadow_cascades (1 to 4), shadow_distance (meters),
-//   shadow_softness (degrees across the sun: the real one is about half a degree),
-//   local_shadows (0 to 4 point and spot lights casting shadows at once),
-//   antialias ("temporal": with the frames before)
-//   auto_exposure (true or false), exposure_min_ev, exposure_max_ev, exposure_compensation (EV,
-//   within kWidestExposureEv either way), exposure_speed_up, exposure_speed_down (per second),
-//   foliage_translucency, foliage_occlusion (0 to 1)
-//   atmosphere (true or false), atmosphere_haze, aerial_perspective, clouds (0 to 1), cloud_height
-//   (meters)
+//   fog_density, fog_falloff, fog_sun_scatter, haze, fog_start, fog_ramp (meters), ambient, exposure, bloom, vignette,
+//   sun_glow, wind, shadows, ambient_occlusion, contrast, saturation, grain, aberration, glow_limit   numbers
+//   fog_height (meters, any sign) tone_mapping ("filmic" or "agx"; anything else is the standard curve) sky_image (a
+//   name), sky_rotation (degrees), sky_intensity msaa (samples: 2, 4 or 8), shadow_cascades (1 to 4), shadow_distance
+//   (meters), shadow_softness (degrees across the sun: the real one is about half a degree), local_shadows (0 to 4
+//   point and spot lights casting shadows at once), antialias ("temporal": with the frames before) auto_exposure (true
+//   or false), exposure_min_ev, exposure_max_ev, exposure_compensation (EV, within kWidestExposureEv either way),
+//   exposure_speed_up, exposure_speed_down (per second), foliage_translucency, foliage_occlusion (0 to 1) atmosphere
+//   (true or false), atmosphere_haze, aerial_perspective, clouds (0 to 1), cloud_height (meters)
 Environment environment_from_props(const PropertyMap& props);
 
 // Every setting of the list above as the properties that read back as `env`, colors as "#rrggbb"

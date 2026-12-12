@@ -144,6 +144,8 @@ constexpr LitUniform kLitUniforms[] = {
     {&LitUniforms::fog_falloff, shaders::kFogFalloff},
     {&LitUniforms::fog_sun_scatter, shaders::kFogSunScatter},
     {&LitUniforms::haze_density, shaders::kHazeDensity},
+    {&LitUniforms::fog_start, shaders::kFogStart},
+    {&LitUniforms::fog_ramp, shaders::kFogRamp},
     {&LitUniforms::time, shaders::kTime},
     {&LitUniforms::sky_top, shaders::kSkyTop},
     {&LitUniforms::sky_horizon, shaders::kSkyHorizon},

@@ -104,14 +104,15 @@ void airToEye(vec3 point) {
   vec3 ray = point - viewPos;
   float meters = length(ray);
   vec3 way = meters > AIR_SHORTEST ? ray : -sunDirection;  // (a corner at the eye: no way to it)
-  float fog = layerDepth(fogDensity, fogFalloff, fogHeight, viewPos, point);
-  vec3 depth = vec3(fog) + HAZE_SPECTRUM * layerDepth(hazeDensity, HAZE_FALLOFF, 0.0, viewPos, point);
+  float share = airShare(0.0, meters);
+  float fog = layerDepth(fogDensity, fogFalloff, fogHeight, viewPos, point) * share;
+  vec3 depth = vec3(fog) + HAZE_SPECTRUM * layerDepth(hazeDensity, HAZE_FALLOFF, 0.0, viewPos, point) * share;
   vec3 fogShare = fog / max(depth, vec3(AIR_SHORTEST));
   vec3 sunlit = sunColor * fogSunScatter * sunPhase(way) * fogShare;
   fragThrough = exp(-depth);
   fragAirGlow = fogColor * (fogLight + sunlit) * (1.0 - fragThrough);
   if (particleAir <= SWITCH_ON) return;
-  vec4 atmosphere = aerialAt(ray / max(meters, AIR_SHORTEST), meters);
+  vec4 atmosphere = aerialAt(ray / max(meters, AIR_SHORTEST), airMeters(meters));
   fragThrough *= atmosphere.a;
   fragAirGlow = fragAirGlow * atmosphere.a + atmosphere.rgb;
 }
