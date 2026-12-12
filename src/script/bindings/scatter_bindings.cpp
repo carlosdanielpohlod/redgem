@@ -35,7 +35,7 @@ constexpr mrb_float kAsModelled = 0.0;  // normals as the mesh has them
 constexpr mrb_float kStraightUp = 1.0;
 constexpr mrb_float kNoShare = 0.0;
 constexpr mrb_float kWholeSpot = 1.0;
-constexpr int kPlaceArgs = 19;
+constexpr int kPlaceArgs = 21;
 constexpr int kLodParts = 2;     // a template and the distance where it starts taking over
 constexpr int kMostLods = 3;     // base plus three replacements keeps record memory bounded
 constexpr int kAnswerParts = 2;  // what Scatter.__place answers: an id and a count
@@ -87,22 +87,76 @@ void set_request(mrb_state* mrb, ScatterRequest& request, const PlaceNumbers& nu
   request.align = numbers.align;
 }
 
+// What Scatter.__place's spread holds, in order (see Scatter.spread): spacing or nil, the ids of
+// the sets to keep apart from, and the clumps' size and share, or nil.
+constexpr mrb_int kSpacingAt = 0;
+constexpr mrb_int kApartAt = 1;
+constexpr mrb_int kClumpSizeAt = 2;
+constexpr mrb_int kClumpShareAt = 3;
+constexpr mrb_int kSpreadParts = 4;
+// Meters: the least spacing: and clumps' size taken. Less keeps no copy apart nor gathers any
+// (a float rounds it toward nothing), and its cells would be too many to tell apart.
+constexpr mrb_float kLeastSpread = 0.01;
+constexpr mrb_float kNoGround = 0.0;
+constexpr mrb_float kAllGround = 1.0;
+
+bool spread_shaped(mrb_value spread) { return is_list(spread) && RARRAY_LEN(spread) == kSpreadParts; }
+
+const ScatterSet* set_by_id(const Scattered& scattered, mrb_int id) {
+  for (const ScatterSet& set : scattered.sets()) {
+    if (set.id == id) return &set;
+  }
+  return nullptr;
+}
+
+// Where the copies of the sets apart_from: names stand, checked before any copies are placed.
+std::vector<Vec3> apart_from_arg(mrb_state* mrb, mrb_value ids) {
+  if (!is_list(ids)) mrb_raise(mrb, E_ARGUMENT_ERROR, "apart_from: must be a list of Scatter sets");
+  std::vector<Vec3> standing;
+  for (mrb_int i = 0; i < RARRAY_LEN(ids); ++i) {
+    const ScatterSet* set = set_by_id(scene(mrb).scattered(), mrb_as_int(mrb, mrb_ary_ref(mrb, ids, i)));
+    if (set == nullptr) mrb_raise(mrb, E_ARGUMENT_ERROR, "apart_from: holds a set that was removed");
+    for (const Transform& place : set->places) standing.push_back(place.position);
+  }
+  return standing;
+}
+
+ScatterClumps clumps_arg(mrb_state* mrb, mrb_value size, mrb_value share) {
+  if (mrb_nil_p(size)) return {};
+  ScatterClumps clumps;
+  clumps.size = static_cast<float>(at_least(mrb, mrb_as_float(mrb, size), kLeastSpread, "clumps' size"));
+  const mrb_float asked = more_than(mrb, mrb_as_float(mrb, share), kNoGround, "clumps' share");
+  clumps.share = static_cast<float>(from_to(mrb, asked, kNoGround, kAllGround, "clumps' share"));
+  return clumps;
+}
+
+// spacing:, apart_from: and clumps: how the copies share the ground.
+void set_spread(mrb_state* mrb, ScatterRequest& request, mrb_value spread) {
+  if (!spread_shaped(spread)) mrb_raise(mrb, E_ARGUMENT_ERROR, "Scatter.__place's spread must be four entries");
+  const mrb_value spacing = mrb_ary_ref(mrb, spread, kSpacingAt);
+  if (!mrb_nil_p(spacing))
+    request.spacing = static_cast<float>(at_least(mrb, mrb_as_float(mrb, spacing), kLeastSpread, "spacing"));
+  request.apart_from = apart_from_arg(mrb, mrb_ary_ref(mrb, spread, kApartAt));
+  request.clumps = clumps_arg(mrb, mrb_ary_ref(mrb, spread, kClumpSizeAt), mrb_ary_ref(mrb, spread, kClumpShareAt));
+}
+
 // Scatter.__place(template, count, corner, corner, ground, seed, smallest, largest, align, layer,
-//                 least, tints, tint_variation, fade, normals_up, lods, cover_from, impostor_from,
+//                 least, spread, tints, tint_variation, fade, normals_up, lods, cover_from, impostor_from,
 //                 impostor_atlas, impostor_views)
 PlaceArgs place_args(mrb_state* mrb) {
   PlaceArgs args{};
-  mrb_value first, second, tints;
+  mrb_value first, second, spread, tints;
   PlaceNumbers numbers;
   mrb_float variation = 0.0, fade = 0.0, normals_up = 0.0;
-  mrb_get_args(mrb, "ofooofffbofofffoooio", &args.source, &numbers.count, &first, &second, &args.ground, &numbers.seed,
-               &numbers.smallest, &numbers.largest, &numbers.align, &args.layer, &args.least, &tints, &variation, &fade,
-               &normals_up, &args.lods, &args.cover_from, &args.impostor_from, &args.impostor_atlas,
+  mrb_get_args(mrb, "ofooofffbofoofffoooio", &args.source, &numbers.count, &first, &second, &args.ground, &numbers.seed,
+               &numbers.smallest, &numbers.largest, &numbers.align, &args.layer, &args.least, &spread, &tints,
+               &variation, &fade, &normals_up, &args.lods, &args.cover_from, &args.impostor_from, &args.impostor_atlas,
                &args.impostor_views);
   set_looks(mrb, args, tints, variation, fade, normals_up);
   set_request(mrb, args.request, numbers);
   args.least = from_to(mrb, args.least, kNoShare, kWholeSpot, "least");
   set_box(mrb, args.request, first, second);
+  set_spread(mrb, args.request, spread);
   return args;
 }
 

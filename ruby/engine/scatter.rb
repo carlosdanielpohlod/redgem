@@ -41,16 +41,54 @@ class Scatter
   #   impostor_views: 12       pictures along each side of their grid (4 to 32, each at least
   #                            32 pixels across): more turn more smoothly as the eye goes round.
   #                            Without it, 12, or as many as a smaller atlas holds
+  # How the copies share the ground:
+  #   spacing: 4.0             no two copies stand closer than 4 meters on the ground's plane (trunks
+  #                            and crowns that do not run into each other); count: stays the number
+  #                            of tries, so a crowded area places fewer
+  #   apart_from: [oaks, firs] keeps that spacing from those sets' copies too: species placed one
+  #                            call each share one spacing (needs spacing:)
+  #   clumps: {size: 12, share: 0.4} copies gather in patches about 12 meters across that cover
+  #                            about 0.4 of the area (above 0, up to 1), thinning out at their edges
   def self.place(template, count:, area:, ground: nil, seed: 0, scale: 1.0, align: false, layer: nil, least: nil,
-                 **looks)
+                 spacing: nil, apart_from: nil, clumps: nil, **looks)
     low, high = area
     smallest, largest = scale.is_a?(Range) ? [scale.begin, scale.end] : [scale, scale]
     raise ArgumentError, "Scatter.place: cover_from: needs a layer:" if cover_without_layer?(layer, looks)
 
     id, placed = __place(template, count, low, high, ground, seed, smallest.to_f, largest.to_f, align, layer,
-                         layer_share(layer, least), *look_options(**looks))
+                         layer_share(layer, least), spread(spacing, apart_from, clumps), *look_options(**looks))
     new(id, placed)
   end
+
+  # spacing:, apart_from:, clumps: as Scatter.__place takes them: [meters or nil, the sets' ids, the
+  # clumps' size and share or nil].
+  def self.spread(spacing, apart_from, clumps)
+    raise ArgumentError, "Scatter.place: apart_from: needs a spacing:" if apart_without_spacing?(spacing, apart_from)
+
+    [spacing&.to_f, ids_of(apart_from), *clump_numbers(clumps)]
+  end
+
+  def self.apart_without_spacing?(spacing, apart_from) = spacing.nil? && !(apart_from.nil? || apart_from == [])
+
+  # The ids of the sets apart_from: names.
+  def self.ids_of(sets)
+    return [] if sets.nil?
+    raise ArgumentError, "Scatter.place: apart_from: must be a list of Scatter sets" unless list_of_sets?(sets)
+
+    sets.map(&:__id)
+  end
+
+  def self.list_of_sets?(sets) = sets.is_a?(Array) && sets.all?(Scatter)
+
+  # clumps: {size:, share:} as two numbers, or two nils without it.
+  def self.clump_numbers(clumps)
+    return [nil, nil] if clumps.nil?
+    raise ArgumentError, "Scatter.place: clumps: needs size: and share:" unless clump_hash?(clumps)
+
+    [clumps[:size].to_f, clumps[:share].to_f]
+  end
+
+  def self.clump_hash?(clumps) = clumps.is_a?(Hash) && clumps.key?(:size) && clumps.key?(:share)
 
   # least: for layer:, which it means nothing without.
   def self.layer_share(layer, least)
@@ -76,4 +114,7 @@ class Scatter
 
   # Takes the copies away: true the first time.
   def remove = Scatter.__remove(@id)
+
+  # What Scatter.place's apart_from: tells the engine a set by.
+  def __id = @id
 end
