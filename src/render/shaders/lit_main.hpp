@@ -77,6 +77,7 @@ void main() {
   vec3 sunFacing = shadowSide(litSide(flatNormal, toSun), toSun);
   float sunShadow = sunVisibility(here, sunFacing, toSun);
   float sunLit = sunShadow * heldShadow(here, sunFacing, toSun) * screen.y * sunInCrease(screen.x, dot(n, toSun)) * crownSunShade(crown);
+  sunLit *= normalsAlike();  // (an impostor's averaged leaves: see impostor.hpp)
 #ifdef ATMOSPHERE
   sunLit *= cloudShadow(mix(here, shadowAnchor.xyz, shadowAnchor.w), toSun);
 #endif

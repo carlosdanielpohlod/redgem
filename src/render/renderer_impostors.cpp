@@ -231,7 +231,7 @@ const MaterialDesc& Renderer::Impl::part_factors(const GpuPrimitive& part) const
 }
 
 bool Renderer::Impl::dithers_impostors(render_math::AlphaPass pass) const {
-  return temporal.on && !covering && pass != render_math::AlphaPass::Shadow;
+  return temporal.on && pass != render_math::AlphaPass::Shadow;
 }
 
 void Renderer::Impl::draw_impostor_part(const GpuPrimitive& part, const InstanceRun& run, ObjectPass& pass) {
