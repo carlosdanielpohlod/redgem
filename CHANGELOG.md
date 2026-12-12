@@ -283,6 +283,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A far tree's impostor no longer shades itself as a flat card through its crown's middle, which
+  left its near half unshaded and cut a hard-edged dark patch along the middle: its shadow is cast
+  from the depth its picture seen from the sun shows, so it shades itself about as its mesh does.
 - Water fades in softly where it meets the ground: over its depth, and over its horizontal distance
   from a steep rock face or wall, which was a hard cut. Shore foam rises from the contact with it
   instead of drawing a bright line along it, and what shows through the water joins the dry ground
