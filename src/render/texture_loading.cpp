@@ -127,12 +127,12 @@ int chain_size(const Image& picture) {
 
 // A color picture of 8-bit texels with its smaller copies made in linear light
 // (render/srgb_mipmaps.hpp); empty when there is no memory for them. Caller releases it.
-Image with_linear_mipmaps(const Image& picture, int channels) {
+Image with_linear_mipmaps(const Image& picture, int channels, MipColors colors = MipColors::Plain) {
   const std::size_t size = srgb_chain_bytes(picture.width, picture.height, channels);
   auto* bytes = static_cast<std::uint8_t*>(RL_MALLOC(size));
   if (bytes == nullptr) return Image{};
   const int levels = write_srgb_mip_chain(static_cast<const std::uint8_t*>(picture.data), picture.width, picture.height,
-                                          channels, bytes);
+                                          channels, bytes, colors);
   return Image{bytes, picture.width, picture.height, levels, picture.format};
 }
 
@@ -178,9 +178,12 @@ Texture2D card_texture(const Image& picture) {
   return plain_texture(picture);
 }
 
-// Whether a picture gets its smaller copies made in linear light: a color one of 8-bit texels
-// (`channels` from byte_channels). Deeper formats keep theirs and get the card's copies.
-bool gets_linear_mipmaps(PictureUse use, int channels) { return use == PictureUse::Color && channels != 0; }
+// Whether a picture gets its smaller copies made in linear light: a color one (a cut-out's too) of
+// 8-bit texels (`channels` from byte_channels). Deeper formats keep theirs and get the card's copies.
+bool gets_linear_mipmaps(PictureUse use, int channels) { return use != PictureUse::Data && channels != 0; }
+
+// How the smaller copies of a picture read as `use` average its colors: a cut-out's by its alpha.
+MipColors mip_colors(PictureUse use) { return use == PictureUse::CutOutColor ? MipColors::ByCover : MipColors::Plain; }
 
 // A scene's picture decoded on the CPU, no bigger than the game's cap, with its smaller copies
 // made in linear light when it is a color one (nothing when it cannot be read). Caller releases it.
@@ -190,7 +193,7 @@ Image decoded_scene_picture(const ImageData& image, PictureUse use) {
   fit_picture(decoded, texture_cap().load());
   const int channels = byte_channels(decoded.format);
   if (!gets_linear_mipmaps(use, channels)) return decoded;
-  const Image chain = with_linear_mipmaps(decoded, channels);
+  const Image chain = with_linear_mipmaps(decoded, channels, mip_colors(use));
   if (!IsImageValid(chain)) return decoded;  // (the card's copies, then)
   UnloadImage(decoded);
   return chain;

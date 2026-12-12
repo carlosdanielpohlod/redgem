@@ -290,6 +290,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - A waterfall is streaked, see-through water with soft sides: its sides no longer zigzag down the
   fall as one even, cut-out wave, its white water lets the rock behind show, and the foam at its
   foot is thinner between its boils.
+- Far trees with cut-out leaves no longer darken as their meshes shrink with distance, nor look
+  darker than their impostors: the smaller copies of a cut-out material's base color weigh each
+  texel by its alpha, so the black (or any color) round the leaves no longer bleeds into them.
 - Far impostor crowns drawn with `msaa` no longer show a fixed stipple: they are dithered for the
   temporal anti-aliasing to soften, as without `msaa`. An impostor's crown is no longer paler than
   its mesh: the sun and the lamps light its averaged leaf normals by how much they agree, as they
