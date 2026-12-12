@@ -90,7 +90,7 @@ struct SpecularDesc {
 inline constexpr float kWaterWaveHeight = 0.08f;
 inline constexpr float kWaterWavelength = 3.0f;
 inline constexpr Vec3 kWaterAbsorption{0.35f, 0.08f, 0.035f};
-inline constexpr float kWaterFoamWidth = 0.12f;
+inline constexpr float kWaterFoamWidth = 0.4f;
 inline constexpr float kWaterRefraction = 0.035f;  // scale giving the physical IOR-based refraction
 
 // How water moves: still (a lake, the sea: waves only), a river running along its mesh, a basin a

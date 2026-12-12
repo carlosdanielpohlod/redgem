@@ -17,6 +17,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Migrating
 
+- A water material's `foam_width` now defaults to 0.4 m (it was 0.12 m), so still water gets a
+  soft foam band round its rocks and banks. A game that wants the old thin line sets
+  `foam_width = 0.12`; `0` still turns the foam off.
 - Impostors now default to a 2048 atlas with 12 by 12 pictures (it was 1024 with 8 by 8). A game
   that wants the old, lighter ones passes `impostor_atlas: 1024, impostor_views: 8` (or sets the
   `impostor_atlas` and `impostor_views` properties).
@@ -276,6 +279,17 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- Water fades in softly where it meets the ground: over its depth, and over its horizontal distance
+  from a steep rock face or wall, which was a hard cut. Shore foam rises from the contact with it
+  instead of drawing a bright line along it, and what shows through the water joins the dry ground
+  with no step.
+- The sun's glint on water is a broad, soft path of light, not a scatter of hard-edged little
+  plates: the water's roughness grows smoothly with distance, and the sun is spread like a disc.
+- Water's screen reflections no longer break into hard-edged patches where neighboring ripples hit
+  and miss what is on the screen.
+- A waterfall is streaked, see-through water with soft sides: its sides no longer zigzag down the
+  fall as one even, cut-out wave, its white water lets the rock behind show, and the foam at its
+  foot is thinner between its boils.
 - Far trees with cut-out leaves no longer darken as their meshes shrink with distance, nor look
   darker than their impostors: the smaller copies of a cut-out material's base color weigh each
   texel by its alpha, so the black (or any color) round the leaves no longer bleeds into them.

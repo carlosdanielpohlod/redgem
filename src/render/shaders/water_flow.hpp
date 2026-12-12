@@ -45,11 +45,12 @@ const float WATER_ROPE_WANDER = 0.35;      // of the spacing: how far a rope str
 const float WATER_ROPE_WANDER_SPAN = 0.4;  // ropes: how slowly that changes across (neighbors stray alike)
 const float WATER_ROPE_WANDER_ROW = 7.3;   // cells: where in the noise it is read
 const float WATER_ROPE_BREAKS = 8.0;       // how many times as often along a rope it may break off,
-const float WATER_ROPE_GAPS = 0.5;         // the share of the noise's range that is gaps, most irregular,
+const float WATER_ROPE_GAPS = 0.6;         // the share of the noise's range that is gaps, most irregular,
 const float WATER_ROPE_GAP_SOFTNESS = 0.15;
 const float WATER_ROPE_GAP_DEPTH = 0.9;    // and how far a rope sinks into the hollows there (the sheet
                                            // stays as whole: only its light and relief sink)
-const float WATER_SHEET_DROPS = 3.0;        // how much shorter strands get where the sheet breaks up
+const float WATER_SHEET_DROPS = 1.0;        // how much shorter strands get where the sheet breaks up (more
+                                            // and its frayed sides wave along short strands)
 const float WATER_SHEET_CLEAR_SPEED = 2.0;  // m/s: a sheet this slow is clear water
 const float WATER_SHEET_WHITE_SPEED = 7.0;  // and this fast all white
 // Clear falling water is still thick: it hides most of what is behind it, glassy and dark with the
@@ -57,6 +58,9 @@ const float WATER_SHEET_WHITE_SPEED = 7.0;  // and this fast all white
 // it thins to the clear cover by this speed.
 const float WATER_SHEET_CLEAR_COVER = 0.8;
 const float WATER_SHEET_LIP_COVER = 0.95;
+// White water is full of air, not solid: the most of what is behind it that it hides, so the rock
+// and the light through it still show between its ropes.
+const float WATER_SHEET_WHITE_COVER = 0.8;
 const float WATER_SHEET_THIN_SPEED = 4.5;
 const float WATER_SHEET_START_FEATHER = 0.5;  // meters from where it starts on the river (the
                                               // shortest way it starts before its lip)
@@ -68,9 +72,10 @@ const float WATER_SHEET_WHOLE = 0.08;      // the pattern's threshold where the 
 const float WATER_SHEET_BROKEN = 0.8;       // shows) and where it is all broken (only its ropes' crests)
 const float WATER_SHEET_CLUMPING = 0.5;     // how much the clumps move that threshold where it breaks
 const float WATER_SHEET_SOFTNESS = 0.1;
-const float WATER_SHEET_FRAYED_SOFTNESS = 0.3;  // where it is all broken (its frayed sides): soft, not cut
-const float WATER_SHEET_FEATHER = 0.15;  // how solid the mesh is before the sheet shows whole
-const float WATER_SHEET_THIN = 0.2;         // how much a rope's thin parts let through
+const float WATER_SHEET_FRAYED_SOFTNESS = 0.6;  // where it is all broken (its frayed sides): soft, not cut
+const float WATER_SHEET_FEATHER = 0.5;  // how solid the mesh is before the sheet shows whole: its sides
+                                        // thin out to nothing over half of it, never a cut-out edge
+const float WATER_SHEET_THIN = 0.5;         // how much a rope's thin parts let through
 const float WATER_SHEET_HOLLOW = 0.55;      // how dark the hollows between ropes are,
 const float WATER_SHEET_CREST_LOW = 0.3;    // all of it up to this far into a rope,
 const float WATER_SHEET_CREST_HIGH = 0.7;   // none from here on: a rope's edges are sharp
@@ -98,7 +103,7 @@ const vec2 WATER_SHEET_PACKET_FREQUENCY = vec2(2.5, 1.4);
 const float WATER_SHEET_PACKING = 0.4;      // how much lighter and darker than the mean the packets are
 const float WATER_SHEET_STREAKING = 0.35;    // how much lighter and darker than the mean the streaks are
 const float WATER_LAYER_CUTOFF = 0.02;      // less cover than this is a hole
-const float WATER_POOL_COVER = 0.9;         // the most of the water a pool's foam hides
+const float WATER_POOL_COVER = 0.75;        // the most of the water a pool's foam hides
 const float WATER_LAYER_FEATHER = 0.45;     // how white or solid a layer is before it shows whole:
                                             // below, it fades out softly instead of in ragged specks
 // Noise with no grid to it: octaves of smooth noise, each turned and moved off the others' cells.
@@ -406,7 +411,7 @@ WaterSheet waterSheet(float footprint) {
   float start = smoothstep(0.0, starting, fragTexCoord.y);                             // melting into the river
   float thinned = smoothstep(WATER_SHEET_CLEAR_SPEED, WATER_SHEET_THIN_SPEED, waterFlowSpeed());
   float clear = mix(WATER_SHEET_LIP_COVER, WATER_SHEET_CLEAR_COVER, thinned);
-  float cover = whole * thickness * feather * start * mix(clear, 1.0, white);
+  float cover = whole * thickness * feather * start * mix(clear, WATER_SHEET_WHITE_COVER, white);
   return WaterSheet(cover, white, rope, slope, waterSheetTexture(footprint));
 }
 // A pool churns where the sheet plunges in: boils of white water well up and roll over, the darker
@@ -419,7 +424,7 @@ const vec2 WATER_POOL_BOIL_SHIFT = vec2(3.7, 8.3);    // cells: the second layer
 const float WATER_POOL_BROAD_SHARE = 0.6;     // of a boil's height, the broader layer's
 const float WATER_POOL_BOIL_LOW = 0.2;        // the layers' sum where the seams are lowest,
 const float WATER_POOL_BOIL_TOP = 0.8;        // and where a boil is at its top
-const float WATER_POOL_SEAMS = 0.55;          // how much the seams between boils thin the foam
+const float WATER_POOL_SEAMS = 0.75;          // how much the seams between boils thin the foam
 const float WATER_POOL_BOIL_HEIGHT = 0.35;    // meters a boil wells up over the seams
 const float WATER_POOL_BOIL_STEP = 0.1;       // meters: how far apart its slope is taken
 const float WATER_POOL_BOIL_START = 0.15;     // boils per pixel: all of their relief up to here,

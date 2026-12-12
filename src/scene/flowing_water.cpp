@@ -42,19 +42,22 @@ constexpr float kGravity = 9.81f;       // m/s²
 constexpr float kFootFeather = 0.8f;    // meters over its foot a sheet fades out into the pool
 // Of its half width that thins out to nothing at its edges: wide, so the sheet frays into strands
 // there rather than ending in a cut, and wandering in and out down the fall (each side out of step
-// with the other) by this share of it, in two sets of waves (radians per meter), so its sides are
-// ragged, never straight.
+// with the other) by this share of it, along smooth noise of this many cells a meter. (Regular waves
+// made both sides one even zigzag, a cut-out edge.)
 constexpr float kEdgeShare = 0.35f;
-constexpr float kEdgeWander = 0.45f;
-constexpr float kEdgeWaves = 3.7f;
-constexpr float kEdgeFinerWaves = 8.9f;
-constexpr float kOtherSideStep = 2.1f;  // radians the right side's waves are ahead of the left's
+constexpr float kEdgeWander = 0.3f;
+constexpr float kEdgeCells = 0.8f;
+constexpr float kOtherSideCells = 17.0f;  // where along the noise the right side's wander is read
+constexpr std::uint32_t kEdgeHashMultiplier = 0x9E3779B1u;
+constexpr std::uint32_t kEdgeHashShift = 15u;
+constexpr std::uint32_t kEdgeHashMask = 0xFFFFu;
+constexpr float kEdgeHashScale = 1.0f / static_cast<float>(kEdgeHashMask);
 // The sides fray more as the sheet falls (this much more of its half width at its foot, at most this
-// much in all), and reach in and out with the same waves by this share of its width, so no side is a
+// much in all), and reach in and out with the same noise by this share of its width, so no side is a
 // straight line from the lip down.
 constexpr float kEdgeFray = 0.3f;
 constexpr float kMostEdgeShare = 0.9f;
-constexpr float kSideWander = 0.25f;
+constexpr float kSideWander = 0.15f;
 // A sheet given a profile lies along the rock: its crest's bow fades out over this many meters past
 // its lip. Its sides start to wander over as many, so its crest is as wide as the water before it.
 constexpr float kBowFade = 1.0f;
@@ -258,11 +261,22 @@ float fallen_share(float distance, const SheetFrame& frame) {
   return std::clamp((distance - frame.approach) / std::max(frame.total - frame.approach, kEpsilon), 0.0f, 1.0f);
 }
 
-// The waves a side of the sheet wanders by, `distance` meters down it: -1 to 1, each side its own.
+// A repeatable value from -1 to 1 for each whole cell of the edge's noise.
+float edge_cell(int cell) {
+  std::uint32_t hash = static_cast<std::uint32_t>(cell) * kEdgeHashMultiplier;
+  hash ^= hash >> kEdgeHashShift;
+  return static_cast<float>(hash & kEdgeHashMask) * kEdgeHashScale * kTwo - 1.0f;
+}
+
+// The wander of a side of the sheet, `distance` meters down it: smooth noise from -1 to 1, each side
+// its own.
 float side_wave(int column, float distance) {
-  const float side =
-      kTwo * static_cast<float>(column) < static_cast<float>(kFallAcrossSegments) ? 0.0f : kOtherSideStep;
-  return (std::sin(distance * kEdgeWaves + side) + std::sin(distance * kEdgeFinerWaves + kTwo * side)) * kHalf;
+  const bool right = kTwo * static_cast<float>(column) >= static_cast<float>(kFallAcrossSegments);
+  const float at = distance * kEdgeCells + (right ? kOtherSideCells : 0.0f);
+  const float cell = std::floor(at);
+  const float blend = smooth_between(0.0f, 1.0f, at - cell);
+  const int first = static_cast<int>(cell);
+  return edge_cell(first) + (edge_cell(first + 1) - edge_cell(first)) * blend;
 }
 
 // How far in from its edge, at a column `distance` meters down the sheet, it thins out (of its half
