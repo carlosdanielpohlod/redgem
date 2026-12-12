@@ -29,8 +29,8 @@ constexpr std::size_t kCaptureBytes = 1024 * 1024;
 constexpr int kColorMargin = 64;
 constexpr int kVisiblePixels = 250;  // substantially more than a gizmo axis
 constexpr std::size_t kCopies = 200;
-constexpr std::size_t kFewCopies = 1;   // what the changed script asks for
-constexpr float kGroundScale = 2.0f;           // of the 10 m plane: 20 m across
+constexpr std::size_t kFewCopies = 1;             // what the changed script asks for
+constexpr float kGroundScale = 2.0f;              // of the 10 m plane: 20 m across
 constexpr Vec3 kTemplateOut{0.0f, -50.0f, 0.0f};  // the template itself, out of sight under the ground
 constexpr redgem::Color kGrey{0.5f, 0.5f, 0.5f, 1.0f};
 constexpr redgem::Color kRed{1, 0, 0, 1};

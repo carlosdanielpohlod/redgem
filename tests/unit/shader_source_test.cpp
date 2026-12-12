@@ -193,11 +193,13 @@ TEST_CASE("the lit pass and the shadow map's leave out the same pixels of a fadi
   }
 }
 
-TEST_CASE("the shadow map reads only an impostor's cut-out, none of its normals and depths") {
+TEST_CASE("the shadow map reads an impostor's cut-out and the depth its picture shows, none of its normals") {
   const std::string depth = shaders::depth_fragment();
   CHECK(depth.find("impostorCoverage()") != std::string::npos);
-  CHECK(depth.find(shaders::kImpostorSurface) == std::string::npos);  // (its normals and depths)
-  CHECK(depth.find("impostorTexel") == std::string::npos);            // (colors, normals and depths blended)
+  // The depth (the surface's alpha), read at full size from the picture nearest the sun.
+  CHECK(depth.find(std::string("textureLod(") + shaders::kImpostorSurface) != std::string::npos);
+  CHECK(depth.find(std::string("texture(") + shaders::kImpostorSurface) == std::string::npos);
+  CHECK(depth.find("impostorTexel") == std::string::npos);  // (colors, normals and depths blended)
   // The lit and motion passes still blend three pictures, lit by their normals.
   for (const std::string& source : {shaders::lit_fragment(), shaders::motion_fragment()}) {
     CHECK(source.find("impostorTexel()") != std::string::npos);

@@ -27,7 +27,8 @@ Vec3 column_vector(const float* column) { return {column[kX], column[kY], column
 
 BoundingSphere piece_sphere(const PrimitiveDesc& piece) {
   Bounds box;
-  for (std::size_t at = 0; at + kAxes <= piece.positions.size(); at += kAxes) box.include(vec3_from(&piece.positions[at]));
+  for (std::size_t at = 0; at + kAxes <= piece.positions.size(); at += kAxes)
+    box.include(vec3_from(&piece.positions[at]));
   if (!box.valid) return {};
   return {box.center(), length(box.half_extents())};
 }
@@ -39,19 +40,21 @@ std::optional<BoundingSphere> placed_sphere(const TexelRows& texels, std::size_t
     if (values == nullptr) return std::nullopt;
     columns[column] = column_vector(values);
   }
-  const Vec3 center = columns[kX] * sphere.center.x + columns[kY] * sphere.center.y + columns[kZ] * sphere.center.z +
-                      columns[kMove];
+  const Vec3 center =
+      columns[kX] * sphere.center.x + columns[kY] * sphere.center.y + columns[kZ] * sphere.center.z + columns[kMove];
   const float scale = std::max({length(columns[kX]), length(columns[kY]), length(columns[kZ])});
   return BoundingSphere{center, sphere.radius * scale};
 }
 
-void copies_seeing_piece(const TexelRows& texels, const std::vector<float>& slots, std::size_t first,
-                         std::size_t count, const BoundingSphere& sphere, const View& view, std::vector<float>& seen) {
+void copies_seeing_piece(const TexelRows& texels, const CopySlots& copies, const BoundingSphere& sphere,
+                         const View& view, std::vector<float>& seen) {
   seen.clear();
-  for (std::size_t at = first; at < first + count && at < slots.size(); ++at) {
+  const std::vector<float>& slots = copies.slots;
+  for (std::size_t at = copies.first; at < copies.first + copies.count && at < slots.size(); ++at) {
     const auto record = static_cast<std::size_t>(slots[at]);
     const std::optional<BoundingSphere> placed = placed_sphere(texels, record, sphere);
-    if (!placed || sphere_in_frustum(view.frustum, placed->center, placed->radius + view.sway)) seen.push_back(slots[at]);
+    if (!placed || sphere_in_frustum(view.frustum, placed->center, placed->radius + view.sway))
+      seen.push_back(slots[at]);
   }
 }
 

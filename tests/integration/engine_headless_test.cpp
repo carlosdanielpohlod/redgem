@@ -48,7 +48,7 @@ constexpr int kExpectedScriptErrors = 2;  // the missing script and the broken o
 constexpr float kPushSpeed = 5.0f;
 constexpr float kQuarterTurnDegrees = 90.0f;
 constexpr float kPastQuarterTurns[] = {135.0f, -150.0f, 179.0f, 30.0f};  // headings rotation.y reads wrong
-constexpr float kYawTolerance = 0.001f;                                   // of the heading
+constexpr float kYawTolerance = 0.001f;                                  // of the heading
 constexpr float kTeleportHeadroom = 1.0f;
 
 // The sandbox game shown by nobody, a fixed step each frame, playing through `audio` when one is given.
@@ -192,7 +192,8 @@ TEST_CASE("a character walked from another object stops when that object is dest
   constexpr float kStandsStill = 0.1f;  // meters it may still slide once stopped
   auto engine = sandbox();
   frames(*engine, kOneSecondOfFrames);
-  ruby(*engine, "class Driver < Behaviour; def update(_dt) = Scene.find('Hero').character.move(Vector3.new(3, 0, 0)); end");
+  ruby(*engine,
+       "class Driver < Behaviour; def update(_dt) = Scene.find('Hero').character.move(Vector3.new(3, 0, 0)); end");
   ruby(*engine, "Scene.find('Crate').add_component(Driver)");
   frames(*engine, kHalfSecond);
   ruby(*engine, "Scene.find('Crate').destroy");

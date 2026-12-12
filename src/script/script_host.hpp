@@ -160,6 +160,8 @@ class ScriptHost {
   // Keeps a behaviour instance alive for as long as its object is there, and lets go of them.
   void root_behaviour(ObjectId object, mrb_value instance);
   void unroot_behaviours(ObjectId object);
+  // Forgets a destroyed object's behaviours: their slots go, the others move down (detach).
+  void drop_behaviours(ObjectId object);
 
   // Scripts and the behaviours made of their classes.
   void attach(ObjectId object, const std::string& script);

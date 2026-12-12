@@ -58,11 +58,13 @@ void RelayServer::take_arrival(const stun::Datagram& arrival) {
 }
 
 void RelayServer::take_datagram(Member& member, const DatagramHeader& header, const stun::Datagram& arrival) {
-  const long taken = member.datagrams->counts().taken;
-  const std::vector<std::string> messages = member.datagrams->take(
-      header, bytes_of(arrival.bytes), arrival.bytes.size(), DatagramPeer{arrival.address, arrival.port});
+  if (!member.datagrams) return;  // (one found by its channel has them)
+  DatagramChannel& datagrams = *member.datagrams;
+  const long taken = datagrams.counts().taken;
+  const std::vector<std::string> messages = datagrams.take(header, bytes_of(arrival.bytes), arrival.bytes.size(),
+                                                           DatagramPeer{arrival.address, arrival.port});
   // (One that did not check costs its sender nothing: anybody can send those, under any address.)
-  if (member.datagrams->counts().taken == taken || !charge(member, arrival.bytes.size())) return;
+  if (datagrams.counts().taken == taken || !charge(member, arrival.bytes.size())) return;
   for (const std::string& message : messages) {
     if (!charge(member, kRelayMessageCostBytes)) return;
     hear_datagram(member, message);

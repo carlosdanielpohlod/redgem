@@ -345,7 +345,7 @@ class Engine {
   // Puts the sound listener where the main camera is, moving as it moved since the last frame
   // (Audio.follow_camera).
   void move_ears_with_camera(float frame_seconds);
-  bool ears_moved(ObjectId camera, float frame_seconds) const;
+  Vec3 ears_velocity(ObjectId camera, Vec3 now, float frame_seconds) const;
   void request_scene(const std::string& name);
   void begin_scene_load(const std::string& name);
   void cancel_scene_load();

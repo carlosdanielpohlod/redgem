@@ -67,7 +67,8 @@ class PrimitiveSplitter {
     append_vertex_values(piece_.positions, source_.positions, vertex, config::kFloatsPerPosition);
     append_vertex_values(piece_.normals, source_.normals, vertex, config::kFloatsPerNormal);
     if (has_.texcoords) append_vertex_values(piece_.texcoords, source_.texcoords, vertex, config::kFloatsPerTexcoord);
-    if (has_.texcoords1) append_vertex_values(piece_.texcoords1, source_.texcoords1, vertex, config::kFloatsPerTexcoord);
+    if (has_.texcoords1)
+      append_vertex_values(piece_.texcoords1, source_.texcoords1, vertex, config::kFloatsPerTexcoord);
     if (has_.colors) append_vertex_values(piece_.colors, source_.colors, vertex, config::kChannelsPerColor);
     copy_target_deltas(vertex);
     if (!has_.skin) return;

@@ -37,8 +37,8 @@ std::size_t piece_vertices(const PrimitiveDesc& primitive, std::size_t max_verti
 std::vector<PrimitiveDesc> split_primitive(const PrimitiveDesc& primitive, std::size_t max_vertices);
 
 // The pieces a mesh is drawn as, in order: each of its primitives, split where it has more than
-// `max_vertices` (into pieces of piece_vertices). The same mesh with its vertices moved gives the same pieces, moved: what is on
-// the graphics card and what a reshaped mesh is cut into line up, piece for piece.
+// `max_vertices` (into pieces of piece_vertices). The same mesh with its vertices moved gives the same pieces, moved:
+// what is on the graphics card and what a reshaped mesh is cut into line up, piece for piece.
 std::vector<PrimitiveDesc> mesh_pieces(const MeshDesc& mesh, std::size_t max_vertices);
 
 }  // namespace redgem

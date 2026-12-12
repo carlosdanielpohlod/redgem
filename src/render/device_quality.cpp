@@ -19,7 +19,7 @@ struct GlVersion {
 // The extensions that mark what a desktop card can do, the highest first.
 struct VersionMark {
   std::string_view extension;
-  GlVersion version;
+  GlVersion version{};
 };
 constexpr VersionMark kVersionMarks[] = {
     {"GL_ARB_direct_state_access", {4, 5}}, {"GL_ARB_compute_shader", {4, 3}}, {"GL_ARB_tessellation_shader", {4, 0}}};

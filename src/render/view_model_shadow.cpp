@@ -30,9 +30,7 @@ ViewModelSunView view_model_sun_view(Vec3 eye, Vec3 to_sun) {
   return view;
 }
 
-float view_model_shadow_texel_meters() {
-  return kViewModelReach * kAcross / static_cast<float>(kViewModelShadowSize);
-}
+float view_model_shadow_texel_meters() { return kViewModelReach * kAcross / static_cast<float>(kViewModelShadowSize); }
 
 float view_model_shadow_depth_range() { return kViewModelReach * kAcross; }
 

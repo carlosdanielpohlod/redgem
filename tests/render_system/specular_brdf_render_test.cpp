@@ -9,6 +9,7 @@
 
 #include "render/shader_source.hpp"
 #include "render/shaders/lit_fragment.hpp"
+#include "render/shaders/srgb_decode.hpp"
 #include "render_system/render_stage.hpp"
 
 namespace {
@@ -83,7 +84,9 @@ Texture2D reference_texture() {
 
 struct Probe {
   Shader shader = LoadShaderFromMemory(
-      nullptr, redgem::shaders::for_this_gpu((std::string(redgem::shaders::kLitHead) + kProbe).c_str()).c_str());
+      nullptr, redgem::shaders::for_this_gpu(
+                   (std::string(redgem::shaders::kLitHead) + kProbe + redgem::shaders::kSrgbDecode).c_str())
+                   .c_str());
   Texture2D samples = reference_texture();
   RenderTexture2D target = LoadRenderTexture(static_cast<int>(kRoughness.size()), kProbeHeight);
 

@@ -9,7 +9,7 @@ using namespace redgem::render_math;
 
 namespace {
 
-constexpr float kGlassF0 = 0.04f;    // ((1.5 - 1) / (1.5 + 1))^2
+constexpr float kGlassF0 = 0.04f;  // ((1.5 - 1) / (1.5 + 1))^2
 constexpr float kWaterIor = 1.333f;
 constexpr float kWaterF0 = 0.02037f;
 constexpr float kNearlyMirror = 0.996f;  // ((1000 - 1) / (1000 + 1))^2: how Blender writes a colored sheen

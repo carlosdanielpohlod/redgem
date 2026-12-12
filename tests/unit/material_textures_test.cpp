@@ -10,8 +10,8 @@ using Json = nlohmann::json;
 
 namespace {
 
-constexpr float kBumpy = 0.5f;  // the normal map's scale in the document below
-constexpr int kKtx2Image = 2;   // the picture the KTX2 case adds after the document's two
+constexpr float kBumpy = 0.5f;                // the normal map's scale in the document below
+constexpr int kKtx2Image = 2;                 // the picture the KTX2 case adds after the document's two
 constexpr std::size_t kCoatPictures = 3;      // factor, roughness, normal
 constexpr std::size_t kSpecularPictures = 2;  // strength, color
 constexpr int kCoatNormalImage = 9;

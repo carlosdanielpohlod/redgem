@@ -207,14 +207,20 @@ void Renderer::Impl::use_material(int material, ObjectPass& pass) {
 
 // --- Objects ----------------------------------------------------------------------------------
 
-std::size_t Renderer::Impl::draw_objects(bool depth_pass, Vec3 viewer, float detail_angle, float level_bias,
-                                         float copy_angle) {
+render_math::View Renderer::Impl::objects_view_of(bool depth_pass, Vec3 viewer, float detail_angle, float level_bias,
+                                                  float copy_angle) const {
   render_math::View view = view_of(depth_pass, viewer, detail_angle);
   view.copy_min_angle = copy_angle;
   view.level_scale = level_bias;
   view.blades = blades_drawn;
   view.sway = render_math::kSwayPerWind * wind;
   if (depth_pass) view.reach = shadow_reach;
+  return view;
+}
+
+std::size_t Renderer::Impl::draw_objects(bool depth_pass, Vec3 viewer, float detail_angle, float level_bias,
+                                         float copy_angle) {
+  const render_math::View view = objects_view_of(depth_pass, viewer, detail_angle, level_bias, copy_angle);
   send_level_scale(depth_pass ? depth_shader : shader, depth_pass ? depth_uniforms.levels : lit_uniforms.levels,
                    level_bias);
   gather_copies(view, depth_pass);
@@ -338,7 +344,7 @@ void Renderer::Impl::draw_batch(const render_math::InstanceBatch& batch, std::si
 InstanceRun Renderer::Impl::piece_run(const GpuPrimitive& part, const render_math::InstanceBatch& batch,
                                       const InstanceRun& run, const ObjectPass& pass) {
   if (!part.judged_alone || part.blades != kNoIndex) return run;  // (a blade field lays its own vertices)
-  render_math::copies_seeing_piece(texels, batches.slots(), batch.first, batch.count, part.sphere, pass.view,
+  render_math::copies_seeing_piece(texels, {batches.slots(), batch.first, batch.count}, part.sphere, pass.view,
                                    seen_pieces);
   if (seen_pieces.size() == batch.count) return run;
   if (seen_pieces.empty()) return InstanceRun{run.buffer, run.first, 0};

@@ -72,7 +72,7 @@ TEST_CASE("a dialogue is stepped through without Play: its texts, conditions and
   CHECK(hello.effects == R"([{"set":"gold","to":5}])");
   REQUIRE(hello.choices.size() == 2);
   CHECK(hello.choices[0].offered);
-  CHECK_FALSE(hello.choices[1].offered);  // 5 gold is not 100
+  CHECK_FALSE(hello.choices[1].offered);          // 5 gold is not 100
   CHECK(hello.choices[1].text == "All 5 of it");  // its placeholder shows the GameVariable
   CHECK(hello.choices[1].conditions == R"([{"at_least":100,"var":"gold"}])");
   REQUIRE(variable(preview.state(), "gold"));

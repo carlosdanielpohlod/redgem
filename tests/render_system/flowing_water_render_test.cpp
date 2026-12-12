@@ -599,7 +599,9 @@ TEST_CASE("a waterfall's spray darkens the rock beside it, and none out of its r
   CHECK(std::abs(region(wet, kCliffAway).mean() - away) < away * kDryAlike);
 }
 
-TEST_CASE("a waterfall's mist glows seen against the sun, never into a white glare, and is a faint veil with the sun behind the eye") {
+TEST_CASE(
+    "a waterfall's mist glows seen against the sun, never into a white glare, and is a faint veil with the sun behind "
+    "the eye") {
   RenderStage stage;
   SceneDesc desc = misty_valley();
   desc.nodes[1].props["auto_exposure"] = false;

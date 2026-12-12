@@ -22,16 +22,19 @@ constexpr float kUnitLength = 1.0f;
 constexpr std::size_t kPerTriangle = config::kVerticesPerTriangle;
 constexpr std::uint32_t kPlaceSteps = 1024;  // steps along each axis a triangle's place is told in
 constexpr std::uint32_t kAxisBits = 10;      // (2^10 of them)
-constexpr std::size_t kCacheRun = 4096;      // triangles reordered for the card's reuse at a time
+constexpr std::uint32_t kCodeAxes = 3;       // a code's bits take turns: x, y, z
+constexpr std::uint32_t kYBit = 1;           // where each axis's bits start in the code
+constexpr std::uint32_t kZBit = 2;
+constexpr std::size_t kCacheRun = 4096;  // triangles reordered for the card's reuse at a time
 
 std::size_t vertex_count_of(const PrimitiveDesc& primitive) {
   return primitive.positions.size() / config::kFloatsPerPosition;
 }
 
-// Spreads a 10-bit number's bits two apart, for a Morton code.
+// Spreads a 10-bit number's bits kCodeAxes apart (two zeros between), for a Morton code.
 std::uint32_t spread_bits(std::uint32_t value) {
   std::uint32_t code = 0;
-  for (std::uint32_t bit = 0; bit < kAxisBits; ++bit) code |= ((value >> bit) & 1u) << (bit * 3);
+  for (std::uint32_t bit = 0; bit < kAxisBits; ++bit) code |= ((value >> bit) & 1u) << (bit * kCodeAxes);
   return code;
 }
 
@@ -52,8 +55,9 @@ std::uint32_t place_code(const PrimitiveDesc& primitive, std::size_t triangle, c
   middle = middle / static_cast<float>(kPerTriangle);
   const Vec3 size = box.max - box.min;
   const float span = std::max({size.x, size.y, size.z});  // (steps alike on every axis: pieces about as deep as wide)
-  return spread_bits(place_step(middle.x, box.min.x, span)) | (spread_bits(place_step(middle.y, box.min.y, span)) << 1) |
-         (spread_bits(place_step(middle.z, box.min.z, span)) << 2);
+  return spread_bits(place_step(middle.x, box.min.x, span)) |
+         (spread_bits(place_step(middle.y, box.min.y, span)) << kYBit) |
+         (spread_bits(place_step(middle.z, box.min.z, span)) << kZBit);
 }
 
 Bounds box_of(const PrimitiveDesc& primitive) {

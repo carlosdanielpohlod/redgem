@@ -26,8 +26,10 @@ ASSETS = os.path.join(REPO_ROOT, ".deps", "assets")
 CHARACTERS = os.path.join(ASSETS, "animated-characters-protagonists")
 BLASTERS = os.path.join(ASSETS, "blaster-kit", "Models", "GLB format")
 TEXTURES = os.path.join(ASSETS, "polyhaven")
-SOUNDS = {"shot.ogg": ("sci-fi-sounds", "laserSmall_001.ogg"), "hit.ogg": ("impact-sounds", "impactPlate_light_002.ogg"),
-          "step.ogg": ("impact-sounds", "footstep_concrete_001.ogg"), "reload.ogg": ("sci-fi-sounds", "doorClose_000.ogg")}
+SOUNDS = {"shot.ogg": ("sci-fi-sounds", "laserSmall_001.ogg"),
+          "hit.ogg": ("impact-sounds", "impactPlate_light_002.ogg"),
+          "step.ogg": ("impact-sounds", "footstep_concrete_001.ogg"),
+          "reload.ogg": ("sci-fi-sounds", "doorClose_000.ogg")}
 
 # --- The yard ----------------------------------------------------------------------------------
 HALF_YARD = 16.0           # meters from the middle to each wall
@@ -182,7 +184,8 @@ def spawn_point(team, index):
 def build_spawns():
     for team, side in TEAMS:
         for index in range(len(SPAWN_XS)):
-            spawn = kit.empty(f"Spawn{team}{index + 1}", spawn_point(team, index), props={"tag": "spawn", "team": team.lower()})
+            spawn = kit.empty(f"Spawn{team}{index + 1}", spawn_point(team, index),
+                              props={"tag": "spawn", "team": team.lower()})
             spawn.rotation_euler = (0.0, 0.0, 0.0 if side > 0 else math.radians(HALF_TURN))
 
 
@@ -211,10 +214,17 @@ def clip_actions(armature):
     armature.animation_data.action = None
 
 
+# Skin's color (0..1): red above this, green and blue within these.
+SKIN_RED_LEAST = 0.9
+SKIN_GREEN = (0.45, 0.7)
+SKIN_BLUE = (0.3, 0.55)
+
+
 def bare_skin(rgb):
     """Whether pixels are skin (warm orange-pink), which dyeing leaves alone."""
     red, green, blue = rgb[..., 0], rgb[..., 1], rgb[..., 2]
-    return (red > 0.9) & (green > 0.45) & (green < 0.7) & (blue > 0.3) & (blue < 0.55)
+    return ((red > SKIN_RED_LEAST) & (green > SKIN_GREEN[0]) & (green < SKIN_GREEN[1])
+            & (blue > SKIN_BLUE[0]) & (blue < SKIN_BLUE[1]))
 
 
 def team_skin(team):

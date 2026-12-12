@@ -38,8 +38,8 @@ unsigned short* short_indices(const std::vector<std::uint32_t>& indices) {
 }
 
 // What a vertex has besides its place and normal: texture coordinates (zero when the primitive
-// has none; the second set only when it has one), a color (white likewise) and, for skinned meshes, the weights of its joints (the
-// joints themselves go up on their own: see skin_joints).
+// has none; the second set only when it has one), a color (white likewise) and, for skinned meshes, the weights of its
+// joints (the joints themselves go up on their own: see skin_joints).
 void copy_vertex_data(Mesh& mesh, const PrimitiveDesc& primitive) {
   const std::size_t texcoord_count = vertex_count_of(primitive) * config::kFloatsPerTexcoord;
   const std::size_t color_count = vertex_count_of(primitive) * config::kChannelsPerColor;

@@ -23,10 +23,17 @@ BoundingSphere piece_sphere(const PrimitiveDesc& piece);
 // (instance_records.hpp): moved, turned and scaled by its model matrix. None past the texels.
 std::optional<BoundingSphere> placed_sphere(const TexelRows& texels, std::size_t record, const BoundingSphere& sphere);
 
-// Of the `count` copies whose record numbers are `slots` from `first` on, the record numbers of
-// those whose piece (`sphere`) is in `view`'s volume, the wind's reach (`view.sway`) round it,
-// into `seen` (emptied first). A copy whose record is missing counts as seen.
-void copies_seeing_piece(const TexelRows& texels, const std::vector<float>& slots, std::size_t first,
-                         std::size_t count, const BoundingSphere& sphere, const View& view, std::vector<float>& seen);
+// `count` copies: their record numbers are `slots` from `first` on.
+struct CopySlots {
+  const std::vector<float>& slots;
+  std::size_t first = 0;
+  std::size_t count = 0;
+};
+
+// Of the `copies`, the record numbers of those whose piece (`sphere`) is in `view`'s volume, the
+// wind's reach (`view.sway`) round it, into `seen` (emptied first). A copy whose record is missing
+// counts as seen.
+void copies_seeing_piece(const TexelRows& texels, const CopySlots& copies, const BoundingSphere& sphere,
+                         const View& view, std::vector<float>& seen);
 
 }  // namespace redgem::render_math

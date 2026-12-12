@@ -24,7 +24,7 @@ using namespace editor_config;
 using render_math::to_raylib;
 
 constexpr Vector3 kWorldUp{0.0f, 1.0f, 0.0f};
-constexpr float kNoMotionBlur = 0.0f;  // strength of the blur while no game runs
+constexpr float kNoMotionBlur = 0.0f;     // strength of the blur while no game runs
 const QualityCaps kEditedSceneQuality{};  // no caps: the edited scene is drawn as its level asks
 // Render textures are stored upside down: flip V when showing them.
 constexpr ImVec2 kFlippedUvTopLeft{0.0f, 1.0f};

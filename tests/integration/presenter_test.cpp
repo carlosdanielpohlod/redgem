@@ -152,7 +152,7 @@ TEST_CASE("the presenter is given the settings the game starts with, at its card
   RecordingPresenter presenter;
   presenter.card_quality = QualityPreset::Medium;
   auto engine = sandbox(presenter);
-  REQUIRE(presenter.displays.size() == 1);  // before any frame: the first is drawn at it
+  REQUIRE(presenter.displays.size() == 1);                             // before any frame: the first is drawn at it
   CHECK(presenter.displays.front().quality == QualityPreset::Medium);  // game.json names none
   ruby(*engine, "Settings.quality = :low");
   REQUIRE(presenter.displays.size() == 2);

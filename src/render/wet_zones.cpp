@@ -44,11 +44,9 @@ bool wets(const WetZone& zone) { return zone.box.valid && zone.reach > 0.0f; }
 float wet_distance(const WetZone& zone, Vec3 point) { return box_distance(zone.box, point) - zone.reach; }
 
 std::vector<WetZone> nearest_wet_zones(std::vector<WetZone> zones, Vec3 eye) {
-  zones.erase(std::remove_if(zones.begin(), zones.end(), [](const WetZone& zone) { return !wets(zone); }),
-              zones.end());
-  std::sort(zones.begin(), zones.end(), [eye](const WetZone& a, const WetZone& b) {
-    return wet_distance(a, eye) < wet_distance(b, eye);
-  });
+  zones.erase(std::remove_if(zones.begin(), zones.end(), [](const WetZone& zone) { return !wets(zone); }), zones.end());
+  std::sort(zones.begin(), zones.end(),
+            [eye](const WetZone& a, const WetZone& b) { return wet_distance(a, eye) < wet_distance(b, eye); });
   if (zones.size() > kMaxWetZones) zones.resize(kMaxWetZones);
   return zones;
 }
