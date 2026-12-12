@@ -205,11 +205,15 @@ ImpostorCells impostorCells(vec3 eye) {
 // every copy past its impostor_from is drawn into each cascade it reaches, its whole quad, and a
 // shadow needs no more. Needs texture0 (the pictures' colors) and copy_fade.hpp's NOISE_WEIGHTS.
 inline constexpr const char* kImpostorCoverage = R"GLSL(
-float pictureCoverage(vec2 cell, vec3 point, vec3 eye) {
+uniform sampler2D impostorSurface;  // the pictures' normals and depths (a): where the surface it casts from lies
+
+// Where on the atlas the eye's ray through `point` meets the middle plane of the picture in
+// `cell` (xy), and 1 when that is on the picture, 0 off it (z).
+vec3 coverageSpot(vec2 cell, vec3 point, vec3 eye) {
   mat3 basis = viewBasis(hemiDirection(cell / (impostorShape.x - 1.0)));
   vec3 onPlane = point - eye * (dot(point, basis[2]) / max(dot(eye, basis[2]), IMPOSTOR_GRAZING));
   vec2 uv = pictureUv(basis, onPlane);
-  return texture(texture0, atlasUv(cell, uv)).a * onImpostorPicture(uv);
+  return vec3(atlasUv(cell, uv), onImpostorPicture(uv));
 }
 
 // 0..1 from one square of 2 x 2 pixels to the next (the squares the card works out a texture's
@@ -227,10 +231,16 @@ vec2 pickedCell(ImpostorCells cells) {
   return pick < cells.weights.x + cells.weights.y ? cells.second : cells.third;
 }
 
+// How far toward the pass's eye (in radii from the sphere's middle) the surface the picture shows
+// at the pixel lies, set by impostorCoverage: the shadow is cast from there, not from the quad.
+float coverDepth = 0.0;
+
 // 1 where the picture covers the pixel, 0 where not: each pixel by the pixel's noise (copy_fade.hpp)
 // against how much of it is covered, so a far crown's shadow keeps its share of light and dark.
 float impostorCoverage() {
-  float cover = pixelCover(pictureCoverage(pickedCell(impostorCells(impostorEye())), impostorPoint(), impostorRay()));
+  vec3 spot = coverageSpot(pickedCell(impostorCells(impostorEye())), impostorPoint(), impostorRay());
+  coverDepth = texture(impostorSurface, spot.xy).a * GRID_SPAN - 1.0;
+  float cover = pixelCover(texture(texture0, spot.xy).a * spot.z);
   return cover > pixelNoise() ? 1.0 : 0.0;
 }
 

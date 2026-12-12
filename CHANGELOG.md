@@ -276,6 +276,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A far tree's impostor no longer shades itself as a flat card through its crown's middle, which
+  left its near half unshaded and cut a hard-edged dark patch along the middle: its shadow is cast
+  from the depth its picture seen from the sun shows, so it shades itself about as its mesh does.
 - Far trees with cut-out leaves no longer darken as their meshes shrink with distance, nor look
   darker than their impostors: the smaller copies of a cut-out material's base color weigh each
   texel by its alpha, so the black (or any color) round the leaves no longer bleeds into them.
