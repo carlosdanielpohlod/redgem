@@ -401,6 +401,33 @@ detail whose distances overlap by the fade cross over without a gap). `normals_u
 copies' normals toward their own up: grass cards are then lit as the ground they stand on, so a
 field does not show the cards' faces turning light and dark with the sun.
 
+### Spacing, mixed species and clumps
+
+Copies placed anywhere at random fall on top of each other now and then: trunks that touch,
+crowns through crowns. `spacing` keeps any two copies of a set at least that many meters apart,
+measured on the ground's plane; `apart_from` keeps them that far from the copies of sets placed
+before too, so a forest of several species placed one call each still shares one spacing.
+`clumps` gathers the copies in patches, as a species grows in groves rather than evenly:
+
+```ruby
+area = [Vector3[-140, 0, -140], Vector3[140, 0, -90]]
+oaks = Scatter.place("Oak", count: 3_000, area: area, ground: find("Ground"), seed: 8, spacing: 6.0)
+firs = Scatter.place("Fir", count: 3_000, area: area, ground: find("Ground"), seed: 9, spacing: 6.0,
+                     apart_from: [oaks], clumps: {size: 30.0, share: 0.4})
+Scatter.place("Sapling", count: 4_000, area: area, ground: find("Ground"), seed: 10, spacing: 2.0,
+              apart_from: [oaks, firs])  # in the gaps between the big trees
+```
+
+A try too near a copy already placed, or between the patches, places nothing, so `count` stays the
+number of tries: a crowded area simply places fewer (ask for more tries than you expect to place;
+`count` on the set says how many were). `spacing` is measured from where copies stand, not from
+their crowns: give it about a crown's width for canopy trees. A set keeps `spacing` from the sets
+of `apart_from` with its own spacing, and only from those given (sets placed later do not move
+earlier ones). `clumps: {size:, share:}` makes patches about `size` meters across that cover about
+`share` of the area (above 0, up to 1), thinning out at their edges; a different seed puts them
+elsewhere. Without these options copies are placed exactly as before, and with them the same seed
+still places the same copies on every machine.
+
 ### Scatter distance LODs
 
 Use lighter templates to keep vegetation visible far away without drawing the full mesh:

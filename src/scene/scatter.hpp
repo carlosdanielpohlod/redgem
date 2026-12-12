@@ -14,6 +14,7 @@
 
 #include "core/math.hpp"
 #include "scene/impostor.hpp"
+#include "scene/scatter_spacing.hpp"
 #include "scene/scene_desc.hpp"
 #include "scene/transform.hpp"
 
@@ -107,6 +108,11 @@ struct ScatterRequest {
   float smallest = 1.0f;
   float largest = 1.0f;
   bool align = false;  // stands along the ground's slope instead of upright
+  // Meters on the ground's plane no two copies stand closer than, nor any of them to a copy at
+  // `apart_from` (other sets'). 0: anywhere.
+  float spacing = 0.0f;
+  std::vector<Vec3> apart_from;
+  ScatterClumps clumps{};  // patches the copies gather in; none unless asked
 };
 
 // Where a ray straight down from `above` meets what copies stand on, within `depth` meters.
@@ -119,6 +125,8 @@ using GroundProbe = std::function<std::optional<GroundHit>(Vec3 above, float dep
 // Where the copies go. With a ground, each stands where a ray from the top of the box down meets
 // it, and is not placed where it does not; without one (an empty probe), on the bottom of the box.
 // Every try takes its random numbers whether or not it is placed: the others stay where they were.
+// A try too near a copy already placed (or one of `apart_from`), or that a clump's chance leaves
+// out, places nothing, so `count` is how many tries there are and a crowded box places fewer.
 std::vector<Transform> scatter_places(const ScatterRequest& request, const GroundProbe& ground);
 
 // Copies over the box one to each cell of a grid about `spacing` meters a side (the cells divide

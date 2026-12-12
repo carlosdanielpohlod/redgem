@@ -2,7 +2,10 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
+#include <cmath>
 #include <filesystem>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -387,4 +390,64 @@ TEST_CASE("Scatter.place refuses an impostor before its last level fades in, pas
   CHECK(fails(*engine, call + "impostor_from: 50.0, impostor_views: 33)"));
   CHECK(fails(*engine, call + "impostor_from: 50.0, impostor_atlas: 512, impostor_views: 32)"));
   CHECK(engine->scene().scattered().sets().empty());
+}
+
+namespace {
+
+constexpr float kTreeSpacing = 2.5f;     // meters between trunks, as the calls below ask
+constexpr float kRaySlack = 1e-3f;       // meters a ray to the ground may land off the spot it was cast over
+constexpr std::size_t kTreeTries = 400;  // as the calls below ask: more than the area has room for
+constexpr const char* kFirs =
+    "$firs = Scatter.place('Tuft', count: 400, area: [Vector3[-10, 0, -10], Vector3[10, 0, 10]], "
+    "ground: Scene.find('Ground'), seed: 3, spacing: 2.5)";
+constexpr const char* kBirches =
+    "$birches = Scatter.place('Tuft', count: 400, area: [Vector3[-10, 0, -10], Vector3[10, 0, 10]], "
+    "ground: Scene.find('Ground'), seed: 4, spacing: 2.5, apart_from: [$firs], clumps: {size: 6, share: 0.6})";
+
+float ground_gap(const Transform& a, const Transform& b) {
+  return std::hypot(a.position.x - b.position.x, a.position.z - b.position.z);
+}
+
+// The least distance on the ground between any two copies of the scene's sets.
+float nearest_copies(Engine& engine) {
+  std::vector<Transform> all;
+  for (const ScatterSet& set : engine.scene().scattered().sets())
+    all.insert(all.end(), set.places.begin(), set.places.end());
+  float nearest = std::numeric_limits<float>::infinity();
+  for (std::size_t i = 0; i < all.size(); ++i) {
+    for (std::size_t j = i + 1; j < all.size(); ++j) nearest = std::min(nearest, ground_gap(all[i], all[j]));
+  }
+  return nearest;
+}
+
+}  // namespace
+
+TEST_CASE("Scatter.place's spacing: and apart_from: keep two sets' copies apart, the same for the same seed") {
+  const SceneDesc scene = meadow();
+  auto engine = engine_for(scene);
+  CHECK(std::stoul(ruby(*engine, std::string(kFirs) + "; $firs.count")) < kTreeTries);
+  CHECK(std::stoul(ruby(*engine, std::string(kBirches) + "; $birches.count")) > 0);
+  CHECK(nearest_copies(*engine) >= kTreeSpacing - kRaySlack);
+  ruby(*engine, kBirches);
+  REQUIRE(engine->scene().scattered().sets().size() == 3);
+  CHECK(places(*engine, 1).size() == places(*engine, 2).size());
+  for (std::size_t i = 0; i < places(*engine, 1).size(); ++i)
+    CHECK(places(*engine, 1)[i].position.x == places(*engine, 2)[i].position.x);
+}
+
+TEST_CASE("Scatter.place refuses apart_from: without spacing:, a set removed or not a set, and bad numbers") {
+  const SceneDesc scene = meadow();
+  auto engine = engine_for(scene);
+  ruby(*engine, std::string(kFirs) + "; $gone = $firs; " + kFirs + "; $gone.remove");
+  const std::string call = "Scatter.place('Tuft', count: 1, area: [Vector3.zero, Vector3.one], ";
+  CHECK(fails(*engine, call + "apart_from: [$firs])"));
+  CHECK(fails(*engine, call + "spacing: 1.0, apart_from: [$gone])"));
+  CHECK(fails(*engine, call + "spacing: 1.0, apart_from: ['Tuft'])"));
+  CHECK(fails(*engine, call + "spacing: 1.0, apart_from: $firs)"));
+  CHECK(fails(*engine, call + "spacing: 0.0)"));
+  CHECK(fails(*engine, call + "clumps: {size: 0, share: 0.5})"));
+  CHECK(fails(*engine, call + "clumps: {size: 5, share: 0.0})"));
+  CHECK(fails(*engine, call + "clumps: {size: 5, share: 1.5})"));
+  CHECK(fails(*engine, call + "clumps: {size: 5})"));
+  CHECK(engine->scene().scattered().sets().size() == 1);
 }

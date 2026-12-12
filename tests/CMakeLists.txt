@@ -184,6 +184,7 @@ unit/temp_dirs_test.cpp
   unit/instance_records_test.cpp
   unit/morph_shapes_test.cpp
   unit/scatter_test.cpp
+  unit/scatter_spacing_test.cpp
   unit/grass_blades_test.cpp
   unit/decals_test.cpp
   unit/triangle_index_test.cpp
