@@ -156,7 +156,9 @@ the same pull request.
   shows its side, and near (a few crown widths away) it misses what only the crown's far side
   shows, so its top edge sits a little low. A mirrored copy (a negative scale) shows the unmirrored mesh's pictures, and what
   glows (emission) is not in them. Their shadows are the picture seen from the sun, a little softer
-  at its edges than the mesh's. On a coarse grid (`impostor_views:` 4 or 6), a copy seen from
+  at its edges than the mesh's; a copy's shadow on itself is cast from the depth that one picture
+  shows (a few percent lighter than the mesh's own on a full crown), and a lamp's shadow from its
+  card through the crown's middle. On a coarse grid (`impostor_views:` 4 or 6), a copy seen from
   between its pictures well over the horizon (about 30 degrees up) still lets a little more of the
   sky through its crown than the mesh does: the nearest pictures are far round it. Its shadow keeps
   the pictures' mean cover (one picture read a pixel), a little lighter there than its fuller crown.

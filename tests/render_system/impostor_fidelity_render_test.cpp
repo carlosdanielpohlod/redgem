@@ -90,10 +90,10 @@ void add_trunk(PrimitiveDesc& part) {
 
 Vec3 scaled(Vec3 a, Vec3 b) { return {a.x * b.x, a.y * b.y, a.z * b.z}; }
 
-// The crown: kLeaves small triangles turned every way, within an egg round kCrown.
-void add_crown(PrimitiveDesc& part) {
+// The crown: `leaves` small triangles turned every way, within an egg round kCrown.
+void add_crown(PrimitiveDesc& part, int leaves) {
   Random random;
-  for (int leaf = 0; leaf < kLeaves; ++leaf) {
+  for (int leaf = 0; leaf < leaves; ++leaf) {
     const Vec3 middle = kCrown + scaled(random.inside_ball(), kCrownRadii);
     const Vec3 a = middle + normalize(random.inside_ball()) * kLeafSize;
     const Vec3 b = middle + normalize(random.inside_ball()) * kLeafSize;
@@ -102,13 +102,13 @@ void add_crown(PrimitiveDesc& part) {
   }
 }
 
-MeshDesc tree_mesh() {
+MeshDesc tree_mesh(int leaves = kLeaves) {
   MeshDesc mesh;
   mesh.name = "Tree";
   PrimitiveDesc part;
   part.material = kTreeMaterial;
   add_trunk(part);
-  add_crown(part);
+  add_crown(part, leaves);
   for (std::size_t i = 0; i < part.positions.size(); i += kCorners) mesh.bounds.include(vec3_from(&part.positions[i]));
   mesh.primitives = {part};
   return mesh;
@@ -867,13 +867,14 @@ SceneDesc look_scene(Eye eye, int samples) {
   return desc;
 }
 
-// The tree of `desc` as its mesh (kNever) or its impostor (kAlways), or none when `empty`.
+// The tree of `desc` as its mesh (kNever) or its impostor (kAlways), or none when `empty`,
+// casting its shadow unless `unshadowed`.
 Picture draw_tree_in(RenderStage& stage, const SceneDesc& desc, float impostor_from, bool empty,
-                     const std::string& name) {
+                     const std::string& name, bool unshadowed = false) {
   stage.upload(desc);
   Scene scene = Scene::from_desc(desc);
   ScatterSet set = tree_set(kLookTurn, impostor_from, kLookViews);
-  set.cast_shadow = true;
+  set.cast_shadow = !unshadowed;
   if (!empty) scene.scattered().add(set);
   for (int frame = 1; frame < kLookSettleFrames; ++frame) stage.draw(scene, name);
   return stage.draw(scene, name);
@@ -1045,4 +1046,73 @@ TEST_CASE("a far crown of cut-out leaves is as bright as its impostor, not darke
   MESSAGE("crown brightness: far mesh " << meshes << ", impostor " << impostors);
   REQUIRE(!pixels.empty());
   CHECK(std::fabs(meshes - impostors) <= impostors * kMostCardsLevelOff);
+}
+
+namespace {
+
+// --- A crown in its own shadow ---------------------------------------------------------------
+
+// A crown in the sun from the side, its own shadow on it: a few leaves the sun shines through the
+// gaps between onto most of them, or the full crown, whose far half from the sun its near half
+// shades. The impostor's shadow, cast from where its pictures show the leaves, shades it as much as
+// the mesh's own: not only what lies past a flat cut through the crown's middle (the near half,
+// most of what the eye sees, left unshaded), nor in a hard edge along that cut.
+constexpr int kSparseLeaves = 160;
+constexpr int kCrownsLeaves[] = {kSparseLeaves, kLeaves};
+constexpr Eye kShadeEyes[] = {{30.0f, 10.0f}, {60.0f, 10.0f}, {90.0f, 10.0f}};
+constexpr Vec3 kSideToSun{1.0f, 0.35f, 0.0f};  // across the eye's view, a little over the crown
+constexpr std::size_t kEnvironmentNode = 1;    // (stage_scene's: after the camera)
+constexpr double kFullShadow = 1.0;            // the sun's shadows black but for the sky's light
+constexpr double kShadeCascades = 4.0;         // fine enough for a leaf's shadow 90 m out
+constexpr double kShadeReach = 200.0;          // meters: the sun's shadows reach past the tree
+constexpr double kMostShadeOff = 0.03;         // of the light the shadow leaves, the impostor's may differ by
+
+struct Shade {
+  Eye eye;
+  int leaves = 0;
+};
+
+SceneDesc shade_scene(Shade shade) {
+  SceneDesc desc = look_scene(shade.eye, kOneSample);
+  desc.meshes = {tree_mesh(shade.leaves)};
+  desc.nodes.back().local.rotation = quat_look_rotation(-normalize(kSideToSun), Vec3::up());
+  NodeDesc& environment = desc.nodes[kEnvironmentNode];
+  environment.props[props::environment::kShadows] = kFullShadow;
+  environment.props[props::environment::kShadowDistance] = kShadeReach;
+  environment.props[props::environment::kShadowCascades] = kShadeCascades;
+  return desc;
+}
+
+std::string shade_name(const std::string& what, Shade shade) {
+  return "impostor_shade_" + what + "_" + std::to_string(shade.leaves) + "_" +
+         std::to_string(static_cast<int>(shade.eye.distance)) + "m";
+}
+
+// How much the crown's own shadow darkens it: its brightness over `pixels` with the shadow, over
+// that without.
+double shaded_share(RenderStage& stage, Shade shade, float impostor_from, const std::vector<std::size_t>& pixels) {
+  const std::string name = shade_name(impostor_from == kNever ? "mesh" : "impostor", shade);
+  const Picture shadowed = draw_tree_in(stage, shade_scene(shade), impostor_from, false, name);
+  const Picture unshadowed = draw_tree_in(stage, shade_scene(shade), impostor_from, false, name + "_unshadowed", true);
+  return mean_level(shadowed, pixels) / std::max(mean_level(unshadowed, pixels), 1.0);
+}
+
+}  // namespace
+
+TEST_CASE("a crown's impostor shades itself as much as its mesh, not as a flat cut through its middle") {
+  RenderStage stage(kSide, kSide);
+  for (const int leaves : kCrownsLeaves) {
+    for (const Eye eye : kShadeEyes) {
+      const Shade shade{eye, leaves};
+      const Picture sky = draw_tree_in(stage, shade_scene(shade), kNever, true, shade_name("empty", shade));
+      const Picture mesh = draw_tree_in(stage, shade_scene(shade), kNever, false, shade_name("mesh", shade));
+      const std::vector<std::size_t> pixels = tree_pixels(mesh, sky);
+      REQUIRE(!pixels.empty());
+      const double meshes = shaded_share(stage, shade, kNever, pixels);
+      const double impostors = shaded_share(stage, shade, kAlways, pixels);
+      MESSAGE(leaves << " leaves, " << eye.distance << " m: share of the light its own shadow leaves: mesh " << meshes
+                     << ", impostor " << impostors);
+      CHECK(std::fabs(impostors - meshes) <= kMostShadeOff);
+    }
+  }
 }
