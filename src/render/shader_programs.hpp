@@ -128,6 +128,9 @@ struct LitUniforms {
   int morph_vertices = kNoLocation;
   int wind = kNoLocation;
   int foliage_translucency = kNoLocation;
+  int foliage_occlusion = kNoLocation;
+  int crown_middle = kNoLocation;  // the box round the drawn mesh's leaves (render/crown_shade.hpp)
+  int crown_reach = kNoLocation;
   int screen_shade = kNoLocation;
   int screen_shade_amount = kNoLocation;
   int screen_shade_texel = kNoLocation;

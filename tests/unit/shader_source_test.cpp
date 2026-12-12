@@ -318,6 +318,8 @@ TEST_CASE("the tone mapping pass takes auto exposure's adapted brightness, and t
   CHECK(contains(shaders::kAdaptFragment, std::string("uniform sampler2D ") + shaders::kLuminanceTexture));
   CHECK(contains(shaders::kLuminanceFragment, std::string("uniform vec2 ") + shaders::kCellSize));
   CHECK(contains(shaders::lit_fragment(), std::string("uniform float ") + shaders::kFoliageTranslucency));
+  CHECK(contains(shaders::lit_fragment(), std::string("uniform float ") + shaders::kFoliageOcclusion));
+  CHECK(contains(shaders::lit_fragment(), "const float CROWN_DARKEST"));
 }
 
 TEST_CASE("the screen's picture is encoded with the same sRGB curve color pictures are decoded with") {

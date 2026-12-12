@@ -52,6 +52,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- The environment's `foliage_occlusion` (0 to 1, off unless given) darkens a tree's leaves toward
+  the heart and the underside of its crown, where other leaves hide the sky: the sky's light most,
+  the sun's a little. A crown is then bright on its sunlit top shell and dark inside, instead of
+  lit evenly. Every copy is shaded alike: placed or scattered, near as its mesh or far as its
+  impostor ([Levels](docs/levels.md)).
 - `--editor-bridge-address <address>` enables the editor's bridge listening at a private IPv4
   address instead of loopback, such as the Docker bridge's `172.17.0.1`, so MCP clients in a
   container or a virtual machine can reach it. Its connection file names the address; one

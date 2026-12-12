@@ -32,10 +32,16 @@ void Renderer::Impl::apply_lights(SceneLights lights, const Environment& env, Ve
   send_atmosphere(env);
   send_sky_dome(env, sun_direction, sun_color);
   send_sky_light(env);
+  keep_surface_settings(env);
+  sun_travel = sun_direction;
+}
+
+// What the environment says of how surfaces are drawn, for the passes to send with each material.
+void Renderer::Impl::keep_surface_settings(const Environment& env) {
   wind = env.wind;
   glow_limit = env.glow_limit;
   foliage_translucency = env.foliage_translucency;
-  sun_travel = sun_direction;
+  foliage_occlusion = env.foliage_occlusion;
 }
 
 // The lights that matter most to the viewer, and of those the ones whose shadows the frame draws

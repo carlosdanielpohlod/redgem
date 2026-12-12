@@ -10,7 +10,9 @@
 #include <vector>
 
 #include "core/log.hpp"
+#include "render/crown_shade.hpp"
 #include "render/frame_hitches.hpp"
+#include "render/material_alpha.hpp"
 #include "render/mesh_builder.hpp"
 #include "render/mesh_pieces.hpp"
 #include "render/morph_shapes.hpp"
@@ -73,6 +75,21 @@ bool same_color(const redgem::Color& a, const redgem::Color& b) {
 bool same_look(const MaterialDesc& was, const MaterialDesc& now) {
   return same_color(was.base_color, now.base_color) && was.base_color_image == now.base_color_image &&
          was.alpha_mode == now.alpha_mode && was.alpha_cutoff == now.alpha_cutoff;
+}
+
+// Whether a material's part in a mesh's boxes changed: may it be leaves (its crown), is it water
+// (its spray).
+bool same_boxes(const MaterialDesc& was, const MaterialDesc& now) {
+  return render_math::could_be_foliage(was) == render_math::could_be_foliage(now) &&
+         was.water.enabled == now.water.enabled;
+}
+
+bool boxes_changed(const std::vector<MaterialDesc>& was, const std::vector<MaterialDesc>& now) {
+  if (was.size() != now.size()) return true;
+  for (std::size_t i = 0; i < now.size(); ++i) {
+    if (!same_boxes(was[i], now[i])) return true;
+  }
+  return false;
 }
 
 // Whether any material's color changed, or materials came or went.
@@ -311,6 +328,7 @@ void Renderer::Impl::refresh_material_values(const SceneDesc& desc) {
     forget_mesh_colors();
     forget_kept_cascades();  // (they cast their shadows by the old ones)
   }
+  if (boxes_changed(loaded_factors, desc.materials)) refresh_all_mesh_boxes(desc);
   loaded_factors = desc.materials;
   skinned_materials = render_math::skinned_materials(desc);
   refresh_material_factors();
@@ -318,8 +336,29 @@ void Renderer::Impl::refresh_material_values(const SceneDesc& desc) {
 }
 
 void Renderer::Impl::note_mesh_bounds(const SceneDesc& desc, std::size_t mesh) {
-  mesh_bounds.push_back(render_math::drawn_bounds(desc.meshes[mesh]));
-  mesh_spray.push_back(render_math::spray_box(desc.meshes[mesh], desc.materials));
+  mesh_bounds.emplace_back();
+  mesh_spray.emplace_back();
+  mesh_crowns.emplace_back();
+  refresh_mesh_boxes(desc.meshes[mesh], desc.materials, mesh_bounds.size() - 1);  // (the place just made)
+}
+
+void Renderer::Impl::refresh_mesh_boxes(const MeshDesc& source, const std::vector<MaterialDesc>& materials,
+                                        std::size_t mesh) {
+  mesh_bounds[mesh] = render_math::drawn_bounds(source);
+  mesh_spray[mesh] = render_math::spray_box(source, materials);
+  mesh_crowns[mesh] = render_math::crown_box(source, materials);
+}
+
+// (Every uploaded mesh's, as its materials say now.)
+void Renderer::Impl::refresh_all_mesh_boxes(const SceneDesc& desc) {
+  const std::size_t count = std::min(mesh_bounds.size(), desc.meshes.size());
+  for (std::size_t m = 0; m < count; ++m) refresh_mesh_boxes(desc.meshes[m], desc.materials, m);
+}
+
+void Renderer::Impl::forget_mesh_boxes() {
+  mesh_bounds.clear();
+  mesh_spray.clear();
+  mesh_crowns.clear();
 }
 
 void Renderer::Impl::upload_new_meshes(const SceneDesc& desc) {
@@ -423,14 +462,13 @@ void Renderer::Impl::release_morphs() {
 }
 
 void Renderer::Impl::release_meshes() {
-  release_impostors();  // (pictures of the meshes going)
+  release_impostors();              // (pictures of the meshes going)
   scatter_version = kNeverLaidOut;  // the copies laid out name the meshes going, and plant their materials
   for (auto& primitives : meshes) {
     for (GpuPrimitive& primitive : primitives) UnloadMesh(primitive.mesh);
   }
   meshes.clear();
-  mesh_bounds.clear();
-  mesh_spray.clear();
+  forget_mesh_boxes();
   blade_looks.clear();
   blade_meshes.clear();
   blade_columns.clear();

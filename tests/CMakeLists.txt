@@ -171,6 +171,7 @@ unit/temp_dirs_test.cpp
   unit/render_math_test.cpp
   unit/piece_culling_test.cpp
   unit/wet_zones_test.cpp
+  unit/crown_shade_test.cpp
   unit/atmosphere_test.cpp
   unit/font_chain_test.cpp
   unit/bidi_text_test.cpp
@@ -840,6 +841,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/atmosphere_render_test.cpp
                render_system/render_look_test.cpp
                render_system/scatter_tint_render_test.cpp
+               render_system/crown_shade_render_test.cpp
                render_system/shadow_turn_render_test.cpp render_system/screen_shade_render_test.cpp render_system/water_render_test.cpp render_system/scatter_lod_render_test.cpp render_system/size_fade_render_test.cpp render_system/impostor_render_test.cpp render_system/impostor_fidelity_render_test.cpp render_system/screen_lod_render_test.cpp render_system/particle_render_test.cpp
                render_system/shadow_turn_render_test.cpp render_system/shadow_truth_render_test.cpp render_system/screen_shade_render_test.cpp render_system/water_render_test.cpp render_system/scatter_lod_render_test.cpp render_system/size_fade_render_test.cpp render_system/impostor_render_test.cpp render_system/screen_lod_render_test.cpp render_system/particle_render_test.cpp
                render_system/see_through_render_test.cpp render_system/temporal_render_test.cpp
