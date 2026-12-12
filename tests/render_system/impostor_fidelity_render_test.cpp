@@ -867,9 +867,9 @@ SceneDesc look_scene(Eye eye, int samples) {
   return desc;
 }
 
-// The tree as its mesh (kNever) or its impostor (kAlways), or none when `empty`.
-Picture draw_look(RenderStage& stage, Eye eye, int samples, float impostor_from, bool empty, const std::string& name) {
-  const SceneDesc desc = look_scene(eye, samples);
+// The tree of `desc` as its mesh (kNever) or its impostor (kAlways), or none when `empty`.
+Picture draw_tree_in(RenderStage& stage, const SceneDesc& desc, float impostor_from, bool empty,
+                     const std::string& name) {
   stage.upload(desc);
   Scene scene = Scene::from_desc(desc);
   ScatterSet set = tree_set(kLookTurn, impostor_from, kLookViews);
@@ -877,6 +877,10 @@ Picture draw_look(RenderStage& stage, Eye eye, int samples, float impostor_from,
   if (!empty) scene.scattered().add(set);
   for (int frame = 1; frame < kLookSettleFrames; ++frame) stage.draw(scene, name);
   return stage.draw(scene, name);
+}
+
+Picture draw_look(RenderStage& stage, Eye eye, int samples, float impostor_from, bool empty, const std::string& name) {
+  return draw_tree_in(stage, look_scene(eye, samples), impostor_from, empty, name);
 }
 
 // The pixels the tree changes from the picture without it, but for the picture's edge.
@@ -944,4 +948,100 @@ TEST_CASE("a far impostor drawn with several samples a pixel keeps no stipple th
   MESSAGE("crown grain: one sample a pixel " << plain << ", several " << sampled);
   REQUIRE(!pixels.empty());
   CHECK(sampled <= plain * kMostGrainGained);
+}
+
+namespace {
+
+// --- A far crown of cut-out leaves ------------------------------------------------------------
+
+constexpr Eye kCardsEye{60.0f, 15.0f};  // far: each leaf a few pixels, read from its picture's small copies
+constexpr int kLeafPicture = 0;
+constexpr int kLeafPictureSide = 256;         // texels across the leaf's picture
+constexpr float kCardCutoff = 0.3f;           // (its small copies cover about half: over it)
+constexpr double kMostCardsLevelOff = 0.02;   // share of the impostor's brightness the far mesh's may differ by
+const ::Color kLeafTexel{120, 170, 70, 255};  // a pale leaf: its picture's surround darkens it a lot
+const ::Color kAroundLeaf{0, 0, 0, 0};        // round the leaf: black, cut out
+constexpr float kLeafCenter = 0.5f;           // the leaf's middle, down its picture
+constexpr float kTexelMiddle = 0.5f;          // a texel's middle, from its corner
+
+ImageData png_of(const Image& image) {
+  constexpr const char* kPng = ".png";
+  int count = 0;
+  unsigned char* bytes = ExportImageToMemory(image, kPng, &count);
+  ImageData data{{bytes, bytes + count}, kPng};
+  MemFree(bytes);
+  return data;
+}
+
+// Whether the texel at (`u`, `v`) of the leaf's picture is on the leaf: a triangle from its left
+// edge's ends to its right edge's middle, the same either way up.
+bool on_leaf(float u, float v) { return u <= 1.0f - 2.0f * std::fabs(v - kLeafCenter); }
+
+// A leaf's picture: the leaf as its card's triangle shows it, on a black surround cut out round it
+// (as a scanned leaf's often is), which only its smaller copies reach.
+ImageData leaf_picture() {
+  Image image = GenImageColor(kLeafPictureSide, kLeafPictureSide, kAroundLeaf);
+  const auto side = static_cast<float>(kLeafPictureSide);
+  for (int y = 0; y < kLeafPictureSide; ++y) {
+    for (int x = 0; x < kLeafPictureSide; ++x) {
+      if (on_leaf((static_cast<float>(x) + kTexelMiddle) / side, (static_cast<float>(y) + kTexelMiddle) / side))
+        ImageDrawPixel(&image, x, y, kLeafTexel);
+    }
+  }
+  ImageData data = png_of(image);
+  UnloadImage(image);
+  return data;
+}
+
+// The leaves' material: its picture's colors, cut out by its alpha.
+MaterialDesc cut_out_leaves() {
+  MaterialDesc material = green_leaves();
+  material.base_color = {1.0f, 1.0f, 1.0f, 1.0f};
+  material.base_color_image = kLeafPicture;
+  material.alpha_mode = AlphaMode::Mask;
+  material.alpha_cutoff = kCardCutoff;
+  return material;
+}
+
+// The tree, each leaf showing the leaf's triangle of its picture (the trunk left as it was).
+MeshDesc card_tree_mesh() {
+  MeshDesc mesh = tree_mesh();
+  PrimitiveDesc& part = mesh.primitives[0];
+  constexpr std::size_t kUvFloats = 2;
+  constexpr std::size_t kTrunkSides = 4;
+  constexpr std::size_t kCornersASide = 6;  // two triangles
+  constexpr std::size_t kTrunkCorners = kTrunkSides * kCornersASide;
+  const float leaf_uvs[] = {0.0f, 0.0f, 0.0f, 1.0f, 1.0f, kLeafCenter};  // a leaf's three corners (on_leaf)
+  for (std::size_t corner = kTrunkCorners; corner < part.texcoords.size() / kUvFloats; ++corner) {
+    const std::size_t of_leaf = corner % kCorners;
+    part.texcoords[corner * kUvFloats] = leaf_uvs[of_leaf * kUvFloats];
+    part.texcoords[corner * kUvFloats + 1] = leaf_uvs[of_leaf * kUvFloats + 1];
+  }
+  return mesh;
+}
+
+// The cut-out tree in the sun alone, under a flat sky with no haze: its pixels' brightness is
+// its leaves' color as it is drawn.
+SceneDesc cards_scene(Eye eye) {
+  SceneDesc desc = stage_scene(eye);
+  desc.nodes.push_back(forest_sun());
+  desc.materials = {cut_out_leaves()};
+  desc.meshes = {card_tree_mesh()};
+  desc.images = {leaf_picture()};
+  return desc;
+}
+
+}  // namespace
+
+TEST_CASE("a far crown of cut-out leaves is as bright as its impostor, not darkened by what lies round its leaves") {
+  RenderStage stage(kSide, kSide);
+  const Picture empty = draw_tree_in(stage, cards_scene(kCardsEye), kNever, true, "impostor_cards_empty");
+  const Picture mesh = draw_tree_in(stage, cards_scene(kCardsEye), kNever, false, "impostor_cards_mesh");
+  const Picture impostor = draw_tree_in(stage, cards_scene(kCardsEye), kAlways, false, "impostor_cards_impostor");
+  const std::vector<std::size_t> pixels = crown_inside(impostor, empty);  // (no sky through its holes)
+  const double meshes = mean_level(mesh, pixels);
+  const double impostors = mean_level(impostor, pixels);
+  MESSAGE("crown brightness: far mesh " << meshes << ", impostor " << impostors);
+  REQUIRE(!pixels.empty());
+  CHECK(std::fabs(meshes - impostors) <= impostors * kMostCardsLevelOff);
 }

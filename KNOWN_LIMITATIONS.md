@@ -160,8 +160,10 @@ the same pull request.
   between its pictures well over the horizon (about 30 degrees up) still lets a little more of the
   sky through its crown than the mesh does: the nearest pictures are far round it. Its shadow keeps
   the pictures' mean cover (one picture read a pixel), a little lighter there than its fuller crown.
-  An impostor's colors are its mesh's at full size, so a mesh whose leaf picture is dark round its
-  leaves (the smaller copies mixing that in) looks darker far away than its impostor. Without
+  An impostor's colors are its mesh's at full size. A cut-out's smaller copies leave out what lies
+  round its leaves, but a leaf picture with no alpha (its leaves cut by the mesh's own outline) on a
+  dark surround, or a KTX2 one with the copies it brought, still mixes that in, so its mesh looks
+  darker far away than its impostor. Without
   temporal anti-aliasing an impostor is cut out at half cover, and its smaller copies do not keep
   the cut-out's cover, so a far crown thins or fills a little.
   The pictures are baked each time a game starts (about 150 milliseconds a mesh with the usual 2048 atlas
