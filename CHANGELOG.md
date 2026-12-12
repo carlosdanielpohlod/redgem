@@ -15,6 +15,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-12
+
 ### Migrating
 
 - A water material's `foam_width` now defaults to 0.4 m (it was 0.12 m), so still water gets a
@@ -59,6 +61,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   atmosphere haze at all) and `fog_ramp` (meters past it over which the air comes in evenly). Both
   are 0 by default, which keeps the look as it was. Surfaces, far impostors, water, particles and
   the sky meet the same air.
+- `spacing:`, `apart_from:` and `clumps:` for `Scatter.place`: `spacing` keeps any two copies of a
+  set at least that many meters apart on the ground's plane, so trunks no longer touch nor crowns
+  grow through crowns; `apart_from: [sets]` keeps that spacing from sets placed before, so a forest
+  of several species placed one call each shares one spacing; `clumps: {size:, share:}` gathers the
+  copies in patches about `size` meters across covering about `share` of the area. A try that would
+  break them places nothing, so `count` stays the number of tries. Without them copies are placed
+  exactly as before ([Levels](docs/levels.md#spacing-mixed-species-and-clumps)).
 - The environment's `foliage_occlusion` (0 to 1, off unless given) darkens a tree's leaves toward
   the heart and the underside of its crown, where other leaves hide the sky: the sky's light most,
   the sun's a little. A crown is then bright on its sunlit top shell and dark inside, instead of
