@@ -15,7 +15,7 @@ inline constexpr const char* kCrownReach = "crownReach";
 inline constexpr const char* kLitCrown = R"GLSL(
 uniform float foliageOcclusion;  // 0: every leaf lit alike, however deep in its crown
 uniform vec3 crownMiddle;        // the box round the drawn mesh's leaves, in its own space:
-uniform vec3 crownReach;         // its middle, and its half size
+uniform vec3 crownReach;         // its middle, and its half size (0: no crown to shade, as a patch of grass)
 
 // Where this pixel's surface sits in its crown's box: -1..1 from its middle each way.
 vec3 crownPoint() {
@@ -31,7 +31,7 @@ float crownOpenness(vec3 p) {
 
 // The share of the sky's light the surface keeps (1: all of it).
 float crownShade() {
-  if (foliageOcclusion <= 0.0) return 1.0;
+  if (foliageOcclusion <= 0.0 || crownReach.y <= 0.0) return 1.0;
   vec3 p = crownPoint();
   float inCrown = clamp((p.y + 1.0 + CROWN_BELOW_FADE) / CROWN_BELOW_FADE, 0.0, 1.0);
   return mix(1.0, mix(CROWN_DARKEST, 1.0, crownOpenness(p)), foliageOcclusion * inCrown);

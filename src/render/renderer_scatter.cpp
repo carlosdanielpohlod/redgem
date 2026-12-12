@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <tuple>
 
+#include "render/crown_shade.hpp"
 #include "render/instance_records.hpp"
 
 namespace redgem {

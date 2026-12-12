@@ -771,6 +771,7 @@ struct Renderer::Impl {
   void note_mesh_bounds(const SceneDesc& desc, std::size_t mesh);
   // A mesh's boxes, in its own space: round it, its spray and its leaves (`mesh` already has a place).
   void refresh_mesh_boxes(const MeshDesc& source, const std::vector<MaterialDesc>& materials, std::size_t mesh);
+  void refresh_all_mesh_boxes(const SceneDesc& desc);
   void forget_mesh_boxes();
   void keep_surface_settings(const Environment& env);
   std::vector<render_math::WetZone> wet_zones_of_frame() const;

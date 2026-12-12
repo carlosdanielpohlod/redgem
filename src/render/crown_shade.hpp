@@ -24,6 +24,9 @@ inline constexpr float kCrownTiny = 1.0e-3f;  // meters: a crown's least half si
 // A crown's half size each way is at least this share of its widest: a flat one (a fern's frond)
 // is shaded across its face, and an impostor's depths, a little off, do not move it far.
 inline constexpr float kCrownLeastShare = 0.25f;
+// A crown is shaded only when it is at least this share as tall as it is wide: a patch of grass
+// or ground cover, flat and wide, is no crown (its middle would darken).
+inline constexpr float kCrownLeastHeight = 0.25f;
 
 // The box round a mesh's parts that may be leaves (could_be_foliage), in its own space; the whole
 // mesh's when none may be.
@@ -31,7 +34,10 @@ Bounds crown_box(const MeshDesc& mesh, const std::vector<MaterialDesc>& material
 // The strength a material is shaded with: the environment's foliage_occlusion for foliage, none
 // for everything else.
 float crown_strength_of(const MaterialDesc& material, float foliage_occlusion);
-// How far `crown` reaches from its middle each way, as leaves are placed in it (kCrownLeastShare).
+// Whether leaves in `crown` are shaded by it: a box, tall enough (kCrownLeastHeight).
+bool shaded_crown(const Bounds& crown);
+// How far `crown` reaches from its middle each way, as leaves are placed in it (kCrownLeastShare);
+// none for a crown that is not shaded (the lit shader then leaves its leaves alone).
 Vec3 crown_reach(const Bounds& crown);
 // Where `point` sits in `crown`: -1..1 from its middle each way (of its crown_reach).
 Vec3 crown_point(const Bounds& crown, Vec3 point);

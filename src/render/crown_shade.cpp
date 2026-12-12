@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <locale>
+#include <sstream>
 
 #include "render/material_alpha.hpp"
 
@@ -27,8 +29,12 @@ float crown_height(Vec3 point) { return std::clamp(point.y * kHalf + kHalf, 0.0f
 // 1 in the crown, fading to 0 just under it (see kCrownBelowFade).
 float in_crown(Vec3 point) { return std::clamp((point.y + 1.0f + kCrownBelowFade) / kCrownBelowFade, 0.0f, 1.0f); }
 
+// (Written with a point whatever the machine's locale: GLSL takes no comma.)
 std::string glsl_constant(const char* name, float value) {
-  return std::string("const float ") + name + " = " + std::to_string(value) + ";\n";
+  std::ostringstream line;
+  line.imbue(std::locale::classic());
+  line << std::showpoint << "const float " << name << " = " << value << ";\n";
+  return line.str();
 }
 
 }  // namespace
@@ -47,7 +53,13 @@ float crown_strength_of(const MaterialDesc& material, float foliage_occlusion) {
   return material.foliage.value_or(false) ? foliage_occlusion : kNoStrength;
 }
 
+bool shaded_crown(const Bounds& crown) {
+  const Vec3 half = crown.half_extents();
+  return crown.valid && half.y >= std::max(half.x, half.z) * kCrownLeastHeight;
+}
+
 Vec3 crown_reach(const Bounds& crown) {
+  if (!shaded_crown(crown)) return Vec3::zero();
   const Vec3 half = crown.half_extents();
   const float least = std::max(std::max(half.x, half.y), half.z) * kCrownLeastShare;
   return {std::max(half.x, least), std::max(half.y, least), std::max(half.z, least)};

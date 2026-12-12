@@ -101,8 +101,18 @@ TEST_CASE("no strength shades nothing, and nothing under the crown is shaded") {
   CHECK(crown_shade({0.0f, below, 0.0f}, kFull) == doctest::Approx(1.0f).epsilon(kTolerance));
 }
 
+TEST_CASE("a flat, wide patch (grass, ground cover) is no crown: it is not shaded") {
+  Bounds patch;
+  patch.include({-kCrownHalf, 0.0f, -kCrownHalf});
+  patch.include({kCrownHalf, kCrownHalf * kQuarter, kCrownHalf});
+  CHECK_FALSE(shaded_crown(patch));
+  CHECK(crown_reach(patch).y == doctest::Approx(0.0f).epsilon(kTolerance));
+  CHECK(shaded_crown(crown_box(tree(), {cut_out_leaf(), MaterialDesc{}})));
+}
+
 TEST_CASE("the lit shader takes the crown shade's numbers from the engine") {
   const std::string constants = crown_shade_constants();
   for (const char* name : {"CROWN_DARKEST", "CROWN_UNDERSIDE", "CROWN_SUN_SHARE", "CROWN_BELOW_FADE", "CROWN_TINY"})
     CHECK(constants.find(std::string("const float ") + name) != std::string::npos);
+  CHECK(constants.find(',') == std::string::npos);  // (GLSL numbers take a point)
 }
