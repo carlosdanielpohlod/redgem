@@ -25,7 +25,7 @@ std::optional<BoundingSphere> placed_sphere(const TexelRows& texels, std::size_t
 
 // `count` copies: their record numbers are `slots` from `first` on.
 struct CopySlots {
-  const std::vector<float>& slots;
+  const std::vector<float>* slots = nullptr;
   std::size_t first = 0;
   std::size_t count = 0;
 };

@@ -344,7 +344,7 @@ void Renderer::Impl::draw_batch(const render_math::InstanceBatch& batch, std::si
 InstanceRun Renderer::Impl::piece_run(const GpuPrimitive& part, const render_math::InstanceBatch& batch,
                                       const InstanceRun& run, const ObjectPass& pass) {
   if (!part.judged_alone || part.blades != kNoIndex) return run;  // (a blade field lays its own vertices)
-  render_math::copies_seeing_piece(texels, {batches.slots(), batch.first, batch.count}, part.sphere, pass.view,
+  render_math::copies_seeing_piece(texels, {&batches.slots(), batch.first, batch.count}, part.sphere, pass.view,
                                    seen_pieces);
   if (seen_pieces.size() == batch.count) return run;
   if (seen_pieces.empty()) return InstanceRun{run.buffer, run.first, 0};

@@ -49,7 +49,7 @@ std::optional<BoundingSphere> placed_sphere(const TexelRows& texels, std::size_t
 void copies_seeing_piece(const TexelRows& texels, const CopySlots& copies, const BoundingSphere& sphere,
                          const View& view, std::vector<float>& seen) {
   seen.clear();
-  const std::vector<float>& slots = copies.slots;
+  const std::vector<float>& slots = *copies.slots;
   for (std::size_t at = copies.first; at < copies.first + copies.count && at < slots.size(); ++at) {
     const auto record = static_cast<std::size_t>(slots[at]);
     const std::optional<BoundingSphere> placed = placed_sphere(texels, record, sphere);

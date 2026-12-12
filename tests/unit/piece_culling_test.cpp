@@ -114,10 +114,10 @@ TEST_CASE("a piece is drawn only for the copies whose piece is in view") {
   const BoundingSphere crown{{0.0f, 0.0f, 0.0f}, 2.0f};
   std::vector<float> seen;
   View view = view_ahead();
-  copies_seeing_piece(texels, {slots, 0, slots.size()}, crown, view, seen);
+  copies_seeing_piece(texels, {&slots, 0, slots.size()}, crown, view, seen);
   CHECK(seen == std::vector<float>{0, 3});  // behind the eye, and high above the view: left out
   view.sway = 30.0f;                        // the wind may carry it that far
-  copies_seeing_piece(texels, {slots, 2, 1}, crown, view, seen);
+  copies_seeing_piece(texels, {&slots, 2, 1}, crown, view, seen);
   CHECK(seen == std::vector<float>{2});
 }
 
