@@ -125,6 +125,20 @@ float unevenness(const std::vector<Transform>& places) {
 
 constexpr int kField = 100;  // meters a side of the ground clumps' chances are sampled over, one a meter
 
+constexpr float kSmallShare = 0.1f;
+constexpr float kLargeShare = 0.7f;
+constexpr float kShareSlack = 0.08f;  // how far from its share a field of a few dozen patches may be
+
+// The share of a field's tries clumps keep: their mean chance over it.
+float kept_share(const ScatterClumps& clumps) {
+  const ClumpField field = clump_field(clumps, kSeed);
+  float kept = 0.0f;
+  for (int x = 0; x < kField; ++x) {
+    for (int z = 0; z < kField; ++z) kept += clump_chance(field, static_cast<float>(x), static_cast<float>(z));
+  }
+  return kept / static_cast<float>(kField * kField);
+}
+
 struct ChanceRange {
   float least = 1.0f;
   float most = 0.0f;
@@ -132,10 +146,11 @@ struct ChanceRange {
 
 // The least and the most chance a try is kept with, over a field of many patches.
 ChanceRange chances_over_field(const ScatterClumps& clumps) {
+  const ClumpField field = clump_field(clumps, kSeed);
   ChanceRange range;
   for (int x = 0; x < kField; ++x) {
     for (int z = 0; z < kField; ++z) {
-      const float chance = clump_chance(clumps, kSeed, static_cast<float>(x), static_cast<float>(z));
+      const float chance = clump_chance(field, static_cast<float>(x), static_cast<float>(z));
       range.least = std::min(range.least, chance);
       range.most = std::max(range.most, chance);
     }
@@ -186,6 +201,12 @@ TEST_CASE("a clump's chance of keeping a try is full in its heart and none betwe
   CHECK(range.most == 1.0f);
 }
 
-TEST_CASE("clumps covering the whole box keep at least half the tries anywhere") {
-  CHECK(chances_over_field({kClumpSize, 1.0f}).least >= kHalf);
+TEST_CASE("clumps covering the whole box keep every try") {
+  CHECK(chances_over_field({kClumpSize, 1.0f}).least == 1.0f);
+}
+
+TEST_CASE("clumps cover about their share of the ground") {
+  for (const float share : {kSmallShare, kClumpShare, kLargeShare}) {
+    CHECK_MESSAGE(std::abs(kept_share({kClumpSize, share}) - share) < kShareSlack, share);
+  }
 }

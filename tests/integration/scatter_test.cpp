@@ -397,8 +397,9 @@ namespace {
 constexpr float kTreeSpacing = 2.5f;     // meters between trunks, as the calls below ask
 constexpr float kRaySlack = 1e-3f;       // meters a ray to the ground may land off the spot it was cast over
 constexpr std::size_t kTreeTries = 400;  // as the calls below ask: more than the area has room for
+// Firs crowd the west half; birches go all over, in the room the firs leave.
 constexpr const char* kFirs =
-    "$firs = Scatter.place('Tuft', count: 400, area: [Vector3[-10, 0, -10], Vector3[10, 0, 10]], "
+    "$firs = Scatter.place('Tuft', count: 400, area: [Vector3[-10, 0, -10], Vector3[0, 0, 10]], "
     "ground: Scene.find('Ground'), seed: 3, spacing: 2.5)";
 constexpr const char* kBirches =
     "$birches = Scatter.place('Tuft', count: 400, area: [Vector3[-10, 0, -10], Vector3[10, 0, 10]], "
@@ -445,9 +446,17 @@ TEST_CASE("Scatter.place refuses apart_from: without spacing:, a set removed or 
   CHECK(fails(*engine, call + "spacing: 1.0, apart_from: ['Tuft'])"));
   CHECK(fails(*engine, call + "spacing: 1.0, apart_from: $firs)"));
   CHECK(fails(*engine, call + "spacing: 0.0)"));
+  CHECK(fails(*engine, call + "spacing: 0.001)"));  // under a centimeter: rounds toward no spacing
   CHECK(fails(*engine, call + "clumps: {size: 0, share: 0.5})"));
   CHECK(fails(*engine, call + "clumps: {size: 5, share: 0.0})"));
   CHECK(fails(*engine, call + "clumps: {size: 5, share: 1.5})"));
   CHECK(fails(*engine, call + "clumps: {size: 5})"));
   CHECK(engine->scene().scattered().sets().size() == 1);
+  CHECK(ruby(*engine, call + "apart_from: []).count") == "1");  // an empty list asks for nothing
+}
+
+TEST_CASE("a set kept from another scene is never taken for one of this scene's") {
+  Scattered one;
+  Scattered another;
+  CHECK(one.add(ScatterSet{}) != another.add(ScatterSet{}));
 }

@@ -77,21 +77,34 @@ Try draw_try(Dice& dice, const ScatterRequest& request) {
   return one;
 }
 
-bool outside_clumps(const ScatterRequest& request, const Try& one) {
-  return clumped(request.clumps) && one.roll >= clump_chance(request.clumps, request.seed, one.x, one.z);
+// How the copies of one placing share the ground: the room kept around those placed so far, and
+// the patches they gather in, when asked.
+struct Spread {
+  ScatterClearance clearance;
+  std::optional<ClumpField> clumps;
+};
+
+Spread spread_of(const ScatterRequest& request) {
+  Spread spread{ScatterClearance(request.spacing, request.apart_from), std::nullopt};
+  if (clumped(request.clumps)) spread.clumps = clump_field(request.clumps, request.seed);
+  return spread;
+}
+
+bool outside_clumps(const Spread& spread, const Try& one) {
+  return spread.clumps.has_value() && one.roll >= clump_chance(*spread.clumps, one.x, one.z);
 }
 
 // Whether a try places nothing before its ground is looked for: out of the clumps, or too near a copy.
-bool left_out(const ScatterRequest& request, const ScatterClearance& clearance, const Try& one) {
-  return outside_clumps(request, one) || !clearance.room_at(one.x, one.z);
+bool left_out(const Spread& spread, const Try& one) {
+  return outside_clumps(spread, one) || !spread.clearance.room_at(one.x, one.z);
 }
 
 std::optional<Transform> place_try(Dice& dice, const ScatterRequest& request, const GroundProbe& ground,
-                                   ScatterClearance& clearance) {
+                                   Spread& spread) {
   const Try one = draw_try(dice, request);
-  if (left_out(request, clearance, one)) return std::nullopt;
+  if (left_out(spread, one)) return std::nullopt;
   std::optional<Transform> place = stand(request, ground, one.x, one.z, one.pose);
-  if (place) clearance.take(place->position);
+  if (place) spread.clearance.take(place->position);
   return place;
 }
 
@@ -151,11 +164,11 @@ std::vector<ScatterDetail> scatter_details(const Scene& scene, const GameObject&
 
 std::vector<Transform> scatter_places(const ScatterRequest& request, const GroundProbe& ground) {
   Dice dice(request.seed);
-  ScatterClearance clearance(request.spacing, request.apart_from);
+  Spread spread = spread_of(request);
   std::vector<Transform> places;
   places.reserve(request.count);
   for (std::size_t i = 0; i < request.count; ++i) {
-    if (const auto place = place_try(dice, request, ground, clearance)) places.push_back(*place);
+    if (const auto place = place_try(dice, request, ground, spread)) places.push_back(*place);
   }
   return places;
 }
@@ -197,7 +210,7 @@ std::vector<ScatterLevel> scatter_levels(const ScatterSet& set) {
 
 int Scattered::add(ScatterSet set) {
   if (copies() + set.places.size() > kMaxScatteredCopies) return 0;
-  set.id = next_id_++;
+  set.id = next_id();
   sets_.push_back(std::move(set));
   changed();
   return sets_.back().id;
@@ -220,6 +233,12 @@ std::size_t Scattered::copies() const {
   std::size_t total = 0;
   for (const ScatterSet& set : sets_) total += set.places.size();
   return total;
+}
+
+int Scattered::next_id() {
+  // For the whole process, so a set kept from another scene never names one of this scene's.
+  static std::atomic<int> last{0};
+  return ++last;
 }
 
 void Scattered::changed() {

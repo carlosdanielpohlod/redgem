@@ -143,8 +143,9 @@ void scale_places(std::vector<Transform>& places, Vec3 scale);
 // Every set of copies of a scene.
 class Scattered {
  public:
-  // Adds a set and returns its id, by which it is removed. Nothing (0) when there would be more
-  // than kMaxScatteredCopies copies.
+  // Adds a set and returns its id, by which it is removed: never the same for two sets of a
+  // session, whatever their scenes. Nothing (0) when there would be more than kMaxScatteredCopies
+  // copies.
   int add(ScatterSet set);
   bool remove(int id);
   void clear();
@@ -156,9 +157,9 @@ class Scattered {
 
  private:
   void changed();
+  static int next_id();
 
   std::vector<ScatterSet> sets_;
-  int next_id_ = 1;
   std::uint64_t version_ = 0;
 };
 

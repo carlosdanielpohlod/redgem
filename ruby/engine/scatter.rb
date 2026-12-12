@@ -68,7 +68,7 @@ class Scatter
     [spacing&.to_f, ids_of(apart_from), *clump_numbers(clumps)]
   end
 
-  def self.apart_without_spacing?(spacing, apart_from) = spacing.nil? && !apart_from.nil?
+  def self.apart_without_spacing?(spacing, apart_from) = spacing.nil? && !(apart_from.nil? || apart_from == [])
 
   # The ids of the sets apart_from: names.
   def self.ids_of(sets)

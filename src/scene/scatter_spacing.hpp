@@ -21,9 +21,18 @@ struct ScatterClumps {
 
 inline bool clumped(const ScatterClumps& clumps) { return clumps.size > 0.0f; }
 
-// The chance a try at (x, z) is kept among those clumps (0 to 1): 1 in a patch's heart, 0 between
-// patches. Where the patches lie depends on `seed` alone.
-float clump_chance(const ScatterClumps& clumps, std::uint32_t seed, float x, float z);
+// Where the patches of one placing lie: the noise of `seed` (in squares `size` meters a side), and
+// the value below which it is a patch, so that they cover their share. All of it at a share of 1.
+struct ClumpField {
+  float size = 0.0f;
+  float threshold = 0.0f;
+  std::uint32_t seed = 0;
+};
+ClumpField clump_field(const ScatterClumps& clumps, std::uint32_t seed);
+
+// The chance a try at (x, z) is kept among those patches (0 to 1): 1 in a patch's heart, 0 between
+// patches.
+float clump_chance(const ClumpField& field, float x, float z);
 
 // Where copies already stand on the ground's plane, by cells `spacing` meters a side, so that
 // whether a new one has room is asked of the copies in the cells around it alone. With no spacing

@@ -94,8 +94,9 @@ constexpr mrb_int kApartAt = 1;
 constexpr mrb_int kClumpSizeAt = 2;
 constexpr mrb_int kClumpShareAt = 3;
 constexpr mrb_int kSpreadParts = 4;
-constexpr mrb_float kNoSpacing = 0.0;
-constexpr mrb_float kNoClumps = 0.0;
+// Meters: the least spacing: and clumps' size taken. Less keeps no copy apart nor gathers any
+// (a float rounds it toward nothing), and its cells would be too many to tell apart.
+constexpr mrb_float kLeastSpread = 0.01;
 constexpr mrb_float kNoGround = 0.0;
 constexpr mrb_float kAllGround = 1.0;
 
@@ -123,7 +124,7 @@ std::vector<Vec3> apart_from_arg(mrb_state* mrb, mrb_value ids) {
 ScatterClumps clumps_arg(mrb_state* mrb, mrb_value size, mrb_value share) {
   if (mrb_nil_p(size)) return {};
   ScatterClumps clumps;
-  clumps.size = static_cast<float>(more_than(mrb, mrb_as_float(mrb, size), kNoClumps, "clumps' size"));
+  clumps.size = static_cast<float>(at_least(mrb, mrb_as_float(mrb, size), kLeastSpread, "clumps' size"));
   const mrb_float asked = more_than(mrb, mrb_as_float(mrb, share), kNoGround, "clumps' share");
   clumps.share = static_cast<float>(from_to(mrb, asked, kNoGround, kAllGround, "clumps' share"));
   return clumps;
@@ -134,7 +135,7 @@ void set_spread(mrb_state* mrb, ScatterRequest& request, mrb_value spread) {
   if (!spread_shaped(spread)) mrb_raise(mrb, E_ARGUMENT_ERROR, "Scatter.__place's spread must be four entries");
   const mrb_value spacing = mrb_ary_ref(mrb, spread, kSpacingAt);
   if (!mrb_nil_p(spacing))
-    request.spacing = static_cast<float>(more_than(mrb, mrb_as_float(mrb, spacing), kNoSpacing, "spacing"));
+    request.spacing = static_cast<float>(at_least(mrb, mrb_as_float(mrb, spacing), kLeastSpread, "spacing"));
   request.apart_from = apart_from_arg(mrb, mrb_ary_ref(mrb, spread, kApartAt));
   request.clumps = clumps_arg(mrb, mrb_ary_ref(mrb, spread, kClumpSizeAt), mrb_ary_ref(mrb, spread, kClumpShareAt));
 }
