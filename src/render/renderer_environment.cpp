@@ -97,6 +97,8 @@ void Renderer::Impl::send_atmosphere(const Environment& env) {
   send(shader, lit_uniforms.fog_falloff, env.fog_falloff);
   send(shader, lit_uniforms.fog_sun_scatter, env.fog_sun_scatter);
   send(shader, lit_uniforms.haze_density, env.haze);
+  send(shader, lit_uniforms.fog_start, env.fog_start);
+  send(shader, lit_uniforms.fog_ramp, env.fog_ramp);
   send(shader, lit_uniforms.time, now());
   if (lit_features.atmosphere) send_air_reading(shader, env);
 }
@@ -123,6 +125,8 @@ void Renderer::Impl::send_air_layers(const Shader& program, const Environment& e
   send(program, shaders::kFogFalloff, env.fog_falloff);
   send(program, shaders::kFogSunScatter, env.fog_sun_scatter);
   send(program, shaders::kHazeDensity, env.haze);
+  send(program, shaders::kFogStart, env.fog_start);
+  send(program, shaders::kFogRamp, env.fog_ramp);
   const Vec3 light = render_math::air_light(sky_around(env), env.ambient, render_math::to_vec3(sun_color));
   send(program, shaders::kFogLight, to_raylib(light));
 }

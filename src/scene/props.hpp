@@ -189,6 +189,10 @@ inline constexpr const char* kFogFalloff = "fog_falloff";
 inline constexpr const char* kFogSunScatter = "fog_sun_scatter";
 // The thin air of long distances (experimental): per meter at height 0.
 inline constexpr const char* kHaze = "haze";
+// Where the air (fog, haze and the atmosphere's) starts: meters from the eye with none at all, and
+// meters past that over which it comes in (both 0: from the eye).
+inline constexpr const char* kFogStart = "fog_start";
+inline constexpr const char* kFogRamp = "fog_ramp";
 inline constexpr const char* kAmbient = "ambient";
 inline constexpr const char* kExposure = "exposure";
 inline constexpr const char* kBloom = "bloom";

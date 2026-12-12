@@ -17,12 +17,47 @@ uniform float fogHeight;      // meters: where the fog is fogDensity thick
 uniform float fogFalloff;     // per meter up, the fog thins by e this many times (0: as thick everywhere)
 uniform float fogSunScatter;  // how much sunlight the fog throws on toward the eye (0: none)
 uniform float hazeDensity;    // per meter at height 0: the thin air of long distances (0: none)
+uniform float fogStart;       // meters from the eye with no air at all: no fog, haze or atmosphere's
+uniform float fogRamp;        // meters past fogStart over which the air comes in (0: all at once)
 
 const float HAZE_FALLOFF = 1.0 / 1200.0;           // the haze thins by e every 1200 m up
 const vec3 HAZE_SPECTRUM = vec3(0.55, 0.75, 1.0);  // blue is scattered most, red least
 const float SUN_FORWARD = 0.75;                    // how much fog throws light on rather than around
 const float AIR_EXPONENT_LIMIT = 40.0;             // far below thick fog: as good as opaque already
 const float LEVEL_RAY = 0.001;                     // a ray this little thinner or thicker counts as level
+
+const float AIR_SHORTEST_RAMP = 1e-6;  // meters: a ramp of 0 comes in at once, as one this short
+
+// A way through the air from `from` to `to`, `near` meters from the eye at `from`: where its air
+// begins (past fogStart: what lies before is skipped, however thick a low fog is there), and the
+// share of the air from there on that it goes through (less than 1 only over fogRamp).
+struct AirWay {
+  vec3 from;
+  float share;
+};
+
+#ifdef AIR_FROM_EYE  // (the lit shader without a start: every meter from the eye)
+float airMeters(float meters) { return meters; }
+AirWay airWay(vec3 from, vec3 to, float near) { return AirWay(from, 1.0); }
+#else
+
+// The meters of air in the first `meters` from the eye: none before fogStart, coming in evenly over
+// fogRamp (the first `ramped` meters past it count half on average), then every meter of it.
+float airMeters(float meters) {
+  float past = max(meters - fogStart, 0.0);
+  float ramp = max(fogRamp, AIR_SHORTEST_RAMP);
+  float ramped = min(past, ramp);
+  return ramped * ramped / (2.0 * ramp) + (past - ramped);
+}
+
+AirWay airWay(vec3 from, vec3 to, float near) {
+  float meters = length(to - from);
+  float skipped = clamp(fogStart - near, 0.0, meters);  // (the meters before fogStart)
+  float rest = max(meters - skipped, AIR_SHORTEST_RAMP);
+  float share = (airMeters(near + meters) - airMeters(near + skipped)) / rest;
+  return AirWay(mix(from, to, skipped / max(meters, AIR_SHORTEST_RAMP)), share);
+}
+#endif
 
 // The share of sunlight fog throws toward the eye looking along `ray` (Henyey-Greenstein): most of
 // it looking into the sun.
@@ -76,9 +111,11 @@ vec3 skyAllAround() {
 // sun's, as bright as a white surface they light.
 vec3 airAround() { return skyAllAround() * ambientStrength + sunColor * AIR_SUN_AROUND; }
 
-Air airBetween(vec3 from, vec3 to) {
-  float fog = layerDepth(fogDensity, fogFalloff, fogHeight, from, to);
-  vec3 haze = HAZE_SPECTRUM * layerDepth(hazeDensity, HAZE_FALLOFF, 0.0, from, to);
+// The air between two points, the near one `near` meters from the eye (see airWay).
+Air airAlong(vec3 from, vec3 to, float near) {
+  AirWay way = airWay(from, to, near);
+  float fog = layerDepth(fogDensity, fogFalloff, fogHeight, way.from, to) * way.share;
+  vec3 haze = HAZE_SPECTRUM * layerDepth(hazeDensity, HAZE_FALLOFF, 0.0, way.from, to) * way.share;
   vec3 depth = vec3(fog) + haze;
   // Only the fog is lit by the sun toward the eye: its share of the air, color by color.
   vec3 fogShare = fog / max(depth, vec3(EPSILON));
@@ -86,7 +123,11 @@ Air airBetween(vec3 from, vec3 to) {
   return Air(exp(-depth), fogColor * (airAround() + sunlit));
 }
 
-Air airTo(vec3 point) { return airBetween(viewPos, point); }
+Air airBetween(vec3 from, vec3 to) {
+  return airAlong(from, to, length(from - viewPos));
+}
+
+Air airTo(vec3 point) { return airAlong(viewPos, point, 0.0); }
 
 #ifdef ATMOSPHERE
 // The air of the atmosphere (atmosphere.hpp) between the eye and a point: what it lets through of
@@ -94,7 +135,7 @@ Air airTo(vec3 point) { return airBetween(viewPos, point); }
 vec4 atmosphereTo(vec3 point) {
   vec3 ray = point - viewPos;
   float meters = length(ray);
-  return aerialAt(ray / max(meters, EPSILON), meters);
+  return aerialAt(ray / max(meters, EPSILON), airMeters(meters));
 }
 #endif
 

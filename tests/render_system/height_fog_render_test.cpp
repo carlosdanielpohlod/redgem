@@ -3,6 +3,7 @@
 // the eye is brighter than fog it does not; haze takes blue out of the light first.
 #include <doctest/doctest.h>
 
+#include <cstdlib>
 #include <string>
 #include <utility>
 
@@ -176,4 +177,90 @@ TEST_CASE("low fog lies over the sky at the horizon too, and fog as thick at eve
   const ::Color even = horizon_through(stage, kNone, "even_fog_leaves_the_sky");
   CHECK(luma(low) > luma(even) + kNoticeably);
   CHECK(luma(even) < kNotBlack);
+}
+
+namespace {
+
+constexpr double kStartPastTheWall = 40.0;  // meters: the wall is 30 m away
+constexpr double kStart = 10.0;             // meters: the wall is 20 m past it
+constexpr double kRampStart = 6.0;          // meters, coming in over kRamp: 4 m of air in the ramp,
+constexpr double kRamp = 8.0;               //   then 16 m to the wall, 20 m in all
+constexpr double kWallMeters = 30.0;
+constexpr double kMetersPast = 20.0;  // of air between the eye and the wall, either way it starts
+constexpr int kSame = 2;              // of 765: as near as two draws of the same air come
+
+// White fog `density` thick, lit by the sun, `more` settings with it.
+PropertyMap white_fog(double density, PropertyMap more = {}) {
+  more["fog_density"] = density;
+  more["fog_color"] = std::string("#ffffff");
+  return more;
+}
+
+bool alike(::Color a, ::Color b) { return std::abs(luma(a) - luma(b)) <= kSame; }
+
+}  // namespace
+
+TEST_CASE("fog that starts past a wall leaves it as clear as no fog, and haze too") {
+  RenderStage stage;
+  const ::Color clear = middle_of(stage, wall_through(kLit, white_fog(kNone)), "fog_start_none");
+  const ::Color fogged = middle_of(stage, wall_through(kLit, white_fog(kThickFog)), "fog_start_at_the_eye");
+  const ::Color past = middle_of(stage, wall_through(kLit, white_fog(kThickFog, {{"fog_start", kStartPastTheWall}})),
+                                 "fog_start_past_the_wall");
+  const PropertyMap far_haze = {{"fog_density", kNone}, {"haze", kThickHaze}, {"fog_start", kStartPastTheWall}};
+  const ::Color unhazed = middle_of(stage, wall_through(kLit, far_haze), "haze_start_past_the_wall");
+  CHECK(std::abs(luma(fogged) - luma(clear)) > kNoticeably);  // (the fog shows where it starts at the eye)
+  CHECK(alike(past, clear));
+  CHECK(alike(unhazed, clear));
+}
+
+TEST_CASE("fog that starts before a wall hides it as fog from the eye does over the meters past its start") {
+  RenderStage stage;
+  const double thinner = kThickFog * kMetersPast / kWallMeters;  // as much fog, all the way from the eye
+  const ::Color from_eye = middle_of(stage, wall_through(kLit, white_fog(thinner)), "fog_start_thinner_from_eye");
+  const ::Color started =
+      middle_of(stage, wall_through(kLit, white_fog(kThickFog, {{"fog_start", kStart}})), "fog_start_10m");
+  const ::Color ramped =
+      middle_of(stage, wall_through(kLit, white_fog(kThickFog, {{"fog_start", kRampStart}, {"fog_ramp", kRamp}})),
+                "fog_start_6m_ramp_8m");
+  CHECK(alike(started, from_eye));
+  CHECK(alike(ramped, from_eye));
+}
+
+TEST_CASE("fog that starts before a wall glows in the sun as fog from the eye does over the meters past its start") {
+  RenderStage stage;
+  const double thinner = kThickFog * kMetersPast / kWallMeters;
+  const ::Color from_eye = middle_of(stage, wall_through(kDark, white_fog(thinner, {{"fog_sun_scatter", kSunScatter}})),
+                                     "fog_start_sunlit_from_eye");
+  const ::Color started = middle_of(
+      stage, wall_through(kDark, white_fog(kThickFog, {{"fog_sun_scatter", kSunScatter}, {"fog_start", kStart}})),
+      "fog_start_sunlit_10m");
+  CHECK(alike(started, from_eye));
+}
+
+namespace {
+
+// Looking down at the wall's middle from up and away, through fog lying low round its foot: the
+// first meters from the eye cross none of it.
+constexpr Vec3 kAboveTheFog{0.0f, 40.0f, 40.0f};
+constexpr double kDenseLowFog = 0.5;       // per meter at the wall's middle, thinning by e every 2 m up
+constexpr double kStartInClearAir = 20.0;  // meters: about 14 m up still, where the fog is none
+
+::Color down_through(RenderStage& stage, PropertyMap air, const std::string& name) {
+  SceneDesc desc = wall_through(kLit, std::move(air), kAboveTheFog);
+  desc.nodes.front().local.rotation = quat_look_rotation(Vec3::zero() - kAboveTheFog, Vec3::up());
+  return middle_of(stage, desc, name);
+}
+
+}  // namespace
+
+TEST_CASE("low fog that starts in the clear air above it hides a wall in it as fog from the eye does") {
+  RenderStage stage;
+  const PropertyMap low = white_fog(kDenseLowFog, {{"fog_falloff", kLowFog}});
+  PropertyMap started = low;
+  started["fog_start"] = kStartInClearAir;
+  const ::Color clear = down_through(stage, white_fog(kNone), "fog_start_low_clear");
+  const ::Color from_eye = down_through(stage, low, "fog_start_low_from_eye");
+  const ::Color seen = down_through(stage, started, "fog_start_low_started_above");
+  CHECK(std::abs(luma(from_eye) - luma(clear)) > kNoticeably);  // (the low fog shows)
+  CHECK(alike(seen, from_eye));
 }
