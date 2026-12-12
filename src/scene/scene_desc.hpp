@@ -58,9 +58,12 @@ struct DecodedPicture {
 
 enum class AlphaMode { Opaque, Mask, Blend };
 
-// How a scene's picture is read: as numbers (normals, roughness, occlusion), or as sRGB colors
-// (base color, emission, specular tint), whose smaller copies are then made in linear light.
-enum class PictureUse { Data, Color };
+// How a scene's picture is read: as numbers (normals, roughness, occlusion), as sRGB colors
+// (base color, emission, specular tint), whose smaller copies are then made in linear light, or as
+// the colors of a cut-out (the base color of a material cut out by its alpha), whose smaller
+// copies also leave out what lies round the cut-out (render/srgb_mipmaps.hpp): only when every
+// material showing it as a color cuts it out.
+enum class PictureUse { Data, Color, CutOutColor };
 
 // A transparent dielectric coating above the base material (KHR_materials_clearcoat).
 struct ClearcoatDesc {

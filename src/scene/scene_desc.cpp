@@ -52,19 +52,41 @@ bool shows_as_color(const MaterialDesc& material, int image) {
   return std::find(colors.begin(), colors.end(), image) != colors.end();
 }
 
+// Whether a material shows a picture as the colors of its cut-out: its base color, cut by its alpha.
+bool cuts_out(const MaterialDesc& material, int image) {
+  return material.alpha_mode == AlphaMode::Mask && material.base_color_image == image;
+}
+
+// How one material reads a picture.
+PictureUse use_by(const MaterialDesc& material, int image) {
+  if (cuts_out(material, image)) return PictureUse::CutOutColor;
+  return shows_as_color(material, image) ? PictureUse::Color : PictureUse::Data;
+}
+
+// How a picture read both ways is read: a cut-out's colors only when every material showing it as
+// a color cuts it out (one drawing it whole needs its plain colors), as numbers only when none
+// shows it as a color.
+PictureUse joined(PictureUse a, PictureUse b) {
+  if (a == PictureUse::Data) return b;
+  if (b == PictureUse::Data) return a;
+  return a == b ? a : PictureUse::Color;
+}
+
 }  // namespace
 
 PictureUse picture_use(const std::vector<MaterialDesc>& materials, int image) {
-  const bool color = std::any_of(materials.begin(), materials.end(),
-                                 [image](const MaterialDesc& material) { return shows_as_color(material, image); });
-  return color ? PictureUse::Color : PictureUse::Data;
+  PictureUse use = PictureUse::Data;
+  for (const MaterialDesc& material : materials) use = joined(use, use_by(material, image));
+  return use;
 }
 
 std::vector<PictureUse> picture_uses(const std::vector<MaterialDesc>& materials, std::size_t images) {
   std::vector<PictureUse> uses(images, PictureUse::Data);
   for (const MaterialDesc& material : materials) {
     for (const int image : color_images(material)) {
-      if (is_index_of(image, images)) uses[static_cast<std::size_t>(image)] = PictureUse::Color;
+      if (!is_index_of(image, images)) continue;
+      PictureUse& use = uses[static_cast<std::size_t>(image)];
+      use = joined(use, use_by(material, image));
     }
   }
   return uses;

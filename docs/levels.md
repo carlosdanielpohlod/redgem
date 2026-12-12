@@ -113,6 +113,10 @@ writes them as the material's alpha mode):
 | Mask (alpha clip) | cut out where its alpha is below the material's cutoff | leaves, grass, fences |
 | Blend | see-through: mixed with what is behind it by its alpha | glass, hair cards, fur, smoke on a card |
 
+A cut-out's base color picture (one no other material draws whole) gets its smaller copies (what
+is drawn far away) with each texel's color weighed by its alpha, so what lies round its leaves,
+never seen (often black), does not darken a far crown. Its alpha is averaged as it is. A KTX2 picture keeps the copies it brought.
+
 A blended material is drawn in two steps. What of it is nearly opaque (alpha 0.9 and above) is
 drawn with the opaque surfaces, so that a dozen hair cards over each other still sort themselves
 out; the rest is drawn after every opaque surface, mixed with what is behind it, one object at a

@@ -116,3 +116,69 @@ TEST_CASE("an array's levels hold every layer at each size, each made in linear 
   CHECK(levels[1][kRgbaChannels] == kWhite);       // the white one stays white
   CHECK(levels[1][kRgbaChannels - 1] == kOpaque);  // alpha as it is
 }
+
+namespace {
+
+constexpr std::uint8_t kLeafGreen = 160;  // a leaf's green, cut out of a black surround
+
+// A 2 by 2 RGBA picture: a green leaf in its left column, black and clear round it in its right.
+std::vector<std::uint8_t> leaf_on_black() {
+  return {kBlack, kLeafGreen, kBlack, kOpaque, kBlack, kBlack, kBlack, kClear,
+          kBlack, kLeafGreen, kBlack, kOpaque, kBlack, kBlack, kBlack, kClear};
+}
+
+}  // namespace
+
+TEST_CASE("a cut-out's smaller copies keep its color, leaving out what lies round it") {
+  const std::vector<std::uint8_t> leaf = leaf_on_black();
+  const MipChain plain = srgb_mip_chain(leaf.data(), kSide, kSide, kRgbaChannels);
+  const MipChain covered = srgb_mip_chain(leaf.data(), kSide, kSide, kRgbaChannels, MipColors::ByCover);
+  CHECK(plain.bytes[leaf.size() + 1] < kLeafGreen);  // averaged plainly, the black darkens it
+  CHECK(covered.bytes[leaf.size() + 1] == kLeafGreen);
+  CHECK(covered.bytes[leaf.size() + kRgbaChannels - 1] == kHalfAlpha);  // its cover as it was
+}
+
+TEST_CASE("a cut-out block with nothing in it shrinks plainly") {
+  const std::vector<std::uint8_t> clear = {kBlack, kBlack, kBlack, kClear, kWhite, kWhite, kWhite, kClear,
+                                           kWhite, kWhite, kWhite, kClear, kBlack, kBlack, kBlack, kClear};
+  const MipChain chain = srgb_mip_chain(clear.data(), kSide, kSide, kRgbaChannels, MipColors::ByCover);
+  CHECK(chain.bytes[clear.size()] == kHalfLight);
+  CHECK(chain.bytes[clear.size() + kRgbaChannels - 1] == kClear);
+}
+
+TEST_CASE("a picture without alpha shrinks plainly even when asked to weigh its colors by it") {
+  const std::vector<std::uint8_t> checks = {kBlack, kBlack, kBlack, kWhite, kWhite, kWhite,
+                                            kWhite, kWhite, kWhite, kBlack, kBlack, kBlack};
+  const MipChain chain = srgb_mip_chain(checks.data(), kSide, kSide, kRgbChannels, MipColors::ByCover);
+  CHECK(chain.bytes[checks.size()] == kHalfLight);
+}
+
+TEST_CASE("the base color of a material cut out by its alpha is read as a cut-out's colors") {
+  MaterialDesc leaves;
+  leaves.alpha_mode = AlphaMode::Mask;
+  leaves.base_color_image = kBaseColor;
+  leaves.emissive_image = kGlow;
+  leaves.normal_image = kNormals;
+  MaterialDesc bark;  // opaque, reading the leaves' picture as numbers
+  bark.normal_image = kBaseColor;
+  const std::vector<MaterialDesc> materials = {bark, leaves, bark};
+  const std::vector<PictureUse> uses = picture_uses(materials, kPictures);
+  CHECK(uses[kBaseColor] == PictureUse::CutOutColor);
+  CHECK(picture_use(materials, kBaseColor) == PictureUse::CutOutColor);
+  CHECK(uses[kGlow] == PictureUse::Color);  // a glow is not cut out
+  CHECK(uses[kNormals] == PictureUse::Data);
+  CHECK(picture_use(materials, kNormals) == PictureUse::Data);
+}
+
+TEST_CASE("a cut-out's picture another material draws whole is read as plain colors") {
+  MaterialDesc leaves;
+  leaves.alpha_mode = AlphaMode::Mask;
+  leaves.base_color_image = kBaseColor;
+  MaterialDesc bark;  // opaque: its far colors are the whole picture's
+  bark.base_color_image = kBaseColor;
+  for (const std::vector<MaterialDesc>& materials :
+       {std::vector<MaterialDesc>{leaves, bark}, std::vector<MaterialDesc>{bark, leaves}}) {
+    CHECK(picture_uses(materials, kPictures)[kBaseColor] == PictureUse::Color);
+    CHECK(picture_use(materials, kBaseColor) == PictureUse::Color);
+  }
+}
