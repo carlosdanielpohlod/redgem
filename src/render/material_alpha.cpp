@@ -111,6 +111,10 @@ std::vector<MaterialDesc> with_found_foliage(std::vector<MaterialDesc> materials
   return materials;
 }
 
+bool could_be_foliage(const MaterialDesc& material) {
+  return unsaid(material) ? leaf_like(material, true) : foliage(material);
+}
+
 bool foliage_changed(const std::vector<MaterialDesc>& was, const std::vector<MaterialDesc>& now) {
   if (was.size() != now.size()) return true;
   for (std::size_t i = 0; i < now.size(); ++i) {

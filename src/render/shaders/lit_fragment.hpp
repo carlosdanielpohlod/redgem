@@ -3,13 +3,14 @@
 // The fragment shader every surface of a scene is lit by. It is one GLSL program, kept in parts
 // that share its uniforms and constants: this head (what it takes, how light meets a surface),
 // the shadows of the sun, of the view model and of point and spot lights (lit_shadows.hpp), leaves lit from behind
-// (lit_foliage.hpp), the light from all around (lit_sky.hpp), the air on the way to the eye
-// (lit_air.hpp), skin (lit_skin.hpp) and its main (lit_main.hpp). lit_fragment() puts them together in that order,
-// with copies fading by distance (copy_fade.hpp) and which texels are drawn after the head.
+// (lit_foliage.hpp), how deep leaves sit in their crown (lit_crown.hpp), the light from all around (lit_sky.hpp), the
+// air on the way to the eye (lit_air.hpp), skin (lit_skin.hpp) and its main (lit_main.hpp). lit_fragment() puts them
+// together in that order, with copies fading by distance (copy_fade.hpp) and which texels are drawn after the head.
 
 #include <string>
 #include <utility>
 
+#include "render/crown_shade.hpp"
 #include "render/shaders/atmosphere.hpp"
 #include "render/shaders/clouds.hpp"
 #include "render/shaders/copy_fade.hpp"
@@ -17,6 +18,7 @@
 #include "render/shaders/impostor.hpp"
 #include "render/shaders/lit_air.hpp"
 #include "render/shaders/lit_clearcoat.hpp"
+#include "render/shaders/lit_crown.hpp"
 #include "render/shaders/lit_foliage.hpp"
 #include "render/shaders/lit_main.hpp"
 #include "render/shaders/lit_screen_shade.hpp"
@@ -267,7 +269,8 @@ inline std::string lit_fragment(const LitFeatures& features = {}) {
   if (features.atmosphere) source += std::string(kAtmosphereCommon) + kAtmosphereReading + kCloudLayer;
   source += std::string(kAirLayers) + kLitAir + kLitClearcoat + kLitSkin;
   if (features.water) source += std::string(kWaterWaves) + kWaterFilter + kLitWater + kLitWaterFlow + lit_wet();
-  source += lit_terrain() + kImpostorCommon + kImpostorPictures + kImpostorFragment + kImpostorLit + kLitMain;
+  source += lit_terrain() + kImpostorCommon + kImpostorPictures + kImpostorFragment + kImpostorLit;
+  source += render_math::crown_shade_constants() + kLitCrown + kLitMain;
   const std::size_t version = source.find(kVersionLine);
   return source.insert(version + std::string(kVersionLine).size(), switches);
 }

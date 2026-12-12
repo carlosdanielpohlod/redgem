@@ -318,8 +318,23 @@ void Renderer::Impl::refresh_material_values(const SceneDesc& desc) {
 }
 
 void Renderer::Impl::note_mesh_bounds(const SceneDesc& desc, std::size_t mesh) {
-  mesh_bounds.push_back(render_math::drawn_bounds(desc.meshes[mesh]));
-  mesh_spray.push_back(render_math::spray_box(desc.meshes[mesh], desc.materials));
+  mesh_bounds.emplace_back();
+  mesh_spray.emplace_back();
+  mesh_crowns.emplace_back();
+  refresh_mesh_boxes(desc.meshes[mesh], desc.materials, mesh_bounds.size() - 1);  // (the place just made)
+}
+
+void Renderer::Impl::refresh_mesh_boxes(const MeshDesc& source, const std::vector<MaterialDesc>& materials,
+                                        std::size_t mesh) {
+  mesh_bounds[mesh] = render_math::drawn_bounds(source);
+  mesh_spray[mesh] = render_math::spray_box(source, materials);
+  mesh_crowns[mesh] = render_math::crown_box(source, materials);
+}
+
+void Renderer::Impl::forget_mesh_boxes() {
+  mesh_bounds.clear();
+  mesh_spray.clear();
+  mesh_crowns.clear();
 }
 
 void Renderer::Impl::upload_new_meshes(const SceneDesc& desc) {
@@ -423,14 +438,13 @@ void Renderer::Impl::release_morphs() {
 }
 
 void Renderer::Impl::release_meshes() {
-  release_impostors();  // (pictures of the meshes going)
+  release_impostors();              // (pictures of the meshes going)
   scatter_version = kNeverLaidOut;  // the copies laid out name the meshes going, and plant their materials
   for (auto& primitives : meshes) {
     for (GpuPrimitive& primitive : primitives) UnloadMesh(primitive.mesh);
   }
   meshes.clear();
-  mesh_bounds.clear();
-  mesh_spray.clear();
+  forget_mesh_boxes();
   blade_looks.clear();
   blade_meshes.clear();
   blade_columns.clear();

@@ -160,6 +160,7 @@ void Renderer::Impl::send_surface(const MaterialDesc& factors) {
   send(shader, lit_uniforms.emissive, to_raylib(factors.emissive));
   send(shader, lit_uniforms.has_emissive_map, on_with(factors.emissive_image));
   send(shader, lit_uniforms.foliage_translucency, render_math::translucency_of(factors, foliage_translucency));
+  send(shader, lit_uniforms.foliage_occlusion, render_math::crown_strength_of(factors, foliage_occlusion));
   send(shader, lit_uniforms.skin, factors.skin ? kOn : kOff);
   send_specular(factors.specular);
 }
@@ -325,7 +326,7 @@ void Renderer::Impl::draw_batch(const render_math::InstanceBatch& batch, std::si
   const InstanceRun run{slots.id, first + batch.first, batch.count};
   face_by_winding(batch.mirrored, pass);
   use_level_range(batch.range, pass);
-  use_mesh_sphere(batch.mesh, pass);
+  use_mesh_shape(batch.mesh, pass);
   for (const GpuPrimitive& primitive : parts_of(batch.mesh)) {
     const MaterialDesc& factors = part_factors(primitive);
     if (omits_water(factors, pass.alpha) || waits_for_shading(factors, pass)) continue;  // (before judging its pieces)

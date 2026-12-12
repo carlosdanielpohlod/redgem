@@ -511,6 +511,7 @@ struct Renderer::Impl {
   Material fallback_material{};
   std::vector<std::vector<GpuPrimitive>> meshes;  // per MeshDesc
   std::vector<Bounds> mesh_bounds;                // per MeshDesc, in the mesh's own space
+  std::vector<Bounds> mesh_crowns;  // per MeshDesc, in its own space: round its leaves (render_math::crown_box)
   std::vector<Bounds> mesh_spray;  // per MeshDesc, in its own space: round its falls and pools (render_math::spray_box)
   float size_angle_drawn = 0.0f;   // the smallest the last lit pass drew a copy at (send_size_angle)
   std::vector<GpuBlades> blade_looks;  // of the blade meshes' parts (GpuPrimitive::blades)
@@ -613,6 +614,7 @@ struct Renderer::Impl {
   float wind = 0.0f;                  // of the environment
   float glow_limit = 0.0f;            // of the environment (0: glowing particles are not gathered apart)
   float foliage_translucency = 0.0f;  // of the environment
+  float foliage_occlusion = 0.0f;     // of the environment
   bool glow_gathered = false;         // this frame's glowing particles wait in `glow`
   Vector3 sun_travel{};               // direction the sun's light travels
   Matrix camera_view{};               // the frame's camera: world to its space
@@ -767,6 +769,10 @@ struct Renderer::Impl {
   void send_wet_zones(Vec3 eye);
   // A mesh's bounds, and the box its spray rises from, of the scene's mesh `mesh`.
   void note_mesh_bounds(const SceneDesc& desc, std::size_t mesh);
+  // A mesh's boxes, in its own space: round it, its spray and its leaves (`mesh` already has a place).
+  void refresh_mesh_boxes(const MeshDesc& source, const std::vector<MaterialDesc>& materials, std::size_t mesh);
+  void forget_mesh_boxes();
+  void keep_surface_settings(const Environment& env);
   std::vector<render_math::WetZone> wet_zones_of_frame() const;
   void ensure_glow_target();
   // The atlas of point and spot lights' shadows; false when the card cannot make it (it is not
@@ -1168,7 +1174,11 @@ struct Renderer::Impl {
   // Where the shader of a pass takes the distances of a level drawn from another's records.
   int level_range_location(const Shader& program) const;
   const render_detail::LevelUniforms& levels_of(const Shader& program) const;
+  // The sphere round a mesh and, for the lit pass, the box round its leaves (render/crown_shade.hpp).
+  void use_mesh_shape(int mesh, const ObjectPass& pass);
   void use_mesh_sphere(int mesh, const ObjectPass& pass);
+  void use_crown_box(int mesh, const ObjectPass& pass);
+  Bounds crown_of(int mesh) const;
   Vector4 fading_sphere(int mesh) const;
   void send_size_angle(const Shader& program, float angle);
   void draw_sized(std::size_t first, ObjectPass& objects, bool depth_pass);

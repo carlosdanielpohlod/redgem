@@ -229,6 +229,25 @@ const render_detail::LevelUniforms& Renderer::Impl::levels_of(const Shader& prog
 
 int Renderer::Impl::level_range_location(const Shader& program) const { return levels_of(program).range; }
 
+void Renderer::Impl::use_mesh_shape(int mesh, const ObjectPass& pass) {
+  use_mesh_sphere(mesh, pass);
+  use_crown_box(mesh, pass);
+}
+
+// The box a mesh's leaves are shaded in by how deep they sit in it (only the lit pass lights them).
+void Renderer::Impl::use_crown_box(int mesh, const ObjectPass& pass) {
+  if (pass.meshes.shader.id != shader.id) return;
+  const Bounds crown = crown_of(mesh);
+  render_detail::send(shader, lit_uniforms.crown_middle, render_math::to_raylib(crown.center()));
+  render_detail::send(shader, lit_uniforms.crown_reach, render_math::to_raylib(render_math::crown_reach(crown)));
+}
+
+// The box round a mesh's leaves (an impostor's: round the leaves of the mesh it pictures).
+Bounds Renderer::Impl::crown_of(int mesh) const {
+  if (render_math::is_impostor_mesh(mesh)) mesh = impostors[render_math::impostor_number(mesh)].mesh;
+  return is_index_of(mesh, mesh_crowns.size()) ? mesh_crowns[static_cast<std::size_t>(mesh)] : Bounds{};
+}
+
 // The sphere a mesh's copies are sized by as they shrink out of sight (see send_size_angle).
 void Renderer::Impl::use_mesh_sphere(int mesh, const ObjectPass& pass) {
   const Vector4 sphere = fading_sphere(mesh);

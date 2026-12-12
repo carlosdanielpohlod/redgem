@@ -75,6 +75,9 @@ std::vector<bool> skinned_materials(const SceneDesc& scene);
 // anywhere, it is not foliage unless it says so.)
 std::vector<MaterialDesc> with_found_foliage(std::vector<MaterialDesc> materials, const std::vector<bool>& planted,
                                              const std::vector<bool>& skinned);
+// Whether a material may be drawn as foliage, however a scene draws it: it says it is, or says
+// nothing and is cut out or blended by its texture (see with_found_foliage).
+bool could_be_foliage(const MaterialDesc& material);
 // Whether any material became foliage or stopped being it, or materials came or went.
 bool foliage_changed(const std::vector<MaterialDesc>& was, const std::vector<MaterialDesc>& now);
 // Whether a material is drawn again after the opaque surfaces, mixed with what is behind them.
