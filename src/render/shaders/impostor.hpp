@@ -231,15 +231,29 @@ vec2 pickedCell(ImpostorCells cells) {
   return pick < cells.weights.x + cells.weights.y ? cells.second : cells.third;
 }
 
-// How far toward the pass's eye (in radii from the sphere's middle) the surface the picture shows
-// at the pixel lies, set by impostorCoverage: the shadow is cast from there, not from the quad.
+// The picture whose direction lies nearest the eye's: the one the most weight goes to.
+bool heaviest(float weight, float other, float last) { return weight >= other && weight >= last; }
+vec2 heaviestCell(ImpostorCells cells) {
+  vec3 w = cells.weights;
+  if (heaviest(w.x, w.y, w.z)) return cells.first;
+  return w.y >= w.z ? cells.second : cells.third;
+}
+
+// How far toward the pass's eye (in radii from the sphere's middle) the surface lies at the pixel,
+// set by impostorCoverage: the shadow is cast from there, not from the quad. Read from the picture
+// nearest the eye's direction for every pixel (not the one each square picks), so that neighbouring
+// squares cast from one surface, and at full size (the smaller copies average the leaves' depth
+// with the empty texels' middle plane).
 float coverDepth = 0.0;
 
 // 1 where the picture covers the pixel, 0 where not: each pixel by the pixel's noise (copy_fade.hpp)
 // against how much of it is covered, so a far crown's shadow keeps its share of light and dark.
 float impostorCoverage() {
-  vec3 spot = coverageSpot(pickedCell(impostorCells(impostorEye())), impostorPoint(), impostorRay());
-  coverDepth = texture(impostorSurface, spot.xy).a * GRID_SPAN - 1.0;
+  ImpostorCells cells = impostorCells(impostorEye());
+  vec3 point = impostorPoint();
+  vec3 ray = impostorRay();
+  vec3 spot = coverageSpot(pickedCell(cells), point, ray);
+  coverDepth = textureLod(impostorSurface, coverageSpot(heaviestCell(cells), point, ray).xy, 0.0).a * GRID_SPAN - 1.0;
   float cover = pixelCover(texture(texture0, spot.xy).a * spot.z);
   return cover > pixelNoise() ? 1.0 : 0.0;
 }
