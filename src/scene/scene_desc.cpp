@@ -63,20 +63,32 @@ PictureUse use_by(const MaterialDesc& material, int image) {
   return shows_as_color(material, image) ? PictureUse::Color : PictureUse::Data;
 }
 
-// Of two ways a picture is read, the one that wins (the later in PictureUse).
-PictureUse stronger(PictureUse a, PictureUse b) { return std::max(a, b); }
+// How a picture read both ways is read: a cut-out's colors only when every material showing it as
+// a color cuts it out (one drawing it whole needs its plain colors), as numbers only when none
+// shows it as a color.
+PictureUse joined(PictureUse a, PictureUse b) {
+  if (a == PictureUse::Data) return b;
+  if (b == PictureUse::Data) return a;
+  return a == b ? a : PictureUse::Color;
+}
 
 }  // namespace
 
 PictureUse picture_use(const std::vector<MaterialDesc>& materials, int image) {
   PictureUse use = PictureUse::Data;
-  for (const MaterialDesc& material : materials) use = stronger(use, use_by(material, image));
+  for (const MaterialDesc& material : materials) use = joined(use, use_by(material, image));
   return use;
 }
 
 std::vector<PictureUse> picture_uses(const std::vector<MaterialDesc>& materials, std::size_t images) {
   std::vector<PictureUse> uses(images, PictureUse::Data);
-  for (std::size_t image = 0; image < images; ++image) uses[image] = picture_use(materials, static_cast<int>(image));
+  for (const MaterialDesc& material : materials) {
+    for (const int image : color_images(material)) {
+      if (!is_index_of(image, images)) continue;
+      PictureUse& use = uses[static_cast<std::size_t>(image)];
+      use = joined(use, use_by(material, image));
+    }
+  }
   return uses;
 }
 

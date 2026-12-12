@@ -1003,7 +1003,8 @@ MaterialDesc cut_out_leaves() {
   return material;
 }
 
-// The tree, each leaf showing the leaf's triangle of its picture (the trunk left as it was).
+// The tree, each leaf showing the leaf's triangle of its picture (the trunk its corner: cut out
+// far away, in the mesh and its impostor alike, and outside the crown measured).
 MeshDesc card_tree_mesh() {
   MeshDesc mesh = tree_mesh();
   PrimitiveDesc& part = mesh.primitives[0];

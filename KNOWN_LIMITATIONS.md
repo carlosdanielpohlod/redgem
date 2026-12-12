@@ -163,7 +163,9 @@ the same pull request.
   An impostor's colors are its mesh's at full size. A cut-out's smaller copies leave out what lies
   round its leaves, but a leaf picture with no alpha (its leaves cut by the mesh's own outline) on a
   dark surround, or a KTX2 one with the copies it brought, still mixes that in, so its mesh looks
-  darker far away than its impostor. Without
+  darker far away than its impostor; so does a blended leaf or hair card (only a cut-out's copies
+  are weighed so), and a picture a cut-out shares with a material drawn whole. A material whose
+  alpha mode changes while the game runs keeps the copies its picture was loaded with. Without
   temporal anti-aliasing an impostor is cut out at half cover, and its smaller copies do not keep
   the cut-out's cover, so a far crown thins or fills a little.
   The pictures are baked each time a game starts (about 150 milliseconds a mesh with the usual 2048 atlas

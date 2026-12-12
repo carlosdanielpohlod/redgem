@@ -158,13 +158,27 @@ TEST_CASE("the base color of a material cut out by its alpha is read as a cut-ou
   leaves.alpha_mode = AlphaMode::Mask;
   leaves.base_color_image = kBaseColor;
   leaves.emissive_image = kGlow;
-  MaterialDesc bark;  // opaque, sharing the same pictures
-  bark.base_color_image = kBaseColor;
-  bark.normal_image = kGlow;
+  leaves.normal_image = kNormals;
+  MaterialDesc bark;  // opaque, reading the leaves' picture as numbers
+  bark.normal_image = kBaseColor;
   const std::vector<MaterialDesc> materials = {bark, leaves, bark};
   const std::vector<PictureUse> uses = picture_uses(materials, kPictures);
   CHECK(uses[kBaseColor] == PictureUse::CutOutColor);
   CHECK(picture_use(materials, kBaseColor) == PictureUse::CutOutColor);
-  CHECK(uses[kGlow] == PictureUse::Color);  // a glow is not cut out, even read as numbers too
+  CHECK(uses[kGlow] == PictureUse::Color);  // a glow is not cut out
   CHECK(uses[kNormals] == PictureUse::Data);
+  CHECK(picture_use(materials, kNormals) == PictureUse::Data);
+}
+
+TEST_CASE("a cut-out's picture another material draws whole is read as plain colors") {
+  MaterialDesc leaves;
+  leaves.alpha_mode = AlphaMode::Mask;
+  leaves.base_color_image = kBaseColor;
+  MaterialDesc bark;  // opaque: its far colors are the whole picture's
+  bark.base_color_image = kBaseColor;
+  for (const std::vector<MaterialDesc>& materials :
+       {std::vector<MaterialDesc>{leaves, bark}, std::vector<MaterialDesc>{bark, leaves}}) {
+    CHECK(picture_uses(materials, kPictures)[kBaseColor] == PictureUse::Color);
+    CHECK(picture_use(materials, kBaseColor) == PictureUse::Color);
+  }
 }

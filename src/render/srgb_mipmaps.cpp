@@ -69,8 +69,29 @@ int alpha_channel(int channels) {
   return channels == kRgbaChannels ? kRgbaChannels - 1 : kNoAlpha;
 }
 
-// Where the texels of the 2 by 2 block at (`x`, `y`) start (a side of 1 read twice).
-using Block = std::array<std::size_t, kBlockTexels>;
+// Whether a level's colors are averaged by how much of each texel is there.
+bool weighs_colors(const Level& from) {
+  return from.colors == MipColors::ByCover && alpha_channel(from.channels) != kNoAlpha;
+}
+
+// A 2 by 2 block of a level: where its texels start, and each one's share of its colors' average.
+struct Block {
+  std::array<std::size_t, kBlockTexels> starts{};
+  std::array<float, kBlockTexels> shares{kQuarter, kQuarter, kQuarter, kQuarter};
+};
+
+// Each texel's share by how much of it is there (its alpha), what lies round a cut-out's edge,
+// never seen, left out; alike when nothing of the block is there.
+void share_by_cover(const Level& from, Block& block) {
+  const int alpha = alpha_channel(from.channels);
+  float cover = 0.0f;
+  for (const std::size_t at : block.starts) cover += static_cast<float>(from.pixels[at + alpha]);
+  if (cover <= 0.0f) return;
+  for (std::size_t i = 0; i < kBlockTexels; ++i)
+    block.shares[i] = static_cast<float>(from.pixels[block.starts[i] + alpha]) / cover;
+}
+
+// The block at (`x`, `y`) (a side of 1 read twice).
 Block block_at(const Level& from, int x, int y) {
   const int right = std::min(x + 1, from.width - 1);
   const int below = std::min(y + 1, from.height - 1);
@@ -78,43 +99,28 @@ Block block_at(const Level& from, int x, int y) {
     return (static_cast<std::size_t>(row) * static_cast<std::size_t>(from.width) + static_cast<std::size_t>(column)) *
            static_cast<std::size_t>(from.channels);
   };
-  return {at(x, y), at(right, y), at(x, below), at(right, below)};
+  Block block;
+  block.starts = {at(x, y), at(right, y), at(x, below), at(right, below)};
+  if (weighs_colors(from)) share_by_cover(from, block);
+  return block;
 }
 
-std::uint8_t plain_alpha(const Level& from, const Block& texels, int channel) {
+std::uint8_t plain_alpha(const Level& from, const Block& block, int channel) {
   float sum = 0.0f;
-  for (const std::size_t at : texels) sum += static_cast<float>(from.pixels[at + channel]);
+  for (const std::size_t at : block.starts) sum += static_cast<float>(from.pixels[at + channel]);
   return plain_average(sum);
 }
 
-std::uint8_t plain_color(const Level& from, const Block& texels, int channel) {
+std::uint8_t shared_color(const Level& from, const Block& block, int channel) {
   float sum = 0.0f;
-  for (const std::size_t at : texels) sum += decode_table()[from.pixels[at + channel]];
-  return encoded(sum * kQuarter);
+  for (std::size_t i = 0; i < kBlockTexels; ++i)
+    sum += decode_table()[from.pixels[block.starts[i] + channel]] * block.shares[i];
+  return encoded(sum);
 }
 
-// A color channel averaged by how much of each texel is there (its alpha): what lies round a
-// cut-out's edge, never seen, is left out (a block with nothing in it is averaged plainly).
-std::uint8_t covered_color(const Level& from, const Block& texels, int channel) {
-  const int alpha = alpha_channel(from.channels);
-  float cover = 0.0f;
-  float sum = 0.0f;
-  for (const std::size_t at : texels) {
-    const auto share = static_cast<float>(from.pixels[at + alpha]);
-    cover += share;
-    sum += decode_table()[from.pixels[at + channel]] * share;
-  }
-  return cover > 0.0f ? encoded(sum / cover) : plain_color(from, texels, channel);
-}
-
-// Whether a level's colors are averaged by how much of each texel is there.
-bool weighs_colors(const Level& from) {
-  return from.colors == MipColors::ByCover && alpha_channel(from.channels) != kNoAlpha;
-}
-
-std::uint8_t averaged(const Level& from, const Block& texels, int channel) {
-  if (channel == alpha_channel(from.channels)) return plain_alpha(from, texels, channel);
-  return weighs_colors(from) ? covered_color(from, texels, channel) : plain_color(from, texels, channel);
+std::uint8_t averaged(const Level& from, const Block& block, int channel) {
+  return channel == alpha_channel(from.channels) ? plain_alpha(from, block, channel)
+                                                 : shared_color(from, block, channel);
 }
 
 // The level after `from`, each texel the average of the 2 by 2 block over it, written at `out`.
@@ -125,8 +131,8 @@ std::uint8_t* write_smaller(const Level& from, std::uint8_t* out) {
   const int height = smaller(from.height);
   for (int y = 0; y < height; ++y) {
     for (int x = 0; x < width; ++x) {
-      const Block texels = block_at(from, x * kShrink, y * kShrink);
-      for (int channel = 0; channel < from.channels; ++channel) *out++ = averaged(from, texels, channel);
+      const Block block = block_at(from, x * kShrink, y * kShrink);
+      for (int channel = 0; channel < from.channels; ++channel) *out++ = averaged(from, block, channel);
     }
   }
   return out;
