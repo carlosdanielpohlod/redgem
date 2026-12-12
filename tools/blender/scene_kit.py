@@ -29,7 +29,7 @@ WATER_COLOR = (0.015, 0.08, 0.1)
 WATER_PROPERTIES = {
     "water": True, "wave_height": 0.08, "wavelength": 3.0, "wave_speed": 1.0,
     "absorption_red": 0.35, "absorption_green": 0.08, "absorption_blue": 0.035,
-    "foam_width": 0.12, "refraction": 0.035,
+    "foam_width": 0.4, "refraction": 0.035,
 }
 NO_ROTATION = (0.0, 0.0, 0.0)   # Euler angles, radians
 # Cameras and lights look along their own -Z with +Y up (Blender's convention).

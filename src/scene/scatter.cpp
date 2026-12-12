@@ -28,24 +28,84 @@ std::optional<GroundHit> under(const ScatterRequest& request, const GroundProbe&
   return ground({x, request.high.y, z}, request.high.y - request.low.y);
 }
 
-// A copy at (x, z) of the box, turned and scaled at random.
-std::optional<Transform> place_at(Dice& dice, const ScatterRequest& request, const GroundProbe& ground, float x,
-                                  float z) {
-  const Quat turn = quat_from_axis_angle(Vec3::up(), dice.between(0.0f, kFullTurn));
-  const float scale = dice.between(request.smallest, request.largest);
+// How a copy is turned and scaled, drawn at random.
+struct Pose {
+  Quat turn;
+  float scale = 1.0f;
+};
+
+Pose draw_pose(Dice& dice, const ScatterRequest& request) {
+  Pose pose;
+  pose.turn = quat_from_axis_angle(Vec3::up(), dice.between(0.0f, kFullTurn));
+  pose.scale = dice.between(request.smallest, request.largest);
+  return pose;
+}
+
+// A copy at (x, z) of the box, standing on what is under it.
+std::optional<Transform> stand(const ScatterRequest& request, const GroundProbe& ground, float x, float z,
+                               const Pose& pose) {
   const std::optional<GroundHit> hit = under(request, ground, x, z);
   if (!hit) return std::nullopt;
   Transform place;
   place.position = hit->point;
-  place.rotation = request.align ? lean_to(hit->normal) * turn : turn;
-  place.scale = Vec3::one() * scale;
+  place.rotation = request.align ? lean_to(hit->normal) * pose.turn : pose.turn;
+  place.scale = Vec3::one() * pose.scale;
   return place;
 }
 
-std::optional<Transform> place_one(Dice& dice, const ScatterRequest& request, const GroundProbe& ground) {
-  const float x = dice.between(request.low.x, request.high.x);
-  const float z = dice.between(request.low.z, request.high.z);
-  return place_at(dice, request, ground, x, z);
+// A copy at (x, z) of the box, turned and scaled at random.
+std::optional<Transform> place_at(Dice& dice, const ScatterRequest& request, const GroundProbe& ground, float x,
+                                  float z) {
+  return stand(request, ground, x, z, draw_pose(dice, request));
+}
+
+// What one try of scatter_places draws, whether or not it places a copy: its spot, its pose and,
+// with clumps, the roll that keeps it among them. (Without clumps it draws what it always has.)
+struct Try {
+  float x = 0.0f;
+  float z = 0.0f;
+  Pose pose;
+  float roll = 0.0f;
+};
+
+Try draw_try(Dice& dice, const ScatterRequest& request) {
+  Try one;
+  one.x = dice.between(request.low.x, request.high.x);
+  one.z = dice.between(request.low.z, request.high.z);
+  one.pose = draw_pose(dice, request);
+  if (clumped(request.clumps)) one.roll = dice.next();
+  return one;
+}
+
+// How the copies of one placing share the ground: the room kept around those placed so far, and
+// the patches they gather in, when asked.
+struct Spread {
+  ScatterClearance clearance;
+  std::optional<ClumpField> clumps;
+};
+
+Spread spread_of(const ScatterRequest& request) {
+  Spread spread{ScatterClearance(request.spacing, request.apart_from), std::nullopt};
+  if (clumped(request.clumps)) spread.clumps = clump_field(request.clumps, request.seed);
+  return spread;
+}
+
+bool outside_clumps(const Spread& spread, const Try& one) {
+  return spread.clumps.has_value() && one.roll >= clump_chance(*spread.clumps, one.x, one.z);
+}
+
+// Whether a try places nothing before its ground is looked for: out of the clumps, or too near a copy.
+bool left_out(const Spread& spread, const Try& one) {
+  return outside_clumps(spread, one) || !spread.clearance.room_at(one.x, one.z);
+}
+
+std::optional<Transform> place_try(Dice& dice, const ScatterRequest& request, const GroundProbe& ground,
+                                   Spread& spread) {
+  const Try one = draw_try(dice, request);
+  if (left_out(spread, one)) return std::nullopt;
+  std::optional<Transform> place = stand(request, ground, one.x, one.z, one.pose);
+  if (place) spread.clearance.take(place->position);
+  return place;
 }
 
 // Past this many cells along, a grid is over any budget: counted no further.
@@ -104,10 +164,11 @@ std::vector<ScatterDetail> scatter_details(const Scene& scene, const GameObject&
 
 std::vector<Transform> scatter_places(const ScatterRequest& request, const GroundProbe& ground) {
   Dice dice(request.seed);
+  Spread spread = spread_of(request);
   std::vector<Transform> places;
   places.reserve(request.count);
   for (std::size_t i = 0; i < request.count; ++i) {
-    if (const std::optional<Transform> place = place_one(dice, request, ground)) places.push_back(*place);
+    if (const auto place = place_try(dice, request, ground, spread)) places.push_back(*place);
   }
   return places;
 }
@@ -149,7 +210,7 @@ std::vector<ScatterLevel> scatter_levels(const ScatterSet& set) {
 
 int Scattered::add(ScatterSet set) {
   if (copies() + set.places.size() > kMaxScatteredCopies) return 0;
-  set.id = next_id_++;
+  set.id = next_id();
   sets_.push_back(std::move(set));
   changed();
   return sets_.back().id;
@@ -172,6 +233,12 @@ std::size_t Scattered::copies() const {
   std::size_t total = 0;
   for (const ScatterSet& set : sets_) total += set.places.size();
   return total;
+}
+
+int Scattered::next_id() {
+  // For the whole process, so a set kept from another scene never names one of this scene's.
+  static std::atomic<int> last{0};
+  return ++last;
 }
 
 void Scattered::changed() {

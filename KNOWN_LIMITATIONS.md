@@ -226,7 +226,10 @@ the same pull request.
   to the intersection of visible bottom and water tangent planes, with filtered pores and partial transmission.
   It is a local screen-space approximation, not a global shoreline-distance field. Missing geometry,
   depth discontinuities and nearly parallel planes suppress coverage; curved shores can deviate
-  from the nearest-shore distance. Its procedural pore pattern is stationary.
+  from the nearest-shore distance. Its procedural pore pattern is stationary. The water's soft
+  fade against a steep rock face uses that same estimate, so with `foam_width = 0` it fades by
+  depth alone and meets a wall with a sharp line. Screen reflections follow only a third of the
+  ripples' slope, so what water mirrors wobbles less than the ripples would make it.
   It does not accumulate, advect or follow breaking crests.
   Refraction sees opaque geometry on screen
   only; overlapping water layers and transparent objects are not captured. Absorption affects

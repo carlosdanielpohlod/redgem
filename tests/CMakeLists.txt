@@ -184,6 +184,7 @@ unit/temp_dirs_test.cpp
   unit/instance_records_test.cpp
   unit/morph_shapes_test.cpp
   unit/scatter_test.cpp
+  unit/scatter_spacing_test.cpp
   unit/grass_blades_test.cpp
   unit/decals_test.cpp
   unit/triangle_index_test.cpp
@@ -848,7 +849,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/motion_pieces_render_test.cpp
                render_system/cut_out_render_test.cpp render_system/grass_blades_render_test.cpp
                render_system/ground_cover_render_test.cpp render_system/flowing_water_render_test.cpp
-               render_system/waterfall_shape_render_test.cpp render_system/lit_cost_render_test.cpp render_system/waterfall_ropes_render_test.cpp
+               render_system/waterfall_shape_render_test.cpp render_system/water_pond_render_test.cpp render_system/lit_cost_render_test.cpp render_system/waterfall_ropes_render_test.cpp
                render_system/sky_cover_render_test.cpp
                render_system/mirrored_render_test.cpp
                render_system/view_model_render_test.cpp
