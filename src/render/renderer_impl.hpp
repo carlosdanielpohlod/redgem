@@ -1136,9 +1136,10 @@ struct Renderer::Impl {
   // as asked when that leaves it no room to fade in before `end` (a blurred impostor costs less
   // than meshes drawn to the end).
   ImpostorDesc sharp_impostor(ImpostorDesc asked, int impostor, float scale, const render_math::LevelEnd& end) const;
-  // Whether impostors are drawn dithered in `pass`, for the temporal smoothing to soften: not where
-  // the picture's samples share each pixel out (alpha to coverage), nor without the smoothing (cut
-  // out instead), nor into the shadow map (which dithers its own).
+  // Whether impostors are drawn dithered in `pass`, for the temporal smoothing to soften: with
+  // several samples a pixel too, where alpha to coverage would share each pixel out by the same
+  // pattern every frame (a stipple the smoothing cannot average away); not without the smoothing
+  // (cut out instead), nor into the shadow map (which dithers its own).
   bool dithers_impostors(render_math::AlphaPass pass) const;
   render_detail::GpuImpostor bake(int mesh, const render_math::ImpostorAtlas& atlas);
   std::vector<render_detail::BakePart> bake_parts(int mesh) const;

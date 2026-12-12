@@ -464,9 +464,11 @@ more so on a coarse grid of 6 or 4), the copy's cover is lifted toward the most 
 inside the crown, and stays near their mean at its edges, so the crown stays full instead of
 letting the sky through in pale blotches. Its shadow keeps their mean.
 From afar each texel of the pictures says how much of it the mesh covered, and the copy is drawn
-dithered by that (or by the picture's samples, with `msaa`), so that with temporal anti-aliasing a
-far crown is soft and keeps its holes, hiding as much of the sky as the mesh would; near, its edges
-are kept about a pixel wide. A copy also casts its shadow as its picture seen from the sun. It cross-fades with the level before
+dithered by that (with `msaa` too: the samples' own pattern would be the same every frame and leave
+a stipple), so that with temporal anti-aliasing a far crown is soft and keeps its holes, hiding as
+much of the sky as the mesh would; near, its edges are kept about a pixel wide. Each texel's normal
+is the mean of the leaves' normals it covers, and the sun lights it by how much those agree, so a
+far crown is as dark as its mesh instead of paler. A copy also casts its shadow as its picture seen from the sun. It cross-fades with the level before
 over `fade` meters, through the same dithered pixels as the levels of detail. It starts once that
 level has faded in, if `impostor_from` is nearer, and is left out if it would start too late to
 fade in before `visible_to`. It also starts no nearer than where a pixel of its pictures covers

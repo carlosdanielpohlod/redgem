@@ -244,8 +244,11 @@ inline constexpr const char* kImpostorFragment = R"GLSL(
 uniform sampler2D impostorSurface;  // the pictures' normals (rgb, in the mesh's own space) and depths (a)
 
 // What the impostor shows at a pixel: its color and cut-out, its normal, and where its surface is
-// (from the sphere's middle, in radii), both in the copy's own space. A picture's color is sRGB, as
-// stored; blended, the impostor's is linear light, so that pictures mix as light does.
+// (from the sphere's middle, in radii), both in the copy's own space. The normal is the mean of
+// the normals its texels averaged (each picture's smaller copies, and the three pictures blended),
+// not made a unit long again: the shorter, the more the leaves under the pixel face every way
+// (normalsAlike). A picture's color is sRGB, as stored; blended, the impostor's is linear light,
+// so that pictures mix as light does.
 struct ImpostorTexel {
   vec4 color;
   vec3 normal;
@@ -305,7 +308,7 @@ ImpostorTexel blended(ImpostorTexel a, ImpostorTexel b, ImpostorTexel c, vec3 we
   vec3 color = linearFromSrgb(a.color.rgb) * w.x + linearFromSrgb(b.color.rgb) * w.y + linearFromSrgb(c.color.rgb) * w.z;
   vec3 normal = a.normal * w.x + b.normal * w.y + c.normal * w.z;
   vec3 surface = a.surface * w.x + b.surface * w.y + c.surface * w.z;
-  return ImpostorTexel(vec4(color, alpha), normal * inversesqrt(max(dot(normal, normal), IMPOSTOR_TINY)), surface);
+  return ImpostorTexel(vec4(color, alpha), normal, surface);
 }
 
 // What the impostor shows here: the three pictures nearest the eye's direction, blended.
@@ -341,12 +344,24 @@ vec3 turned(vec4 q, vec3 v) { return v + TWICE * cross(q.xyz, cross(q.xyz, v) + 
 // The surface's normal in the world: the impostor's, or the mesh's (each side of a two-sided
 // surface its own, grass lit as the meadow it stands in).
 vec3 surfaceNormal() {
-  if (drawsImpostor()) return normalize(turned(fragImpostorTurn, impostorHere.normal));
+  if (drawsImpostor()) {
+    vec3 n = turned(fragImpostorTurn, impostorHere.normal);
+    return n * inversesqrt(max(dot(n, n), IMPOSTOR_TINY));
+  }
   vec3 n = normalize(fragNormal);
   if (!gl_FrontFacing) n = -n;
   if (fragCopy.z > 0.0) n = normalize(mix(n, fragUp, fragCopy.z));
   return n;
 }
+
+// How alike the normals under the pixel are: 1 for a mesh, and for an impostor the length of
+// their mean. Far, a pixel of a crown's mesh shows leaves facing every way, some away from the sun
+// and dark; its picture's smaller copies average their normals into one, which, made a unit long,
+// faces the eye and catches the sun as no leaf does: the crown came out paler than its mesh. The
+// sun's light on the impostor, and the lamps', is scaled by the mean's length, as the leaves' own light
+// averages (exactly where the leaves all face one side of the light: the eye's, as its pictures
+// turn each leaf's normal, with the sun behind the eye or behind the crown).
+float normalsAlike() { return drawsImpostor() ? clamp(length(impostorHere.normal), 0.0, 1.0) : 1.0; }
 
 // Where the surface is in the world: on the mesh, or where the impostor's pictures say, off its quad.
 vec3 surfacePosition() {

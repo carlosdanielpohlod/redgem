@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "render/render_config.hpp"
+#include "render/quality.hpp"
 #include "render_system/render_stage.hpp"
 #include "temp_dirs.hpp"
 #include "scene/props.hpp"
@@ -838,4 +839,109 @@ TEST_CASE("a far crown's impostor on a coarse grid shows no pale blotches of sky
     REQUIRE(pale.inside >= kLeastInside);
     CHECK(pale.share <= kMostPale);
   }
+}
+
+namespace {
+
+// --- A far crown's look -----------------------------------------------------------------------
+
+constexpr Eye kLookEye{60.0f, 20.0f};      // a crown seen from a hill, its impostor's pictures shrunk
+constexpr Eye kFarLookEye{120.0f, 15.0f};  // farther: each pixel a few of its pictures' texels
+constexpr float kLookTurn = 20.0f;         // degrees: between the pictures of the grid
+constexpr int kLookViews = 8;
+constexpr int kOneSample = 0;             // the environment's msaa: one sample a pixel
+constexpr int kSeveralSamples = 4;        // ... and several, alpha to coverage on
+constexpr int kLookSettleFrames = 24;     // frames the temporal smoothing takes to settle a crown
+constexpr double kMostLevelOff = 0.03;    // share of the mesh's brightness the impostor's may differ by
+constexpr double kMostGrainGained = 1.1;  // times the impostor's grain with one sample a pixel
+
+// The tree's green leaves in the sun, under the usual sky, smoothed with the frames before, drawn
+// with `samples` samples a pixel.
+SceneDesc look_scene(Eye eye, int samples) {
+  SceneDesc desc = stage_scene(eye);
+  desc.materials = {green_leaves()};
+  NodeDesc environment = forest_environment();
+  environment.props[props::environment::kMsaa] = static_cast<double>(samples);
+  desc.nodes.back() = environment;
+  desc.nodes.push_back(forest_sun());
+  return desc;
+}
+
+// The tree as its mesh (kNever) or its impostor (kAlways), or none when `empty`.
+Picture draw_look(RenderStage& stage, Eye eye, int samples, float impostor_from, bool empty, const std::string& name) {
+  const SceneDesc desc = look_scene(eye, samples);
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  ScatterSet set = tree_set(kLookTurn, impostor_from, kLookViews);
+  set.cast_shadow = true;
+  if (!empty) scene.scattered().add(set);
+  for (int frame = 1; frame < kLookSettleFrames; ++frame) stage.draw(scene, name);
+  return stage.draw(scene, name);
+}
+
+// The pixels the tree changes from the picture without it, but for the picture's edge.
+std::vector<std::size_t> tree_pixels(const Picture& tree, const Picture& empty) {
+  std::vector<std::size_t> pixels;
+  for (int y = 1; y < tree.height - 1; ++y) {
+    for (int x = 1; x < tree.width - 1; ++x) {
+      const std::size_t i =
+          static_cast<std::size_t>(y) * static_cast<std::size_t>(tree.width) + static_cast<std::size_t>(x);
+      if (changed(tree.pixels[i], empty.pixels[i])) pixels.push_back(i);
+    }
+  }
+  return pixels;
+}
+
+double mean_level(const Picture& picture, const std::vector<std::size_t>& pixels) {
+  double sum = 0.0;
+  for (const std::size_t i : pixels) sum += level(picture.pixels[i]);
+  return sum / static_cast<double>(std::max<std::size_t>(pixels.size(), 1));
+}
+
+// How far a pixel's brightness is from the mean of the 3 x 3 pixels round it (itself among them).
+double grain_at(const Picture& picture, std::size_t i) {
+  const auto width = static_cast<std::size_t>(picture.width);
+  constexpr double kAround = 9.0;
+  double around = 0.0;
+  for (const std::size_t row : {i - width, i, i + width}) {
+    for (const std::size_t at : {row - 1, row, row + 1}) around += level(picture.pixels[at]);
+  }
+  return std::fabs(level(picture.pixels[i]) - around / kAround);
+}
+
+// The mean grain over `pixels`: a dither's stipple left in the picture raises it.
+double grain(const Picture& picture, const std::vector<std::size_t>& pixels) {
+  double sum = 0.0;
+  for (const std::size_t i : pixels) sum += grain_at(picture, i);
+  return sum / static_cast<double>(std::max<std::size_t>(pixels.size(), 1));
+}
+
+}  // namespace
+
+TEST_CASE("a far crown's impostor is lit as dark as its mesh, not paler") {
+  RenderStage stage(kSide, kSide);
+  const Picture empty = draw_look(stage, kLookEye, kOneSample, kNever, true, "impostor_look_empty");
+  const Picture mesh = draw_look(stage, kLookEye, kOneSample, kNever, false, "impostor_look_mesh");
+  const Picture impostor = draw_look(stage, kLookEye, kOneSample, kAlways, false, "impostor_look_impostor");
+  const std::vector<std::size_t> pixels = tree_pixels(mesh, empty);
+  const double meshes = mean_level(mesh, pixels);
+  const double impostors = mean_level(impostor, pixels);
+  MESSAGE("crown brightness: mesh " << meshes << ", impostor " << impostors);
+  REQUIRE(!pixels.empty());
+  CHECK(std::fabs(impostors - meshes) <= meshes * kMostLevelOff);
+}
+
+TEST_CASE("a far impostor drawn with several samples a pixel keeps no stipple the smoothing cannot average") {
+  RenderStage stage(kSide, kSide);
+  stage.set_quality(preset_caps(QualityPreset::High));  // (lets the picture have several samples)
+  const Picture empty = draw_look(stage, kFarLookEye, kOneSample, kNever, true, "impostor_grain_empty");
+  const Picture one = draw_look(stage, kFarLookEye, kOneSample, kAlways, false, "impostor_grain_one_sample");
+  const Picture several =
+      draw_look(stage, kFarLookEye, kSeveralSamples, kAlways, false, "impostor_grain_several_samples");
+  const std::vector<std::size_t> pixels = tree_pixels(one, empty);
+  const double plain = grain(one, pixels);
+  const double sampled = grain(several, pixels);
+  MESSAGE("crown grain: one sample a pixel " << plain << ", several " << sampled);
+  REQUIRE(!pixels.empty());
+  CHECK(sampled <= plain * kMostGrainGained);
 }

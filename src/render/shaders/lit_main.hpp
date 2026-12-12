@@ -77,6 +77,8 @@ void main() {
   vec3 sunFacing = shadowSide(litSide(flatNormal, toSun), toSun);
   float sunShadow = sunVisibility(here, sunFacing, toSun);
   float sunLit = sunShadow * heldShadow(here, sunFacing, toSun) * screen.y * sunInCrease(screen.x, dot(n, toSun)) * crownSunShade(crown);
+  float alike = normalsAlike();  // (an impostor's averaged leaves: see impostor.hpp)
+  sunLit *= alike;
 #ifdef ATMOSPHERE
   sunLit *= cloudShadow(mix(here, shadowAnchor.xyz, shadowAnchor.w), toSun);
 #endif
@@ -91,7 +93,7 @@ void main() {
     float cone = localCone(i, here);
     if (cone <= 0.0) continue;
     float shadow = localShadow(i, here, shadowSide(litSide(flatNormal, l), l));
-    vec3 light = pointLightColors[i] * falloff * cone;
+    vec3 light = pointLightColors[i] * falloff * cone * alike;
     color += (lightSurface(n, v, l, light * PI, albedo, f0, rough, metal) + throughLeaf(flatNormal, v, l, light, albedo)) *
              throughShadow(shadow);
   }
