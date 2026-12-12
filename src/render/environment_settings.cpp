@@ -35,6 +35,8 @@ constexpr EnvironmentSetting kSettings[] = {
     {env::kFogFalloff, Kind::Number, 0, kNoEnd, "per meter up, how fast the fog thins (0: as thick at every height)"},
     {env::kFogSunScatter, Kind::Number, 0, kNoEnd, "how much sunlight the fog throws toward the eye (0: none)"},
     {env::kHaze, Kind::Number, 0, kNoEnd, "the thin air of long distances, per meter at height 0 (0: none)"},
+    {env::kFogStart, Kind::Number, 0, kNoEnd, "meters from the eye with no fog, haze or atmosphere's haze at all"},
+    {env::kFogRamp, Kind::Number, 0, kNoEnd, "meters past fog_start over which the air comes in (0: all at once)"},
     {env::kAmbient, Kind::Number, 0, kNoEnd, "strength of the sky's light on surfaces"},
     {env::kExposure, Kind::Number, 0, kNoEnd, "brightness before tone mapping"},
     {env::kBloom, Kind::Number, 0, kNoEnd, "glow around bright things (0: off)"},

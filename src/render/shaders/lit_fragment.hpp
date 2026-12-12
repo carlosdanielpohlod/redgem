@@ -230,10 +230,12 @@ struct LitFeatures {
   bool water = false;         // refraction and procedural waves only when a scene needs them
   bool terrain = false;       // ground layers only when a scene has a terrain with them
   bool atmosphere = false;    // the air's haze on far things and its clouds' shadows
+  bool air_start = false;     // the air starts away from the eye (fog_start, fog_ramp)
 
   bool operator==(const LitFeatures& other) const {
     return sky_picture == other.sky_picture && soft_shadows == other.soft_shadows && clearcoat == other.clearcoat &&
-           water == other.water && terrain == other.terrain && atmosphere == other.atmosphere;
+           water == other.water && terrain == other.terrain && atmosphere == other.atmosphere &&
+           air_start == other.air_start;
   }
   bool operator!=(const LitFeatures& other) const { return !(*this == other); }
 };
@@ -245,13 +247,16 @@ inline constexpr const char* kClearcoatSwitch = "#define CLEARCOAT\n";
 inline constexpr const char* kSoftShadowsSwitch = "#define SOFT_SHADOWS\n";
 inline constexpr const char* kTerrainSwitch = "#define TERRAIN\n";
 inline constexpr const char* kAtmosphereSwitch = "#define ATMOSPHERE\n";
+// (Off: the air from the eye, its start's math left out of a shader with little room to spare.)
+inline constexpr const char* kAirFromEyeSwitch = "#define AIR_FROM_EYE\n";
 
 // The #defines that switch the features asked for on.
 inline std::string lit_switches(const LitFeatures& features) {
   const std::pair<bool, const char*> asked[] = {
       {features.sky_picture, kSkyPictureSwitch}, {features.soft_shadows, kSoftShadowsSwitch},
       {features.clearcoat, kClearcoatSwitch},    {features.water, kWaterSwitch},
-      {features.terrain, kTerrainSwitch},        {features.atmosphere, kAtmosphereSwitch}};
+      {features.terrain, kTerrainSwitch},        {features.atmosphere, kAtmosphereSwitch},
+      {!features.air_start, kAirFromEyeSwitch}};
   std::string switches;
   for (const auto& [on, line] : asked) {
     if (on) switches += line;

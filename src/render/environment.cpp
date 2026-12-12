@@ -39,6 +39,8 @@ constexpr NumberProp kNumberProps[] = {
     {props::environment::kFogFalloff, &Environment::fog_falloff},
     {props::environment::kFogSunScatter, &Environment::fog_sun_scatter},
     {props::environment::kHaze, &Environment::haze},
+    {props::environment::kFogStart, &Environment::fog_start},
+    {props::environment::kFogRamp, &Environment::fog_ramp},
     {props::environment::kAmbient, &Environment::ambient},
     {props::environment::kExposure, &Environment::exposure},
     {props::environment::kBloom, &Environment::bloom},
@@ -160,6 +162,8 @@ void add_day_air(Environment& env) {
 }
 
 }  // namespace
+
+bool air_starts_away(const Environment& env) { return env.fog_start > 0.0f || env.fog_ramp > 0.0f; }
 
 Environment default_environment() {
   Environment env = day_sky();

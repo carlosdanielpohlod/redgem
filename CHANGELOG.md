@@ -55,6 +55,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- The air can start away from the eye: the environment's `fog_start` (meters with no fog, haze or
+  atmosphere haze at all) and `fog_ramp` (meters past it over which the air comes in evenly). Both
+  are 0 by default, which keeps the look as it was. Surfaces, far impostors, water, particles and
+  the sky meet the same air.
 - The environment's `foliage_occlusion` (0 to 1, off unless given) darkens a tree's leaves toward
   the heart and the underside of its crown, where other leaves hide the sky: the sky's light most,
   the sun's a little. A crown is then bright on its sunlit top shell and dark inside, instead of
