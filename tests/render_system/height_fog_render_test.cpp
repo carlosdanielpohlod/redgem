@@ -225,3 +225,42 @@ TEST_CASE("fog that starts before a wall hides it as fog from the eye does over 
   CHECK(alike(started, from_eye));
   CHECK(alike(ramped, from_eye));
 }
+
+TEST_CASE("fog that starts before a wall glows in the sun as fog from the eye does over the meters past its start") {
+  RenderStage stage;
+  const double thinner = kThickFog * kMetersPast / kWallMeters;
+  const ::Color from_eye = middle_of(stage, wall_through(kDark, white_fog(thinner, {{"fog_sun_scatter", kSunScatter}})),
+                                     "fog_start_sunlit_from_eye");
+  const ::Color started = middle_of(
+      stage, wall_through(kDark, white_fog(kThickFog, {{"fog_sun_scatter", kSunScatter}, {"fog_start", kStart}})),
+      "fog_start_sunlit_10m");
+  CHECK(alike(started, from_eye));
+}
+
+namespace {
+
+// Looking down at the wall's middle from up and away, through fog lying low round its foot: the
+// first meters from the eye cross none of it.
+constexpr Vec3 kAboveTheFog{0.0f, 40.0f, 40.0f};
+constexpr double kDenseLowFog = 0.5;       // per meter at the wall's middle, thinning by e every 2 m up
+constexpr double kStartInClearAir = 20.0;  // meters: about 14 m up still, where the fog is none
+
+::Color down_through(RenderStage& stage, PropertyMap air, const std::string& name) {
+  SceneDesc desc = wall_through(kLit, std::move(air), kAboveTheFog);
+  desc.nodes.front().local.rotation = quat_look_rotation(Vec3::zero() - kAboveTheFog, Vec3::up());
+  return middle_of(stage, desc, name);
+}
+
+}  // namespace
+
+TEST_CASE("low fog that starts in the clear air above it hides a wall in it as fog from the eye does") {
+  RenderStage stage;
+  const PropertyMap low = white_fog(kDenseLowFog, {{"fog_falloff", kLowFog}});
+  PropertyMap started = low;
+  started["fog_start"] = kStartInClearAir;
+  const ::Color clear = down_through(stage, white_fog(kNone), "fog_start_low_clear");
+  const ::Color from_eye = down_through(stage, low, "fog_start_low_from_eye");
+  const ::Color seen = down_through(stage, started, "fog_start_low_started_above");
+  CHECK(std::abs(luma(from_eye) - luma(clear)) > kNoticeably);  // (the low fog shows)
+  CHECK(alike(seen, from_eye));
+}

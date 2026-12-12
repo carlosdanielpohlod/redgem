@@ -27,9 +27,18 @@ const float AIR_EXPONENT_LIMIT = 40.0;             // far below thick fog: as go
 const float LEVEL_RAY = 0.001;                     // a ray this little thinner or thicker counts as level
 
 const float AIR_SHORTEST_RAMP = 1e-6;  // meters: a ramp of 0 comes in at once, as one this short
+
+// A way through the air from `from` to `to`, `near` meters from the eye at `from`: where its air
+// begins (past fogStart: what lies before is skipped, however thick a low fog is there), and the
+// share of the air from there on that it goes through (less than 1 only over fogRamp).
+struct AirWay {
+  vec3 from;
+  float share;
+};
+
 #ifdef AIR_FROM_EYE  // (the lit shader without a start: every meter from the eye)
 float airMeters(float meters) { return meters; }
-float airShare(float near, float meters) { return 1.0; }
+AirWay airWay(vec3 from, vec3 to, float near) { return AirWay(from, 1.0); }
 #else
 
 // The meters of air in the first `meters` from the eye: none before fogStart, coming in evenly over
@@ -41,9 +50,12 @@ float airMeters(float meters) {
   return ramped * ramped / (2.0 * ramp) + (past - ramped);
 }
 
-// The share of the air a way `meters` long, from `near` meters from the eye, goes through.
-float airShare(float near, float meters) {
-  return (airMeters(near + meters) - airMeters(near)) / max(meters, AIR_SHORTEST_RAMP);
+AirWay airWay(vec3 from, vec3 to, float near) {
+  float meters = length(to - from);
+  float skipped = clamp(fogStart - near, 0.0, meters);  // (the meters before fogStart)
+  float rest = max(meters - skipped, AIR_SHORTEST_RAMP);
+  float share = (airMeters(near + meters) - airMeters(near + skipped)) / rest;
+  return AirWay(mix(from, to, skipped / max(meters, AIR_SHORTEST_RAMP)), share);
 }
 #endif
 
@@ -99,11 +111,12 @@ vec3 skyAllAround() {
 // sun's, as bright as a white surface they light.
 vec3 airAround() { return skyAllAround() * ambientStrength + sunColor * AIR_SUN_AROUND; }
 
-// The air between two points, `share` of it there (see airShare).
-Air airAlong(vec3 from, vec3 to, float share) {
-  float fog = layerDepth(fogDensity, fogFalloff, fogHeight, from, to);
-  vec3 haze = HAZE_SPECTRUM * layerDepth(hazeDensity, HAZE_FALLOFF, 0.0, from, to);
-  vec3 depth = (vec3(fog) + haze) * share;
+// The air between two points, the near one `near` meters from the eye (see airWay).
+Air airAlong(vec3 from, vec3 to, float near) {
+  AirWay way = airWay(from, to, near);
+  float fog = layerDepth(fogDensity, fogFalloff, fogHeight, way.from, to) * way.share;
+  vec3 haze = HAZE_SPECTRUM * layerDepth(hazeDensity, HAZE_FALLOFF, 0.0, way.from, to) * way.share;
+  vec3 depth = vec3(fog) + haze;
   // Only the fog is lit by the sun toward the eye: its share of the air, color by color.
   vec3 fogShare = fog / max(depth, vec3(EPSILON));
   vec3 sunlit = sunColor * fogSunScatter * sunPhase(to - from) * fogShare;  // on top of airAround's
@@ -111,13 +124,10 @@ Air airAlong(vec3 from, vec3 to, float share) {
 }
 
 Air airBetween(vec3 from, vec3 to) {
-  return airAlong(from, to, airShare(length(from - viewPos), length(to - from)));
+  return airAlong(from, to, length(from - viewPos));
 }
 
-Air airTo(vec3 point) {
-  float meters = length(point - viewPos);
-  return airAlong(viewPos, point, airShare(0.0, meters));
-}
+Air airTo(vec3 point) { return airAlong(viewPos, point, 0.0); }
 
 #ifdef ATMOSPHERE
 // The air of the atmosphere (atmosphere.hpp) between the eye and a point: what it lets through of
