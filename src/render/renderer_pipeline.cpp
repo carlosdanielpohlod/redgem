@@ -80,14 +80,19 @@ void Renderer::Impl::find_pass_uniforms() {
 void Renderer::Impl::find_depth_program(DepthProgram& program) {
   program.uniforms = find_depth_uniforms(program.shader);
   program.instance_slot = find_instance_slot(program.shader);
+  program.water = find_water_uniforms(program.shader);
   assign_impostor_slot(program.shader, program.uniforms.impostor);
 }
 
-void Renderer::Impl::compile_shaders() {
+void Renderer::Impl::compile_depth_shaders() {
   drawn_depth.shader = compile_shader(shaders::lit_vertex().c_str(), shaders::depth_fragment().c_str(), "shadow depth");
   picture_depth.shader =
       compile_shader(shaders::lit_vertex().c_str(), shaders::depth_fragment(shaders::CasterDepth::FromPictures).c_str(),
                      "impostor shadow depth");
+}
+
+void Renderer::Impl::compile_shaders() {
+  compile_depth_shaders();
   motion_shader = compile_shader(shaders::motion_vertex().c_str(), shaders::motion_fragment().c_str(), "motion");
   temporal_shader = compile_shader(nullptr, shaders::kTemporalFragment, "temporal anti-aliasing");
   sharpen_shader = compile_shader(nullptr, shaders::kSharpenFragment, "sharpening");
@@ -131,7 +136,6 @@ void Renderer::Impl::compile_lit(const shaders::LitFeatures& features) {
   shader = compile_shader(shaders::lit_vertex().c_str(), shaders::lit_fragment(features).c_str(), "lit");
   lit_uniforms = find_lit_uniforms(shader);
   lit_water = find_water_uniforms(shader);
-  for (DepthProgram* program : {&drawn_depth, &picture_depth}) program->water = find_water_uniforms(program->shader);
   motion_water = find_water_uniforms(motion_shader);
   lit_instance_slot = find_instance_slot(shader);
   lit_motion = find_motion_uniforms(shader);

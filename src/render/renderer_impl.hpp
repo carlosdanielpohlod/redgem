@@ -266,6 +266,7 @@ struct SkeletonPose {
 };
 
 // One of the shadow map's programs, where it takes its values, and its copies' record numbers.
+inline constexpr std::size_t kDepthPrograms = 2;  // most casters', and the impostors'
 struct DepthProgram {
   Shader shader{};
   DepthUniforms uniforms;
@@ -725,6 +726,7 @@ struct Renderer::Impl {
   // Where the shadow and motion shaders take their values (and the impostors' normals and depths).
   void find_pass_uniforms();
   void find_depth_program(render_detail::DepthProgram& program);
+  void compile_depth_shaders();
   void compile_post_shaders();
   // The lit shader with these features (compiled again only when they change: the sky picture or
   // soft shadows switched on or off).
@@ -965,7 +967,9 @@ struct Renderer::Impl {
   }
   // The shadow map's program drawing now, and both (what every pass sends them both).
   const render_detail::DepthProgram& caster() const { return casting_pictures ? picture_depth : drawn_depth; }
-  std::array<const render_detail::DepthProgram*, 2> depth_programs() const { return {&drawn_depth, &picture_depth}; }
+  std::array<const render_detail::DepthProgram*, render_detail::kDepthPrograms> depth_programs() const {
+    return {&drawn_depth, &picture_depth};
+  }
   // The blades of the scene's blade meshes after `first`, their looks and their pictures' blades.
   void note_blade_meshes(const SceneDesc& desc, std::size_t first);
   const std::vector<float>& columns_of(const SceneDesc& desc, int material);
