@@ -28,8 +28,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   hashed through a sine, which each card and driver rounds its own way, so the pattern (how much
   foam a pool showed on dry ground, how hard a sheet's sides were) changed from one card to the
   next. The pattern is new, the same everywhere.
-### Fixed
-
 - The sun's shadow map is faster where far trees are impostors: only the impostors write each
   pixel's depth from their pictures, in a shadow program of their own drawn after the other
   casters, so every other caster keeps the card's early depth test, and an impostor reads that
