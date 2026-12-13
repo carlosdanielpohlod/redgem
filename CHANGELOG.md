@@ -37,6 +37,20 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   hashed through a sine, which each card and driver rounds its own way, so the pattern (how much
   foam a pool showed on dry ground, how hard a sheet's sides were) changed from one card to the
   next. The pattern is new, the same everywhere.
+- A far tree's impostor is lit as its mesh with the sun from the side: its averaged normal stands
+  for leaves facing every way, some of which turn toward a sun its mean is across from (about 12%
+  too dark before, under 5% now), as it does for the lamps.
+- A far crown of cut-out leaves is as thin as its mesh's far level where the impostor takes over:
+  the pictures read the leaves at about the size that level shows them, instead of at full size
+  (about a quarter denser before).
+- Through the cross-fade from a mesh to its impostor, the impostor's dither picks among the pixels
+  the fade gives it, instead of against the same noise, which left out a share of the tree's
+  pixels wherever the pictures covered less than all of one (about 23% at the middle of the fade on
+  Mesa's software renderer).
+- A cut-out's smaller copies, and the picture itself, give the texels round its edges the cut-out's
+  colors, so no filter mixes in what lies round it (a far mesh of leaves on black darkened on
+  software renderers).
+
 - The sun's shadow map is faster where far trees are impostors: only the impostors write each
   pixel's depth from their pictures, in a shadow program of their own drawn after the other
   casters, so every other caster keeps the card's early depth test, and an impostor reads that

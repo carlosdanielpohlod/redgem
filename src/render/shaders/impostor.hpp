@@ -263,7 +263,7 @@ float impostorCoverage() {
   coverRay = impostorRay();
   vec3 spot = coverageSpot(pickedCell(coverCells), coverPoint, coverRay);
   float cover = pixelCover(texture(texture0, spot.xy).a * spot.z);
-  return cover > pixelNoise() ? 1.0 : 0.0;
+  return cover > keptNoise(fragCopy) ? 1.0 : 0.0;
 }
 
 // How much a part covers a pixel at `uv` of its base color: its picture's, or the impostor's.
@@ -389,11 +389,51 @@ vec3 surfaceNormal() {
 // How alike the normals under the pixel are: 1 for a mesh, and for an impostor the length of
 // their mean. Far, a pixel of a crown's mesh shows leaves facing every way, some away from the sun
 // and dark; its picture's smaller copies average their normals into one, which, made a unit long,
-// faces the eye and catches the sun as no leaf does: the crown came out paler than its mesh. The
-// sun's light on the impostor, and the lamps', is scaled by the mean's length, as the leaves' own light
-// averages (exactly where the leaves all face one side of the light: the eye's, as its pictures
-// turn each leaf's normal, with the sun behind the eye or behind the crown).
+// faces the eye and catches the sun as no leaf does, or, the sun to its side, misses the sun the
+// leaves turned toward it catch. The sun's and the lamps' light on the impostor is their light on
+// the leaves the mean's length says it stands for (leavesLit).
 float normalsAlike() { return drawsImpostor() ? clamp(length(impostorHere.normal), 0.0, 1.0) : 1.0; }
+
+// The light on the leaves under the pixel, `n` their mean normal made a unit long (`v` toward the
+// eye, `l` toward a light of color `light`). The mean, lit as one leaf, misses light: with the light
+// off to its side, as many leaves turn toward it as away, and those toward it are lit on their face,
+// those away through their back, while the mean, across the light, is lit neither way. The leaves
+// are taken as some all facing the mean and the rest facing every way of the eye's side (whose mean
+// is half a unit long), as many as the mean's length says; those every way as four leaves tilted
+// from the mean as far as their average, one turned toward the light, one away, two across.
+const float LEAVES_EVERY_WAY = 0.5;      // the mean's length, leaves facing every way of one side
+const float LEAVES_TILT_SIN = 0.8660254;  // the sine of their tilt, whose cosine is that mean
+const float LEAVES_QUARTER = 0.25;       // each of the four's share
+const vec3 LEAVES_UP = vec3(0.0, 1.0, 0.0);
+const vec3 LEAVES_SIDEWAYS = vec3(1.0, 0.0, 0.0);
+float leavesSpread() { return clamp((1.0 - normalsAlike()) / (1.0 - LEAVES_EVERY_WAY), 0.0, 1.0); }
+
+vec3 leafLit(vec3 n, vec3 v, vec3 l, vec3 light, vec3 albedo, vec3 f0, float rough, float metal) {
+  return lightSurface(n, v, l, light * PI, albedo, f0, rough, metal) + throughLeaf(n, v, l, light, albedo);
+}
+
+// Across the mean toward the light (or, with the light straight along it, any way across).
+vec3 acrossToward(vec3 n, vec3 l) {
+  vec3 across = l - n * dot(n, l);
+  if (dot(across, across) > IMPOSTOR_TINY) return normalize(across);
+  return normalize(cross(n, abs(n.y) < LEAVES_TILT_SIN ? LEAVES_UP : LEAVES_SIDEWAYS));
+}
+
+vec3 leavesEveryWay(vec3 n, vec3 v, vec3 l, vec3 light, vec3 albedo, vec3 f0, float rough, float metal) {
+  vec3 toward = acrossToward(n, l) * LEAVES_TILT_SIN;
+  vec3 side = cross(n, toward);
+  vec3 middle = n * LEAVES_EVERY_WAY;
+  vec3 lit = leafLit(middle + toward, v, l, light, albedo, f0, rough, metal) + leafLit(middle - toward, v, l, light, albedo, f0, rough, metal);
+  lit += leafLit(middle + side, v, l, light, albedo, f0, rough, metal) + leafLit(middle - side, v, l, light, albedo, f0, rough, metal);
+  return lit * LEAVES_QUARTER;
+}
+
+vec3 leavesLit(vec3 n, vec3 v, vec3 l, vec3 light, vec3 albedo, vec3 f0, float rough, float metal) {
+  vec3 alike = leafLit(n, v, l, light, albedo, f0, rough, metal);
+  float spread = leavesSpread();
+  if (spread <= 0.0) return alike;
+  return mix(alike, leavesEveryWay(n, v, l, light, albedo, f0, rough, metal), spread);
+}
 
 // Where the surface is in the world: on the mesh, or where the impostor's pictures say, off its quad.
 vec3 surfacePosition() {
@@ -446,10 +486,15 @@ layout(location = 1) out vec4 bakedSurface;
 
 inline constexpr const char* kImpostorBakeMain = R"GLSL(
 const float BAKE_HALF = 0.5;
+// The size a part's picture is read at: as a picture's texels see it, half a level sharper. Its
+// smaller copies thin a cut-out's leaves and needles out of the cut, and the far level of the mesh
+// the impostor takes over from shows them so: read at full size, the pictures held all of each
+// leaf, and the crown came out about a quarter denser than that mesh's. Half a level sharper, as a
+// picture's texel is about one and a half pixels where impostors take over (the default atlas, a
+// crown some 20 m across): from there out, the impostor's own smaller copies keep what was drawn.
+const float BAKE_LEVEL_BIAS = -0.5;
 void main() {
-  // (Read at full size: the picture is small, and its smaller copies would thin leaves and needles
-  // out of their cut-out before the impostor's own mipmaps keep what is drawn.)
-  vec4 texel = textureLod(texture0, fragTexCoord, 0.0);
+  vec4 texel = texture(texture0, fragTexCoord, BAKE_LEVEL_BIAS);
   if (texel.a * colDiffuse.a * fragColor.a < alphaCutoff) discard;
   vec3 color = srgbFromLinear(linearFromSrgb(texel.rgb) * colDiffuse.rgb * fragColor.rgb);
   vec3 n = normalize(fragNormal);

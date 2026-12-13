@@ -138,6 +138,17 @@ TEST_CASE("a cut-out's smaller copies keep its color, leaving out what lies roun
   CHECK(covered.bytes[leaf.size() + kRgbaChannels - 1] == kHalfAlpha);  // its cover as it was
 }
 
+TEST_CASE("a cut-out's texels round what it covers take its color at every level, their alpha kept") {
+  const std::vector<std::uint8_t> leaf = leaf_on_black();
+  const MipChain covered = srgb_mip_chain(leaf.data(), kSide, kSide, kRgbaChannels, MipColors::ByCover);
+  constexpr std::size_t kClearTexel = 1;  // (leaf_on_black's second texel: black, clear)
+  const std::size_t at = kClearTexel * kRgbaChannels;
+  CHECK(covered.bytes[at + 1] == kLeafGreen);  // a filter across the edge no longer mixes in the black
+  CHECK(covered.bytes[at + kRgbaChannels - 1] == kClear);
+  const MipChain plain = srgb_mip_chain(leaf.data(), kSide, kSide, kRgbaChannels);
+  CHECK(plain.bytes[at + 1] == kBlack);  // a plain picture is kept as it was
+}
+
 TEST_CASE("a cut-out block with nothing in it shrinks plainly") {
   const std::vector<std::uint8_t> clear = {kBlack, kBlack, kBlack, kClear, kWhite, kWhite, kWhite, kClear,
                                            kWhite, kWhite, kWhite, kClear, kBlack, kBlack, kBlack, kClear};

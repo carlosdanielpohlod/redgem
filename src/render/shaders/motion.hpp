@@ -145,7 +145,7 @@ inline constexpr const char* kMotionSwitchOn = "const float SWITCH_ON = 0.5;  //
 inline constexpr const char* kMotionMain = R"GLSL(
 bool leftOut(float alpha) {
   if (alpha >= alphaCeiling) return true;
-  return alphaDithered > SWITCH_ON ? alpha <= pixelNoise() : alpha < alphaCutoff;
+  return alphaDithered > SWITCH_ON ? alpha <= keptNoise(fragCopy) : alpha < alphaCutoff;
 }
 void main() {
   noteBladeEdge();

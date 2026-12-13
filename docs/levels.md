@@ -502,13 +502,19 @@ From afar each texel of the pictures says how much of it the mesh covered, and t
 dithered by that (with `msaa` too: the samples' own pattern would be the same every frame and leave
 a stipple), so that with temporal anti-aliasing a far crown is soft and keeps its holes, hiding as
 much of the sky as the mesh would; near, its edges are kept about a pixel wide. Each texel's normal
-is the mean of the leaves' normals it covers, and the sun lights it by how much those agree, so a
-far crown is as dark as its mesh instead of paler. A copy also casts its shadow as its picture seen
+is the mean of the leaves' normals it covers, and the sun and the lamps light the leaves that mean
+stands for: as many facing it as its length says, the rest facing every way, so a far crown is as
+dark as its mesh instead of paler with the sun behind the eye, and as bright with the sun from the
+side, where some of the leaves turn toward it though their mean does not. The pictures read a
+cut-out's leaves at about the size its far level shows them where the impostor takes over, so the
+crown is as thin as that level's (its smaller copies leave out more of each leaf), not fuller. A copy also casts its shadow as its picture seen
 from the sun, each pixel from the depth that picture shows: the crown's side toward the sun shades
 its far side, and a copy shades itself about as much as its mesh would (a lamp's shadow is still
 cast from the copy's card through its middle). Only impostors write that depth, in a shadow program
 of their own, so the rest of a scene's casters keep the card's early depth test. It cross-fades with the level before
-over `fade` meters, through the same dithered pixels as the levels of detail. It starts once that
+over `fade` meters, through the same dithered pixels as the levels of detail; its own dither, of
+how much a texel covers, picks among the pixels the fade gives it, so the two levels share out the
+pixels between them on every graphics card, software renderers too. It starts once that
 level has faded in, if `impostor_from` is nearer, and is left out if it would start too late to
 fade in before `visible_to`. It also starts no nearer than where a pixel of its pictures covers
 at most two of the screen's (a tree 6 m tall, on a 720-pixel-high screen with a 60 degree view, is

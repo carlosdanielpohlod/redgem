@@ -6,7 +6,9 @@
 // averaged after the sRGB curve is undone (scene/color_space.hpp), then stored as sRGB again; alpha
 // is averaged as it is. A cut-out's colors can be averaged by each texel's alpha instead
 // (MipColors::ByCover), so what lies round its edges, never seen, does not bleed into them from
-// afar (a leaf on black would darken as it shrinks). Gray pictures, with or without alpha, are
+// afar (a leaf on black would darken as it shrinks); its texels nothing covers, at every level the
+// picture's own among them, then take the colors of the cut-out next to them, so that no filter
+// mixes in what lay round it either, whatever level it reads. Gray pictures, with or without alpha, are
 // made the same way. No window and no graphics card needed, so it can be tested.
 
 #include <cstddef>
@@ -32,7 +34,8 @@ struct MipChain {
 
 // The bytes the chain of a `width` by `height` picture of `channels` takes, every level in.
 std::size_t srgb_chain_bytes(int width, int height, int channels);
-// Writes that chain at `out` (srgb_chain_bytes long), the picture first. Returns its levels.
+// Writes that chain at `out` (srgb_chain_bytes long), the picture first (a cut-out's colors round
+// what it covers filled in, by MipColors::ByCover). Returns its levels.
 int write_srgb_mip_chain(const std::uint8_t* pixels, int width, int height, int channels, std::uint8_t* out,
                          MipColors colors = MipColors::Plain);
 // The chain of a `width` by `height` picture of `channels` (kGrayChannels up to kRgbaChannels).

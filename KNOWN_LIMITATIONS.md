@@ -177,8 +177,11 @@ the same pull request.
   between its pictures well over the horizon (about 30 degrees up) still lets a little more of the
   sky through its crown than the mesh does: the nearest pictures are far round it. Its shadow keeps
   the pictures' mean cover (one picture read a pixel), a little lighter there than its fuller crown.
-  An impostor's colors are its mesh's at full size. A cut-out's smaller copies leave out what lies
-  round its leaves, but a leaf picture with no alpha (its leaves cut by the mesh's own outline) on a
+  An impostor's pictures read a cut-out's leaves at the size its far level shows them where the
+  impostor takes over with the default atlas and a crown some 20 m across: a much larger atlas, or
+  a much smaller or larger tree, comes out fuller or thinner than that level (with the default
+  atlas, a 20 m maple's impostor covers within 4% of its far level from 60 to 150 m, 6% more at
+  45 m). A cut-out's smaller copies leave out what lies round its leaves, but a leaf picture with no alpha (its leaves cut by the mesh's own outline) on a
   dark surround, or a KTX2 one with the copies it brought, still mixes that in, so its mesh looks
   darker far away than its impostor; so does a blended leaf or hair card (only a cut-out's copies
   are weighed so), and a picture a cut-out shares with a material drawn whole. A material whose

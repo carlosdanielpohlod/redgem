@@ -390,12 +390,12 @@ MaterialDesc ground_material() {
   return material;
 }
 
-NodeDesc forest_sun() {
+NodeDesc forest_sun(Vec3 to_sun = kForestToSun) {
   NodeDesc sun;
   sun.name = "Sun";
   sun.light = LightDesc{};
   sun.light->intensity = config::kDefaultSunIntensity / config::kSunStrengthScale;
-  sun.local.rotation = quat_look_rotation(-normalize(kForestToSun), Vec3::up());
+  sun.local.rotation = quat_look_rotation(-normalize(to_sun), Vec3::up());
   return sun;
 }
 
@@ -849,21 +849,23 @@ constexpr Eye kLookEye{60.0f, 20.0f};      // a crown seen from a hill, its impo
 constexpr Eye kFarLookEye{120.0f, 15.0f};  // farther: each pixel a few of its pictures' texels
 constexpr float kLookTurn = 20.0f;         // degrees: between the pictures of the grid
 constexpr int kLookViews = 8;
-constexpr int kOneSample = 0;             // the environment's msaa: one sample a pixel
-constexpr int kSeveralSamples = 4;        // ... and several, alpha to coverage on
-constexpr int kLookSettleFrames = 24;     // frames the temporal smoothing takes to settle a crown
-constexpr double kMostLevelOff = 0.03;    // share of the mesh's brightness the impostor's may differ by
+constexpr int kOneSample = 0;          // the environment's msaa: one sample a pixel
+constexpr int kSeveralSamples = 4;     // ... and several, alpha to coverage on
+constexpr int kLookSettleFrames = 24;  // frames the temporal smoothing takes to settle a crown
+// Share of the mesh's brightness the impostor's may differ by, whichever way the sun comes from (its
+// pictures soften the darkest gaps between the mesh's leaves: a little paler, the sun high in front).
+constexpr double kMostLevelOff = 0.05;
 constexpr double kMostGrainGained = 1.1;  // times the impostor's grain with one sample a pixel
 
 // The tree's green leaves in the sun, under the usual sky, smoothed with the frames before, drawn
 // with `samples` samples a pixel.
-SceneDesc look_scene(Eye eye, int samples) {
+SceneDesc look_scene(Eye eye, int samples, Vec3 to_sun = kForestToSun) {
   SceneDesc desc = stage_scene(eye);
   desc.materials = {green_leaves()};
   NodeDesc environment = forest_environment();
   environment.props[props::environment::kMsaa] = static_cast<double>(samples);
   desc.nodes.back() = environment;
-  desc.nodes.push_back(forest_sun());
+  desc.nodes.push_back(forest_sun(to_sun));
   return desc;
 }
 
@@ -934,6 +936,37 @@ TEST_CASE("a far crown's impostor is lit as dark as its mesh, not paler") {
   MESSAGE("crown brightness: mesh " << meshes << ", impostor " << impostors);
   REQUIRE(!pixels.empty());
   CHECK(std::fabs(impostors - meshes) <= meshes * kMostLevelOff);
+}
+
+namespace {
+
+// Suns off the eye's side: across the view (the eye on the tree's +Z side), behind the crown, and low
+// in front of it. The leaves under a far pixel face every way: some of them catch a sun from the
+// side, which their mean normal (facing the eye) does not.
+constexpr Vec3 kSunsOffAxis[] = {{1.0f, 0.35f, 0.0f}, {0.3f, 0.35f, -1.0f}, {-0.4f, 0.3f, 1.0f}};
+
+double crown_level(RenderStage& stage, Vec3 to_sun, float impostor_from, const std::vector<std::size_t>& pixels) {
+  const Picture tree =
+      draw_tree_in(stage, look_scene(kLookEye, kOneSample, to_sun), impostor_from, false, "impostor_look_aside");
+  return mean_level(tree, pixels);
+}
+
+}  // namespace
+
+TEST_CASE("a far crown's impostor is lit as its mesh under a sun from the side, behind or low in front") {
+  RenderStage stage(kSide, kSide);
+  const Picture empty = draw_look(stage, kLookEye, kOneSample, kNever, true, "impostor_look_empty");
+  const Picture mesh = draw_look(stage, kLookEye, kOneSample, kNever, false, "impostor_look_mesh");
+  const std::vector<std::size_t> pixels = tree_pixels(mesh, empty);
+  REQUIRE(!pixels.empty());
+  for (const Vec3 to_sun : kSunsOffAxis) {
+    CAPTURE(to_sun.x);
+    CAPTURE(to_sun.z);
+    const double meshes = crown_level(stage, to_sun, kNever, pixels);
+    const double impostors = crown_level(stage, to_sun, kAlways, pixels);
+    MESSAGE("crown brightness: mesh " << meshes << ", impostor " << impostors);
+    CHECK(std::fabs(impostors - meshes) <= meshes * kMostLevelOff);
+  }
 }
 
 TEST_CASE("a far impostor drawn with several samples a pixel keeps no stipple the smoothing cannot average") {
