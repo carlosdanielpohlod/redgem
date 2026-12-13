@@ -24,10 +24,20 @@ const vec2 WATER_PHASE_5 = vec2(0.95, 4.30);
 const vec4 WATER_COMPONENT_6 = vec4(0.47147527, 0.88187928, 0.163, 0.040);
 const vec2 WATER_PHASE_6 = vec2(4.85, 5.90);
 const int WATER_WAVE_COUNT = 7;
-const vec4 WATER_COMPONENTS[WATER_WAVE_COUNT] = vec4[WATER_WAVE_COUNT](
+// A table the shader indexes in a loop: held in the card's constants on the desktop (a default
+// uniform), where a constant one, once the compiler keeps the loop rolled in a large shader, is
+// copied into slow memory for every pixel; OpenGL ES has no default uniforms.
+#ifndef TABLE
+#ifdef GL_ES
+#define TABLE const
+#else
+#define TABLE uniform
+#endif
+#endif
+TABLE vec4 WATER_COMPONENTS[WATER_WAVE_COUNT] = vec4[WATER_WAVE_COUNT](
   WATER_COMPONENT_0, WATER_COMPONENT_1, WATER_COMPONENT_2, WATER_COMPONENT_3,
   WATER_COMPONENT_4, WATER_COMPONENT_5, WATER_COMPONENT_6);
-const vec2 WATER_PHASES[WATER_WAVE_COUNT] = vec2[WATER_WAVE_COUNT](
+TABLE vec2 WATER_PHASES[WATER_WAVE_COUNT] = vec2[WATER_WAVE_COUNT](
   WATER_PHASE_0, WATER_PHASE_1, WATER_PHASE_2, WATER_PHASE_3, WATER_PHASE_4, WATER_PHASE_5, WATER_PHASE_6);
 const float WATER_ENVELOPE_BASE = 0.825;
 const float WATER_ENVELOPE_VARIATION = 0.175;  // envelope stays in [0.65, 1], preserving displacement bounds

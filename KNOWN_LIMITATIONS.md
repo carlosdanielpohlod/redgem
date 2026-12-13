@@ -36,6 +36,22 @@ the same pull request.
   impostor no longer share out the pixels between them; a far crown of cut-out leaves is 2.46 levels
   off its impostor's brightness (1.77 allowed). So the CI's Linux job is red on these until they are
   understood; nothing else in it is.
+- Five checks of the render system tests fail when drawn by Mesa's software renderer (llvmpipe), as
+  the CI's Linux runner draws them, while a graphics card passes three of them. Measured against
+  what each allows (in `tests/render_system/`):
+  - `impostor_fidelity_render_test.cpp`: a far tree's impostor covers 18.6 pixels more than its
+    mesh at 240 m, 15 degrees up (15.6 allowed): the impostor is drawn the same as on a card, but
+    the mesh, a crown some 20 pixels across, loses a few of its edge pixels there (6 pixels of
+    cover). A crown of 700 leaves at 30 m, its impostor in its own shadow, keeps 0.79 of its light
+    where its mesh keeps 0.83 (0.03 allowed), on a card too (see the impostors' limits below).
+  - `water_pond_render_test.cpp`: a waterfall into the pond shows 22 hard steps across its sides
+    (under 20 allowed).
+  - `waterfall_ropes_render_test.cpp`: a sheet whose ropes are twice as far apart shows 5.6 ropes
+    across (under 3.73 allowed).
+  - `waterfall_shape_render_test.cpp`: a foam pool on dry ground shows 1658 pixels of foam (over
+    2285, half of the pool on a pond, wanted).
+
+  So the CI's Linux job is red on these until they are understood; nothing else in it is.
 - Android games have been run on an emulator only, not on phones. The touch controls have one
   fixed layout (a stick and three buttons). The continuous integration builds the Android player
   but runs nothing on Android.
@@ -181,7 +197,12 @@ the same pull request.
   impostor takes over with the default atlas and a crown some 20 m across: a much larger atlas, or
   a much smaller or larger tree, comes out fuller or thinner than that level (with the default
   atlas, a 20 m maple's impostor covers within 4% of its far level from 60 to 150 m, 6% more at
-  45 m). A cut-out's smaller copies leave out what lies round its leaves, but a leaf picture with no alpha (its leaves cut by the mesh's own outline) on a
+  45 m). Their light is that on leaves facing every way round each texel's mean normal, as many
+  as its length says: within about 5% of the mesh's with the sun behind the eye, overhead, from
+  the side, behind or low in front (5.2% too dark from the side, which a graphics card fails
+  against the 5% its test allows). Drawn as near as 30 m, a dense crown's impostor in its own
+  shadow darkens more than its mesh (0.79 of its light kept against 0.83); from 60 m out the two
+  agree within 0.01. A cut-out's smaller copies leave out what lies round its leaves, but a leaf picture with no alpha (its leaves cut by the mesh's own outline) on a
   dark surround, or a KTX2 one with the copies it brought, still mixes that in, so its mesh looks
   darker far away than its impostor; so does a blended leaf or hair card (only a cut-out's copies
   are weighed so), and a picture a cut-out shares with a material drawn whole. A material whose

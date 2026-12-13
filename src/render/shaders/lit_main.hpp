@@ -19,10 +19,10 @@ vec3 litBy(vec3 n, vec3 flatNormal, vec3 v, vec3 l, vec3 light, vec3 albedo, vec
 void main() {
   noteBladeEdge();
   noteShrinking(fragTexCoord);
-  if (fadedAway(fragCopy)) discard;
+  bool faded = fadedAway(fragCopy);  // (left out once its texels are read: see copy_fade.hpp)
 #ifdef WATER
   if (waterEnabled > SWITCH_ON) {
-    if (alphaMixed < SWITCH_ON || waterReady < SWITCH_ON) discard;
+    if (faded || alphaMixed < SWITCH_ON || waterReady < SWITCH_ON) discard;
     finalColor = waterPixel();
     return;
   }
@@ -32,7 +32,7 @@ void main() {
   float alpha = opacity;
   bool covering = alphaToCoverage > SWITCH_ON;
   if (covering && !drawsImpostor()) alpha = coverage(alpha);  // (an impostor's says how much it covers)
-  if (covering ? alpha < EPSILON : leftOut(alpha)) discard;
+  if (faded || (covering ? alpha < EPSILON : leftOut(alpha))) discard;
   if (depthOnly > SWITCH_ON) {  // only its depth, of the samples its alpha covers
     finalColor = vec4(vec3(0.0), alpha);
     motionColor = vec4(0.0);

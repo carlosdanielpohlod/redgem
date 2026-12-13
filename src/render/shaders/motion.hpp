@@ -149,10 +149,10 @@ bool leftOut(float alpha) {
 }
 void main() {
   noteBladeEdge();
-  if (fadedAway(fragCopy)) discard;
+  bool faded = fadedAway(fragCopy);  // (left out once its texels are read: see copy_fade.hpp)
   float alpha = colDiffuse.a * baseTexel(fragTexCoord).a * fragColor.a;
   if (waterEnabled > SWITCH_ON) alpha = 1.0;
-  if (leftOut(alpha)) discard;
+  if (faded || leftOut(alpha)) discard;
   if (covering > SWITCH_ON) {
     finalColor = vec4(0.0, 0.0, 0.0, alpha);
     return;

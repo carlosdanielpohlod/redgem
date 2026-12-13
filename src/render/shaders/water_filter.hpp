@@ -26,7 +26,17 @@ WaterWaveNormal waterAddNormals(WaterWaveNormal a, WaterWaveNormal b) {
 // Finite log-band micro-height model. Equal L2 weights preserve the previous 0.30 slope energy.
 const float WATER_DETAIL_CLOCK = 0.4;
 const int WATER_DETAIL_COUNT = 12;
-const vec4 WATER_DETAIL_COMPONENTS[WATER_DETAIL_COUNT] = vec4[WATER_DETAIL_COUNT](
+// A table the shader indexes in a loop: held in the card's constants on the desktop (a default
+// uniform), where a constant one, once the compiler keeps the loop rolled in a large shader, is
+// copied into slow memory for every pixel; OpenGL ES has no default uniforms.
+#ifndef TABLE
+#ifdef GL_ES
+#define TABLE const
+#else
+#define TABLE uniform
+#endif
+#endif
+TABLE vec4 WATER_DETAIL_COMPONENTS[WATER_DETAIL_COUNT] = vec4[WATER_DETAIL_COUNT](
   vec4(0.9939367674, 0.1099531824, 0.5084255560, 0.158113883008),
   vec4(-0.2621564185, 0.9650253946, 0.3756597507, 0.158113883008),
   vec4(0.7183267597, 0.6957058763, 0.3210140430, 0.158113883008),
@@ -39,7 +49,7 @@ const vec4 WATER_DETAIL_COMPONENTS[WATER_DETAIL_COUNT] = vec4[WATER_DETAIL_COUNT
   vec4(-0.1094144198, 0.9939962197, 0.0516201463, 0.158113883008),
   vec4(0.8174767766, 0.5759615610, 0.0441111719, 0.158113883008),
   vec4(0.8991948659, -0.4375483894, 0.0325923661, 0.158113883008));
-const float WATER_DETAIL_PHASES[WATER_DETAIL_COUNT] = float[WATER_DETAIL_COUNT](
+TABLE float WATER_DETAIL_PHASES[WATER_DETAIL_COUNT] = float[WATER_DETAIL_COUNT](
   3.8832220775, 1.4832588477, 5.3664809252,
   2.9665176954, 0.5665544657, 4.4497765432,
   2.0498133134, 5.9330353909, 3.5330721612,

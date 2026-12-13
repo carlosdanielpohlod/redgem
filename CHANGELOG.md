@@ -39,14 +39,21 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   next. The pattern is new, the same everywhere.
 - A far tree's impostor is lit as its mesh with the sun from the side: its averaged normal stands
   for leaves facing every way, some of which turn toward a sun its mean is across from (about 12%
-  too dark before, under 5% now), as it does for the lamps.
+  too dark before, about 5% now), as it does for the lamps.
 - A far crown of cut-out leaves is as thin as its mesh's far level where the impostor takes over:
   the pictures read the leaves at about the size that level shows them, instead of at full size
   (about a quarter denser before).
-- Through the cross-fade from a mesh to its impostor, the impostor's dither picks among the pixels
-  the fade gives it, instead of against the same noise, which left out a share of the tree's
-  pixels wherever the pictures covered less than all of one (about 23% at the middle of the fade on
-  Mesa's software renderer).
+- Through the cross-fade from a mesh to its impostor, the tree keeps its pixels on every renderer.
+  A fading copy's pixels were left out before its texels were read, so the pictures' smaller copy,
+  picked by how their reads change across each 2 x 2 pixels, was undefined next to a pixel left out:
+  Mesa's software renderer read the impostor from the wrong copies there and lost a share of the
+  tree (about 23% at the middle of the fade, 9% once the dithers below were apart). The pixels go
+  once read, in the lit, motion and shadow passes. The impostor's own dither, of how much a texel
+  covers, also picks among the pixels the fade gives it, instead of against the same noise, which
+  left out the pixels the pictures covered less than all of.
+- The soft shadows' and the water's tables are held in the card's constants on the desktop: a lit
+  shader with every feature, grown a little, no longer copies them into slow memory for every
+  pixel (NVIDIA stops unrolling the loops over them in a large shader).
 - A cut-out's smaller copies, and the picture itself, give the texels round its edges the cut-out's
   colors, so no filter mixes in what lies round it (a far mesh of leaves on black darkened on
   software renderers).

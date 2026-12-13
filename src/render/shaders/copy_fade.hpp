@@ -18,7 +18,11 @@ float pixelNoise() { return fract(fract(NOISE_WEIGHTS.z * fract(dot(gl_FragCoord
 
 // Whether a pixel of a copy that is fading out (or in) by distance is left out: a share of the
 // pixels that grows as it fades. A copy fading in leaves out exactly the pixels that one fading
-// out over the same distances keeps, so two levels of detail cross over without a gap.
+// out over the same distances keeps, so two levels of detail cross over without a gap. A pixel left
+// out goes only once its texels are read: a picture's smaller copy is picked by how its reads
+// change across each 2 x 2 pixels, and a pixel gone before reading leaves that undefined on some
+// renderers (the software one read an impostor's pictures from the wrong copies, and lost a share
+// of its pixels, wherever the fade left out a neighbour).
 bool fadedAway(vec4 copy) {
   if (min(copy.x, copy.y) >= 1.0) return false;  // (most copies: no noise worked out)
   float noise = pixelNoise();

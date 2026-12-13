@@ -398,41 +398,38 @@ float normalsAlike() { return drawsImpostor() ? clamp(length(impostorHere.normal
 // eye, `l` toward a light of color `light`). The mean, lit as one leaf, misses light: with the light
 // off to its side, as many leaves turn toward it as away, and those toward it are lit on their face,
 // those away through their back, while the mean, across the light, is lit neither way. The leaves
-// are taken as some all facing the mean and the rest facing every way of the eye's side (whose mean
-// is half a unit long), as many as the mean's length says; those every way as four leaves tilted
-// from the mean as far as their average, one turned toward the light, one away, two across.
-const float LEAVES_EVERY_WAY = 0.5;      // the mean's length, leaves facing every way of one side
-const float LEAVES_TILT_SIN = 0.8660254;  // the sine of their tilt, whose cosine is that mean
-const float LEAVES_QUARTER = 0.25;       // each of the four's share
-const vec3 LEAVES_UP = vec3(0.0, 1.0, 0.0);
-const vec3 LEAVES_SIDEWAYS = vec3(1.0, 0.0, 0.0);
+// are taken as some all facing the mean and the rest facing every way of the eye's side, each seen
+// as much as it faces the eye (as a picture's texels saw them, so their mean is two thirds of a unit
+// long), as many as the mean's length says. Those every way catch on their faces, on average,
+// 2 / (3 pi) ((pi - a) cos a + sin a) of the light, `a` the angle between the mean and the light
+// (two thirds facing it, a fifth across it, none facing away), and through their backs as much as
+// the angle from the mean's back says; the glare round the light comes through the share of them
+// turned away from it ((1 - facing) / 2). Their sheen averages out.
+const float LEAVES_EVERY_WAY = 2.0 / 3.0;      // the mean's length, leaves seen facing every way of one side
+const float LEAVES_CAUGHT = 2.0 / (3.0 * PI);  // (of the light those catch, the angle's terms aside)
+const float LEAVES_HALF = 0.5;                 // the share of them turned away, the light at right angles
+float caughtEveryWay(float facing) {
+  float c = clamp(facing, -1.0, 1.0);
+  return LEAVES_CAUGHT * ((PI - acos(c)) * c + sqrt(1.0 - c * c));
+}
 float leavesSpread() { return clamp((1.0 - normalsAlike()) / (1.0 - LEAVES_EVERY_WAY), 0.0, 1.0); }
 
-vec3 leafLit(vec3 n, vec3 v, vec3 l, vec3 light, vec3 albedo, vec3 f0, float rough, float metal) {
-  return lightSurface(n, v, l, light * PI, albedo, f0, rough, metal) + throughLeaf(n, v, l, light, albedo);
-}
-
-// Across the mean toward the light (or, with the light straight along it, any way across).
-vec3 acrossToward(vec3 n, vec3 l) {
-  vec3 across = l - n * dot(n, l);
-  if (dot(across, across) > IMPOSTOR_TINY) return normalize(across);
-  return normalize(cross(n, abs(n.y) < LEAVES_TILT_SIN ? LEAVES_UP : LEAVES_SIDEWAYS));
-}
-
-vec3 leavesEveryWay(vec3 n, vec3 v, vec3 l, vec3 light, vec3 albedo, vec3 f0, float rough, float metal) {
-  vec3 toward = acrossToward(n, l) * LEAVES_TILT_SIN;
-  vec3 side = cross(n, toward);
-  vec3 middle = n * LEAVES_EVERY_WAY;
-  vec3 lit = leafLit(middle + toward, v, l, light, albedo, f0, rough, metal) + leafLit(middle - toward, v, l, light, albedo, f0, rough, metal);
-  lit += leafLit(middle + side, v, l, light, albedo, f0, rough, metal) + leafLit(middle - side, v, l, light, albedo, f0, rough, metal);
-  return lit * LEAVES_QUARTER;
-}
+// Leaves are what lets light through (foliage): another impostor (a rock, a wall) keeps its mean
+// lit as one surface, scaled by its length as before. A mean shorter than leaves facing every way
+// give is a crown's edge, averaged with the empty texels round it: scaled down by as much.
+const float LEAVES_LEAST_SPREAD = 0.05;  // spread this little: the leaves all but alike, lit as the mean
+bool litAsOne(float spread) { return foliageTranslucency <= 0.0 || spread < LEAVES_LEAST_SPREAD; }
 
 vec3 leavesLit(vec3 n, vec3 v, vec3 l, vec3 light, vec3 albedo, vec3 f0, float rough, float metal) {
-  vec3 alike = leafLit(n, v, l, light, albedo, f0, rough, metal);
+  float facing = dot(n, l);
+  float glare = pow(clamp(dot(-v, l), 0.0, 1.0), LEAF_GLARE_POWER);
+  vec3 tint = leafTint(albedo) * light * foliageTranslucency;
+  vec3 alike = lightSurface(n, v, l, light * PI, albedo, f0, rough, metal) + tint * (litThrough(n, l) ? mix(-facing, glare, LEAF_GLARE_SHARE) : 0.0);
   float spread = leavesSpread();
-  if (spread <= 0.0) return alike;
-  return mix(alike, leavesEveryWay(n, v, l, light, albedo, f0, rough, metal), spread);
+  if (litAsOne(spread)) return alike * normalsAlike();
+  vec3 faces = (1.0 - metal) * albedo * light * caughtEveryWay(facing);
+  vec3 backs = tint * mix(caughtEveryWay(-facing), glare * (1.0 - facing) * LEAVES_HALF, LEAF_GLARE_SHARE);
+  return mix(alike, faces + backs, spread) * min(normalsAlike() / LEAVES_EVERY_WAY, 1.0);
 }
 
 // Where the surface is in the world: on the mesh, or where the impostor's pictures say, off its quad.
@@ -486,7 +483,8 @@ layout(location = 1) out vec4 bakedSurface;
 
 inline constexpr const char* kImpostorBakeMain = R"GLSL(
 const float BAKE_HALF = 0.5;
-// The size a part's picture is read at: as a picture's texels see it, half a level sharper. Its
+// The size a part's picture is cut out at: as a picture's texels see it, half a level sharper (its
+// colors are read at full size, whatever its smaller copies mixed in round its edges). Its
 // smaller copies thin a cut-out's leaves and needles out of the cut, and the far level of the mesh
 // the impostor takes over from shows them so: read at full size, the pictures held all of each
 // leaf, and the crown came out about a quarter denser than that mesh's. Half a level sharper, as a
@@ -494,8 +492,9 @@ const float BAKE_HALF = 0.5;
 // crown some 20 m across): from there out, the impostor's own smaller copies keep what was drawn.
 const float BAKE_LEVEL_BIAS = -0.5;
 void main() {
-  vec4 texel = texture(texture0, fragTexCoord, BAKE_LEVEL_BIAS);
-  if (texel.a * colDiffuse.a * fragColor.a < alphaCutoff) discard;
+  vec4 texel = textureLod(texture0, fragTexCoord, 0.0);  // (its colors at full size)
+  float cut = texture(texture0, fragTexCoord, BAKE_LEVEL_BIAS).a;
+  if (cut * colDiffuse.a * fragColor.a < alphaCutoff) discard;
   vec3 color = srgbFromLinear(linearFromSrgb(texel.rgb) * colDiffuse.rgb * fragColor.rgb);
   vec3 n = normalize(fragNormal);
   if (!gl_FrontFacing) n = -n;

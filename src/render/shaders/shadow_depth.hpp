@@ -34,7 +34,8 @@ enum class CasterDepth { AsDrawn, FromPictures };
 inline constexpr const char* kDepthCut = R"GLSL(
 // Whether a pixel casts no shadow: its copy faded that far, or its material cut out there.
 bool leftOut() {
-  return fadedAway(fragCopy) || colDiffuse.a * coverageTexel(fragTexCoord) * fragColor.a < alphaCutoff;
+  float cover = coverageTexel(fragTexCoord);  // (read before a faded pixel goes: see copy_fade.hpp)
+  return fadedAway(fragCopy) || colDiffuse.a * cover * fragColor.a < alphaCutoff;
 }
 )GLSL";
 
