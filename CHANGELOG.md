@@ -15,6 +15,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+### Fixed
+
+- Water foam, waterfall ropes and foam pools look the same on every graphics card. Their noise was
+  hashed through a sine, which each card and driver rounds its own way, so the pattern (how much
+  foam a pool showed on dry ground, how hard a sheet's sides were) changed from one card to the
+  next. The pattern is new, the same everywhere.
+
 ## [0.9.0] - 2026-12-12
 
 ### Migrating
