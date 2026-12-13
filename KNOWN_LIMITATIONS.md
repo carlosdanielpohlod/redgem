@@ -44,6 +44,12 @@ the same pull request.
     the mesh, a crown some 20 pixels across, loses a few of its edge pixels there (6 pixels of
     cover). A crown of 700 leaves at 30 m, its impostor in its own shadow, keeps 0.79 of its light
     where its mesh keeps 0.83 (0.03 allowed), on a card too (see the impostors' limits below).
+  the CI's Linux runner draws them, while a graphics card passes them. One more is left out there:
+  a far tree's mesh at 240 m, 15 degrees up (a crown some 20 pixels across) loses a few edge pixels
+  on llvmpipe (6 pixels of cover) a card keeps, so its impostor, the card's to the pixel, covers
+  18.6 pixels more than it against 15.6 allowed; that one cover check of
+  `impostor_fidelity_render_test.cpp` is skipped on llvmpipe. The three, in
+  `tests/render_system/`, measured against what each allows:
   - `water_pond_render_test.cpp`: a waterfall into the pond shows 22 hard steps across its sides
     (under 20 allowed).
   - `waterfall_ropes_render_test.cpp`: a sheet whose ropes are twice as far apart shows 5.6 ropes
@@ -198,11 +204,9 @@ the same pull request.
   a much smaller or larger tree, comes out fuller or thinner than that level (with the default
   atlas, a 20 m maple's impostor covers within 4% of its far level from 60 to 150 m, 6% more at
   45 m). Their light is that on leaves facing every way round each texel's mean normal, as many
-  as its length says: within about 5% of the mesh's with the sun behind the eye, overhead, from
-  the side, behind or low in front (5.2% too dark from the side, which a graphics card fails
-  against the 5% its test allows). Drawn as near as 30 m, a dense crown's impostor in its own
-  shadow darkens more than its mesh (0.79 of its light kept against 0.83); from 60 m out the two
-  agree within 0.01. A cut-out's smaller copies leave out what lies round its leaves, but a leaf picture with no alpha (its leaves cut by the mesh's own outline) on a
+  as its length says: within 5% of the mesh's with the sun behind the eye, overhead, from the side
+  (4.8% too dark), behind or low in front. A crown of cut-out leaves under the sun high in front is
+  3.1% brighter than its far mesh, which its test (2% allowed) fails on a graphics card. A cut-out's smaller copies leave out what lies round its leaves, but a leaf picture with no alpha (its leaves cut by the mesh's own outline) on a
   dark surround, or a KTX2 one with the copies it brought, still mixes that in, so its mesh looks
   darker far away than its impostor; so does a blended leaf or hair card (only a cut-out's copies
   are weighed so), and a picture a cut-out shares with a material drawn whole. A material whose

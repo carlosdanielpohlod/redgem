@@ -163,9 +163,13 @@ vec3 impostorPoint() { return (fragLocal - impostorCenter) / impostorShape.y; }
 // How much of a pixel the pictures' alpha says is covered. Their smaller copies keep each texel's
 // share of what was drawn (averaged), so from afar the alpha is that share as it is, and a crown
 // drawn dithered or by the picture's samples by it keeps as much of the sky hidden as the mesh,
-// soft, with its holes. Seen larger than its texels (near), the alpha is sharpened about the
-// middle, to an edge about a pixel wide instead of a blur.
+// soft, with its holes. Seen larger than its texels by more than twice (near), the alpha is
+// sharpened about the middle, to an edge about a pixel wide instead of a blur. Not before: a texel
+// a pixel or two across is mostly a share of leaves too small to draw, and sharpened about the
+// middle (most a little over half covered) the crown came out denser than its mesh where the
+// impostor takes over (some 6% at 45 m).
 const float IMPOSTOR_CUT = 0.5;
+const float SHARPEN_FROM = 2.0;  // pixels a texel spans before its alpha is sharpened
 float pictureTexelsPerPixel() {
   vec3 point = impostorPoint();
   float across = max(length(dFdx(point)), length(dFdy(point)));
@@ -173,7 +177,7 @@ float pictureTexelsPerPixel() {
   return across * pictureTexels * IMPOSTOR_HALF;  // (the point spans the picture over 2)
 }
 float pixelCover(float alpha) {
-  float sharpen = 1.0 / clamp(pictureTexelsPerPixel(), IMPOSTOR_TINY, 1.0);
+  float sharpen = 1.0 / clamp(pictureTexelsPerPixel() * SHARPEN_FROM, IMPOSTOR_TINY, 1.0);
   return clamp((alpha - IMPOSTOR_CUT) * sharpen + IMPOSTOR_CUT, 0.0, 1.0);
 }
 
@@ -244,6 +248,7 @@ vec2 heaviestCell(ImpostorCells cells) {
 ImpostorCells coverCells;
 vec3 coverPoint = vec3(0.0);
 vec3 coverRay = vec3(0.0);
+float coverShare = 0.0;  // how much of the pixel the picture covers, before its dither
 
 // How far toward the pass's eye (in radii from the sphere's middle) the surface lies at the pixel:
 // the shadow is cast from there, not from the quad. Read from the picture nearest the eye's
@@ -263,6 +268,7 @@ float impostorCoverage() {
   coverRay = impostorRay();
   vec3 spot = coverageSpot(pickedCell(coverCells), coverPoint, coverRay);
   float cover = pixelCover(texture(texture0, spot.xy).a * spot.z);
+  coverShare = cover;
   return cover > keptNoise(fragCopy) ? 1.0 : 0.0;
 }
 
@@ -414,21 +420,19 @@ float caughtEveryWay(float facing) {
 }
 float leavesSpread() { return clamp((1.0 - normalsAlike()) / (1.0 - LEAVES_EVERY_WAY), 0.0, 1.0); }
 
-// Leaves are what lets light through (foliage): another impostor (a rock, a wall) keeps its mean
-// lit as one surface, scaled by its length as before. A mean shorter than leaves facing every way
-// give is a crown's edge, averaged with the empty texels round it: scaled down by as much.
-bool litAsOne() { return foliageTranslucency <= 0.0; }
-
+// The same for every impostor: a rock's or a wall's texels, all but alike, are lit as their mean;
+// leaves that let no light through (no translucency) are lit on their faces alone. A crown's edge,
+// whose mean the empty texels round it shortened, is lit as leaves facing every way, not dimmed:
+// how much of the pixel it covers is its cover's to say.
 vec3 leavesLit(vec3 n, vec3 v, vec3 l, vec3 light, vec3 albedo, vec3 f0, float rough, float metal) {
   float facing = dot(n, l);
   float glare = pow(clamp(dot(-v, l), 0.0, 1.0), LEAF_GLARE_POWER);
   vec3 tint = leafTint(albedo) * light * foliageTranslucency;
   vec3 alike = lightSurface(n, v, l, light * PI, albedo, f0, rough, metal) + tint * (litThrough(n, l) ? mix(-facing, glare, LEAF_GLARE_SHARE) : 0.0);
-  if (litAsOne()) return alike * normalsAlike();
   float spread = leavesSpread();
   vec3 faces = (1.0 - metal) * albedo * light * caughtEveryWay(facing);
   vec3 backs = tint * mix(caughtEveryWay(-facing), glare * (1.0 - facing) * LEAVES_HALF, LEAF_GLARE_SHARE);
-  return mix(alike, faces + backs, spread) * min(normalsAlike() / LEAVES_EVERY_WAY, 1.0);
+  return mix(alike, faces + backs, spread);
 }
 
 // Where the surface is in the world: on the mesh, or where the impostor's pictures say, off its quad.

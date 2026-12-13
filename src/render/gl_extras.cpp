@@ -569,4 +569,15 @@ std::uint64_t timer_nanoseconds(unsigned int query) {
 
 #endif
 
+std::vector<float> uniform_floats(unsigned int program, const std::string& name, int count, int components) {
+  std::vector<float> floats(static_cast<std::size_t>(count) * static_cast<std::size_t>(components), 0.0f);
+  for (int i = 0; i < count; ++i) {
+    const std::string entry = name + "[" + std::to_string(i) + "]";
+    const GLint location = glGetUniformLocation(program, entry.c_str());
+    if (location >= 0)
+      glGetUniformfv(program, location, &floats[static_cast<std::size_t>(i) * static_cast<std::size_t>(components)]);
+  }
+  return floats;
+}
+
 }  // namespace redgem::render_detail

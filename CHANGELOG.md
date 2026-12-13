@@ -39,7 +39,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   next. The pattern is new, the same everywhere.
 - A far tree's impostor is lit as its mesh with the sun from the side: its averaged normal stands
   for leaves facing every way, some of which turn toward a sun its mean is across from (about 12%
-  too dark before, about 5% now), as it does for the lamps.
+  too dark before, under 5% now), as it does for the lamps, for every impostor alike (a crown of
+  leaves that let no light through too; a crown's edge is no longer dimmed by the empty texels
+  round it).
+- A far crown's impostor shades itself as its mesh does: each pixel of its shadow is cast from a
+  depth through the crown as deep as the sun's light gets before that share of the crown stops it,
+  instead of from the crown's surface toward the sun, which shaded a leaf just inside the sunlit
+  side by all of the crown (a dense crown 30 m out kept 0.79 of its light against its mesh's 0.83).
+- An impostor's texels a pixel or two across are no longer sharpened about half covered, which made
+  a crown denser than its mesh where the impostor takes over (some 6% at 45 m).
 - A far crown of cut-out leaves is as thin as its mesh's far level where the impostor takes over:
   the pictures read the leaves at about the size that level shows them, instead of at full size
   (about a quarter denser before).
@@ -51,9 +59,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   once read, in the lit, motion and shadow passes. The impostor's own dither, of how much a texel
   covers, also picks among the pixels the fade gives it, instead of against the same noise, which
   left out the pixels the pictures covered less than all of.
-- The soft shadows' and the water's tables are held in the card's constants on the desktop: a lit
-  shader with every feature, grown a little, no longer copies them into slow memory for every
-  pixel (NVIDIA stops unrolling the loops over them in a large shader).
+- The soft shadows' and the water's tables are uniforms on the desktop, which the engine sets once
+  each program links (their numbers are kept once, in `shader_tables.hpp`; OpenGL ES gets them
+  written in as constants): a lit shader with every feature, grown a little, no longer copies them
+  into slow memory for every pixel (NVIDIA stops unrolling the loops over them in a large shader),
+  and no driver is left to honour a uniform's initializer.
 - A cut-out's smaller copies, and the picture itself, give the texels round its edges the cut-out's
   colors, so no filter mixes in what lies round it (a far mesh of leaves on black darkened on
   software renderers).

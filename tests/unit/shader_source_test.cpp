@@ -4,7 +4,6 @@
 #include <array>
 #include <cmath>
 #include <limits>
-#include <regex>
 #include <string>
 #include <vector>
 
@@ -22,6 +21,7 @@
 #include "render/shaders/motion.hpp"
 #include "render/shaders/panorama.hpp"
 #include "render/shaders/particle.hpp"
+#include "render/shaders/shader_tables.hpp"
 #include "render/shaders/shadow_depth.hpp"
 #include "render/shaders/sky.hpp"
 #include "render/shaders/temporal.hpp"
@@ -237,12 +237,11 @@ constexpr float kMinimumDirectionSpread = 0.5f;     // waves spread on both side
 using WaterComponent = std::array<float, kWaveFields>;
 
 std::vector<WaterComponent> water_components() {
-  const std::string source = shaders::kWaterWaves;
-  const std::regex declaration(R"(WATER_COMPONENT_[0-9]+ = vec4\(([^,]+), ([^,]+), ([^,]+), ([^)]+)\))");
   std::vector<WaterComponent> components;
-  for (auto it = std::sregex_iterator(source.begin(), source.end(), declaration); it != std::sregex_iterator(); ++it) {
+  for (int wave = 0; wave < shaders::kWaterWaveCount; ++wave) {
     WaterComponent component{};
-    for (std::size_t field = 0; field < kWaveFields; ++field) component[field] = std::stof((*it)[field + 1].str());
+    for (std::size_t field = 0; field < kWaveFields; ++field)
+      component[field] = shaders::kWaterComponents[static_cast<std::size_t>(wave) * kWaveFields + field];
     components.push_back(component);
   }
   return components;
@@ -373,4 +372,31 @@ TEST_CASE("the lit shader reads the air's haze and clouds only when the scene ha
   CHECK(contains(shaders::lit_fragment(air), std::string("uniform sampler2D ") + shaders::kAerialTable));
   CHECK_FALSE(contains(shaders::lit_fragment(), shaders::kAerialTable));
   CHECK(shaders::lit_fragment(air) != shaders::lit_fragment());
+}
+
+namespace {
+
+constexpr const char* kSoftDiscMark = "REDGEM_TABLE(SOFT_DISC)";
+constexpr const char* kUnknownMark = "REDGEM_TABLE(NO_SUCH_TABLE)";
+
+}  // namespace
+
+TEST_CASE("a table named in a shader becomes a uniform the engine sets, or on OpenGL ES its numbers") {
+  const std::string source = std::string("before\n") + kSoftDiscMark + "\nafter";
+  const std::string uniform = shaders::with_tables(source, false);
+  CHECK(contains(uniform, "uniform vec2 SOFT_DISC[" + std::to_string(shaders::kSoftTaps) + "];"));
+  CHECK_FALSE(contains(uniform, shaders::kTableMarkOpen));
+  const std::string constant = shaders::with_tables(source, true);
+  CHECK(contains(constant, "const vec2 SOFT_DISC[" + std::to_string(shaders::kSoftTaps) + "] = vec2["));
+  CHECK(contains(constant, "vec2(-0.94"));  // (the first tap, to nine digits)
+  CHECK(contains(constant, "after"));
+}
+
+TEST_CASE("a table no engine table is called is left for the compiler to refuse") {
+  CHECK(shaders::with_tables(kUnknownMark, false) == kUnknownMark);
+}
+
+TEST_CASE("every engine shader comes out with its tables declared") {
+  for (const std::string& source : kEngineShaders)
+    CHECK_FALSE(contains(shaders::for_this_gpu(source.c_str()), shaders::kTableMarkOpen));
 }

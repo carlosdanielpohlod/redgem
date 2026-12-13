@@ -50,11 +50,28 @@ inline constexpr const char* kPictureDepthMain = R"GLSL(
 // lamps' look at it in perspective, from its quad). The vertex stage says which: no eye's place for the sun.
 bool castsFromPicture() { return drawsImpostor() && fragImpostorView.w <= IMPOSTOR_ON; }
 
+// The depth (in radii toward the sun from the crown's middle) a pixel casts from. Its picture shows
+// the crown's surface toward the sun, but the leaves that block the sun lie through the crown
+// behind it: cast from the surface alone, a leaf just inside the crown's sunlit side was shaded by
+// all of the crown. So each pixel casts from a depth its own noise picks, as deep as a ray from the
+// sun has gone before it meets that share of the cover the picture shows: leaves spread evenly
+// through the crown, from its surface to as far past the middle, the share of a ray they have
+// stopped grows as 1 - (1 - cover)^(depth / chord), most of it in the crown's first leaves.
+const vec2 DEPTH_NOISE_SHIFT = vec2(47.0, 17.0);  // pixels: away from the noise that picks its cover
+const float MOST_CAST_COVER = 0.99;               // (all of it would stop a ray at once)
+float depthNoise() { return fract(NOISE_WEIGHTS.z * fract(dot(gl_FragCoord.xy + DEPTH_NOISE_SHIFT, NOISE_WEIGHTS.xy))); }
+float castDepth() {
+  float front = coverDepth();
+  float cover = clamp(coverShare, IMPOSTOR_TINY, MOST_CAST_COVER);
+  float through = log(1.0 - depthNoise() * cover) / log(1.0 - cover);  // 0 at the surface, 1 past the middle
+  return mix(front, -abs(front), through);
+}
+
 // How much nearer the sun than its quad the impostor's surface lies, in the map's depth (the sun's
 // projection keeps depth even: its third column's third element over 2 a meter).
 float pictureDepthShift() {
   if (!castsFromPicture()) return 0.0;
-  return IMPOSTOR_HALF * matProjection[2][2] * coverDepth() * impostorShape.y * fragImpostorEye.w;
+  return IMPOSTOR_HALF * matProjection[2][2] * castDepth() * impostorShape.y * fragImpostorEye.w;
 }
 
 void main() {

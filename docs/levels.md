@@ -508,8 +508,9 @@ dark as its mesh instead of paler with the sun behind the eye, and as bright wit
 side, where some of the leaves turn toward it though their mean does not. The pictures read a
 cut-out's leaves at about the size its far level shows them where the impostor takes over, so the
 crown is as thin as that level's (its smaller copies leave out more of each leaf), not fuller. A copy also casts its shadow as its picture seen
-from the sun, each pixel from the depth that picture shows: the crown's side toward the sun shades
-its far side, and a copy shades itself about as much as its mesh would (a lamp's shadow is still
+from the sun, each pixel from a depth through the crown behind the surface that picture shows (as
+deep as the sun's light gets before that share of the crown stops it): the crown's side toward the
+sun shades its far side, and a copy shades itself about as much as its mesh would (a lamp's shadow is still
 cast from the copy's card through its middle). Only impostors write that depth, in a shadow program
 of their own, so the rest of a scene's casters keep the card's early depth test. It cross-fades with the level before
 over `fade` meters, through the same dithered pixels as the levels of detail; its own dither, of
