@@ -48,6 +48,7 @@ constexpr const char* kDefineWord = "#define ";
 const std::string kEngineShaders[] = {shaders::lit_vertex(),
                                       shaders::lit_fragment(),
                                       shaders::depth_fragment(),
+                                      shaders::depth_fragment(shaders::CasterDepth::FromPictures),
                                       shaders::kSkyVertex,
                                       shaders::sky_fragment(),
                                       shaders::sky_picture_fragment(),
@@ -194,7 +195,7 @@ TEST_CASE("the lit pass and the shadow map's leave out the same pixels of a fadi
 }
 
 TEST_CASE("the shadow map reads an impostor's cut-out and the depth its picture shows, none of its normals") {
-  const std::string depth = shaders::depth_fragment();
+  const std::string depth = shaders::depth_fragment(shaders::CasterDepth::FromPictures);
   CHECK(depth.find("impostorCoverage()") != std::string::npos);
   // The depth (the surface's alpha), read at full size from the picture nearest the sun.
   CHECK(depth.find(std::string("textureLod(") + shaders::kImpostorSurface) != std::string::npos);
@@ -205,6 +206,12 @@ TEST_CASE("the shadow map reads an impostor's cut-out and the depth its picture 
     CHECK(source.find("impostorTexel()") != std::string::npos);
     CHECK(source.find(shaders::kImpostorSurface) != std::string::npos);
   }
+}
+
+TEST_CASE("only the impostors' shadow program writes its pixels' depth: every other caster keeps early depth tests") {
+  constexpr const char* kWritesDepth = "gl_FragDepth";
+  CHECK_FALSE(contains(shaders::depth_fragment(shaders::CasterDepth::AsDrawn), kWritesDepth));
+  CHECK(contains(shaders::depth_fragment(shaders::CasterDepth::FromPictures), kWritesDepth));
 }
 
 TEST_CASE("the coating shader is enabled only when a scene asks for layered materials") {

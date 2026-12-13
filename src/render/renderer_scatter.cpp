@@ -222,8 +222,16 @@ void Renderer::Impl::send_level_scale(const Shader& program, const render_detail
   render_detail::send(program, levels.scale, bias);
 }
 
+void Renderer::Impl::send_level_scale(bool depth_pass, float bias) {
+  if (!depth_pass) return send_level_scale(shader, lit_uniforms.levels, bias);
+  for (const render_detail::DepthProgram* program : depth_programs())
+    send_level_scale(program->shader, program->uniforms.levels, bias);
+}
+
 const render_detail::LevelUniforms& Renderer::Impl::levels_of(const Shader& program) const {
-  if (program.id == depth_shader.id) return depth_uniforms.levels;
+  for (const render_detail::DepthProgram* depth : depth_programs()) {
+    if (program.id == depth->shader.id) return depth->uniforms.levels;
+  }
   if (program.id == motion_shader.id) return motion_uniforms.levels;
   return lit_uniforms.levels;
 }

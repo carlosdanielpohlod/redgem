@@ -59,8 +59,8 @@ std::array<float, render_math::kMaxLocalShadows * kFloatsPerShadow> shadow_views
 
 void Renderer::Impl::draw_local_shadows(Vec3 viewer) {
   if (!local_shadows_wanted()) return send_no_local_shadows();
-  send(depth_shader, depth_uniforms.time, now());
-  send(depth_shader, depth_uniforms.view_position, to_raylib(viewer));
+  send_depth(&DepthUniforms::time, now());
+  send_depth(&DepthUniforms::view_position, to_raylib(viewer));
   const double game_near = rlGetCullDistanceNear();
   const double game_far = rlGetCullDistanceFar();
   BeginTextureMode(local_shadow);

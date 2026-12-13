@@ -184,8 +184,8 @@ void Renderer::Impl::draw_view_model_depth(const render_math::ViewModelSunView& 
 }
 
 void Renderer::Impl::draw_view_model_casters(Vec3 viewer) {
-  send(depth_shader, depth_uniforms.view_position, render_math::to_raylib(viewer));
-  send_level_scale(depth_shader, depth_uniforms.levels, render_math::kNoLevelBias);
+  send_depth(&DepthUniforms::view_position, render_math::to_raylib(viewer));
+  send_level_scale(true, render_math::kNoLevelBias);
   batches.start();
   gather_view_model(false, viewer, true);
   gather_view_model(true, viewer, true);

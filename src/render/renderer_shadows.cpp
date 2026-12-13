@@ -115,8 +115,8 @@ void Renderer::Impl::draw_shadow_map(const Camera3D& camera, const Environment& 
 void Renderer::Impl::draw_sun_depth(const Camera3D& camera, Vec3 to_sun, const Environment& env) {
   Cascades cascades = render_math::fit_cascades(cascade_camera(camera, view_tan_half_fov, view_aspect), to_sun,
                                                 env.shadow_cascades, env.shadow_distance);
-  send(depth_shader, depth_uniforms.time, now());
-  send(depth_shader, depth_uniforms.view_position, camera.position);
+  send_depth(&DepthUniforms::time, now());
+  send_depth(&DepthUniforms::view_position, camera.position);
   const double game_near = rlGetCullDistanceNear();
   const double game_far = rlGetCullDistanceFar();
   note_view_reach(camera, to_sun, sun_size_of(env));
@@ -283,9 +283,9 @@ void Renderer::Impl::draw_build_part(int cascade) {
   shadow_nearer_count = build.nearer_count;
   shadow_casters = Casters::Held;
   shadow_share = {build.part, build.parts};
-  send(depth_shader, depth_uniforms.time, build.time);
+  send_depth(&DepthUniforms::time, build.time);
   build.target.light = draw_depth_from(sun_camera(build.target.cascade), build.viewer);
-  send(depth_shader, depth_uniforms.time, now());
+  send_depth(&DepthUniforms::time, now());
   shadow_casters = Casters::All;
   shadow_share = {};
   rlEnableFramebuffer(shadow.id);

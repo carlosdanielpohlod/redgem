@@ -17,6 +17,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- The sun's shadow map is faster where far trees are impostors: only the impostors write each
+  pixel's depth from their pictures, in a shadow program of their own drawn after the other
+  casters, so every other caster keeps the card's early depth test, and an impostor reads that
+  depth only for the pixels it casts from.
 - A scene with every lit feature at once (water, the atmosphere, a terrain's layers, a coating,
   soft shadows and a sky picture) and the air starting away from the eye (`fog_start` or
   `fog_ramp`) no longer draws about 4 times slower: the sky picture's light is summed without a
