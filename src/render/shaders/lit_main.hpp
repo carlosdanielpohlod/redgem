@@ -22,8 +22,10 @@ void main() {
   bool faded = fadedAway(fragCopy);  // (left out once its texels are read: see copy_fade.hpp)
 #ifdef WATER
   if (waterEnabled > SWITCH_ON) {
-    if (faded || alphaMixed < SWITCH_ON || waterReady < SWITCH_ON) discard;
-    finalColor = waterPixel();
+    if (alphaMixed < SWITCH_ON || waterReady < SWITCH_ON) discard;
+    vec4 water = waterPixel();
+    if (faded) discard;
+    finalColor = water;
     return;
   }
 #endif

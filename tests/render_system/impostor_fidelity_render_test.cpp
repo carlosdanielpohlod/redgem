@@ -852,9 +852,11 @@ constexpr int kLookViews = 8;
 constexpr int kOneSample = 0;          // the environment's msaa: one sample a pixel
 constexpr int kSeveralSamples = 4;     // ... and several, alpha to coverage on
 constexpr int kLookSettleFrames = 24;  // frames the temporal smoothing takes to settle a crown
-// Share of the mesh's brightness the impostor's may differ by, whichever way the sun comes from (its
-// pictures soften the darkest gaps between the mesh's leaves: a little paler, the sun high in front).
-constexpr double kMostLevelOff = 0.05;
+// Share of the mesh's brightness the impostor's may differ by, the sun high in front, and from off
+// the eye's side (where the leaves its texels stand for are taken to face every way round their
+// mean: the mesh's own leaves face some ways more than others).
+constexpr double kMostLevelOff = 0.03;
+constexpr double kMostAsideLevelOff = 0.05;
 constexpr double kMostGrainGained = 1.1;  // times the impostor's grain with one sample a pixel
 
 // The tree's green leaves in the sun, under the usual sky, smoothed with the frames before, drawn
@@ -944,10 +946,13 @@ namespace {
 // in front of it. The leaves under a far pixel face every way: some of them catch a sun from the
 // side, which their mean normal (facing the eye) does not.
 constexpr Vec3 kSunsOffAxis[] = {{1.0f, 0.35f, 0.0f}, {0.3f, 0.35f, -1.0f}, {-0.4f, 0.3f, 1.0f}};
+constexpr float kSunNameScale = 10.0f;  // a sun's x and z, in tenths, in its pictures' names
 
 double crown_level(RenderStage& stage, Vec3 to_sun, float impostor_from, const std::vector<std::size_t>& pixels) {
-  const Picture tree =
-      draw_tree_in(stage, look_scene(kLookEye, kOneSample, to_sun), impostor_from, false, "impostor_look_aside");
+  const std::string name = std::string("impostor_look_aside_") + (impostor_from == kNever ? "mesh_" : "impostor_") +
+                           std::to_string(static_cast<int>(to_sun.x * kSunNameScale)) + "_" +
+                           std::to_string(static_cast<int>(to_sun.z * kSunNameScale));
+  const Picture tree = draw_tree_in(stage, look_scene(kLookEye, kOneSample, to_sun), impostor_from, false, name);
   return mean_level(tree, pixels);
 }
 
@@ -965,7 +970,7 @@ TEST_CASE("a far crown's impostor is lit as its mesh under a sun from the side, 
     const double meshes = crown_level(stage, to_sun, kNever, pixels);
     const double impostors = crown_level(stage, to_sun, kAlways, pixels);
     MESSAGE("crown brightness: mesh " << meshes << ", impostor " << impostors);
-    CHECK(std::fabs(impostors - meshes) <= meshes * kMostLevelOff);
+    CHECK(std::fabs(impostors - meshes) <= meshes * kMostAsideLevelOff);
   }
 }
 

@@ -417,16 +417,15 @@ float leavesSpread() { return clamp((1.0 - normalsAlike()) / (1.0 - LEAVES_EVERY
 // Leaves are what lets light through (foliage): another impostor (a rock, a wall) keeps its mean
 // lit as one surface, scaled by its length as before. A mean shorter than leaves facing every way
 // give is a crown's edge, averaged with the empty texels round it: scaled down by as much.
-const float LEAVES_LEAST_SPREAD = 0.05;  // spread this little: the leaves all but alike, lit as the mean
-bool litAsOne(float spread) { return foliageTranslucency <= 0.0 || spread < LEAVES_LEAST_SPREAD; }
+bool litAsOne() { return foliageTranslucency <= 0.0; }
 
 vec3 leavesLit(vec3 n, vec3 v, vec3 l, vec3 light, vec3 albedo, vec3 f0, float rough, float metal) {
   float facing = dot(n, l);
   float glare = pow(clamp(dot(-v, l), 0.0, 1.0), LEAF_GLARE_POWER);
   vec3 tint = leafTint(albedo) * light * foliageTranslucency;
   vec3 alike = lightSurface(n, v, l, light * PI, albedo, f0, rough, metal) + tint * (litThrough(n, l) ? mix(-facing, glare, LEAF_GLARE_SHARE) : 0.0);
+  if (litAsOne()) return alike * normalsAlike();
   float spread = leavesSpread();
-  if (litAsOne(spread)) return alike * normalsAlike();
   vec3 faces = (1.0 - metal) * albedo * light * caughtEveryWay(facing);
   vec3 backs = tint * mix(caughtEveryWay(-facing), glare * (1.0 - facing) * LEAVES_HALF, LEAF_GLARE_SHARE);
   return mix(alike, faces + backs, spread) * min(normalsAlike() / LEAVES_EVERY_WAY, 1.0);
