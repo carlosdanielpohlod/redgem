@@ -57,13 +57,17 @@ vec3 sky(vec3 direction, float blur) {
 
 vec3 intoPicture(vec3 d) { return vec3(d.x * skyTurn.x - d.z * skyTurn.y, d.y, d.x * skyTurn.y + d.z * skyTurn.x); }
 
-// What a matte surface facing `n` receives from the picture (render_math::irradiance_toward).
+// What a matte surface facing `n` receives from the picture (render_math::irradiance_toward). Each
+// term is written out, every index fixed: a table of the terms summed in a loop is one the compiler
+// may keep in slow memory once the shader grows (each of its dozens of calls a copy, filled for every
+// pixel), which made a lit shader with all its features and a fog start 4 times slower.
 vec3 pictureIrradiance(vec3 n) {
   vec3 d = intoPicture(n);
-  float basis[SKY_HARMONICS] = float[SKY_HARMONICS](BAND0, BAND1 * d.y, BAND1 * d.z, BAND1 * d.x, BAND2_CROSS * d.x * d.y,
-      BAND2_CROSS * d.y * d.z, BAND2_ZONAL * (THREE * d.z * d.z - 1.0), BAND2_CROSS * d.x * d.z, BAND2_SQUARE * (d.x * d.x - d.y * d.y));
-  vec3 total = vec3(0.0);
-  for (int i = 0; i < SKY_HARMONICS; ++i) total += skyIrradiance[i] * basis[i];
+  vec3 band1 = skyIrradiance[1] * d.y + skyIrradiance[2] * d.z + skyIrradiance[3] * d.x;
+  vec3 crosses = skyIrradiance[4] * (d.x * d.y) + skyIrradiance[5] * (d.y * d.z) + skyIrradiance[7] * (d.x * d.z);
+  vec3 zonal = skyIrradiance[6] * (BAND2_ZONAL * (THREE * d.z * d.z - 1.0));
+  vec3 square = skyIrradiance[8] * (BAND2_SQUARE * (d.x * d.x - d.y * d.y));
+  vec3 total = skyIrradiance[0] * BAND0 + band1 * BAND1 + crosses * BAND2_CROSS + zonal + square;
   return max(total, vec3(0.0)) * skyIntensity;
 }
 
