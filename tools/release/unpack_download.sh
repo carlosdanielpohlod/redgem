@@ -25,6 +25,18 @@ expect_success() {
   echo "$*: ${output##*$'\n'}"
 }
 
+# Unpacks zip $1 into folder $2: with unzip where the system has it, else with Python's zipfile
+# (GitHub's Windows images no longer carry unzip in Git's tools).
+unzip_into() {
+  if command -v unzip > /dev/null; then
+    unzip -q "$1" -d "$2"
+  elif python3 -c '' 2> /dev/null; then  # (run, not looked up: Windows has a python3 that only says to install it)
+    python3 -m zipfile -e "$1" "$2"
+  else
+    python -m zipfile -e "$1" "$2"
+  fi
+}
+
 # How each program is run, set by unpack: the editor, the relay, the game server and the test tool.
 EDITOR_RUN=()
 RELAY_RUN=()
@@ -59,7 +71,7 @@ unpack() {
       return
       ;;
     "${WINDOWS_DOWNLOAD}")
-      unzip -q "${archive}" -d "${work}"
+      unzip_into "${archive}" "${work}"
       bin="${ROOT}"
       suffix=".exe"
       ;;
