@@ -283,6 +283,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A scene with every lit feature at once (water, the atmosphere, a terrain's layers, a coating,
+  soft shadows and a sky picture) and the air starting away from the eye (`fog_start` or
+  `fog_ramp`) no longer draws about 4 times slower: the sky picture's light is summed without a
+  table the card kept in slow memory for every pixel.
 - A far tree's impostor no longer shades itself as a flat card through its crown's middle, which
   left its near half unshaded and cut a hard-edged dark patch along the middle: its shadow is cast
   from the depth its picture seen from the sun shows, so it shades itself about as its mesh does.
