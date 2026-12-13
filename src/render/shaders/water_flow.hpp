@@ -39,11 +39,14 @@ const vec2 WATER_SHEET_FREQUENCY = vec2(2.4, 0.16);
 const vec2 WATER_SHEET_FINE_FREQUENCY = vec2(8.0, 0.55);
 const vec2 WATER_SHEET_CLUMP_FREQUENCY = vec2(3.0, 1.1);
 // Irregular ropes: each moved across (wider and narrower, nearer and farther from the next), by noise
-// across the sheet that stays put as the water falls, and broken off and started again at heights of
+// that stays put as the water falls and changes slowly down the sheet too (so a rope meanders down the
+// fall instead of running straight at its own offset), and broken off and started again at heights of
 // its own, the gaps falling with the water.
 const float WATER_ROPE_WANDER = 0.35;      // of the spacing: how far a rope strays across, most irregular,
 const float WATER_ROPE_WANDER_SPAN = 0.4;  // ropes: how slowly that changes across (neighbors stray alike)
 const float WATER_ROPE_WANDER_ROW = 7.3;   // cells: where in the noise it is read
+const float WATER_ROPE_MEANDER = 0.48;     // inverse meters: how slowly it changes down the sheet, a bend
+                                           // every two meters or so whatever the ropes' length
 const float WATER_ROPE_BREAKS = 8.0;       // how many times as often along a rope it may break off,
 const float WATER_ROPE_GAPS = 0.6;         // the share of the noise's range that is gaps, most irregular,
 const float WATER_ROPE_GAP_SOFTNESS = 0.15;
@@ -98,6 +101,8 @@ const float WATER_SHEET_DEEP_TINT = 0.3;     // how much the hollows take the wa
                                              // coming back from deep in it, through clear water
 // Fine streaks down it, and packets of air it falls in one after another, moving with it (inverse
 // meters across and along): what shows how fast it falls, and keeps it from looking like a curtain.
+// Ropes spaced wider (rope_spacing) get streaks as much wider in them, not as many fine ones as before
+// between them; ropes spaced closer keep the usual streaks (finer would fade out nearer the eye).
 const vec2 WATER_SHEET_STREAK_FREQUENCY = vec2(14.0, 0.8);
 const vec2 WATER_SHEET_PACKET_FREQUENCY = vec2(2.5, 1.4);
 const float WATER_SHEET_PACKING = 0.4;      // how much lighter and darker than the mean the packets are
@@ -346,7 +351,8 @@ float waterSheetClumps() {
 // moved across as much as they are irregular.
 vec2 waterRopeAt(vec2 at, vec2 ropes) {
   if (waterRopes.z <= 0.0) return at;
-  float wander = (waterFoamNoise(vec2(at.x * ropes.x * WATER_ROPE_WANDER_SPAN, WATER_ROPE_WANDER_ROW)) - HALF) / HALF;
+  vec2 cell = vec2(at.x * ropes.x * WATER_ROPE_WANDER_SPAN, at.y * WATER_ROPE_MEANDER + WATER_ROPE_WANDER_ROW);
+  float wander = (waterFoamNoise(cell) - HALF) / HALF;
   return vec2(at.x + waterRopes.z * wander * WATER_ROPE_WANDER / ropes.x, at.y);
 }
 // How much of an irregular rope is left at `at` (1 all of it): gaps where it has broken off, at heights
@@ -387,7 +393,7 @@ float waterSheetMoving(vec2 frequency, float footprint) {
 // How much lighter (over 1) or darker white water is here than on average: its fine streaks, and the
 // packets of air it falls in, one after another.
 float waterSheetTexture(float footprint) {
-  float streaks = waterSheetMoving(WATER_SHEET_STREAK_FREQUENCY, footprint) - HALF;
+  float streaks = waterSheetMoving(WATER_SHEET_STREAK_FREQUENCY * vec2(min(waterRopes.x, 1.0), 1.0), footprint) - HALF;
   float packets = smoothstep(0.0, 1.0, waterSheetMoving(WATER_SHEET_PACKET_FREQUENCY, footprint)) - HALF;
   return 1.0 + (streaks * WATER_SHEET_STREAKING + packets * WATER_SHEET_PACKING) / HALF;  // (each half a range)
 }

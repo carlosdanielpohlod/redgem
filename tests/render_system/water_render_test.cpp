@@ -1507,7 +1507,7 @@ constexpr std::size_t kFoamMinimumCrossings = 100;  // old 31 cm cells cannot pr
                                                     // rows
 constexpr double kFoamMeanTolerance = 0.025;  // finite 4096-cell quadrature error plus 8-bit readback quantization
 constexpr double kFoamVisibleMean = 0.1;
-constexpr const char* kFoamSourceStart = "const vec2 WATER_FOAM_HASH_DIRECTION";
+constexpr const char* kFoamSourceStart = "const uvec2 WATER_FOAM_HASH_SCALE";
 constexpr const char* kFoamSourceEnd = "vec3 waterCompose(";
 constexpr const char* kFoamCoverageHead = R"GLSL(#version 330
 uniform vec2 waterSurface;

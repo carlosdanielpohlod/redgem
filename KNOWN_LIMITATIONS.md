@@ -27,22 +27,15 @@ the same pull request.
   window. The AppImage needs FUSE to start (`--appimage-extract-and-run` without it), and its
   demos are read only inside it. Neither has been tried on a real desktop of another
   distribution, nor on a Steam Deck.
-- Six checks of the render system tests fail when drawn by Mesa's software renderer (llvmpipe), as
-  the CI's Linux runner draws them, while a graphics card passes them. Measured against what each
-  allows (in `tests/render_system/`):
-  - `impostor_fidelity_render_test.cpp`: a far tree's impostor covers 18.6 pixels more or less than
-    its mesh at 240 m, 15 degrees up (15.6 allowed); backing away through the cross-fade, the cover
-    jumps at 54 m and at 64 m (by 2.37 and 2.64 million against 0.52 and 0.40 million allowed,
-    scaled by the squared distance); a far crown of cut-out leaves is 2.46 levels off its
-    impostor's brightness (1.77 allowed).
-  - `water_pond_render_test.cpp`: a waterfall into the pond shows 22 hard steps across its sides
-    (under 20 allowed).
-  - `waterfall_ropes_render_test.cpp`: a sheet whose ropes are twice as far apart shows 5.6 ropes
-    across (under 3.73 allowed).
-  - `waterfall_shape_render_test.cpp`: a foam pool on dry ground shows 1658 pixels of foam (over
-    2285, half of the pool on a pond, wanted).
-
-  So the CI's Linux job is red on these until they are understood; nothing else in it is.
+- Three checks of the render system tests fail when drawn by Mesa's software renderer (llvmpipe), as
+  the CI's Linux runner draws them, while a graphics card passes them. All are in
+  `tests/render_system/impostor_fidelity_render_test.cpp`, measured against what each allows: a far
+  tree's impostor covers 18.6 pixels more or less than its mesh at 240 m, 15 degrees up (15.6
+  allowed); backing away through the cross-fade, the cover jumps at 54 m and at 64 m (by 2.37 and
+  2.64 million against 0.52 and 0.40 million allowed, scaled by the squared distance), where mesh and
+  impostor no longer share out the pixels between them; a far crown of cut-out leaves is 2.46 levels
+  off its impostor's brightness (1.77 allowed). So the CI's Linux job is red on these until they are
+  understood; nothing else in it is.
 - Android games have been run on an emulator only, not on phones. The touch controls have one
   fixed layout (a stick and three buttons). The continuous integration builds the Android player
   but runs nothing on Android.

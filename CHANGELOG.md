@@ -15,6 +15,19 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+### Changed
+
+- Irregular waterfall ropes (`rope_irregularity:`) meander down the fall, a bend every two meters or
+  so whatever their `rope_length:`, instead of each running straight at its own offset. Ropes spaced
+  wider (`rope_spacing:`) get as much wider streaks, not as many fine ones between them as before;
+  ropes spaced closer keep the usual streaks.
+
+### Fixed
+
+- Water foam, waterfall ropes and foam pools look the same on every graphics card. Their noise was
+  hashed through a sine, which each card and driver rounds its own way, so the pattern (how much
+  foam a pool showed on dry ground, how hard a sheet's sides were) changed from one card to the
+  next. The pattern is new, the same everywhere.
 ### Fixed
 
 - The sun's shadow map is faster where far trees are impostors: only the impostors write each
