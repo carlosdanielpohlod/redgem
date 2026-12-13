@@ -17,9 +17,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
-- Irregular waterfall ropes (`rope_irregularity:`) meander down the fall instead of each running
-  straight at its own offset, and a sheet's fine streaks are as far apart as its ropes
-  (`rope_spacing:`): wider ropes get wider streaks, not as many fine ones between them as before.
+- Irregular waterfall ropes (`rope_irregularity:`) meander down the fall, a bend every two meters or
+  so whatever their `rope_length:`, instead of each running straight at its own offset. Ropes spaced
+  wider (`rope_spacing:`) get as much wider streaks, not as many fine ones between them as before;
+  ropes spaced closer keep the usual streaks.
 
 ### Fixed
 

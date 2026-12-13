@@ -518,14 +518,15 @@ bool waterFoamSurfaceSlope(vec3 geometric, out vec2 slope) {
   return true;
 }
 
-// Foam is a continuous world-space band, rather than a uniform white intersection line.
 // The hash of a noise cell, in whole numbers (no sine, whose precision every graphics card
 // and driver rounds its own way), so every card draws the same foam, ropes and pools.
 const uvec2 WATER_FOAM_HASH_SCALE = uvec2(1597334673u, 3812015801u);  // large odd numbers: every bit mixed
 const uint WATER_FOAM_HASH_MIX = 2246822519u;                          // (and once more, after a shift)
 const uint WATER_FOAM_HASH_SHIFT = 16u;
 const uint WATER_FOAM_HASH_LAST_SHIFT = 13u;
-const float WATER_FOAM_HASH_RANGE = 1.0 / 4294967295.0;  // a 32-bit hash to 0..1
+const uint WATER_FOAM_HASH_KEPT = 8u;                  // bits dropped: a float holds 24 exactly
+const float WATER_FOAM_HASH_RANGE = 1.0 / 16777216.0;  // the 24 bits kept to 0..1 (never 1)
+// Foam is a continuous world-space band, rather than a uniform white intersection line.
 const float WATER_FOAM_PATCH_FREQUENCY = 0.7;  // inverse meters: broad shore patches
 const float WATER_FOAM_GRAIN_FREQUENCY = 14.0;  // inverse meters: a few centimeters' porous coverage
 const vec2 WATER_FOAM_GRAIN_OFFSET = vec2(7.3, -2.8);
@@ -550,7 +551,7 @@ float waterFoamHash(vec2 p) {  // (p is a cell's corner: whole numbers)
   uvec2 scaled = uvec2(ivec2(p)) * WATER_FOAM_HASH_SCALE;
   uint mixed = scaled.x ^ scaled.y;
   mixed = (mixed ^ (mixed >> WATER_FOAM_HASH_SHIFT)) * WATER_FOAM_HASH_MIX;
-  return float(mixed ^ (mixed >> WATER_FOAM_HASH_LAST_SHIFT)) * WATER_FOAM_HASH_RANGE;
+  return float((mixed ^ (mixed >> WATER_FOAM_HASH_LAST_SHIFT)) >> WATER_FOAM_HASH_KEPT) * WATER_FOAM_HASH_RANGE;
 }
 
 float waterFoamNoise(vec2 p) {
