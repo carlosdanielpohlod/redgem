@@ -87,8 +87,8 @@ bool Renderer::Impl::apply_factors(const MaterialDesc& factors, render_math::Alp
   send_uv_sets(factors, pass);
   const render_math::AlphaTest test = render_math::alpha_test(factors, wind, pass);
   if (pass == render_math::AlphaPass::Shadow) {
-    send(depth_shader, depth_uniforms.alpha_cutoff, test.cutoff);
-    send(depth_shader, depth_uniforms.wind, test.sway);
+    send(caster().shader, caster().uniforms.alpha_cutoff, test.cutoff);
+    send(caster().shader, caster().uniforms.wind, test.sway);
   } else if (for_temporal(pass)) {
     send_motion_alpha(test, pass == render_math::AlphaPass::Cover);
   } else {
@@ -118,7 +118,8 @@ void Renderer::Impl::send_alpha(const render_math::AlphaTest& test) {
 void Renderer::Impl::send_uv_sets(const MaterialDesc& factors, render_math::AlphaPass pass) {
   const auto base = static_cast<float>(factors.uv_sets.base_color);
   if (pass == render_math::AlphaPass::Shadow) {
-    send_base_uv(depth_shader, {depth_uniforms.base_color_set, depth_uniforms.uv_turn, depth_uniforms.uv_offset}, base,
+    const DepthUniforms& uniforms = caster().uniforms;
+    send_base_uv(caster().shader, {uniforms.base_color_set, uniforms.uv_turn, uniforms.uv_offset}, base,
                  factors.uv_transform);
   } else if (for_temporal(pass)) {
     send_base_uv(motion_shader, {motion_uniforms.base_color_set, motion_uniforms.uv_turn, motion_uniforms.uv_offset},
@@ -221,8 +222,7 @@ render_math::View Renderer::Impl::objects_view_of(bool depth_pass, Vec3 viewer, 
 std::size_t Renderer::Impl::draw_objects(bool depth_pass, Vec3 viewer, float detail_angle, float level_bias,
                                          float copy_angle) {
   const render_math::View view = objects_view_of(depth_pass, viewer, detail_angle, level_bias, copy_angle);
-  send_level_scale(depth_pass ? depth_shader : shader, depth_pass ? depth_uniforms.levels : lit_uniforms.levels,
-                   level_bias);
+  send_level_scale(depth_pass, level_bias);
   gather_copies(view, depth_pass);
   objects_view = view;
   const std::size_t first = append_slots(slots, batches.slots());
@@ -231,6 +231,7 @@ std::size_t Renderer::Impl::draw_objects(bool depth_pass, Vec3 viewer, float det
   finish_lit_pass(objects);
   if (covering) cover_edges(false);
   end_mesh_pass();
+  if (depth_pass) cast_pictures(first, view);
   return first;
 }
 
@@ -256,8 +257,29 @@ render_math::View Renderer::Impl::view_of(bool depth_pass, Vec3 viewer, float de
 }
 
 void Renderer::Impl::draw_batches(std::size_t first, ObjectPass& pass) {
-  for (const render_math::InstanceBatch& batch : batches.batches()) draw_batch(batch, first, pass);
+  for (const render_math::InstanceBatch& batch : batches.batches()) {
+    if (!cast_by_other_program(batch, pass)) draw_batch(batch, first, pass);
+  }
   use_level_range(render_math::kOwnRange, pass);  // (what draws after the pass reads its records')
+}
+
+bool Renderer::Impl::cast_by_other_program(const render_math::InstanceBatch& batch, const ObjectPass& pass) const {
+  if (pass.alpha != render_math::AlphaPass::Shadow) return false;
+  return render_math::is_impostor_mesh(batch.mesh) != casting_pictures;
+}
+
+void Renderer::Impl::cast_pictures(std::size_t first, const render_math::View& view) {
+  const auto& drawn = batches.batches();
+  const bool any = std::any_of(drawn.begin(), drawn.end(), [](const render_math::InstanceBatch& batch) {
+    return render_math::is_impostor_mesh(batch.mesh);
+  });
+  if (!any) return;
+  casting_pictures = true;
+  ObjectPass pictures = object_pass(true, view);
+  draw_batches(first, pictures);
+  face_forward(pictures);
+  end_mesh_pass();
+  casting_pictures = false;
 }
 
 void Renderer::Impl::draw_staged(std::size_t first, ObjectPass& pass, bool depth_stages) {
@@ -296,8 +318,8 @@ bool Renderer::Impl::waits_for_shading(const MaterialDesc& factors, const Object
 
 Renderer::Impl::ObjectPass Renderer::Impl::object_pass(bool depth_pass, const render_math::View& view) {
   return ObjectPass{
-      begin_mesh_pass(depth_pass ? depth_shader : shader, depth_pass ? depth_instance_slot : lit_instance_slot),
-      depth_pass ? depth_uniforms.skinned : lit_uniforms.skinned,
+      begin_mesh_pass(depth_pass ? caster().shader : shader, depth_pass ? caster().instance_slot : lit_instance_slot),
+      depth_pass ? caster().uniforms.skinned : lit_uniforms.skinned,
       depth_pass ? depth_morph_locations() : lit_morph_locations(),
       depth_pass ? render_math::AlphaPass::Shadow : render_math::AlphaPass::Opaque, view};
 }

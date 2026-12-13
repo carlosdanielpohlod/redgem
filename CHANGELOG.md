@@ -283,6 +283,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- The sun's shadow map is faster where far trees are impostors: only the impostors write each
+  pixel's depth from their pictures, in a shadow program of their own drawn after the other
+  casters, so every other caster keeps the card's early depth test, and an impostor reads that
+  depth only for the pixels it casts from.
 - A far tree's impostor no longer shades itself as a flat card through its crown's middle, which
   left its near half unshaded and cut a hard-edged dark patch along the middle: its shadow is cast
   from the depth its picture seen from the sun shows, so it shades itself about as its mesh does.

@@ -164,7 +164,9 @@ the same pull request.
   glows (emission) is not in them. Their shadows are the picture seen from the sun, a little softer
   at its edges than the mesh's; a copy's shadow on itself is cast from the depth that one picture
   shows (a few percent lighter than the mesh's own on a full crown), and a lamp's shadow from its
-  card through the crown's middle. On a coarse grid (`impostor_views:` 4 or 6), a copy seen from
+  card through the crown's middle. Writing that depth costs the sun's shadow pass more than a flat
+  card did where many far copies cast (about 5 ms of 20 on a forest at high quality): their own
+  pixels get no early depth tests. On a coarse grid (`impostor_views:` 4 or 6), a copy seen from
   between its pictures well over the horizon (about 30 degrees up) still lets a little more of the
   sky through its crown than the mesh does: the nearest pictures are far round it. Its shadow keeps
   the pictures' mean cover (one picture read a pixel), a little lighter there than its fuller crown.
