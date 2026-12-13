@@ -429,9 +429,10 @@ struct Renderer::Impl {
   RenderTexture2D water_background{};  // immutable opaque color and depth for the water pass
   // The shadow map's two programs (shaders::CasterDepth): most casters', which keeps early depth
   // tests, and the impostors', drawn after them; and whether the impostors' is drawing.
-  render_detail::DepthProgram depth;
+  render_detail::DepthProgram drawn_depth;
   render_detail::DepthProgram picture_depth;
   bool casting_pictures = false;
+  bool pictures_apart = false;  // the depth pass being drawn leaves its impostors to the impostors' program (the sun's)
   int lit_instance_slot = render_detail::kNoLocation;  // the vertex attribute each copy's record number goes to
   Shader sky_shader{};
   // The air's tables, and its sky as a picture (renderer_atmosphere.cpp).
@@ -963,8 +964,8 @@ struct Renderer::Impl {
     return MorphLocations{uniforms.morph_first, uniforms.morph_vertices, uniforms.blades, uniforms.impostor};
   }
   // The shadow map's program drawing now, and both (what every pass sends them both).
-  const render_detail::DepthProgram& caster() const { return casting_pictures ? picture_depth : depth; }
-  std::array<const render_detail::DepthProgram*, 2> depth_programs() const { return {&depth, &picture_depth}; }
+  const render_detail::DepthProgram& caster() const { return casting_pictures ? picture_depth : drawn_depth; }
+  std::array<const render_detail::DepthProgram*, 2> depth_programs() const { return {&drawn_depth, &picture_depth}; }
   // The blades of the scene's blade meshes after `first`, their looks and their pictures' blades.
   void note_blade_meshes(const SceneDesc& desc, std::size_t first);
   const std::vector<float>& columns_of(const SceneDesc& desc, int material);
@@ -1081,6 +1082,8 @@ struct Renderer::Impl {
   bool cast_by_other_program(const render_math::InstanceBatch& batch, const ObjectPass& pass) const;
   // The shadow pass's impostors, after its other casters, with the program that writes their depth.
   void cast_pictures(std::size_t first, const render_math::View& view);
+  // Whether the pass being set up looks from the sun (keeps sizes): where impostors cast from their pictures.
+  bool sun_view() const;
   // The pass's batches; when `depth_stages`, in the camera's opaque stages (see depth_first).
   void draw_staged(std::size_t first, ObjectPass& pass, bool depth_stages);
   // The depth stage of the camera's opaque pass (see depth_first), leaving it at the next stage.

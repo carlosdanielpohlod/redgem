@@ -229,8 +229,8 @@ void Renderer::Impl::send_level_scale(bool depth_pass, float bias) {
 }
 
 const render_detail::LevelUniforms& Renderer::Impl::levels_of(const Shader& program) const {
-  for (const render_detail::DepthProgram* caster : depth_programs()) {
-    if (program.id == caster->shader.id) return caster->uniforms.levels;
+  for (const render_detail::DepthProgram* depth : depth_programs()) {
+    if (program.id == depth->shader.id) return depth->uniforms.levels;
   }
   if (program.id == motion_shader.id) return motion_uniforms.levels;
   return lit_uniforms.levels;

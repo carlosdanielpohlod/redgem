@@ -70,7 +70,7 @@ void Renderer::Impl::load_pipeline() {
 }
 
 void Renderer::Impl::find_pass_uniforms() {
-  find_depth_program(depth);
+  find_depth_program(drawn_depth);
   find_depth_program(picture_depth);
   motion_uniforms = find_motion_uniforms(motion_shader);
   motion_instance_slot = find_instance_slot(motion_shader);
@@ -84,7 +84,7 @@ void Renderer::Impl::find_depth_program(DepthProgram& program) {
 }
 
 void Renderer::Impl::compile_shaders() {
-  depth.shader = compile_shader(shaders::lit_vertex().c_str(), shaders::depth_fragment().c_str(), "shadow depth");
+  drawn_depth.shader = compile_shader(shaders::lit_vertex().c_str(), shaders::depth_fragment().c_str(), "shadow depth");
   picture_depth.shader =
       compile_shader(shaders::lit_vertex().c_str(), shaders::depth_fragment(shaders::CasterDepth::FromPictures).c_str(),
                      "impostor shadow depth");
@@ -131,7 +131,7 @@ void Renderer::Impl::compile_lit(const shaders::LitFeatures& features) {
   shader = compile_shader(shaders::lit_vertex().c_str(), shaders::lit_fragment(features).c_str(), "lit");
   lit_uniforms = find_lit_uniforms(shader);
   lit_water = find_water_uniforms(shader);
-  for (DepthProgram* caster : {&depth, &picture_depth}) caster->water = find_water_uniforms(caster->shader);
+  for (DepthProgram* program : {&drawn_depth, &picture_depth}) program->water = find_water_uniforms(program->shader);
   motion_water = find_water_uniforms(motion_shader);
   lit_instance_slot = find_instance_slot(shader);
   lit_motion = find_motion_uniforms(shader);
@@ -207,10 +207,10 @@ void Renderer::Impl::release_sky() {
 }
 
 void Renderer::Impl::release_shaders() {
-  for (Shader* program : {&shader, &depth.shader, &panorama_shader, &occlusion_shader, &sky_shader, &particle_shader,
-                          &glow_limit_shader, &bright_shader, &blur_shader, &composite_shader, &antialias_shader,
-                          &motion_shader, &temporal_shader, &sharpen_shader, &particle_shadow_shader, &luminance_shader,
-                          &adapt_shader, &decal_shader, &motion_resolve_shader}) {
+  for (Shader* program : {&shader, &drawn_depth.shader, &panorama_shader, &occlusion_shader, &sky_shader,
+                          &particle_shader, &glow_limit_shader, &bright_shader, &blur_shader, &composite_shader,
+                          &antialias_shader, &motion_shader, &temporal_shader, &sharpen_shader, &particle_shadow_shader,
+                          &luminance_shader, &adapt_shader, &decal_shader, &motion_resolve_shader}) {
     release_shader(*program);
   }
   release_shader(picture_depth.shader);

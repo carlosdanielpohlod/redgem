@@ -19,6 +19,9 @@ namespace {
 
 using namespace render_detail;
 using render_math::kOff;
+
+// A projection whose last element is above this keeps sizes: the sun's (shaders/impostor.hpp's ORTHOGRAPHIC).
+constexpr float kOrthographicCorner = 0.5f;
 using render_math::kOn;
 using render_math::to_raylib;
 
@@ -226,12 +229,13 @@ std::size_t Renderer::Impl::draw_objects(bool depth_pass, Vec3 viewer, float det
   gather_copies(view, depth_pass);
   objects_view = view;
   const std::size_t first = append_slots(slots, batches.slots());
+  pictures_apart = depth_pass && sun_view();
   ObjectPass objects = object_pass(depth_pass, view);
   draw_sized(first, objects, depth_pass);
   finish_lit_pass(objects);
   if (covering) cover_edges(false);
   end_mesh_pass();
-  if (depth_pass) cast_pictures(first, view);
+  if (pictures_apart) cast_pictures(first, view);
   return first;
 }
 
@@ -264,22 +268,26 @@ void Renderer::Impl::draw_batches(std::size_t first, ObjectPass& pass) {
 }
 
 bool Renderer::Impl::cast_by_other_program(const render_math::InstanceBatch& batch, const ObjectPass& pass) const {
-  if (pass.alpha != render_math::AlphaPass::Shadow) return false;
+  if (pass.alpha != render_math::AlphaPass::Shadow || !pictures_apart) return false;
   return render_math::is_impostor_mesh(batch.mesh) != casting_pictures;
 }
+
+bool Renderer::Impl::sun_view() const { return rlGetMatrixProjection().m15 > kOrthographicCorner; }
 
 void Renderer::Impl::cast_pictures(std::size_t first, const render_math::View& view) {
   const auto& drawn = batches.batches();
   const bool any = std::any_of(drawn.begin(), drawn.end(), [](const render_math::InstanceBatch& batch) {
     return render_math::is_impostor_mesh(batch.mesh);
   });
-  if (!any) return;
-  casting_pictures = true;
-  ObjectPass pictures = object_pass(true, view);
-  draw_batches(first, pictures);
-  face_forward(pictures);
-  end_mesh_pass();
-  casting_pictures = false;
+  if (any) {
+    casting_pictures = true;
+    ObjectPass pictures = object_pass(true, view);
+    draw_batches(first, pictures);
+    face_forward(pictures);
+    end_mesh_pass();
+    casting_pictures = false;
+  }
+  pictures_apart = false;
 }
 
 void Renderer::Impl::draw_staged(std::size_t first, ObjectPass& pass, bool depth_stages) {

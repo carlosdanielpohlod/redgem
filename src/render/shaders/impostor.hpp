@@ -239,20 +239,29 @@ vec2 heaviestCell(ImpostorCells cells) {
   return w.y >= w.z ? cells.second : cells.third;
 }
 
+// The pixel's pictures, where on the quad it lies and the eye's ray through it: set by
+// impostorCoverage, for coverDepth.
+ImpostorCells coverCells;
+vec3 coverPoint = vec3(0.0);
+vec3 coverRay = vec3(0.0);
+
 // How far toward the pass's eye (in radii from the sphere's middle) the surface lies at the pixel:
 // the shadow is cast from there, not from the quad. Read from the picture nearest the eye's
 // direction for every pixel (not the one each square picks), so that neighbouring squares cast
 // from one surface, and at full size (the smaller copies average the leaves' depth with the empty
-// texels' middle plane). Asked only for the pixels impostorCoverage keeps.
+// texels' middle plane). Asked after impostorCoverage, only for the pixels it keeps.
 float coverDepth() {
-  vec2 spot = coverageSpot(heaviestCell(impostorCells(impostorEye())), impostorPoint(), impostorRay()).xy;
+  vec2 spot = coverageSpot(heaviestCell(coverCells), coverPoint, coverRay).xy;
   return textureLod(impostorSurface, spot, 0.0).a * GRID_SPAN - 1.0;
 }
 
 // 1 where the picture covers the pixel, 0 where not: each pixel by the pixel's noise (copy_fade.hpp)
 // against how much of it is covered, so a far crown's shadow keeps its share of light and dark.
 float impostorCoverage() {
-  vec3 spot = coverageSpot(pickedCell(impostorCells(impostorEye())), impostorPoint(), impostorRay());
+  coverCells = impostorCells(impostorEye());
+  coverPoint = impostorPoint();
+  coverRay = impostorRay();
+  vec3 spot = coverageSpot(pickedCell(coverCells), coverPoint, coverRay);
   float cover = pixelCover(texture(texture0, spot.xy).a * spot.z);
   return cover > pixelNoise() ? 1.0 : 0.0;
 }
