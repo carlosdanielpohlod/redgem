@@ -231,6 +231,7 @@ constexpr std::pair<int MotionUniforms::*, const char*> kMotionUniforms[] = {
 // raylib's name for a table's entries' type.
 int uniform_type(const shaders::ShaderTable& table) {
   if (table.components == shaders::kVec4) return SHADER_UNIFORM_VEC4;
+  if (table.components == shaders::kVec3) return SHADER_UNIFORM_VEC3;
   return table.components == shaders::kVec2 ? SHADER_UNIFORM_VEC2 : SHADER_UNIFORM_FLOAT;
 }
 

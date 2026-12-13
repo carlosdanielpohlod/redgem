@@ -59,11 +59,12 @@ bool castsFromPicture() { return drawsImpostor() && fragImpostorView.w <= IMPOST
 // stopped grows as 1 - (1 - cover)^(depth / chord), most of it in the crown's first leaves.
 const vec2 DEPTH_NOISE_SHIFT = vec2(47.0, 17.0);  // pixels: away from the noise that picks its cover
 const float MOST_CAST_COVER = 0.99;               // (all of it would stop a ray at once)
+const float LEAST_CAST_COVER = 1e-3;              // (less, the logarithms below are rounding alone)
 float depthNoise() { return fract(NOISE_WEIGHTS.z * fract(dot(gl_FragCoord.xy + DEPTH_NOISE_SHIFT, NOISE_WEIGHTS.xy))); }
 float castDepth() {
   float front = coverDepth();
-  float cover = clamp(coverShare, IMPOSTOR_TINY, MOST_CAST_COVER);
-  float through = log(1.0 - depthNoise() * cover) / log(1.0 - cover);  // 0 at the surface, 1 past the middle
+  float cover = clamp(coverShare, LEAST_CAST_COVER, MOST_CAST_COVER);
+  float through = clamp(log(1.0 - depthNoise() * cover) / log(1.0 - cover), 0.0, 1.0);  // 0 at the surface, 1 past the middle
   return mix(front, -abs(front), through);
 }
 

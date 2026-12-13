@@ -164,10 +164,10 @@ vec3 impostorPoint() { return (fragLocal - impostorCenter) / impostorShape.y; }
 // share of what was drawn (averaged), so from afar the alpha is that share as it is, and a crown
 // drawn dithered or by the picture's samples by it keeps as much of the sky hidden as the mesh,
 // soft, with its holes. Seen larger than its texels by more than twice (near), the alpha is
-// sharpened about the middle, to an edge about a pixel wide instead of a blur. Not before: a texel
-// a pixel or two across is mostly a share of leaves too small to draw, and sharpened about the
-// middle (most a little over half covered) the crown came out denser than its mesh where the
-// impostor takes over (some 6% at 45 m).
+// sharpened about the middle, toward an edge about a pixel wide instead of a blur (a texel four
+// pixels across, to about a pixel and a third). Not before: a texel a pixel or two across is mostly
+// a share of leaves too small to draw, and sharpened about the middle (most a little over half
+// covered) the crown came out denser than its mesh where the impostor takes over.
 const float IMPOSTOR_CUT = 0.5;
 const float SHARPEN_FROM = 2.0;  // pixels a texel spans before its alpha is sharpened
 float pictureTexelsPerPixel() {
@@ -177,7 +177,7 @@ float pictureTexelsPerPixel() {
   return across * pictureTexels * IMPOSTOR_HALF;  // (the point spans the picture over 2)
 }
 float pixelCover(float alpha) {
-  float sharpen = 1.0 / clamp(pictureTexelsPerPixel() * SHARPEN_FROM, IMPOSTOR_TINY, 1.0);
+  float sharpen = max(1.0 / max(pictureTexelsPerPixel(), IMPOSTOR_TINY) - (SHARPEN_FROM - 1.0), 1.0);
   return clamp((alpha - IMPOSTOR_CUT) * sharpen + IMPOSTOR_CUT, 0.0, 1.0);
 }
 

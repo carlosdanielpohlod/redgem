@@ -392,8 +392,11 @@ TEST_CASE("a table named in a shader becomes a uniform the engine sets, or on Op
   CHECK(contains(constant, "after"));
 }
 
-TEST_CASE("a table no engine table is called is left for the compiler to refuse") {
-  CHECK(shaders::with_tables(kUnknownMark, false) == kUnknownMark);
+TEST_CASE("a table no engine table is called is left for the compiler to refuse, the next still declared") {
+  const std::string source = std::string(kUnknownMark) + "\n" + kSoftDiscMark;
+  const std::string declared = shaders::with_tables(source, false);
+  CHECK(contains(declared, kUnknownMark));
+  CHECK(contains(declared, "uniform vec2 SOFT_DISC["));
 }
 
 TEST_CASE("every engine shader comes out with its tables declared") {

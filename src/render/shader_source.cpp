@@ -61,20 +61,24 @@ const ShaderTable* table_named(const std::string& name) {
   return nullptr;
 }
 
+// The mark at `at` replaced by its table's declaration; where to look for the next one (past an
+// unknown mark, left for the compiler to refuse; nowhere past one never closed).
+std::size_t expand_table(std::string& source, std::size_t at, bool constants) {
+  const std::size_t name_at = at + std::string(kTableMarkOpen).size();
+  const std::size_t close = source.find(kTableMarkClose, name_at);
+  if (close == std::string::npos) return std::string::npos;
+  const ShaderTable* table = table_named(source.substr(name_at, close - name_at));
+  if (table == nullptr) return close;
+  const std::string declared = declaration(*table, constants);
+  source.replace(at, close + 1 - at, declared);
+  return at + declared.size();
+}
+
 }  // namespace
 
 std::string with_tables(std::string source, bool constants) {
   std::size_t at = 0;
-  while ((at = source.find(kTableMarkOpen, at)) != std::string::npos) {
-    const std::size_t name_at = at + std::string(kTableMarkOpen).size();
-    const std::size_t close = source.find(kTableMarkClose, name_at);
-    const ShaderTable* table =
-        close == std::string::npos ? nullptr : table_named(source.substr(name_at, close - name_at));
-    if (table == nullptr) return source;
-    const std::string declared = declaration(*table, constants);
-    source.replace(at, close + 1 - at, declared);
-    at += declared.size();
-  }
+  while ((at = source.find(kTableMarkOpen, at)) != std::string::npos) at = expand_table(source, at, constants);
   return source;
 }
 

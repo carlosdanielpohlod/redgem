@@ -49,6 +49,7 @@ inline constexpr float kWaterDetailPhases[] = {3.8832220775f, 1.4832588477f, 5.3
                                                3.5330721612f, 1.1331089314f, 5.0163310089f, 2.6163677792f};
 
 inline constexpr int kVec4 = 4;
+inline constexpr int kVec3 = 3;
 inline constexpr int kVec2 = 2;
 inline constexpr int kScalar = 1;
 inline constexpr ShaderTable kShaderTables[] = {
