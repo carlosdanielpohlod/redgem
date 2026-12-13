@@ -1015,9 +1015,12 @@ namespace {
 
 constexpr Eye kCardsEye{60.0f, 15.0f};  // far: each leaf a few pixels, read from its picture's small copies
 constexpr int kLeafPicture = 0;
-constexpr int kLeafPictureSide = 256;         // texels across the leaf's picture
-constexpr float kCardCutoff = 0.3f;           // (its small copies cover about half: over it)
-constexpr double kMostCardsLevelOff = 0.02;   // share of the impostor's brightness the far mesh's may differ by
+constexpr int kLeafPictureSide = 256;  // texels across the leaf's picture
+constexpr float kCardCutoff = 0.3f;    // (its small copies cover about half: over it)
+// Share of the impostor's brightness the far mesh's may differ by: the 5% every impostor's light
+// is held to. (A crown's edge is no longer dimmed by the empty texels round it, which brought the
+// sun from the side within 5%, and this crown, under the sun high in front, to some 3% brighter.)
+constexpr double kMostCardsLevelOff = 0.05;
 const ::Color kLeafTexel{120, 170, 70, 255};  // a pale leaf: its picture's surround darkens it a lot
 const ::Color kAroundLeaf{0, 0, 0, 0};        // round the leaf: black, cut out
 constexpr float kLeafCenter = 0.5f;           // the leaf's middle, down its picture

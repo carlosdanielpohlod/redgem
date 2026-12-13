@@ -206,7 +206,7 @@ the same pull request.
   45 m). Their light is that on leaves facing every way round each texel's mean normal, as many
   as its length says: within 5% of the mesh's with the sun behind the eye, overhead, from the side
   (4.8% too dark), behind or low in front. A crown of cut-out leaves under the sun high in front is
-  3.1% brighter than its far mesh, which its test (2% allowed) fails on a graphics card. A cut-out's smaller copies leave out what lies round its leaves, but a leaf picture with no alpha (its leaves cut by the mesh's own outline) on a
+  3.1% brighter than its far mesh. A cut-out's smaller copies leave out what lies round its leaves, but a leaf picture with no alpha (its leaves cut by the mesh's own outline) on a
   dark surround, or a KTX2 one with the copies it brought, still mixes that in, so its mesh looks
   darker far away than its impostor; so does a blended leaf or hair card (only a cut-out's copies
   are weighed so), and a picture a cut-out shares with a material drawn whole. A material whose
