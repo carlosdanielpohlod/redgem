@@ -68,8 +68,8 @@ void Renderer::Impl::capture_water_background() {
 }
 
 void Renderer::Impl::send_water(const WaterDesc& water, render_math::AlphaPass pass) {
-  const Shader& program = for_pass(pass, shader, motion_shader, depth_shader);
-  const WaterUniforms& uniforms = for_pass(pass, lit_water, motion_water, depth_water);
+  const Shader& program = for_pass(pass, shader, motion_shader, caster().shader);
+  const WaterUniforms& uniforms = for_pass(pass, lit_water, motion_water, caster().water);
   send(program, uniforms.enabled, water.enabled ? render_math::kOn : render_math::kOff);
   send(program, uniforms.waves, heave_of(water));
   if (program.id != shader.id) return;

@@ -28,6 +28,16 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   hashed through a sine, which each card and driver rounds its own way, so the pattern (how much
   foam a pool showed on dry ground, how hard a sheet's sides were) changed from one card to the
   next. The pattern is new, the same everywhere.
+### Fixed
+
+- The sun's shadow map is faster where far trees are impostors: only the impostors write each
+  pixel's depth from their pictures, in a shadow program of their own drawn after the other
+  casters, so every other caster keeps the card's early depth test, and an impostor reads that
+  depth only for the pixels it casts from.
+- A scene with every lit feature at once (water, the atmosphere, a terrain's layers, a coating,
+  soft shadows and a sky picture) and the air starting away from the eye (`fog_start` or
+  `fog_ramp`) no longer draws about 4 times slower: the sky picture's light is summed without a
+  table the card kept in slow memory for every pixel.
 
 ## [0.9.0] - 2026-12-12
 

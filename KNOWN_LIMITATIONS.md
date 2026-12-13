@@ -94,9 +94,7 @@ the same pull request.
 - Where the air starts (`fog_start`, `fog_ramp`), each ray's air is taken from that point on, but
   over the ramp the share that comes in is spread evenly along the rest of the ray, so low fog
   climbing a slope just past the start is a little off. Setting a start or ramp where both were 0
-  (or back) rebuilds the lit shader once, a short hitch: fade a start in from a small value. A scene with every lit feature at once (water, the atmosphere, a terrain's layers, a
-  coating, soft shadows and a sky picture) and the air starting away from the eye draws its
-  surfaces slower: its lit shader no longer fits the card's fast memory (NVIDIA's at least).
+  (or back) rebuilds the lit shader once, a short hitch: fade a start in from a small value.
 - Graphics memory is told only by NVIDIA's drivers (used and total) and AMD's (what is free); Intel's,
   Apple's and Android's drivers tell nothing. Running out of it is noticed only when the driver
   reports GL_OUT_OF_MEMORY: some drivers move textures to the computer's memory instead, and get
@@ -173,7 +171,9 @@ the same pull request.
   glows (emission) is not in them. Their shadows are the picture seen from the sun, a little softer
   at its edges than the mesh's; a copy's shadow on itself is cast from the depth that one picture
   shows (a few percent lighter than the mesh's own on a full crown), and a lamp's shadow from its
-  card through the crown's middle. On a coarse grid (`impostor_views:` 4 or 6), a copy seen from
+  card through the crown's middle. Writing that depth costs the sun's shadow pass more than a flat
+  card did where many far copies cast (about 5 ms of 20 on a forest at high quality): their own
+  pixels get no early depth tests. On a coarse grid (`impostor_views:` 4 or 6), a copy seen from
   between its pictures well over the horizon (about 30 degrees up) still lets a little more of the
   sky through its crown than the mesh does: the nearest pictures are far round it. Its shadow keeps
   the pictures' mean cover (one picture read a pixel), a little lighter there than its fuller crown.

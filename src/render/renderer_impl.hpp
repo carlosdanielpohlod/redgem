@@ -265,6 +265,15 @@ struct SkeletonPose {
   std::size_t bones = 0;
 };
 
+// One of the shadow map's programs, where it takes its values, and its copies' record numbers.
+inline constexpr std::size_t kDepthPrograms = 2;  // most casters', and the impostors'
+struct DepthProgram {
+  Shader shader{};
+  DepthUniforms uniforms;
+  WaterUniforms water;
+  int instance_slot = kNoLocation;
+};
+
 // One pass over the scene's objects: what it is drawn with, what it can see, and the material
 // the previous part left set (consecutive parts often share one).
 struct ObjectPass {
@@ -401,7 +410,6 @@ struct Renderer::Impl {
   shaders::LitFeatures lit_features;  // what the lit shader was compiled with
   render_detail::WaterUniforms lit_water;
   render_detail::WaterUniforms motion_water;
-  render_detail::WaterUniforms depth_water;
   render_detail::TerrainUniforms terrain_uniforms;
   std::vector<render_detail::GpuTerrain> terrains;  // per SceneDesc terrain
   // The far meadows the scattered sets ask for (Scatter.place's cover_from:), a terrain each,
@@ -420,10 +428,13 @@ struct Renderer::Impl {
   bool water_ripple_uniforms_dirty = false;
   std::size_t see_through_slots_first = 0;
   RenderTexture2D water_background{};  // immutable opaque color and depth for the water pass
-  Shader depth_shader{};
-  render_detail::DepthUniforms depth_uniforms;
+  // The shadow map's two programs (shaders::CasterDepth): most casters', which keeps early depth
+  // tests, and the impostors', drawn after them; and whether the impostors' is drawing.
+  render_detail::DepthProgram drawn_depth;
+  render_detail::DepthProgram picture_depth;
+  bool casting_pictures = false;
+  bool pictures_apart = false;  // the depth pass being drawn leaves its impostors to the impostors' program (the sun's)
   int lit_instance_slot = render_detail::kNoLocation;  // the vertex attribute each copy's record number goes to
-  int depth_instance_slot = render_detail::kNoLocation;
   Shader sky_shader{};
   // The air's tables, and its sky as a picture (renderer_atmosphere.cpp).
   Shader transmittance_shader{};
@@ -714,6 +725,8 @@ struct Renderer::Impl {
   void compile_shaders();
   // Where the shadow and motion shaders take their values (and the impostors' normals and depths).
   void find_pass_uniforms();
+  void find_depth_program(render_detail::DepthProgram& program);
+  void compile_depth_shaders();
   void compile_post_shaders();
   // The lit shader with these features (compiled again only when they change: the sky picture or
   // soft shadows switched on or off).
@@ -949,8 +962,13 @@ struct Renderer::Impl {
                           lit_uniforms.impostor};
   }
   MorphLocations depth_morph_locations() const {
-    return MorphLocations{depth_uniforms.morph_first, depth_uniforms.morph_vertices, depth_uniforms.blades,
-                          depth_uniforms.impostor};
+    const render_detail::DepthUniforms& uniforms = caster().uniforms;
+    return MorphLocations{uniforms.morph_first, uniforms.morph_vertices, uniforms.blades, uniforms.impostor};
+  }
+  // The shadow map's program drawing now, and both (what every pass sends them both).
+  const render_detail::DepthProgram& caster() const { return casting_pictures ? picture_depth : drawn_depth; }
+  std::array<const render_detail::DepthProgram*, render_detail::kDepthPrograms> depth_programs() const {
+    return {&drawn_depth, &picture_depth};
   }
   // The blades of the scene's blade meshes after `first`, their looks and their pictures' blades.
   void note_blade_meshes(const SceneDesc& desc, std::size_t first);
@@ -1064,6 +1082,12 @@ struct Renderer::Impl {
   render_math::View objects_view_of(bool depth_pass, Vec3 viewer, float detail_angle, float level_bias,
                                     float copy_angle) const;
   void draw_batches(std::size_t first, ObjectPass& pass);
+  // Whether a batch is drawn by the shadow map's other program (the impostors' are drawn apart).
+  bool cast_by_other_program(const render_math::InstanceBatch& batch, const ObjectPass& pass) const;
+  // The shadow pass's impostors, after its other casters, with the program that writes their depth.
+  void cast_pictures(std::size_t first, const render_math::View& view);
+  // Whether the pass being set up looks from the sun (keeps sizes): where impostors cast from their pictures.
+  bool sun_view() const;
   // The pass's batches; when `depth_stages`, in the camera's opaque stages (see depth_first).
   void draw_staged(std::size_t first, ObjectPass& pass, bool depth_stages);
   // The depth stage of the camera's opaque pass (see depth_first), leaving it at the next stage.
@@ -1191,6 +1215,14 @@ struct Renderer::Impl {
   void draw_sized(std::size_t first, ObjectPass& objects, bool depth_pass);
   // Sends a pass's level scale, its `bias` (level_span.hpp), to `levels`' shader.
   void send_level_scale(const Shader& program, const render_detail::LevelUniforms& levels, float bias);
+  // To the lit program, or to both of the shadow map's.
+  void send_level_scale(bool depth_pass, float bias);
+  // One value to both of the shadow map's programs.
+  template <typename Value>
+  void send_depth(int render_detail::DepthUniforms::* location, Value value) const {
+    for (const render_detail::DepthProgram* program : depth_programs())
+      render_detail::send(program->shader, program->uniforms.*location, value);
+  }
   // Hands the pass's shader the distances of `range` (InstanceBatch::range), when it changes.
   void use_level_range(int range, ObjectPass& pass);
   // Adds to `batches` the cells the view sees.

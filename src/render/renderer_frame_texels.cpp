@@ -245,7 +245,8 @@ void Renderer::Impl::send_frame_texels() {
   if (temporal.on && !kept_before) keep_previous_texels();
   if (temporal.on) carry_fresh_texels();
   bind_for_the_frame(shader, lit_uniforms.frame_texels, kFrameTexelSlot, texel_texture);
-  bind_for_the_frame(depth_shader, depth_uniforms.frame_texels, kFrameTexelSlot, texel_texture);
+  for (const DepthProgram* program : depth_programs())
+    bind_for_the_frame(program->shader, program->uniforms.frame_texels, kFrameTexelSlot, texel_texture);
   send_morph_texels();
 }
 
@@ -253,7 +254,8 @@ void Renderer::Impl::send_frame_texels() {
 // left on slot 0 would share it with the material's picture.)
 void Renderer::Impl::send_morph_texels() {
   bind_for_the_frame(shader, lit_uniforms.morph_texels, kMorphTexelSlot, morph_texture);
-  bind_for_the_frame(depth_shader, depth_uniforms.morph_texels, kMorphTexelSlot, morph_texture);
+  for (const DepthProgram* program : depth_programs())
+    bind_for_the_frame(program->shader, program->uniforms.morph_texels, kMorphTexelSlot, morph_texture);
   bind_for_the_frame(motion_shader, motion_uniforms.morph_texels, kMorphTexelSlot, morph_texture);
 }
 
