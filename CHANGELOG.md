@@ -15,6 +15,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+### Changed
+
+- Irregular waterfall ropes (`rope_irregularity:`) meander down the fall instead of each running
+  straight at its own offset, and a sheet's fine streaks are as far apart as its ropes
+  (`rope_spacing:`): wider ropes get wider streaks, not as many fine ones between them as before.
+
 ### Fixed
 
 - Water foam, waterfall ropes and foam pools look the same on every graphics card. Their noise was
