@@ -11,6 +11,7 @@ const float MIN_OCCLUSION = 0.0;
 
 void main() {
   noteBladeEdge();
+  noteShrinking(fragTexCoord);
   if (fadedAway(fragCopy)) discard;
 #ifdef WATER
   if (waterEnabled > SWITCH_ON) {
@@ -23,7 +24,7 @@ void main() {
   float opacity = colDiffuse.a * texel.a * fragColor.a;
   float alpha = opacity;
   bool covering = alphaToCoverage > SWITCH_ON;
-  if (covering && !drawsImpostor()) alpha = coverage(alpha, fragTexCoord);  // (an impostor's says how much it covers)
+  if (covering && !drawsImpostor()) alpha = coverage(alpha);  // (an impostor's says how much it covers)
   if (covering ? alpha < EPSILON : leftOut(alpha)) discard;
   if (depthOnly > SWITCH_ON) {  // only its depth, of the samples its alpha covers
     finalColor = vec4(vec3(0.0), alpha);

@@ -210,22 +210,27 @@ vec3 mappedNormal(vec3 n, vec3 position, vec2 uv) {
 
 // What of a surface's texels the lit shader draws (after copy_fade.hpp).
 inline constexpr const char* kLitAlpha = R"GLSL(
-// How opaque a cut-out pixel is when the picture's samples smooth its edge. Where the picture is
-// drawn larger than its texels, its alpha is a gentle slope across pixels: the edge is sharpened to
-// about a pixel wide at the cutoff. Where it is drawn smaller, read from its smaller copies, its
-// alpha is already about how much of the pixel the cut-out covers (half of it at the cutoff), and
-// is kept so: sharpened there, a blade thinner than a pixel, its alpha under the cutoff, would be
-// cut away wherever it falls between two pixels, and break into dots.
-float shrinking(vec2 uv) {
+// How much smaller than its texels the picture is drawn: 0 at a texel a pixel, 1 from two. By the
+// footprint's shorter side, the one a sharper, anisotropic read follows. Worked out first thing in
+// main, while every fragment still runs (its neighbours' UVs are needed).
+float shrunk = 0.0;
+void noteShrinking(vec2 uv) {
   vec2 size = vec2(textureSize(texture0, 0));
   vec2 across = dFdx(uv) * size;
   vec2 down = dFdy(uv) * size;
-  return clamp(log2(sqrt(max(dot(across, across), dot(down, down)))), 0.0, 1.0);  // 0 at a texel a pixel, 1 from two
+  shrunk = clamp(log2(sqrt(min(dot(across, across), dot(down, down)))), 0.0, 1.0);
 }
 
-float coverage(float alpha, vec2 uv) {
+// How opaque a cut-out pixel is when the picture's samples smooth its edge. Where the picture is
+// drawn larger than its texels, its alpha is a gentle slope across pixels: the edge is sharpened to
+// about a pixel wide at the cutoff. Where it is drawn smaller, read from its smaller copies, its
+// alpha is already about how much of the pixel the cut-out covers, and is kept so: sharpened there,
+// a blade thinner than a pixel, its alpha under the cutoff, would be cut away wherever it falls
+// between two pixels, and break into dots. (A scene's cut-out pictures always have their smaller
+// copies, their colors averaged by alpha: see srgb_mipmaps.hpp.)
+float coverage(float alpha) {
   float sharpened = (alpha - alphaCutoff) / max(fwidth(alpha), EPSILON) + HALF;
-  return max(sharpened, alpha * HALF / max(alphaCutoff, EPSILON) * shrinking(uv));
+  return max(sharpened, alpha * shrunk);
 }
 
 // Whether a texel is left out (see material_alpha.hpp): too opaque for the see-through pass, under

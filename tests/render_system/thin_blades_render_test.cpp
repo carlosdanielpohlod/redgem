@@ -161,7 +161,8 @@ BladeEdges blade_edges(const Picture& picture, float card_pixels) {
   for (const ::Color pixel : picture.pixels) brightest = std::max(brightest, green_light(pixel));
   for (int blade = 0; blade < kBlades; ++blade) {
     const auto from = static_cast<int>(std::lround(left + every * static_cast<float>(blade)));
-    const std::vector<float> greens = row_greens(picture, from, from + static_cast<int>(every));
+    const auto to = static_cast<int>(std::lround(left + every * static_cast<float>(blade + 1)));
+    const std::vector<float> greens = row_greens(picture, from, to);
     variation += variation_of(greens);
     light += mean_of(greens);
   }

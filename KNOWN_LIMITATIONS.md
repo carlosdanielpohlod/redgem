@@ -348,6 +348,9 @@ the same pull request.
   Grass blades the graphics card grows (`Grass.field`) are triangles, not cut-outs: their seed
   heads' spikelets and their tips, thinner than a pixel past a few meters, are caught only by the
   samples they fall on and crawl as dots in motion.
+  A cut-out's pixels a few meters away that its alpha covers only in part, drawn by the lit pass,
+  are still left out of the shadows (cut at the cutoff) and, on OpenGL ES with `msaa`, of the
+  separate motion pass.
 - The graphics card's tier has been seen on Linux with an NVIDIA card only. A Windows driver
   that reports OpenGL 4.3 but lacks one of the compute tier's functions draws at the basic tier.
   A Mac is always the basic tier (its OpenGL stops at 4.1), and so is a phone, even one with
