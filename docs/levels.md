@@ -225,7 +225,10 @@ the same every frame; a turning sun, or a still object that moves, goes or comes
 them again at once. In a wind that sways foliage by two of their texels or more, their next is
 drawn aside all the time. `msaa = 4` smooths edges with four samples a pixel; cut-out materials
 (grass, leaves) then let those samples smooth their edges too, which keeps a meadow from
-shimmering as the camera moves. Without it, cut-out edges are smoothed afterwards with the rest of
+shimmering as the camera moves. Up close, a cut-out's edge is sharpened to about a pixel wide; a
+few meters away, where its picture is read from its smaller copies, each pixel is covered by as
+much as the picture's alpha says, so a blade thinner than a pixel stays a line instead of breaking
+into dots. Without it, cut-out edges are smoothed afterwards with the rest of
 the picture. With `msaa`, the camera's view draws the depth of its surfaces first (cut-outs with
 only their alpha). Their light is then worked out once a pixel, for the surface in front, however
 many layers of grass and leaves, or rocks and trunks, are behind it. Each opaque or cut-out triangle is drawn twice.

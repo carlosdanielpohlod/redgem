@@ -24,6 +24,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- Cut-out grass and leaves a few meters away no longer break into dots and dashes with `msaa`. Where
+  a cut-out's picture is read from its smaller copies, its alpha already says how much of a pixel a
+  thin blade covers; its edge was still sharpened at the cutoff as a near one is, so a blade
+  thinner than a pixel was cut away wherever it fell between two pixels and crawled as the view or
+  the wind moved it. Such pixels are now covered by the alpha's share, and a blade stays a line (a
+  blade's light varies from row to row less than half as much as before, with two or four samples
+  a pixel).
+  Up close, edges are sharpened as before.
+
 - Water foam, waterfall ropes and foam pools look the same on every graphics card. Their noise was
   hashed through a sine, which each card and driver rounds its own way, so the pattern (how much
   foam a pool showed on dry ground, how hard a sheet's sides were) changed from one card to the

@@ -339,6 +339,18 @@ the same pull request.
 - With `msaa`, the camera's view draws each opaque or cut-out triangle twice: once for its depth,
   then for its light. Far, dense grass that covers few pixels pays for its triangles twice and saves little
   light, and so does a level whose surfaces seldom hide each other.
+- Thin cut-out blades and leaves a few meters away keep their share of each pixel only with
+  `msaa`. With one sample a pixel they are cut at the alpha cutoff and break into dots wherever
+  they fall between two pixels; temporal anti-aliasing smooths them while the view is still, not
+  while it moves fast. With two samples a pixel (the high quality's, whatever the level asks) the
+  card covers a partly covered pixel by halves in a fixed checkered pattern (NVIDIA's alpha to
+  coverage), which shows on thin blades in motion; four samples (ultra) show about half as much.
+  Grass blades the graphics card grows (`Grass.field`) are triangles, not cut-outs: their seed
+  heads' spikelets and their tips, thinner than a pixel past a few meters, are caught only by the
+  samples they fall on and crawl as dots in motion.
+  A cut-out's pixels a few meters away that its alpha covers only in part, drawn by the lit pass,
+  are still left out of the shadows (cut at the cutoff) and, on OpenGL ES with `msaa`, of the
+  separate motion pass.
 - The graphics card's tier has been seen on Linux with an NVIDIA card only. A Windows driver
   that reports OpenGL 4.3 but lacks one of the compute tier's functions draws at the basic tier.
   A Mac is always the basic tier (its OpenGL stops at 4.1), and so is a phone, even one with

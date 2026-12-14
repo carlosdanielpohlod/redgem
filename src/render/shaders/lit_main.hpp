@@ -11,6 +11,7 @@ const float MIN_OCCLUSION = 0.0;
 
 void main() {
   noteBladeEdge();
+  noteShrinking(fragTexCoord);
   if (fadedAway(fragCopy)) discard;
 #ifdef WATER
   if (waterEnabled > SWITCH_ON) {
