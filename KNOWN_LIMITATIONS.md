@@ -466,7 +466,6 @@ the same pull request.
 
 - Scripts run on mruby, not on the Ruby you install on your machine: no gems, no `require`, no
   files, sockets or `eval` (on purpose: a game cannot touch the player's machine).
-- `a&.b.c` does not stop at `a` being nil as it does in other Rubies: write `a&.b&.c`.
 - All text the engine and editor show is English. Games translate their own texts.
 - `Environment` changes the scene's look on one machine only: a game played together changes it
   on every machine. Each change of `sky_image` reads the picture from disk again and works out its
