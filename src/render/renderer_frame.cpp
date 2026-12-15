@@ -89,6 +89,7 @@ void Renderer::Impl::prepare_frame(const Scene& scene, const Camera3D& camera, c
   prepare_air(env, camera, lights);
   use_environment(env, camera);
   render_math::world_transforms(scene, worlds);
+  render_math::shown_objects(scene, shown);
   ++shadow_frame;  // (counted before the objects: which stand still is told by it)
   slots.used = 0;  // the frame's passes start over in the buffer of what they see
   piece_slots.used = 0;

@@ -479,7 +479,7 @@
           "stability": "stable",
           "params": [],
           "returns": {"type": "bool"},
-          "about": "whether it is drawn"
+          "about": "its own visible flag: it is drawn only while every object above it is visible too"
         },
         {
           "name": "visible=",
@@ -488,7 +488,7 @@
             {"name": "value", "type": "bool"}
           ],
           "returns": {"type": "bool"},
-          "about": "shows or hides it"
+          "about": "shows or hides it, and with it everything under it (a child stays hidden while an object above it is)"
         },
         {
           "name": "view_model?",
@@ -8476,7 +8476,7 @@
             {"name": "changes", "type": "untyped", "keyword": true, "rest": true}
           ],
           "returns": {"type": "Hash[Symbol, untyped]"},
-          "about": "changes some of the looks (color:, size:, pointer_size:, margin:, height:, distance:, image:); returns them all"
+          "about": "changes some of the looks (color:, size:, pointer_size:, margin:, height:, distance:, image:, walls: :dim, :hide or :show for a marker behind something solid); returns them all"
         },
         {
           "name": "reset_style",
@@ -8589,6 +8589,13 @@
           "params": [],
           "returns": {"type": "Float"},
           "about": "from the hero to the place"
+        },
+        {
+          "name": "hidden",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "bool"},
+          "about": "whether something solid stands between the camera and the marker (never for a pointer)"
         }
       ],
       "guide": "quests.md#markers-and-pointers"

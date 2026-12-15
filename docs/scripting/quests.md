@@ -126,15 +126,18 @@ The `QuestTracker` of this machine's hero shows where the tracked quest's object
 marker over each place the camera sees, with the meters to it, and a pointer at the edge of the
 screen toward each place it does not (one behind the camera is pointed at from the bottom, on its
 side). An objective's place is the object it names: a `go_to`'s place, a `talk_to`'s speaker, a
-`deliver`'s recipient. An objective that is done, or that has no object of that name in the scene,
-shows nothing. Nothing shows while the menu is open, nor on a dedicated server. A `QuestTracker`
-that is not on the hero (one for the checks only) is added with `markers: false`.
+`deliver`'s recipient, a `defeat`'s foe; when no object has that very name, the nearest of the
+copies Blender numbered (`Wolf.001`), as the quests count them. A marker with something solid
+between the camera and it is dimmed (style `walls`); the hero, the place and what they hold never
+count as one. An objective that is done, or that has no object of that name in the scene, shows
+nothing. Nothing shows while the menu is open, nor on a dedicated server. A `QuestTracker` that is
+not on the hero (one for the checks only) is added with `markers: false`.
 
 `QuestMarkers` is **experimental**: it may change in any release.
 
 ```ruby
 QuestMarkers.enabled = false                    # none at all
-QuestMarkers.style(color: :ruby, size: 24, pointer_size: 30, margin: 40, height: 2.0, distance: false)
+QuestMarkers.style(color: :ruby, size: 24, pointer_size: 30, margin: 40, height: 2.0, distance: false, walls: :hide)
 QuestMarkers.style(image: :quest_marker)        # images/quest_marker.png in the place of the dots
 QuestMarkers.reset_style
 QuestMarkers.locate { |objective| find("Mill") if objective.kind == :collect }   # an object or a Vector3
@@ -151,9 +154,11 @@ QuestMarkers.marks                              # => what shows now: QuestMarker
 | `height` | Meters above its place a marker floats. |
 | `distance` | Whether the meters to a place show under its mark. |
 | `image` | A picture of `images/` drawn in the place of the dots (`nil`: the dots). |
+| `walls` | What becomes of a marker with something solid between the camera and it: `:dim` (the default: drawn faint), `:hide`, or `:show` (as any other). |
 
 A `Mark` has the `objective`, `x` and `y` on the screen (in the interface's units), `pointer`
-(true at the edge), `direction` (a pointer's way to its place, `[x, y]` of length 1) and `meters`.
+(true at the edge), `direction` (a pointer's way to its place, `[x, y]` of length 1), `meters` and
+`hidden` (something solid stands between the camera and the marker; never for a pointer).
 `QuestMarkers.edge_point(direction, width, height, margin)` is where a pointer sits.
 `enabled` and the style last for the whole run; what `locate` and `draw` register lasts until the
 next level is loaded.

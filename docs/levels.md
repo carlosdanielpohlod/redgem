@@ -908,7 +908,8 @@ regenerates a whole level from code; `tools/blender/scene_kit.py` has helpers to
 | `layer`    | a layer of `game.json`, e.g. `"enemy"`         | Collision layer of the body or trigger: what it meets (see "Collision layers" in the gameplay recipes). Without it, `default` |
 | `joint`    | `fixed`, `hinge`, `slider`, `point`, `distance` | Holds the object to another one or to the world as the scene loads (see "Joints" below) |
 | `tag`      | string                                         | Used by `Scene.find_all(tag)` and `game_object.tag?` |
-| `visible`  | `false`                                        | Hide the mesh (the object still exists) |
+| `visible`  | `false`                                        | Hide the object and everything under it (they still exist; a child keeps its own `visible`) |
+| `collider_only` | `true`                                    | The mesh only sizes the object's collider and is never drawn; what is under it still is (an invisible character capsule holding the visible body) |
 | `prefab`   | `true`                                         | A template: hidden and inert in the game, copied by `Scene.spawn` |
 | `prefab_file` | `prefabs/crate.glb` | An empty object loads a [reusable object file](prefabs.md) at its placement |
 | `visible_from`, `visible_to` | meters                          | The object is drawn only while that far from the camera: give a model a detailed version up close and a light one far away |

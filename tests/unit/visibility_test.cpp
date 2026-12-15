@@ -1,11 +1,13 @@
 #include <doctest/doctest.h>
 
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <vector>
 
 #include "render/render_math.hpp"
 #include "render/visibility.hpp"
+#include "scene/props.hpp"
 #include "test_support.hpp"
 
 #include <raymath.h>  // after raylib.h (through visibility.hpp): it relies on raylib's own types
@@ -130,26 +132,70 @@ TEST_CASE("each pass has its own smallest size worth drawing, unless one is aske
 }
 
 TEST_CASE("only live, visible objects with a known mesh are drawn") {
-  CHECK(has_something_to_draw(drawable_object(), false, kMeshCount));
+  CHECK(has_something_to_draw(drawable_object(), true, false, kMeshCount));
   GameObject destroyed = drawable_object();
   destroyed.destroyed = true;
-  CHECK_FALSE(has_something_to_draw(destroyed, false, kMeshCount));
-  GameObject hidden = drawable_object();
-  hidden.visible = false;
-  CHECK_FALSE(has_something_to_draw(hidden, false, kMeshCount));
+  CHECK_FALSE(has_something_to_draw(destroyed, true, false, kMeshCount));
+  CHECK_FALSE(has_something_to_draw(drawable_object(), false, false, kMeshCount));  // it or a parent is hidden
   GameObject empty = drawable_object();
   empty.mesh = kNoIndex;
-  CHECK_FALSE(has_something_to_draw(empty, false, kMeshCount));
+  CHECK_FALSE(has_something_to_draw(empty, true, false, kMeshCount));
   GameObject unknown = drawable_object();
   unknown.mesh = kUnknownMesh;
-  CHECK_FALSE(has_something_to_draw(unknown, false, kMeshCount));
+  CHECK_FALSE(has_something_to_draw(unknown, true, false, kMeshCount));
+}
+
+TEST_CASE("a mesh that only sizes a collider is never drawn, though what is under it is") {
+  SceneDesc desc = parent_and_child();
+  desc.nodes[kParent].mesh = kKnownMesh;
+  desc.nodes[kChild].mesh = kKnownMesh;
+  desc.nodes[kParent].props[props::kColliderOnly] = true;
+  const Scene scene = Scene::from_desc(desc);
+  REQUIRE(scene.at(kParent).collider_only);
+  std::vector<std::uint8_t> shown;
+  shown_objects(scene, shown);
+  CHECK_FALSE(has_something_to_draw(scene.at(kParent), shown[kParent] != 0, true, kMeshCount));
+  CHECK(has_something_to_draw(scene.at(kChild), shown[kChild] != 0, false, kMeshCount));
 }
 
 TEST_CASE("prefabs are drawn in the editor only") {
   GameObject prefab = drawable_object();
   prefab.prefab = true;
-  CHECK_FALSE(has_something_to_draw(prefab, false, kMeshCount));
-  CHECK(has_something_to_draw(prefab, true, kMeshCount));
+  CHECK_FALSE(has_something_to_draw(prefab, true, false, kMeshCount));
+  CHECK(has_something_to_draw(prefab, true, true, kMeshCount));
+}
+
+TEST_CASE("a hidden object hides everything under it, and its children keep their own flag") {
+  Scene scene = Scene::from_desc(parent_and_child());
+  std::vector<std::uint8_t> shown;
+  shown_objects(scene, shown);
+  REQUIRE(shown.size() == scene.size());
+  CHECK(shown[kChild] == 1);
+  scene.at(kParent).visible = false;
+  shown_objects(scene, shown);
+  CHECK(shown[kParent] == 0);
+  CHECK(shown[kChild] == 0);
+  CHECK(scene.at(kChild).visible);  // (what a script reads of it)
+  CHECK_FALSE(scene.shown(kChild));
+  scene.at(kParent).visible = true;
+  scene.at(kChild).visible = false;
+  shown_objects(scene, shown);
+  CHECK(shown[kParent] == 1);
+  CHECK(shown[kChild] == 0);
+}
+
+TEST_CASE("an object put under one made after it is hidden with it") {
+  SceneDesc desc = parent_and_child();
+  desc.nodes.push_back(NodeDesc{});  // after the child: its answer is not worked out yet when theirs is
+  Scene scene = Scene::from_desc(desc);
+  const ObjectId holder = kChild + 1;
+  scene.set_parent(kParent, holder, false);
+  scene.at(holder).visible = false;
+  std::vector<std::uint8_t> shown;
+  shown_objects(scene, shown);
+  CHECK(shown[kParent] == 0);
+  CHECK(shown[kChild] == 0);
+  CHECK_FALSE(scene.shown(kChild));
 }
 
 TEST_CASE("a sphere is worth drawing when it is in view, big enough and at its distance") {

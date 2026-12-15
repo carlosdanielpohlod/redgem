@@ -69,6 +69,7 @@ constexpr Word kWords[] = {
     text(props::kTag),
     text(props::kScript),
     flag(props::kVisible),
+    flag(props::kColliderOnly),
     flag(props::kCastShadow),
     flag(props::kSway),
     flag(props::kViewModel),

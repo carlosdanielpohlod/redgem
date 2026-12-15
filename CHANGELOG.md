@@ -15,6 +15,14 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+### Migrating
+
+- An object hidden only so its own mesh is not drawn, with visible objects under it (an invisible
+  character capsule holding the body and the camera's weapon), now hides them too. Give it
+  `collider_only = true` in place of `visible = false`: its mesh still sizes the collider and is not
+  drawn, and what is under it is. The fps template's `Player` and `Bot` do so. Games that hide no
+  such parent need no change.
+
 ### Added
 
 - The editor's toolbar has a Fullscreen button beside Play and Pause: when it is on, Play shows the
@@ -27,7 +35,21 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   cliff go dark as they should, instead of glowing as in the open. What bounces between a covered
   surface and what covers it is added back, from the surface's own color.
 
+- `collider_only = true` on an object: its mesh only sizes its collider and is never drawn (nor
+  clicked in the editor), while the objects under it still are.
+
+- Quest markers see walls: a marker with something solid between the camera and its place is
+  dimmed (`QuestMarkers.style(walls: :dim | :hide | :show)`, and `Mark#hidden`). A `defeat`
+  objective's foe is its place, as a `talk_to`'s speaker is; when no object has that very name,
+  the nearest of its numbered copies (`Wolf.001`) is.
+
 ### Changed
+
+- Hiding an object (`visible = false`) hides everything under it too: a hidden weapon's parts, a
+  prefab copy's children. Each object keeps its own flag (`visible` reads it), and is drawn only
+  while it and every object above it are visible. Lights, water surfaces, decals and the editor's
+  click and rectangle selection follow the same rule: a light under a hidden object (or hidden
+  itself) no longer shines.
 
 - Irregular waterfall ropes (`rope_irregularity:`) meander down the fall, a bend every two meters or
   so whatever their `rope_length:`, instead of each running straight at its own offset. Ropes spaced

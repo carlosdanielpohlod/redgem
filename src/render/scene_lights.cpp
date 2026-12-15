@@ -101,7 +101,8 @@ SceneLights scene_lights(const Scene& scene) {
   for (const ObjectId id : scene.alive_ids()) {
     const GameObject& object = scene.at(id);
     const LightDesc* light = shining_light(object);
-    if (light != nullptr) add_light(lights, *light, scene.world_transform(id), object.props, sun_found);
+    if (light != nullptr && scene.shown(id))
+      add_light(lights, *light, scene.world_transform(id), object.props, sun_found);
   }
   return lights;
 }

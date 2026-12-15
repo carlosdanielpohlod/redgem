@@ -148,4 +148,7 @@ module Quests
       false
     end
   end
+
+  # (QuestMarkers' too: whether an object called `name` is the one an objective names.)
+  def self.__same_name?(name, wanted) = same_name?(name, wanted)
 end

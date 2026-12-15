@@ -153,8 +153,8 @@ An object of the scene, as scripts see it. See [behaviours.md](behaviours.md).
 - `joint -> Joint | nil`: the Joint it came with in the scene (its Joint component, set up in the editor), or nil *Experimental.*
 - `alive? -> bool`: false once it was destroyed
 - `destroy -> void`: removes it at the end of the step
-- `visible -> bool`: whether it is drawn
-- `visible = bool value`: shows or hides it
+- `visible -> bool`: its own visible flag: it is drawn only while every object above it is visible too
+- `visible = bool value`: shows or hides it, and with it everything under it (a child stays hidden while an object above it is)
 - `view_model? -> bool`: whether it is drawn as the view model (its view_model property), with what is under it *Experimental.*
 - `view_model = bool value`: makes it (and what is under it) the view model: a first-person weapon drawn over the world (never into a wall), with Camera.view_model_fov, its own light, no shadow on the world *Experimental.*
 - `behaviours -> Array[Behaviour]`: its behaviours
@@ -1312,7 +1312,7 @@ Where the tracked quest's objectives happen, on this machine's screen: a marker 
 
 - `QuestMarkers.enabled -> bool`: whether this machine shows the markers and pointers (true unless the game said) *Experimental.*
 - `QuestMarkers.enabled = bool shown`: shows them or not, for the whole run *Experimental.*
-- `QuestMarkers.style(**untyped changes) -> Hash[Symbol, untyped]`: changes some of the looks (color:, size:, pointer_size:, margin:, height:, distance:, image:); returns them all *Experimental.*
+- `QuestMarkers.style(**untyped changes) -> Hash[Symbol, untyped]`: changes some of the looks (color:, size:, pointer_size:, margin:, height:, distance:, image:, walls: :dim, :hide or :show for a marker behind something solid); returns them all *Experimental.*
 - `QuestMarkers.reset_style -> Hash[Symbol, untyped]`: the looks back to the engine's *Experimental.*
 - `QuestMarkers.locate { (Quests::Objective) -> untyped } -> void`: |objective| where it happens: a GameObject, a Vector3, or nil for the object it names (until the next level) *Experimental.*
 - `QuestMarkers.draw { (QuestMarkers::Mark) -> void } -> void`: |mark| draws each mark as the game wants, in the place of the engine's dots (until the next level) *Experimental.*
@@ -1330,6 +1330,7 @@ One place QuestMarkers shows: a marker on the screen, or a pointer at its edge. 
 - `pointer -> bool`: true for a pointer at the edge of the screen (the camera does not show the place) *Experimental.*
 - `direction -> [Float, Float] | nil`: a pointer's way to its place on the screen, of length 1 (nil for a marker) *Experimental.*
 - `meters -> Float`: from the hero to the place *Experimental.*
+- `hidden -> bool`: whether something solid stands between the camera and the marker (never for a pointer) *Experimental.*
 
 ## DialogueBox
 

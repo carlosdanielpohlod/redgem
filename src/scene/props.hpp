@@ -23,6 +23,8 @@ inline constexpr const char* kLayer = "layer";
 inline constexpr const char* kHitbox = "hitbox";
 inline constexpr const char* kRegion = "region";
 inline constexpr const char* kVisible = "visible";
+// The object's mesh only gives its collider a size: it is never drawn, though what is under it is.
+inline constexpr const char* kColliderOnly = "collider_only";
 inline constexpr const char* kWheel = "wheel";
 // A vehicle's tuning: which wheels the engine drives (`drive`: all, front or rear), its most
 // torque (newton meters), and its suspension (meters of travel, bounces a second, damping 0 to 1).
