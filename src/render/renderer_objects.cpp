@@ -34,6 +34,8 @@ float on_with(int image) { return image != kNoIndex ? kOn : kOff; }
 float specular_map_on(int image) {
   return has_texture_units(render_detail::kSpecularColorUnit + 1) ? on_with(image) : kOff;
 }
+// On for a skin mask the material has, when the card has the unit it is bound to.
+float skin_mask_on(int image) { return has_texture_units(render_detail::kSkinMaskUnit + 1) ? on_with(image) : kOff; }
 
 // Whether a view of the world draws an object over `drawn` (its own span, or its impostor's): one
 // the frame has a record of, not the view model's (drawn apart), that casts a shadow when the pass
@@ -165,8 +167,16 @@ void Renderer::Impl::send_surface(const MaterialDesc& factors) {
   send(shader, lit_uniforms.has_emissive_map, on_with(factors.emissive_image));
   send(shader, lit_uniforms.foliage_translucency, render_math::translucency_of(factors, foliage_translucency));
   send(shader, lit_uniforms.foliage_occlusion, render_math::crown_strength_of(factors, foliage_occlusion));
-  send(shader, lit_uniforms.skin, factors.skin ? kOn : kOff);
+  send_skin(factors);
   send_specular(factors.specular);
+}
+
+// Whether, where and how it is lit as skin (lit_skin.hpp).
+void Renderer::Impl::send_skin(const MaterialDesc& factors) {
+  send(shader, lit_uniforms.skin, factors.skin ? kOn : kOff);
+  send(shader, lit_uniforms.skin_scatter, factors.scatter);
+  send(shader, lit_uniforms.skin_scatter_color, to_raylib(factors.scatter_color));
+  send(shader, lit_uniforms.has_skin_mask, skin_mask_on(factors.skin_mask_image));
 }
 
 // How strongly, and in what color, its dielectric part reflects (render/material_specular.hpp).

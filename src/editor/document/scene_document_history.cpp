@@ -35,11 +35,16 @@ bool same_specular(const SpecularDesc& a, const SpecularDesc& b) {
          a.color_image == b.color_image;
 }
 
+// Whether two materials are lit as skin alike: whether they are, and how far light spreads in them.
+bool same_skin(const MaterialDesc& x, const MaterialDesc& y) {
+  return x.skin == y.skin && x.scatter == y.scatter && same_vec3(x.scatter_color, y.scatter_color);
+}
+
 bool same_material(const MaterialDesc& x, const MaterialDesc& y) {
   return same_color(x.base_color, y.base_color) && x.metallic == y.metallic && x.roughness == y.roughness &&
          same_vec3(x.emissive, y.emissive) && x.name == y.name && same_coat(x.clearcoat, y.clearcoat) &&
          same_specular(x.specular, y.specular) && same_water(x.water, y.water) && x.dithered == y.dithered &&
-         x.skin == y.skin && x.foliage == y.foliage && x.translucency == y.translucency && same_pictures(x, y);
+         same_skin(x, y) && x.foliage == y.foliage && x.translucency == y.translucency && same_pictures(x, y);
 }
 
 bool same_materials(const std::vector<MaterialDesc>& a, const std::vector<MaterialDesc>& b) {

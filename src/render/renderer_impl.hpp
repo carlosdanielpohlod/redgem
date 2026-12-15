@@ -1088,6 +1088,7 @@ struct Renderer::Impl {
   };
   void send_base_uv(const Shader& program, const BaseUvUniforms& at, float base, const UvTransform& transform) const;
   void send_clearcoat(const ClearcoatDesc& coat);
+  void send_skin(const MaterialDesc& factors);
   void send_specular(const SpecularDesc& specular);
   void cover_edges(bool cut_out);
   void send_alpha(const render_math::AlphaTest& test);

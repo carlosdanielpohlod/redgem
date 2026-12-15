@@ -103,6 +103,13 @@ inline constexpr const char* kDithered = "dithered";
 // How a material answers light: as plain surfaces do (the default), or `kSkin` (see MaterialDesc::skin).
 inline constexpr const char* kShading = "shading";
 inline constexpr const char* kSkin = "skin";
+// How far light spreads in skin's flesh, times the usual (a number, 0 for none; see
+// MaterialDesc::scatter), how far each channel spreads as a share of the farthest ("#rrggbb"; see
+// MaterialDesc::scatter_color), and the glTF texture whose red says where the material is skin
+// (its index in the file's textures; see MaterialDesc::skin_mask_image).
+inline constexpr const char* kScatter = "scatter";
+inline constexpr const char* kScatterColor = "scatter_color";
+inline constexpr const char* kSkinMask = "skin_mask";
 // Whether a material is foliage (see MaterialDesc::foliage): true or false. Not said, the engine
 // tells from how it is drawn.
 inline constexpr const char* kFoliage = "foliage";

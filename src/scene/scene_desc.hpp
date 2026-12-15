@@ -171,9 +171,19 @@ struct MaterialDesc {
   // instead of mixed with what is behind: nothing to sort, for many layers of hair cards or fur
   // (the material's custom property `transparency = "dithered"`).
   bool dithered = false;
-  // Lit as skin: light wraps past its shadow edge, reddened, as it does in the flesh under it, and it
-  // shines with two soft highlights of its own (the material's custom property `shading = "skin"`).
+  // Lit as skin: light goes into the flesh under it, spreads and comes back out, red the farthest,
+  // and it shines with two soft highlights of its own (the material's custom property
+  // `shading = "skin"`).
   bool skin = false;
+  // How far light spreads in the flesh, times the usual (`scatter`): 0 for none, more for a child's
+  // or a translucent creature's.
+  float scatter = 1.0f;
+  // How far each channel spreads, as a share of the farthest (`scatter_color`, linear RGB): red
+  // goes farthest in human skin.
+  Vec3 scatter_color{1.0f, 0.4f, 0.25f};
+  // Where the material is skin, in the red of this picture (`skin_mask`): 1 skin, 0 lit as its
+  // material says (eyebrows, lips, a painted nail). None: all of it.
+  int skin_mask_image = kNoIndex;
   UvSets uv_sets;
   UvTransform uv_transform;  // of the base color's UV set: every picture read through that set
   // Leaves, grass, ferns: swaying in the wind, drawn on both sides and lit through by the sun from
@@ -190,7 +200,7 @@ struct MaterialDesc {
 };
 
 // How many images a material may show: one for each of its texture slots.
-inline constexpr std::size_t kMaterialImages = 10;
+inline constexpr std::size_t kMaterialImages = 11;
 // Every image index a material holds (kNoIndex for an empty slot), to renumber them all at once.
 std::array<int*, kMaterialImages> material_images(MaterialDesc& material);
 
