@@ -158,6 +158,18 @@ class EditorApp {
 
   // Commands, the same ones the menus and shortcuts use.
   void play();
+  // A command that holds the editor up for a while (starting the game, opening a scene): the next
+  // frame shows a note saying what is coming, then the command runs. One waits at a time: a second
+  // one asked for meanwhile is dropped.
+  void run_after_note(std::string note, std::function<void()> command);
+  // The note of the command that waits, if one does.
+  std::optional<std::string> busy_note() const;
+  // Play, after a frame saying the game starts (the toolbar's button and Ctrl+P).
+  void play_after_note();
+  // Whether Play shows the game alone over the whole screen: the window covers the monitor, with no
+  // menus, panels or bars, until Stop (Esc). Kept in the editor's preferences.
+  void set_play_fullscreen(bool fullscreen);
+  bool game_fills_screen() const { return preferences_.play_fullscreen && !editing(); }
   // Ends the game: the pointer goes back to the user first, then the game is torn down; the
   // edited scene's assets go back to the graphics card over the next frames.
   void stop();
@@ -171,6 +183,9 @@ class EditorApp {
   // The game's scenes, by the names scripts load them with ("main" is scene.glb). Opens another
   // one, after asking to save this one's edits when it has any.
   void open_scene(const std::string& name);
+  // The same, from the menus and the Project panel: a scene that opens at once does so after a
+  // frame that says which one opens (see run_after_note).
+  void open_scene_after_note(const std::string& name);
   // Makes scenes/<name>.glb with what a new scene starts with and opens it, after asking like
   // open_scene (nothing is made when the user cancels). False, with why in the console, when no
   // scene can be made with that name.
@@ -243,6 +258,10 @@ class EditorApp {
   // Opens a scene now, whatever the edits of the open one (see open_scene). The panels forget
   // what they held of the last one.
   void switch_scene(const std::string& name);
+  // The same, from the unsaved-changes dialog: after a frame that says which scene opens.
+  void switch_scene_after_note(const std::string& name);
+  // Opening that scene would read it at once: another scene, and nothing unsaved to ask about.
+  bool scene_opens_now(const std::string& name) const;
   bool make_and_open_scene(const std::string& name);
   bool editing() const { return session_->editing(); }
   bool unsaved_work() const;
@@ -422,6 +441,27 @@ class EditorApp {
   bool gizmo_drag_abandoned() const { return gizmo_dragging_ && !gizmo_drawn_; }
   void apply_gizmo_drag(const Transform& pivot);
   void update_title();
+  void take_waiting_work();
+  // Everything the editor draws around the Scene view, or, while the game fills the screen, the
+  // game alone.
+  void draw_editor_interface();
+  void draw_game_alone();
+  // A window's size (as it is sized, not its pixels) and where it stands.
+  struct WindowPlace {
+    SurfaceSize size;
+    int x = 0;
+    int y = 0;
+    bool maximized = false;
+  };
+  WindowPlace window_place() const;
+  // The window covers the monitor while the game fills the screen, and is put back after.
+  void fit_window_to_game();
+  void put_window_back(const WindowPlace& place);
+  void settle_window();
+  bool window_is(const WindowPlace& place) const;
+  // The command waiting after its note, once a frame showed the note; and the note, drawn over all.
+  void run_noted_command();
+  void draw_busy_note();
   void draw_dialogs();
   void draw_preferences_dialog();
   void draw_preferences_actions();
@@ -510,6 +550,11 @@ class EditorApp {
   std::unique_ptr<GameView> game_view_;  // who shows the running game, while one runs
   long long frame_count_ = 0;
   bool layout_built_ = false;
+  // The window's size and place before it was made to cover the monitor for the game (see
+  // fit_window_to_game).
+  std::optional<WindowPlace> window_before_game_;
+  std::optional<WindowPlace> window_back_to_;  // where the window is put back to, while it settles
+  int window_settle_frames_ = 0;
   bool physics_debug_ = false;
   bool npc_gizmos_ = true;
   bool gizmo_dragging_ = false;
@@ -517,7 +562,15 @@ class EditorApp {
   std::optional<box_select::ViewPoint> box_start_;  // where the left button went down in the view, while held
   std::vector<std::uint8_t> clipboard_;             // the last objects copied in this editor
   std::optional<PendingAction> pending_;            // what waits for Save / Discard / Cancel about unsaved work
-  bool quit_confirmed_ = false;                     // the user chose Save or Discard
+  // A command waiting for its note to be on screen (see run_after_note).
+  struct NotedCommand {
+    std::string note;
+    std::function<void()> command;
+    static constexpr long long kNotShown = -1;
+    long long shown_in_frame = kNotShown;  // the frame that drew the note
+  };
+  std::optional<NotedCommand> noted_command_;
+  bool quit_confirmed_ = false;  // the user chose Save or Discard
   bool gizmo_drawn_ = false;
   std::string title_;
   SceneNameDialog scene_name_dialog_ = SceneNameDialog::None;

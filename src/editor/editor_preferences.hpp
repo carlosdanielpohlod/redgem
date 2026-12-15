@@ -24,6 +24,8 @@ struct EditorPreferences {
   float scale_snap = editor_config::kScaleSnap;
   FlyBindings fly_bindings{};
   std::optional<float> interface_scale = std::nullopt;
+  // Play shows the game alone, over the whole screen (the toolbar's button, or F11 while playing).
+  bool play_fullscreen = false;
   // What the editor showed once and keeps quiet about since: the first-run callout beside the
   // Agent tab was dismissed, the Agent was opened (its rail button's dot), and used (its tab's NEW).
   bool agent_tip_dismissed = false;

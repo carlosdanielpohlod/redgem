@@ -23,7 +23,7 @@ icons):
   closes it for good (kept in the editor's preferences, `editor-preferences.json`).
 * **Toolbar**: move / rotate / scale gizmos, local or world axes, the pivot several selected objects
   turn and scale around (their middle, or the first one selected), grid snapping (or hold Ctrl
-  while dragging), Play / Pause / Stop, and Build.
+  while dragging), Play / Pause / Stop with Fullscreen beside them, and Build.
 * **Hierarchy**: the object tree with search. Click to select, Ctrl+click to add an object to the
   selection or take it away, Shift+click to select every row from the last one clicked; double
   click to frame, drag onto another object to parent it (or onto empty space to unparent; a row of
@@ -86,7 +86,11 @@ icons):
   scripts (`Settings.quality`) name, with smoothed edges. The view keeps its own size (no render
   scale), and Play keeps no settings for the next run. The edited scene is drawn with all its
   level asks for: a level whose sky or scattered copies the quality cuts is laid out again on Play
-  and on Stop.
+  and on Stop. A note in the middle of the window says the game is starting (or which scene opens,
+  from File > Open scene and the Project panel) while the editor is held up.
+* **Fullscreen** (the button beside Pause, or Ctrl+F11, also while the game runs): Play shows the
+  game alone over the whole screen, with no menus, panels or bars, until Esc stops it. The editor
+  keeps the choice in its preferences.
 * **Ctrl+Z / Ctrl+Y** undo and redo, **Ctrl+D** duplicate, **Del** delete, **Ctrl+X / Ctrl+C /
   Ctrl+V** cut, copy and paste, **Ctrl+S** save. Help > Keyboard Shortcuts lists them all. File >
   New / Open Game goes back to the hub.

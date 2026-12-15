@@ -5,6 +5,7 @@
 #include <imgui.h>
 
 #include "core/log.hpp"
+#include "core/translations.hpp"
 #include "scene/prefabs.hpp"
 #include "editor/editor_config.hpp"
 #include "editor/editor_logic.hpp"
@@ -74,6 +75,10 @@ void EditorApp::play() {
   if (!ImGui::GetIO().WantTextInput) ImGui::SetWindowFocus(kViewportWindow);
 }
 
+void EditorApp::play_after_note() {
+  run_after_note(tr("editor.busy.starting_game"), [this] { play(); });
+}
+
 bool EditorApp::start_game() {
   std::string error;
   if (session_->play({game_input_, audio_.get(), game_view_.get()}, error)) return true;
@@ -103,6 +108,7 @@ void EditorApp::save() {
 
 void EditorApp::request_exit(EditorExit action) {
   exit_action_ = action;
+  noted_command_.reset();  // (a game or a scene asked for just before is not started behind the question)
   if (building()) {
     leave_after_build_ = true;  // (asked again when it ends: what is unsaved then is what counts)
     return;

@@ -16,6 +16,8 @@
 namespace redgem {
 namespace {
 
+std::string opening_note(const std::string& scene) { return tr("editor.busy.opening_scene", {{"scene", scene}}); }
+
 constexpr float kSceneNameFieldWidth = 180.0f;  // pixels
 constexpr const char* kSceneNameId = "##scene_name";
 // The dialogs: their titles, then their ImGui ids (see ui::window_title), which no title shares.
@@ -45,6 +47,21 @@ void EditorApp::open_scene(const std::string& name) {
 void EditorApp::switch_scene(const std::string& name) {
   std::string error;
   if (!replace_scene(name, error)) log::error("cannot open scene " + name + ": " + error);
+}
+
+// A big scene holds the editor up while it is read: a frame says which one opens first.
+void EditorApp::open_scene_after_note(const std::string& name) {
+  if (!scene_opens_now(name)) return open_scene(name);  // it is open, or the unsaved edits are asked about first
+  // (Asked again when it runs: an edit made meanwhile, by the agent say, is asked about first.)
+  run_after_note(opening_note(name), [this, name] { open_scene(name); });
+}
+
+bool EditorApp::scene_opens_now(const std::string& name) const {
+  return name != session_->scene_name() && !session_->document().dirty();
+}
+
+void EditorApp::switch_scene_after_note(const std::string& name) {
+  run_after_note(opening_note(name), [this, name] { switch_scene(name); });
 }
 
 bool EditorApp::replace_scene(const std::string& name, std::string& error) {
@@ -94,7 +111,7 @@ bool EditorApp::save_scene_as(const std::string& name) {
 }
 
 void EditorApp::take_scene_requests(const ui::PanelContext& context) {
-  if (context.scene_to_open) open_scene(*context.scene_to_open);
+  if (context.scene_to_open) open_scene_after_note(*context.scene_to_open);
   if (context.new_scene_asked) ask_scene_name(SceneNameDialog::NewScene);
 }
 

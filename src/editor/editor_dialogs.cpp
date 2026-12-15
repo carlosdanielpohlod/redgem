@@ -31,6 +31,7 @@ const char* shortcuts_popup() { return ui::window_title("editor.shortcuts.title"
 constexpr const char* kShortcuts[][kShortcutColumns] = {
     {"editor.keys.play", "editor.shortcuts.play"},
     {"editor.keys.stop", "editor.shortcuts.stop"},
+    {"editor.keys.play_fullscreen", "editor.shortcuts.play_fullscreen"},
     {kKeysSave, "editor.shortcuts.save"},
     {"editor.keys.undo_redo", "editor.shortcuts.undo_redo"},
     {kKeysDuplicate, "editor.command.duplicate"},
@@ -151,7 +152,7 @@ void EditorApp::carry_out(const PendingAction& action) {
       quit_confirmed_ = true;
       break;
     case PendingAction::Kind::OpenScene:
-      switch_scene(action.scene);
+      switch_scene_after_note(action.scene);
       break;
     case PendingAction::Kind::NewScene:
       make_and_open_scene(action.scene);
