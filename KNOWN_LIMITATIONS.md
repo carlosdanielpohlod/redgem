@@ -576,7 +576,8 @@ the same pull request.
   than they could, and for the field of view of the frame they were laid out in: zooming in
   does not draw them finer (objects' levels do follow the view's field of view). Below ultra, a
   shadow, which switches sooner than the picture, may show a lighter level a little nearer than
-  the object's `visible_from`. A prefab spawned while the game runs gets its levels as it spawns:
+  the object's `visible_from`; a farther shadow cascade switches sooner still (as many times as
+  its texels are coarser than the nearest one's), at every quality. A prefab spawned while the game runs gets its levels as it spawns:
   the first spawn of a heavy prefab on a machine without them in its cache holds that frame while
   they are made, and its levels are objects beyond the prefab's node limit. A small plant's weak
   `lods` mesh gives way by triangles alone, even where the made level replacing it starts a little

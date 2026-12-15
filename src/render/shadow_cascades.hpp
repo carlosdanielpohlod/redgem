@@ -80,6 +80,10 @@ Cascades fit_cascades(const CascadeCamera& camera, Vec3 to_sun, int count, float
 int cascade_texels(int count);
 // How much larger a texel of a cascade is than one of the single map.
 float cascade_scale(const Cascade& cascade, int count);
+// How many times coarser cascade `index`'s texels are than the nearest one's (1 for the nearest):
+// its casters' levels of detail are judged that many times as far, as a texel of it holds that much
+// more of each (a whole scan's leaves and a lighter level's cast the same shadow there).
+float cascade_level_scale(const Cascades& used, int index);
 
 // Whether a cascade's casters may be left out where their shadows fall only where nearer cascades
 // are looked up: one filtered by the sun's size reads too far around to tell.

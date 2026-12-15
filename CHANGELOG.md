@@ -45,6 +45,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- Each farther cascade of the sun's shadows draws its casters' lighter levels of detail, as many
+  times as far as its texels are coarser than the nearest cascade's. A dense forest's shadows cost
+  about a third less (11.7 to 8.3 ms in a forest interior at high, 1280x720), with no change seen.
+
 - Hiding an object (`visible = false`) hides everything under it too: a hidden weapon's parts, a
   prefab copy's children. Each object keeps its own flag (`visible` reads it), and is drawn only
   while it and every object above it are visible. Lights, water surfaces, decals and the editor's
