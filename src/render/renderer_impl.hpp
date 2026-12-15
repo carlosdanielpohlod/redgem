@@ -569,6 +569,7 @@ struct Renderer::Impl {
   float now() const { return static_cast<float>(seconds()); }
   // The frame being drawn.
   std::vector<Transform> worlds;                            // every object's world transform (see prepare_frame)
+  std::vector<std::uint8_t> shown;                          // whether each object is shown (Scene::shown), likewise
   std::vector<ObjectSight> sights;                          // by object, for every pass of the frame
   std::vector<render_detail::RecordSource> record_sources;  // by object
   render_math::TexelRows texels;  // what the vertex shader reads of the frame, and its texture

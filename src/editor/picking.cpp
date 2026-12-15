@@ -31,9 +31,6 @@ bool clip_to_slab(float origin, float direction, float lo, float hi, Stretch& in
   return !(inside.near_t > inside.far_t);
 }
 
-// What a click can select: something drawn.
-bool pickable(const GameObject& object) { return object.mesh != kNoIndex && object.visible; }
-
 }  // namespace
 
 std::optional<float> intersect_ray_box(const PickRay& ray, const Transform& world, const Bounds& local) {
@@ -53,12 +50,16 @@ std::optional<float> intersect_ray_box(const PickRay& ray, const Transform& worl
   return std::max(inside.near_t, 0.0f);
 }
 
+bool draws_mesh(const Scene& scene, const GameObject& object) {
+  return object.mesh != kNoIndex && !object.collider_only && scene.shown(object.id);
+}
+
 ObjectId pick_object(const Scene& scene, const SceneDesc& desc, const PickRay& ray) {
   ObjectId best = kNoObject;
   float best_distance = std::numeric_limits<float>::max();
   for (const ObjectId id : scene.alive_ids()) {
     const GameObject& object = scene.at(id);
-    if (!pickable(object)) continue;
+    if (!draws_mesh(scene, object)) continue;
     const auto hit = intersect_ray_box(ray, scene.world_transform(id), desc.meshes[object.mesh].bounds);
     const float distance = hit.value_or(best_distance);
     if (distance < best_distance) {

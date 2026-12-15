@@ -21,11 +21,21 @@ Transform placed(const Scene& scene, const GameObject& object, const std::vector
   return parent < index ? combine(worlds[parent], object.local) : scene.world_transform(object.id);
 }
 
-// Whether an object is one a pass may draw: alive, visible, and not a prefab (a spawn template)
-// unless prefabs are shown.
-bool may_be_drawn(const GameObject& object, bool show_prefabs) {
+// Whether an object is shown, from the answers already worked out for the objects before it.
+// (When the parent is not there yet, e.g. after a reparent, ask the scene.)
+bool shown_after(const Scene& scene, const GameObject& object, const std::vector<std::uint8_t>& shown,
+                 std::size_t index) {
+  if (!object.visible) return false;
+  if (object.parent == kNoObject) return true;
+  const auto parent = static_cast<std::size_t>(object.parent);
+  return parent < index ? shown[parent] != 0 : scene.shown(object.parent);
+}
+
+// Whether an object is one a pass may draw: alive, shown, not only a collider's shape, and not a
+// prefab (a spawn template) unless prefabs are shown.
+bool may_be_drawn(const GameObject& object, bool shown, bool show_prefabs) {
   const bool hidden_as_prefab = object.prefab && !show_prefabs;
-  return !object.destroyed && object.visible && !hidden_as_prefab;
+  return !object.destroyed && shown && !object.collider_only && !hidden_as_prefab;
 }
 
 // Whether the shadow of what is in `sphere` falls well inside `cascade`, which holds it: the
@@ -50,6 +60,15 @@ void world_transforms(const Scene& scene, std::vector<Transform>& worlds) {
   }
 }
 
+void shown_objects(const Scene& scene, std::vector<std::uint8_t>& shown) {
+  const std::size_t count = scene.size();
+  shown.resize(count);
+  for (std::size_t i = 0; i < count; ++i) {
+    const GameObject& object = scene.at(static_cast<ObjectId>(i));
+    shown[i] = shown_after(scene, object, shown, i) ? 1 : 0;
+  }
+}
+
 // --- What is worth drawing -------------------------------------------------------------------
 
 BoundingSphere world_sphere(const Bounds& bounds, const Transform& world) {
@@ -71,8 +90,8 @@ float smallest_angle_drawn(float asked, bool depth_pass) {
   return depth_pass ? kMinShadowAngle : kMinVisibleAngle;
 }
 
-bool has_something_to_draw(const GameObject& object, bool show_prefabs, std::size_t mesh_count) {
-  return may_be_drawn(object, show_prefabs) && is_index_of(object.mesh, mesh_count);
+bool has_something_to_draw(const GameObject& object, bool shown, bool show_prefabs, std::size_t mesh_count) {
+  return may_be_drawn(object, shown, show_prefabs) && is_index_of(object.mesh, mesh_count);
 }
 
 bool worth_drawing(const View& view, const BoundingSphere& sphere, float from, float to) {

@@ -153,8 +153,8 @@ An object of the scene, as scripts see it. See [behaviours.md](behaviours.md).
 - `joint -> Joint | nil`: the Joint it came with in the scene (its Joint component, set up in the editor), or nil *Experimental.*
 - `alive? -> bool`: false once it was destroyed
 - `destroy -> void`: removes it at the end of the step
-- `visible -> bool`: whether it is drawn
-- `visible = bool value`: shows or hides it
+- `visible -> bool`: its own visible flag: it is drawn only while every object above it is visible too
+- `visible = bool value`: shows or hides it, and with it everything under it (a child stays hidden while an object above it is)
 - `view_model? -> bool`: whether it is drawn as the view model (its view_model property), with what is under it *Experimental.*
 - `view_model = bool value`: makes it (and what is under it) the view model: a first-person weapon drawn over the world (never into a wall), with Camera.view_model_fov, its own light, no shadow on the world *Experimental.*
 - `behaviours -> Array[Behaviour]`: its behaviours

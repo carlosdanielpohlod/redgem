@@ -161,9 +161,10 @@ bool held_as_view_model(const Scene& scene, ObjectId id) {
   return false;
 }
 
-// Whether the world's marks fall on an object: one that takes decals, not held as the view model.
+// Whether the world's marks fall on an object: one that takes decals, shown (nothing above it is
+// hidden), not held as the view model.
 bool marked_in_the_world(const Scene& scene, ObjectId id, const SceneDesc& desc) {
-  return takes_decals(scene.at(id), desc) && !held_as_view_model(scene, id);
+  return takes_decals(scene.at(id), desc) && scene.shown(id) && !held_as_view_model(scene, id);
 }
 
 std::size_t mesh_of(const Scene& scene, ObjectId id) { return static_cast<std::size_t>(scene.at(id).mesh); }
@@ -184,7 +185,7 @@ std::size_t corners_of(const Decal& decal) {
 }  // namespace
 
 bool takes_decals(const GameObject& object, const SceneDesc& desc) {
-  return object.visible && !object.prefab && !object.view_model && rigid_mesh(object, desc);
+  return object.visible && !object.collider_only && !object.prefab && !object.view_model && rigid_mesh(object, desc);
 }
 
 bool DecalSystem::place(const Scene& scene, const SceneDesc& desc, const DecalPlacement& placement) {

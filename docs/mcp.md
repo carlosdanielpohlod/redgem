@@ -171,7 +171,7 @@ environment object, its [settings](#environment) are checked as `environment` ch
 | Takes | Properties |
 |-------|------------|
 | one of its words | `body` (`static`, `dynamic`, `kinematic`, `character`, `vehicle`), `collider` (`box`, `sphere`, `capsule`, `mesh`), `joint` (`fixed`, `hinge`, `slider`, `point`, `distance`), `drive` (`all`, `front`, `rear`) |
-| `true` or `false` (or 0 or 1) | `trigger`, `wheel`, `visible`, `cast_shadow`, `sway`, `view_model`, `prefab`, `hitbox`, `environment` |
+| `true` or `false` (or 0 or 1) | `trigger`, `wheel`, `visible`, `collider_only`, `cast_shadow`, `sway`, `view_model`, `prefab`, `hitbox`, `environment` |
 | a text | `layer`, `tag`, `script`, `prefab_file`, `region`, `joint_to` |
 | `"#rrggbb"` | `tint` |
 | times its materials' glow, 0 to 1000 | `glow` |

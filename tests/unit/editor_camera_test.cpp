@@ -118,3 +118,17 @@ TEST_CASE("picking returns the closest object under the ray") {
   CHECK(approx_equal(extent_center, center, kTolerance));
   CHECK(radius > kBoxHalfSize);  // the fixture's 2x scaled cube
 }
+
+TEST_CASE("picking passes over an object whose parent is hidden") {
+  const LoadResult loaded = load_gltf_scene(fixture("hierarchy.glb"));
+  REQUIRE(loaded.ok);
+  Scene scene = Scene::from_desc(loaded.scene);
+  const ObjectId child = scene.find("Child");
+  const ObjectId parent = scene.at(child).parent;
+  REQUIRE(parent != kNoObject);
+  const Vec3 center = scene.world_transform(child).position;
+  const PickRay ray{center + Vec3{0, 0, kRayDistance}, Vec3::forward()};
+  REQUIRE(pick_object(scene, loaded.scene, ray) == child);
+  scene.at(parent).visible = false;
+  CHECK(pick_object(scene, loaded.scene, ray) != child);
+}

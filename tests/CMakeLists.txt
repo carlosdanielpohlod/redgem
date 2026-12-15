@@ -313,6 +313,7 @@ unit/temp_dirs_test.cpp
   integration/engine_headless_test.cpp
   integration/scene_parts_test.cpp
   integration/presenter_test.cpp
+  integration/first_frame_test.cpp
   integration/picture_memory_test.cpp
   integration/water_interaction_test.cpp
   integration/story_preview_test.cpp

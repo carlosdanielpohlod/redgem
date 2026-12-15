@@ -114,6 +114,21 @@ TEST_CASE("the lights of prefabs do not shine until they are spawned") {
   CHECK(scene_lights(Scene::from_desc(desc)).points.size() == kOneLamp);
 }
 
+TEST_CASE("a lamp under a hidden object does not shine") {
+  constexpr ObjectId kHolder = 0;
+  constexpr int kLamp = 1;
+  SceneDesc desc;
+  NodeDesc holder;
+  holder.children = {kLamp};
+  NodeDesc lamp = light_node(LightType::Point, kLampWatts);
+  lamp.parent = kHolder;
+  desc.nodes = {holder, lamp};
+  Scene scene = Scene::from_desc(desc);
+  REQUIRE(scene_lights(scene).points.size() == kOneLamp);
+  scene.at(kHolder).visible = false;
+  CHECK(scene_lights(scene).points.empty());
+}
+
 TEST_CASE("a spot shines the way its object faces, within its cone; a point light every way") {
   constexpr float kInner = 0.2f;  // radians
   constexpr float kOuter = 0.4f;
