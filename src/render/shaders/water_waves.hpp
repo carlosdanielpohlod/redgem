@@ -8,27 +8,11 @@ uniform vec3 waterWaves;  // maximum height, dominant wavelength, clock multipli
 const float WATER_TAU = 6.28318531;
 const float WATER_GRAVITY = 9.81;
 const float WATER_MIN_LENGTH = 0.05;
-// Direction XZ, relative wavelength, amplitude weight; positive weights sum to one.
-const vec4 WATER_COMPONENT_0 = vec4(0.96651104, 0.25662504, 1.000, 0.300);
-const vec2 WATER_PHASE_0 = vec2(0.35, 1.20);
-const vec4 WATER_COMPONENT_1 = vec4(0.91446668, 0.40466120, 0.790, 0.230);
-const vec2 WATER_PHASE_1 = vec2(1.90, 3.40);
-const vec4 WATER_COMPONENT_2 = vec4(0.84924920, 0.52799222, 0.610, 0.170);
-const vec2 WATER_PHASE_2 = vec2(4.10, 5.10);
-const vec4 WATER_COMPONENT_3 = vec4(0.76750205, 0.64104649, 0.430, 0.120);
-const vec2 WATER_PHASE_3 = vec2(5.35, 0.45);
-const vec4 WATER_COMPONENT_4 = vec4(0.67081635, 0.74162351, 0.310, 0.085);
-const vec2 WATER_PHASE_4 = vec2(2.75, 2.60);
-const vec4 WATER_COMPONENT_5 = vec4(0.56107397, 0.82776567, 0.227, 0.055);
-const vec2 WATER_PHASE_5 = vec2(0.95, 4.30);
-const vec4 WATER_COMPONENT_6 = vec4(0.47147527, 0.88187928, 0.163, 0.040);
-const vec2 WATER_PHASE_6 = vec2(4.85, 5.90);
+// Each wave's direction XZ, relative wavelength and amplitude weight, and its phases (WATER_COMPONENTS
+// and WATER_PHASES): see shader_tables.hpp.
 const int WATER_WAVE_COUNT = 7;
-const vec4 WATER_COMPONENTS[WATER_WAVE_COUNT] = vec4[WATER_WAVE_COUNT](
-  WATER_COMPONENT_0, WATER_COMPONENT_1, WATER_COMPONENT_2, WATER_COMPONENT_3,
-  WATER_COMPONENT_4, WATER_COMPONENT_5, WATER_COMPONENT_6);
-const vec2 WATER_PHASES[WATER_WAVE_COUNT] = vec2[WATER_WAVE_COUNT](
-  WATER_PHASE_0, WATER_PHASE_1, WATER_PHASE_2, WATER_PHASE_3, WATER_PHASE_4, WATER_PHASE_5, WATER_PHASE_6);
+REDGEM_TABLE(WATER_COMPONENTS)
+REDGEM_TABLE(WATER_PHASES)
 const float WATER_ENVELOPE_BASE = 0.825;
 const float WATER_ENVELOPE_VARIATION = 0.175;  // envelope stays in [0.65, 1], preserving displacement bounds
 const float WATER_ENVELOPE_FREQUENCY = 0.23;  // radians per dominant wavelength

@@ -10,6 +10,7 @@
 #include <functional>
 #include <limits>
 
+#include "render/shader_programs.hpp"
 #include "render/shader_source.hpp"
 #include "render/shaders/lit_water.hpp"
 #include "render/shaders/water_filter.hpp"
@@ -1216,6 +1217,7 @@ Picture wave_probe_picture(const RenderTexture2D& target) {
 
 Picture shader_wave_probe(const std::string& source) {
   const Shader shader = LoadShaderFromMemory(nullptr, shaders::for_this_gpu(source.c_str()).c_str());
+  render_detail::send_shader_tables(shader);
   REQUIRE(GetShaderLocation(shader, "waterWaves") >= 0);
   const float parameters[] = {kWaveProbeHeight, kWaveProbeLength, 1.0f};
   SetShaderValue(shader, GetShaderLocation(shader, "waterWaves"), parameters, SHADER_UNIFORM_VEC3);
@@ -1563,6 +1565,7 @@ Picture foam_coverage_pixels(const RenderTexture2D& target) {
 Picture foam_coverage_probe(int side) {
   const std::string source = foam_coverage_source();
   const Shader shader = LoadShaderFromMemory(nullptr, shaders::for_this_gpu(source.c_str()).c_str());
+  render_detail::send_shader_tables(shader);
   REQUIRE(GetShaderLocation(shader, "foamProbeSide") >= 0);
   const float resolution = static_cast<float>(side);
   const float surface[] = {kFoamBandWidth, 0.0f};
@@ -2035,7 +2038,10 @@ struct RefractionProbe {
   Texture2D depth = refraction_probe_depth_texture();
   RenderTexture2D target = LoadRenderTexture(kRefractionProbeTargetSide, kRefractionProbeTargetSide);
 
-  RefractionProbe() { configure_refraction_probe(shader); }
+  RefractionProbe() {
+    render_detail::send_shader_tables(shader);
+    configure_refraction_probe(shader);
+  }
   RefractionProbe(const RefractionProbe&) = delete;
   RefractionProbe& operator=(const RefractionProbe&) = delete;
   ~RefractionProbe() {
@@ -2306,6 +2312,7 @@ std::string foam_reach_source() {
 
 ::Color foam_reach_pixel() {
   const Shader shader = LoadShaderFromMemory(nullptr, shaders::for_this_gpu(foam_reach_source().c_str()).c_str());
+  render_detail::send_shader_tables(shader);
   REQUIRE(GetShaderLocation(shader, "probeView") >= 0);
   const float surface[] = {kFoamReachWidth, 1.0f};
   SetShaderValue(shader, GetShaderLocation(shader, "waterSurface"), surface, SHADER_UNIFORM_VEC2);

@@ -9,14 +9,23 @@ namespace redgem::shaders {
 inline constexpr const char* kLitMain = R"GLSL(
 const float MIN_OCCLUSION = 0.0;
 
+// A light's light on the surface: on a mesh, by its normal `n` (lit through by `flatNormal`); on an
+// impostor, on the leaves its averaged normal stands for (impostor.hpp).
+vec3 litBy(vec3 n, vec3 flatNormal, vec3 v, vec3 l, vec3 light, vec3 albedo, vec3 f0, float rough, float metal) {
+  if (drawsImpostor()) return leavesLit(n, v, l, light, albedo, f0, rough, metal);
+  return lightSurface(n, v, l, light * PI, albedo, f0, rough, metal) + throughLeaf(flatNormal, v, l, light, albedo);
+}
+
 void main() {
   noteBladeEdge();
   noteShrinking(fragTexCoord);
-  if (fadedAway(fragCopy)) discard;
+  bool faded = fadedAway(fragCopy);  // (left out once its texels are read: see copy_fade.hpp)
 #ifdef WATER
   if (waterEnabled > SWITCH_ON) {
     if (alphaMixed < SWITCH_ON || waterReady < SWITCH_ON) discard;
-    finalColor = waterPixel();
+    vec4 water = waterPixel();
+    if (faded) discard;
+    finalColor = water;
     return;
   }
 #endif
@@ -25,7 +34,7 @@ void main() {
   float alpha = opacity;
   bool covering = alphaToCoverage > SWITCH_ON;
   if (covering && !drawsImpostor()) alpha = coverage(alpha);  // (an impostor's says how much it covers)
-  if (covering ? alpha < EPSILON : leftOut(alpha)) discard;
+  if (faded || (covering ? alpha < EPSILON : leftOut(alpha))) discard;
   if (depthOnly > SWITCH_ON) {  // only its depth, of the samples its alpha covers
     finalColor = vec4(vec3(0.0), alpha);
     motionColor = vec4(0.0);
@@ -78,12 +87,10 @@ void main() {
   vec3 sunFacing = shadowSide(litSide(flatNormal, toSun), toSun);
   float sunShadow = sunVisibility(here, sunFacing, toSun);
   float sunLit = sunShadow * heldShadow(here, sunFacing, toSun) * screen.y * sunInCrease(screen.x, dot(n, toSun)) * crownSunShade(crown);
-  float alike = normalsAlike();  // (an impostor's averaged leaves: see impostor.hpp)
-  sunLit *= alike;
 #ifdef ATMOSPHERE
   sunLit *= cloudShadow(mix(here, shadowAnchor.xyz, shadowAnchor.w), toSun);
 #endif
-  vec3 color = (lightSurface(n, v, toSun, sunColor * PI, albedo, f0, rough, metal) + throughLeaf(flatNormal, v, toSun, sunColor, albedo)) * throughShadow(sunLit);
+  vec3 color = litBy(n, flatNormal, v, toSun, sunColor, albedo, f0, rough, metal) * throughShadow(sunLit);
   for (int i = 0; i < pointLightCount; ++i) {
     vec3 toLight = pointLightPositions[i] - here;
     float distance = length(toLight);
@@ -94,9 +101,8 @@ void main() {
     float cone = localCone(i, here);
     if (cone <= 0.0) continue;
     float shadow = localShadow(i, here, shadowSide(litSide(flatNormal, l), l));
-    vec3 light = pointLightColors[i] * falloff * cone * alike;
-    color += (lightSurface(n, v, l, light * PI, albedo, f0, rough, metal) + throughLeaf(flatNormal, v, l, light, albedo)) *
-             throughShadow(shadow);
+    vec3 light = pointLightColors[i] * falloff * cone;
+    color += litBy(n, flatNormal, v, l, light, albedo, f0, rough, metal) * throughShadow(shadow);
   }
 
   float occlusion = mix(1.0, max(texture(occlusionMap, uvOf(uvSets.z)).r, MIN_OCCLUSION), occlusionStrength);

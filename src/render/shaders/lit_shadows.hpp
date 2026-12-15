@@ -25,11 +25,8 @@ const float BLOCKER_REACH = 12.0;        // meters above a point casters are loo
 const float MIN_SOFT_TEXELS = 1.5;       // the narrowest soft edge, in texels
 const float MIN_FACING = 0.2;            // a surface more edge-on to the sun is taken as this steep
 const float MAX_SLOPE = 4.0;
-const vec2 SOFT_DISC[SOFT_TAPS] = vec2[SOFT_TAPS](
-    vec2(-0.942, -0.399), vec2(0.946, -0.769), vec2(-0.094, -0.929), vec2(0.345, 0.294),
-    vec2(-0.916, 0.458), vec2(-0.815, -0.879), vec2(-0.383, 0.277), vec2(0.975, 0.756),
-    vec2(0.443, -0.975), vec2(0.537, -0.474), vec2(-0.265, -0.419), vec2(0.792, 0.191),
-    vec2(-0.242, 0.997), vec2(-0.814, 0.914), vec2(0.200, 0.786), vec2(0.144, -0.141));
+// (A table: see shader_tables.hpp.)
+REDGEM_TABLE(SOFT_DISC)
 
 uniform sampler2D shadowMap;       // depth of the scene seen from the sun
 uniform mat4 lightViewProjection[MAX_CASCADES];

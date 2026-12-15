@@ -9,6 +9,7 @@
 #include "render/mesh_pass.hpp"
 #include "render/shaders/motion.hpp"
 #include "render/shaders/particle.hpp"
+#include "render/shaders/shader_tables.hpp"
 #include "render/shaders/impostor.hpp"
 #include "render/shaders/lit_crown.hpp"
 #include "render/shaders/lit_terrain.hpp"
@@ -227,6 +228,13 @@ constexpr std::pair<int MotionUniforms::*, const char*> kMotionUniforms[] = {
     {&MotionUniforms::still_texels, shaders::kStillTexels},
 };
 
+// raylib's name for a table's entries' type.
+int uniform_type(const shaders::ShaderTable& table) {
+  if (table.components == shaders::kVec4) return SHADER_UNIFORM_VEC4;
+  if (table.components == shaders::kVec3) return SHADER_UNIFORM_VEC3;
+  return table.components == shaders::kVec2 ? SHADER_UNIFORM_VEC2 : SHADER_UNIFORM_FLOAT;
+}
+
 }  // namespace
 
 Shader compile_shader(const char* vertex, const char* fragment, const char* name) {
@@ -236,7 +244,15 @@ Shader compile_shader(const char* vertex, const char* fragment, const char* name
   const Shader compiled =
       LoadShaderFromMemory(vertex != nullptr ? vertex_text.c_str() : nullptr, fragment_text.c_str());
   if (!IsShaderValid(compiled)) throw std::runtime_error(std::string("failed to compile the ") + name + " shader");
+  send_shader_tables(compiled);
   return compiled;
+}
+
+void send_shader_tables(const Shader& program) {
+  for (const shaders::ShaderTable& table : shaders::kShaderTables) {
+    const int location = GetShaderLocation(program, table.name);
+    if (location != kNoLocation) SetShaderValueV(program, location, table.values, uniform_type(table), table.count);
+  }
 }
 
 ShadowUniforms find_shadow_uniforms(const Shader& program) {

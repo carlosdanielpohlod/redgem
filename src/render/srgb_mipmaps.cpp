@@ -155,6 +155,80 @@ void append_layer(const MipChain& chain, int side, std::vector<std::vector<std::
   }
 }
 
+// --- What lies round a cut-out, filled in -------------------------------------------------------
+
+// Where a level of a chain starts, its sides, and which of its texels hold a color of the cut-out's:
+// one it covers, or one filled from a coarser level's.
+struct ChainLevel {
+  std::uint8_t* pixels;
+  int width;
+  int height;
+  std::vector<bool> known;
+};
+
+std::size_t index_of(const ChainLevel& level, int x, int y) {
+  return static_cast<std::size_t>(y) * static_cast<std::size_t>(level.width) + static_cast<std::size_t>(x);
+}
+
+std::size_t texel_at(const ChainLevel& level, int x, int y, int channels) {
+  return index_of(level, x, y) * static_cast<std::size_t>(channels);
+}
+
+std::vector<ChainLevel> chain_levels(std::uint8_t* out, int width, int height, int channels, int levels) {
+  std::vector<ChainLevel> chain;
+  for (int level = 0; level < levels; ++level) {
+    chain.push_back(ChainLevel{out, width, height, {}});
+    out += level_bytes(width, height, channels);
+    width = smaller(width);
+    height = smaller(height);
+  }
+  return chain;
+}
+
+void note_covered(ChainLevel& level, int channels) {
+  const int alpha = alpha_channel(channels);
+  level.known.resize(static_cast<std::size_t>(level.width) * static_cast<std::size_t>(level.height));
+  for (std::size_t i = 0; i < level.known.size(); ++i)
+    level.known[i] = level.pixels[i * static_cast<std::size_t>(channels) + static_cast<std::size_t>(alpha)] > 0;
+}
+
+// The texel of `fine` at (`x`, `y`), when nothing covers it, takes the colors of the texel of
+// `coarse` over it, when that one has the cut-out's (its alpha left as it was).
+void fill_texel(ChainLevel& fine, const ChainLevel& coarse, int x, int y, int channels) {
+  const int cx = std::min(x / kShrink, coarse.width - 1);
+  const int cy = std::min(y / kShrink, coarse.height - 1);
+  if (fine.known[index_of(fine, x, y)] || !coarse.known[index_of(coarse, cx, cy)]) return;
+  std::copy_n(coarse.pixels + texel_at(coarse, cx, cy, channels), alpha_channel(channels),
+              fine.pixels + texel_at(fine, x, y, channels));
+  fine.known[index_of(fine, x, y)] = true;
+}
+
+void fill_from(ChainLevel& fine, const ChainLevel& coarse, int channels) {
+  for (int y = 0; y < fine.height; ++y) {
+    for (int x = 0; x < fine.width; ++x) fill_texel(fine, coarse, x, y, channels);
+  }
+}
+
+// A cut-out's texels nothing covers, round its edges, given the colors of what they lie next to,
+// from the coarsest level to the picture itself: a filter reading across an edge, at any size,
+// mixes the cut-out's color with its own, not with what lay round it (black round a scanned leaf).
+void fill_round_cover(std::uint8_t* out, int width, int height, int channels, int levels) {
+  std::vector<ChainLevel> chain = chain_levels(out, width, height, channels, levels);
+  for (ChainLevel& level : chain) note_covered(level, channels);
+  for (std::size_t level = chain.size() - 1; level > 0; --level) fill_from(chain[level - 1], chain[level], channels);
+}
+
+// Each level after the one at `out` (written), down to 1 by 1. Returns the levels, that one among them.
+int write_smaller_levels(std::uint8_t* out, int width, int height, int channels, MipColors colors) {
+  int levels = 1;
+  for (; shrinks(width, height); width = smaller(width), height = smaller(height), ++levels) {
+    std::uint8_t* next = out + level_bytes(width, height, channels);
+    write_smaller(Level{out, width, height, channels, colors}, next);
+    out = next;
+  }
+  return levels;
+}
+
 }  // namespace
 
 std::size_t srgb_chain_bytes(int width, int height, int channels) {
@@ -167,12 +241,9 @@ std::size_t srgb_chain_bytes(int width, int height, int channels) {
 int write_srgb_mip_chain(const std::uint8_t* pixels, int width, int height, int channels, std::uint8_t* out,
                          MipColors colors) {
   std::copy(pixels, pixels + level_bytes(width, height, channels), out);
-  int levels = 1;
-  for (; shrinks(width, height); width = smaller(width), height = smaller(height), ++levels) {
-    std::uint8_t* next = out + level_bytes(width, height, channels);
-    write_smaller(Level{out, width, height, channels, colors}, next);
-    out = next;
-  }
+  const int levels = write_smaller_levels(out, width, height, channels, colors);
+  if (weighs_colors(Level{out, width, height, channels, colors}))
+    fill_round_cover(out, width, height, channels, levels);
   return levels;
 }
 

@@ -199,4 +199,8 @@ bool timer_ready(unsigned int query);
 // The answer, in nanoseconds: only once timer_ready says so (else it would wait for the card).
 std::uint64_t timer_nanoseconds(unsigned int query);
 
+// What a linked program holds in the uniform array `name`: `count` entries of `components` floats
+// each, in order (zeros for an entry it does not have).
+std::vector<float> uniform_floats(unsigned int program, const std::string& name, int count, int components);
+
 }  // namespace redgem::render_detail

@@ -163,9 +163,13 @@ vec3 impostorPoint() { return (fragLocal - impostorCenter) / impostorShape.y; }
 // How much of a pixel the pictures' alpha says is covered. Their smaller copies keep each texel's
 // share of what was drawn (averaged), so from afar the alpha is that share as it is, and a crown
 // drawn dithered or by the picture's samples by it keeps as much of the sky hidden as the mesh,
-// soft, with its holes. Seen larger than its texels (near), the alpha is sharpened about the
-// middle, to an edge about a pixel wide instead of a blur.
+// soft, with its holes. Seen larger than its texels by more than twice (near), the alpha is
+// sharpened about the middle, toward an edge about a pixel wide instead of a blur (a texel four
+// pixels across, to about a pixel and a third). Not before: a texel a pixel or two across is mostly
+// a share of leaves too small to draw, and sharpened about the middle (most a little over half
+// covered) the crown came out denser than its mesh where the impostor takes over.
 const float IMPOSTOR_CUT = 0.5;
+const float SHARPEN_FROM = 2.0;  // pixels a texel spans before its alpha is sharpened
 float pictureTexelsPerPixel() {
   vec3 point = impostorPoint();
   float across = max(length(dFdx(point)), length(dFdy(point)));
@@ -173,7 +177,7 @@ float pictureTexelsPerPixel() {
   return across * pictureTexels * IMPOSTOR_HALF;  // (the point spans the picture over 2)
 }
 float pixelCover(float alpha) {
-  float sharpen = 1.0 / clamp(pictureTexelsPerPixel(), IMPOSTOR_TINY, 1.0);
+  float sharpen = max(1.0 / max(pictureTexelsPerPixel(), IMPOSTOR_TINY) - (SHARPEN_FROM - 1.0), 1.0);
   return clamp((alpha - IMPOSTOR_CUT) * sharpen + IMPOSTOR_CUT, 0.0, 1.0);
 }
 
@@ -244,6 +248,7 @@ vec2 heaviestCell(ImpostorCells cells) {
 ImpostorCells coverCells;
 vec3 coverPoint = vec3(0.0);
 vec3 coverRay = vec3(0.0);
+float coverShare = 0.0;  // how much of the pixel the picture covers, before its dither
 
 // How far toward the pass's eye (in radii from the sphere's middle) the surface lies at the pixel:
 // the shadow is cast from there, not from the quad. Read from the picture nearest the eye's
@@ -263,7 +268,8 @@ float impostorCoverage() {
   coverRay = impostorRay();
   vec3 spot = coverageSpot(pickedCell(coverCells), coverPoint, coverRay);
   float cover = pixelCover(texture(texture0, spot.xy).a * spot.z);
-  return cover > pixelNoise() ? 1.0 : 0.0;
+  coverShare = cover;
+  return cover > keptNoise(fragCopy) ? 1.0 : 0.0;
 }
 
 // How much a part covers a pixel at `uv` of its base color: its picture's, or the impostor's.
@@ -389,11 +395,45 @@ vec3 surfaceNormal() {
 // How alike the normals under the pixel are: 1 for a mesh, and for an impostor the length of
 // their mean. Far, a pixel of a crown's mesh shows leaves facing every way, some away from the sun
 // and dark; its picture's smaller copies average their normals into one, which, made a unit long,
-// faces the eye and catches the sun as no leaf does: the crown came out paler than its mesh. The
-// sun's light on the impostor, and the lamps', is scaled by the mean's length, as the leaves' own light
-// averages (exactly where the leaves all face one side of the light: the eye's, as its pictures
-// turn each leaf's normal, with the sun behind the eye or behind the crown).
+// faces the eye and catches the sun as no leaf does, or, the sun to its side, misses the sun the
+// leaves turned toward it catch. The sun's and the lamps' light on the impostor is their light on
+// the leaves the mean's length says it stands for (leavesLit).
 float normalsAlike() { return drawsImpostor() ? clamp(length(impostorHere.normal), 0.0, 1.0) : 1.0; }
+
+// The light on the leaves under the pixel, `n` their mean normal made a unit long (`v` toward the
+// eye, `l` toward a light of color `light`). The mean, lit as one leaf, misses light: with the light
+// off to its side, as many leaves turn toward it as away, and those toward it are lit on their face,
+// those away through their back, while the mean, across the light, is lit neither way. The leaves
+// are taken as some all facing the mean and the rest facing every way of the eye's side, each seen
+// as much as it faces the eye (as a picture's texels saw them, so their mean is two thirds of a unit
+// long), as many as the mean's length says. Those every way catch on their faces, on average,
+// 2 / (3 pi) ((pi - a) cos a + sin a) of the light, `a` the angle between the mean and the light
+// (two thirds facing it, a fifth across it, none facing away), and through their backs as much as
+// the angle from the mean's back says; the glare round the light comes through the share of them
+// turned away from it ((1 - facing) / 2). Their sheen averages out.
+const float LEAVES_EVERY_WAY = 2.0 / 3.0;      // the mean's length, leaves seen facing every way of one side
+const float LEAVES_CAUGHT = 2.0 / (3.0 * PI);  // (of the light those catch, the angle's terms aside)
+const float LEAVES_HALF = 0.5;                 // the share of them turned away, the light at right angles
+float caughtEveryWay(float facing) {
+  float c = clamp(facing, -1.0, 1.0);
+  return LEAVES_CAUGHT * ((PI - acos(c)) * c + sqrt(1.0 - c * c));
+}
+float leavesSpread() { return clamp((1.0 - normalsAlike()) / (1.0 - LEAVES_EVERY_WAY), 0.0, 1.0); }
+
+// The same for every impostor: a rock's or a wall's texels, all but alike, are lit as their mean;
+// leaves that let no light through (no translucency) are lit on their faces alone. A crown's edge,
+// whose mean the empty texels round it shortened, is lit as leaves facing every way, not dimmed:
+// how much of the pixel it covers is its cover's to say.
+vec3 leavesLit(vec3 n, vec3 v, vec3 l, vec3 light, vec3 albedo, vec3 f0, float rough, float metal) {
+  float facing = dot(n, l);
+  float glare = pow(clamp(dot(-v, l), 0.0, 1.0), LEAF_GLARE_POWER);
+  vec3 tint = leafTint(albedo) * light * foliageTranslucency;
+  vec3 alike = lightSurface(n, v, l, light * PI, albedo, f0, rough, metal) + tint * (litThrough(n, l) ? mix(-facing, glare, LEAF_GLARE_SHARE) : 0.0);
+  float spread = leavesSpread();
+  vec3 faces = (1.0 - metal) * albedo * light * caughtEveryWay(facing);
+  vec3 backs = tint * mix(caughtEveryWay(-facing), glare * (1.0 - facing) * LEAVES_HALF, LEAF_GLARE_SHARE);
+  return mix(alike, faces + backs, spread);
+}
 
 // Where the surface is in the world: on the mesh, or where the impostor's pictures say, off its quad.
 vec3 surfacePosition() {
@@ -446,11 +486,18 @@ layout(location = 1) out vec4 bakedSurface;
 
 inline constexpr const char* kImpostorBakeMain = R"GLSL(
 const float BAKE_HALF = 0.5;
+// The size a part's picture is cut out at: as a picture's texels see it, half a level sharper (its
+// colors are read at full size, whatever its smaller copies mixed in round its edges). Its
+// smaller copies thin a cut-out's leaves and needles out of the cut, and the far level of the mesh
+// the impostor takes over from shows them so: read at full size, the pictures held all of each
+// leaf, and the crown came out about a quarter denser than that mesh's. Half a level sharper, as a
+// picture's texel is about one and a half pixels where impostors take over (the default atlas, a
+// crown some 20 m across): from there out, the impostor's own smaller copies keep what was drawn.
+const float BAKE_LEVEL_BIAS = -0.5;
 void main() {
-  // (Read at full size: the picture is small, and its smaller copies would thin leaves and needles
-  // out of their cut-out before the impostor's own mipmaps keep what is drawn.)
-  vec4 texel = textureLod(texture0, fragTexCoord, 0.0);
-  if (texel.a * colDiffuse.a * fragColor.a < alphaCutoff) discard;
+  vec4 texel = textureLod(texture0, fragTexCoord, 0.0);  // (its colors at full size)
+  float cut = texture(texture0, fragTexCoord, BAKE_LEVEL_BIAS).a;
+  if (cut * colDiffuse.a * fragColor.a < alphaCutoff) discard;
   vec3 color = srgbFromLinear(linearFromSrgb(texel.rgb) * colDiffuse.rgb * fragColor.rgb);
   vec3 n = normalize(fragNormal);
   if (!gl_FrontFacing) n = -n;

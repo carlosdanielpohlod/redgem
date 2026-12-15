@@ -237,7 +237,7 @@ float coverage(float alpha) {
 // the cutoff, or, dithered, under the pixel's noise.
 bool leftOut(float alpha) {
   if (alpha >= alphaCeiling) return true;
-  return alphaDithered > SWITCH_ON ? alpha <= pixelNoise() : alpha < alphaCutoff;
+  return alphaDithered > SWITCH_ON ? alpha <= keptNoise(fragCopy) : alpha < alphaCutoff;
 }
 )GLSL";
 

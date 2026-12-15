@@ -288,7 +288,11 @@ struct ParticleUniforms {
 // A shader written for desktop OpenGL, compiled for this graphics card. `vertex` is null for a
 // full-screen pass: raylib's default vertex shader does. Throws std::runtime_error, saying
 // `name`, when it does not compile.
+// Its tables (shaders/shader_tables.hpp) are set before it is handed back.
 Shader compile_shader(const char* vertex, const char* fragment, const char* name);
+// Sets the tables a program declares as uniforms (desktop OpenGL) to their numbers; one that holds
+// none, or holds them as constants (OpenGL ES), is left as it is. For a program compiled by hand.
+void send_shader_tables(const Shader& program);
 
 // The lit one also tells raylib where the uniforms it sets by itself are (its texture maps).
 LitUniforms find_lit_uniforms(Shader& lit);

@@ -27,7 +27,14 @@ std::string with_header(const std::string& source, const std::string& header, in
 // The shaders are written for desktop OpenGL 3.3. Phones speak OpenGL ES 3: the same language
 // with another first line, and no say on how precise numbers are unless told. Either way the
 // shader learns here how wide a row of the frame's matrices is and how many point lights a
-// surface may have.
+// surface may have, and its tables are declared (with_tables: constants on OpenGL ES, uniforms
+// the engine sets on the desktop).
 std::string for_this_gpu(const char* source);
+
+// `source` with each line `REDGEM_TABLE(NAME)` replaced by that table's declaration
+// (shaders/shader_tables.hpp): a uniform the engine sets, or, `constants`, a constant holding its
+// numbers. A name no table has is left as it is (the compiler then says so).
+inline constexpr const char* kTableMarkOpen = "REDGEM_TABLE(";
+std::string with_tables(std::string source, bool constants);
 
 }  // namespace redgem::shaders
