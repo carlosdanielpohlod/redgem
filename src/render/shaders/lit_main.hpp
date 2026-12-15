@@ -83,6 +83,7 @@ void main() {
 
   vec3 toSun = normalize(-sunDirection);
   vec2 screen = screenShadeHere();
+  noteSkyOpenness(here);
   float crown = crownShade();  // (a leaf deep in its crown, or under it, sees less of the sky)
   vec3 sunFacing = shadowSide(litSide(flatNormal, toSun), toSun);
   float sunShadow = sunVisibility(here, sunFacing, toSun);
@@ -110,7 +111,7 @@ void main() {
   occlusion *= groundOcclusion;
 #endif
   float cover = skyUnderCover(length(viewPos - here), castShadow(sunShadow, dot(flatNormal, toSun)), toSun.y);
-  occlusion *= screen.x * cover * crown;
+  occlusion *= screen.x * beyondSky(cover * crown);
   color += ambientOf(n, v, albedo, f0, rough, metal, occlusion) * ambientStrength;
   color += aroundThroughLeaf(flatNormal, albedo) * ambientStrength * occlusion;
 

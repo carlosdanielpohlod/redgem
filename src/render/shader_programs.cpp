@@ -119,6 +119,7 @@ constexpr LitUniform kLitUniforms[] = {
     {&LitUniforms::screen_shade_texel, shaders::kScreenShadeTexel},
     {&LitUniforms::screen_shade_view, shaders::kScreenShadeView},
     {&LitUniforms::skin, shaders::kSkin},
+    {&LitUniforms::sky_occlusion_on, shaders::kSkyOcclusionOn},
     {&LitUniforms::view_model_shadow_map, shaders::kViewModelShadowMap},
     {&LitUniforms::view_model_light, shaders::kViewModelLight},
     {&LitUniforms::view_model_shadow_on, shaders::kViewModelShadowOn},
@@ -270,6 +271,12 @@ LitUniforms find_lit_uniforms(Shader& lit) {
   found.impostor = find_impostor_uniforms(lit);
   for (const LitUniform& uniform : kLitUniforms) found.*uniform.location = GetShaderLocation(lit, uniform.name);
   return found;
+}
+
+SkyViewUniforms find_sky_view_uniforms(const Shader& program) {
+  return {GetShaderLocation(program, shaders::kSkyOcclusionMap), GetShaderLocation(program, shaders::kSkyViews),
+          GetShaderLocation(program, shaders::kSkyOcclusionOn), GetShaderLocation(program, shaders::kSkyOcclusionBias),
+          GetShaderLocation(program, shaders::kViewToWorld)};
 }
 
 TerrainUniforms find_terrain_uniforms(const Shader& lit) {

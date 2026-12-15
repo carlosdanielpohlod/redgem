@@ -91,10 +91,15 @@ float skyUnderCover(float distance, float sunlit, float sunHeight) {
 // a face turned away is in its own shade, however open to the sky it is.
 float castShadow(float sunlit, float facing) { return mix(1.0, sunlit, smoothstep(0.0, COVER_FACING, facing)); }
 
+// The share of the sky the surface here sees, as the sky's views say (its a: see
+// lit_sky_occlusion.hpp); all of it until screenShadeHere reads it.
+float screenSky = 1.0;
+
 // What the ambient occlusion (x) and the contact shadows (y) leave of each light here.
 vec2 screenShadeHere() {
   if (screenShadeAmount <= 0.0) return vec2(1.0);
-  vec2 shade = screenShadeRead().rg;
+  vec4 shade = screenShadeRead();
+  screenSky = shade.a;
   return vec2(mix(1.0, shade.r, screenShadeAmount), shade.g);
 }
 )GLSL";

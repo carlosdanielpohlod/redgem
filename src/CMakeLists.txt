@@ -673,6 +673,8 @@ redgem_add_library(redgem_runtime
   render/local_shadows.cpp
   render/view_model_shadow.cpp
   render/renderer_local_shadows.cpp
+  render/sky_occlusion.cpp
+  render/renderer_sky_occlusion.cpp
   render/gpu_select.cpp
   render/window.cpp
   render/display_settings.cpp

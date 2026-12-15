@@ -84,19 +84,24 @@ vec3 skyAround(vec3 n) {
 #endif
 }
 
-// The light from all around (the sky, and what the reflections saw) a matte surface facing `n` takes.
-vec3 lightAround(vec3 n) {
-  vec3 fromAround = skyAround(n);
+// The light from all around (the sky, and what the reflections saw) a matte surface facing `n` takes:
+// `skyShare` of the sky's, `aroundShare` of the surroundings' (lit_sky_occlusion.hpp).
+vec3 lightAround(vec3 n, vec3 skyShare, float aroundShare) {
+  vec3 fromAround = skyAround(n) * skyShare;
   if (reflectionStrength <= 0.0) return fromAround;
-  return mix(fromAround, surroundings(n, REFLECTION_DIFFUSE_LOD), REFLECTION_DIFFUSE_MIX * reflectionStrength);
+  vec3 captured = surroundings(n, REFLECTION_DIFFUSE_LOD) * aroundShare;
+  return mix(fromAround, captured, REFLECTION_DIFFUSE_MIX * reflectionStrength);
 }
+
+vec3 lightAround(vec3 n) { return lightAround(n, vec3(skyOpen), skyOpen); }
 
 // What a surface reflects of the light around it, besides the sun and the lamps.
 vec3 ambientLight(vec3 n, vec3 v, vec3 albedo, vec3 f0, float rough, float metal) {
   float share = specularShare(metal);
   vec3 f = share * fresnel(max(dot(n, v), 0.0), f0);
   vec3 mirror = reflect(-v, n);
-  vec3 fromAround = lightAround(n);
+  // (The capture is drawn without the sky's views: what covers the sky dims what it shows too.)
+  vec3 fromAround = lightAround(n, skyBounced(albedo), skyOpen);
 #ifdef SKY_PICTURE
   vec3 reflected = pictureReflection(mirror, rough);
 #else
@@ -105,6 +110,7 @@ vec3 ambientLight(vec3 n, vec3 v, vec3 albedo, vec3 f0, float rough, float metal
   if (reflectionStrength > 0.0) {
     reflected = mix(reflected, surroundings(mirror, rough * REFLECTION_MAX_LOD), reflectionStrength);
   }
+  reflected *= skyOpen;
   vec3 diffuseAmbient = (1.0 - f) * (1.0 - metal) * albedo * fromAround;
   // With a picture, the share reflected is the split sum's table; without, an estimate of it.
 #ifdef SKY_PICTURE

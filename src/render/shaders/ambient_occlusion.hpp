@@ -2,6 +2,10 @@
 
 // A full-screen pass: raylib's default vertex shader feeds it (fragTexCoord, fragColor).
 
+#include <string>
+
+#include "render/shaders/lit_sky_occlusion.hpp"
+
 namespace redgem::shaders {
 
 // Screen-space ambient occlusion from the scene's depth: how enclosed each pixel is by the
@@ -168,6 +172,19 @@ float sunOpen(vec3 position, vec3 normal, float jitter) {
   }
   return 1.0;
 }
+)GLSL";
+
+// The occlusion pass's main (after kAmbientOcclusionFragment and kSkyOcclusionCommon): also the
+// share of the sky each pixel sees (a), from the sky's views, in the world.
+inline constexpr const char* kAmbientOcclusionMain = R"GLSL(
+uniform mat4 viewToWorld;  // the camera's space to the world's
+
+// The share of the sky the world's surface at `position` (the camera's space) facing `normal` sees;
+// the view model's, that of where the eye is.
+float skyOpenHere(vec3 position, vec3 normal, bool held) {
+  if (held) return skyOpenness((viewToWorld * vec4(vec3(0.0), 1.0)).xyz, vec3(0.0, 1.0, 0.0));
+  return skyOpenness((viewToWorld * vec4(position, 1.0)).xyz, normalize(mat3(viewToWorld) * normal));
+}
 
 void main() {
   vec2 uv = gl_FragCoord.xy / targetSize;
@@ -205,11 +222,11 @@ void main() {
   float open = 1.0 - occluded / float(SAMPLES);
   open = mix(open, 1.0, smoothstep(FAR_FADE_START, FAR_FADE_END, -position.z));
   float sun = held ? 1.0 : mix(sunOpen(position, normal, noise(gl_FragCoord.yx)), 1.0, smoothstep(CONTACT_FADE_START, CONTACT_FADE_END, -position.z));
-  finalColor = vec4(open, sun, distanceCode(position), 1.0);
+  finalColor = vec4(open, sun, distanceCode(position), skyOpenHere(position, normal, held));
 }
 )GLSL";
 
-// One direction of the occlusion's blur (r and g; b, the distance, is kept), which keeps to one surface: a texel across
+// One direction of the occlusion's blur (r, g and a; b, the distance, is kept), which keeps to one surface: a texel across
 // a jump in depth (an edge) counts for nothing, so that what is behind an edge is not darkened by what is in front of
 // it.
 inline constexpr const char* kOcclusionBlurFragment = R"GLSL(
@@ -238,18 +255,25 @@ float viewDepth(vec2 uv) {
 
 void main() {
   float here = viewDepth(fragTexCoord);
-  vec2 sum = texture(texture0, fragTexCoord).rg;
+  vec4 own = texture(texture0, fragTexCoord);
+  vec3 sum = own.rga;
   float total = 1.0;
   for (int i = -TAPS; i <= TAPS; ++i) {
     if (i == 0) continue;
     vec2 at = fragTexCoord + blurStep * float(i);
     float weight = exp(-float(i * i) / TWO_SIGMA_SQUARED);
     weight *= step(abs(viewDepth(at) - here), here * SAME_SURFACE);
-    sum += texture(texture0, at).rg * weight;
+    sum += texture(texture0, at).rga * weight;
     total += weight;
   }
-  finalColor = vec4(sum / total, texture(texture0, fragTexCoord).b, 1.0);
+  sum /= total;
+  finalColor = vec4(sum.xy, own.b, sum.z);
 }
 )GLSL";
+
+// The occlusion pass whole: its parts, with the sky's views between them.
+inline std::string ambient_occlusion_fragment() {
+  return std::string(kAmbientOcclusionFragment) + kSkyOcclusionCommon + kAmbientOcclusionMain;
+}
 
 }  // namespace redgem::shaders

@@ -102,7 +102,9 @@ void Renderer::Impl::compile_shaders() {
   decal_shader = compile_shader(shaders::kDecalVertex, shaders::kDecalFragment, "decals");
   antialias_shader = compile_shader(nullptr, shaders::kAntialiasFragment, "anti-aliasing");
   panorama_shader = compile_shader(nullptr, shaders::kPanoramaFragment, "reflection panorama");
-  occlusion_shader = compile_shader(nullptr, shaders::kAmbientOcclusionFragment, "ambient occlusion");
+  occlusion_shader = compile_shader(nullptr, shaders::ambient_occlusion_fragment().c_str(), "ambient occlusion");
+  occlusion_sky = find_sky_view_uniforms(occlusion_shader);
+  assign_slot(occlusion_shader, occlusion_sky.map, kSkyOcclusionSlot);
   occlusion_blur_shader = compile_shader(nullptr, shaders::kOcclusionBlurFragment, "occlusion blur");
   compile_post_shaders();
   compile_air_shaders();
