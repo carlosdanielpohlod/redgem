@@ -58,6 +58,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- While the game runs in the editor, the selected NPCs' gizmos show their texts too (an
+  Interactable's prompt, a Schedule's plan), written over the game where its camera shows them,
+  also with the game fullscreen. Only their lines were drawn.
+
 - Cut-out grass and leaves a few meters away no longer break into dots and dashes with `msaa`. Where
   a cut-out's picture is read from its smaller copies, its alpha already says how much of a pixel a
   thin blade covers; its edge was still sharpened at the cutoff as a near one is, so a blade

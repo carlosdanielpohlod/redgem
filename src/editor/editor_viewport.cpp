@@ -35,10 +35,10 @@ void EditorApp::draw_viewport_window() {
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
   const bool playing = !editing();
   if (frame_count_ <= kStartupFrames) ImGui::SetNextWindowFocus();  // the Scene tab starts in front
-  ImGui::Begin(ui::window_title(kViewportTitle, kViewportWindow), nullptr,
-               ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+  const bool shown = ImGui::Begin(ui::window_title(kViewportTitle, kViewportWindow), nullptr,
+                                  ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
   draw_viewport_image();
-  if (!playing) draw_editing_overlays();
+  if (shown) playing ? draw_playing_overlays() : draw_editing_overlays();  // not behind another tab
   track_viewport_focus();
   draw_viewport_hint(playing);
   brush_point_.reset();
@@ -51,6 +51,13 @@ void EditorApp::draw_viewport_window() {
 void EditorApp::draw_editing_overlays() {
   draw_npc_labels(selected_npc_gizmos());
   draw_viewport_drop_target();
+}
+
+// (Only over a picture the game drew at the view's size: before its first one the view's camera is
+// still the editor's, and on the frame the view is resized its picture is not drawn yet.)
+void EditorApp::draw_playing_overlays() {
+  const bool through_the_games_camera = game_view_ && game_view_->picture_fits_view();
+  draw_npc_labels(through_the_games_camera ? playing_gizmos_ : std::vector<NpcGizmo>{});
 }
 
 // Whether the mouse and the keyboard are in the Scene view. Flying (right mouse) takes the keyboard.

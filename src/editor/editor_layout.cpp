@@ -86,6 +86,7 @@ void EditorApp::draw_game_alone() {
   ImGui::Begin(kGameAloneWindow, nullptr, kGameAloneFlags);
   if (ImGui::IsWindowAppearing()) ImGui::SetWindowFocus();  // the game has the keyboard
   draw_viewport_image();
+  draw_playing_overlays();
   track_viewport_focus();
   ImGui::End();
   ImGui::PopStyleVar(kGameAloneStyleVars);
