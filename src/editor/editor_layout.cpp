@@ -19,6 +19,11 @@ using namespace editor_config;
 constexpr float kSplitRatio = 0.5f;  // a split tab gets half of its group
 constexpr int kMinTabsToSplit = 2;   // a tab needs a neighbour to split away from
 constexpr const char* kDockspaceId = "EditorDock";
+constexpr const char* kGameAloneWindow = "##game_alone";
+constexpr int kGameAloneStyleVars = 2;  // no padding, no border
+constexpr ImGuiWindowFlags kGameAloneFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoDocking |
+                                             ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                                             ImGuiWindowFlags_NoScrollWithMouse;
 
 // An empty dock space as big as the window, ready to be split.
 void start_layout(ImGuiID dock) {
@@ -67,6 +72,23 @@ void EditorApp::draw_dockspace() {
   }
   ImGui::DockSpaceOverViewport(dock, main);
   apply_pending_split();
+}
+
+// The running game over the whole window. The panels are not drawn, and keep their places in the
+// dock layout for when the game stops.
+void EditorApp::draw_game_alone() {
+  ImGui::DockSpace(ImGui::GetID(kDockspaceId), ImVec2(0, 0), ImGuiDockNodeFlags_KeepAliveOnly);
+  const ImGuiViewport* main = ImGui::GetMainViewport();
+  ImGui::SetNextWindowPos(main->Pos);
+  ImGui::SetNextWindowSize(main->Size);
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+  ImGui::Begin(kGameAloneWindow, nullptr, kGameAloneFlags);
+  if (ImGui::IsWindowAppearing()) ImGui::SetWindowFocus();  // the game has the keyboard
+  draw_viewport_image();
+  track_viewport_focus();
+  ImGui::End();
+  ImGui::PopStyleVar(kGameAloneStyleVars);
 }
 
 // Hierarchy on the left, Inspector on the right, Project and Console below the Scene.

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <functional>
 #include <future>
 #include <chrono>
 #include <optional>
@@ -214,6 +215,126 @@ TEST_CASE("the editor opens, edits, plays, stops and saves a game") {
   CHECK(y_of(session, "Crate1") == doctest::Approx(original_y));
   run(app, kFrameFrames);
 
+  CHECK(app.console().error_count() == 0);
+  std::filesystem::remove_all(game);
+}
+
+// The middle of a toolbar button of the play controls centered in it: Play / Stop, Pause, Fullscreen.
+enum class PlayControl { PlayStop, Pause, Fullscreen };
+ImVec2 play_control_point(PlayControl control) {
+  constexpr const char* kToolbar = "##toolbar";
+  constexpr int kPlayControls = 3;
+  const ImGuiWindow* toolbar = ImGui::FindWindowByName(kToolbar);
+  REQUIRE(toolbar != nullptr);
+  const float button = ImGui::GetFrameHeight() * editor_config::kIconButtonWidth;
+  const float spacing = ImGui::GetStyle().ItemSpacing.x;
+  const float group = button * kPlayControls + spacing * (kPlayControls - 1);
+  const float available = toolbar->ContentRegionRect.Max.x - toolbar->Pos.x;
+  const float left = toolbar->Pos.x + (available - group) * kHalf + (button + spacing) * static_cast<int>(control);
+  return {left + button * kHalf, toolbar->Pos.y + toolbar->Size.y * kHalf};
+}
+
+ImVec2 play_button_point() { return play_control_point(PlayControl::PlayStop); }
+
+// The left button pressed at a point and let go, the last frame run being the one that hears it let go.
+void press_and_let_go(EditorApp& app, ImVec2 point) {
+  redgem::test::move_window_mouse(point.x, point.y);
+  ImGuiIO& io = ImGui::GetIO();
+  io.AddMousePosEvent(point.x, point.y);
+  run(app, kClickFrames);
+  io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
+  run(app, kClickFrames);
+  io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+  app.frame();
+}
+
+TEST_CASE("the toolbar's Play button says the game starts, starts it, and clicking it again stops it") {
+  const std::filesystem::path game = copy_game();
+  auto created = EditorApp::create(game, even_pace());
+  if (auto* error = std::get_if<std::string>(&created)) FAIL(*error);
+  EditorApp& app = *std::get<std::unique_ptr<EditorApp>>(created);
+  run(app, kWarmupFrames);
+  press_and_let_go(app, play_button_point());
+  CHECK(app.session().play_state() == PlayState::Editing);  // the click's frame shows the note only
+  CHECK(app.busy_note());
+  app.frame();
+  CHECK(app.session().play_state() == PlayState::Playing);
+  click_at(app, play_button_point());
+  CHECK(app.session().play_state() == PlayState::Editing);
+  CHECK(app.console().error_count() == 0);
+  std::filesystem::remove_all(game);
+}
+
+TEST_CASE("the toolbar's Fullscreen button makes Play show the game alone, until it stops") {
+  const std::filesystem::path game = copy_game();
+  auto created = EditorApp::create(game, even_pace());
+  if (auto* error = std::get_if<std::string>(&created)) FAIL(*error);
+  EditorApp& app = *std::get<std::unique_ptr<EditorApp>>(created);
+  run(app, kWarmupFrames);
+  const float docked_width = app.viewport_width();
+  const int window_width = GetScreenWidth();
+
+  click_at(app, play_control_point(PlayControl::Fullscreen));
+  REQUIRE(app.preferences().play_fullscreen);
+  CHECK(read_editor_preferences(editor_preferences_file()).play_fullscreen);  // kept for next time
+  CHECK_FALSE(app.game_fills_screen());                                       // only while the game runs
+  app.play();
+  run(app, kFrameFrames);
+  CHECK(app.game_fills_screen());
+  CHECK(app.viewport_width() == doctest::Approx(ImGui::GetMainViewport()->Size.x));
+  CHECK(app.viewport_width() > docked_width);
+  const ImGuiWindow* hierarchy = ImGui::FindWindowByName(kHierarchyWindowName);
+  CHECK((hierarchy == nullptr || !hierarchy->Active));
+  take_picture(app, screenshot("editor_play_fullscreen"));
+
+  app.stop();
+  run(app, kFrameFrames);
+  CHECK_FALSE(app.game_fills_screen());
+  CHECK(GetScreenWidth() == window_width);
+  take_picture(app, screenshot("editor_after_fullscreen"));
+  CHECK(app.viewport_width() == doctest::Approx(docked_width));
+  app.set_play_fullscreen(false);  // (the next tests' editors play docked)
+  CHECK(app.console().error_count() == 0);
+  std::filesystem::remove_all(game);
+}
+
+TEST_CASE("Play and opening a scene show a note for a frame before the editor is held up") {
+  constexpr const char* kSecondScene = "level_two";
+  const std::filesystem::path game = copy_game();
+  auto created = EditorApp::create(game, even_pace());
+  if (auto* error = std::get_if<std::string>(&created)) FAIL(*error);
+  EditorApp& app = *std::get<std::unique_ptr<EditorApp>>(created);
+  EditorSession& session = app.session();
+  run(app, kWarmupFrames);
+
+  app.play_after_note();
+  REQUIRE(app.busy_note());
+  CHECK(app.busy_note()->find("Starting") != std::string::npos);
+  app.frame();  // draws the note
+  CHECK(session.play_state() == PlayState::Editing);
+  app.frame();  // then starts the game
+  CHECK(session.play_state() == PlayState::Playing);
+  CHECK_FALSE(app.busy_note());
+  app.stop();
+
+  REQUIRE(app.new_scene(kSecondScene));
+  app.open_scene_after_note(config::kMainSceneName);
+  REQUIRE(app.busy_note());
+  CHECK(app.busy_note()->find(config::kMainSceneName) != std::string::npos);
+  app.frame();
+  CHECK(session.scene_name() == kSecondScene);
+  app.frame();
+  CHECK(session.scene_name() == config::kMainSceneName);
+  CHECK_FALSE(app.busy_note());
+
+  app.open_scene_after_note(config::kMainSceneName);  // open already: nothing to say
+  CHECK_FALSE(app.busy_note());
+
+  // A note that stays (its command asks again each time it runs), for whoever looks at the picture.
+  std::function<void()> again = [&app, &again] { app.run_after_note("Starting the game...", again); };
+  again();
+  take_picture(app, screenshot("editor_busy_note"));
+  CHECK(app.busy_note());
   CHECK(app.console().error_count() == 0);
   std::filesystem::remove_all(game);
 }

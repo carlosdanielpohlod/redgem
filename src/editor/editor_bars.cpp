@@ -22,7 +22,7 @@ namespace {
 using namespace editor_config;
 
 constexpr float kRightButtons = 2.0f;  // Build and the right panel's toggle
-constexpr float kPlayControls = 2.0f;  // Play/Stop and Pause, centered together
+constexpr float kPlayControls = 3.0f;  // Play/Stop, Pause and Fullscreen, centered together
 constexpr const char* kToolbarId = "##toolbar";
 constexpr const char* kStatusBarId = "##status";
 constexpr const char* kBuildPopup = "build_target";
@@ -83,7 +83,7 @@ void EditorApp::draw_toolbar() {
 // Play while editing, Stop while the game runs.
 void EditorApp::draw_play_button(bool edit) {
   if (edit) {
-    if (ui::icon_button(ICON_FA_PLAY, tr("editor.toolbar.play"))) play();
+    if (ui::icon_button(ICON_FA_PLAY, tr("editor.toolbar.play"))) play_after_note();
     return;
   }
   ImGui::PushStyleColor(ImGuiCol_Text, ui::accent_color());
@@ -91,10 +91,11 @@ void EditorApp::draw_play_button(bool edit) {
   ImGui::PopStyleColor();
 }
 
-// Center of the toolbar: Play / Stop and Pause.
+// Center of the toolbar: Play / Stop, Pause, and whether the game fills the screen.
 void EditorApp::draw_play_controls() {
   const bool edit = editing();
-  const float group = icon_button_width() * kPlayControls + ImGui::GetStyle().ItemSpacing.x;
+  const float gaps = ImGui::GetStyle().ItemSpacing.x * (kPlayControls - 1.0f);
+  const float group = icon_button_width() * kPlayControls + gaps;
   ImGui::SameLine(editor_logic::centered_start(ImGui::GetWindowContentRegionMax().x, group));
   draw_play_button(edit);
   ImGui::SameLine();
@@ -102,6 +103,10 @@ void EditorApp::draw_play_controls() {
   if (ui::icon_button(ICON_FA_PAUSE, tr("editor.toolbar.pause"), session_->play_state() == PlayState::Paused))
     toggle_pause();
   ImGui::EndDisabled();
+  ImGui::SameLine();
+  bool fullscreen = preferences_.play_fullscreen;
+  ui::toggle_button(ICON_FA_MAXIMIZE, tr("editor.toolbar.play_fullscreen"), fullscreen);
+  set_play_fullscreen(fullscreen);
 }
 
 // Right of the toolbar: the game's name, Build and the right panel's toggle.

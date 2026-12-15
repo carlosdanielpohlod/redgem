@@ -15,6 +15,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+### Added
+
+- The editor's toolbar has a Fullscreen button beside Play and Pause: when it is on, Play shows the
+  game alone over the whole screen, with no menus, panels or bars, until Esc stops it. Ctrl+F11
+  switches it, also while the game runs. The editor remembers it.
+
 ### Changed
 
 - Irregular waterfall ropes (`rope_irregularity:`) meander down the fall, a bend every two meters or
@@ -33,6 +39,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   a pixel).
   Up close, edges are sharpened as before.
 
+- The editor no longer looks frozen while a game starts or a scene opens: the toolbar's Play
+  button, Ctrl+P, the Open scene menu and the Project panel first show a note saying what is
+  coming, then do it.
 - Water foam, waterfall ropes and foam pools look the same on every graphics card. Their noise was
   hashed through a sine, which each card and driver rounds its own way, so the pattern (how much
   foam a pool showed on dry ground, how hard a sheet's sides were) changed from one card to the

@@ -105,7 +105,7 @@ void EditorApp::draw_scene_items() {
 void EditorApp::draw_open_scene_items() {
   const std::string open = session_->scene_name();
   for (const std::string& scene : files_.scenes) {
-    if (ImGui::MenuItem(scene.c_str(), nullptr, scene == open)) open_scene(scene);
+    if (ImGui::MenuItem(scene.c_str(), nullptr, scene == open)) open_scene_after_note(scene);
   }
 }
 

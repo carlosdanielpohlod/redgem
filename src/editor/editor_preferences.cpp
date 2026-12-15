@@ -19,6 +19,7 @@ constexpr const char* kTranslate = "translate_snap";
 constexpr const char* kRotate = "rotate_snap";
 constexpr const char* kScale = "scale_snap";
 constexpr const char* kInterfaceScale = "interface_scale";
+constexpr const char* kPlayFullscreen = "play_fullscreen";
 
 bool in_range(double value, float min, float max) { return std::isfinite(value) && value >= min && value <= max; }
 
@@ -33,13 +34,14 @@ std::optional<float> read_interface_scale(const nlohmann::json& json) {
   return scale > 0 ? std::optional<float>{scale} : std::nullopt;
 }
 
-// A once-only note is kept as true; anything else there reads as not yet.
-bool note(const nlohmann::json& json, const char* key) {
+// A switch that is on is kept as true; anything else there reads as off (and a once-only note as
+// not yet).
+bool switched_on(const nlohmann::json& json, const char* key) {
   return json.is_object() && json.contains(key) && json.at(key).is_boolean() && json.at(key).get<bool>();
 }
 
 void read_notes(const nlohmann::json& json, EditorPreferences& values) {
-  for (const EditorNote& entry : kEditorNotes) values.*entry.field = note(json, entry.setting);
+  for (const EditorNote& entry : kEditorNotes) values.*entry.field = switched_on(json, entry.setting);
 }
 
 void merge_notes(nlohmann::json& json, const EditorPreferences& previous, const EditorPreferences& values) {
@@ -91,6 +93,7 @@ EditorPreferences read_editor_preferences(const std::filesystem::path& file) {
   values.scale_snap = number(json, kScale, values.scale_snap, kMinSnapStep, kMaxSnapStep);
   if (json.contains(kFlyKeys)) values.fly_bindings = read_fly_bindings(json.at(kFlyKeys));
   values.interface_scale = read_interface_scale(json);
+  values.play_fullscreen = switched_on(json, kPlayFullscreen);
   read_notes(json, values);
   return values;
 }
@@ -109,6 +112,7 @@ void merge_changes(nlohmann::json& json, const EditorPreferences& previous, cons
   if (previous.translate_snap != values.translate_snap) json[kTranslate] = values.translate_snap;
   if (previous.rotate_snap != values.rotate_snap) json[kRotate] = values.rotate_snap;
   if (previous.scale_snap != values.scale_snap) json[kScale] = values.scale_snap;
+  if (previous.play_fullscreen != values.play_fullscreen) json[kPlayFullscreen] = values.play_fullscreen;
 }
 
 void merge_interface_scale(nlohmann::json& json, std::optional<float> previous, std::optional<float> value) {
