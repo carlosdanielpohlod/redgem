@@ -156,6 +156,8 @@ render_math::ShadowReach Renderer::Impl::reach_of(const Cascades& cascades, int 
 void Renderer::Impl::draw_cascades(Cascades& cascades, Vec3 viewer, Vec3 to_sun) {
   prepare_held_shadow(cascades);  // (before the shadow map is bound: making a target unbinds it)
   note_cascade_steps(cascades);
+  for (int i = 0; i < cascades.count; ++i)
+    cascade_level_scales[static_cast<std::size_t>(i)] = render_math::cascade_level_scale(cascades, i);
   BeginTextureMode(shadow);
   rlEnableScissorTest();  // (each cascade clears its own tile: a kept one stays)
   for (int i = 0; i < cascades.count; ++i) draw_or_keep_cascade(cascades, i, viewer, to_sun);
@@ -266,6 +268,7 @@ void Renderer::Impl::start_build(const Cascades& cascades, int cascade, Vec3 vie
   build.parts = render_math::build_parts(kept_cascades[at], wind, cascade_steps[at]);
   build.viewer = viewer;
   build.time = now();
+  build.level_scale = cascade_level_scales[at];
   build.target = render_math::kept_cascade(cascades, cascade, to_sun, shadow_frame);
   note_nearer_cascades(cascades, cascade);
   build.nearer = shadow_nearer;
@@ -284,7 +287,7 @@ void Renderer::Impl::draw_build_part(int cascade) {
   shadow_casters = Casters::Held;
   shadow_share = {build.part, build.parts};
   send_depth(&DepthUniforms::time, build.time);
-  build.target.light = draw_depth_from(sun_camera(build.target.cascade), build.viewer);
+  build.target.light = draw_depth_from(sun_camera(build.target.cascade), build.viewer, build.level_scale);
   send_depth(&DepthUniforms::time, now());
   shadow_casters = Casters::All;
   shadow_share = {};
@@ -326,7 +329,8 @@ void Renderer::Impl::draw_cascade(const Cascades& cascades, int cascade, Vec3 vi
   note_nearer_cascades(cascades, cascade);
   shadow_casters = casters;
   shadow_reach = reach_of(cascades, cascade);
-  light_matrices[static_cast<std::size_t>(cascade)] = draw_depth_from(sun_camera(fitted), viewer);
+  const auto at = static_cast<std::size_t>(cascade);
+  light_matrices[at] = draw_depth_from(sun_camera(fitted), viewer, cascade_level_scales[at]);
   shadow_casters = Casters::All;
   shadow_reach = {};
 }
@@ -365,10 +369,10 @@ void Renderer::Impl::note_nearer_cascades(const Cascades& cascades, int cascade)
   }
 }
 
-Matrix Renderer::Impl::draw_depth_from(const Camera3D& sun_view, Vec3 viewer) {
+Matrix Renderer::Impl::draw_depth_from(const Camera3D& sun_view, Vec3 viewer, float level_scale) {
   BeginMode3D(sun_view);
   const Matrix light_matrix = MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection());
-  draw_objects(true, viewer, kUsualDetail, level_detail_of(quality).shadow_bias);
+  draw_objects(true, viewer, kUsualDetail, level_detail_of(quality).shadow_bias * level_scale);
   if (shadow_casters != Casters::Held) draw_particle_shadows(light_matrix);
   EndMode3D();
   return light_matrix;
