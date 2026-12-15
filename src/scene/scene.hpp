@@ -88,8 +88,9 @@ struct GameObject {
   ScreenLevel screen_level;  // and only while this big on screen
   // Drawn as an impostor of its mesh past `impostor.from` meters (props `impostor_from`, `impostor_atlas`).
   ImpostorDesc impostor;
-  bool prefab = false;      // a template for Scene.spawn: not simulated, not drawn
-  bool cast_shadow = true;  // in the sun's shadows (prop `cast_shadow`)
+  bool prefab = false;         // a template for Scene.spawn: not simulated, not drawn
+  bool collider_only = false;  // its mesh only sizes its collider (prop `collider_only`): not drawn
+  bool cast_shadow = true;     // in the sun's shadows (prop `cast_shadow`)
   // Drawn as the view model, with what is under it (prop `view_model`; see props::kViewModel).
   bool view_model = false;
   // Whether wind sways its foliage (prop `sway`; unless said, it does when no skeleton moves it).
@@ -154,6 +155,9 @@ class Scene {
   // refuses a parent that would_cycle.
   void set_parent(ObjectId id, ObjectId parent, bool keep_world);
 
+  // Whether an object is shown: it and every object above it are visible (a hidden object hides
+  // everything under it). Its own `visible` flag is what scripts read and set.
+  bool shown(ObjectId id) const;
   // True for objects marked `prefab = true` and their descendants.
   bool is_prefab(ObjectId id) const { return valid(id) && objects_[id].prefab; }
   // Copies `source` and its descendants as live (non-prefab) objects at the root of the scene.

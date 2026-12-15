@@ -31,9 +31,8 @@ bool selecting_click(const SceneViewport& view) {
 }
 
 // What a rectangle can select: something drawn, a light or a camera.
-bool box_selectable(const GameObject& object, const NodeDesc& node) {
-  const bool drawn = object.mesh != kNoIndex && object.visible;
-  return drawn || node.light.has_value() || node.camera.has_value();
+bool box_selectable(const Scene& scene, const GameObject& object, const NodeDesc& node) {
+  return draws_mesh(scene, object) || node.light.has_value() || node.camera.has_value();
 }
 
 Vec3 middle_of(const Scene& scene, const SceneDesc& desc, ObjectId id) {
@@ -116,7 +115,7 @@ std::vector<box_select::Candidate> EditorApp::box_candidates() const {
   const box_select::ViewCamera camera = view_camera();
   std::vector<box_select::Candidate> candidates;
   for (const ObjectId id : scene.alive_ids()) {
-    if (!box_selectable(scene.at(id), desc.nodes[id])) continue;
+    if (!box_selectable(scene, scene.at(id), desc.nodes[id])) continue;
     candidates.push_back({session_->authored_object(id), box_select::to_view(camera, middle_of(scene, desc, id))});
   }
   return candidates;

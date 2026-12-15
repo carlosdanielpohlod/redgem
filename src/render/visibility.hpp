@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 #include "core/math.hpp"
@@ -31,6 +32,9 @@ inline constexpr float kSkinnedBoundsMargin = 1.5f;  // animated limbs reach bey
 // Parents are created before their children, so a parent's place is reused instead of walking
 // each object's chain of parents again.
 void world_transforms(const Scene& scene, std::vector<Transform>& worlds);
+// Whether each object is shown, by object id (see Scene::shown): worked out the same way, a
+// parent's answer reused for its children.
+void shown_objects(const Scene& scene, std::vector<std::uint8_t>& shown);
 
 struct BoundingSphere {
   Vec3 center;
@@ -47,9 +51,9 @@ float smallest_angle_drawn(float asked, bool depth_pass);
 
 // Half of a box's diagonal: the radius of the sphere around it.
 float half_diagonal(const Bounds& bounds);
-// False for objects that are never drawn: destroyed, hidden, without a (known) mesh, or prefabs
-// outside the editor.
-bool has_something_to_draw(const GameObject& object, bool show_prefabs, std::size_t mesh_count);
+// False for objects that are never drawn: destroyed, not `shown` (it or an object above it is
+// hidden), without a (known) mesh, or prefabs outside the editor.
+bool has_something_to_draw(const GameObject& object, bool shown, bool show_prefabs, std::size_t mesh_count);
 
 // A nearer cascade of the sun's shadows, as a farther cascade's pass sees it (see
 // shadowed_nearer). Its sun view takes the world to -1..1 across its tile.

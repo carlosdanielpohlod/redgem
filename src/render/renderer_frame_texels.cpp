@@ -106,7 +106,7 @@ void Renderer::Impl::write_frame_texels(const Scene& scene) {
   std::size_t next_bone = render_math::record_texel(scattered_records + count);  // after every record
   for (std::size_t slot = 0; slot < count; ++slot) {
     const GameObject& object = scene.at(static_cast<ObjectId>(slot));
-    if (!render_math::has_something_to_draw(object, show_prefabs, meshes.size())) {
+    if (!render_math::has_something_to_draw(object, shown[slot] != 0, show_prefabs, meshes.size())) {
       leave_slot(slot);
       continue;
     }

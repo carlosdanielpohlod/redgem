@@ -37,7 +37,7 @@ bool water_primitive(const PrimitiveDesc& primitive, const SceneDesc& desc) {
 }
 
 bool eligible_surface(const Scene& scene, const GameObject& object, const SceneDesc& desc) {
-  return object.visible && !object.pending_destroy && !scene.is_prefab(object.id) && object.skin == kNoIndex &&
+  return scene.shown(object.id) && !object.pending_destroy && !scene.is_prefab(object.id) && object.skin == kNoIndex &&
          is_index_of(object.mesh, desc.meshes.size());
 }
 

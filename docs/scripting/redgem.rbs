@@ -166,10 +166,10 @@ class GameObject
   # removes it at the end of the step
   %a{redgem:stable}
   def destroy: () -> void
-  # whether it is drawn
+  # its own visible flag: it is drawn only while every object above it is visible too
   %a{redgem:stable}
   def visible: () -> bool
-  # shows or hides it
+  # shows or hides it, and with it everything under it (a child stays hidden while an object above it is)
   %a{redgem:stable}
   def visible=: (bool value) -> bool
   # whether it is drawn as the view model (its view_model property), with what is under it

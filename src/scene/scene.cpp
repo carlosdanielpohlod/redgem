@@ -37,6 +37,13 @@ ObjectSerial new_object_serial() {
 
 bool Scene::is_alive(ObjectId id) const { return valid(id) && !objects_[id].destroyed; }
 
+bool Scene::shown(ObjectId id) const {
+  for (ObjectId at = id; valid(at); at = objects_[at].parent) {
+    if (!objects_[at].visible) return false;
+  }
+  return valid(id);
+}
+
 ObjectHandle Scene::handle(ObjectId id) const {
   return is_alive(id) ? ObjectHandle{id, objects_[id].serial} : kNoHandle;
 }

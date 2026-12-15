@@ -300,11 +300,12 @@ def soldier_reference(name, team, parent=None, props=None):
 
 
 def capsule(name, team_spawn, props):
-    """A character body standing on a spawn: an invisible cylinder the capsule is sized from. It is
-    on the fighter layer, which shots pass through: they meet the hit boxes inside it."""
+    """A character body standing on a spawn: a cylinder only the capsule is sized from, never drawn
+    (what is under it is). It is on the fighter layer, which shots pass through: they meet the hit
+    boxes inside it."""
     x, y, _ = spawn_point(*team_spawn)
     body = kit.cylinder(name, (x, y, CAPSULE_HEIGHT * HALF), CAPSULE_RADIUS, CAPSULE_HEIGHT,
-                        props={"body": "character", "visible": False, "layer": FIGHTER_LAYER, **props})
+                        props={"body": "character", "collider_only": True, "layer": FIGHTER_LAYER, **props})
     body.rotation_euler = (0.0, 0.0, 0.0 if team_spawn[0] == "Red" else math.radians(HALF_TURN))
     return body
 
