@@ -32,6 +32,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - `collider_only = true` on an object: its mesh only sizes its collider and is never drawn (nor
   clicked in the editor), while the objects under it still are.
 
+- Quest markers see walls: a marker with something solid between the camera and its place is
+  dimmed (`QuestMarkers.style(walls: :dim | :hide | :show)`, and `Mark#hidden`). A `defeat`
+  objective's foe is its place, as a `talk_to`'s speaker is; when no object has that very name,
+  the nearest of its numbered copies (`Wolf.001`) is.
+
 ### Changed
 
 - Hiding an object (`visible = false`) hides everything under it too: a hidden weapon's parts, a
