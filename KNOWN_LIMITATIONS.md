@@ -624,8 +624,7 @@ may still change, and the editor has no panel for it yet (game.json, a script, o
 ### Gameplay API
 
 - [Quest markers](docs/scripting/quests.md#markers-and-pointers) show only where the tracked quest's
-  objectives happen, and see no walls: a marker shows through what is in front of its place.
-  `collect`, `defeat` and `check` objectives have no place unless the game says where
+  objectives happen. `collect` and `check` objectives have no place unless the game says where
   (`QuestMarkers.locate`).
 - The editor's [Story panel](docs/editor.md#story-panel) runs dialogues and quests without the
   scene: `check` objectives never pass, `talk_to` objectives have no speaker, and voices are silent.

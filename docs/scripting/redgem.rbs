@@ -2754,7 +2754,7 @@ module QuestMarkers
   # shows them or not, for the whole run
   %a{redgem:experimental}
   def self.enabled=: (bool shown) -> bool
-  # changes some of the looks (color:, size:, pointer_size:, margin:, height:, distance:, image:); returns them all
+  # changes some of the looks (color:, size:, pointer_size:, margin:, height:, distance:, image:, walls: :dim, :hide or :show for a marker behind something solid); returns them all
   %a{redgem:experimental}
   def self.style: (**untyped changes) -> Hash[Symbol, untyped]
   # the looks back to the engine's
@@ -2798,6 +2798,9 @@ class QuestMarkers::Mark
   # from the hero to the place
   %a{redgem:experimental}
   def meters: () -> Float
+  # whether something solid stands between the camera and the marker (never for a pointer)
+  %a{redgem:experimental}
+  def hidden: () -> bool
 end
 
 # A behaviour: shows the player's conversation at the bottom of the screen, with its choices; keyboard, gamepad and touch go on, choose and leave.

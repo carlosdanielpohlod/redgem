@@ -8476,7 +8476,7 @@
             {"name": "changes", "type": "untyped", "keyword": true, "rest": true}
           ],
           "returns": {"type": "Hash[Symbol, untyped]"},
-          "about": "changes some of the looks (color:, size:, pointer_size:, margin:, height:, distance:, image:); returns them all"
+          "about": "changes some of the looks (color:, size:, pointer_size:, margin:, height:, distance:, image:, walls: :dim, :hide or :show for a marker behind something solid); returns them all"
         },
         {
           "name": "reset_style",
@@ -8589,6 +8589,13 @@
           "params": [],
           "returns": {"type": "Float"},
           "about": "from the hero to the place"
+        },
+        {
+          "name": "hidden",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "bool"},
+          "about": "whether something solid stands between the camera and the marker (never for a pointer)"
         }
       ],
       "guide": "quests.md#markers-and-pointers"

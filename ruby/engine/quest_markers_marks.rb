@@ -8,6 +8,8 @@ module QuestMarkers
 
     def shown? = enabled && !Network.server? && !Camera.main.nil?
 
+    def walls_known?(changes) = WALLS.include?(changes.fetch(:walls, STYLE[:walls]))
+
     def current_marks(hero)
       quest = Quests.tracked
       return [] unless quest
@@ -16,19 +18,48 @@ module QuestMarkers
     end
 
     def mark_of(objective, hero)
-      point = place_of(objective)
-      point && mark_at(objective, point, hero.distance_to(point))
+      place = place_of(objective, hero)
+      point = place.respond_to?(:transform) ? place.transform.position : place
+      return nil unless point
+
+      mark = mark_at(objective, point, hero.transform.position.distance_to(point))
+      solid = [hero, place].select { |thing| thing.respond_to?(:transform) }
+      walled(mark, point, solid.flat_map { |thing| with_children(thing) })
     end
 
-    # Where an objective happens: where the game says, or the object it names; nil when neither is.
-    def place_of(objective)
-      found = @locate&.call(objective) || named_place(objective)
-      found.respond_to?(:transform) ? found.transform.position : found
+    # Where an objective happens: where the game says (an object or a point), or the object it
+    # names; nil when neither is.
+    def place_of(objective, hero) = @locate&.call(objective) || named_place(objective, hero)
+
+    # What a wall check sees through for a thing: it and what it carries (a hero's sword, a foe's
+    # hit boxes).
+    def with_children(thing) = thing.respond_to?(:__with_children) ? thing.__with_children : [thing]
+
+    # A marker with something solid between the camera and it: dimmed, or not shown (style walls:).
+    # The hero and the place itself are not in the way.
+    def walled(mark, point, ignored)
+      return mark if mark.pointer || @style[:walls] == :show || !behind_wall?(point, ignored)
+
+      @style[:walls] == :hide ? nil : mark.__hide
     end
 
-    def named_place(objective)
+    def behind_wall?(point, ignored)
+      eye = Camera.main.transform.position
+      spot = point + Vector3.up * @style[:height]
+      reach = eye.distance_to(spot) - WALL_GAP
+      reach.positive? && !Physics.raycast(eye, (spot - eye).normalized, reach, ignore: ignored).nil?
+    end
+
+    def named_place(objective, hero)
       name = PLACED.key?(objective.kind) ? objective.__send__(PLACED.fetch(objective.kind)) : nil
-      name && Scene.find(name)
+      name && (Scene.find(name) || nearest_copy(name, hero.transform.position))
+    end
+
+    # The nearest object named as a copy Blender numbered ("Wolf.001" for "Wolf"), as the quests
+    # count them: one that is left once the first is gone.
+    def nearest_copy(name, from)
+      copies = Scene.objects.select { |object| Quests.__same_name?(object.name, name) }
+      copies.min_by { |object| object.transform.position.distance_to(from) }
     end
 
     # A marker where the camera shows the place (in the middle when it is too near to show), else a
@@ -76,13 +107,18 @@ module QuestMarkers
     def paint(mark)
       return @draw.call(mark) if @draw
 
+      UI.shifted(alpha: mark.hidden ? HIDDEN_ALPHA : 1.0) { paint_engines(mark) }
+    end
+
+    def paint_engines(mark)
       size = mark.pointer ? @style[:pointer_size] : @style[:size]
       @style[:image] ? picture(mark, size) : dots(mark, size)
       label(mark, size) if @style[:distance]
     end
 
+    # (A faint one has no dark ring: under its faint dot, the ring would darken it.)
     def dots(mark, size)
-      dot(mark.x, mark.y, size + RING, RING_COLOR)
+      dot(mark.x, mark.y, size + RING, RING_COLOR) unless mark.hidden
       dot(mark.x, mark.y, size, @style[:color])
       tip(mark, size) if mark.pointer
     end

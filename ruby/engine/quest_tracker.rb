@@ -16,7 +16,7 @@ class QuestTracker < Behaviour
     return unless mine?
 
     look_around
-    QuestMarkers.__update(transform.position, dt) if prop(:markers, true)
+    QuestMarkers.__update(game_object, dt) if prop(:markers, true)
   end
 
   private
