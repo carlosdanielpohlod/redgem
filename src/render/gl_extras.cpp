@@ -336,6 +336,15 @@ unsigned int depth_texture(int width, int height) {
   return texture;
 }
 
+void compare_on_read(unsigned int depth) {
+  glBindTexture(GL_TEXTURE_2D, depth);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glBindTexture(GL_TEXTURE_2D, 0);
+}
+
 void copy_buffer(unsigned int from, unsigned int to, int width, int height, Buffer which) {
   rlBindFramebuffer(RL_READ_FRAMEBUFFER, from);
   rlBindFramebuffer(RL_DRAW_FRAMEBUFFER, to);

@@ -32,6 +32,7 @@
 #include "render/shaders/lit_shadows.hpp"
 #include "render/shaders/lit_skin.hpp"
 #include "render/shaders/lit_sky.hpp"
+#include "render/shaders/lit_sky_occlusion.hpp"
 #include "render/shaders/srgb_decode.hpp"
 
 namespace redgem::shaders {
@@ -289,7 +290,7 @@ inline std::string lit_fragment(const LitFeatures& features = {}) {
   const std::string switches = lit_switches(features);
   std::string source = std::string(kLitHead) + kSrgbDecode + kCopyFade + kLitAlpha + kLitMotionFragment +
                        kLitScreenShade + kMotionOf + kLitShadows + kLitLocalShadows + kLitViewModelShadow +
-                       kLitFoliage + fast_trig() + kLitSky;
+                       kLitFoliage + fast_trig() + kLitSkyOcclusion + kLitSky;
   if (features.atmosphere) source += std::string(kAtmosphereCommon) + kAtmosphereReading + kCloudLayer;
   source += std::string(kAirLayers) + kLitAir + kLitClearcoat + kLitSkin;
   if (features.water) source += std::string(kWaterWaves) + kWaterFilter + kLitWater + kLitWaterFlow + lit_wet();

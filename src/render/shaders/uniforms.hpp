@@ -196,6 +196,12 @@ inline constexpr const char* kExposureCompensation = "exposureCompensation";
 inline constexpr const char* kFoliageTranslucency = "foliageTranslucency";
 // Materials lit as skin (lit_skin.hpp).
 inline constexpr const char* kSkin = "skin";
+// How much of the sky a surface sees (lit_sky_occlusion.hpp).
+inline constexpr const char* kSkyOcclusionMap = "skyOcclusionMap";
+inline constexpr const char* kSkyViews = "skyViews";
+inline constexpr const char* kSkyOcclusionOn = "skyOcclusionOn";
+inline constexpr const char* kSkyOcclusionBias = "skyOcclusionBias";
+inline constexpr const char* kViewToWorld = "viewToWorld";
 inline constexpr const char* kUnderwater = "underwater";
 inline constexpr const char* kUnderwaterAbsorption = "underwaterAbsorption";
 inline constexpr const char* kDepthTexture = "depthTexture";

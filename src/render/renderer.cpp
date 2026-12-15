@@ -78,6 +78,7 @@ void Renderer::upload(const SceneDesc& desc, int scene) {
   impl_->frames_since_face = 0;
   ++impl_->scene_uploads;         // nor mix its frames into the new one's
   impl_->forget_kept_cascades();  // nor keep its far shadows
+  impl_->forget_sky_views();      // nor the sky it covered
   impl_->caster_states.clear();
   impl_->adopt_staged(desc);
   sync(desc);
@@ -150,6 +151,7 @@ void Renderer::refresh_mesh(const SceneDesc& desc, int mesh) {
   if (!uploaded) return;
   const auto index = static_cast<std::size_t>(mesh);
   impl_->forget_kept_cascades();  // (they hold its old shape)
+  render_math::redraw_sky_views(impl_->sky_views);  // (so do they, until each is drawn again)
   const MeshDesc& source = desc.meshes[index];
   // The mesh is cut as it was when it was uploaded: each part gets the piece it was made from.
   const std::vector<PrimitiveDesc> pieces = mesh_pieces(source, config::kMaxVerticesPerMesh);

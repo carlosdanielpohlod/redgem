@@ -73,6 +73,9 @@ void restore_draw_state(const DrawState& state);
 // A depth texture of 24 bits, as a Multisampled's depth is: depth is only copied between the two
 // when their formats are the same.
 unsigned int depth_texture(int width, int height);
+// Makes a depth texture read through a shadow sampler: each read compares a depth with the
+// texture's, the four texels round it filtered (a shadow's edge a texel wide, at the cost of one).
+void compare_on_read(unsigned int depth);
 
 // What of a framebuffer is copied.
 enum class Buffer { Color, Depth };

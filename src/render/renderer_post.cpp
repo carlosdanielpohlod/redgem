@@ -93,6 +93,7 @@ void Renderer::Impl::draw_occlusion(float amount) {
   send(occlusion_shader, shaders::kToSunView, render_math::direction_in(camera_view, Vector3Negate(sun_travel)));
   send_view_model_depths(occlusion_shader);
   send(occlusion_shader, shaders::kViewModelTanHalfFov, std::tan(view_model_fov * DEG2RAD * kHalf));
+  send_sky_views();
   apply_effect(occlusion_a, occlusion_shader, depth_view);
   blur_occlusion();
   note_screen_shade(amount);

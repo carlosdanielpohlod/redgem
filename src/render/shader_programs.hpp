@@ -77,6 +77,16 @@ struct LevelUniforms {
 };
 LevelUniforms find_level_uniforms(const Shader& program);
 
+// Where the ambient occlusion pass takes the sky's views (shaders/lit_sky_occlusion.hpp).
+struct SkyViewUniforms {
+  int map = kNoLocation;
+  int views = kNoLocation;
+  int on = kNoLocation;
+  int bias = kNoLocation;
+  int view_to_world = kNoLocation;
+};
+SkyViewUniforms find_sky_view_uniforms(const Shader& program);
+
 // Where the lit shader takes its values.
 struct LitUniforms {
   ShadowUniforms shadows;
@@ -136,6 +146,9 @@ struct LitUniforms {
   int screen_shade_texel = kNoLocation;
   int screen_shade_view = kNoLocation;
   int skin = kNoLocation;
+  // Once per frame: whether the ambient occlusion says how much of the sky each surface sees
+  // (render/sky_occlusion.hpp).
+  int sky_occlusion_on = kNoLocation;
   // While the view model is drawn: its own sun shadow (render/view_model_shadow.hpp).
   int view_model_shadow_map = kNoLocation;
   int view_model_light = kNoLocation;

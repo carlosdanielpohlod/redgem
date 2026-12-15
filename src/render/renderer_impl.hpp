@@ -59,6 +59,7 @@
 #include "render/instance_records.hpp"
 #include "render/level_span.hpp"
 #include "render/local_shadows.hpp"
+#include "render/sky_occlusion.hpp"
 #include "render/material_alpha.hpp"
 #include "render/mesh_pass.hpp"
 #include "render/particle_buffer.hpp"
@@ -123,6 +124,9 @@ inline constexpr int kViewModelShadowSlot = 26;
 // An impostor's normals and depths (shaders/impostor.hpp), bound while one is drawn; past the
 // specular maps' units.
 inline constexpr int kImpostorSurfaceSlot = 29;
+// The depth of the scene seen from over the sky (render/sky_occlusion.hpp), read by the ambient
+// occlusion pass beside the scene's depth (its slot 0).
+inline constexpr int kSkyOcclusionSlot = 1;
 // The share of the depth buffer, at its near end, the view model's depths are squeezed into (see
 // renderer_view_model.cpp). The world's are behind it but for what is closer to the eye than a
 // twentieth of the near distance past the near plane (and is clipped about there anyway). A share
@@ -133,6 +137,20 @@ inline constexpr float kViewModelDepths = 0.05f;
 // other texture is read then).
 inline constexpr int kMotionSamplesSlot = 0;
 inline constexpr int kDepthSamplesSlot = 1;
+
+// Leaves blade fields out of what is drawn while it lives.
+class WithoutBlades {
+ public:
+  explicit WithoutBlades(bool& drawn) : drawn_(drawn) { drawn_ = false; }
+  ~WithoutBlades() { drawn_ = true; }
+  WithoutBlades(const WithoutBlades&) = delete;
+  WithoutBlades& operator=(const WithoutBlades&) = delete;
+  WithoutBlades(WithoutBlades&&) = delete;
+  WithoutBlades& operator=(WithoutBlades&&) = delete;
+
+ private:
+  bool& drawn_;
+};
 
 // raylib numbers what is on the graphics card; zero is what was never loaded (or is released).
 inline bool loaded(const Texture2D& texture) { return texture.id != 0; }
@@ -448,6 +466,7 @@ struct Renderer::Impl {
   Shader glow_limit_shader{};
   Shader panorama_shader{};
   Shader occlusion_shader{};
+  render_detail::SkyViewUniforms occlusion_sky;
   Shader occlusion_blur_shader{};  // keeps to one surface (see shaders::kOcclusionBlurFragment)
   Shader bright_shader{};
   Shader blur_shader{};
@@ -474,6 +493,11 @@ struct Renderer::Impl {
   // Depth seen from the point and spot lights that cast shadows, in tiles (see local_shadows.hpp):
   // made when a frame first draws one.
   RenderTexture2D local_shadow{};
+  // Depth seen from over the sky, in tiles (see sky_occlusion.hpp): made when a frame first wants it.
+  RenderTexture2D sky_atlas{};
+  bool sky_atlas_refused = false;  // the card could not make it: the sky is open everywhere
+  render_math::SkyViews sky_views;
+  std::array<Matrix, render_math::kSkyViews> sky_view_matrices{};
   RenderTexture2D reflection_face{};  // one 90-degree view of the surroundings
   RenderTexture2D panorama{};         // all of them, as longitude x latitude, with mips
   // Auto exposure: the lit picture's mean log2 luminance, cell by cell, and the brightness the
@@ -1432,6 +1456,24 @@ struct Renderer::Impl {
   void draw_shadow_tile(const Camera3D& view, int tile, Vec3 viewer);
   void send_local_shadows();
   void send_no_local_shadows();
+
+  // --- How much of the sky each surface sees (renderer_sky_occlusion.cpp) -------------------------
+
+  // Whether what covers the sky darkens the light from it: the scene darkens creases, and the card
+  // can make the atlas.
+  bool sky_occlusion_wanted(const Environment& env);
+  bool ensure_sky_atlas();
+  // Draws the views of the sky this frame is due (render_math::sky_view_due), if any, and tells the
+  // lit shader whether they are read.
+  void draw_sky_occlusion(const Environment& env, Vec3 eye);
+  void draw_sky_view(int view, Vec3 eye);
+  void draw_still_objects(Vec3 eye);
+  bool sky_views_ready() const;
+  // The views to the ambient occlusion pass, which looks its pixels up in them.
+  void send_sky_views();
+  void bind_sky_atlas() const;
+  // The views drawn round another scene are forgotten (drawn afresh as the frames go by).
+  void forget_sky_views();
 
   // --- Reflections (renderer_reflections.cpp) ---------------------------------------------------
 

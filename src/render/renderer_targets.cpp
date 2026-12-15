@@ -264,6 +264,19 @@ bool Renderer::Impl::ensure_local_shadow_atlas() {
   return loaded(local_shadow);
 }
 
+bool Renderer::Impl::ensure_sky_atlas() {
+  if (loaded(sky_atlas)) return true;
+  if (sky_atlas_refused) return false;
+  try {
+    sky_atlas = load_depth_target(render_math::kSkyAtlasSize, render_math::kSkyAtlasSize);
+    compare_on_read(sky_atlas.depth.id);
+  } catch (const std::runtime_error&) {
+    sky_atlas_refused = true;
+    log::warning("the graphics card cannot hold the sky's views: covered places take the whole sky's light");
+  }
+  return loaded(sky_atlas);
+}
+
 bool Renderer::Impl::ensure_view_model_shadow() {
   if (loaded(view_model_shadow)) return true;
   if (view_model_shadow_refused) return false;
@@ -349,6 +362,8 @@ void Renderer::Impl::release_fixed_targets() {
   release_far_targets();
   unload_depth_target(local_shadow);
   unload_depth_target(view_model_shadow);
+  unload_depth_target(sky_atlas);
+  forget_sky_views();  // (what they held is gone)
   for (RenderTexture2D* target : {&reflection_face, &panorama, &debug_output, &luminance}) unload(*target);
   for (RenderTexture2D& exposure : exposures) unload(exposure);
 }

@@ -25,20 +25,6 @@ constexpr float kMinReflectedAngle = 0.03f;  // radians: only sizeable things ar
 constexpr float kMinReflectedCopyAngle = 0.05f;
 constexpr int kPanoramaMipsWanted = 1;  // rlGenTextureMipmaps answers how many levels it made
 
-// Leaves blade fields out of what is drawn while it lives.
-class WithoutBlades {
- public:
-  explicit WithoutBlades(bool& drawn) : drawn_(drawn) { drawn_ = false; }
-  ~WithoutBlades() { drawn_ = true; }
-  WithoutBlades(const WithoutBlades&) = delete;
-  WithoutBlades& operator=(const WithoutBlades&) = delete;
-  WithoutBlades(WithoutBlades&&) = delete;
-  WithoutBlades& operator=(WithoutBlades&&) = delete;
-
- private:
-  bool& drawn_;
-};
-
 // What `eye` sees in the direction of one cube face.
 Camera3D face_view(const render_math::CubeFace& face, Vector3 eye) {
   Camera3D view{};

@@ -28,6 +28,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - The editor's toolbar has a Fullscreen button beside Play and Pause: when it is on, Play shows the
   game alone over the whole screen, with no menus, panels or bars, until Esc stops it. Ctrl+F11
   switches it, also while the game runs. The editor remembers it.
+- Interiors and deep shade take the sky's light only from the sky they see. With
+  `ambient_occlusion` above 0, the scene is seen from sixteen directions over the sky, round the
+  camera, and each surface keeps the sky's light (and the reflections of it) only from the
+  directions nothing covers: the floor of a barn, the ground under a wood's canopy or beside a
+  cliff go dark as they should, instead of glowing as in the open. What bounces between a covered
+  surface and what covers it is added back, from the surface's own color.
 
 - `collider_only = true` on an object: its mesh only sizes its collider and is never drawn (nor
   clicked in the editor), while the objects under it still are.

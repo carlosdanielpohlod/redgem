@@ -343,9 +343,25 @@ the same pull request.
   (or its first slot's that has one), for every picture read through the base color's UV set;
   pictures on the other set are not moved, and far trees' impostor pictures ignore it.
   Transmission, sheen, anisotropy and volume are ignored.
-- Indirect light comes from the sky and one live capture around the camera: no lightmaps, light
-  probes or baked lighting, so interiors and deep shade are lit by the sky. Baked lightmaps are a
-  planned follow-up.
+- Indirect light comes from the sky and one live capture around the camera. What hides the sky
+  from a surface (a roof, a canopy, a wall) is seen from sixteen directions over the sky, each a
+  view 160 m across round the camera, and read with the ambient occlusion (with
+  `ambient_occlusion` above 0, where it is drawn, and as it is: a frame late, at half the
+  picture's size, with the same gaps where a surface has just come into view, and weighed by the
+  normal of the depth, not of the normal map; the reflections it shades are dimmed as much as the
+  light around, whichever way they look). The sky lower than 10 degrees, and what lies past those
+  views (80 m off where they were drawn) or looks small from the camera (grass, a pebble, a tree
+  past 100 m), hide nothing; past 40 m from the camera the sun's shadow stands in for cover far
+  from the eye, as before. The light bounced between a covered surface and what covers it is taken
+  from the surface's own color, not from what is around it: no lightmaps or light probes, so a
+  sunlit floor does not light a room's ceiling, nor a red wall tint what stands beside it. The
+  views are drawn again, one every 4 frames, as the camera moves 24 m (about a second behind it),
+  and one of them every 30 frames: something built, moved or taken away changes the sky it covers
+  within about 8 seconds. What moves (a
+  character, a car) covers none of it, nor does what casts no shadow (`cast_shadow` off).
+  See-through surfaces, particles, water and what the reflections capture take the whole sky's
+  light, as before. A new scene's views are drawn, one a frame, once its objects have stood still
+  for half a second: for about its first second it is lit as in the open.
 - Auto exposure (`auto_exposure = true`) meters a 32 x 32 grid of the picture, its middle counting
   about seven times as much as its corners, leaving out the darkest 5% and brightest 2%; the weights
   and shares are fixed, and there is no exposure for a part of the screen (a minimap). It samples a 256 x 256

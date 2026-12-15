@@ -160,6 +160,7 @@ unit/temp_dirs_test.cpp
   unit/auto_exposure_test.cpp
   unit/scene_lights_test.cpp
   unit/local_shadows_test.cpp
+  unit/sky_occlusion_test.cpp
   unit/view_model_shadow_test.cpp
   unit/gpu_select_test.cpp
   unit/window_test.cpp
@@ -836,6 +837,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/texture_readback_render_test.cpp
                render_system/normal_map_render_test.cpp
                render_system/skin_render_test.cpp
+               render_system/sky_occlusion_render_test.cpp
                render_system/specular_brdf_render_test.cpp
                render_system/texture_limits_render_test.cpp
                render_system/height_fog_render_test.cpp
