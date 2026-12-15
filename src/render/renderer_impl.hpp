@@ -212,8 +212,9 @@ struct CascadeBuild {
   render_math::KeptCascade target;
   render_math::NearerCascades nearer{};
   int nearer_count = 0;
-  Vec3 viewer{};      // who judges the casters' distances and sizes, for every part alike
-  float time = 0.0f;  // when foliage sways as drawn, for every part alike
+  Vec3 viewer{};             // who judges the casters' distances and sizes, for every part alike
+  float time = 0.0f;         // when foliage sways as drawn, for every part alike
+  float level_scale = 1.0f;  // how much farther its casters' levels are judged (cascade_level_scale)
   int part = 0;
   int parts = 0;
   bool on = false;

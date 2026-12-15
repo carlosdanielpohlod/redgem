@@ -268,6 +268,7 @@ void Renderer::Impl::start_build(const Cascades& cascades, int cascade, Vec3 vie
   build.parts = render_math::build_parts(kept_cascades[at], wind, cascade_steps[at]);
   build.viewer = viewer;
   build.time = now();
+  build.level_scale = cascade_level_scales[at];
   build.target = render_math::kept_cascade(cascades, cascade, to_sun, shadow_frame);
   note_nearer_cascades(cascades, cascade);
   build.nearer = shadow_nearer;
@@ -286,8 +287,7 @@ void Renderer::Impl::draw_build_part(int cascade) {
   shadow_casters = Casters::Held;
   shadow_share = {build.part, build.parts};
   send_depth(&DepthUniforms::time, build.time);
-  build.target.light = draw_depth_from(sun_camera(build.target.cascade), build.viewer,
-                                       cascade_level_scales[static_cast<std::size_t>(cascade)]);
+  build.target.light = draw_depth_from(sun_camera(build.target.cascade), build.viewer, build.level_scale);
   send_depth(&DepthUniforms::time, now());
   shadow_casters = Casters::All;
   shadow_share = {};

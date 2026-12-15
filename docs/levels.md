@@ -214,8 +214,8 @@ shadow passes from one cascade to the next through a blend, with no seam. Each
 cascade draws the scene's casters once more: a forest of tens of thousands of copies costs more
 with four than with one, though each farther cascade draws its casters' lighter levels of detail
 (as many times as far as its texels are coarser than the nearest one's: a whole scan's leaves and
-its lighter level cast the same shadow there). The first two cascades (only the first, when there are two), drawn
-afresh every frame, draw only the casters whose shadows can fall on what the camera sees: what
+its lighter level cast the same shadow there). The first two cascades (only the first, when there
+are two), drawn afresh every frame, draw only the casters whose shadows can fall on what the camera sees: what
 stands along the sun's light from it, behind the camera too when the sun is behind it.
 Reflections, which look all around, read the shadows from the next cascade on. The cascades after
 the second are kept as they were drawn
