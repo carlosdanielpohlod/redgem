@@ -25,6 +25,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- The sunlight in fog is shadowed (and the glow `fog_sun_scatter` adds): with shadows on, fog in the shade of a roof,
+  a hill or a wood's crowns takes no sunlight, so shafts of light fall between trunks and through
+  windows.
 - The editor's toolbar has a Fullscreen button beside Play and Pause: when it is on, Play shows the
   game alone over the whole screen, with no menus, panels or bars, until Esc stops it. Ctrl+F11
   switches it, also while the game runs. The editor remembers it.

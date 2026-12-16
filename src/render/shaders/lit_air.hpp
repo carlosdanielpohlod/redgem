@@ -100,6 +100,16 @@ const vec3 AIR_NORTH = vec3(0.0, 0.0, 1.0);
 const float AIR_SIDES = 6.0;
 // A grain of fog takes the sun as a white surface does on average over all its sides: a quarter.
 const float AIR_SUN_AROUND = 0.25;
+// Fog in a shadow: the steps the fog of a ray's first FOG_SHAFT_REACH meters from the eye is
+// looked up at in the sun's shadow map (each at a point that changes from pixel to pixel and frame
+// to frame, so the steps smooth into one another); past them, it is all lit (the shadow map reaches
+// no farther, about). The last FOG_SHAFT_GAP meters before the surface are taken as lit: there the
+// shadow map cannot tell the fog from the surface under it.
+const int FOG_SHAFT_STEPS = 8;
+const float FOG_SHAFT_REACH = 150.0;
+const float FOG_SHAFT_GAP = 1.0;
+const float FOG_SHAFT_BIAS = 0.05;   // meters a point of fog may be behind what the sun meets and still be lit
+const float FOG_SHAFT_LEAST = 1e-4;  // of the light behind it, fog that hides less is not looked through
 
 // The sky's light from every side, averaged: overhead, the horizon all around, and the ground.
 vec3 skyAllAround() {
@@ -108,26 +118,87 @@ vec3 skyAllAround() {
 }
 
 // The light the air throws toward the eye from all around it: the sky's and the ground's, and the
-// sun's, as bright as a white surface they light.
-vec3 airAround() { return skyAllAround() * ambientStrength + sunColor * AIR_SUN_AROUND; }
+// sun's (`sunSeen` of it: the share not shadowed), as bright as a white surface they light.
+vec3 airAround(float sunSeen) { return skyAllAround() * ambientStrength + sunColor * AIR_SUN_AROUND * sunSeen; }
 
-// The air between two points, the near one `near` meters from the eye (see airWay).
-Air airAlong(vec3 from, vec3 to, float near) {
+// Whether the sun reaches the point `p` of the air, by one texel of its shadow map: 1 outside it.
+float sunReaches(vec3 p) {
+  float toNext;
+  int cascade = cascadeOf(p, toNext);
+  vec3 coords = shadowCoords(cascade, p);
+  if (coords.z > 1.0 || edgeDistance(coords) <= 0.0) return 1.0;
+  vec4 tile = shadowTiles[cascade];
+  float nearest = texture(shadowMap, tile.xy + coords.xy * tile.zw).r;
+  return coords.z <= nearest + FOG_SHAFT_BIAS / shadowDepthRange ? 1.0 : 0.0;
+}
+
+// Whether the fog's sunlight is looked up in the sun's shadows: fog, the sun's shadows on, and not
+// for the view model (anchored to the eye).
+bool fogShafts() { return fogDensity > 0.0 && shadowStrength > 0.0 && shadowAnchor.w < HALF; }
+
+// The fog's optical depth between the points `a` and `b` meters from the eye along `ray` (a unit
+// vector from the eye), as much of it as has come in there (fogStart, fogRamp).
+float fogBetween(vec3 ray, float a, float b) {
+  float share = (airMeters(b) - airMeters(a)) / max(b - a, AIR_SHORTEST_RAMP);
+  return layerDepth(fogDensity, fogFalloff, fogHeight, viewPos + ray * a, viewPos + ray * b) * share;
+}
+
+// Of the light the fog on the way to a point `meters` from the eye along `ray` throws toward the
+// eye (as much as it hides of what lies behind: `hidden`), the share the sun lights, step by step
+// from `first` meters on: each step's fog counts as much as it hides of what is behind it, less
+// what the fog before it hides.
+float fogSunSeen(vec3 ray, float first, float meters, float hidden) {
+  float last = min(meters - FOG_SHAFT_GAP, FOG_SHAFT_REACH);
+  float span = (last - first) / float(FOG_SHAFT_STEPS);
+  float jitter = pixelNoise();
+  float depth = 0.0;
+  float seen = 0.0;
+  for (int i = 0; i < FOG_SHAFT_STEPS; ++i) {
+    float a = first + span * float(i);
+    float stepDepth = fogBetween(ray, a, a + span);
+    seen += exp(-depth) * (1.0 - exp(-stepDepth)) * sunReaches(viewPos + ray * (a + span * jitter));
+    depth += stepDepth;
+  }
+  return clamp((seen + max(exp(-depth) - (1.0 - hidden), 0.0)) / hidden, 0.0, 1.0);
+}
+
+// Whether the fog on the way to a point `meters` from the eye, hiding `hidden` of it and starting
+// `first` meters from the eye, is looked through for its shadows: some of it within reach.
+bool fogMarched(float hidden, float first, float meters) {
+  return fogShafts() && hidden >= FOG_SHAFT_LEAST && first < min(meters - FOG_SHAFT_GAP, FOG_SHAFT_REACH);
+}
+
+// The share of the fog's sunlight on the way from the eye to `to` that its shadows let through, its
+// air starting at `from` and the fog there `fog` deep (see airAlong); as strong as the scene's
+// shadows are.
+float fogSunShare(vec3 from, vec3 to, float fog) {
+  float hidden = 1.0 - exp(-fog);
+  float meters = length(to - viewPos);
+  float first = length(from - viewPos);
+  if (!fogMarched(hidden, first, meters)) return 1.0;
+  vec3 ray = (to - viewPos) / meters;
+  return mix(1.0, fogSunSeen(ray, first, meters, hidden), shadowStrength);
+}
+
+// The air between two points, the near one `near` meters from the eye (see airWay); `shafts`: with
+// the fog's sunlight shadowed (only for a way from the eye).
+Air airAlong(vec3 from, vec3 to, float near, bool shafts) {
   AirWay way = airWay(from, to, near);
   float fog = layerDepth(fogDensity, fogFalloff, fogHeight, way.from, to) * way.share;
   vec3 haze = HAZE_SPECTRUM * layerDepth(hazeDensity, HAZE_FALLOFF, 0.0, way.from, to) * way.share;
   vec3 depth = vec3(fog) + haze;
   // Only the fog is lit by the sun toward the eye: its share of the air, color by color.
   vec3 fogShare = fog / max(depth, vec3(EPSILON));
-  vec3 sunlit = sunColor * fogSunScatter * sunPhase(to - from) * fogShare;  // on top of airAround's
-  return Air(exp(-depth), fogColor * (airAround() + sunlit));
+  float sunSeen = shafts ? fogSunShare(way.from, to, fog) : 1.0;
+  vec3 sunlit = sunColor * fogSunScatter * sunPhase(to - from) * fogShare * sunSeen;  // on top of airAround's
+  return Air(exp(-depth), fogColor * (airAround(sunSeen) + sunlit));
 }
 
 Air airBetween(vec3 from, vec3 to) {
-  return airAlong(from, to, length(from - viewPos));
+  return airAlong(from, to, length(from - viewPos), false);
 }
 
-Air airTo(vec3 point) { return airAlong(viewPos, point, 0.0); }
+Air airTo(vec3 point) { return airAlong(viewPos, point, 0.0, true); }
 
 #ifdef ATMOSPHERE
 // The air of the atmosphere (atmosphere.hpp) between the eye and a point: what it lets through of

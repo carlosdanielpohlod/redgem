@@ -111,8 +111,12 @@ the same pull request.
   at every height (no `fog_falloff`) leaves the sky clear, and fog thinning slower than by e
   every 100 m up fades off it, so the sky does not turn white as the falloff nears 0. What water
   reflects is fogged as before, as thick at any height. The fog's light is the sky's average, the
-  same everywhere, and its sunlight is not shadowed: fog in the shade of a hill is as bright as in
-  the open.
+  same everywhere. Its sunlight is shadowed by eight looks into the sun's shadow map along the
+  first 150 m from the eye of each ray (fog past them, past the shadow map, or in the last meter
+  before a surface is all lit): a shaft narrower than a step shows grainy until temporal
+  anti-aliasing smooths it. Only fog in front of surfaces is shadowed: fog over the sky, and
+  particles' fog, are lit as in the open, and what water reflects takes unshadowed fog between
+  the water and it. Shadows of point and spot lights do not shadow fog.
 - Where the air starts (`fog_start`, `fog_ramp`), each ray's air is taken from that point on, but
   over the ramp the share that comes in is spread evenly along the rest of the ray, so low fog
   climbing a slope just past the start is a little off. Setting a start or ramp where both were 0
