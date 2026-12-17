@@ -963,8 +963,10 @@ promise of how it will be closed.
 - On a dedicated server, `Save.update`'s block holds its key's lock: a slow block holds up the
   other rooms' writes of that key (not of others). A block that writes a second key another room
   is updating waits for it at most 250 ms, whether or not the two rooms wait for each other, and
-  then raises an error instead of writing. `Save.clear` takes no key's lock: an update whose block
-  runs while another room clears the save writes its key back afterwards.
+  then raises an error instead of writing. `Save.clear` waits for the updates running in its slot
+  (and writes starting meanwhile wait for the clear), so a slow block holds a clear up too; a clear
+  from inside an update block waits at most 250 ms for other rooms' updates, then raises instead
+  of clearing.
 - A web request still busy 2 seconds after its game ended is left behind: one looking its
   server's name up (the system's lookup cannot be interrupted), or, on a slow device, loading the
   system's certificates or decompressing a large answer. If the program exits meanwhile, its

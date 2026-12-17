@@ -117,6 +117,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   soft shadows and a sky picture) and the air starting away from the eye (`fog_start` or
   `fog_ramp`) no longer draws about 4 times slower: the sky picture's light is summed without a
   table the card kept in slow memory for every pixel.
+- On a dedicated server, `Save.clear` no longer lets an update whose block was running while
+  another room cleared the save write its key back afterwards: the clear waits for the updates
+  running in its slot, and writes starting meanwhile wait for the clear. A clear from inside an
+  update block waits at most a quarter of a second for other rooms' updates, then raises an error
+  instead of clearing, as a nested write of a busy key does.
 
 ## [0.9.0] - 2026-12-12
 
