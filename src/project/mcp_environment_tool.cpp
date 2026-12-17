@@ -4,6 +4,8 @@
 #include <utility>
 #include <vector>
 
+#include "core/config.hpp"
+#include "core/safe_path.hpp"
 #include "editor/new_object_kinds.hpp"
 #include "project/closest_words.hpp"
 #include "project/scene_text.hpp"
@@ -23,6 +25,9 @@ constexpr std::size_t kNearestNames = 3;
 constexpr std::size_t kMostLights = 16;
 constexpr const char* kNoEnvironment =
     "no environment object: the scene has the defaults of a clear day (set makes one holding what it sets)";
+// What a sky picture may be named, after its name (as render/sky_picture.cpp looks for it, and
+// `redgem check` asks after it): the name as it is first, then with each of these.
+constexpr const char* kSkyExtensions[] = {"", ".hdr", ".png", ".jpg", ".jpeg", ".webp", ".ktx2"};
 
 // Whose value it is: the scene's ("set", with what it gave when the renderer reads it otherwise:
 // held to its range, say), or the default.
@@ -105,20 +110,43 @@ struct Change {
   std::optional<PropertyValue> value;
 };
 
-Change checked_change(const std::string& key, const Json& value) {
+// The sky picture a change names (its kind already checked: a sky_image holds a text), or none
+// when it names no picture: another setting, the default again (null), or "" (the gradient sky).
+const std::string* sky_named(const Change& change) {
+  if (change.key != props::environment::kSkyImage || !change.value) return nullptr;
+  const std::string& name = std::get<std::string>(*change.value);
+  return name.empty() ? nullptr : &name;
+}
+
+// Why a sky_image cannot be set: it names no file of the images folder, as the renderer looks
+// for it there (find_asset_file: a name that would leave the folder, "../x" or an absolute path,
+// finds nothing). Set anyway, it would draw the gradient sky and say so only in the log.
+std::string sky_image_problem(const std::filesystem::path& game_dir, const Change& change) {
+  const std::string* name = sky_named(change);
+  if (name == nullptr) return {};
+  const std::filesystem::path images = game_dir / config::kImagesDirName;
+  if (find_asset_file(images, *name, kSkyExtensions)) return {};
+  return std::string(props::environment::kSkyImage) + " \"" + printable(*name) +
+         "\" is not in images/ (a .hdr, .png, .jpg, .jpeg, .webp or .ktx2 picture there, named with "
+         "or without its extension; \"\" or null for none)";
+}
+
+Change checked_change(const std::filesystem::path& game_dir, const std::string& key, const Json& value) {
   const EnvironmentSetting& setting = setting_named(key);
   Change change{key, value_of(key, value)};
   if (!change.value) return change;
   const std::string problem = environment_value_problem(setting, *change.value);
   if (!problem.empty()) throw std::invalid_argument(problem);
+  const std::string sky_problem = sky_image_problem(game_dir, change);
+  if (!sky_problem.empty()) throw std::invalid_argument(sky_problem);
   return change;
 }
 
-std::vector<Change> checked_changes(const Json& args) {
+std::vector<Change> checked_changes(const std::filesystem::path& game_dir, const Json& args) {
   const Json settings = args.value("settings", Json::object());
   if (settings.empty()) throw std::invalid_argument("set needs settings, as {\"fog_density\": 0.02}");
   std::vector<Change> changes;
-  for (const auto& [key, value] : settings.items()) changes.push_back(checked_change(key, value));
+  for (const auto& [key, value] : settings.items()) changes.push_back(checked_change(game_dir, key, value));
   return changes;
 }
 
@@ -139,8 +167,8 @@ void apply(SceneDocument& document, int index, const Change& change) {
   }
 }
 
-EnvironmentOutcome set_settings(SceneDocument& document, const Json& args) {
-  const std::vector<Change> changes = checked_changes(args);
+EnvironmentOutcome set_settings(SceneDocument& document, const std::filesystem::path& game_dir, const Json& args) {
+  const std::vector<Change> changes = checked_changes(game_dir, args);
   const bool had_one = new_objects::environment_of(document) != kNoIndex;
   int index = kNoIndex;
   std::string error;
@@ -159,9 +187,10 @@ EnvironmentOutcome set_settings(SceneDocument& document, const Json& args) {
 
 bool reads_environment(const std::string& action) { return action == kSettingsAction; }
 
-EnvironmentOutcome edit_environment(SceneDocument& document, const Json& args) {
+EnvironmentOutcome edit_environment(SceneDocument& document, const std::filesystem::path& game_dir,
+                                    const Json& args) {
   if (reads_environment(args.at("action"))) return settings_of(document);
-  return set_settings(document, args);
+  return set_settings(document, game_dir, args);
 }
 
 }  // namespace redgem::tools
@@ -170,7 +199,7 @@ namespace redgem::tools::mcp {
 
 Json environment_tool(const Options& options, const Json& args) {
   SceneDocument document = saved_scene(options, args);
-  const EnvironmentOutcome outcome = edit_environment(document, args);
+  const EnvironmentOutcome outcome = edit_environment(document, game_folder(options), args);
   std::string error;
   if (!reads_environment(args.at("action")) && !document.save(error)) return tool_result(error, true);
   return tool_result(outcome.text);

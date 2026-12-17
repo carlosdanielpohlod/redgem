@@ -62,6 +62,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- MCP's `environment` tool refuses a `sky_image` that names no picture in the game's `images/`
+  folder (as the renderer looks for it there, with or without its extension), instead of setting
+  it and leaving the gradient sky to show. The call is refused whole, as for a setting of the
+  wrong kind or out of its range; `""` and `null` still take the picture away.
+
 - Cut-out grass and leaves a few meters away no longer break into dots and dashes with `msaa`. Where
   a cut-out's picture is read from its smaller copies, its alpha already says how much of a pixel a
   thin blade covers; its edge was still sharpened at the cutoff as a near one is, so a blade
