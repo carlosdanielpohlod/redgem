@@ -1022,13 +1022,14 @@ promise of how it will be closed.
   connections in (a forwarded port, UPnP done by hand). TCP hole punching (simultaneous open) is
   not done: routers handle it unevenly, and both ends would have to agree on which is the TLS
   client. Everyone else plays through the relay, as now.
-- The relay's STUN answers are IPv4 only and unauthenticated (no MESSAGE-INTEGRITY or
-  FINGERPRINT). Its UDP port is read 64 datagrams a poll at most, STUN and rooms together, and
-  is not limited per address: a flood of forged datagrams there crowds out the real ones, whose
-  machines then go on over TCP. An answer is 32 bytes for a request of at least 20, and none goes
-  to a broadcast or multicast address, little to bounce traffic with. Behind something that proxies
-  UDP (Docker's userland proxy, rootless Docker), the relay sees the proxy's address and names
-  that instead of the player's.
+- The relay's STUN answers are IPv4 only and unauthenticated (no MESSAGE-INTEGRITY: there is no
+  key to sign with). Requests and answers carry a FINGERPRINT, checked when one arrives with it,
+  but a CRC anyone can compute proves nothing about who sent a datagram. Its UDP port is read 64
+  datagrams a poll at most, STUN and rooms together, and is not limited per address: a flood of
+  forged datagrams there crowds out the real ones, whose machines then go on over TCP. An answer
+  is 40 bytes for a request of at least 20, and none goes to a broadcast or multicast address,
+  little to bounce traffic with. Behind something that proxies UDP (Docker's userland proxy,
+  rootless Docker), the relay sees the proxy's address and names that instead of the player's.
 - A change of level is the host's alone, one at a time, and waits for every machine
   (`Network.level_timeout`) before anyone plays: there is no streaming of levels or seamless
   travel, and the players load the whole level. A game's own messages (`Network.emit`) are not
