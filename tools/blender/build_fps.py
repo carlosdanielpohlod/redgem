@@ -357,12 +357,7 @@ def build_scene(out_dir):
 
 
 def export(path, animations, image_format="AUTO"):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_extras=True, export_cameras=True,
-                              export_lights=True, export_yup=True, export_apply=True,
-                              export_import_convert_lighting_mode="RAW", export_animations=animations,
-                              export_animation_mode="NLA_TRACKS", export_image_format=image_format)
-    print(f"[build_fps] exported {path}")
+    kit.export_glb(path, animations=animations, image_format=image_format)
 
 
 def copy_sounds(out_dir):
