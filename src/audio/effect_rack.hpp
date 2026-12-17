@@ -4,7 +4,8 @@
 // slot: its group's low-pass, and what it sends to its group's reverb bus. After every sound of a
 // device period went through its slot, the buses' reverbs are added to the mix. The game's thread
 // sets the slots; the audio thread reads them (one lock, held for a slot or a mix at a time).
-// Nothing in it needs a device: the tests run it on buffers of their own.
+// It is told the device's sample rate as the device opens, so a cutoff and a reverb mean the same
+// on every device. Nothing in it needs a device: the tests run it on buffers of their own.
 
 #include <array>
 #include <cstddef>
@@ -27,9 +28,10 @@ using EffectSlot = std::size_t;
 
 class EffectRack {
  public:
-  EffectRack();
+  explicit EffectRack(float sample_rate = kEffectSampleRate);
   // The game's thread.
-  std::optional<EffectSlot> claim();  // a free slot, with no effects
+  void set_sample_rate(float sample_rate);  // the device's rate, as it opens (again, at a new one)
+  std::optional<EffectSlot> claim();        // a free slot, with no effects
   void release(EffectSlot slot);
   void set_effects(EffectSlot slot, const VoiceEffects& effects);
   void set_volume(EffectSlot slot, float volume);  // what the sound is heard at, for its send
@@ -58,6 +60,7 @@ class EffectRack {
   void open_bus(std::size_t bus);
 
   std::mutex mutex_;
+  float sample_rate_ = kEffectSampleRate;  // frames a second, the device's
   std::array<Slot, kEffectSlots> slots_;
   std::array<Bus, kMaxMixGroups> buses_;
 };
