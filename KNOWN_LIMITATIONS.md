@@ -887,11 +887,9 @@ promise of how it will be closed.
   file's top-level code, the console line, or (for a method that does it) the frame's updates.
   Until then, the engine's calls that use the name fail with Ruby errors. Constants inside the
   engine's classes and modules (`Input::PLAYERS`) are not watched.
-- No unit tests for the room codes and their guessers (`room_codes.cpp` is tested only through
-  the relay and server integration tests), the socket layer or the web requests' TLS stream on
-  its own (only through requests; game connections' TLS is tested over loopback sockets only);
-  no test of a TLS name that does not match its certificate, nor of a server
-  sending interim (1xx) answers for ever.
+- No unit tests for the socket layer or the web requests' TLS stream on its own (only through
+  requests; game connections' TLS is tested over loopback sockets only); no test of a TLS name
+  that does not match its certificate, nor of a server sending interim (1xx) answers for ever.
 
 ### Shipping
 
