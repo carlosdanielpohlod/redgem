@@ -250,6 +250,8 @@ unit/temp_dirs_test.cpp
   unit/datagram_channel_test.cpp
   unit/datagram_wire_test.cpp
   unit/room_choice_test.cpp
+  unit/room_codes_test.cpp
+  unit/code_guessers_test.cpp
   unit/tick_pacer_test.cpp
   unit/server_command_test.cpp
   unit/server_status_test.cpp

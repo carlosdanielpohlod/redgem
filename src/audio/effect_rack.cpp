@@ -11,13 +11,29 @@ bool sends(float reverb) { return reverb > kNoReverb; }
 
 }  // namespace
 
-EffectRack::EffectRack() = default;
+EffectRack::EffectRack(float sample_rate) : sample_rate_(usable_sample_rate(sample_rate)) {
+  for (Slot& slot : slots_) slot.filter.set_sample_rate(sample_rate_);
+}
+
+// The rack outlives a device (one for the process), so a device opening at another rate retunes
+// the slots it has and rebuilds the buses' reverbs for it; a tail from the old device is dropped.
+void EffectRack::set_sample_rate(float sample_rate) {
+  const Lock lock(mutex_);
+  const float rate = usable_sample_rate(sample_rate);
+  if (rate == sample_rate_) return;
+  sample_rate_ = rate;
+  for (Slot& slot : slots_) slot.filter.set_sample_rate(sample_rate_);
+  for (Bus& bus : buses_) {
+    if (bus.reverb) bus.reverb = std::make_unique<Reverb>(sample_rate_);
+  }
+}
 
 std::optional<EffectSlot> EffectRack::claim() {
   const Lock lock(mutex_);
   for (EffectSlot slot = 0; slot < kEffectSlots; ++slot) {
     if (slots_[slot].used) continue;
     slots_[slot] = Slot{};
+    slots_[slot].filter.set_sample_rate(sample_rate_);
     slots_[slot].used = true;
     return slot;
   }
@@ -54,7 +70,7 @@ void EffectRack::close_buses() {
 void EffectRack::open_bus(std::size_t bus) {
   Bus& own = buses_.at(bus);
   if (own.reverb) return;
-  own.reverb = std::make_unique<Reverb>();
+  own.reverb = std::make_unique<Reverb>(sample_rate_);
   own.send.assign(kMostBusFrames * kEffectChannels, 0.0f);
 }
 

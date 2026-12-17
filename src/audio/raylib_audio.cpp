@@ -387,6 +387,7 @@ class RaylibDevice {
     if (!ready_)
       log::warning(mixdown ? "the game's sound cannot be mixed: the recording is silent"
                            : "no audio device: the game runs silently");
+    if (ready_) effect_rack().set_sample_rate(static_cast<float>(RedgemAudioSampleRate()));
     if (ready_) AttachAudioMixedProcessor(mix_callback);
   }
   ~RaylibDevice() {
