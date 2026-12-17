@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "net/frame_buffer.hpp"
 #include "net/socket/socket_native.hpp"
 
 namespace redgem::net {
@@ -14,6 +15,9 @@ namespace {
 using namespace os;
 
 constexpr std::size_t kReadChunkBytes = 16 * 1024;
+// The most one send is asked to take: a send's length is an int on every system, and asking for
+// more than this of a longer buffer would overflow it.
+constexpr std::size_t kMostBytesSentAtOnce = 1024 * 1024 * 1024;
 constexpr float kMillisecondsPerSecond = 1000.0f;
 
 // Appends what one call takes from a connection to `into`. How many bytes that was: 0 when the
@@ -42,6 +46,25 @@ short events_of(const Watched& watched) {
   return watched.sending ? static_cast<short>(kArrivals | kRoomToSend) : kArrivals;
 }
 
+// Whether `bytes` holds far more memory than what is left in it uses, as a receive buffer
+// reckons it (see kShrinkRatio in frame_buffer.hpp).
+bool holds_far_more_than_it_keeps(const std::vector<std::uint8_t>& bytes) {
+  return bytes.capacity() > kRetainedFrameBytes && bytes.size() * kShrinkRatio < bytes.capacity();
+}
+
+// Forgets the first `sent` bytes of `bytes`, once, however many sends they took: erasing them
+// send by send copied what was left every time. Memory a large send took is given back as a
+// receive buffer gives its back, down to kRetainedFrameBytes, so a connection that once sent
+// something large does not keep that room for good.
+void forget_sent(std::vector<std::uint8_t>& bytes, std::size_t sent) {
+  bytes.erase(bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(sent));
+  if (!holds_far_more_than_it_keeps(bytes)) return;
+  std::vector<std::uint8_t> kept;
+  kept.reserve(std::max(kRetainedFrameBytes, bytes.size()));
+  kept.assign(bytes.begin(), bytes.end());
+  bytes.swap(kept);
+}
+
 }  // namespace
 
 int wait_milliseconds(float seconds) {
@@ -63,13 +86,18 @@ IoStatus Socket::read(std::vector<std::uint8_t>& into, std::size_t limit) {
 
 IoStatus Socket::write(std::vector<std::uint8_t>& bytes) {
   if (!valid()) return IoStatus::Closed;
-  while (!bytes.empty()) {
-    const auto sent =
-        send(native(handle_), reinterpret_cast<const char*>(bytes.data()), static_cast<int>(bytes.size()), kSendFlags);
-    if (sent <= 0) return later_or_closed();
-    bytes.erase(bytes.begin(), bytes.begin() + sent);
+  std::size_t sent = 0;
+  while (sent < bytes.size()) {
+    const std::size_t offered = std::min(bytes.size() - sent, kMostBytesSentAtOnce);
+    const auto took = send(native(handle_), reinterpret_cast<const char*>(bytes.data() + sent),
+                           static_cast<int>(offered), kSendFlags);
+    if (took <= 0) break;
+    sent += static_cast<std::size_t>(took);
   }
-  return IoStatus::Ok;
+  // (Read before forget_sent, whose allocating may leave the system's error saying something else.)
+  const IoStatus status = sent == bytes.size() ? IoStatus::Ok : later_or_closed();
+  forget_sent(bytes, sent);
+  return status;
 }
 
 bool Socket::wait(const std::vector<Watched>& sockets, float seconds, Clock& clock) {
