@@ -62,6 +62,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A positional sound's Doppler shift is smoothed over time instead of changing at once, so a sound
+  passing right through the listener glides down in pitch instead of jumping from high to low in
+  one frame. A sound still starts at the shift its velocity calls for, and a steady shift is
+  heard as before.
+
 - Cut-out grass and leaves a few meters away no longer break into dots and dashes with `msaa`. Where
   a cut-out's picture is read from its smaller copies, its alpha already says how much of a pixel a
   thin blade covers; its edge was still sharpened at the cutoff as a near one is, so a blade

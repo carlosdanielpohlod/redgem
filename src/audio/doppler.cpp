@@ -8,6 +8,8 @@ namespace {
 
 constexpr float kFastestShare = 0.5f;             // of the speed of sound, either way
 constexpr float kNearestDopplerDistance = 0.01f;  // m: nearer, the line between them has no direction
+constexpr float kWholeWay = 1.0f;
+constexpr float kSettledWay = 0.0001f;  // in log: nearer than this to the target counts as there
 
 float bounded_speed(float speed) {
   constexpr float kFastest = kSpeedOfSound * kFastestShare;
@@ -30,6 +32,14 @@ float doppler_shift(Vec3 listener, Vec3 listener_velocity, Vec3 source, Vec3 sou
   const float source_speed = bounded_speed(dot(source_velocity, toward) * scale);
   const float shift = (kSpeedOfSound + listener_speed) / (kSpeedOfSound + source_speed);
   return std::isfinite(shift) ? shift : kNoShift;
+}
+
+float doppler_step(float shift, float target, float seconds) {
+  if (!(seconds > 0.0f) || shift == target) return shift;
+  const float way = std::log(target / shift);  // (both are shifts doppler_shift gave, or no shift)
+  if (std::abs(way) <= kSettledWay) return target;
+  const float share = kWholeWay - std::exp(-seconds / kDopplerSmoothingSeconds);
+  return shift * std::exp(way * share);
 }
 
 }  // namespace redgem

@@ -57,7 +57,8 @@ struct SpatialSound {
   float occlusion = kOpen;
   bool occlusion_found = false;
   Vec3 velocity{};  // m/s: how it moves, for the Doppler effect
-  // What its pitch is heard at, times, from the Doppler effect: the pool keeps it.
+  // What its pitch is heard at, times, from the Doppler effect, smoothed toward the shift its
+  // velocities call for: the pool keeps it.
   float doppler = kNoShift;
   // Played as its file is, its import settings left aside (the editor's previews).
   bool as_recorded = false;
@@ -165,8 +166,8 @@ class SoundPool {
   void follow(float seconds);
   bool stop(SoundSourceId id);
   void clear();
-  // Feeds the sounds, lets go of those that ended, moves their occlusions on by `seconds` and
-  // mixes them again.
+  // Feeds the sounds, lets go of those that ended, moves their occlusions and Doppler shifts on
+  // by `seconds` and mixes them again.
   void update(float seconds);
 
  private:
@@ -182,7 +183,7 @@ class SoundPool {
   std::optional<bool> blocked(const SpatialSound& sound) const;
   bool looks_for_walls() const;
   float shift_of(const SpatialSound& sound) const;
-  void follow_doppler(SoundSourceId id, SpatialSound& sound);
+  void follow_doppler(float seconds);  // every pitch toward its Doppler shift, smoothed
   void occlude(float seconds);
   void reap();  // lets go of the sounds that ended
   void forget(std::map<SoundSourceId, SpatialSound>::iterator sound);
