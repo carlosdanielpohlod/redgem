@@ -187,8 +187,7 @@ EnvironmentOutcome set_settings(SceneDocument& document, const std::filesystem::
 
 bool reads_environment(const std::string& action) { return action == kSettingsAction; }
 
-EnvironmentOutcome edit_environment(SceneDocument& document, const std::filesystem::path& game_dir,
-                                    const Json& args) {
+EnvironmentOutcome edit_environment(SceneDocument& document, const std::filesystem::path& game_dir, const Json& args) {
   if (reads_environment(args.at("action"))) return settings_of(document);
   return set_settings(document, game_dir, args);
 }

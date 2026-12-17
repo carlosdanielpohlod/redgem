@@ -186,9 +186,11 @@ TEST_CASE("environment under --read-only keeps settings and refuses set") {
 TEST_CASE("environment set in the editor is one undo step, unsaved until save") {
   const Game game;
   auto session = open(game);
-  // A sky picture that is not in images/ is refused in the open scene too, changing nothing.
-  CHECK_THROWS_WITH_AS(invoke_editor(*session, kTool, set({{env::kSkyImage, "nowhere"}})),
-                       doctest::Contains("is not in images/"), std::invalid_argument);
+  // A sky picture that is not in images/ is refused in the open scene too, changing nothing
+  // (the editor answers a refused call with an error result, where the files throw).
+  const Json refused = invoke_editor(*session, kTool, set({{env::kSkyImage, "nowhere"}}));
+  CHECK_FALSE(ok(refused));
+  CHECK(has(Game::text_of(refused), "is not in images/"));
   CHECK(new_objects::environment_of(session->document()) == kNoIndex);
   const Json done = invoke_editor(*session, kTool, set(valley_fog()));
   REQUIRE_MESSAGE(ok(done), done.dump());
