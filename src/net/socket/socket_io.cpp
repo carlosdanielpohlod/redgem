@@ -15,9 +15,10 @@ namespace {
 using namespace os;
 
 constexpr std::size_t kReadChunkBytes = 16 * 1024;
-// The most one send is asked to take: a send's length is an int on every system, and asking for
-// more than this of a longer buffer would overflow it.
-constexpr std::size_t kMostBytesSentAtOnce = 1024 * 1024 * 1024;
+// The most one send is asked to take at once. A send's length is an int on every system, so a
+// longer buffer must go out in pieces anyway; and a system asked for a whole large buffer at
+// once may refuse it for want of room where smaller offers go out in pieces, as they should.
+constexpr std::size_t kMostBytesSentAtOnce = 256 * 1024;
 constexpr float kMillisecondsPerSecond = 1000.0f;
 
 // Appends what one call takes from a connection to `into`. How many bytes that was: 0 when the
