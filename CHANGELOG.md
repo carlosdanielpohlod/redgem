@@ -42,6 +42,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   dimmed (`QuestMarkers.style(walls: :dim | :hide | :show)`, and `Mark#hidden`). A `defeat`
   objective's foe is its place, as a `talk_to`'s speaker is; when no object has that very name,
   the nearest of its numbered copies (`Wolf.001`) is.
+- A game's tests run by `redgem check --run-tests` (and MCP `game_check` with `run_tests: true`)
+  are stopped after 120 seconds, and the result says so, keeping the results already said: a test
+  that never ends no longer holds the check, or the MCP server, for good. `--tests-timeout
+  <seconds>` (MCP `tests_timeout`, 1 to 600) gives a suite that needs longer its time.
 
 ### Changed
 

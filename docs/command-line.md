@@ -292,7 +292,9 @@ every `sky_image` is in `images/`. It lists a screenful of problems (`--all` lis
 
 `--run-tests` then runs the game's own tests (`tests/*_test.rb`, see
 [Testing your game](testing.md)) with `redgem-test`, system tests with no window, and adds a line
-per failure with the first error it said:
+per failure with the first error it said. The tests are stopped after 120 seconds
+(`--tests-timeout <seconds>`, 1 to 600, gives another limit) and the check says so, keeping the
+results already said, so a test that never ends holds nobody for good:
 
 ```console
 $ redgem check games/my_game --run-tests
