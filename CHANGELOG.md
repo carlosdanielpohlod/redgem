@@ -108,6 +108,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   ropes spaced closer keep the usual streaks.
 
 ### Fixed
+- A `go_to` quest objective counts reaching a numbered copy of its place (`Mill.001` for
+  `"Mill"`), as `defeat` already did: the `QuestTracker` looks for the nearest object of that
+  name or a copy's, and tells the host the name of the copy reached. Before, only an object
+  with the exact target name counted, so a place left as copies alone could never be reached.
+
 - A script that sets a constant inside one of the engine's classes or modules to something else
   (`Input.const_set(:PLAYERS, 5)`) or removes it now gets the same error as one that sets a
   top-level constant, and the constant is put back. Before, only the top level was watched, so
