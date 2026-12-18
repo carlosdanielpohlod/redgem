@@ -137,6 +137,46 @@ TEST_CASE("material set puts a picture of the game in a slot, and takes it off w
   CHECK(has(Game::text_of(unlit), "the emission picture shows only with a glow"));
 }
 
+TEST_CASE("material set gives a normal map and an occlusion their strength, and saves both") {
+  const Game game;
+  const Json done = game.call(set({{"material", "Wall"}}, {{"normal_scale", 2.5}, {"occlusion_strength", 0.4}},
+                                  {{"normal", "images/bark.png"}, {"occlusion", "images/bark.png"}}));
+  REQUIRE_MESSAGE(ok(done), done.dump());
+  CHECK(has(game.list({{"object", "Wall"}}), "normal_scale = 2.5"));
+  CHECK(has(game.list({{"object", "Wall"}}), "occlusion_strength = 0.4"));
+  const SceneDocument saved = game.saved();  // read back from the file, not the call's answer
+  const MaterialDesc& wall = saved.material(material_called(saved, "Wall"));
+  CHECK(wall.normal_scale == doctest::Approx(2.5));
+  CHECK(wall.occlusion_strength == doctest::Approx(0.4));
+  // With the pictures there, the strengths alone can be set.
+  REQUIRE(ok(game.call(set({{"material", "Wall"}}, {{"normal_scale", 0.5}, {"occlusion_strength", 1}}))));
+  const SceneDocument again = game.saved();
+  CHECK(again.material(material_called(again, "Wall")).normal_scale == doctest::Approx(0.5));
+  CHECK(again.material(material_called(again, "Wall")).occlusion_strength == doctest::Approx(1.0));
+}
+
+TEST_CASE("material set refuses a strength for a slot with no picture, and out of range") {
+  const Game game;
+  const std::string before = game.list();
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"normal_scale", 2}})),
+                       doctest::Contains("normal_scale is kept only with a picture in the normal slot"),
+                       std::invalid_argument);
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"occlusion_strength", 0.5}})),
+                       doctest::Contains("occlusion_strength is kept only with a picture in the occlusion slot"),
+                       std::invalid_argument);
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"normal_scale", 101}}, {{"normal", "images/bark.png"}})),
+                       doctest::Contains("normal_scale takes a number from 0 to 100"), std::invalid_argument);
+  CHECK_THROWS_WITH_AS(
+      game.call(set({{"material", "Wall"}}, {{"occlusion_strength", 2}}, {{"occlusion", "images/bark.png"}})),
+      doctest::Contains("occlusion_strength takes a number from 0 to 1"), std::invalid_argument);
+  // Taking the picture off in the same call leaves the strength nowhere to be kept.
+  REQUIRE(ok(game.call(set({{"material", "Wall"}}, Json::object(), {{"normal", "images/bark.png"}}))));
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"normal_scale", 2}}, {{"normal", nullptr}})),
+                       doctest::Contains("kept only with a picture"), std::invalid_argument);
+  CHECK_FALSE(has(game.list(), "normal_scale = 2"));
+  CHECK(has(before, "normal_scale = 1"));
+}
+
 TEST_CASE("material set refuses a wrong call and changes nothing") {
   const Game game;
   const std::string before = game.list();

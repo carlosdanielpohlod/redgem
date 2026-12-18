@@ -71,6 +71,15 @@ void write_alpha(nlohmann::json& out, const MaterialDesc& material) {
   if (material.double_sided) out[kDoubleSided] = true;
 }
 
+// A strength lives in its picture's texture object (glTF's normalTexture scale and
+// occlusionTexture strength), so it is written only where the material has that picture; the
+// object is made here when the slot is new, and pointing it at the picture is material_textures'.
+void write_texture_strength(nlohmann::json& out, const char* slot, const char* member, int image, float strength) {
+  if (image == kNoIndex) return;
+  if (!out[slot].is_object()) out[slot] = nlohmann::json::object();
+  out[slot][member] = strength;
+}
+
 bool has_coat(const nlohmann::json& out) {
   return has_object(out, kExtensions) && out[kExtensions].contains(kClearcoatExtension);
 }
@@ -159,6 +168,8 @@ nlohmann::json material_json(const MaterialDesc& material, const nlohmann::json&
   out[kPbr][kRoughnessFactor] = material.roughness;
   write_emission(out, material);
   write_alpha(out, material);
+  write_texture_strength(out, kNormalTexture, kScale, material.normal_image, material.normal_scale);
+  write_texture_strength(out, kOcclusionTexture, kStrength, material.occlusion_image, material.occlusion_strength);
   write_clearcoat(out, material.clearcoat);
   write_water(out, material.water);
   return out;

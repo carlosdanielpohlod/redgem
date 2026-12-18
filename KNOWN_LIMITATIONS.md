@@ -1094,9 +1094,9 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   `Navigation.path`. `animation` tells one character's clip at a time, not the layers mixed over
   it, and `physics` counts the joints of the scene's objects and their spawned copies, not the ones
   scripts made with `Joint`.
-- MCP's `material` does not set a normal map's strength, the occlusion's strength, the dithered
-  see-through of hair cards, or water: they keep what the scene's file says. A picture it puts in a
-  slot is any picture file inside the game, not only of `images/`, and goes into the scene's file.
+- MCP's `material` does not set the dithered see-through of hair cards, or water: they keep what
+  the scene's file says. A picture it puts in a slot is any picture file inside the game, not only
+  of `images/`, and goes into the scene's file.
 - `game_shot`'s `from` and `look_at` camera has the default lens (45 degrees), and a script that
   makes a camera of its own while the game plays can still take the picture over.
 - MCP's `project` tool checks a write as `redgem check` does: `game.json`'s physics, input and

@@ -178,6 +178,27 @@ TEST_CASE("a material's blending and sides are saved from it, glTF's defaults le
   CHECK_FALSE(plain.contains(kAlphaMode));
 }
 
+TEST_CASE("a normal map's and an occlusion's strength are saved in their texture objects") {
+  constexpr int kPicture = 2;
+  constexpr float kNormalScale = 2.5f;
+  constexpr float kOcclusionStrength = 0.4f;
+  MaterialDesc material;
+  material.normal_image = kPicture;
+  material.normal_scale = kNormalScale;
+  material.occlusion_image = kPicture;
+  material.occlusion_strength = kOcclusionStrength;
+  // A slot the file already has keeps its picture and takes the strength; a new slot gets the
+  // object here and its picture from material_textures.
+  const json saved = material_json(material, {{kNormalTexture, {{kIndex, kPicture}, {kScale, 1.0}}}});
+  CHECK(saved[kNormalTexture][kIndex] == kPicture);
+  CHECK(saved[kNormalTexture][kScale] == doctest::Approx(kNormalScale));
+  CHECK(saved[kOcclusionTexture][kStrength] == doctest::Approx(kOcclusionStrength));
+  // Without the picture there is nowhere to keep a strength, and none is invented.
+  const json bare = material_json(MaterialDesc{}, json::object());
+  CHECK_FALSE(bare.contains(kNormalTexture));
+  CHECK_FALSE(bare.contains(kOcclusionTexture));
+}
+
 TEST_CASE("a glow brighter than a glTF factor allows is saved as a factor and a strength") {
   MaterialDesc bright;
   bright.emissive = kBrightGlow;

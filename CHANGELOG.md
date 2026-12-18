@@ -25,6 +25,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- MCP's `material` sets a normal map's strength (`normal_scale`, 0 to 100) and the occlusion's
+  (`occlusion_strength`, 0 to 1), and `list` shows them. Each is kept only with a picture in its
+  slot, given in the same call or already there; without one the call is refused whole, as an
+  `alpha_cutoff` without `mask` is. Saving writes them into the scene's file (glTF's
+  `normalTexture` scale and `occlusionTexture` strength), so a material made or changed in the
+  editor keeps them too.
 - The editor's toolbar has a Fullscreen button beside Play and Pause: when it is on, Play shows the
   game alone over the whole screen, with no menus, panels or bars, until Esc stops it. Ctrl+F11
   switches it, also while the game runs. The editor remembers it.
