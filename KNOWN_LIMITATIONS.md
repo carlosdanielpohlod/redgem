@@ -253,9 +253,15 @@ the same pull request.
   only; overlapping water layers and transparent objects are not captured. Absorption affects
   the path from the bottom to the camera; incident lighting of submerged objects is not attenuated by water.
 - Rivers and waterfalls (`River.new`, `Waterfall.new`) are looks over a path, not a fluid: a river's
-  current does not carry what floats in it, its flow follows the path (not the rocks in it: foam
-  rings them, the water does not part round them), and its surface is a ribbon of the given width
-  that the level's banks must hold. A falling sheet and its foam pool are layers over the water they
+  current does not carry what floats in it, and its surface is a ribbon of the given width that the
+  level's banks must hold. A river's flow round its rock and its foam are worked out once, when it is
+  made, from the meshes then in the scene: rock placed, moved or removed later changes neither (it
+  gets no foam round it), so a script lays its rocks before it makes the river. The flow is smooth (no eddies turn behind a rock,
+  no wave breaks) and is worked out on texels about a 32nd of the river's mean width (12 to 60 cm):
+  stones of fewer than five of them do not part it. Rock is found where the nearest face over a
+  point of the water faces up; a mesh open underneath that hangs over the water (a bridge's deck
+  drawn as a single sheet) counts as rock there, and rock reaching from bank to bank is taken as
+  ground the water runs on under, never as a dam. Only a mesh's finest level of detail parts it. A falling sheet and its foam pool are layers over the water they
   land in: nothing floats or swims in them, objects do not pass through the sheet's water, and the
   sheet is not seen in water reflections. Sheets and pools are sorted with the other see-through
   things by their middle, so a leaf card behind a wide sheet but nearer than its middle shows in

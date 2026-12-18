@@ -71,6 +71,16 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   while it and every object above it are visible. Lights, water surfaces, decals and the editor's
   click and rectangle selection follow the same rule: a light under a hidden object (or hidden
   itself) no longer shines.
+- Rivers (`River.new`) part round the rock in them. When a river is made, the engine finds what stands
+  out of its water among the scene's still, solid meshes (colliders or not) and works out how its
+  water runs: round each rock, faster beside it, piling up before it and dipping beside it. Its
+  ripples ride that flow, steeper on fast water and in churning water, calmer on slow water. Foam is
+  made where the water breaks on rock (most where it runs straight into it), in rapids and along the
+  banks, and is carried down with the flow, fading: streaks trail behind each rock and rapids spread
+  out downstream. It lies as a fine lace of threads drawn out along the flow (thin threads where
+  there is little, sheets with holes where there is much, a grain of bubbles through it), not as
+  broad white streaks or scattered flecks. Rock joined to a bank turns the water as the bank does,
+  and foams only thinly along it. A river's foam round rock no longer comes from the screen's depths.
 
 - Irregular waterfall ropes (`rope_irregularity:`) meander down the fall, a bend every two meters or
   so whatever their `rope_length:`, instead of each running straight at its own offset. Ropes spaced

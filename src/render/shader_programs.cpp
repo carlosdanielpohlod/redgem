@@ -74,6 +74,8 @@ constexpr LitUniform kLitUniforms[] = {
     {&LitUniforms::water_planes, shaders::kWaterPlanes},
     {&LitUniforms::water_background, shaders::kWaterBackground},
     {&LitUniforms::water_depth, shaders::kWaterDepth},
+    {&LitUniforms::water_field, shaders::kWaterField},
+    {&LitUniforms::water_field_frame, shaders::kWaterFieldFrame},
     {&LitUniforms::wet_zones, shaders::kWetZones},
     {&LitUniforms::wet_zone_count, shaders::kWetZoneCount},
     {&LitUniforms::coat_factor, shaders::kCoatFactor},

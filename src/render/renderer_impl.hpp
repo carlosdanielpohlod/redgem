@@ -447,6 +447,10 @@ struct Renderer::Impl {
   bool water_ripple_uniforms_dirty = false;
   std::size_t see_through_slots_first = 0;
   RenderTexture2D water_background{};  // immutable opaque color and depth for the water pass
+  // Rivers' fields (scene/river_field.hpp) on the card, made as a river is first drawn; each kept
+  // alive here so no other field comes to have its address.
+  std::unordered_map<const FlowField*, unsigned int> water_fields;
+  std::vector<std::shared_ptr<const FlowField>> water_field_owners;
   // The shadow map's two programs (shaders::CasterDepth): most casters', which keeps early depth
   // tests, and the impostors', drawn after them; and whether the impostors' is drawing.
   render_detail::DepthProgram drawn_depth;
@@ -792,6 +796,9 @@ struct Renderer::Impl {
   void ensure_water_target();
   void capture_water_background();
   void send_water(const WaterDesc& water, render_math::AlphaPass pass);
+  void send_water_field(const std::shared_ptr<const FlowField>& field);
+  unsigned int water_field_texture(const std::shared_ptr<const FlowField>& field);
+  void release_water_fields();
   void reset_water_ripples();
   bool active_water_ripples() const;
   void clear_water_ripple_uniforms();

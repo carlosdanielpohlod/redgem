@@ -413,6 +413,8 @@ redgem_add_library(redgem_runtime
   scene/flow_path.cpp
   scene/fall_mist.cpp
   scene/flowing_water.cpp
+  scene/river_field.cpp
+  scene/river_solids.cpp
   scene/water_geometry.cpp
   scene/water_interactions.cpp
   scene/water_volume.cpp
