@@ -11,9 +11,9 @@ namespace redgem {
 // The constants of a game's Ruby when its scripts start: the engine's classes and modules
 // (Vector3, Scene, Input...), the constants inside them (Input::PLAYERS...), its prelude's, and
 // Ruby's own. A script that sets one of them to something else (`Vector3 = 5`,
-// `Input::PLAYERS = 5`) or removes it would break every engine call that uses it; instead the
-// host puts it back and reports the script's mistake (see ScriptHost). mruby sets a constant
-// without asking anyone, so this is a check after the fact, not a lock.
+// `Input.const_set(:PLAYERS, 5)`) or removes it would break every engine call that uses it;
+// instead the host puts it back and reports the script's mistake (see ScriptHost). mruby sets a
+// constant without asking anyone, so this is a check after the fact, not a lock.
 class EngineConstants {
  public:
   // Remembers every constant defined now, at the top level and inside the classes and modules

@@ -92,9 +92,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 - A script that sets a constant inside one of the engine's classes or modules to something else
-  (`Input::PLAYERS = 5`) or removes it now gets the same error as one that sets a top-level
-  constant, and the constant is put back. Before, only the top level was watched, so the engine
-  went on with the script's value.
+  (`Input.const_set(:PLAYERS, 5)`) or removes it now gets the same error as one that sets a
+  top-level constant, and the constant is put back. Before, only the top level was watched, so
+  the engine went on with the script's value.
 
 - A connection sending something large no longer copies what is left of it on every partial
   send, and the memory a large send took is given back afterwards, down to 64 KiB, as a

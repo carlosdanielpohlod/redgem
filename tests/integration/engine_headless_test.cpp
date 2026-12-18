@@ -459,7 +459,7 @@ TEST_CASE("a script that sets a constant inside an engine module gets a clear er
   test::LogCapture capture;
   auto engine = sandbox();
   const std::string players = ruby(*engine, "Input::PLAYERS");
-  const RubyResult replaced = engine->scripts().eval("Input::PLAYERS = 99", "game.rb");
+  const RubyResult replaced = engine->scripts().eval("module Input; PLAYERS = 99; end", "game.rb");
   CHECK_FALSE(replaced.ok);
   CHECK(replaced.error.find("EngineConstantError") != std::string::npos);
   CHECK(replaced.error.find("Input::PLAYERS") != std::string::npos);
@@ -478,7 +478,7 @@ TEST_CASE("a script that sets a constant inside an engine module gets a clear er
   CHECK(ruby(*engine, "Network::MAX_INPUT_BYTES > 1") == "true");
   // Reading them, and a game's own constants inside its own classes, are no error; nor is a
   // second of ordinary frames, in which the engine uses its constants as they are.
-  CHECK(ruby(*engine, "class Pocket; COINS = 3; end; Pocket::COINS = 4; Pocket::COINS") == "4");
+  CHECK(ruby(*engine, "class Pocket; COINS = 3; end; class Pocket; COINS = 4; end; Pocket::COINS") == "4");
   frames(*engine, kOneSecondOfFrames);
   CHECK(engine->scripts().error_count() == errors + 1);
 }
