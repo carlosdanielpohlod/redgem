@@ -68,11 +68,10 @@ void read_size(mrb_state* mrb, Vec3 size, QueryShape& shape) {
 std::size_t layer_arg(mrb_state* mrb, mrb_value name) {
   const std::string asked = to_name(mrb, name);
   const std::optional<std::size_t> layer = game_layers(mrb).find(asked);
-  if (!layer) {
-    mrb_raisef(mrb, E_ARGUMENT_ERROR, "no physics layer '%s' (game.json's physics layers: %s)", asked.c_str(),
-               game_layers(mrb).names_listed().c_str());
-  }
-  return *layer;
+  if (layer) return *layer;
+  mrb_raisef(mrb, E_ARGUMENT_ERROR, "no physics layer '%s' (game.json's physics layers: %s)", asked.c_str(),
+             game_layers(mrb).names_listed().c_str());
+  return {};
 }
 
 LayerMask layer_mask_arg(mrb_state* mrb, mrb_value names) {

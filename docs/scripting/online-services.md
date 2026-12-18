@@ -124,6 +124,9 @@ what another room wrote in between: change a value that more than one room may c
 writing that key meanwhile. Rooms writing other keys go on: only writes of the same key wait for
 the block, so keep it short. A block that writes a second key while another room is updating that
 one waits for it at most a quarter of a second, then raises an error instead of writing it.
+`Save.clear` waits for the updates running in its slot, and writes starting meanwhile wait for the
+clear, so no update writes its key back after everything was cleared; a clear inside a block waits
+at most a quarter of a second for other rooms' updates, then raises instead of clearing.
 
 The server keeps its saves in a database, one row per key, each written as soon as it changes:
 a hash of every player is rewritten whole when one player changes, so with many players keep a

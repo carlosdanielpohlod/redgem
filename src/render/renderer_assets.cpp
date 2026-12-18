@@ -445,6 +445,7 @@ void Renderer::Impl::release_assets() {
   release_meshes();
   skins.clear();
   release_textures();
+  release_water_fields();
   // Materials share the shader and textures released above; only free their map arrays.
   for (Material& material : materials) MemFree(material.maps);
   materials.clear();

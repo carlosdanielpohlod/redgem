@@ -29,11 +29,10 @@ std::string problems_of(const std::string& name, const quest::QuestFile& file) {
 std::string text_of_quest(mrb_state* mrb, const std::string& name) {
   const auto path = file_inside(script_host(mrb).game_dir(), quest::quest_file({}, name));
   const auto bytes = path ? read_file_up_to(*path, quest::kMaxFileBytes) : std::nullopt;
-  if (!bytes) {
-    mrb_raisef(mrb, E_ARGUMENT_ERROR, "no quest %s: %s is not there (or is larger than %d bytes)", name.c_str(),
-               quest::shown_file(name).c_str(), static_cast<int>(quest::kMaxFileBytes));
-  }
-  return {reinterpret_cast<const char*>(bytes->data()), bytes->size()};
+  if (bytes) return {reinterpret_cast<const char*>(bytes->data()), bytes->size()};
+  mrb_raisef(mrb, E_ARGUMENT_ERROR, "no quest %s: %s is not there (or is larger than %d bytes)", name.c_str(),
+             quest::shown_file(name).c_str(), static_cast<int>(quest::kMaxFileBytes));
+  return {};
 }
 
 // Quests.__read(name): the file of that name, read (its keys strings). An ArgumentError for a name

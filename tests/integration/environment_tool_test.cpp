@@ -5,6 +5,7 @@
 #include <doctest/doctest.h>
 
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -63,6 +64,15 @@ Json set(const Json& settings) { return {{"action", "set"}, {"settings", setting
 Json valley_fog() {
   return {{env::kFogDensity, 0.03},   {env::kFogHeight, 4}, {env::kFogFalloff, 0.25},
           {env::kFogSunScatter, 0.5}, {env::kHaze, 0.0005}, {env::kFogColor, "#c8d0d8"}};
+}
+
+// A file of the game, made with its folders: what a sky_image may name (its bytes are the
+// renderer's business, not the tool's: the tool asks only that the picture is there).
+void write_file(const fs::path& file) {
+  fs::create_directories(file.parent_path());
+  std::ofstream out(file);
+  out << "a picture, for the tool's purposes\n";
+  REQUIRE(out.good());
 }
 
 std::unique_ptr<EditorSession> open(const Game& game) {
@@ -136,6 +146,36 @@ TEST_CASE("environment set refuses a wrong setting and changes nothing") {
   CHECK(has(game.settings(), "no environment object"));
 }
 
+TEST_CASE("environment set takes a sky_image only when the picture is in images/") {
+  const Game game;
+  write_file(game.dir / "images" / "night.hdr");
+  write_file(game.dir / "images" / "skies" / "dawn.png");
+  write_file(game.dir / "images" / "Day.PNG");
+  write_file(game.dir / "images" / "notes.txt");
+  write_file(game.dir / "secret.png");  // (in the game, but not in images/)
+  // A missing picture, one that would leave images/, and a file no sky extension reaches: each
+  // refused whole, with the settings it came with, and nothing made or saved.
+  for (const char* name : {"nowhere", "../secret", "notes"}) {
+    const Json settings = {{env::kSkyImage, name}, {env::kFogDensity, 0.03}};
+    CHECK_THROWS_WITH_AS(game.call(set(settings)), doctest::Contains("is not in images/"), std::invalid_argument);
+  }
+  const std::string absolute = (game.dir / "images" / "night.hdr").string();
+  CHECK_THROWS_WITH_AS(game.call(set({{env::kSkyImage, absolute}})), doctest::Contains("is not in images/"),
+                       std::invalid_argument);
+  CHECK(has(game.settings(), "no environment object"));
+  // As the renderer looks for it: without its extension, in a subfolder, or named whole.
+  for (const char* name : {"night", "skies/dawn.png", "Day.PNG"}) {
+    REQUIRE_MESSAGE(ok(game.call(set({{env::kSkyImage, name}}))), name);
+    CHECK(has(game.settings(), std::string("sky_image = ") + name + "  (set)"));
+  }
+  // No picture again, either way of saying it.
+  REQUIRE(ok(game.call(set({{env::kSkyImage, ""}}))));
+  CHECK(has(game.settings(), "sky_image = \"\"  (set)"));
+  REQUIRE(ok(game.call(set({{env::kSkyImage, "night"}}))));
+  REQUIRE(ok(game.call(set({{env::kSkyImage, nullptr}}))));
+  CHECK(has(game.settings(), "sky_image = \"\"  (default)"));
+}
+
 TEST_CASE("environment under --read-only keeps settings and refuses set") {
   const Game game;
   CHECK(ok(game.call({{"action", "settings"}}, true)));
@@ -146,6 +186,12 @@ TEST_CASE("environment under --read-only keeps settings and refuses set") {
 TEST_CASE("environment set in the editor is one undo step, unsaved until save") {
   const Game game;
   auto session = open(game);
+  // A sky picture that is not in images/ is refused in the open scene too, changing nothing
+  // (the editor answers a refused call with an error result, where the files throw).
+  const Json refused = invoke_editor(*session, kTool, set({{env::kSkyImage, "nowhere"}}));
+  CHECK_FALSE(ok(refused));
+  CHECK(has(Game::text_of(refused), "is not in images/"));
+  CHECK(new_objects::environment_of(session->document()) == kNoIndex);
   const Json done = invoke_editor(*session, kTool, set(valley_fog()));
   REQUIRE_MESSAGE(ok(done), done.dump());
   CHECK(has(Game::text_of(done), "unsaved until editor save"));

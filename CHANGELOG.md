@@ -25,6 +25,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **The editor's Menu panel.** A tab beside the Story tab sets how the game's menus look, key by
+  key: game.json's `"menu"` theme for every screen, or one screen's own. Each field shows what the
+  screen is drawn with now; × gives a key back to the layer under it. Fonts, pictures and sounds
+  are picked from the game's folders. Every change is written to game.json and can be undone
+  (Ctrl+Z while the panel has the keyboard). **Preview** plays the game with that screen of its
+  menu open, and shows every change as it is made. What the game would not take is listed under
+  the buttons.
 - The editor's toolbar has a Fullscreen button beside Play and Pause: when it is on, Play shows the
   game alone over the whole screen, with no menus, panels or bars, until Esc stops it. Ctrl+F11
   switches it, also while the game runs. The editor remembers it.
@@ -42,6 +49,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   dimmed (`QuestMarkers.style(walls: :dim | :hide | :show)`, and `Mark#hidden`). A `defeat`
   objective's foe is its place, as a `talk_to`'s speaker is; when no object has that very name,
   the nearest of its numbered copies (`Wolf.001`) is.
+- A game's tests run by `redgem check --run-tests` (and MCP `game_check` with `run_tests: true`)
+  are stopped after 120 seconds, and the result says so, keeping the results already said: a test
+  that never ends no longer holds the check, or the MCP server, for good. `--tests-timeout
+  <seconds>` (MCP `tests_timeout`, 1 to 600) gives a suite that needs longer its time.
+
 - Skin scatters light in its flesh by how sharply it curves: round a nose, an ear or a finger the
   light wraps past the shadow edge, red the farthest, and a broad stretch shows no red band. The sun
   shines through thin parts (ears, fingers) and the normal map's fine detail is softened. New
@@ -49,6 +61,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   `skin_mask` (a texture saying where the material is skin).
 
 ### Changed
+
+- STUN Binding requests and the relay's answers now end with a FINGERPRINT (RFC 8489), and a
+  request or answer that arrives with a wrong one is ignored; one with none is still taken, as
+  older servers send none. There is still no MESSAGE-INTEGRITY, so answers stay unauthenticated:
+  the fingerprint tells a STUN message from other traffic and from a damaged copy of itself, not
+  who sent it.
 
 - Each farther cascade of the sun's shadows draws its casters' lighter levels of detail, as many
   times as far as its texels are coarser than the nearest cascade's. A dense forest's shadows cost
@@ -59,6 +77,17 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   while it and every object above it are visible. Lights, water surfaces, decals and the editor's
   click and rectangle selection follow the same rule: a light under a hidden object (or hidden
   itself) no longer shines.
+- Rivers (`River.new`) part round the rock in them. When a river is made, the engine finds what stands
+  out of its water among the scene's still, solid meshes (colliders or not) and works out how its
+  water runs: round each rock, faster beside it, piling up before it and dipping beside it. Its
+  ripples ride that flow, steeper on fast water and in churning water, calmer on slow water. Foam is
+  made where the water breaks on rock (most where it runs straight into it), in rapids and along the
+  banks, and is carried down with the flow, fading: streaks trail behind each rock and rapids spread
+  out downstream. It lies as a fine lace of threads drawn out along the flow (thin threads where
+  there is little, sheets with holes where there is much, a grain of bubbles through it), not as
+  broad white streaks or scattered flecks. Rock joined to a bank turns the water as the bank does,
+  and foams only thinly along it. A river's foam round rock no longer comes from the screen's depths.
+
 - Skin no longer reddens every shadow and crease on it, nor wraps the light the same way however
   broad it is.
 
@@ -69,6 +98,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A connection sending something large no longer copies what is left of it on every partial
+  send, and the memory a large send took is given back afterwards, down to 64 KiB, as a
+  connection's receive buffer already gave its back.
+
 - Cut-out grass and leaves a few meters away no longer break into dots and dashes with `msaa`. Where
   a cut-out's picture is read from its smaller copies, its alpha already says how much of a pixel a
   thin blade covers; its edge was still sharpened at the cutoff as a near one is, so a blade
@@ -78,13 +111,27 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   a pixel).
   Up close, edges are sharpened as before.
 
+- On a dedicated server, `Save.clear` no longer lets an update whose block was running while
+  another room cleared the save write its key back afterwards: the clear waits for the updates
+  running in its slot, and writes starting meanwhile wait for the clear. A clear from inside an
+  update block waits at most a quarter of a second for other rooms' updates, then raises an error
+  instead of clearing, as a nested write of a busy key does.
+
 - The editor no longer looks frozen while a game starts or a scene opens: the toolbar's Play
   button, Ctrl+P, the Open scene menu and the Project panel first show a note saying what is
   coming, then do it.
+- A positional sound's Doppler shift is smoothed over time instead of changing at once, so a sound
+  passing right through the listener glides down in pitch instead of jumping from high to low in
+  one frame. A sound still starts at the shift its velocity calls for, and a steady shift is
+  heard as before.
 - Water foam, waterfall ropes and foam pools look the same on every graphics card. Their noise was
   hashed through a sine, which each card and driver rounds its own way, so the pattern (how much
   foam a pool showed on dry ground, how hard a sheet's sides were) changed from one card to the
   next. The pattern is new, the same everywhere.
+- MCP's `environment` tool refuses a `sky_image` that names no picture in the game's `images/`
+  folder (as the renderer looks for it there, with or without its extension), instead of setting
+  it and leaving the gradient sky to show. The call is refused whole, as for a setting of the
+  wrong kind or out of its range; `""` and `null` still take the picture away.
 - A far tree's impostor is lit as its mesh with the sun from the side: its averaged normal stands
   for leaves facing every way, some of which turn toward a sun its mean is across from (about 12%
   too dark before, under 5% now), as it does for the lamps, for every impostor alike (a crown of
@@ -124,10 +171,20 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   soft shadows and a sky picture) and the air starting away from the eye (`fog_start` or
   `fog_ramp`) no longer draws about 4 times slower: the sky picture's light is summed without a
   table the card kept in slow memory for every pixel.
+- Regenerating a demo scene with the Blender builders (`tools/blender/run.sh`) writes the
+  same `scene.glb` bytes for the same scene: the export is rewritten in a canonical form,
+  with vertices, triangles, accessors and buffer views ordered by content instead of in
+  whatever order the exporter produced them. The first regeneration of a scene committed
+  before this rewrites its `scene.glb` once (and usually smaller: repeated geometry is
+  written once); after that, a regeneration shows up as a change only where the scene
+  itself changed.
 - A mix group's low-pass and reverb mean the same on every sound device. They were tuned for
   48 kHz, so a device mixing at 44.1 kHz heard a cutoff about 8% lower and a reverb about 9%
   longer; now both are set from the device's own sample rate, and a cutoff in Hz and the
   reverb's length are the same either way.
+- While the game runs in the editor, the selected NPCs' gizmos show their texts too (an
+  Interactable's prompt, a Schedule's plan), written over the game where its camera shows them,
+  also with the game fullscreen. Only their lines were drawn.
 
 ## [0.9.0] - 2026-12-12
 

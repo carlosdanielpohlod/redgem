@@ -1214,7 +1214,8 @@ A theme is made of layers, each over the last, and each says only what it change
 
 ### In game.json
 
-Non-programmers, and the editor, set it in game.json. This gives a game a display font for its
+Non-programmers set it in game.json, or in the editor's **Menu** panel, which writes the same keys
+and shows them in the game as they change ([Menu panel](../editor.md#menu-panel)). This gives a game a display font for its
 headings, buttons on a picture, an icon on Play, the column on the right, screens that fade in,
 and a title screen with a logo over the level, blurred, seen from a camera that flies around it:
 
@@ -1428,6 +1429,9 @@ Audio.move(@engine, car.position, car.rigidbody.velocity)          # every frame
 Audio.listener(player.position, forward, up, player.character.velocity) # ears elsewhere than the camera's
 Audio.doppler = 2.0                                                # stronger; 0 turns it off
 ```
+
+The shift is smoothed over a few tens of milliseconds, so a sound passing right by the listener
+glides down in pitch instead of jumping; a sound starts at the shift its velocity calls for.
 
 ## A sense of speed
 

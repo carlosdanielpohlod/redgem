@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -113,6 +114,8 @@ struct SheetRopes {
 
 // A water surface: a horizontal one, unless it flows. Distances are world meters, absorption is
 // per meter. A flowing one's wave_height and wavelength are its ripples', and it does not heave.
+struct FlowField;  // scene/river_field.hpp
+
 struct WaterDesc {
   bool enabled = false;
   float wave_height = kWaterWaveHeight;
@@ -125,6 +128,8 @@ struct WaterDesc {
   float aeration = 1.0f;  // a falling sheet's: how soon it takes in air and whitens (1 as usual)
   float wet = 0.0f;       // meters round its mesh that its spray wets (darker, glossy): 0 none
   SheetRopes ropes;       // a falling sheet's
+  // A river's: how its water runs, foams and churns over its surface (none: evenly along it).
+  std::shared_ptr<const FlowField> field;
 };
 
 // glTF metallic-roughness material. Image fields index SceneDesc::images (kNoIndex when absent).

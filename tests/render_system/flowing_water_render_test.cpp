@@ -10,6 +10,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdlib>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,8 @@
 #include "scene/fall_mist.hpp"
 #include "scene/flowing_water.hpp"
 #include "scene/particle_emitters.hpp"
+#include "scene/river_field.hpp"
+#include "scene/river_solids.hpp"
 
 using namespace redgem;
 using redgem::test::Picture;
@@ -259,6 +262,14 @@ TEST_CASE("a falling sheet whitens sooner the more readily it takes in air, and 
   CHECK(soon > low * kWhiter);
 }
 
+// The river's material given the field the scene's meshes make for it, as River.new gives it.
+void add_field(SceneDesc& desc, const RiverShape& river) {
+  const Scene scene = Scene::from_desc(desc);
+  const RiverSolids solids(scene, desc, river);
+  desc.materials[kWaterMaterial].water.field =
+      std::make_shared<const FlowField>(river_field(river, [&solids](Vec3 point) { return solids.solid(point); }));
+}
+
 // A river running `forward` (down +z) or back (down -z) past a block of rock standing out of it in
 // the middle of the view.
 SceneDesc rock_scene(bool forward) {
@@ -269,6 +280,7 @@ SceneDesc rock_scene(bool forward) {
   desc.nodes[3].local.position.y = -kBedBelow;
   desc.meshes.push_back(test::cube_mesh(kBedMaterial));
   desc.nodes.push_back(node_of("Rock", static_cast<int>(desc.meshes.size() - 1), {}, kRockSize));
+  add_field(desc, river);
   return desc;
 }
 
@@ -293,6 +305,67 @@ TEST_CASE("foam round a rock in flowing water trails on behind it, downstream") 
   const std::size_t before = foam_in(stage, rock_scene(false), kPastRockTop, kPastRockBottom);
   CHECK(behind > before * kWakeMore);
   CHECK(behind > 0);
+}
+
+namespace {
+
+constexpr std::size_t kSpeck = 16;      // foam pixels touching each other fewer than this are a speck
+constexpr double kSpeckShare = 0.2;     // of all foam pixels, at most this many in specks
+constexpr std::size_t kSomeFoam = 300;  // foam pixels round a rock, at the least
+
+// How many of a picture's foam pixels there are, and how many of them are in specks.
+struct FoamSpread {
+  std::size_t foam = 0;
+  std::size_t in_specks = 0;
+};
+
+// Whether `next` is a foam pixel beside `at` (not past the picture's edge) not seen yet.
+bool unseen_foam_beside(const Picture& picture, std::size_t at, std::size_t next, const std::vector<bool>& seen) {
+  const auto width = static_cast<std::size_t>(picture.width);
+  const bool beside = next < picture.pixels.size() && (next / width == at / width || next % width == at % width);
+  return beside && !seen[next] && bright(picture.pixels[next]);
+}
+
+// How many foam pixels touch the one at `first` (it too), each marked as seen.
+std::size_t foam_group(const Picture& picture, std::size_t first, std::vector<bool>& seen) {
+  std::vector<std::size_t> open{first};
+  seen[first] = true;
+  std::size_t count = 0;
+  const auto width = static_cast<std::size_t>(picture.width);
+  while (!open.empty()) {
+    const std::size_t at = open.back();
+    open.pop_back();
+    ++count;
+    for (const std::size_t next : {at - 1, at + 1, at - width, at + width}) {
+      if (!unseen_foam_beside(picture, at, next, seen)) continue;
+      seen[next] = true;
+      open.push_back(next);
+    }
+  }
+  return count;
+}
+
+FoamSpread foam_spread(const Picture& picture) {
+  FoamSpread spread;
+  std::vector<bool> seen(picture.pixels.size(), false);
+  for (std::size_t i = 0; i < picture.pixels.size(); ++i) {
+    if (seen[i] || !bright(picture.pixels[i])) continue;
+    const std::size_t group = foam_group(picture, i, seen);
+    spread.foam += group;
+    spread.in_specks += group < kSpeck ? group : 0;
+  }
+  return spread;
+}
+
+}  // namespace
+
+TEST_CASE("foam round a rock in a river lies in streaks and sheets, not scattered specks") {
+  RenderStage stage;
+  for (double clock : kMoments) {
+    const FoamSpread spread = foam_spread(draw(stage, rock_scene(true), "river_rock_streaks", clock));
+    CHECK(spread.foam > kSomeFoam);
+    CHECK(static_cast<double>(spread.in_specks) < static_cast<double>(spread.foam) * kSpeckShare);
+  }
 }
 
 // A river along a bank sloping up out of it across the view (a block's face, tilted), the camera

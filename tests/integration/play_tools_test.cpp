@@ -4,6 +4,7 @@
 
 #include <doctest/doctest.h>
 
+#include <chrono>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -332,6 +333,14 @@ TEST_CASE("whether a script defines its class is asked of the engine, not guesse
   CHECK(has(checked.out, "check: 1 errors"));
 }
 
+TEST_CASE("a tests timeout out of range is a usage error, not a run") {
+  for (const char* seconds : {"0", "601", "soon"}) {
+    const ToolResult checked = tool({"check", kPlatformer.string(), "--run-tests", "--tests-timeout", seconds});
+    CHECK(checked.exit_code == kExitUsage);
+    CHECK(has(checked.err, "--tests-timeout needs a whole number of seconds, 1 to 600"));
+  }
+}
+
 TEST_CASE("what redgem-test says of a game's tests is read a file a line") {
   const TestsRun run = read_tests_run(
       "PASS tests/a_test.rb\nFAIL tests/b_test.rb: tests/b_test.rb:8: expected 1, got 2\ntests: 1 passed, 1 failed\n");
@@ -352,6 +361,23 @@ TEST_CASE("a redgem-test that ends without a word about the tests fails the chec
   fs::remove(tester);
   CHECK(run.passed == 0);
   CHECK(run.problem.find("redgem-test ended without saying how the tests went") != std::string::npos);
+}
+
+TEST_CASE("tests that never end are stopped at their limit, keeping what they already said") {
+  // (A program that says one file passed, then never ends, as a hanging test does: it and the
+  // sleep it started are stopped, so the run returns at its limit and leaves nothing behind.)
+  const fs::path tester = redgem::test::temp_root() / "redgem_hanging_tester.sh";
+  std::string error;
+  REQUIRE(write_text_file(tester, "#!/bin/sh\necho 'PASS tests/a_test.rb'\nsleep 30\n", error));
+  fs::permissions(tester, fs::perms::owner_all);
+  const auto started = std::chrono::steady_clock::now();
+  const TestsRun run = run_game_tests(kPlatformer, tester, redgem::test::temp_root(), std::chrono::milliseconds(300));
+  const auto waited = std::chrono::steady_clock::now() - started;
+  fs::remove(tester);
+  CHECK(waited < std::chrono::seconds(10));
+  CHECK(run.passed == 1);
+  CHECK(run.failures.empty());
+  CHECK(run.problem.find("did not end within 300 ms and were stopped") != std::string::npos);
 }
 #endif
 

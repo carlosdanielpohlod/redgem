@@ -307,7 +307,8 @@ Missing settings show the part's defaults. A NavAgent has nowhere to go before P
 
 During Play or Pause, they come from the parts the game's scripts gave the object, with the
 values they have now (`add_component(Perception, sight: 20)` included), and are drawn in the
-game's picture like the [physics colliders](#physics-collider-view), without the texts. Once the
+game's picture like the [physics colliders](#physics-collider-view); their texts (a prompt, a plan)
+are written over it where the game's camera shows them, also with the game fullscreen. Once the
 game loads another scene they are not drawn, and at most 64 selected objects show theirs.
 
 ## Changes panel
@@ -336,6 +337,35 @@ program shows at once.
 The runs go in an engine of their own with no scene: nothing of the scene's scripts runs, so a
 `check` objective is never passed, a conversation has no speaker for a `talk_to` objective, and
 voices do not play.
+
+## Menu panel
+
+The **Menu** tab, beside the Story tab, sets how the game's menus look: the theme in game.json's
+`"menu"` section (see [Giving the menu your game's look](scripting/gameplay.md#giving-the-menu-your-games-look)).
+It lists every key a theme has, section by section: fonts, sizes, colors, buttons, layout,
+background, logo, footer, transition, sounds and music.
+
+- The list at the top picks what is edited: **Every screen** (the menus' theme), or one screen's
+  own (`title`, `pause`, `over`, `settings`, `controls`, `journal`, and any screen game.json gives
+  a theme of its own). A screen's own keys go over the menus' theme.
+- Each field shows what the screen is drawn with now. A key the layer sets itself has its name
+  highlighted and a × that takes it away, so the layer under it (or the engine's own look) says it
+  again. Fonts, pictures and sounds are picked from the game's `fonts/`, `images/` and `sounds/`.
+- Every change is written to game.json at once (a drag once it is let go), keeping the rest of
+  the file. A game.json that is no JSON object at that moment (half typed in another program) is
+  left as it is: the panel says so in red and tries again with the next change. **Undo** and **Redo**,
+  or Ctrl+Z and Ctrl+Shift+Z while the panel has the keyboard, step through the panel's changes;
+  the scene's own undo is apart.
+- **Preview** plays the game with the screen edited open (the title screen while every screen's
+  theme is), and every change shows in it as it is made: colors, the buttons' layout, the
+  background, the music. Picking another layer in the list shows its screen. A game with no menu
+  of its own gets one on its camera (a scene with no camera cannot show one: the panel says so). **Stop preview**,
+  or the editor's Stop, ends it.
+- What the game would not take of the section (a key it does not have, a value of the wrong kind)
+  is listed in yellow under the buttons, as `redgem check` says it.
+
+A script's `GameMenu.theme =` and `screen.theme =` go over what game.json says, so what a script
+sets wins over the panel in the game and in its preview.
 
 ## Scene recovery
 
