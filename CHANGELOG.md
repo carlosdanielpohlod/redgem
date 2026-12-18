@@ -62,6 +62,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A connection sending something large no longer copies what is left of it on every partial
+  send, and the memory a large send took is given back afterwards, down to 64 KiB, as a
+  connection's receive buffer already gave its back.
+
 - Cut-out grass and leaves a few meters away no longer break into dots and dashes with `msaa`. Where
   a cut-out's picture is read from its smaller copies, its alpha already says how much of a pixel a
   thin blade covers; its edge was still sharpened at the cutoff as a near one is, so a blade

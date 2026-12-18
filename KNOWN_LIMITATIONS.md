@@ -955,8 +955,6 @@ promise of how it will be closed.
   unknown, and every leak of mruby's memory is listed as known.
 - Some constants are defined more than once (Ruby limits that repeat C++ ones), as are a few
   string helpers.
-- A connection's send buffer copies what is left on every partial send (`socket_io.cpp`). Its
-  receive buffer gives memory back after a large message, down to 64 KiB.
 - On a dedicated server, `Save.update`'s block holds its key's lock: a slow block holds up the
   other rooms' writes of that key (not of others). A block that writes a second key another room
   is updating waits for it at most 250 ms, whether or not the two rooms wait for each other, and
