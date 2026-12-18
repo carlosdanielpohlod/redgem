@@ -71,21 +71,25 @@ Json surface_parameters(const MaterialDesc& value) {
           {"cutoff", value.alpha_cutoff},
           {"double_sided", value.double_sided},
           {"dithered", value.dithered},
-          {"skin", value.skin},
           {"foliage", value.foliage ? Json(*value.foliage) : Json(nullptr)},
           {"translucency", value.translucency}};
 }
 
+Json skin_parameters(const MaterialDesc& value) {
+  return {{"skin", value.skin},
+          {"scatter", value.scatter},
+          {"scatter_color", vector(value.scatter_color)}};
+}
+
 Json texture_parameters(const MaterialDesc& value, const std::vector<std::string>& images) {
-  return {{"color", image(images, value.base_color_image)},
-          {"surface", image(images, value.metallic_roughness_image)},
-          {"normal", image(images, value.normal_image)},
-          {"occlusion", image(images, value.occlusion_image)},
-          {"emissive", image(images, value.emissive_image)}};
+  return {{"color", image(images, value.base_color_image)},  {"surface", image(images, value.metallic_roughness_image)},
+          {"normal", image(images, value.normal_image)},     {"occlusion", image(images, value.occlusion_image)},
+          {"emissive", image(images, value.emissive_image)}, {"skin_mask", image(images, value.skin_mask_image)}};
 }
 
 Json material(const MaterialDesc& value, const std::vector<std::string>& images) {
   Json out = surface_parameters(value);
+  out.update(skin_parameters(value));
   out["images"] = texture_parameters(value, images);
   out["clearcoat"] = clearcoat(value.clearcoat, images);
   out["specular"] = specular(value.specular, images);

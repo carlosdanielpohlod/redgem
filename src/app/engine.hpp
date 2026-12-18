@@ -69,6 +69,9 @@ struct EngineOptions {
   // Every frame advances the game by exactly one fixed step, however long it really took: the same
   // run gives the same game every time. Nothing else selects it.
   bool fixed_step = false;
+  // A scene loaded in the background is waited for and made ready after exactly one loading frame,
+  // as with fixed_step, so a game played with planned input meets it on the same frame every time.
+  bool loads_in_one_frame = false;
   // Only the editor enables live behaviour reload; shipped games do not poll their scripts.
   bool live_script_reload = false;
   // A reproducible random stream, seeded before any game scripts are loaded.

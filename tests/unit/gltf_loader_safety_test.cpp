@@ -553,6 +553,39 @@ TEST_CASE("a material's custom property says whether it is lit as skin") {
   CHECK_FALSE(result.scene.materials[2].skin);
 }
 
+TEST_CASE("skin's custom properties say how far light spreads in it, by channel, and where it is skin") {
+  constexpr float kChildsScatter = 1.5f;
+  constexpr int kMask = 1;          // the second texture: the first is the base color's
+  constexpr double kHalfway = 0.5;  // between two textures: no texture's index
+  const Scratch scratch;
+  Gltf file = triangle();
+  const int image = file.add_view(png_header(1));
+  file.doc["images"] = json::array(
+      {{{"bufferView", image}, {"mimeType", "image/png"}}, {{"bufferView", image}, {"mimeType", "image/png"}}});
+  file.doc["textures"] = json::array({{{"source", 0}}, {{"source", kMask}}});
+  const json said = {
+      {"shading", "skin"}, {"scatter", kChildsScatter}, {"scatter_color", "#ffffff"}, {"skin_mask", kMask}};
+  const json wild = {{"shading", "skin"}, {"scatter", -3.0}, {"scatter_color", "red"}, {"skin_mask", 9}};
+  const json fraction = {{"shading", "skin"}, {"skin_mask", kHalfway}};
+  file.doc["materials"] =
+      json::array({{{"extras", said}}, {{"extras", wild}}, {{"name", "Plain"}}, {{"extras", fraction}}});
+  const LoadResult result = load_gltf_scene(written(scratch, file));
+  REQUIRE_MESSAGE(result.ok, result.error);
+  REQUIRE(result.scene.materials.size() == 4);
+  CHECK(result.scene.materials[3].skin_mask_image == kNoIndex);
+  const MaterialDesc& child = result.scene.materials[0];
+  CHECK(child.scatter == doctest::Approx(kChildsScatter));
+  CHECK(child.scatter_color.z == doctest::Approx(1.0f));
+  CHECK(child.skin_mask_image == kMask);
+  const MaterialDesc& odd = result.scene.materials[1];
+  const MaterialDesc plain = result.scene.materials[2];
+  CHECK(odd.scatter == 0.0f);
+  CHECK(odd.scatter_color.z == doctest::Approx(plain.scatter_color.z));
+  CHECK(odd.skin_mask_image == kNoIndex);
+  CHECK(plain.scatter == 1.0f);
+  CHECK(plain.skin_mask_image == kNoIndex);
+}
+
 TEST_CASE("a material's custom property says whether it is foliage; unsaid, the engine tells") {
   const Scratch scratch;
   Gltf file = triangle();

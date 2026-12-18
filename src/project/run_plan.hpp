@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <variant>
@@ -34,6 +35,9 @@ struct RunPlan {
 
 // Fully validates a plan before a game is created or any script is run.
 std::variant<RunPlan, std::string> read_run_plan(const ToolLine& line, long long frames);
+// The events of an --input file for a game of `frames` frames, in frame order; what is wrong with
+// them otherwise.
+std::variant<std::vector<RunInput>, std::string> read_input_plan(const std::filesystem::path& file, long long frames);
 
 struct RunOutcome {
   long long frames = 0;

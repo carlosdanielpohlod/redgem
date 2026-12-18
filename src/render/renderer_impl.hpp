@@ -75,6 +75,7 @@
 #include "render/shadow_cascades.hpp"
 #include "render/still_casters.hpp"
 #include "render/view_model_shadow.hpp"
+#include "render/sky_cache.hpp"
 #include "render/sky_harmonics.hpp"
 #include "render/sky_light.hpp"
 #include "render/temporal.hpp"
@@ -327,13 +328,11 @@ struct ScatterQuality {
   int view_height = 0;  // pixels: impostors start where they are sharp on a picture this high
 };
 
-// A sky picture on the graphics card, and its light (see sky_light.hpp).
+// A sky picture on the graphics card, and its light (see sky_light.hpp). What it was loaded as
+// is its SkyCacheKey, kept beside it; no picture at all is a name that meant no readable file.
 struct SkyTextures {
-  std::string name;          // what the environment asked for, looked for once ("": none)
-  std::uint32_t widest = 0;  // pixels across it was loaded at most at (see QualityCaps::sky_detail)
   Texture2D picture{};
   unsigned int reflections = 0;  // a cube map, a roughness a level
-  unsigned int reflectance = 0;  // the split sum's table: made once, kept for the next picture
   render_math::SkyHarmonics irradiance{};
 };
 
@@ -576,7 +575,13 @@ struct Renderer::Impl {
   Mesh sky_mesh{};
   Material sky_material{};
   Texture2D sky_default_texture{};  // what the sky material had: drawn with when there is no picture
-  render_detail::SkyTextures sky;
+  render_detail::SkyTextures sky;   // the sky picture being drawn, if any
+  // What `sky` was loaded as (nothing: no sky asked for yet), and the skies put away when
+  // another took their place, kept on the card for a swap back (see sky_cache.hpp).
+  std::optional<render_detail::SkyCacheKey> sky_key;
+  render_detail::SkyCache<render_detail::SkyTextures> sky_cache{render_detail::kSkyCacheByteBudget,
+                                                                render_detail::kSkyCacheMostEntries};
+  unsigned int sky_reflectance = 0;  // the split sum's table: made once, kept for every picture
   // How long the card takes over each pass, while the statistics overlay shows it.
   GpuTimers gpu_timers;
   // Texts and pictures.
@@ -1074,12 +1079,15 @@ struct Renderer::Impl {
 
   // --- The sky as a picture (renderer_sky.cpp) --------------------------------------------------
 
-  // Loads the picture the environment names the first time it names it (and lets the last one go).
+  // Draws with the picture the environment names: kept from before when it was drawn before and
+  // its file is unchanged, loaded (and its light worked out) otherwise. The sky it replaces is
+  // put away in the cache, not let go, unless the cache has no room for it.
   void use_sky_picture(const Environment& env);
   void upload_sky_picture(const FloatImage& picture);
   // The split sum's table both a sky picture's light and the air's take: made once.
   void ensure_reflectance_table();
-  void release_sky_picture();
+  // Lets go of every sky put away (the game's folder changed: see Renderer::set_images_dir).
+  void drop_cached_skies();
   // Tells the lit and sky shaders whether the sky is a picture, how it is turned and its light.
   void send_sky_light(const Environment& env);
   void send_picture_light();
@@ -1101,6 +1109,7 @@ struct Renderer::Impl {
   };
   void send_base_uv(const Shader& program, const BaseUvUniforms& at, float base, const UvTransform& transform) const;
   void send_clearcoat(const ClearcoatDesc& coat);
+  void send_skin(const MaterialDesc& factors);
   void send_specular(const SpecularDesc& specular);
   void cover_edges(bool cut_out);
   void send_alpha(const render_math::AlphaTest& test);

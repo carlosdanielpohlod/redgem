@@ -135,6 +135,8 @@ std::string name_of(const json& value) {
 
 std::string unit_text(float number) { return number_text(number, kDecimals); }
 
+std::string flag_text(bool value) { return value ? "true" : "false"; }
+
 // One field: its name, how a value is set, and how it shows.
 struct Field {
   const char* key;
@@ -142,7 +144,7 @@ struct Field {
   std::string (*show)(const MaterialDesc&);
 };
 
-constexpr std::size_t kFieldCount = 14;
+constexpr std::size_t kFieldCount = 15;
 constexpr std::array<Field, kFieldCount> kFields = {{
     {"name", [](MaterialDesc& m, const json& v) { m.name = name_of(v); },
      [](const MaterialDesc& m) { return property_text(PropertyValue{m.name}); }},
@@ -159,8 +161,10 @@ constexpr std::array<Field, kFieldCount> kFields = {{
     {"alpha_mode", set_alpha_mode, [](const MaterialDesc& m) { return alpha_mode_text(m.alpha_mode); }},
     {"alpha_cutoff", [](MaterialDesc& m, const json& v) { m.alpha_cutoff = number_in("alpha_cutoff", v, kUnit); },
      [](const MaterialDesc& m) { return unit_text(m.alpha_cutoff); }},
+    {"dithered", [](MaterialDesc& m, const json& v) { m.dithered = flag("dithered", v); },
+     [](const MaterialDesc& m) { return flag_text(m.dithered); }},
     {"double_sided", [](MaterialDesc& m, const json& v) { m.double_sided = flag("double_sided", v); },
-     [](const MaterialDesc& m) { return std::string(m.double_sided ? "true" : "false"); }},
+     [](const MaterialDesc& m) { return flag_text(m.double_sided); }},
     {"clearcoat", [](MaterialDesc& m, const json& v) { m.clearcoat.factor = number_in("clearcoat", v, kUnit); },
      [](const MaterialDesc& m) { return unit_text(m.clearcoat.factor); }},
     {"clearcoat_roughness",

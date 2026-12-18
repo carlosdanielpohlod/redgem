@@ -9,6 +9,8 @@
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <utility>
+#include <variant>
 #include <vector>
 
 #include "app/game_texts.hpp"
@@ -23,8 +25,11 @@
 #include "project/editor_run.hpp"
 #include "project/game_build.hpp"
 #include "project/game_templates.hpp"
+#include "project/input_playback.hpp"
 #include "project/project_texts.hpp"
+#include "project/run_plan.hpp"
 #include "project/tool_commands.hpp"
+#include "project/tool_play.hpp"
 #include "project/mcp_command.hpp"
 #include "project/scene_command.hpp"
 
@@ -34,6 +39,19 @@ int run_editor(const redgem::CliOptions& options) {
   // (The card is chosen once, before the first window: the hub and every editor opened from it use the same.)
   return redgem::run_editor(options.game_dir, redgem::gpu_choice_for_run(options.gpu),
                             {options.editor_bridge, options.ruby_eval, options.editor_bridge_address});
+}
+
+// The game, read from the planned input of --input (refused, before any window opens, when it is no plan).
+int play_planned(const redgem::CliOptions& options, const redgem::GameWindowOptions& window) {
+  const long long frames = redgem::frames_to_record(options.record).value_or(redgem::tools::kMostSteps);
+  auto plan = redgem::tools::read_input_plan(*options.input, frames);
+  if (const auto* problem = std::get_if<std::string>(&plan)) {
+    redgem::log::error(*problem);
+    return redgem::kExitFailure;
+  }
+  redgem::tools::PlannedInputSource input(std::move(std::get<std::vector<redgem::tools::RunInput>>(plan)));
+  const redgem::tools::ScratchFolder data;  // (gone when this ends: no take starts from another's save)
+  return redgem::play_in_window(redgem::planned_play_options(window, data.path()), input);
 }
 
 int play_game(const redgem::CliOptions& options) {
@@ -46,7 +64,9 @@ int play_game(const redgem::CliOptions& options) {
       return redgem::kExitFailure;
     }
   }
-  return redgem::play_in_window(redgem::developer_play_options(options, redgem::gpu_choice_for_run(options.gpu)));
+  const redgem::GameWindowOptions window =
+      redgem::developer_play_options(options, redgem::gpu_choice_for_run(options.gpu));
+  return options.input ? play_planned(options, window) : redgem::play_in_window(window);
 }
 
 int show_help(const redgem::CliOptions&) {

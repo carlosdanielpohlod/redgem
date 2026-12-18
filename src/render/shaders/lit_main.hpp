@@ -29,6 +29,8 @@ void main() {
     return;
   }
 #endif
+  // (Before any pixel of the quad is discarded: its derivatives. Skin is never an impostor.)
+  if (isSkin()) noteSkin(surfaceNormal(), fragPosition);
   vec4 texel = baseTexel(fragTexCoord);
   float opacity = colDiffuse.a * texel.a * fragColor.a;
   float alpha = opacity;
@@ -87,11 +89,15 @@ void main() {
   float crown = crownShade();  // (a leaf deep in its crown, or under it, sees less of the sky)
   vec3 sunFacing = shadowSide(litSide(flatNormal, toSun), toSun);
   float sunShadow = sunVisibility(here, sunFacing, toSun);
-  float sunLit = sunShadow * heldShadow(here, sunFacing, toSun) * screen.y * sunInCrease(screen.x, dot(n, toSun)) * crownSunShade(crown);
+  float clouds = 1.0;
 #ifdef ATMOSPHERE
-  sunLit *= cloudShadow(mix(here, shadowAnchor.xyz, shadowAnchor.w), toSun);
+  clouds = cloudShadow(mix(here, shadowAnchor.xyz, shadowAnchor.w), toSun);
 #endif
-  vec3 color = litBy(n, flatNormal, v, toSun, sunColor, albedo, f0, rough, metal) * throughShadow(sunLit);
+  // What dims the sun besides its shadow map: the view model's shadow, contact shade, a crown, clouds.
+  float sunShade = heldShadow(here, sunFacing, toSun) * screen.y * crownSunShade(crown) * clouds;
+  float sunLit = sunShade * sunInCrease(screen.x, dot(n, toSun));
+  vec3 color = litBy(n, flatNormal, v, toSun, sunColor, albedo, f0, rough, metal) * sunShadow * sunLit;
+  color += sunThroughSkin(here, toSun, albedo) * sunColor * sunShade;
   for (int i = 0; i < pointLightCount; ++i) {
     vec3 toLight = pointLightPositions[i] - here;
     float distance = length(toLight);
@@ -103,7 +109,7 @@ void main() {
     if (cone <= 0.0) continue;
     float shadow = localShadow(i, here, shadowSide(litSide(flatNormal, l), l));
     vec3 light = pointLightColors[i] * falloff * cone;
-    color += litBy(n, flatNormal, v, l, light, albedo, f0, rough, metal) * throughShadow(shadow);
+    color += litBy(n, flatNormal, v, l, light, albedo, f0, rough, metal) * shadow;
   }
 
   float occlusion = mix(1.0, max(texture(occlusionMap, uvOf(uvSets.z)).r, MIN_OCCLUSION), occlusionStrength);
@@ -112,7 +118,7 @@ void main() {
 #endif
   float cover = skyUnderCover(length(viewPos - here), castShadow(sunShadow, dot(flatNormal, toSun)), toSun.y);
   occlusion *= screen.x * beyondSky(cover * crown);
-  color += ambientOf(n, v, albedo, f0, rough, metal, occlusion) * ambientStrength;
+  color += ambientSurface(n, v, albedo, f0, rough, metal) * occlusion * ambientStrength;
   color += aroundThroughLeaf(flatNormal, albedo) * ambientStrength * occlusion;
 
   vec3 glow = emissive * fragGlow;

@@ -1041,6 +1041,7 @@ if(NOT ANDROID)
     project/script_messages.cpp
     project/tool_play.cpp
     project/run_command.cpp
+    project/input_playback.cpp
     project/run_input.cpp
     project/run_plan.cpp
     project/run_profile.cpp
