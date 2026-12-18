@@ -34,6 +34,9 @@ CheckOptions:
   # Few ifs, never deep: logic that reads top to bottom.
   readability-function-cognitive-complexity.Threshold: 8
   readability-function-cognitive-complexity.IgnoreMacros: true
+  # mruby's type predicates (mrb_string_p and its kin) are macros whose expansion negates a
+  # disjunction; that expression is mruby's to simplify, not the call site's.
+  readability-simplify-boolean-expr.IgnoreMacros: true
   # Every number has a name; 0, 1 and -1 speak for themselves.
   readability-magic-numbers.IgnoredIntegerValues: '0;1'
   readability-magic-numbers.IgnoredFloatingPointValues: '0.0;1.0'
