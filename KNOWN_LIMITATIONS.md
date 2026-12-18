@@ -27,37 +27,12 @@ the same pull request.
   window. The AppImage needs FUSE to start (`--appimage-extract-and-run` without it), and its
   demos are read only inside it. Neither has been tried on a real desktop of another
   distribution, nor on a Steam Deck.
-- Three checks of the render system tests fail when drawn by Mesa's software renderer (llvmpipe), as
-  the CI's Linux runner draws them, while a graphics card passes them. All are in
-  `tests/render_system/impostor_fidelity_render_test.cpp`, measured against what each allows: a far
-  tree's impostor covers 18.6 pixels more or less than its mesh at 240 m, 15 degrees up (15.6
-  allowed); backing away through the cross-fade, the cover jumps at 54 m and at 64 m (by 2.37 and
-  2.64 million against 0.52 and 0.40 million allowed, scaled by the squared distance), where mesh and
-  impostor no longer share out the pixels between them; a far crown of cut-out leaves is 2.46 levels
-  off its impostor's brightness (1.77 allowed). So the CI's Linux job is red on these until they are
-  understood; nothing else in it is.
-- Five checks of the render system tests fail when drawn by Mesa's software renderer (llvmpipe), as
-  the CI's Linux runner draws them, while a graphics card passes three of them. Measured against
-  what each allows (in `tests/render_system/`):
-  - `impostor_fidelity_render_test.cpp`: a far tree's impostor covers 18.6 pixels more than its
-    mesh at 240 m, 15 degrees up (15.6 allowed): the impostor is drawn the same as on a card, but
-    the mesh, a crown some 20 pixels across, loses a few of its edge pixels there (6 pixels of
-    cover). A crown of 700 leaves at 30 m, its impostor in its own shadow, keeps 0.79 of its light
-    where its mesh keeps 0.83 (0.03 allowed), on a card too (see the impostors' limits below).
-  the CI's Linux runner draws them, while a graphics card passes them. One more is left out there:
-  a far tree's mesh at 240 m, 15 degrees up (a crown some 20 pixels across) loses a few edge pixels
-  on llvmpipe (6 pixels of cover) a card keeps, so its impostor, the card's to the pixel, covers
-  18.6 pixels more than it against 15.6 allowed; that one cover check of
-  `impostor_fidelity_render_test.cpp` is skipped on llvmpipe. The three, in
-  `tests/render_system/`, measured against what each allows:
-  - `water_pond_render_test.cpp`: a waterfall into the pond shows 22 hard steps across its sides
-    (under 20 allowed).
-  - `waterfall_ropes_render_test.cpp`: a sheet whose ropes are twice as far apart shows 5.6 ropes
-    across (under 3.73 allowed).
-  - `waterfall_shape_render_test.cpp`: a foam pool on dry ground shows 1658 pixels of foam (over
-    2285, half of the pool on a pond, wanted).
-
-  So the CI's Linux job is red on these until they are understood; nothing else in it is.
+- One check of the render system tests is left out when drawn by Mesa's software renderer
+  (llvmpipe), as the CI's Linux runner draws them: in
+  `tests/render_system/impostor_fidelity_render_test.cpp`, a far tree's mesh at 240 m, 15 degrees
+  up (a crown some 20 pixels across) is drawn about 6 pixels of cover thinner than a graphics
+  card draws it, losing a few of its edge pixels, while its impostor is drawn the same as on a
+  card, so that one cover check is skipped there and the rest are kept.
 - Android games have been run on an emulator only, not on phones. The touch controls have one
   fixed layout (a stick and three buttons). The continuous integration builds the Android player
   but runs nothing on Android.
