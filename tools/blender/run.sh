@@ -21,4 +21,6 @@ LIMIT=()
 if [[ -n "${BLENDER_MEMORY_MAX:-}" ]] && command -v systemd-run >/dev/null; then
   LIMIT=(systemd-run --user --scope -q -p "MemoryMax=${BLENDER_MEMORY_MAX}" -p MemorySwapMax=0)
 fi
-HOME="${NEUTRAL_HOME}" "${LIMIT[@]}" "${BLENDER}" -b --factory-startup --python-exit-code 1 --python "${SCRIPT_DIR}/$1" -- "$2"
+# A fixed hash seed: builders and the glTF exporter walk sets of names, and the order a
+# set of strings comes out in otherwise changes with every process, scene in hand or not.
+HOME="${NEUTRAL_HOME}" PYTHONHASHSEED=0 "${LIMIT[@]}" "${BLENDER}" -b --factory-startup --python-exit-code 1 --python "${SCRIPT_DIR}/$1" -- "$2"

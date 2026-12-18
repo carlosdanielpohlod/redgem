@@ -141,6 +141,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   soft shadows and a sky picture) and the air starting away from the eye (`fog_start` or
   `fog_ramp`) no longer draws about 4 times slower: the sky picture's light is summed without a
   table the card kept in slow memory for every pixel.
+- Regenerating a demo scene with the Blender builders (`tools/blender/run.sh`) writes the
+  same `scene.glb` bytes for the same scene: the export is rewritten in a canonical form,
+  with vertices, triangles, accessors and buffer views ordered by content instead of in
+  whatever order the exporter produced them. The first regeneration of a scene committed
+  before this rewrites its `scene.glb` once (and usually smaller: repeated geometry is
+  written once); after that, a regeneration shows up as a change only where the scene
+  itself changed.
 - A mix group's low-pass and reverb mean the same on every sound device. They were tuned for
   48 kHz, so a device mixing at 44.1 kHz heard a cutoff about 8% lower and a reverb about 9%
   longer; now both are set from the device's own sample rate, and a cutoff in Hz and the

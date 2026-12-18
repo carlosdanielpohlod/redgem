@@ -1259,7 +1259,7 @@ def decimate_scans():
     for asset, ratio in ENGINE_DECIMATE.items():
         meshes = {child.data for root in _instances.get(asset, []) for child in root.children_recursive
                   if child.type == MESH}
-        for mesh in meshes:
+        for mesh in sorted(meshes, key=lambda mesh: mesh.name):   # a set's order is not a scene's
             replace_by_lighter(mesh, ratio, depsgraph)
 
 

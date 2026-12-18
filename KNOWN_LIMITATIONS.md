@@ -588,8 +588,15 @@ the same pull request.
   Android. While it records the sound, nothing is heard, and after `Game.stop_recording` the game
   stays silent for the rest of the run.
 
-- The Blender scene builders do not write the same bytes twice (vertex and UV order change
-  between runs), so regenerating a demo scene shows up as a change.
+- The Blender scene builders write each exported `.glb` in a canonical byte form
+  (`tools/blender/glb_canonical.py`): vertices, triangles, accessors and buffer views are
+  ordered by content, so the same scene regenerates to the same bytes. The first
+  regeneration of a scene committed before that rewrites its `scene.glb` once. What is
+  not made byte-stable: the `.blend` saved beside it, the order of nodes, meshes and
+  materials (the exporter's, kept as it comes), and anything Blender itself computes or
+  encodes differently between runs (a decimated scan, a re-encoded picture). A `.glb`
+  the canonical form does not follow (sparse accessors, Draco and its kind) is left
+  exactly as exported.
 - The showcase demo is built from downloaded assets that may not be passed on, so it is not in
   the downloads and its tests are skipped without it.
 - The scripts that record the site's video are not part of the repository.
