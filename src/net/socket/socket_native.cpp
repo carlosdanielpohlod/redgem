@@ -33,7 +33,9 @@ void start_sockets() {
 
 bool would_block() {
   const int error = WSAGetLastError();
-  return error == WSAEWOULDBLOCK || error == WSAEINPROGRESS;
+  // No buffer space is a reason to try again later, not a connection gone: a send the system
+  // has no room for yet says so this way on Windows.
+  return error == WSAEWOULDBLOCK || error == WSAEINPROGRESS || error == WSAENOBUFS;
 }
 
 void close_native(NativeSocket socket) { closesocket(socket); }
@@ -66,8 +68,11 @@ void no_signal_on_closed(NativeSocket) {}  // (Windows sends no signals)
 #else
 void start_sockets() {}
 
-// (An interrupted call did nothing wrong either: it is tried again next frame.)
-bool would_block() { return errno == EWOULDBLOCK || errno == EAGAIN || errno == EINPROGRESS || errno == EINTR; }
+// (An interrupted call did nothing wrong either: it is tried again next frame. No buffer space
+// is likewise a reason to try again later, not a connection gone.)
+bool would_block() {
+  return errno == EWOULDBLOCK || errno == EAGAIN || errno == EINPROGRESS || errno == EINTR || errno == ENOBUFS;
+}
 
 void close_native(NativeSocket socket) { ::close(socket); }
 

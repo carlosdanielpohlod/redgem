@@ -934,6 +934,10 @@ add_test(NAME tools.embedded_text
          COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_files_test.py ${CMAKE_CXX_COMPILER})
 add_test(NAME tools.blender_runs_in_a_home_of_its_own
          COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tools/blender_home.sh ${CMAKE_SOURCE_DIR}/tools/blender/run.sh)
+# The Blender builders write the same scene to the same bytes: vertex, triangle, accessor
+# and buffer-view order are the exporter's, and none of them may reach the file.
+add_test(NAME tools.glb_canonical
+         COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/glb_canonical_test.py)
 # What refuses a release whose downloads are not all there, or miss what they must hold.
 add_test(NAME tools.release_downloads
          COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tools/release_downloads_test.sh ${CMAKE_SOURCE_DIR}/tools/release)

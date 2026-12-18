@@ -1430,6 +1430,9 @@ Audio.listener(player.position, forward, up, player.character.velocity) # ears e
 Audio.doppler = 2.0                                                # stronger; 0 turns it off
 ```
 
+The shift is smoothed over a few tens of milliseconds, so a sound passing right by the listener
+glides down in pitch instead of jumping; a sound starts at the shift its velocity calls for.
+
 ## A sense of speed
 
 ```ruby

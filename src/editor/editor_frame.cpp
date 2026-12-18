@@ -60,6 +60,7 @@ void EditorApp::update_before_drawing() {
   update_camera();
   feed_game();
   session_->tick(frame_seconds());
+  take_playing_gizmos();  // after the step: where the objects are in the picture just presented
   if (session_->runtime() == nullptr) retire_game_view();  // the game quit by itself
   menu_preview_->follow(session_->runtime(), menu_theme_->menu(), menu_theme_->version());
   render_viewport_texture();
@@ -172,7 +173,6 @@ bool EditorApp::reloaded_from_disk() { return time_to(kReloadCheckFrames) && ses
 // The running game reads its keys and mouse through the Scene view, while the view has the focus.
 void EditorApp::feed_game() {
   if (game_view_) game_view_->set_physics_debug(physics_debug_ ? session_->runtime() : nullptr);
-  if (game_view_) game_view_->set_gizmo_lines(npc_gizmo_debug_lines(selected_npc_gizmos()));
   fit_window_to_game();
   settle_window();
   game_input_.next_frame(game_has_input(), IsCursorHidden());
@@ -180,6 +180,15 @@ void EditorApp::feed_game() {
   game_input_.origin_y = viewport_->screen_y;
   // Nobody playing asks for the pointer: it goes back to the person at the machine.
   if (!game_input_.enabled) release_pointer();
+}
+
+// (Their lines go into the game's next picture, drawn from where the objects are now.)
+void EditorApp::take_playing_gizmos() {
+  playing_gizmos_.clear();
+  npc_labels_drawn_ = 0;  // until the Scene view draws some this frame
+  if (!game_view_) return;
+  playing_gizmos_ = selected_npc_gizmos();
+  game_view_->set_gizmo_lines(npc_gizmo_debug_lines(playing_gizmos_));
 }
 
 void EditorApp::fit_window_to_game() {

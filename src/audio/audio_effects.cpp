@@ -63,9 +63,7 @@ void LowPass::set_cutoff(std::optional<float> hz) {
   retune();
 }
 
-void LowPass::retune() {
-  coefficient_ = cutoff_ ? 1.0f - std::exp(-kTwoPi * *cutoff_ / sample_rate_) : kPassAll;
-}
+void LowPass::retune() { coefficient_ = cutoff_ ? 1.0f - std::exp(-kTwoPi * *cutoff_ / sample_rate_) : kPassAll; }
 
 void LowPass::process(float* frames, std::size_t count) {
   if (coefficient_ >= kPassAll) return;

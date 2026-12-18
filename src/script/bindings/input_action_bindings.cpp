@@ -138,8 +138,11 @@ BindArgs bind_args(mrb_state* mrb) {
 
 mrb_value input_bind(mrb_state* mrb, mrb_value) {
   const BindArgs args = bind_args(mrb);
-  if (!args.binding) mrb_raise(mrb, E_ARGUMENT_ERROR, "say what to bind: key:, button: or a binding");
-  if (!bindings(mrb).bind(args.pad, args.name, *args.binding, args.side)) mrb_raise(mrb, E_ARGUMENT_ERROR, kSideNeeded);
+  if (!args.binding) {
+    mrb_raise(mrb, E_ARGUMENT_ERROR, "say what to bind: key:, button: or a binding");
+  } else if (!bindings(mrb).bind(args.pad, args.name, *args.binding, args.side)) {
+    mrb_raise(mrb, E_ARGUMENT_ERROR, kSideNeeded);
+  }
   changed(mrb);
   return mrb_true_value();
 }

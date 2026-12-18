@@ -135,6 +135,25 @@ class McpStdioTest(unittest.TestCase):
         self.assertIn("FAIL tests/score_test.rb", text)
         self.assertIn("tests: 1 passed, 1 failed", text)
 
+    def test_check_stops_a_test_that_never_ends_and_the_server_keeps_answering(self):
+        if not any(PROGRAM.parent.glob("redgem-test*")):
+            self.skipTest("redgem-test is not built beside redgem")
+        checked = Path(__file__).resolve().parent.parent / "fixtures" / "games" / "checked"
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder) / "game"
+            shutil.copytree(checked, game)
+            (game / "tests" / "hang_test.rb").write_text(
+                "class HangTest < RedGemTest::Case\n"
+                "  def test_never_ends\n    loop {}\n  end\nend\n")
+            replies, _ = exchange(game, [
+                modern_call(1, "game_check", {"run_tests": True, "tests_timeout": 1}),
+                modern_call(2, "game_check", {})])
+            result = replies[0]["result"]
+            text = result["content"][0]["text"]
+            self.assertTrue(result["isError"], text)
+            self.assertIn("did not end within 1 s and were stopped", text)
+            self.assertFalse(replies[1]["result"]["isError"], replies[1])
+
     def test_a_profiled_run_says_where_the_time_went(self):
         replies, _ = exchange(GAME, [modern_call(1, "game_run", {"frames": 30, "profile": True})])
         result = replies[0]["result"]

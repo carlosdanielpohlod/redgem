@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <functional>
 #include <optional>
 #include <vector>
@@ -30,6 +31,15 @@ constexpr std::size_t kLengthBytes = 4;
 constexpr std::uint8_t kTooLongAnnounced[kLengthBytes] = {0x7F, 0x00, 0x00, 0x00};
 constexpr const char* kTinyMessage = R"({"k":"m","n":"x"})";
 constexpr float kArrivalWaitSeconds = 3.0f;  // far longer than a message on this machine takes
+// A large send goes out in pieces of this much, until the connection nobody reads from can take
+// no more: how much that is depends on the system (one may hold tens of megabytes), so the test
+// fills it rather than naming a size no socket holds. The most it ever makes, all the same.
+constexpr std::size_t kLargeSendPieceBytes = 8 * 1024 * 1024;
+constexpr std::size_t kMostLargeSendBytes = 256 * 1024 * 1024;
+constexpr std::size_t kPatternPeriod = 251;  // bytes of a large send count up and start over here
+
+// The byte a large send holds at `at`: what arrives can be checked against where it belongs.
+std::uint8_t pattern_byte(std::size_t at) { return static_cast<std::uint8_t>(at % kPatternPeriod); }
 
 // Tries `done` until it is, waiting between two tries for one of `sockets` to be ready.
 bool until(const std::vector<Watched>& sockets, const std::function<bool()>& done) {
@@ -175,6 +185,53 @@ TEST_CASE("what one end of a connection sends the other takes, whole and in orde
   CHECK_FALSE(ends.caller.closed());
   CHECK_FALSE(ends.taker.closed());
   CHECK(ends.taker.address() == kLocalhost);
+}
+
+TEST_CASE("a large send that goes out in pieces leaves the rest whole, and gives its memory back") {
+  std::string error;
+  Socket listener = Socket::listen_on(0, error);
+  REQUIRE_MESSAGE(listener.valid(), error);
+  Socket sender = Socket::connect_to(kLocalhost, listener.local_port(), error);
+  Socket receiver;
+  REQUIRE(until({{&listener}}, [&] { return listener.accept(receiver) == IoStatus::Ok; }));
+  REQUIRE(until({{&sender, true}}, [&] { return sender.connect_status() == IoStatus::Ok; }));
+  std::vector<std::uint8_t> bytes;
+  std::size_t made = 0;  // bytes of the large send made so far, sent and still waiting alike
+  std::size_t room_it_took = 0;
+  IoStatus status = IoStatus::Ok;
+  // Nobody reads: piece by piece, the connection fills, and a send stops with the rest still in
+  // the buffer.
+  while (status == IoStatus::Ok && made < kMostLargeSendBytes) {
+    const std::size_t held = bytes.size();
+    bytes.resize(held + kLargeSendPieceBytes);
+    for (std::size_t at = 0; at < kLargeSendPieceBytes; ++at) bytes[held + at] = pattern_byte(made + at);
+    made += kLargeSendPieceBytes;
+    room_it_took = std::max(room_it_took, bytes.capacity());
+    status = sender.write(bytes);
+  }
+  CHECK(status == IoStatus::WouldBlock);
+  REQUIRE_FALSE(bytes.empty());
+  CHECK(bytes.front() == pattern_byte(made - bytes.size()));
+  CHECK(bytes.back() == pattern_byte(made - 1));
+  // Read as it goes out, until all of it has: every byte arrives where it belongs.
+  std::size_t received = 0;
+  bool in_order = true;
+  REQUIRE(until({{&sender, true}, {&receiver}}, [&] {
+    if (sender.write(bytes) == IoStatus::Closed) return true;  // the checks below say what is wrong
+    std::vector<std::uint8_t> arrived;
+    receiver.read(arrived, kBigTextBytes);
+    for (const std::uint8_t byte : arrived) {
+      in_order = byte == pattern_byte(received) && in_order;
+      ++received;
+    }
+    return bytes.empty() && received == made;
+  }));
+  CHECK(bytes.empty());
+  CHECK(received == made);
+  CHECK(in_order);
+  // The room the large send took is not kept: what a receive buffer keeps is all that stays.
+  CHECK(room_it_took >= kLargeSendPieceBytes);
+  CHECK(bytes.capacity() <= kRetainedFrameBytes);
 }
 
 TEST_CASE("a connection knows what it holds, and what a wait should watch it for") {

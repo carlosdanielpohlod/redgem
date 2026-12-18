@@ -58,6 +58,8 @@ void GameView::present(const FrameView& view) {
   renderer_.draw_view_models_apart(true);
   renderer_.allow_temporal_antialias(true);  // as in its window: no editor marks go over its frames
   view_.camera = renderer_.scene_camera(view.scene);
+  presented_width_ = view_.width;
+  presented_height_ = view_.height;
   paint_with_debug(view);
 }
 

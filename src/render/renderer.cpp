@@ -150,7 +150,7 @@ void Renderer::refresh_mesh(const SceneDesc& desc, int mesh) {
   const bool uploaded = is_index_of(mesh, impl_->meshes.size()) && is_index_of(mesh, desc.meshes.size());
   if (!uploaded) return;
   const auto index = static_cast<std::size_t>(mesh);
-  impl_->forget_kept_cascades();  // (they hold its old shape)
+  impl_->forget_kept_cascades();                    // (they hold its old shape)
   render_math::redraw_sky_views(impl_->sky_views);  // (so do they, until each is drawn again)
   const MeshDesc& source = desc.meshes[index];
   // The mesh is cut as it was when it was uploaded: each part gets the piece it was made from.
