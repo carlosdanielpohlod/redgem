@@ -468,6 +468,19 @@ TEST_CASE("a script that sets a constant inside an engine module gets a clear er
   CHECK_FALSE(removed.ok);
   CHECK(removed.error.find("Input::PLAYERS") != std::string::npos);
   CHECK(ruby(*engine, "Input::PLAYERS") == players);
+  // Set from inside a method while the frame runs: reported, and put back by the frame's end.
+  frames(*engine, 1);  // (the sandbox's broken behaviour reports its own error on its first frame)
+  const int errors = engine->scripts().error_count();
+  REQUIRE(engine->scripts().vm().eval("Network.const_set(:MAX_INPUT_BYTES, 1)", "behaviour.rb").ok);
+  frames(*engine, 1);
+  CHECK(engine->scripts().error_count() == errors + 1);
+  CHECK(capture.contains("put back: Network::MAX_INPUT_BYTES"));
+  CHECK(ruby(*engine, "Network::MAX_INPUT_BYTES > 1") == "true");
+  // Reading them, and a game's own constants inside its own classes, are no error; nor is a
+  // second of ordinary frames, in which the engine uses its constants as they are.
+  CHECK(ruby(*engine, "class Pocket; COINS = 3; end; Pocket.const_set(:COINS, 4); Pocket::COINS") == "4");
+  frames(*engine, kOneSecondOfFrames);
+  CHECK(engine->scripts().error_count() == errors + 1);
 }
 
 // The serial says which object a wrapper stands for; a script writing something else there gets

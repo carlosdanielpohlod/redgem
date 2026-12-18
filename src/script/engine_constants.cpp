@@ -92,7 +92,8 @@ void EngineConstants::remember(mrb_state* mrb) {
     for (const auto& [name, value] : found) {
       std::string shown = path.empty() ? mrb_sym_name(mrb, name) : path + "::" + mrb_sym_name(mrb, name);
       entries.push_back({owner, name, value, shown});
-      if (mrb_class_p(value) && walked.insert(mrb_class_ptr(value)).second) {
+      const bool holder = mrb_type(value) == MRB_TT_CLASS || mrb_type(value) == MRB_TT_MODULE;
+      if (holder && walked.insert(mrb_class_ptr(value)).second) {
         waiting.emplace_back(value, std::move(shown));
       }
     }
