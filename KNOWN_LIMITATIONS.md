@@ -456,9 +456,13 @@ the same pull request.
 
 ## Web requests (HTTP)
 
-- There are no cookies, no streaming, no uploads of files: a request and its answer are each
-  held whole in memory (at most 8 MB, decompressed). Answers compressed with anything but gzip
-  or deflate (br, zstd) are not decompressed (the engine does not ask for them).
+- There is no cookie jar, no streaming, no uploads of files: cookies go only where a script
+  sends them (`cookies:`) and come back only as `response.set_cookies`, each `Set-Cookie` as it
+  came (a redirect's own included), for the script to keep. The engine stores none, sends none
+  again on its own (not even across a redirect), and does not heed a cookie's Path, Domain or
+  expiry. A request and its answer are each held whole in memory (at most 8 MB, decompressed).
+  Answers compressed with anything but gzip or deflate (br, zstd) are not decompressed (the
+  engine does not ask for them).
 - Redirects stop after 10. Pass `redirects: false` to see the redirect and decide.
 - Looking a name up cannot be cut short: a request to a name the network takes long to answer
   for can outlast its timeout by that long. A game that ends gives its requests up, hangs up

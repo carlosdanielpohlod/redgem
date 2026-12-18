@@ -30,12 +30,13 @@ HTTP.post("https://api.example.com/scores", json: { player: id, points: 120 },
 end
 ```
 
-- `HTTP.get`, `post`, `put`, `patch`, `delete(url, json:, body:, headers:, timeout:)`. `json:` sends
-  a hash or an array as JSON (with its `Content-Type`); `body:` sends a text as it is.
+- `HTTP.get`, `post`, `put`, `patch`, `delete(url, json:, body:, headers:, cookies:, timeout:)`.
+  `json:` sends a hash or an array as JSON (with its `Content-Type`); `body:` sends a text as it
+  is; `cookies:` sends cookies (below).
 - The block gets the `response` a moment later, on the game's own thread: the frame never waits.
   `ok?` (a 2xx status), `status` (0 when no answer came), `headers` (names in lower case), `body`,
-  `json` (nil when the body is not JSON), `error` (why no answer came) and `url` (the address the
-  answer came from, once redirects were followed).
+  `json` (nil when the body is not JSON), `error` (why no answer came), `url` (the address the
+  answer came from, once redirects were followed) and `set_cookies` (below).
 - `response.json` gives hash keys as symbols when your scripts use that symbol, as strings
   otherwise (as messages do).
 - Addresses are `https://`, checked against the certificates the system trusts, or `http://` to
@@ -59,6 +60,17 @@ end
   them to. A `Location` with spaces or letters beyond ASCII is percent-encoded.
   `redirects: false` gives the block the redirect itself (its `status` and its `location` header),
   for a login flow that reads it.
+- **Cookies**: `cookies: { "session" => "7" }` sends those cookies with the request (a name that
+  is not one word, or a value holding `;` or a line break, is refused at once; give `cookies:` or
+  a `Cookie` header of your own, not both). `response.set_cookies` is each `Set-Cookie` the answer
+  carried, as its own text with its attributes (`"session=7; Path=/; HttpOnly"`), in order, a
+  redirect's own before the final answer's (`headers["set-cookie"]` joins the final answer's
+  into one text, where the comma of an `Expires` date leaves the boundary between two cookies to
+  guesswork). There is no cookie jar: the engine stores none and sends none again on its own,
+  not even across a redirect, and it does not heed a cookie's `Path`, `Domain` or expiry. To
+  send one back, keep
+  its `name=value` part (before the first `;`) and pass it in `cookies:` on a later request. Like
+  a `Cookie` header, `cookies:` stays with the origin it was given to when a redirect leaves it.
 - **Compressed answers**: requests say `Accept-Encoding: gzip, deflate` (unless your headers name
   one of their own), and a gzip or deflate answer reaches the block decompressed, without its
   `content-encoding` and `content-length` headers. The 8 MB limit holds for the decompressed

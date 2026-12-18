@@ -25,6 +25,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `HTTP` sends cookies: `cookies: { "session" => "7" }` on any verb, refused at once when a name
+  is not one word or a value holds `;` or a line break. An answer's cookies come back one by one
+  as `response.set_cookies`, each `Set-Cookie` as it came (a redirect's own included), instead of
+  only joined into `headers["set-cookie"]`, where an `Expires` date's comma hides where one
+  cookie ends. The engine keeps no cookie jar: a game stores what it wants and sends it back
+  itself.
 - MCP `scene_edit` takes `object_assignments` (`[{"object": ..., "assignments": [...]}]`) for `set`
   and `duplicate`: words of their own per object, set after the shared `assignments`. For
   `duplicate` an entry names the object copied and its words land on the copy, so a row of copies

@@ -16,6 +16,16 @@ namespace {
 
 bool waits(Flow flow) { return flow == Flow::WantRead || flow == Flow::WantWrite; }
 
+constexpr const char* kSetCookieHeader = "set-cookie";  // an answer's names are in lower case
+
+// The Set-Cookie headers of `response`, kept after the ones already kept: a redirect's cookies
+// are the game's to keep too, though the engine sends none of them on by itself.
+void keep_set_cookies(const HttpResponse& response, std::vector<std::string>& kept) {
+  for (const auto& [name, value] : response.headers) {
+    if (name == kSetCookieHeader) kept.push_back(value);
+  }
+}
+
 // A connection to the machine at `url`, made; invalid, with `error`, when none could be.
 Socket connect(const Url& url, const Patience& patience, std::string& error) {
   Socket socket = Socket::connect_to(url.host, url.port, error);
@@ -132,11 +142,20 @@ HttpResponse exchange(const HttpRequest& request, const Url& url, const std::sha
   const Patience patience(request.timeout_seconds, cancel, clock);
   HttpRequest next = request;
   Url at = url;
+  std::vector<std::string> set_cookies;
   for (int redirects = 0;; ++redirects) {
     HttpResponse response = exchange_once(next, at, trust, patience);
-    if (!goes_on(next, response)) return finished(std::move(response), at);
+    keep_set_cookies(response, set_cookies);
+    if (!goes_on(next, response)) {
+      response.set_cookies = std::move(set_cookies);
+      return finished(std::move(response), at);
+    }
     std::string error;
-    if (!redirect_again(redirects, next, at, response, error)) return finished(HttpResponse::failure(error), at);
+    if (!redirect_again(redirects, next, at, response, error)) {
+      HttpResponse failure = HttpResponse::failure(error);
+      failure.set_cookies = std::move(set_cookies);
+      return finished(std::move(failure), at);
+    }
   }
 }
 

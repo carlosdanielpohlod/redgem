@@ -1001,12 +1001,12 @@ Values are numbers, texts, true/false, `Vector3`, and arrays and hashes of those
 
 Web requests; the answer comes to the block. See [online-services.md#http](online-services.md#http).
 
-- `HTTP.get(String url, headers: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool = true) ?{ (HTTP::Response) -> void } -> Integer`: GET
-- `HTTP.post(String url, json: untyped = nil, body: String | nil = nil, headers: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool = true) ?{ (HTTP::Response) -> void } -> Integer`: POST
-- `HTTP.put(String url, json: untyped = nil, body: String | nil = nil, headers: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool = true) ?{ (HTTP::Response) -> void } -> Integer`: PUT
-- `HTTP.patch(String url, json: untyped = nil, body: String | nil = nil, headers: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool = true) ?{ (HTTP::Response) -> void } -> Integer`: PATCH
-- `HTTP.delete(String url, headers: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool = true) ?{ (HTTP::Response) -> void } -> Integer`: DELETE
-- `HTTP.request(String | Symbol verb, String url, json: untyped = nil, body: String | nil = nil, headers: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool = true) ?{ (HTTP::Response) -> void } -> Integer`: any verb
+- `HTTP.get(String url, headers: Hash[String | Symbol, untyped] = {}, cookies: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool = true) ?{ (HTTP::Response) -> void } -> Integer`: GET
+- `HTTP.post(String url, json: untyped = nil, body: String | nil = nil, headers: Hash[String | Symbol, untyped] = {}, cookies: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool = true) ?{ (HTTP::Response) -> void } -> Integer`: POST
+- `HTTP.put(String url, json: untyped = nil, body: String | nil = nil, headers: Hash[String | Symbol, untyped] = {}, cookies: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool = true) ?{ (HTTP::Response) -> void } -> Integer`: PUT
+- `HTTP.patch(String url, json: untyped = nil, body: String | nil = nil, headers: Hash[String | Symbol, untyped] = {}, cookies: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool = true) ?{ (HTTP::Response) -> void } -> Integer`: PATCH
+- `HTTP.delete(String url, headers: Hash[String | Symbol, untyped] = {}, cookies: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool = true) ?{ (HTTP::Response) -> void } -> Integer`: DELETE
+- `HTTP.request(String | Symbol verb, String url, json: untyped = nil, body: String | nil = nil, headers: Hash[String | Symbol, untyped] = {}, cookies: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool = true) ?{ (HTTP::Response) -> void } -> Integer`: any verb
 
 ## HTTP::Response
 
@@ -1015,6 +1015,7 @@ What a web request's block is given. See [online-services.md#http](online-servic
 - `ok? -> bool`: whether it came back with a 2xx status
 - `status -> Integer`: its status
 - `headers -> Hash[String, String]`: its headers
+- `set_cookies -> Array[String]`: each Set-Cookie it carried, as it came *Experimental.*
 - `body -> String`: its body (decompressed when it came with gzip or deflate)
 - `json -> untyped`: its body read as JSON
 - `error -> String | nil`: why there was no answer, or nil
