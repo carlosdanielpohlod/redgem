@@ -79,12 +79,9 @@ Json surface_parameters(const MaterialDesc& value) {
 }
 
 Json texture_parameters(const MaterialDesc& value, const std::vector<std::string>& images) {
-  return {{"color", image(images, value.base_color_image)},
-          {"surface", image(images, value.metallic_roughness_image)},
-          {"normal", image(images, value.normal_image)},
-          {"occlusion", image(images, value.occlusion_image)},
-          {"emissive", image(images, value.emissive_image)},
-          {"skin_mask", image(images, value.skin_mask_image)}};
+  return {{"color", image(images, value.base_color_image)},  {"surface", image(images, value.metallic_roughness_image)},
+          {"normal", image(images, value.normal_image)},     {"occlusion", image(images, value.occlusion_image)},
+          {"emissive", image(images, value.emissive_image)}, {"skin_mask", image(images, value.skin_mask_image)}};
 }
 
 Json material(const MaterialDesc& value, const std::vector<std::string>& images) {

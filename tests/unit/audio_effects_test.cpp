@@ -4,6 +4,7 @@
 #include <doctest/doctest.h>
 
 #include <cmath>
+#include <initializer_list>
 #include <limits>
 #include <vector>
 
@@ -24,6 +25,11 @@ constexpr float kLoudestTail = 1.0f;
 constexpr float kHighCutoff = 2000.0f;
 constexpr int kPeriods = 20;  // device periods of a tenth of a second: two seconds
 constexpr std::size_t kHalves = 2;
+constexpr float kCdSampleRate = 44100.0f;         // frames a second, the other common device rate
+constexpr float kTimeConstantShare = 0.632f;      // of a steady level, reached after one time constant (1 - 1/e)
+constexpr float kSameSeconds = 0.01f;             // within a percent is the same time (a frame of rounding)
+constexpr std::size_t kFirstEchoFrames = 1601;    // the shortest comb delay, at kEffectSampleRate
+constexpr std::size_t kFirstEchoCdFrames = 1471;  // the same delay at kCdSampleRate
 
 // Interleaved stereo frames, both channels the same.
 std::vector<float> frames_of(std::size_t count, float value) {
@@ -45,6 +51,39 @@ float energy(const std::vector<float>& frames, std::size_t from, std::size_t to)
   float sum = 0.0f;
   for (std::size_t sample = from; sample < to; ++sample) sum += frames[sample] * frames[sample];
   return sum;
+}
+// The first frame anything is heard in, on the left channel (the count of frames when nothing is).
+std::size_t first_heard_frame(const std::vector<float>& frames) {
+  const std::size_t count = frames.size() / kEffectChannels;
+  for (std::size_t frame = 0; frame < count; ++frame) {
+    if (frames[frame * kEffectChannels] != 0.0f) return frame;
+  }
+  return count;
+}
+// Frames for a low-pass fed a steady level to reach one time constant of it: its cutoff, as a time.
+std::size_t settle_frames(LowPass& filter) {
+  for (std::size_t frame = 1; frame <= kTailFrames; ++frame) {
+    auto steady = frames_of(1, 1.0f);
+    filter.process(steady.data(), 1);
+    if (steady.front() >= kTimeConstantShare) return frame;
+  }
+  return kTailFrames;
+}
+std::size_t settle_frames(EffectRack& rack, EffectSlot slot) {
+  for (std::size_t frame = 1; frame <= kTailFrames; ++frame) {
+    auto steady = frames_of(1, 1.0f);
+    rack.process_voice(slot, steady.data(), 1);
+    if (steady.front() >= kTimeConstantShare) return frame;
+  }
+  return kTailFrames;
+}
+// The first frame a click's reverb comes back in.
+std::size_t first_echo_frame(Reverb& room) {
+  auto click = frames_of(kFrames, 0.0f);
+  click[0] = click[1] = 1.0f;
+  auto tail = frames_of(kFrames, 0.0f);
+  room.process(click.data(), tail.data(), kFrames);
+  return first_heard_frame(tail);
 }
 
 }  // namespace
@@ -99,6 +138,34 @@ TEST_CASE("the reverb adds to what is in the mix already") {
   room.process(steady.data(), mix.data(), kFrames);
   CHECK(mix.front() == doctest::Approx(kHalfShare));  // (nothing came back from the lines yet)
   CHECK(mix.back() != doctest::Approx(kHalfShare));
+}
+
+TEST_CASE("a cutoff is the same Hz at 44.1 kHz as at 48 kHz") {
+  LowPass tuned, cd(kCdSampleRate);
+  tuned.set_cutoff(kLowestCutoff);
+  cd.set_cutoff(kLowestCutoff);
+  const std::size_t tuned_frames = settle_frames(tuned);
+  const std::size_t cd_frames = settle_frames(cd);
+  CHECK(cd_frames < tuned_frames);  // (fewer frames a second, the same seconds)
+  CHECK(static_cast<float>(cd_frames) / kCdSampleRate ==
+        doctest::Approx(static_cast<float>(tuned_frames) / kEffectSampleRate).epsilon(kSameSeconds));
+}
+
+TEST_CASE("the reverb's delays last as long at 44.1 kHz as at 48 kHz") {
+  Reverb tuned, cd(kCdSampleRate);
+  CHECK(first_echo_frame(tuned) == kFirstEchoFrames);
+  CHECK(first_echo_frame(cd) == kFirstEchoCdFrames);
+  CHECK(static_cast<float>(kFirstEchoCdFrames) / kCdSampleRate ==
+        doctest::Approx(static_cast<float>(kFirstEchoFrames) / kEffectSampleRate).epsilon(kSameSeconds));
+}
+
+TEST_CASE("a rate that is not usable runs the effects at the tuned rate") {
+  LowPass tuned, silent(0.0f), backwards(-kCdSampleRate);
+  for (LowPass* filter : {&tuned, &silent, &backwards}) filter->set_cutoff(kLowCutoff);
+  CHECK(silent.coefficient() == tuned.coefficient());
+  CHECK(backwards.coefficient() == tuned.coefficient());
+  Reverb room(std::numeric_limits<float>::quiet_NaN());
+  CHECK(first_echo_frame(room) == kFirstEchoFrames);
 }
 
 TEST_CASE("group effects are valid within their ranges only") {
@@ -179,6 +246,32 @@ TEST_CASE("closing the buses ends the reverbs and their tails") {
   std::fill(mix.begin(), mix.end(), 0.0f);
   rack.process_mix(mix.data(), kFrames);
   CHECK(loudest(mix) == 0.0f);
+}
+
+TEST_CASE("the rack retunes its slots and rebuilds its buses at a new device rate") {
+  EffectRack rack;
+  const auto slot = rack.claim();
+  REQUIRE(slot);
+  const VoiceEffects effects{kLowestCutoff, kFullReverb, MixGroup::Voice};
+  rack.set_effects(*slot, effects);  // (its filter set and its bus opened at the tuned rate)
+  rack.set_sample_rate(kCdSampleRate);
+  auto click = frames_of(kFrames, 0.0f);
+  click[0] = click[1] = 1.0f;
+  rack.process_voice(*slot, click.data(), kFrames);
+  auto mix = frames_of(kFrames, 0.0f);
+  rack.process_mix(mix.data(), kFrames);
+  CHECK(first_heard_frame(mix) == kFirstEchoCdFrames);  // (the bus rebuilt for 44.1 kHz)
+  rack.set_effects(*slot, VoiceEffects{});              // (off and on again: the filter from silence)
+  rack.set_effects(*slot, effects);
+  LowPass tuned;
+  tuned.set_cutoff(kLowestCutoff);
+  const float tuned_seconds = static_cast<float>(settle_frames(tuned)) / kEffectSampleRate;
+  const std::size_t cd_frames = settle_frames(rack, *slot);
+  CHECK(static_cast<float>(cd_frames) / kCdSampleRate == doctest::Approx(tuned_seconds).epsilon(kSameSeconds));
+  const auto late = rack.claim();  // (claimed at the new rate, it settles in the same frames)
+  REQUIRE(late);
+  rack.set_effects(*late, VoiceEffects{kLowestCutoff, kNoReverb, MixGroup::Effects});
+  CHECK(settle_frames(rack, *late) == cd_frames);
 }
 
 TEST_CASE("the rack has a slot for every sound at once and one more, given back when released") {

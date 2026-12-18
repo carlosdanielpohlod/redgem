@@ -555,16 +555,16 @@ TEST_CASE("a material's custom property says whether it is lit as skin") {
 
 TEST_CASE("skin's custom properties say how far light spreads in it, by channel, and where it is skin") {
   constexpr float kChildsScatter = 1.5f;
-  constexpr int kMask = 1;  // the second texture: the first is the base color's
+  constexpr int kMask = 1;          // the second texture: the first is the base color's
   constexpr double kHalfway = 0.5;  // between two textures: no texture's index
   const Scratch scratch;
   Gltf file = triangle();
   const int image = file.add_view(png_header(1));
-  file.doc["images"] = json::array({{{"bufferView", image}, {"mimeType", "image/png"}},
-                                    {{"bufferView", image}, {"mimeType", "image/png"}}});
+  file.doc["images"] = json::array(
+      {{{"bufferView", image}, {"mimeType", "image/png"}}, {{"bufferView", image}, {"mimeType", "image/png"}}});
   file.doc["textures"] = json::array({{{"source", 0}}, {{"source", kMask}}});
-  const json said = {{"shading", "skin"}, {"scatter", kChildsScatter}, {"scatter_color", "#ffffff"},
-                     {"skin_mask", kMask}};
+  const json said = {
+      {"shading", "skin"}, {"scatter", kChildsScatter}, {"scatter_color", "#ffffff"}, {"skin_mask", kMask}};
   const json wild = {{"shading", "skin"}, {"scatter", -3.0}, {"scatter_color", "red"}, {"skin_mask", 9}};
   const json fraction = {{"shading", "skin"}, {"skin_mask", kHalfway}};
   file.doc["materials"] =

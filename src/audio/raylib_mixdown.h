@@ -19,6 +19,10 @@ void InitAudioMixdown(unsigned int sampleRate);
 // that plays, through its processors, then the mixed processors, at the master volume.
 void RenderAudioMix(float *frames, unsigned int frameCount);
 
+// The frames a second the opened device mixes at (a mixdown's, as it was asked for): what the
+// effects are tuned by, so a cutoff and a reverb mean the same on every device. 0 when none is open.
+unsigned int RedgemAudioSampleRate(void);
+
 // sizeof(ma_device) + sizeof(ma_device_config) as raylib's audio module was compiled: what
 // includes miniaudio's header elsewhere must read it with the same options (editor/voice/microphone.cpp).
 size_t RedgemMiniaudioDeviceBytes(void);
