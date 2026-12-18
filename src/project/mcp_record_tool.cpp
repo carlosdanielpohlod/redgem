@@ -37,7 +37,7 @@ bool fits_a_screen(const FrameSize& size) {
 }
 
 std::string size_text(const Json& args) {
-  const std::string text = args.value("size", std::string(kDefaultRecordingSize));
+  std::string text = args.value("size", std::string(kDefaultRecordingSize));
   const auto size = frame_size_from(text);
   if (!size || !fits_a_screen(*size)) throw std::invalid_argument("size must be WIDTHxHEIGHT, at most 3840x2160");
   return text;
