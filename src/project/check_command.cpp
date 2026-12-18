@@ -63,8 +63,7 @@ std::optional<std::chrono::seconds> tests_limit(const ToolLine& line) {
 }
 
 // The game's tests, run once its files are in order (a test of a broken game says nothing new).
-std::optional<TestsRun> tests_if_asked(const ToolLine& line, const CheckReport& report,
-                                       std::chrono::seconds limit) {
+std::optional<TestsRun> tests_if_asked(const ToolLine& line, const CheckReport& report, std::chrono::seconds limit) {
   if (!line.has(kRunTestsOption) || !report.errors.empty()) return std::nullopt;
   ScratchFolder scratch;
   return run_game_tests(line.words.front(), tester_beside_this_program(), scratch.path(), limit);
@@ -115,8 +114,7 @@ ToolResult run_check_command(const std::vector<std::string>& args) {
   if (line->words.size() != 1) return usage_failure(tr("project.tools.needs_game"));
   const auto limit = tests_limit(*line);
   if (!limit)
-    return usage_failure(
-        tr("project.check.tests_timeout_range", {{"most", std::to_string(kMostTestsLimit.count())}}));
+    return usage_failure(tr("project.check.tests_timeout_range", {{"most", std::to_string(kMostTestsLimit.count())}}));
   if (scene_names(line->words.front()).empty()) {
     return failed(tr("project.tools.not_a_game", {{"game_dir", line->words.front()}}));
   }

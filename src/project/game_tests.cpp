@@ -43,8 +43,7 @@ bool ended_unsaid(const ProcessEnd& end, const TestsRun& run) {
 // stopped, or it ended without saying how the tests went.
 std::string problem_of(const ProcessEnd& end, const TestsRun& run, std::chrono::milliseconds limit) {
   if (end.timed_out) return tr("project.check.tests_timed_out", {{"limit", limit_text(limit)}});
-  if (ended_unsaid(end, run))
-    return tr("project.check.tester_failed", {{"status", std::to_string(end.code)}});
+  if (ended_unsaid(end, run)) return tr("project.check.tester_failed", {{"status", std::to_string(end.code)}});
   return {};
 }
 

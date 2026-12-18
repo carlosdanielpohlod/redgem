@@ -20,6 +20,7 @@ namespace redgem {
 inline constexpr float kMostFlowSpeed = 20.0f;   // m/s
 inline constexpr float kMostFlowWidth = 200.0f;  // meters
 inline constexpr float kMostPoolRadius = 50.0f;  // meters
+inline constexpr float kRiverSkirtOut = 0.3f;    // meters a river's edges reach on past its banks
 
 // A river: the middle of its surface (upstream first) and its width there, how fast it runs
 // where it is level and of its usual width, and how white it is everywhere (0 to 1) besides what

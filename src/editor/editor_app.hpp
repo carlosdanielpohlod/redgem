@@ -30,6 +30,8 @@
 #include "editor/group_transform.hpp"
 #include "editor/project_files.hpp"
 #include "editor/scripts/script_workspace.hpp"
+#include "editor/menu_preview.hpp"
+#include "editor/menu_theme_edit.hpp"
 #include "editor/story_preview.hpp"
 #include "editor/ui/agent_panel.hpp"
 #include "editor/ui/changes_panel.hpp"
@@ -100,6 +102,9 @@ class EditorApp {
   ScriptWorkspace& scripts() { return *scripts_; }
   // The Story panel's dialogue and quest runs.
   StoryPreview& story() { return *story_; }
+  // The Menu panel's edits of game.json's "menu" section, and its preview in the game played.
+  MenuThemeEdit& menu_theme() { return *menu_theme_; }
+  MenuPreview& menu_preview() { return *menu_preview_; }
   // Side and bottom panels can be hidden to give the scene or the code more room.
   struct PanelVisibility {
     bool hierarchy = true;  // left (Ctrl+B)
@@ -177,6 +182,9 @@ class EditorApp {
   void stop();
   // Whether the edited scene's assets are still being sent back after a game replaced them.
   bool restoring_preview() const { return preview_restore_.pending(); }
+  // Shows a screen of the game's menu, with the Menu panel's edits, in the game played (playing it
+  // first when it is stopped).
+  void preview_menu(const std::string& screen);
   void toggle_pause();
   void save();
   void open_preferences() { preferences_requested_ = true; }
@@ -249,6 +257,7 @@ class EditorApp {
   void open_window(GpuChoice gpu, FrameClock clock);
   // The Story, Agent and Changes panels' own parts.
   void make_panels(const AgentHooks& hooks);
+  void draw_menu_theme_panel();
   void make_agent_panel(const AgentHooks& hooks);
   void make_changes_panel();
   // The selected objects as `describe` shows each.
@@ -270,6 +279,8 @@ class EditorApp {
   ui::PanelContext panel_context();
   // Before drawing: files changed outside, input, the running game.
   void update_before_drawing();
+  // The game fed and stepped, and what follows its step (see editor_frame.cpp).
+  void step_game();
   void check_files_on_disk();
   // Every so many frames, the scene is loaded again when it changed on disk. True when it was.
   bool reloaded_from_disk();
@@ -286,6 +297,7 @@ class EditorApp {
   void handle_editing_shortcuts();
   void handle_document_shortcuts();
   void handle_clipboard_shortcuts();
+  void handle_history_shortcuts();
   void update_camera();
   // Editing, with the mouse over the Scene view.
   bool mouse_steers_camera() const;
@@ -517,6 +529,8 @@ class EditorApp {
   std::unique_ptr<EditorSession> session_;
   std::unique_ptr<ScriptWorkspace> scripts_;
   std::unique_ptr<StoryPreview> story_;
+  std::unique_ptr<MenuThemeEdit> menu_theme_;
+  std::unique_ptr<MenuPreview> menu_preview_;
   std::unique_ptr<ui::ChangesPanel> changes_panel_;
   std::unique_ptr<ui::AgentPanel> agent_panel_;  // (its agent stops before the session goes)
   PanelVisibility panels_;

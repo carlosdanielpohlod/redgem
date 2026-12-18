@@ -34,7 +34,7 @@ below. The same goes for a [relay](scripting/multiplayer.md#over-the-internet-ro
 | `--data` | `<game>-data` beside the game's folder | Where the game's `Save` (`save.sqlite3`) and the server's TLS identity are kept, for every room and every run |
 | `--fingerprint` | | Prints the server's fingerprint (making its identity in `--data` if there is none yet) and exits |
 | `--status-port` | None | A port that answers how busy the server is, as JSON (see [Status](#status)); 0 picks a free one |
-| `--status-bind` | `127.0.0.1` | The address the status port listens on, in numbers |
+| `--status-bind` | `127.0.0.1` | The address the status port listens on, in numbers: IPv4 or IPv6 (`::1` for this machine over IPv6, `::` for every address) |
 | `--status-log` | None | Writes the status to the log every so many seconds |
 
 It writes what happens to its output (rooms opened and closed, how many players) and stops
@@ -100,9 +100,11 @@ Both answer one JSON document:
   ten seconds.
 
 The port listens on `127.0.0.1` only: it is for whoever is logged in to the machine (or a
-monitoring agent on it). `--status-bind 0.0.0.0` opens it to the network; keep it behind a
-firewall then. The document holds counts and times only: no room codes, addresses or anything
-of the game or its players. It is served on the server's main loop without ever waiting: at most
+monitoring agent on it). `--status-bind ::1` keeps it to this machine over IPv6 instead
+(`curl -g http://[::1]:7778/`), and any other address of the machine in numbers, IPv4 or IPv6,
+may be given. `--status-bind 0.0.0.0` or `--status-bind ::` opens it to the network (`::` takes
+IPv4 connections too where the system allows); keep it behind a firewall then. The document
+holds counts and times only: no room codes, addresses or anything of the game or its players. It is served on the server's main loop without ever waiting: at most
 8 connections at a time, a request of at most 4 KB, arriving within 2 seconds; anything else is
 closed unanswered, and so is a connection that closes without a word (a check that the port is
 open). `HEAD` gets the headers alone, other methods `405`. `--status-bind` without
