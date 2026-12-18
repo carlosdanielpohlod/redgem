@@ -68,9 +68,9 @@ end
   into one text, where the comma of an `Expires` date leaves the boundary between two cookies to
   guesswork). There is no cookie jar: the engine stores none and sends none again on its own,
   not even across a redirect, and it does not heed a cookie's `Path`, `Domain` or expiry. To
-  send one back, keep
-  its `name=value` part (before the first `;`) and pass it in `cookies:` on a later request. Like
-  a `Cookie` header, `cookies:` stays with the origin it was given to when a redirect leaves it.
+  send one back, keep its `name=value` part (before the first `;`) and pass it in `cookies:` on a
+  later request. Like a `Cookie` header, `cookies:` stays with the origin it was given to when a
+  redirect leaves it.
 - **Compressed answers**: requests say `Accept-Encoding: gzip, deflate` (unless your headers name
   one of their own), and a gzip or deflate answer reaches the block decompressed, without its
   `content-encoding` and `content-length` headers. The 8 MB limit holds for the decompressed
