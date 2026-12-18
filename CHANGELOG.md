@@ -46,6 +46,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   are stopped after 120 seconds, and the result says so, keeping the results already said: a test
   that never ends no longer holds the check, or the MCP server, for good. `--tests-timeout
   <seconds>` (MCP `tests_timeout`, 1 to 600) gives a suite that needs longer its time.
+- `redgem shot --fov degrees` (MCP `game_shot`'s `fov`, vertical, 5 to 150): the lens of
+  whichever camera shows the picture — the still camera of `--from` and `--look-at`, the
+  `--camera` one, or the scene's first — in place of its own. Without it nothing changes; the
+  still camera's own lens is the default 45 degrees.
 
 ### Changed
 

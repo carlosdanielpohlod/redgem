@@ -34,7 +34,7 @@ Legacy clients send `initialize`, then `notifications/initialized`, before using
 | `template_search` | Finds the templates new games start from by the words of `query` in their name or description. |
 | `game_run` | Plays headlessly with `frames` (default 60, maximum 600), `seed`, `input`, `assert`, `until`, `print`, `every`, `scene`. `input` replays keys, the mouse, gamepads and touch (see [Repeating a headless session](assistants.md#repeating-a-headless-session)). `profile: true` adds where the frames' time went and the script methods that took it, as `redgem run --profile` does. |
 | `game_check` | Checks scripts, scenes and assets. `run_tests: true` then runs the game's own tests (`tests/*_test.rb`) once the check finds no error, as `redgem check --run-tests` does, with a `FAIL` line per failing file. The tests are stopped after `tests_timeout` seconds (default 120, at most 600) and the result says so, keeping the results already said, so a test that never ends cannot hold the server. |
-| `game_shot` | Returns a PNG picture of the saved game at `at` seconds (default 1), `width` pixels wide (default 512, 16:9), optionally through another `camera`, or from any point: `from` and `look_at` (`[x, y, z]` in meters, both) place a still camera of its own there. |
+| `game_shot` | Returns a PNG picture of the saved game at `at` seconds (default 1), `width` pixels wide (default 512, 16:9), optionally through another `camera`, or from any point: `from` and `look_at` (`[x, y, z]` in meters, both) place a still camera of its own there. `fov` (vertical degrees, 5 to 150) is the lens of whichever camera shows it. |
 | `game_query` | Asks the playing game: `inspect` an `object`, `raycast` `from` one point `to` another, `overlap` a sphere `at` a point with a `radius`, the walkable `path` `from` one point `to` another, its `navigation` grid, an `object`'s `animation`, or its `physics` world. |
 | `project` | Reads and changes the game beyond its scenes, as files (see [The project](#the-project)): `action` `settings`, `set_settings`, `texts`, `set_texts`, `story`, `set_story`, `scenes`, `new_scene` or `new_game`. |
 | `build` | Makes a standalone game from the saved files, on a thread of its own (see [Building the game](#building-the-game)): `action` `start` or `status`. |
@@ -94,10 +94,14 @@ it returns a tool error that says so, and the server keeps answering. Some MCP c
 servers with only a few environment variables; pass `DISPLAY` in the server's configuration
 if pictures are wanted. Prefer `game_run` to find out whether something works and use pictures
 for how it looks. To see a level from anywhere, give `from` and `look_at`: the scene's
-own cameras are left out, and the still camera carries no script.
+own cameras are left out, and the still camera carries no script. `fov` is the vertical field of
+view in degrees (5 to 150, the range `camera_fov` takes) of whichever camera shows the picture:
+the still camera of `from` and `look_at`, the named `camera`, or the scene's first camera.
+Without it the camera keeps its own lens; the still camera's is the default 45 degrees. A scene
+with no camera and no `from` and `look_at` has nothing to put the lens on, and the call says so.
 
 ```json
-{"from": [0, 12, 20], "look_at": [0, 0, 0], "width": 1024}
+{"from": [0, 12, 20], "look_at": [0, 0, 0], "fov": 90, "width": 1024}
 ```
 
 Invalid arguments come back as tool errors (`isError: true`) naming the argument and what it

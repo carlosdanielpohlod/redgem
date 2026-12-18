@@ -1097,8 +1097,8 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
 - MCP's `material` does not set a normal map's strength, the occlusion's strength, the dithered
   see-through of hair cards, or water: they keep what the scene's file says. A picture it puts in a
   slot is any picture file inside the game, not only of `images/`, and goes into the scene's file.
-- `game_shot`'s `from` and `look_at` camera has the default lens (45 degrees), and a script that
-  makes a camera of its own while the game plays can still take the picture over.
+- A script that makes a camera of its own while the game plays can still take a `game_shot`
+  picture over, lens and all.
 - MCP's `project` tool checks a write as `redgem check` does: `game.json`'s physics, input and
   menu sections, and what the locales, dialogues and quests name of each other. Other sections of
   `game.json` and items no quest names are written as given. It edits files only: an open editor

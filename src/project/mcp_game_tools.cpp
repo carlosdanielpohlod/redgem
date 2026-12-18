@@ -61,6 +61,13 @@ void add_pose(std::vector<std::string>& words, const Json& args) {
   }
 }
 
+// --fov, when the call gives it (redgem shot says what is wrong with it).
+void add_fov(std::vector<std::string>& words, const Json& args) {
+  if (!args.contains("fov")) return;
+  words.emplace_back("--fov");
+  words.push_back(args["fov"].dump());
+}
+
 // --scene and --camera, when the call names them.
 void add_named(std::vector<std::string>& words, const Json& args) {
   for (const char* key : {"scene", "camera"}) {
@@ -83,6 +90,7 @@ std::vector<std::string> shot_words(const Options& options, const Json& args, co
                                  number_text(args.value("at", kDefaultShotSeconds), kSecondsDecimals)};
   add_named(words, args);
   add_pose(words, args);
+  add_fov(words, args);
   return words;
 }
 
