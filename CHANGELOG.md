@@ -25,6 +25,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **The editor's Menu panel.** A tab beside the Story tab sets how the game's menus look, key by
+  key: game.json's `"menu"` theme for every screen, or one screen's own. Each field shows what the
+  screen is drawn with now; × gives a key back to the layer under it. Fonts, pictures and sounds
+  are picked from the game's folders. Every change is written to game.json and can be undone
+  (Ctrl+Z while the panel has the keyboard). **Preview** plays the game with that screen of its
+  menu open, and shows every change as it is made. What the game would not take is listed under
+  the buttons.
 - The editor's toolbar has a Fullscreen button beside Play and Pause: when it is on, Play shows the
   game alone over the whole screen, with no menus, panels or bars, until Esc stops it. Ctrl+F11
   switches it, also while the game runs. The editor remembers it.

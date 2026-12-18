@@ -16,8 +16,8 @@ constexpr const char* kModelExtension = ".glb";
 constexpr const char* kScriptExtension = config::kRubyFileExtension;
 
 // What a folder lists: files with one extension, or every kind of sound file the engine plays,
-// or every kind of picture a material shows.
-enum class Listing { Extension, Sounds, Pictures };
+// every kind of picture a material shows, or every kind of font face the interface draws with.
+enum class Listing { Extension, Sounds, Pictures, Fonts };
 struct FileKind {
   Listing listing = Listing::Extension;
   const char* extension = nullptr;  // for Listing::Extension
@@ -26,6 +26,8 @@ constexpr FileKind kModels{Listing::Extension, kModelExtension};
 constexpr FileKind kScripts{Listing::Extension, kScriptExtension};
 constexpr FileKind kSounds{Listing::Sounds};
 constexpr FileKind kPictures{Listing::Pictures};
+constexpr FileKind kFonts{Listing::Fonts};
+constexpr const char* kFontExtensions[] = {".ttf", ".otf"};
 
 std::string lowered(std::string text) {
   std::transform(text.begin(), text.end(), text.begin(),
@@ -39,10 +41,17 @@ bool plain_file(const std::filesystem::directory_entry& entry) {
   return !entry.is_symlink(error) && entry.is_regular_file(error);
 }
 
+bool is_font_file(const std::filesystem::path& file) {
+  const std::string extension = lowered(file.extension().string());
+  return std::any_of(std::begin(kFontExtensions), std::end(kFontExtensions),
+                     [&extension](const char* known) { return extension == known; });
+}
+
 // Whether a file of `dir` is of the kind listed.
 bool of_kind(const std::filesystem::path& dir, const std::filesystem::path& file, const FileKind& kind) {
   if (kind.listing == Listing::Sounds) return find_sound_file(dir, file.stem().string()).has_value();
   if (kind.listing == Listing::Pictures) return is_picture_file(file);
+  if (kind.listing == Listing::Fonts) return is_font_file(file);
   return file.extension() == kind.extension;
 }
 
@@ -113,12 +122,13 @@ ProjectFiles ProjectFiles::scan(const std::filesystem::path& game_dir) {
   files.sounds = names_in(game_dir / config::kSoundsDirName, kSounds);
   files.scenes = scene_names(game_dir);
   files.images = file_names_in(game_dir / config::kImagesDirName, kPictures);
+  files.fonts = names_in(game_dir / config::kFontsDirName, kFonts);
   return files;
 }
 
 bool ProjectFiles::operator==(const ProjectFiles& other) const {
   return scripts == other.scripts && models == other.models && sounds == other.sounds && scenes == other.scenes &&
-         images == other.images && prefabs == other.prefabs;
+         images == other.images && prefabs == other.prefabs && fonts == other.fonts;
 }
 
 }  // namespace redgem
