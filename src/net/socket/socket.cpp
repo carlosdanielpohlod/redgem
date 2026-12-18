@@ -32,6 +32,17 @@ std::intptr_t open_stream(std::string& error, int family = AF_INET) {
   return handle;
 }
 
+// What a listening socket is told first: on POSIX systems, that its port is free again right
+// after the program stops (on Windows that option means something else), and, for IPv6, that it
+// takes IPv4 connections too where the system allows, so that listening on :: is listening on
+// every address of both kinds; where it does not allow, it stays IPv6 only.
+void set_listen_options(NativeSocket socket, int family) {
+#ifndef _WIN32
+  set_option(socket, SOL_SOCKET, SO_REUSEADDR);
+#endif
+  if (family == AF_INET6) clear_option(socket, IPPROTO_IPV6, IPV6_V6ONLY);
+}
+
 // Takes a port of this machine and starts holding for accept() whoever connects to it.
 bool listens_on(NativeSocket socket, std::uint16_t port) {
   return bind_to_port(socket, port) && listen(socket, kWaitingConnections) == 0;
@@ -122,10 +133,7 @@ void Socket::reset() {
 Socket Socket::listen_on(std::uint16_t port, std::string& error) {
   Socket listener(open_stream(error));
   if (!listener.valid()) return listener;
-#ifndef _WIN32
-  // Lets a game host again right after it stopped (on Windows this option means something else).
-  set_option(native(listener.handle_), SOL_SOCKET, SO_REUSEADDR);
-#endif
+  set_listen_options(native(listener.handle_), AF_INET);
   if (listens_on(native(listener.handle_), port)) return listener;
   error = last_error();
   listener.close();
@@ -162,13 +170,7 @@ Socket Socket::listen_at(const std::string& address, std::uint16_t port, std::st
   }
   Socket listener(open_stream(error, family));
   if (!listener.valid()) return listener;
-#ifndef _WIN32
-  // (As listen_on: the port is free again right after the program stops.)
-  set_option(native(listener.handle_), SOL_SOCKET, SO_REUSEADDR);
-#endif
-  // An IPv6 listener takes IPv4 connections too where the system allows, so that listening on ::
-  // is listening on every address of both kinds; where it does not allow, it stays IPv6 only.
-  if (family == AF_INET6) clear_option(native(listener.handle_), IPPROTO_IPV6, IPV6_V6ONLY);
+  set_listen_options(native(listener.handle_), family);
   if (!listens_at(native(listener.handle_), address, port, error)) listener.close();
   return listener;
 }

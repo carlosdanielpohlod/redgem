@@ -167,6 +167,14 @@ bool bind_ipv4(NativeSocket socket, const sockaddr_in& address) {
   return bind(socket, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0;
 }
 
+bool bind_ipv6(NativeSocket socket, const std::string& address, std::uint16_t port) {
+  sockaddr_in6 where{};
+  where.sin6_family = AF_INET6;
+  where.sin6_port = htons(port);
+  inet_pton(AF_INET6, address.c_str(), &where.sin6_addr);
+  return bind(socket, reinterpret_cast<const sockaddr*>(&where), sizeof(where)) == 0;
+}
+
 }  // namespace
 
 bool bind_to_port(NativeSocket socket, std::uint16_t port) { return bind_ipv4(socket, ipv4(htonl(INADDR_ANY), port)); }
@@ -177,11 +185,7 @@ bool bind_local_port(NativeSocket socket, std::uint16_t port) {
 
 bool bind_to_address(NativeSocket socket, const std::string& address, std::uint16_t port, std::string& error) {
   if (family_of(address) == AF_INET6) {
-    sockaddr_in6 where{};
-    where.sin6_family = AF_INET6;
-    where.sin6_port = htons(port);
-    inet_pton(AF_INET6, address.c_str(), &where.sin6_addr);
-    if (bind(socket, reinterpret_cast<const sockaddr*>(&where), sizeof(where)) == 0) return true;
+    if (bind_ipv6(socket, address, port)) return true;
     error = last_error();
     return false;
   }
