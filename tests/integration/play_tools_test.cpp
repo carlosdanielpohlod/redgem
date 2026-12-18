@@ -371,8 +371,7 @@ TEST_CASE("tests that never end are stopped at their limit, keeping what they al
   REQUIRE(write_text_file(tester, "#!/bin/sh\necho 'PASS tests/a_test.rb'\nsleep 30\n", error));
   fs::permissions(tester, fs::perms::owner_all);
   const auto started = std::chrono::steady_clock::now();
-  const TestsRun run =
-      run_game_tests(kPlatformer, tester, redgem::test::temp_root(), std::chrono::milliseconds(300));
+  const TestsRun run = run_game_tests(kPlatformer, tester, redgem::test::temp_root(), std::chrono::milliseconds(300));
   const auto waited = std::chrono::steady_clock::now() - started;
   fs::remove(tester);
   CHECK(waited < std::chrono::seconds(10));

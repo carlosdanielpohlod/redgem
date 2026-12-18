@@ -39,6 +39,22 @@ int atlas_pixels(float uv) {
   return static_cast<int>(std::lround(uv * static_cast<float>(render_math::kSkyAtlasSize)));
 }
 
+// Drawing into one tile of the atlas, cleared to the far depth (white), and back out of it.
+void begin_sky_tile(const RenderTexture2D& atlas, render_math::SkyTile tile) {
+  rlSetClipPlanes(kSkyViewNear, render_math::kSkyViewDepth);
+  BeginTextureMode(atlas);
+  rlViewport(atlas_pixels(tile.x), atlas_pixels(tile.y), render_math::kSkyTileTexels, render_math::kSkyTileTexels);
+  rlEnableScissorTest();
+  rlScissor(atlas_pixels(tile.x), atlas_pixels(tile.y), render_math::kSkyTileTexels, render_math::kSkyTileTexels);
+  ClearBackground(kWhite);
+}
+
+void end_sky_tile(double game_near, double game_far) {
+  rlDisableScissorTest();
+  EndTextureMode();
+  rlSetClipPlanes(game_near, game_far);
+}
+
 // View `view` of the sky: looking down its direction at `eye`, moved across in whole texels.
 Camera3D sky_camera(int view, Vec3 eye) {
   const render_math::SunView place = render_math::snapped_sun_view(
@@ -90,21 +106,14 @@ void Renderer::Impl::draw_sky_view(int view, Vec3 eye) {
   const render_math::SkyTile tile = render_math::sky_tile(view);
   const double game_near = rlGetCullDistanceNear();
   const double game_far = rlGetCullDistanceFar();
-  rlSetClipPlanes(kSkyViewNear, render_math::kSkyViewDepth);
-  BeginTextureMode(sky_atlas);
-  rlViewport(atlas_pixels(tile.x), atlas_pixels(tile.y), render_math::kSkyTileTexels, render_math::kSkyTileTexels);
-  rlEnableScissorTest();
-  rlScissor(atlas_pixels(tile.x), atlas_pixels(tile.y), render_math::kSkyTileTexels, render_math::kSkyTileTexels);
-  ClearBackground(kWhite);
+  begin_sky_tile(sky_atlas, tile);
   BeginMode3D(sky_camera(view, eye));
   send_depth(&DepthUniforms::time, now());
   send_depth(&DepthUniforms::view_position, to_raylib(eye));
   sky_view_matrices[static_cast<std::size_t>(view)] = MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection());
   draw_still_objects(eye);
   EndMode3D();
-  rlDisableScissorTest();
-  EndTextureMode();
-  rlSetClipPlanes(game_near, game_far);
+  end_sky_tile(game_near, game_far);
 }
 
 // What stands still and looks big enough, without blade fields (the camera's ambient occlusion

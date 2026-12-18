@@ -16,6 +16,7 @@
 #include <mruby.h>
 
 #include <cstddef>
+#include <cstdlib>
 #include <optional>
 #include <string>
 
@@ -108,7 +109,7 @@ template <typename Found>
 Found known(mrb_state* mrb, const std::optional<Found>& found, const char* unknown, const std::string& name) {
   if (found) return *found;
   mrb_raisef(mrb, E_ARGUMENT_ERROR, unknown, name.c_str());
-  return {};
+  std::abort();  // the raise never returns
 }
 // Whether a number is finite and small enough to become a float.
 bool fits_a_float(mrb_float value);
