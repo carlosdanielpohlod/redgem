@@ -30,7 +30,8 @@ bool valid_revision(const std::string& revision);
 
 // Compares `current` (the scene `name`, saved at `scene_file`) with that file at `revision`.
 // Fails when the file is in no Git repository, when Git has no such revision or no such file
-// at it, or when what it held is no scene.
+// at it, or when what it held is no scene. A scene kept in Git LFS is a pointer file at the
+// revision, and `git show` reads the pointer: that fails saying the scene is in Git LFS.
 ToolResult compare_scene_revision(const SceneDesc& current, const std::string& name,
                                   const std::filesystem::path& scene_file, const std::string& revision,
                                   std::size_t limit);

@@ -108,7 +108,10 @@ game kept in Git, pass a revision instead (`--against HEAD` shows what changed s
 commit). `--against` takes a file that is there, or a name ending in `.glb`, for an earlier save,
 and anything else for a revision; `--revision` takes a revision only. A revision is read with
 `git rev-parse` and `git show` (so `git` must be on the `PATH`). A revision that is not there, or
-a game in no repository, ends with an error that says so. Objects
+a game in no repository, ends with an error that says so. A scene kept in Git LFS is a pointer
+file at a revision, and `git show` reads that pointer, not the scene: the diff ends with an error
+saying the scene is in Git LFS (an earlier save on disk that is a pointer file says the same of
+itself); fetch that scene with Git LFS into a file of its own and compare with that file. Objects
 are matched by their persistent identities: a rename or a reordered node array does not create
 a new object. The summary counts added, removed and changed objects; details show the fields
 that changed, including placement, hierarchy, properties, materials, image bytes, geometry,
