@@ -159,8 +159,8 @@ The assignments are those of `redgem scene set` (see [the command line](command-
 `object_assignments` is a list of `{"object": ..., "assignments": [...]}` entries, for `set` and
 `duplicate` only, one entry per object. Its words are set after the shared `assignments`, so they
 win where both give a key: a shared `prop.tag` with a `position` of its own per copy. The entries
-name their objects, which need not repeat in `object` or `objects`; the shared `assignments` still
-need theirs. For `duplicate` an entry names the object copied and its words land on the copy, so a
+name their objects, which need not repeat in `object` or `objects`; the shared `assignments` go
+on every object named either way. For `duplicate` an entry names the object copied and its words land on the copy, so a
 row of copies takes its places in the one call instead of a `set` per copy after it. An object
 copied with the one above it has no copy of its own, so it cannot have an entry: give its words to
 that object, or copy it on its own.

@@ -155,9 +155,10 @@ EditOutcome outcome(const SceneEdit& edit, const Words& ids) {
 
 Words words_of(const Json& args) { return args.value("assignments", Words{}); }
 
-// The shared words need objects named for them; object_assignments names its own.
-void require_shared_targets(const Words& shared_ids, const Words& words) {
-  if (!words.empty() && shared_ids.empty())
+// The shared words go on every object the call names, object_assignments entries included; with
+// no object named at all they have nowhere to go.
+void require_shared_targets(const Words& shared_ids, const std::vector<ObjectWords>& entries, const Words& words) {
+  if (!words.empty() && shared_ids.empty() && entries.empty())
     throw wrong("assignments need object or objects to set them on; object_assignments names its own");
 }
 
@@ -174,7 +175,7 @@ EditOutcome set_all(SceneEdit& edit, const Json& args) {
   const std::vector<ObjectWords> entries = object_words(edit.document, args);
   const Words words = words_of(args);
   if (words.empty() && entries.empty()) throw wrong("set needs assignments or object_assignments");
-  require_shared_targets(shared_ids, words);
+  require_shared_targets(shared_ids, entries, words);
   if (words.empty()) {
     // An object named with no words of its own would be listed as changed and not be.
     for (const auto& id : shared_ids) {
@@ -186,7 +187,7 @@ EditOutcome set_all(SceneEdit& edit, const Json& args) {
   }
   const Words ids = with_entries(shared_ids, entries);
   one_step(edit.document, false, [] {}, [&] {
-    assign_each(edit, shared_ids, words);
+    assign_each(edit, ids, words);
     assign_entries(edit, entries);
   });
   return outcome(edit, ids);
@@ -324,7 +325,7 @@ EditOutcome duplicate_all(SceneEdit& edit, const Json& args) {
   const std::vector<ObjectWords> entries = object_words(document, args);
   const Words words = words_of(args);
   if (shared_ids.empty() && entries.empty()) throw wrong("name the objects with object or objects");
-  require_shared_targets(shared_ids, words);
+  require_shared_targets(shared_ids, entries, words);
   const std::vector<int> roots = roots_of(document, with_entries(shared_ids, entries));
   const std::vector<std::size_t> places = entry_copies(document, roots, entries);
   std::vector<int> copies;

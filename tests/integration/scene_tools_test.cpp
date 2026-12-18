@@ -571,14 +571,17 @@ TEST_CASE("scene_edit object_assignments sets different words on each object, af
   CHECK(approx_equal(node_named(saved, "Coin2").local.scale, Vec3::one() * 2.0f, test::kTolerance));
   CHECK(get_string(node_named(saved, "Coin1").props, "tag") == "shared");
   CHECK(get_string(node_named(saved, "Coin2").props, "tag") == "own");  // its own words win
-  // The entries name their objects: no object, objects or assignments needed beside them.
+  // The entries name their objects: no object or objects needed beside them, and the shared
+  // words go on the objects the entries name.
   const auto alone = edit_files(game, mcp::Json::parse(R"({
     "action": "set",
+    "assignments": ["scale=3"],
     "object_assignments": [{"object": "Coin1", "assignments": ["position=5,0,0"]}]
   })"));
   REQUIRE_MESSAGE(!alone["isError"].get<bool>(), reply_text(alone));
   saved = load(game.scene());
   CHECK(approx_equal(node_named(saved, "Coin1").local.position, Vec3{5.0f, 0.0f, 0.0f}, test::kTolerance));
+  CHECK(approx_equal(node_named(saved, "Coin1").local.scale, Vec3::one() * 3.0f, test::kTolerance));
 }
 
 TEST_CASE("a wrong object_assignments throws what to change and leaves the file alone") {
@@ -590,9 +593,6 @@ TEST_CASE("a wrong object_assignments throws what to change and leaves the file 
   const auto removing = mcp::Json::parse(R"({"action": "remove", "object": "Coin1", "confirm": true,
     "object_assignments": [{"object": "Coin1", "assignments": ["scale=2"]}]})");
   CHECK_THROWS_AS(edit_files(game, removing), std::invalid_argument);
-  const auto shared_alone = mcp::Json::parse(R"({"action": "set", "assignments": ["scale=2"],
-    "object_assignments": [{"object": "Coin1", "assignments": ["position=1,0,0"]}]})");
-  CHECK_THROWS_AS(edit_files(game, shared_alone), std::invalid_argument);  // shared words need their objects
   const auto one_left_out = mcp::Json::parse(R"({"action": "set", "objects": ["Coin1", "Coin2"],
     "object_assignments": [{"object": "Coin1", "assignments": ["position=1,0,0"]}]})");
   CHECK_THROWS_AS(edit_files(game, one_left_out), std::invalid_argument);  // Coin2 would get no words
