@@ -8,6 +8,7 @@
 #include <fstream>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "render/sky_cache.hpp"
@@ -131,7 +132,7 @@ TEST_CASE("a sky that was missing is kept as missing until its file appears") {
 
 TEST_CASE("a sky picture's stamp tells its file, its size and when it was written") {
   const test::TempDir images = test::unique_temp_dir("sky-cache-stamp");
-  CHECK(sky_picture_stamp(images.path(), "day") == std::nullopt);
+  CHECK_FALSE(sky_picture_stamp(images.path(), "day").has_value());
   write_file(images / "day.png", "png");
   write_file(images / "day.hdr", "hdr!");
   const std::optional<SkyPictureStamp> stamp = sky_picture_stamp(images.path(), "day");
@@ -140,11 +141,11 @@ TEST_CASE("a sky picture's stamp tells its file, its size and when it was writte
   CHECK(stamp->size == 4);
   CHECK(stamp->written.has_value());
   CHECK_FALSE(stamp->archived);
-  CHECK(sky_picture_stamp(images.path(), "day") == stamp);
+  CHECK(sky_picture_stamp(images.path(), "day").value() == stamp.value());
 
   write_file(images / "day.hdr", "hdr?");  // same size, written again
   std::filesystem::last_write_time(images.path() / "day.hdr", *stamp->written + std::chrono::seconds(2));
-  CHECK(sky_picture_stamp(images.path(), "day") != stamp);
+  CHECK_FALSE(sky_picture_stamp(images.path(), "day").value() == stamp.value());
 
   std::filesystem::remove(images.path() / "day.hdr");
   const std::optional<SkyPictureStamp> png = sky_picture_stamp(images.path(), "day");
@@ -162,7 +163,7 @@ TEST_CASE("kept skies are let go least recently put away first, over the budget 
   CHECK(let_go.front().loading == 1);  // the day, put away longest ago
   CHECK(cache.entries() == 2);
   CHECK(cache.bytes() == 200);
-  CHECK(cache.take(key_of("day"), stale) == std::nullopt);
+  CHECK_FALSE(cache.take(key_of("day"), stale).has_value());
   const std::optional<FakeSky> night = cache.take(key_of("night"), stale);
   REQUIRE(night.has_value());
   CHECK(night->loading == 2);
@@ -188,10 +189,10 @@ TEST_CASE("a kept sky is only the same picture at the same width from the same f
   SkyCache<FakeSky> cache(kRoomy, 4);
   std::vector<FakeSky> stale;
   cache.put(key_of("day"), FakeSky{1}, 100);
-  CHECK(cache.take(key_of("day", kWidest / 2), stale) == std::nullopt);  // another quality's width
+  CHECK_FALSE(cache.take(key_of("day", kWidest / 2), stale).has_value());  // another quality's width
   SkyCacheKey elsewhere = key_of("day");
   elsewhere.folder = "other-images";
-  CHECK(cache.take(elsewhere, stale) == std::nullopt);
+  CHECK_FALSE(cache.take(elsewhere, stale).has_value());
   CHECK(stale.empty());  // neither was the kept picture, so it is still kept
   const std::optional<FakeSky> day = cache.take(key_of("day"), stale);
   REQUIRE(day.has_value());
