@@ -58,13 +58,19 @@ void EditorApp::update_before_drawing() {
   take_waiting_work();
   handle_shortcuts();
   update_camera();
-  feed_game();
-  session_->tick(frame_seconds());
-  take_playing_gizmos();  // after the step: where the objects are in the picture just presented
-  if (session_->runtime() == nullptr) retire_game_view();  // the game quit by itself
-  menu_preview_->follow(session_->runtime(), menu_theme_->menu(), menu_theme_->version());
+  step_game();
   render_viewport_texture();
   update_title();
+}
+
+// The game is fed and steps; what follows the step: the gizmos of the picture just presented,
+// the game quitting by itself, and the menu preview keeping up with the theme.
+void EditorApp::step_game() {
+  feed_game();
+  session_->tick(frame_seconds());
+  take_playing_gizmos();
+  if (session_->runtime() == nullptr) retire_game_view();
+  menu_preview_->follow(session_->runtime(), menu_theme_->menu(), menu_theme_->version());
 }
 
 // What came in since the last frame: a build that ended, files dropped on the window, a command

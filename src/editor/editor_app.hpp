@@ -279,6 +279,8 @@ class EditorApp {
   ui::PanelContext panel_context();
   // Before drawing: files changed outside, input, the running game.
   void update_before_drawing();
+  // The game fed and stepped, and what follows its step (see editor_frame.cpp).
+  void step_game();
   void check_files_on_disk();
   // Every so many frames, the scene is loaded again when it changed on disk. True when it was.
   bool reloaded_from_disk();
