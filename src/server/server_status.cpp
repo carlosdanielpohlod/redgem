@@ -67,6 +67,13 @@ nlohmann::json rooms_json(const ServerStatus& status) {
           {kList, std::move(list)}};
 }
 
+nlohmann::json players_json(const ServerStatus& status) {
+  return {{kTotal, total_players(status)},
+          {kJoinedTotal, status.totals.players_joined},
+          {kPeakTotal, status.totals.peak_players},
+          {kLimitPerRoom, status.max_players}};
+}
+
 nlohmann::json all_frames_json(const ServerStatus& status) {
   nlohmann::json frames = frame_json(all_frames(status));
   frames[kBudget] = milliseconds(status.tick_seconds);
@@ -97,11 +104,7 @@ nlohmann::json status_json(const ServerStatus& status) {
   return {{kEngineVersion, status.engine_version},
           {kUptime, rounded(status.uptime_seconds)},
           {kRooms, rooms_json(status)},
-          {kPlayers,
-           {{kTotal, total_players(status)},
-            {kJoinedTotal, status.totals.players_joined},
-            {kPeakTotal, status.totals.peak_players},
-            {kLimitPerRoom, status.max_players}}},
+          {kPlayers, players_json(status)},
           {kTurnedAwayTotal, status.totals.turned_away},
           {kFrameMs, all_frames_json(status)},
           {kBytesPerSecond, {{kIn, rounded(status.traffic.received)}, {kOut, rounded(status.traffic.sent)}}},

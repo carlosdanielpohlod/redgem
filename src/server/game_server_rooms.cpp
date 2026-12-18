@@ -23,10 +23,7 @@ bool one_game_full(const net::Arrival& arrival, const RoomLimits& limits) {
 void GameServer::place(net::Arrival arrival) {
   if (arrival.resumes()) return place_back(arrival);
   const Placement placement = choose_room(seats(), arrival.room, settings_.limits);
-  if (placement.kind == Placement::Kind::UnknownRoom) {
-    ++totals_.turned_away;
-    return lobby_.turn_away_guess(arrival);
-  }
+  if (placement.kind == Placement::Kind::UnknownRoom) return turn_away_guess(arrival);
   if (placement.kind == Placement::Kind::Full) return turn_away_full(arrival);
   const bool new_room = placement.kind == Placement::Kind::NewRoom;
   Room* room = new_room ? open_room() : find_room(placement.code);
@@ -45,12 +42,14 @@ void GameServer::turn_away_full(net::Arrival& arrival) {
                                 : net::server_full_reason(limits.max_rooms, limits.max_players));
 }
 
+void GameServer::turn_away_guess(net::Arrival& arrival) {
+  ++totals_.turned_away;
+  lobby_.turn_away_guess(arrival);
+}
+
 void GameServer::place_back(net::Arrival& arrival) {
   Room* room = find_room(arrival.room);
-  if (room == nullptr) {
-    ++totals_.turned_away;
-    return lobby_.turn_away_guess(arrival);
-  }
+  if (room == nullptr) return turn_away_guess(arrival);
   if (!handed_to(room, arrival)) {
     ++totals_.turned_away;
     arrival.connection.close();

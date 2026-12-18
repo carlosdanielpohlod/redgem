@@ -159,6 +159,8 @@ class GameServer {
   void place_back(net::Arrival& arrival);
   // A newcomer with no place for it is told why, before it is hung up on.
   void turn_away_full(net::Arrival& arrival);
+  // A newcomer asking for a room nobody has is hung up on, and kept out for a while.
+  void turn_away_guess(net::Arrival& arrival);
   // Whether `room` took the machine: false when there is no room, or it closed meanwhile.
   static bool handed_to(Room* room, net::Arrival& arrival);
   // A room for a newcomer, not running yet (see run); nullptr when no code was found for it.
