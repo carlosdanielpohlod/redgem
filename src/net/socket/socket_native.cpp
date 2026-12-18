@@ -119,13 +119,29 @@ void reset_on_close(NativeSocket socket) {
   setsockopt(socket, SOL_SOCKET, SO_LINGER, reinterpret_cast<const char*>(&at_once), sizeof(at_once));
 }
 
-void set_option(NativeSocket socket, int level, int option) {
-  setsockopt(socket, level, option, reinterpret_cast<const char*>(&kEnabled), sizeof(kEnabled));
+namespace {
+
+void set_option_to(NativeSocket socket, int level, int option, int value) {
+  setsockopt(socket, level, option, reinterpret_cast<const char*>(&value), sizeof(value));
 }
 
-std::intptr_t open_non_blocking(int type, int protocol, std::string& error) {
+}  // namespace
+
+void set_option(NativeSocket socket, int level, int option) { set_option_to(socket, level, option, kEnabled); }
+
+void clear_option(NativeSocket socket, int level, int option) { set_option_to(socket, level, option, 0); }
+
+int family_of(const std::string& address) {
+  in_addr ipv4{};
+  if (inet_pton(AF_INET, address.c_str(), &ipv4) == 1) return AF_INET;
+  in6_addr ipv6{};
+  if (inet_pton(AF_INET6, address.c_str(), &ipv6) == 1) return AF_INET6;
+  return AF_UNSPEC;
+}
+
+std::intptr_t open_non_blocking(int family, int type, int protocol, std::string& error) {
   start_sockets();
-  const NativeSocket socket = ::socket(AF_INET, type, protocol);
+  const NativeSocket socket = ::socket(family, type, protocol);
   if (!is_socket(socket)) {
     error = last_error();
     return kInvalidSocket;
@@ -151,6 +167,14 @@ bool bind_ipv4(NativeSocket socket, const sockaddr_in& address) {
   return bind(socket, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0;
 }
 
+bool bind_ipv6(NativeSocket socket, const std::string& address, std::uint16_t port) {
+  sockaddr_in6 where{};
+  where.sin6_family = AF_INET6;
+  where.sin6_port = htons(port);
+  inet_pton(AF_INET6, address.c_str(), &where.sin6_addr);
+  return bind(socket, reinterpret_cast<const sockaddr*>(&where), sizeof(where)) == 0;
+}
+
 }  // namespace
 
 bool bind_to_port(NativeSocket socket, std::uint16_t port) { return bind_ipv4(socket, ipv4(htonl(INADDR_ANY), port)); }
@@ -160,6 +184,11 @@ bool bind_local_port(NativeSocket socket, std::uint16_t port) {
 }
 
 bool bind_to_address(NativeSocket socket, const std::string& address, std::uint16_t port, std::string& error) {
+  if (family_of(address) == AF_INET6) {
+    if (bind_ipv6(socket, address, port)) return true;
+    error = last_error();
+    return false;
+  }
   sockaddr_in where = ipv4(0, port);
   if (inet_pton(AF_INET, address.c_str(), &where.sin_addr) != 1) {
     error = "not an address in numbers: " + address;
@@ -171,15 +200,26 @@ bool bind_to_address(NativeSocket socket, const std::string& address, std::uint1
 }
 
 std::uint16_t bound_port(NativeSocket socket) {
-  sockaddr_in address{};
+  sockaddr_storage address{};
   Length size = sizeof(address);
   if (getsockname(socket, reinterpret_cast<sockaddr*>(&address), &size) != 0) return 0;
-  return ntohs(address.sin_port);
+  if (address.ss_family == AF_INET6) return ntohs(reinterpret_cast<const sockaddr_in6&>(address).sin6_port);
+  return ntohs(reinterpret_cast<const sockaddr_in&>(address).sin_port);
 }
 
 std::string in_numbers(const sockaddr_in& address) {
   char text[INET_ADDRSTRLEN] = {};
   inet_ntop(AF_INET, &address.sin_addr, text, sizeof(text));
+  return text;
+}
+
+std::string in_numbers(const sockaddr_storage& address) {
+  char text[INET6_ADDRSTRLEN] = {};
+  if (address.ss_family == AF_INET6) {
+    inet_ntop(AF_INET6, &reinterpret_cast<const sockaddr_in6&>(address).sin6_addr, text, sizeof(text));
+  } else {
+    inet_ntop(AF_INET, &reinterpret_cast<const sockaddr_in&>(address).sin_addr, text, sizeof(text));
+  }
   return text;
 }
 

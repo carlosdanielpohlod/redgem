@@ -16,7 +16,7 @@ constexpr std::size_t kDatagramBytes = 2048;  // more than any message games on 
 
 // A UDP socket that never waits and may talk to every machine on the local network.
 std::intptr_t open_datagrams(std::string& error) {
-  const std::intptr_t handle = open_non_blocking(SOCK_DGRAM, IPPROTO_UDP, error);
+  const std::intptr_t handle = open_non_blocking(AF_INET, SOCK_DGRAM, IPPROTO_UDP, error);
   if (handle == kInvalidSocket) return handle;
   set_option(native(handle), SOL_SOCKET, SO_BROADCAST);
   // Two games on one machine both answer searches: they share the port.
@@ -64,7 +64,7 @@ Datagrams Datagrams::open_on(std::uint16_t port, std::string& error) {
 }
 
 Datagrams Datagrams::open_alone(std::uint16_t port, std::string& error) {
-  return bound(Datagrams(open_non_blocking(SOCK_DGRAM, IPPROTO_UDP, error)), port, error);
+  return bound(Datagrams(open_non_blocking(AF_INET, SOCK_DGRAM, IPPROTO_UDP, error)), port, error);
 }
 
 Datagrams Datagrams::bound(Datagrams datagrams, std::uint16_t port, std::string& error) {

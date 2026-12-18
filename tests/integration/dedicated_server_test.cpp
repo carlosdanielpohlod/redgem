@@ -148,8 +148,9 @@ struct Online {
   std::filesystem::path game;
 
   explicit Online(server::RoomLimits limits, std::filesystem::path played = fixture("games/sandbox"),
-                  int threads = server::processor_count(), Clock* clock = nullptr)
-      : server(settings(limits, played, threads, clock)), game(std::move(played)) {
+                  int threads = server::processor_count(), Clock* clock = nullptr,
+                  const char* status_address = net::kThisMachine)
+      : server(settings(limits, played, threads, clock, status_address)), game(std::move(played)) {
     std::filesystem::remove_all(dir);
     std::string error;
     REQUIRE_MESSAGE(server.start(error), error);
@@ -160,7 +161,7 @@ struct Online {
   }
 
   static server::ServerSettings settings(server::RoomLimits limits, const std::filesystem::path& played, int threads,
-                                         Clock* clock) {
+                                         Clock* clock, const char* status_address) {
     server::ServerSettings settings;
     settings.clock = clock;
     settings.threads = threads;
@@ -168,6 +169,7 @@ struct Online {
     settings.port = 0;
     settings.limits = limits;
     settings.status.port = 0;  // (a free one: see status_port)
+    settings.status.address = status_address;
     return settings;
   }
 
@@ -247,9 +249,9 @@ struct Online {
 
   // What the server's status port answers to `request` (a bare connection when it is empty), the
   // server's turns going on meanwhile, until it closes the connection.
-  std::string ask_status(const std::string& request) {
+  std::string ask_status(const std::string& request, const char* address = net::kThisMachine) {
     std::string error;
-    net::Socket socket = net::Socket::connect_to(net::kThisMachine, server.status_port(), error);
+    net::Socket socket = net::Socket::connect_to(address, server.status_port(), error);
     REQUIRE_MESSAGE(socket.valid(), error);
     std::vector<std::uint8_t> outgoing(request.begin(), request.end());
     std::vector<std::uint8_t> answer;
@@ -832,6 +834,29 @@ TEST_CASE("a dedicated server opens a status port only when told, and only on an
   server::GameServer misplaced(settings);
   CHECK_FALSE(misplaced.start(error));
   CHECK(error.find("status port") != std::string::npos);
+}
+
+TEST_CASE("a dedicated server's status port listens on an IPv6 address") {
+  // Whether this machine has IPv6 at all: listening on ::1 says so. Refusing ::1 as no address
+  // in numbers is not that: it is the status port not taking IPv6, and fails here.
+  std::string error;
+  net::Socket probe = net::Socket::listen_at("::1", 0, error);
+  if (!probe.valid()) {
+    CHECK(error.find("not an address in numbers") == std::string::npos);
+    MESSAGE("no IPv6 on this machine (" << error << "): skipped");
+    return;
+  }
+  probe.close();
+  for (const char* address : {"::1", "::"}) {
+    Online online_game(kRoomy, fixture("games/sandbox"), server::processor_count(), nullptr, address);
+    REQUIRE(online_game.server.status_port() != 0);
+    const std::string answer = online_game.ask_status("GET /status HTTP/1.1\r\nHost: [::1]\r\n\r\n", "::1");
+    CHECK(answer.rfind("HTTP/1.1 200 OK\r\n", 0) == 0);
+    const nlohmann::json status = body_of(answer);
+    CHECK_FALSE(status["engine_version"].get<std::string>().empty());
+    CHECK(status["rooms"]["limit"] == kRoomy.max_rooms);
+    CHECK(status["players"]["total"] == 0);
+  }
 }
 
 TEST_CASE("a machine coming back to its held place does not take another place in its room") {
