@@ -203,6 +203,7 @@ unit/temp_dirs_test.cpp
   unit/river_field_test.cpp
   unit/buoyancy_test.cpp
   unit/sky_light_test.cpp
+  unit/sky_cache_test.cpp
   unit/sky_fog_test.cpp
   unit/shader_source_test.cpp
   unit/terrain_test.cpp

@@ -97,9 +97,11 @@ Environment[:bloom] = nil                               # back to the default
 ```
 
 Every property of the table above can be changed. Colors take a name (`:orange`), `[r, g, b]`
-from 0 to 255 or `"#rrggbb"`. A number or a color costs nothing; a new `sky_image` loads that
-picture and works out its light, which takes a moment, so swap skies at a cut or keep the swap for
-when it is dark. The scene needs an environment object (`Environment.present?`); a scene without
+from 0 to 255 or `"#rrggbb"`. A number or a color costs nothing; a `sky_image` drawn for the
+first time loads that picture and works out its light, which takes a moment, so first swap to a
+new sky at a cut or when it is dark. Skies drawn before are kept on the graphics card (the last
+few, within a memory budget), so swapping back to one — day to night and back — costs nothing,
+unless its file changed since, in which case it is loaded anew. The scene needs an environment object (`Environment.present?`); a scene without
 one refuses changes. Each machine keeps its own look, so a game played together changes it on
 every machine, and a scene loaded anew starts from its own file.
 

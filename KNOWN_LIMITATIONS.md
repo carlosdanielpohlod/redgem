@@ -476,8 +476,13 @@ the same pull request.
   files, sockets or `eval` (on purpose: a game cannot touch the player's machine).
 - All text the engine and editor show is English. Games translate their own texts.
 - `Environment` changes the scene's look on one machine only: a game played together changes it
-  on every machine. Each change of `sky_image` reads the picture from disk again and works out its
-  light, which holds up that frame: swap skies at a moment the player will not notice.
+  on every machine. Changing `sky_image` to a picture that has not been drawn yet reads it from
+  disk and works out its light, which holds up that frame: first swap to a new sky at a moment
+  the player will not notice. Skies drawn before are kept on the graphics card (a few, within a
+  memory budget; the one most recently swapped away from is always kept), so swapping back to
+  one costs nothing. A sky whose file changed since it was drawn is read anew when swapped back
+  to; a change made while its sky is being drawn is noticed only then, and a rewrite that keeps
+  the file's size and written time is not told apart.
 - A menu theme's backdrop blur (`Camera.backdrop_blur`) is a small even blur of the lit scene:
   bloom is added after it, sharp. A button's border is drawn under its fill, so a translucent
   fill shows the border's color through it. A transition fades or slides the menu's content,
