@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -44,5 +45,10 @@ ProcessEnd run_to_end(const std::vector<std::string>& arguments, const std::file
 // The limit is kept on `clock` (a test's, in tests); on Windows, on the system's own wait.
 ProcessEnd run_within(const std::vector<std::string>& arguments, const std::filesystem::path& output,
                       std::chrono::milliseconds limit, Clock& clock = steady_clock());
+// The same with its errors apart from its output: written to `errors`, or thrown away when
+// there is none (a program that logs without end then fills no file while it runs out its limit).
+ProcessEnd run_within(const std::vector<std::string>& arguments, const std::filesystem::path& output,
+                      const std::optional<std::filesystem::path>& errors, std::chrono::milliseconds limit,
+                      Clock& clock = steady_clock());
 
 }  // namespace redgem

@@ -81,14 +81,20 @@
   "project.check.tester_failed":
       "redgem-test ended without saying how the tests went (status {status}): run redgem-test --all <game> to see why",
   "project.check.tests": "tests: {passed} passed, {failed} failed",
+  "project.check.tests_timed_out":
+      "the game's tests did not end within {limit} and were stopped: a test never ends, or the suite needs longer (--tests-timeout, MCP tests_timeout)",
+  "project.check.tests_timeout_range": "--tests-timeout needs a whole number of seconds, 1 to {most}",
   "project.check.usage": [
-    "usage: redgem check <game> [--run-tests] [--all]",
+    "usage: redgem check <game> [--run-tests] [--tests-timeout <seconds>] [--all]",
     "",
     "  looks the game over without playing it: every script compiles, every scene reads, every",
     "  script a scene attaches is there and defines its class, every sky picture is there, and",
     "  every dialogue (dialogues/*.json) reads, leads somewhere and has its texts in locales/, and",
     "  every quest (quests/*.json) reads, can be done and names dialogues and items that are there.",
-    "  --run-tests  then runs the game's tests (tests/*_test.rb) with redgem-test, with no window",
+    "  --run-tests  then runs the game's tests (tests/*_test.rb) with redgem-test, with no window,",
+    "               stopped after 120 seconds (a test that never ends holds nobody for good)",
+    "  --tests-timeout <seconds>",
+    "               how long --run-tests may take, 1 to 600 (default 120)",
     "  --all        lists every problem (a screenful otherwise)",
     "  It ends with an error when anything is wrong.",
     ""
