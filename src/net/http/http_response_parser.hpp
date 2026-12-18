@@ -36,9 +36,10 @@ class HttpResponseParser {
   // Whether the answer is whole once the connection ends: its body was to last until then.
   bool lasts_until_the_end() const { return head_read_ && framing_ == Framing::UntilClose; }
   void read_heads();
-  // The status line and headers; true when the head was an interim answer's (1xx), passed over
-  // while the real one is still to come.
-  bool read_head(const std::string& head);
+  // The status line and headers of a head of `head_bytes` whole (a head of an interim answer,
+  // 1xx, is passed over and counted, see count_interim).
+  void read_head(const std::string& head, std::size_t head_bytes);
+  void count_interim(std::size_t head_bytes);
   bool read_status(const std::string& line);
   bool read_header(const std::string& line);
   void choose_framing();
