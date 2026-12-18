@@ -96,6 +96,18 @@ void check_levels(const TranscodedPicture& picture, ImageSize full, std::uint32_
   }
 }
 
+// What a KTX2 picture that brought its mipmaps counts toward a scene's decoded memory: every
+// level at the largest compressed format's size.
+std::size_t counted_bytes(ImageSize full, std::uint32_t levels) {
+  std::size_t bytes = 0;
+  ImageSize size = full;
+  for (std::uint32_t level = 0; level < levels; ++level) {
+    bytes += expected_bytes(GpuBlockFormat::Bc3Rgba, size);
+    size = ImageSize{std::max(size.width / kHalving, 1u), std::max(size.height / kHalving, 1u)};
+  }
+  return bytes;
+}
+
 const std::uint8_t* pixel(const TranscodedLevel& level, std::uint32_t x, std::uint32_t y) {
   return level.bytes.data() + (std::size_t{y} * level.size.width + x) * kRgbaBytes;
 }
@@ -279,9 +291,18 @@ TEST_CASE("the editor carries KTX2 pictures in under their own mime type") {
   CHECK(glb_images::mime_type_of(with_byte(ktx2_bytes(kAlphaFixture), kFaceCountAt, kCubeFaces)) == "image/ktx2");
 }
 
-TEST_CASE("a KTX2 picture counts toward a scene's decoded memory as an RGBA8 one") {
+TEST_CASE("a KTX2 picture counts toward a scene's decoded memory at its compressed size") {
   const auto opaque = ktx2_bytes(kOpaqueFixture);
-  CHECK(gltf_budget::decoded_bytes({ImageData{opaque, ".ktx2"}}) ==
+  const std::uint64_t counted = gltf_budget::decoded_bytes({ImageData{opaque, ".ktx2"}});
+  CHECK(counted == counted_bytes(ImageSize{kOpaqueWidth, kOpaqueHeight}, kOpaqueLevels));
+  CHECK(counted < std::uint64_t{kOpaqueWidth} * kOpaqueHeight * kRgbaBytes);
+  const auto alpha = ktx2_bytes(kAlphaFixture);
+  CHECK(gltf_budget::decoded_bytes({ImageData{alpha, ".ktx2"}}) ==
+        counted_bytes(ImageSize{kAlphaSide, kAlphaSide}, kAlphaLevels));
+  // Without its mipmaps it goes up as RGBA8, and is counted so.
+  const auto single = with_byte(opaque, kLevelCountAt, 1);
+  REQUIRE(reads(single));
+  CHECK(gltf_budget::decoded_bytes({ImageData{single, ".ktx2"}}) ==
         std::uint64_t{kOpaqueWidth} * kOpaqueHeight * kRgbaBytes);
 }
 

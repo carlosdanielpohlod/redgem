@@ -97,6 +97,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- A scene's memory budget counts a KTX2 picture that brought its mipmaps at its compressed size
+  (every level, at the largest compressed format's 16 bytes a 4x4 block) instead of its RGBA8
+  size, so a scene of compressed textures is no longer refused for memory it never takes. A KTX2
+  picture without mipmaps still counts as RGBA8, as it goes up.
 - Swapping `sky_image` back to a sky drawn before no longer reads its picture from disk or works
   out its light again: the last few skies are kept on the graphics card (within a memory budget,
   the most recently swapped away from always among them), so a day sky and a night sky can be
