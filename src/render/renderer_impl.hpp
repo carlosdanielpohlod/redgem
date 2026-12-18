@@ -975,6 +975,8 @@ struct Renderer::Impl {
                                    const std::array<float, kFloatsPerMatrix>& inverse_bind, std::size_t texel);
   // Hands what changed to the graphics card, and the texture to the shaders that read it.
   void send_frame_texels();
+  void refresh_texel_texture(bool kept_before);
+  void bind_frame_texels();
   void remake_texel_texture();
   // What the shader needs of a part being drawn: whether bones move it, and its shape keys.
   void send_part(const GpuPrimitive& primitive, const ObjectPass& pass) const;

@@ -53,6 +53,17 @@ ImU32 label_color() {
   return IM_COL32(color.r, color.g, color.b, color.a);
 }
 
+// One label centered over its point, its last line just above it; whether it showed.
+bool draw_npc_label(const SceneViewport& view, ImDrawList* draw, const NpcGizmoLabel& label) {
+  if (!in_front_of(view.camera, label.at)) return false;
+  const Vector2 at = GetWorldToScreenEx(to_raylib(label.at), view.camera, view.width, view.height);
+  const ImVec2 size = ImGui::CalcTextSize(label.text.c_str());
+  if (!label_on_view(view, at, size)) return false;
+  draw->AddText(ImVec2(view.screen_x + at.x - size.x * kHalf, view.screen_y + at.y - size.y), label_color(),
+                label.text.c_str());
+  return true;
+}
+
 }  // namespace
 
 std::vector<NpcGizmo> EditorApp::selected_npc_gizmos() {
@@ -75,13 +86,7 @@ void EditorApp::draw_npc_labels(const std::vector<NpcGizmo>& gizmos) {
   npc_labels_drawn_ = 0;
   for (const NpcGizmo& gizmo : gizmos) {
     for (const NpcGizmoLabel& label : gizmo.labels) {
-      if (!in_front_of(view.camera, label.at)) continue;
-      const Vector2 at = GetWorldToScreenEx(to_raylib(label.at), view.camera, view.width, view.height);
-      const ImVec2 size = ImGui::CalcTextSize(label.text.c_str());
-      if (!label_on_view(view, at, size)) continue;
-      ++npc_labels_drawn_;
-      draw->AddText(ImVec2(view.screen_x + at.x - size.x * kHalf, view.screen_y + at.y - size.y), label_color(),
-                    label.text.c_str());
+      if (draw_npc_label(view, draw, label)) ++npc_labels_drawn_;
     }
   }
 }

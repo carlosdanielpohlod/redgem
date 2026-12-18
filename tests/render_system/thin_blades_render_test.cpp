@@ -121,9 +121,7 @@ SceneDesc blades_card(double samples) {
 }
 
 // The card glowing whole, with no cut-out: each of its pixels as bright as one a blade covers whole.
-SceneDesc whole_card(double samples) {
-  return card_of(test::glowing_material(kGlowColor, kDimGlow), samples);
-}
+SceneDesc whole_card(double samples) { return card_of(test::glowing_material(kGlowColor, kDimGlow), samples); }
 
 // A pixel's green as light (the picture's is on the sRGB curve).
 float green_light(::Color pixel) { return linear_from_srgb(static_cast<float>(pixel.g) / kMaxColorChannel); }
