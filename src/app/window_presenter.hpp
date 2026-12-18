@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "app/frame_painter.hpp"
@@ -12,6 +13,7 @@
 #include "app/presenter.hpp"
 #include "app/recording.hpp"
 #include "app/video_recorder.hpp"
+#include "core/config.hpp"
 #include "input/raylib_input_source.hpp"
 #include "render/gpu_select.hpp"
 #include "render/renderer.hpp"
@@ -23,6 +25,8 @@ namespace redgem {
 struct GameWindowOptions {
   // The game: its game.json says the window's title and size, its images/ folder holds its pictures.
   std::filesystem::path game_dir;
+  // The scene the game starts on: "main" (scene.glb) unless another is named, as --scene does.
+  std::string scene_name = config::kMainSceneName;
   // The graphics card the window is opened on, where the machine has two.
   GpuChoice gpu = GpuChoice::Auto;
   // The frames-per-second counter in the corner of the window: for whoever makes the game, never

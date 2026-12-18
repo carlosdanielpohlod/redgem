@@ -124,6 +124,27 @@ class McpStdioTest(unittest.TestCase):
             self.assertFalse(result["isError"], result)
             self.assertTrue((Path(folder) / "game-recordings" / "recording.mp4").is_file())
 
+    def test_record_refuses_a_scene_the_game_lacks(self):
+        replies, _ = exchange(GAME, [modern_call(1, "game_record", {"scene": "level9"})])
+        result = replies[0]["result"]
+        self.assertTrue(result["isError"], result)
+        self.assertIn("the game has no scene level9; its scenes are: main",
+                      result["content"][0]["text"])
+
+    def test_record_can_start_on_another_scene(self):
+        if not shutil.which("ffmpeg") or not os.environ.get("DISPLAY"):
+            self.skipTest("recording needs ffmpeg and a display")
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder) / "game"
+            shutil.copytree(GAME, game)
+            (game / "scenes").mkdir()
+            shutil.copyfile(game / "scene.glb", game / "scenes" / "level2.glb")
+            replies, _ = exchange(game, [modern_call(1, "game_record", {
+                "scene": "level2", "seconds": 1, "size": "320x180", "name": "level2"})])
+            result = replies[0]["result"]
+            self.assertFalse(result["isError"], result)
+            self.assertTrue((Path(folder) / "game-recordings" / "level2.mp4").is_file())
+
     def test_check_runs_the_games_own_tests_when_asked(self):
         if not any(PROGRAM.parent.glob("redgem-test*")):
             self.skipTest("redgem-test is not built beside redgem")

@@ -185,6 +185,32 @@ TEST_CASE("a recording that never ends is stopped past its limit, says the game 
 }
 #endif
 
+TEST_CASE("game_record refuses a scene the game lacks, and takes another scene it has") {
+  const Game game;
+  std::string error;
+  fs::create_directories(game.dir / "scenes");
+  REQUIRE(write_text_file(game.dir / "scene.glb", "main", error));
+  REQUIRE(write_text_file(game.dir / "scenes" / "level2.glb", "level2", error));
+  try {
+    game.call("game_record", {{"scene", "level9"}});
+    FAIL("a scene the game lacks is refused");
+  } catch (const std::invalid_argument& refused) {
+    CHECK(std::string(refused.what()).find("the game has no scene level9; its scenes are: main, level2") !=
+          std::string::npos);
+  }
+  // A scene the game has is taken: the call gets as far as the video already there, which it
+  // refuses without confirm, as a recording of the first scene does.
+  const fs::path video = game.root / "arena-recordings" / "trailer.mp4";
+  fs::create_directories(video.parent_path());
+  REQUIRE(write_text_file(video, "an earlier video", error));
+  try {
+    game.call("game_record", {{"scene", "level2"}, {"name", "trailer"}});
+    FAIL("an existing video needs confirm");
+  } catch (const std::invalid_argument& refused) {
+    CHECK(std::string(refused.what()).find("confirm=true") != std::string::npos);
+  }
+}
+
 TEST_CASE("read-only keeps crash_reports and leaves game_record out") {
   mcp::Options options;
   options.read_only = true;

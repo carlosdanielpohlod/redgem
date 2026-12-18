@@ -28,6 +28,7 @@ constexpr const char* kTargetOption = "--target";
 constexpr const char* kBundleOption = "--bundle";
 constexpr const char* kLooseOption = "--loose";
 constexpr const char* kGpuOption = "--gpu";
+constexpr const char* kSceneOption = "--scene";
 
 // What the option just read was given (see command_line::option_value).
 std::optional<std::string> value(Reading& reading) { return command_line::option_value(reading.args, reading.next); }
@@ -157,6 +158,17 @@ void read_record_audio(Reading& reading) {
   reading.result.options.record.sound = *sound;
 }
 
+// The scene playing starts on, instead of the game's first.
+void read_scene(Reading& reading) {
+  const auto name = value(reading);
+  if (!name) {
+    fail(reading, tr("project.cli.scene_needs_name"));
+    return;
+  }
+  reading.result.options.scene = *name;
+}
+
+
 constexpr Option kOptions[] = {
     {command_line::kHelpOption, read_help},
     {command_line::kShortHelpOption, read_help},
@@ -178,6 +190,7 @@ constexpr Option kOptions[] = {
     {kRecordScaleOption, read_record_scale},
     {kRecordSecondsOption, read_record_seconds},
     {kRecordAudioOption, read_record_audio},
+    {kSceneOption, read_scene},
 };
 
 }  // namespace
