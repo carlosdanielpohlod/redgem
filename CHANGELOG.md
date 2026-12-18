@@ -52,6 +52,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- Each farther cascade of the sun's shadows draws its casters' lighter levels of detail, as many
+  times as far as its texels are coarser than the nearest cascade's. A dense forest's shadows cost
+  about a third less (11.7 to 8.3 ms in a forest interior at high, 1280x720), with no change seen.
+
 - Hiding an object (`visible = false`) hides everything under it too: a hidden weapon's parts, a
   prefab copy's children. Each object keeps its own flag (`visible` reads it), and is drawn only
   while it and every object above it are visible. Lights, water surfaces, decals and the editor's
@@ -120,6 +124,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   soft shadows and a sky picture) and the air starting away from the eye (`fog_start` or
   `fog_ramp`) no longer draws about 4 times slower: the sky picture's light is summed without a
   table the card kept in slow memory for every pixel.
+- A mix group's low-pass and reverb mean the same on every sound device. They were tuned for
+  48 kHz, so a device mixing at 44.1 kHz heard a cutoff about 8% lower and a reverb about 9%
+  longer; now both are set from the device's own sample rate, and a cutoff in Hz and the
+  reverb's length are the same either way.
 
 ## [0.9.0] - 2026-12-12
 

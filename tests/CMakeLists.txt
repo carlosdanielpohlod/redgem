@@ -250,6 +250,8 @@ unit/temp_dirs_test.cpp
   unit/datagram_channel_test.cpp
   unit/datagram_wire_test.cpp
   unit/room_choice_test.cpp
+  unit/room_codes_test.cpp
+  unit/code_guessers_test.cpp
   unit/tick_pacer_test.cpp
   unit/server_command_test.cpp
   unit/server_status_test.cpp
@@ -848,6 +850,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/render_look_test.cpp
                render_system/scatter_tint_render_test.cpp
                render_system/crown_shade_render_test.cpp
+               render_system/cascade_level_render_test.cpp
                render_system/shadow_turn_render_test.cpp render_system/screen_shade_render_test.cpp render_system/water_render_test.cpp render_system/scatter_lod_render_test.cpp render_system/size_fade_render_test.cpp render_system/impostor_render_test.cpp render_system/impostor_fidelity_render_test.cpp render_system/screen_lod_render_test.cpp render_system/particle_render_test.cpp
                render_system/shadow_turn_render_test.cpp render_system/shadow_truth_render_test.cpp render_system/screen_shade_render_test.cpp render_system/water_render_test.cpp render_system/scatter_lod_render_test.cpp render_system/size_fade_render_test.cpp render_system/impostor_render_test.cpp render_system/screen_lod_render_test.cpp render_system/particle_render_test.cpp
                render_system/see_through_render_test.cpp render_system/temporal_render_test.cpp
