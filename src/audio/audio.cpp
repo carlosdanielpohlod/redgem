@@ -129,7 +129,7 @@ SoundSourceId SoundPool::play(const std::string& name, const SpatialSound& asked
   const auto wall = blocked(sound);  // (heard as it is from the start, when that can be told now)
   sound.occlusion_found = wall.has_value();
   sound.occlusion = wall.value_or(false) ? kBehindWall : kOpen;
-  sound.doppler = shift_of(sound);
+  sound.doppler = shift_of(sound);  // (it starts at its shift; later changes glide, in update)
   const auto mix = mix_of(sound);
   if (!mix) return kNoSoundSource;
   if (next_ > kMaximumSoundHandle) return kNoSoundSource;
@@ -184,8 +184,7 @@ bool SoundPool::move(SoundSourceId id, Vec3 position, Vec3 velocity) {
   const auto found = sounds_.find(id);
   if (found == sounds_.end()) return false;
   found->second.position = position;
-  found->second.velocity = velocity;
-  follow_doppler(id, found->second);
+  found->second.velocity = velocity;  // (its pitch glides to the new shift in update, not at once)
   const auto mix = mix_of(found->second);
   if (mix) driver_.mix(id, *mix);
   return mix.has_value();
@@ -205,20 +204,24 @@ bool SoundPool::set_levels(SoundSourceId id, const SoundLevels& levels) {
 }
 bool SoundPool::set_doppler(float scale) {
   if (!valid_doppler_scale(scale)) return false;
-  doppler_scale_ = scale;
-  refresh();
+  doppler_scale_ = scale;  // (every pitch glides to its new shift in update, not at once)
   return true;
 }
 float SoundPool::shift_of(const SpatialSound& sound) const {
   if (!sound.positional) return kNoShift;
   return doppler_shift(listener_.position, listener_.velocity, sound.position, sound.velocity, doppler_scale_);
 }
-// The sound's pitch follows its Doppler shift (told to the backend only when it changed).
-void SoundPool::follow_doppler(SoundSourceId id, SpatialSound& sound) {
-  const float shift = shift_of(sound);
-  if (shift == sound.doppler) return;
-  sound.doppler = shift;
-  driver_.pitch(id, heard_pitch(sound));
+// Every sound's pitch moves on by `seconds` toward its Doppler shift, smoothed (told to the
+// backend only when it changed), so a sound passing right through the listener glides instead of
+// jumping. A sound starts at its shift (see play); a move, a new listener or a new scale only
+// changes where its pitch is headed.
+void SoundPool::follow_doppler(float seconds) {
+  for (auto& [id, sound] : sounds_) {
+    const float shift = doppler_step(sound.doppler, shift_of(sound), seconds);
+    if (shift == sound.doppler) continue;
+    sound.doppler = shift;
+    driver_.pitch(id, heard_pitch(sound));
+  }
 }
 void SoundPool::set_group_volume(MixGroup group, float volume) {
   groups_.set_player_volume(group, volume);
@@ -305,7 +308,6 @@ void SoundPool::occlude(float seconds) {
 }
 void SoundPool::refresh() {
   for (auto& [id, sound] : sounds_) {
-    follow_doppler(id, sound);
     const auto mix = mix_of(sound);
     if (mix) driver_.mix(id, *mix);
   }
@@ -314,6 +316,7 @@ void SoundPool::update(float seconds) {
   for (const auto& [id, sound] : sounds_) driver_.update(id);
   reap();
   occlude(seconds);
+  follow_doppler(seconds);
   refresh();
 }
 void SoundPool::reap() {

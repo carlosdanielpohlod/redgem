@@ -90,6 +90,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - The editor no longer looks frozen while a game starts or a scene opens: the toolbar's Play
   button, Ctrl+P, the Open scene menu and the Project panel first show a note saying what is
   coming, then do it.
+- A positional sound's Doppler shift is smoothed over time instead of changing at once, so a sound
+  passing right through the listener glides down in pitch instead of jumping from high to low in
+  one frame. A sound still starts at the shift its velocity calls for, and a steady shift is
+  heard as before.
 - Water foam, waterfall ropes and foam pools look the same on every graphics card. Their noise was
   hashed through a sine, which each card and driver rounds its own way, so the pattern (how much
   foam a pool showed on dry ground, how hard a sheet's sides were) changed from one card to the
