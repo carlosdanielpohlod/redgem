@@ -11,6 +11,10 @@
 //   alpha_mode           opaque, mask or blend; alpha_cutoff 0..1 (mask)
 //   double_sided         true or false
 //   clearcoat            the coat's weight, 0..1; clearcoat_roughness 0..1
+//   normal_scale         how strongly the normal picture bumps the surface, 0..100 (1: as drawn;
+//                        glTF's normalTexture scale, kept only with a picture in the normal slot)
+//   occlusion_strength   how strongly the occlusion picture darkens it, 0..1 (glTF's
+//                        occlusionTexture strength, kept only with a picture in the occlusion slot)
 
 #include <string>
 #include <vector>
