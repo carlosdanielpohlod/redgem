@@ -175,6 +175,12 @@ Texture2D blank_map(int slot) {
   return Texture2D{rlGetTextureIdDefault(), 1, 1, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
 }
 
+// One map of a material: the texture of its image, or what a material without one shows.
+void bind_map(const std::vector<Texture2D>& textures, Material& material, int slot, int image) {
+  material.maps[slot].texture = has_texture(textures, image) ? textures[static_cast<std::size_t>(image)]
+                                                              : blank_map(slot);
+}
+
 // A texture's smaller copies add about a third to what its picture sends.
 constexpr std::size_t kMipChainNumerator = 4;
 constexpr std::size_t kMipChainDenominator = 3;
@@ -312,10 +318,7 @@ void Renderer::Impl::bind_textures(Material& material, const MaterialDesc& sourc
                                       {render_detail::kSpecularMap, source.specular.factor_image},
                                       {render_detail::kSpecularColorMap, source.specular.color_image},
                                       {render_detail::kSkinMaskMap, source.skin_mask_image}};
-  for (const auto& [slot, image] : maps) {
-    material.maps[slot].texture =
-        has_texture(textures, image) ? textures[static_cast<std::size_t>(image)] : blank_map(slot);
-  }
+  for (const auto& [slot, image] : maps) bind_map(textures, material, slot, image);
 }
 
 void Renderer::Impl::upload_new_materials(const SceneDesc& desc) {

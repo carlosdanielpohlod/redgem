@@ -280,7 +280,7 @@ void GltfReader::read_specular(const cgltf_material& material, MaterialDesc& out
 int GltfReader::skin_mask_of(const cgltf_material& material) const {
   if (material.extras.data == nullptr) return kNoIndex;
   const std::optional<double> said = get_number(parse_extras(material.extras.data).properties, props::kSkinMask);
-  if (!names_texture(said, data_.textures_count)) return kNoIndex;
+  if (!said || !names_texture(said, data_.textures_count)) return kNoIndex;
   cgltf_texture_view view{};
   view.texture = &data_.textures[static_cast<cgltf_size>(*said)];
   return image_of(view);

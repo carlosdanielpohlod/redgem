@@ -87,6 +87,10 @@ struct SpecularDesc {
   float ior = kDefaultIor;
 };
 
+// How far each channel of light spreads in skin, as a share of the farthest (linear RGB): red
+// goes farthest in human skin, green less, blue least.
+inline constexpr Vec3 kSkinScatterColor{1.0f, 0.4f, 0.25f};
+
 // Calm-water defaults, in world meters and inverse meters for absorption.
 inline constexpr float kWaterWaveHeight = 0.08f;
 inline constexpr float kWaterWavelength = 3.0f;
@@ -185,7 +189,7 @@ struct MaterialDesc {
   float scatter = 1.0f;
   // How far each channel spreads, as a share of the farthest (`scatter_color`, linear RGB): red
   // goes farthest in human skin.
-  Vec3 scatter_color{1.0f, 0.4f, 0.25f};
+  Vec3 scatter_color = kSkinScatterColor;
   // Where the material is skin, in the red of this picture (`skin_mask`): 1 skin, 0 lit as its
   // material says (eyebrows, lips, a painted nail). None: all of it.
   int skin_mask_image = kNoIndex;
