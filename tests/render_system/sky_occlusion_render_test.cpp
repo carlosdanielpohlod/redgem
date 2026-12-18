@@ -32,11 +32,11 @@ constexpr Vec3 kWallSize{80.0f, 20.0f, 0.5f};
 constexpr Vec3 kEye{0.0f, 1.7f, 6.0f};  // under the roof, looking down at the ground 6 m off
 // The sky's views wait for the scene to settle; the camera's ambient occlusion reads the frame before.
 constexpr int kFrames = render_math::kSkySettleFrames + render_math::kSkyViews + 2;
-constexpr double kRoofedMost = 0.4;     // ground under the roof is at most this bright as open ground
-constexpr double kWalledLeast = 0.4;    // ground beside the wall sees about half the sky
+constexpr double kRoofedMost = 0.4;   // ground under the roof is at most this bright as open ground
+constexpr double kWalledLeast = 0.4;  // ground beside the wall sees about half the sky
 constexpr double kWalledMost = 0.85;
-constexpr double kOpenAlike = 0.04;     // open ground is as bright as with no occlusion, within this share
-constexpr float kMiddleFrom = 0.45f;    // the middle of the picture
+constexpr double kOpenAlike = 0.04;   // open ground is as bright as with no occlusion, within this share
+constexpr float kMiddleFrom = 0.45f;  // the middle of the picture
 constexpr float kMiddleTo = 0.55f;
 constexpr float kMiddleStep = 0.01f;
 
