@@ -1,8 +1,10 @@
-// What scripts do to a Rigidbody besides moving it: forces and torques, spin, mass, gravity, sleep,
+// What scripts do to a Rigidbody besides moving it: forces and torques, spin, mass, density, gravity, sleep,
 // switching between dynamic and kinematic; and the collision layer of rigid bodies and characters.
 
 #include <mruby.h>
 
+#include "physics/body_config.hpp"
+#include "scene/props.hpp"
 #include "script/bindings/binding_helpers.hpp"
 #include "script/bindings/bindings.hpp"
 #include "script/bindings/physics_args.hpp"
@@ -59,6 +61,21 @@ mrb_value rigidbody_set_mass(mrb_state* mrb, mrb_value self) {
   const mrb_float mass = more_than(mrb, float_arg(mrb), 0.0, "a body's mass");
   physics(mrb).set_mass(alive_id(mrb, self), static_cast<float>(mass));
   return mrb_float_value(mrb, mass);
+}
+
+// Density is the object's `density` custom property: buoyancy reads it from there every step
+// (app/scene_water.cpp), so writing it here is what changes how the body floats.
+mrb_value rigidbody_density(mrb_state* mrb, mrb_value self) {
+  const GameObject& object = scene(mrb).at(alive_id(mrb, self));
+  return mrb_float_value(mrb, body_config_from_props(object.props).density);
+}
+
+mrb_value rigidbody_set_density(mrb_state* mrb, mrb_value self) {
+  const mrb_float density = more_than(mrb, float_arg(mrb), 0.0, "a body's density");
+  const ObjectId id = alive_id(mrb, self);
+  scene(mrb).at(id).props[props::kDensity] = static_cast<double>(density);
+  physics(mrb).set_sleeping(id, false);  // a settled body must float or sink at its new density
+  return mrb_float_value(mrb, density);
 }
 
 mrb_value rigidbody_kinematic(mrb_state* mrb, mrb_value self) {
@@ -122,6 +139,8 @@ void install_force_bindings(RClass* rigidbody, mrb_state* mrb) {
 void install_state_bindings(RClass* rigidbody, mrb_state* mrb) {
   mrb_define_method(mrb, rigidbody, "mass", rigidbody_mass, MRB_ARGS_NONE());
   mrb_define_method(mrb, rigidbody, "mass=", rigidbody_set_mass, MRB_ARGS_REQ(1));
+  mrb_define_method(mrb, rigidbody, "density", rigidbody_density, MRB_ARGS_NONE());
+  mrb_define_method(mrb, rigidbody, "density=", rigidbody_set_density, MRB_ARGS_REQ(1));
   mrb_define_method(mrb, rigidbody, "kinematic?", rigidbody_kinematic, MRB_ARGS_NONE());
   mrb_define_method(mrb, rigidbody, "kinematic=", rigidbody_set_kinematic, MRB_ARGS_REQ(1));
   mrb_define_method(mrb, rigidbody, "gravity_scale", rigidbody_gravity_scale, MRB_ARGS_NONE());

@@ -25,6 +25,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `rigidbody.density` and `rigidbody.density =` read and change a body's density (kilograms per
+  cubic meter, 500 unless said) while the game runs, so a script can make a floating crate sink
+  (denser than water's 1000) or a sunk one float back up. Changing it wakes a settled body.
 - MCP's `material` sets a normal map's strength (`normal_scale`, 0 to 100) and the occlusion's
   (`occlusion_strength`, 0 to 1), and `list` shows them. Each is kept only with a picture in its
   slot, given in the same call or already there; without one the call is refused whole, as an

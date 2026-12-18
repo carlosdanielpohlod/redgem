@@ -556,7 +556,9 @@ Dynamic bodies and vehicles float in any water surface (a material with `water =
 weight of what it displaces and slows it as it moves through. How deep one sits is its `density`
 custom property, in kilograms per cubic meter: water is 1000, so a crate of `density = 500` (what a
 body that does not say gets) floats half under, one of 250 a quarter under, and a stone of 2500
-sinks. Its mass only says how hard it is to push.
+sinks. Its mass only says how hard it is to push. A script reads and changes it while the game
+runs with `rigidbody.density` and `rigidbody.density =` (more than 0): a crate made denser than
+water sinks, and one made lighter floats back up.
 
 When the camera goes under the surface the picture fades into the water's color with distance and
 wobbles a little; it fades in as the camera goes under the waves, so crossing the surface never

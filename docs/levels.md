@@ -1074,7 +1074,8 @@ body's lower side is deeper and pushed harder, so a flat one rights itself, and 
 shore tips toward the dry side. Water also drags on each column as it moves (more vertically than
 horizontally), which settles bobbing in a few seconds. The object's `density` custom property
 (kilograms per cubic meter, 500 unless said) sets how deep it floats: the share of its height under
-water is its density over water's 1000; denser bodies sink. Buoyancy follows the calm surface, not
+water is its density over water's 1000; denser bodies sink. Scripts change it while the game runs
+with `rigidbody.density =` (see [gameplay](scripting/gameplay.md#float-in-water)). Buoyancy follows the calm surface, not
 the waves, and leaves sleeping bodies alone. Kinematic bodies, triggers and characters are not
 pushed.
 
