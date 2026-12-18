@@ -869,11 +869,11 @@ promise of how it will be closed.
   networks (only the clouds' known metadata addresses are refused).
 - On Windows a server's save database takes its folder's permissions: it is kept to its owner
   only on Linux and macOS.
-- A script that sets one of the engine's top-level constants to something else (`Vector3 = 5`)
-  or removes it gets an error and the constant is put back, but only once its code has run: the
-  file's top-level code, the console line, or (for a method that does it) the frame's updates.
-  Until then, the engine's calls that use the name fail with Ruby errors. Constants inside the
-  engine's classes and modules (`Input::PLAYERS`) are not watched.
+- A script that sets one of the engine's constants, at the top level or inside its classes and
+  modules (`Vector3 = 5`, `Input::PLAYERS = 5`), to something else or removes it gets an error
+  and the constant is put back, but only once its code has run: the file's top-level code, the
+  console line, or (for a method that does it) the frame's updates. Until then, the engine's
+  calls that use the name fail with Ruby errors.
 - No unit tests for the socket layer or the web requests' TLS stream on its own (only through
   requests; game connections' TLS is tested over loopback sockets only); no test of a TLS name
   that does not match its certificate, nor of a server sending interim (1xx) answers for ever.

@@ -4,6 +4,8 @@
 #include <mruby/error.h>
 #include <mruby/variable.h>
 
+#include <cstring>
+#include <unordered_set>
 #include <utility>
 
 #include "script/ruby_classes.hpp"
@@ -25,28 +27,45 @@ int collect(mrb_state* mrb, mrb_sym name, mrb_value value, void* found) {
   return 0;  // (go on)
 }
 
-RObject* top_level(mrb_state* mrb) { return reinterpret_cast<RObject*>(mrb->object_class); }
+// One constant as remember() gathers it, before its owner and value are kept.
+struct Entry {
+  mrb_value owner;
+  mrb_sym name;
+  mrb_value value;
+  std::string shown;
+};
 
-// Whether the top level still has the constant `name`, as `kept`.
-bool intact(mrb_state* mrb, mrb_sym name, mrb_value kept) {
-  RObject* top = top_level(mrb);
-  return mrb_obj_iv_defined(mrb, top, name) && mrb_obj_eq(mrb, mrb_obj_iv_get(mrb, top, name), kept);
+// Whether `now` is still the remembered `kept`. A float constant may be NaN (Float::NAN), which
+// mrb_obj_eq calls unequal to itself, so floats count as the same when their bits are.
+bool same(mrb_state* mrb, mrb_value now, mrb_value kept) {
+  if (mrb_obj_eq(mrb, now, kept)) return true;
+  if (!mrb_float_p(now) || !mrb_float_p(kept)) return false;
+  const mrb_float now_bits = mrb_float(now);
+  const mrb_float kept_bits = mrb_float(kept);
+  return std::memcmp(&now_bits, &kept_bits, sizeof(now_bits)) == 0;
+}
+
+// Whether `owner` still has the constant `name`, as `kept`.
+bool intact(mrb_state* mrb, mrb_value owner, mrb_sym name, mrb_value kept) {
+  RObject* holder = mrb_obj_ptr(owner);
+  return mrb_obj_iv_defined(mrb, holder, name) && same(mrb, mrb_obj_iv_get(mrb, holder, name), kept);
 }
 
 struct Restoring {
+  mrb_value owner;
   mrb_sym name;
   mrb_value value;
 };
 
 mrb_value set_constant(mrb_state* mrb, void* data) {
   const auto* restoring = static_cast<const Restoring*>(data);
-  mrb_obj_iv_set(mrb, top_level(mrb), restoring->name, restoring->value);
+  mrb_obj_iv_set(mrb, mrb_obj_ptr(restoring->owner), restoring->name, restoring->value);
   return mrb_nil_value();
 }
 
-// Sets the constant back; false when Ruby refused (a script froze Object, no memory left).
-bool put_back(mrb_state* mrb, mrb_sym name, mrb_value value) {
-  Restoring restoring{name, value};
+// Sets the constant back; false when Ruby refused (a script froze its owner, no memory left).
+bool put_back(mrb_state* mrb, mrb_value owner, mrb_sym name, mrb_value value) {
+  Restoring restoring{owner, name, value};
   mrb_bool failed = FALSE;
   mrb_protect_error(mrb, set_constant, &restoring, &failed);
   return !failed;
@@ -55,28 +74,49 @@ bool put_back(mrb_state* mrb, mrb_sym name, mrb_value value) {
 }  // namespace
 
 void EngineConstants::remember(mrb_state* mrb) {
-  values_ = mrb_ary_new(mrb);
-  mrb_obj_ptr(values_)->c = nullptr;  // (out of ObjectSpace's reach, as the host's other roots)
-  mrb_gc_register(mrb, values_);
-  Found found;  // (gathered first: nothing is allocated while the variables are walked)
-  mrb_iv_foreach(mrb, mrb_obj_value(mrb->object_class), collect, &found);
-  for (const auto& [name, value] : found) {
-    names_.push_back(name);
-    mrb_ary_push(mrb, values_, value);
+  // Gathered first: nothing is allocated in Ruby while the variables are walked, and every owner
+  // and value gathered stays reachable from the top level until it is kept below. The walk goes
+  // into each class and module found, so the constants inside them are remembered too; one
+  // reached by two names is walked once, under the first, and Object is not walked into again,
+  // as its constants are the top level's.
+  std::vector<Entry> entries;
+  std::vector<std::pair<mrb_value, std::string>> waiting;  // owners to walk, with the path to each
+  std::unordered_set<RClass*> walked{mrb->object_class};
+  waiting.emplace_back(mrb_obj_value(mrb->object_class), std::string());
+  for (std::size_t next = 0; next < waiting.size(); ++next) {
+    const mrb_value owner = waiting[next].first;
+    const std::string path = waiting[next].second;  // copied: waiting grows while this owner is walked
+    Found found;
+    mrb_iv_foreach(mrb, owner, collect, &found);
+    for (const auto& [name, value] : found) {
+      std::string shown = path.empty() ? mrb_sym_name(mrb, name) : path + "::" + mrb_sym_name(mrb, name);
+      entries.push_back({owner, name, value, shown});
+      if (mrb_class_p(value) && walked.insert(mrb_class_ptr(value)).second) {
+        waiting.emplace_back(value, std::move(shown));
+      }
+    }
   }
-  stuck_.assign(names_.size(), false);
+  kept_ = mrb_ary_new(mrb);
+  mrb_obj_ptr(kept_)->c = nullptr;  // (out of ObjectSpace's reach, as the host's other roots)
+  mrb_gc_register(mrb, kept_);
+  for (const Entry& entry : entries) {
+    watched_.push_back({entry.name, entry.shown, false});
+    mrb_ary_push(mrb, kept_, entry.owner);
+    mrb_ary_push(mrb, kept_, entry.value);
+  }
 }
 
 std::vector<std::string> EngineConstants::restore(mrb_state* mrb) {
   std::vector<std::string> restored;
-  for (std::size_t i = 0; i < names_.size(); ++i) {
-    const mrb_value kept = mrb_ary_ref(mrb, values_, static_cast<mrb_int>(i));
-    if (intact(mrb, names_[i], kept)) continue;
-    if (put_back(mrb, names_[i], kept)) {
-      restored.emplace_back(mrb_sym_name(mrb, names_[i]));
-    } else if (!stuck_[i]) {
-      stuck_[i] = true;
-      restored.emplace_back(std::string(mrb_sym_name(mrb, names_[i])) + kStuck);
+  for (std::size_t i = 0; i < watched_.size(); ++i) {
+    const mrb_value owner = mrb_ary_ref(mrb, kept_, static_cast<mrb_int>(2 * i));
+    const mrb_value kept = mrb_ary_ref(mrb, kept_, static_cast<mrb_int>(2 * i + 1));
+    if (intact(mrb, owner, watched_[i].name, kept)) continue;
+    if (put_back(mrb, owner, watched_[i].name, kept)) {
+      restored.push_back(watched_[i].shown);
+    } else if (!watched_[i].stuck) {
+      watched_[i].stuck = true;
+      restored.push_back(watched_[i].shown + kStuck);
     }
   }
   return restored;
