@@ -135,6 +135,13 @@ unsigned int reflectance_texture() {
   return id;
 }
 
+// What the sky asked for is known by, its file stamped before anything is loaded, so a file
+// changed while it loads is noticed at the next swap back instead of being kept as if the kept
+// picture were the new one.
+SkyCacheKey sky_key_for(const std::filesystem::path& folder, const std::string& name, std::uint32_t widest) {
+  return SkyCacheKey{folder, name, widest, name.empty() ? std::nullopt : sky_picture_stamp(folder, name)};
+}
+
 // The turn from the world into the picture: the picture is turned by `rotation`, so a direction
 // of the world is turned back by as much to find where it falls on it.
 Vector2 turn_into_picture(float rotation) { return {std::cos(-rotation), std::sin(-rotation)}; }
@@ -144,15 +151,10 @@ Vector2 turn_into_picture(float rotation) { return {std::cos(-rotation), std::si
 void Renderer::Impl::use_sky_picture(const Environment& env) {
   const std::uint32_t widest = sky_widest(quality.sky_detail);
   if (sky_drawn_as(sky_key, images_dir, env.sky_image, widest)) return;
-  // The stamp is taken before anything is loaded, so a file changed while it loads is noticed
-  // at the next swap back instead of being kept as if the kept picture were the new one.
-  SkyCacheKey key{images_dir, env.sky_image, widest,
-                  env.sky_image.empty() ? std::nullopt : sky_picture_stamp(images_dir, env.sky_image)};
-  // Taken out before the sky being replaced is put away, so putting that one away cannot push
-  // the one asked for out of the cache to make room.
+  const SkyCacheKey key = sky_key_for(images_dir, env.sky_image, widest);
   std::vector<SkyTextures> stale;
   const std::optional<SkyTextures> kept = env.sky_image.empty() ? std::nullopt : sky_cache.take(key, stale);
-  put_away(sky_cache, sky_key, sky);
+  put_away(sky_cache, sky_key, sky);  // after taking: putting away cannot evict the sky asked for
   sky_key = key;
   if (kept)
     sky = *kept;  // drawn before, its file unchanged: no reading it, no working its light out
