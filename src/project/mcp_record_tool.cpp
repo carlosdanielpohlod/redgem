@@ -13,6 +13,7 @@
 #include "core/platform.hpp"
 #include "project/cli.hpp"
 #include "project/game_templates.hpp"
+#include "project/scene_command.hpp"
 #include "project/tool_play.hpp"
 
 namespace redgem::tools::mcp {
@@ -43,20 +44,34 @@ std::string size_text(const Json& args) {
   return text;
 }
 
+// The scene the recording starts on, when the call names one: refused, with the scenes there
+// are, when the game has no scene of that name (as game_run and game_shot refuse one).
+void check_scene(const Options& options, const Json& args) {
+  if (!args.contains("scene")) return;
+  std::string error;
+  if (!named_scene_file(game_folder(options), args["scene"].get<std::string>(), error))
+    throw std::invalid_argument(error);
+}
+
 // This program, on the game, recording into `file` for as long as asked.
 std::vector<std::string> record_words(const Options& options, const Json& args, const fs::path& file) {
-  return {platform::executable_path().string(),
-          game_folder(options).string(),
-          kRecordOption,
-          file.string(),
-          kRecordSecondsOption,
-          Json(args.value("seconds", kDefaultRecordingSeconds)).dump(),
-          kRecordFpsOption,
-          std::to_string(args.value("fps", kDefaultRecordFps)),
-          kRecordSizeOption,
-          size_text(args),
-          kRecordAudioOption,
-          args.value("audio", false) ? kSoundOn : kSoundOff};
+  std::vector<std::string> words{platform::executable_path().string(),
+                                 game_folder(options).string(),
+                                 kRecordOption,
+                                 file.string(),
+                                 kRecordSecondsOption,
+                                 Json(args.value("seconds", kDefaultRecordingSeconds)).dump(),
+                                 kRecordFpsOption,
+                                 std::to_string(args.value("fps", kDefaultRecordFps)),
+                                 kRecordSizeOption,
+                                 size_text(args),
+                                 kRecordAudioOption,
+                                 args.value("audio", false) ? kSoundOn : kSoundOff};
+  if (args.contains("scene")) {
+    words.emplace_back(kSceneOption);
+    words.push_back(args["scene"].get<std::string>());
+  }
+  return words;
 }
 
 // The last of what it said: where its errors are.
@@ -141,6 +156,7 @@ Json run_recording(const std::vector<std::string>& words, const fs::path& video,
 }
 
 Json game_record(const Options& options, const Json& args) {
+  check_scene(options, args);
   const fs::path file = video_file(options, args);
   const std::vector<std::string> words = record_words(options, args, partial_file(file));  // (checked first)
   std::error_code fs_error;

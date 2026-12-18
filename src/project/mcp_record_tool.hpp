@@ -3,7 +3,8 @@
 // MCP's game_record tool: the saved game played into a video, as `redgem <game> --record` does
 // (app/recording.hpp): this program started again on the game, in a window of its own, each frame
 // a fixed step, and the video made by ffmpeg. The video goes next to the game, into
-// <game>-recordings/<name>.mp4; one already there is replaced only with confirm.
+// <game>-recordings/<name>.mp4; one already there is replaced only with confirm. `scene` names
+// the scene it starts on, as in game_run and game_shot; without it, the scene the game starts on.
 
 #include <chrono>
 #include <filesystem>

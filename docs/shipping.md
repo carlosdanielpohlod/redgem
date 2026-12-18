@@ -286,8 +286,11 @@ REDGEM_KEYSTORE_PASSWORD='...' ./build/src/redgem build my_game dist/android --t
 redgem games/arena --record trailer.mp4 --record-fps 30 --record-size 3840x2160 --record-scale 1920x1080 --record-seconds 20
 ```
 
-Options: `--record-fps`, `--record-size`, `--record-scale`, `--record-seconds` and
-`--record-audio on|off`.
+Options: `--record-fps`, `--record-size`, `--record-scale`, `--record-seconds`,
+`--record-audio on|off` and `--scene <name>`, which starts the recording on another scene
+(`scenes/<name>.glb`) than the one the game starts on, as `redgem run --scene` and
+`redgem shot --scene` do; a scene the game lacks is refused, with the scenes there are.
+`--scene` also starts `redgem <game_dir> --play` on that scene.
 
 - Each frame moves the game on by exactly 1/`--record-fps` seconds (30 unless given), however
   long it takes to draw. A scene too heavy to play smoothly still comes out smooth in the video,

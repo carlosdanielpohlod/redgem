@@ -69,6 +69,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - A dedicated server's status port can listen on an IPv6 address: `--status-bind` takes one in
   numbers, like `::1` for this machine over IPv6 or `::` for every address (`::` takes IPv4
   connections too where the system allows). The default stays `127.0.0.1`.
+- A recording can start on another scene than the one the game starts on: MCP `game_record`
+  takes `scene`, as `game_run` and `game_shot` do, and `redgem <game> --record out.mp4` takes
+  `--scene <name>` (which also starts `--play` on that scene). A scene the game lacks is
+  refused, with the scenes there are; without it, nothing changes.
 
 ### Changed
 

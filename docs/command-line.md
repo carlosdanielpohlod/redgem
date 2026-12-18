@@ -7,7 +7,9 @@ description: "redgem scene, run, shot and check: read and change scenes as text,
 For an MCP client, `redgem mcp <game> --read-only` exposes scene and API inspection over stdio.
 See [MCP tools](mcp.md) for editing, headless runs, process events and permission options.
 
-Besides opening the editor (`redgem my_game`), playing (`redgem my_game --play`), making a game
+Besides opening the editor (`redgem my_game`), playing (`redgem my_game --play`, with
+`--scene <name>` to start on another scene, as a `--record` video can: see
+[Recording a video](shipping.md#recording-a-video)), making a game
 (`redgem new`) and building one (`redgem build`), `redgem` has tools that answer in a few lines
 of text and end: they read and change a scene, play the game with no window, take a picture of
 it, look it over, and say what the scripting API has. They are made for scripts, terminals and coding assistants: what they say

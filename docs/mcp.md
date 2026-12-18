@@ -448,6 +448,7 @@ on the `PATH`. Each frame moves the game on by exactly `1/fps` seconds.
 
 | Argument | Meaning |
 |----------|---------|
+| `scene` | The scene it starts on (`scenes/<scene>.glb`, or `main` for `scene.glb`): the scene the game starts on unless given, as in `game_run` and `game_shot`. A scene the game lacks is refused, with the scenes there are. |
 | `seconds` | How long the video is: 5 unless given, at most 30. |
 | `size` | The size the game is drawn at: `1280x720` unless given, at most `3840x2160`. |
 | `fps` | Frames a second: 30 unless given, at most 60. |

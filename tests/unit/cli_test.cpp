@@ -268,3 +268,22 @@ TEST_CASE("a recording asked for wrongly is refused, saying what it needs") {
   CHECK(usage().find("--record-audio on|off") != std::string::npos);
   CHECK(usage().find("--record") != std::string::npos);
 }
+
+TEST_CASE("playing or recording can start on a named scene") {
+  const CliResult recorded = parse_cli({"games/demo", "--record", "out.mp4", "--scene", "level2"});
+  REQUIRE(recorded.ok);
+  REQUIRE(recorded.options.scene);
+  CHECK(*recorded.options.scene == "level2");
+  CHECK(developer_play_options(recorded.options).scene_name == "level2");
+  const CliResult played = parse_cli({"games/demo", "--play", "--scene", "level2"});
+  REQUIRE(played.ok);
+  CHECK(developer_play_options(played.options).scene_name == "level2");
+  // Without --scene, the game starts on its first scene, as before.
+  CHECK_FALSE(parse_cli({"games/demo", "--record", "out.mp4"}).options.scene);
+  CHECK(developer_play_options(parse_cli({"games/demo", "--play"}).options).scene_name == config::kMainSceneName);
+  CHECK(parse_cli({"games/demo", "--play", "--scene"}).error == "--scene needs a scene name");
+  // Nothing but playing starts on a scene: elsewhere --scene is refused, not ignored.
+  CHECK_FALSE(parse_cli({"games/demo", "--scene", "level2"}).ok);
+  CHECK_FALSE(parse_cli({"build", "games/demo", "out", "--scene", "level2"}).ok);
+  CHECK(usage().find("--scene name") != std::string::npos);
+}
