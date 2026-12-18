@@ -27,7 +27,7 @@ Legacy clients send `initialize`, then `notifications/initialized`, before using
 |------|--------------|
 | `scene_list` | Lists objects, taking optional `scene`, `limit` (default 50, `0` for all) and `depth`. |
 | `scene_get` | Reads one `object` by persistent `#id`, unique name or hierarchy path. |
-| `scene_edit` | Changes objects (see [Editing objects](#editing-objects)): `action` `set`, `add`, `duplicate`, `group` or `remove`, on `object` or several `objects`, with `assignments` (`key=value` strings), `kind`, `from`, `parent`, `scene`. Removal requires `confirm: true`. Saves the scene file. |
+| `scene_edit` | Changes objects (see [Editing objects](#editing-objects)): `action` `set`, `add`, `duplicate`, `group` or `remove`, on `object` or several `objects`, with `assignments` (`key=value` strings) and `object_assignments` (words of their own per object, for `set` and `duplicate`), `kind`, `from`, `parent`, `scene`. Removal requires `confirm: true`. Saves the scene file. |
 | `scene_prefab` | A [prefab placement](prefabs.md#overrides)'s overrides (see [Prefab placements](#prefab-placements)): `action` `overrides`, `override`, `revert`, `apply` or `unpack`, on `object`. |
 | `scene_diff` | Compares with an earlier scene file named by `against` (a `.glb` inside the game), or with the scene as a Git `revision` saved it (`HEAD`, `HEAD~1`, `main`, a commit hash). Takes one of the two. A scene kept in Git LFS is a pointer file at a revision (and an `against` file can be one too): that fails saying the scene is in Git LFS, instead of reading the pointer as a scene. |
 | `asset_search` | Finds the game's assets by the words of `query` in their name or folder, best match first: a line each with the kind and the path. `kind` keeps one kind (`model`, `texture`, `sound`, `script`, `prefab`: the folders `models/`, `images/`, `sounds/`, `scripts/`, `prefabs/`), `tag` the assets inside a subfolder of that name; `limit` defaults to 20 (`0` for all). It searches at most 10,000 files of each kind and says which folder held more. |
@@ -137,9 +137,9 @@ With `--editor auto`, check `editor` `status` to know whether calls reach an edi
 
 | Action | What it does |
 |--------|--------------|
-| `set` | Sets `assignments` on `object`, or on each of `objects`. |
+| `set` | Sets `assignments` on `object`, or on each of `objects`; `object_assignments` sets words of their own on the objects it names. |
 | `add` | Makes one object named `object`: empty, of a `kind`, or a copy of `from` (with its mesh, children, scripts and properties; a copy of a template is no template), under `parent` when given. |
-| `duplicate` | Copies `object` or `objects`, each with its children, named apart (`Crate.001`); `assignments` are set on each copy. |
+| `duplicate` | Copies `object` or `objects`, each with its children, named apart (`Crate.001`); `assignments` are set on each copy, and an `object_assignments` entry's words on the copy of the object it names. |
 | `group` | Makes an empty object named `object` (under `parent`, else where the first member is) and moves `objects` under it, keeping where they are in the world. |
 | `remove` | Removes `object` or `objects` with their children. Needs `confirm: true`. |
 
@@ -156,9 +156,19 @@ The assignments are those of `redgem scene set` (see [the command line](command-
 `light_range` (meters, 0 for the engine's own) and `spot_cone=inner,outer`; a camera takes
 `camera_fov` (degrees, 5 to 150), `camera_near` and `camera_far` (0 for none).
 
+`object_assignments` is a list of `{"object": ..., "assignments": [...]}` entries, for `set` and
+`duplicate` only, one entry per object. Its words are set after the shared `assignments`, so they
+win where both give a key: a shared `prop.tag` with a `position` of its own per copy. The entries
+name their objects, which need not repeat in `object` or `objects`; the shared `assignments` go
+on every object named either way. For `duplicate` an entry names the object copied and its words land on the copy, so a
+row of copies takes its places in the one call instead of a `set` per copy after it. An object
+copied with the one above it has no copy of its own, so it cannot have an entry: give its words to
+that object, or copy it on its own.
+
 ```json
 {"action": "add", "object": "Lamp", "kind": "point_light", "parent": "Hall", "assignments": ["position=0,3,0", "light_color=#ffcc88"]}
 {"action": "duplicate", "objects": ["Crate1", "Crate2"], "assignments": ["prop.tag=spare"]}
+{"action": "duplicate", "assignments": ["prop.tag=row"], "object_assignments": [{"object": "Crate1", "assignments": ["position=0,0,0"]}, {"object": "Crate2", "assignments": ["position=2,0,0"]}]}
 {"action": "group", "object": "Crates", "objects": ["Crate1", "Crate2", "Crate1.001", "Crate2.001"]}
 ```
 

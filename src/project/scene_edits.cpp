@@ -58,15 +58,50 @@ std::string id_of(const SceneDocument& document, int index) { return object_id(d
 bool names_target(const Json& args, bool object_is_new) { return !object_is_new && args.contains("object"); }
 
 // The objects `objects` names (and `object` too, when it names one rather than a new object), as
-// persistent ids, each once.
-Words targets(const SceneDocument& document, const Json& args, bool object_is_new) {
+// persistent ids, each once; none when the call names none that way.
+Words named_ids(const SceneDocument& document, const Json& args, bool object_is_new) {
   Words references = args.value("objects", Words{});
   if (names_target(args, object_is_new)) references.insert(references.begin(), args["object"].get<std::string>());
-  if (references.empty()) throw wrong("name the objects with object or objects");
   Words ids;
   for (const auto& reference : references) {
     const std::string id = id_of(document, resolve(document, reference));
     if (std::find(ids.begin(), ids.end(), id) == ids.end()) ids.push_back(id);
+  }
+  return ids;
+}
+
+Words targets(const SceneDocument& document, const Json& args, bool object_is_new) {
+  Words ids = named_ids(document, args, object_is_new);
+  if (ids.empty()) throw wrong("name the objects with object or objects");
+  return ids;
+}
+
+// One object_assignments entry: the object it names (as given, and by persistent id) and its words.
+struct ObjectWords {
+  std::string reference;
+  std::string id;
+  Words words;
+};
+
+// The call's object_assignments, each object resolved before anything changes, one entry per object.
+std::vector<ObjectWords> object_words(const SceneDocument& document, const Json& args) {
+  std::vector<ObjectWords> entries;
+  for (const auto& entry : args.value("object_assignments", Json::array())) {
+    ObjectWords one{entry.at("object").get<std::string>(), {}, entry.value("assignments", Words{})};
+    one.id = id_of(document, resolve(document, one.reference));
+    if (one.words.empty()) throw wrong("object_assignments for " + one.reference + " needs assignments");
+    const auto same = [&one](const ObjectWords& other) { return other.id == one.id; };
+    if (std::any_of(entries.begin(), entries.end(), same))
+      throw wrong("object_assignments names " + one.reference + " twice: one entry per object");
+    entries.push_back(std::move(one));
+  }
+  return entries;
+}
+
+// `ids` with the entries' objects added (those not there already), in entry order.
+Words with_entries(Words ids, const std::vector<ObjectWords>& entries) {
+  for (const auto& entry : entries) {
+    if (std::find(ids.begin(), ids.end(), entry.id) == ids.end()) ids.push_back(entry.id);
   }
   return ids;
 }
@@ -120,11 +155,41 @@ EditOutcome outcome(const SceneEdit& edit, const Words& ids) {
 
 Words words_of(const Json& args) { return args.value("assignments", Words{}); }
 
+// The shared words go on every object the call names, object_assignments entries included; with
+// no object named at all they have nowhere to go.
+void require_shared_targets(const Words& shared_ids, const std::vector<ObjectWords>& entries, const Words& words) {
+  if (!words.empty() && shared_ids.empty() && entries.empty())
+    throw wrong("assignments need object or objects to set them on; object_assignments names its own");
+}
+
+// Each entry's words on the object it names (set), after the shared words, so they win.
+void assign_entries(SceneEdit& edit, const std::vector<ObjectWords>& entries) {
+  for (const auto& entry : entries) {
+    int index = resolve(edit.document, entry.id);
+    assign(edit, index, entry.words);
+  }
+}
+
 EditOutcome set_all(SceneEdit& edit, const Json& args) {
-  const Words ids = targets(edit.document, args, false);
+  const Words shared_ids = named_ids(edit.document, args, false);
+  const std::vector<ObjectWords> entries = object_words(edit.document, args);
   const Words words = words_of(args);
-  if (words.empty()) throw wrong("set needs assignments");
-  one_step(edit.document, false, [] {}, [&] { assign_each(edit, ids, words); });
+  if (words.empty() && entries.empty()) throw wrong("set needs assignments or object_assignments");
+  require_shared_targets(shared_ids, entries, words);
+  if (words.empty()) {
+    // An object named with no words of its own would be listed as changed and not be.
+    for (const auto& id : shared_ids) {
+      const auto own = [&id](const ObjectWords& entry) { return entry.id == id; };
+      if (std::none_of(entries.begin(), entries.end(), own))
+        throw wrong(object_line(edit.document.desc(), resolve(edit.document, id)) +
+                    " gets no assignments: give assignments for all, or an object_assignments entry for it");
+    }
+  }
+  const Words ids = with_entries(shared_ids, entries);
+  one_step(edit.document, false, [] {}, [&] {
+    assign_each(edit, ids, words);
+    assign_entries(edit, entries);
+  });
   return outcome(edit, ids);
 }
 
@@ -236,16 +301,43 @@ EditOutcome add_one(SceneEdit& edit, const Json& args) {
   return adding.result;
 }
 
+// Where each entry's copy is: the copies come in the order of the roots copied, and an entry
+// names a root. An entry for an object under another copied one has no copy of its own to set.
+std::vector<std::size_t> entry_copies(const SceneDocument& document, const std::vector<int>& roots,
+                                      const std::vector<ObjectWords>& entries) {
+  std::vector<std::size_t> places;
+  for (const auto& entry : entries) {
+    const int source = resolve(document, entry.id);
+    const auto root = std::find(roots.begin(), roots.end(), source);
+    if (root == roots.end())
+      throw wrong("object_assignments names " + entry.reference +
+                  ", which is copied with the object above it: give its words to that object, or copy it on its own");
+    places.push_back(static_cast<std::size_t>(root - roots.begin()));
+  }
+  return places;
+}
+
 // Copies of the objects, each with its children (the document names them apart: "Crate.001").
+// The shared words go on each copy, then each entry's words on the copy of the object it names.
 EditOutcome duplicate_all(SceneEdit& edit, const Json& args) {
   SceneDocument& document = edit.document;
-  const std::vector<int> roots = roots_of(document, targets(document, args, false));
+  const Words shared_ids = named_ids(document, args, false);
+  const std::vector<ObjectWords> entries = object_words(document, args);
+  const Words words = words_of(args);
+  if (shared_ids.empty() && entries.empty()) throw wrong("name the objects with object or objects");
+  require_shared_targets(shared_ids, entries, words);
+  const std::vector<int> roots = roots_of(document, with_entries(shared_ids, entries));
+  const std::vector<std::size_t> places = entry_copies(document, roots, entries);
   std::vector<int> copies;
   EditOutcome result;
   const Step rest = [&] {
     Words ids;
     for (const int copy : copies) ids.push_back(id_of(document, copy));
-    assign_each(edit, ids, words_of(args));
+    assign_each(edit, ids, words);
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+      int index = resolve(edit.document, ids[places[i]]);
+      assign(edit, index, entries[i].words);
+    }
     result = outcome(edit, ids);
   };
   one_step(document, true, [&] { copies = document.duplicate(roots); }, rest);
@@ -314,11 +406,16 @@ bool misplaced_parent(const std::string& action, const Json& args) {
   return !places_under(action) && args.contains("parent");
 }
 bool adds_several(const std::string& action, const Json& args) { return action == kAdd && args.contains("objects"); }
+bool misplaced_object_assignments(const std::string& action, const Json& args) {
+  return action != kSet && action != kDuplicate && args.contains("object_assignments");
+}
 
 void require_add_options(const std::string& action, const Json& args) {
   if (misplaced_source(action, args)) throw wrong("from and kind are only accepted by add");
   if (misplaced_parent(action, args)) throw wrong("parent is only accepted by add and group");
   if (adds_several(action, args)) throw wrong("add makes one object: name it with object");
+  if (misplaced_object_assignments(action, args))
+    throw wrong("object_assignments is only accepted by set and duplicate");
 }
 
 }  // namespace

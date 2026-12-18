@@ -25,6 +25,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- MCP `scene_edit` takes `object_assignments` (`[{"object": ..., "assignments": [...]}]`) for `set`
+  and `duplicate`: words of their own per object, set after the shared `assignments`. For
+  `duplicate` an entry names the object copied and its words land on the copy, so a row of copies
+  at different places takes one call instead of a `set` per copy after the `duplicate`.
 - `--input plan.json` works with `--record` and `--play`: the game is played in its window with the
   keys, mouse, gamepads and touches of the file `redgem run --input` reads, so a recorded take of
   real play can be shot again exactly.
