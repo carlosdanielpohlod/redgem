@@ -21,7 +21,6 @@ namespace {
 constexpr float kLookSeconds = 0.02f;  // how long the server waits at a time, before looking whether to stop
 constexpr std::size_t kReadBytes = 64 * 1024;
 constexpr std::size_t kPemBytes = 4096;
-constexpr const char* kName = "CN=localhost";
 constexpr const char* kValidFrom = "20240101000000";
 constexpr const char* kValidUntil = "20990101000000";
 constexpr const char* kLengthHeader = "content-length:";
@@ -121,7 +120,7 @@ class Channel {
 
 }  // namespace
 
-// A key and a certificate for "localhost", signed by themselves, made for one test.
+// A key and a certificate for `name`, signed by themselves, made for one test.
 struct HttpTestServer::Tls {
   mbedtls_entropy_context entropy;
   mbedtls_ctr_drbg_context random;
@@ -130,7 +129,7 @@ struct HttpTestServer::Tls {
   mbedtls_ssl_config config;
   std::string pem;
 
-  Tls() {
+  explicit Tls(const std::string& name) {
     psa_crypto_init();
     mbedtls_entropy_init(&entropy);
     mbedtls_ctr_drbg_init(&random);
@@ -139,7 +138,7 @@ struct HttpTestServer::Tls {
     mbedtls_ssl_config_init(&config);
     check(mbedtls_ctr_drbg_seed(&random, mbedtls_entropy_func, &entropy, nullptr, 0), "seeding");
     make_key();
-    pem = signed_certificate();
+    pem = signed_certificate(name);
     check(mbedtls_x509_crt_parse(&certificate, reinterpret_cast<const unsigned char*>(pem.c_str()), pem.size() + 1),
           "reading the certificate");
     configure();
@@ -159,15 +158,16 @@ struct HttpTestServer::Tls {
           "making a key");
   }
 
-  std::string signed_certificate() {
+  std::string signed_certificate(const std::string& name) {
     mbedtls_x509write_cert writer;
     mbedtls_x509write_crt_init(&writer);
     unsigned char serial[] = {1};
+    const std::string named = "CN=" + name;
     mbedtls_x509write_crt_set_md_alg(&writer, MBEDTLS_MD_SHA256);
     mbedtls_x509write_crt_set_subject_key(&writer, &key);
     mbedtls_x509write_crt_set_issuer_key(&writer, &key);
-    check(mbedtls_x509write_crt_set_subject_name(&writer, kName), "naming");
-    check(mbedtls_x509write_crt_set_issuer_name(&writer, kName), "naming the issuer");
+    check(mbedtls_x509write_crt_set_subject_name(&writer, named.c_str()), "naming");
+    check(mbedtls_x509write_crt_set_issuer_name(&writer, named.c_str()), "naming the issuer");
     check(mbedtls_x509write_crt_set_serial_raw(&writer, serial, sizeof(serial)), "serial");
     check(mbedtls_x509write_crt_set_validity(&writer, kValidFrom, kValidUntil), "validity");
     check(mbedtls_x509write_crt_set_basic_constraints(&writer, 1, 0), "constraints");
@@ -186,9 +186,10 @@ struct HttpTestServer::Tls {
   }
 };
 
-HttpTestServer::HttpTestServer(Kind kind, std::string answer) : kind_(kind), answers_{std::move(answer)} {
+HttpTestServer::HttpTestServer(Kind kind, std::string answer, std::string certificate_name)
+    : kind_(kind), answers_{std::move(answer)} {
   if (kind_ == Kind::Secure) {
-    tls_ = std::make_unique<Tls>();
+    tls_ = std::make_unique<Tls>(certificate_name);
     certificate_pem_ = tls_->pem;
   }
   std::string error;

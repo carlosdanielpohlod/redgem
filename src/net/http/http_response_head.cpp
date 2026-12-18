@@ -35,22 +35,33 @@ void HttpResponseParser::read_heads() {
     }
     const std::string head = pending_.substr(0, end);
     pending_.erase(0, end + std::strlen(kHeadEnd));
-    read_head(head);
+    if (!read_head(head)) continue;
+    // Passed over, but counted: interim answers together may not outgrow a head, or a server
+    // sending them for ever would be read until the request's timeout.
+    interim_bytes_ += end + std::strlen(kHeadEnd);
+    if (interim_bytes_ > kMaxHttpHeadBytes) fail("the answer's headers are too long");
   }
 }
 
-void HttpResponseParser::read_head(const std::string& head) {
+bool HttpResponseParser::read_head(const std::string& head) {
   std::string lines = head + kLineEnd;
   std::string line;
   take_line(lines, line);
-  if (!read_status(line)) return fail("the answer is not HTTP");
+  if (!read_status(line)) {
+    fail("the answer is not HTTP");
+    return false;
+  }
   response_.headers.clear();
   while (take_line(lines, line)) {
-    if (!read_header(line)) return fail("a header of the answer makes no sense");
+    if (!read_header(line)) {
+      fail("a header of the answer makes no sense");
+      return false;
+    }
   }
-  if (response_.status < kFirstFinalStatus) return;
+  if (response_.status < kFirstFinalStatus) return true;
   head_read_ = true;
   choose_framing();
+  return false;
 }
 
 bool HttpResponseParser::read_status(const std::string& line) {

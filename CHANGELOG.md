@@ -108,6 +108,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   ropes spaced closer keep the usual streaks.
 
 ### Fixed
+- A web server sending interim (1xx) answers without end no longer keeps a request reading until
+  its timeout: once they together outgrow 64 KiB, the request fails with an error, as an answer
+  whose headers are too long does. A few interim answers before the real one are still passed
+  over, as before.
+
 - A script that sets a constant inside one of the engine's classes or modules to something else
   (`Input.const_set(:PLAYERS, 5)`) or removes it now gets the same error as one that sets a
   top-level constant, and the constant is put back. Before, only the top level was watched, so
