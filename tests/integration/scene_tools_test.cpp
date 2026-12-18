@@ -531,3 +531,77 @@ TEST_CASE("a wrong scene_edit on the files throws what to change and leaves the 
       std::invalid_argument);
   CHECK(fs::last_write_time(game.scene()) == before);
 }
+
+TEST_CASE("scene_edit object_assignments places a row of copies in one duplicate") {
+  GameCopy game("row_of_copies");
+  const auto reply = edit_files(game, mcp::Json::parse(R"({
+    "action": "duplicate",
+    "assignments": ["prop.tag=row"],
+    "object_assignments": [
+      {"object": "Coin1", "assignments": ["position=10,0,0", "name=RowCoin1"]},
+      {"object": "Coin2", "assignments": ["position=12,0,0"]}
+    ]
+  })"));
+  REQUIRE_MESSAGE(!reply["isError"].get<bool>(), reply_text(reply));
+  CHECK(has(reply_text(reply), "RowCoin1 pos=10,0,0"));
+  CHECK(has(reply_text(reply), "Coin2.001 pos=12,0,0"));
+  const SceneDesc saved = load(game.scene());
+  CHECK(approx_equal(node_named(saved, "RowCoin1").local.position, Vec3{10.0f, 0.0f, 0.0f}, test::kTolerance));
+  CHECK(approx_equal(node_named(saved, "Coin2.001").local.position, Vec3{12.0f, 0.0f, 0.0f}, test::kTolerance));
+  CHECK(get_string(node_named(saved, "RowCoin1").props, "tag") == "row");  // the shared words, on each copy
+  CHECK(get_string(node_named(saved, "Coin2.001").props, "tag") == "row");
+  CHECK(node_named(saved, "Coin1").local.position.x != doctest::Approx(10));  // the originals stay put
+}
+
+TEST_CASE("scene_edit object_assignments sets different words on each object, after the shared ones") {
+  GameCopy game("per_object_set");
+  const auto reply = edit_files(game, mcp::Json::parse(R"({
+    "action": "set",
+    "objects": ["Coin1", "Coin2"],
+    "assignments": ["scale=2", "prop.tag=shared"],
+    "object_assignments": [
+      {"object": "Coin1", "assignments": ["position=1,0,0"]},
+      {"object": "Coin2", "assignments": ["position=3,0,0", "prop.tag=own"]}
+    ]
+  })"));
+  REQUIRE_MESSAGE(!reply["isError"].get<bool>(), reply_text(reply));
+  SceneDesc saved = load(game.scene());
+  CHECK(approx_equal(node_named(saved, "Coin1").local.position, Vec3{1.0f, 0.0f, 0.0f}, test::kTolerance));
+  CHECK(approx_equal(node_named(saved, "Coin2").local.position, Vec3{3.0f, 0.0f, 0.0f}, test::kTolerance));
+  CHECK(approx_equal(node_named(saved, "Coin2").local.scale, Vec3::one() * 2.0f, test::kTolerance));
+  CHECK(get_string(node_named(saved, "Coin1").props, "tag") == "shared");
+  CHECK(get_string(node_named(saved, "Coin2").props, "tag") == "own");  // its own words win
+  // The entries name their objects: no object, objects or assignments needed beside them.
+  const auto alone = edit_files(game, mcp::Json::parse(R"({
+    "action": "set",
+    "object_assignments": [{"object": "Coin1", "assignments": ["position=5,0,0"]}]
+  })"));
+  REQUIRE_MESSAGE(!alone["isError"].get<bool>(), reply_text(alone));
+  saved = load(game.scene());
+  CHECK(approx_equal(node_named(saved, "Coin1").local.position, Vec3{5.0f, 0.0f, 0.0f}, test::kTolerance));
+}
+
+TEST_CASE("a wrong object_assignments throws what to change and leaves the file alone") {
+  GameCopy game("wrong_per_object");
+  const auto before = fs::last_write_time(game.scene());
+  const auto twice = mcp::Json::parse(R"({"action": "set", "object_assignments": [
+    {"object": "Coin1", "assignments": ["scale=2"]}, {"object": "#7", "assignments": ["scale=3"]}]})");
+  CHECK_THROWS_AS(edit_files(game, twice), std::invalid_argument);  // one entry per object, by id too
+  const auto removing = mcp::Json::parse(R"({"action": "remove", "object": "Coin1", "confirm": true,
+    "object_assignments": [{"object": "Coin1", "assignments": ["scale=2"]}]})");
+  CHECK_THROWS_AS(edit_files(game, removing), std::invalid_argument);
+  const auto shared_alone = mcp::Json::parse(R"({"action": "set", "assignments": ["scale=2"],
+    "object_assignments": [{"object": "Coin1", "assignments": ["position=1,0,0"]}]})");
+  CHECK_THROWS_AS(edit_files(game, shared_alone), std::invalid_argument);  // shared words need their objects
+  const auto one_left_out = mcp::Json::parse(R"({"action": "set", "objects": ["Coin1", "Coin2"],
+    "object_assignments": [{"object": "Coin1", "assignments": ["position=1,0,0"]}]})");
+  CHECK_THROWS_AS(edit_files(game, one_left_out), std::invalid_argument);  // Coin2 would get no words
+  const auto child = mcp::Json::parse(R"({"action": "duplicate", "objects": ["Player"],
+    "object_assignments": [{"object": "Visor", "assignments": ["position=1,0,0"]}]})");
+  CHECK_THROWS_AS(edit_files(game, child), std::invalid_argument);  // copied with the Player, no copy of its own
+  const auto bad_word = mcp::Json::parse(R"({"action": "duplicate",
+    "object_assignments": [{"object": "Coin1", "assignments": ["position=bad"]}]})");
+  CHECK_THROWS_AS(edit_files(game, bad_word), std::invalid_argument);
+  CHECK(load(game.scene()).find_node("Coin1.001") == kNoIndex);  // the copy was rolled back with its words
+  CHECK(fs::last_write_time(game.scene()) == before);
+}

@@ -1131,8 +1131,6 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   cut at 8 KiB, as any tool's text.
   Classes a snippet defines or reopens are tracked by hot reload as coming from `(game_eval)`, so
   hot reloading their script files may not go cleanly afterwards: stop and play again.
-- `scene_edit` sets the same words on each of several objects: a row of copies at different
-  places takes one `set` per copy after the `duplicate`.
 - Objects made since a scene was first saved get 16-character hexadecimal ids, longer to read
   and pass back than the numeric ids of older objects.
 - `game_shot` needs a display (Xvfb works on a server).

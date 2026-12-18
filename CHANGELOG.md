@@ -25,6 +25,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- MCP `scene_edit` takes `object_assignments` (`[{"object": ..., "assignments": [...]}]`) for `set`
+  and `duplicate`: words of their own per object, set after the shared `assignments`. For
+  `duplicate` an entry names the object copied and its words land on the copy, so a row of copies
+  at different places takes one call instead of a `set` per copy after the `duplicate`.
 - `rigidbody.density` and `rigidbody.density =` read and change a body's density (kilograms per
   cubic meter, 500 unless said) while the game runs, so a script can make a floating crate sink
   (denser than water's 1000) or a sunk one float back up. Changing it wakes a settled body.

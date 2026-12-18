@@ -125,6 +125,18 @@ TEST_CASE("MCP argument errors name the argument and what it accepts") {
   const Json long_word{{"action", "set"}, {"object", "Coin1"}, {"assignments", {std::string(4097, 'x')}}};
   CHECK(text_of(result_of(session, "scene_edit", long_word)) ==
         "assignments: item 1: is 4097 bytes; the limit is 4096");
+  const Json long_own_word = Json::parse(
+      "{\"action\":\"set\",\"object_assignments\":[{\"object\":\"Coin1\",\"assignments\":[\"" +
+      std::string(4097, 'x') + "\"]}]}");
+  CHECK(text_of(result_of(session, "scene_edit", long_own_word)) ==
+        "object_assignments: item 1: assignments: item 1: is 4097 bytes; the limit is 4096");
+  const Json entry_without_words =
+      Json::parse(R"({"action":"set","object_assignments":[{"object":"Coin1","assignments":[]}]})");
+  CHECK(text_of(result_of(session, "scene_edit", entry_without_words)) ==
+        "object_assignments: item 1: assignments: too few array items");
+  const Json entry_with_extra =
+      Json::parse(R"({"action":"set","object_assignments":[{"object":"Coin1","words":["scale=2"]}]})");
+  CHECK(contains(result_of(session, "scene_edit", entry_with_extra), "missing argument: assignments"));
 }
 
 TEST_CASE("MCP unknown tools stay protocol errors") {
@@ -237,6 +249,7 @@ TEST_CASE("scene_edit tells an agent the words its assignments take, the color o
       CHECK(description.find("tint=#rrggbb") != std::string::npos);
       CHECK(description.find("position=") != std::string::npos);
       CHECK(description.find("script+=") != std::string::npos);
+      CHECK(description.find("object_assignments") != std::string::npos);
     }
   }
 }

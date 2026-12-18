@@ -9,6 +9,11 @@
 //   group      a new empty object named `object`, the `objects` moved under it (world placement kept)
 //   remove     one object or several, with their children (`confirm` must be true)
 //
+// `object_assignments` ([{object, assignments}]) gives set and duplicate words of their own per
+// object, after the shared `assignments`: for duplicate an entry names the object copied and its
+// words land on the copy, so a row of copies takes its places in one call. Its objects need not
+// repeat in `object`/`objects`.
+//
 // Objects are named as scene_get names them (#id, path or unique name), and found again by their
 // persistent id after an edit that renumbers them.
 

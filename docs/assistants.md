@@ -86,7 +86,7 @@ ran main for 30 frames (0.5 s): 1 errors, 0 warnings
 | Need | Tool call |
 |------|-----------|
 | What is in a level | `scene_list` (50 lines unless `limit` says otherwise), then `scene_get` |
-| Move, tune, attach, copy | `scene_edit` with `assignments`, and `from` to copy an object with its mesh |
+| Move, tune, attach, copy | `scene_edit` with `assignments` (and `object_assignments` for different words per object, as a row of copies at different places), and `from` to copy an object with its mesh |
 | Place a shape, light or camera | `scene_edit` `add` with a `kind` (`cube`, `point_light`, `camera`...) |
 | Copy, group or remove several | `scene_edit` `duplicate`, `group` or `remove` with `objects` |
 | Settings, input, texts, dialogues, quests | `project` (`settings`, `set_settings`, `texts`, `set_texts`, `story`, `set_story`) |
