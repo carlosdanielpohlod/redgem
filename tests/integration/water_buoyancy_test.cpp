@@ -92,9 +92,7 @@ TEST_CASE("a dropped body floats at the depth its density says, a dense one sink
 
 TEST_CASE("a script changes a body's density and it floats or sinks at the new one") {
   auto engine = engine_for(pond_with("dynamic", kLightDensity));
-  const auto height = [&] {
-    return engine->scene().world_transform(engine->scene().find("Body")).position.y;
-  };
+  const auto height = [&] { return engine->scene().world_transform(engine->scene().find("Body")).position.y; };
   const auto settle = [&] {
     for (int i = 0; i < kSettleFrames; ++i) engine->frame(config::kDefaultFixedDeltaSeconds);
   };
