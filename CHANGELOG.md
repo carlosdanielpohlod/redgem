@@ -25,6 +25,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `--input plan.json` works with `--record` and `--play`: the game is played in its window with the
+  keys, mouse, gamepads and touches of the file `redgem run --input` reads, so a recorded take of
+  real play can be shot again exactly.
 - `rigidbody.density` and `rigidbody.density =` read and change a body's density (kilograms per
   cubic meter, 500 unless said) while the game runs, so a script can make a floating crate sink
   (denser than water's 1000) or a sunk one float back up. Changing it wakes a settled body.

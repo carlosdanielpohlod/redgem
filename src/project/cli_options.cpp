@@ -11,6 +11,7 @@
 #include "project/cli_reading.hpp"
 #include "project/editor_bridge.hpp"
 #include "project/game_build.hpp"
+#include "project/run_plan.hpp"
 #include "render/gpu_select.hpp"
 
 namespace redgem::cli {
@@ -168,6 +169,15 @@ void read_scene(Reading& reading) {
   reading.result.options.scene = *name;
 }
 
+// The planned input the game is played with, in place of the player's.
+void read_input(Reading& reading) {
+  const auto file = value(reading);
+  if (!file) {
+    fail(reading, tr("project.cli.input_needs_file"));
+    return;
+  }
+  reading.result.options.input = *file;
+}
 
 constexpr Option kOptions[] = {
     {command_line::kHelpOption, read_help},
@@ -191,6 +201,7 @@ constexpr Option kOptions[] = {
     {kRecordSecondsOption, read_record_seconds},
     {kRecordAudioOption, read_record_audio},
     {kSceneOption, read_scene},
+    {tools::kInputOption, read_input},
 };
 
 }  // namespace

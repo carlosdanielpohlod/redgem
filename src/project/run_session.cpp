@@ -10,6 +10,7 @@
 #include "core/safe_path.hpp"
 #include "core/short_text.hpp"
 #include "core/translations.hpp"
+#include "project/input_playback.hpp"
 
 namespace redgem::tools {
 namespace {
@@ -27,7 +28,7 @@ std::string short_value(std::string_view text) {
 
 class RunSession {
  public:
-  RunSession(Engine& engine, const RunPlan& plan) : engine_(engine), plan_(plan) {}
+  RunSession(Engine& engine, const RunPlan& plan) : engine_(engine), plan_(plan), playback_(plan.input) {}
 
   RunOutcome run(long long frames) {
     while (outcome_.frames < frames && !engine_.finished() && !stopped()) step();
@@ -48,23 +49,6 @@ class RunSession {
   RunScreen screen() {
     const ScriptContext& context = engine_.script_context();
     return {static_cast<float>(context.screen_width), static_cast<float>(context.screen_height)};
-  }
-
-  // What the last event held for its frame only is let go of the frame after it.
-  void end_pulses() {
-    if (pulsing_ != nullptr) end_run_pulses(engine_.scripted_input(), *pulsing_);
-    pulsing_ = nullptr;
-  }
-
-  bool input_due() const {
-    return next_input_ < plan_.input.size() && plan_.input[next_input_].frame == outcome_.frames;
-  }
-
-  void input() {
-    end_pulses();
-    if (!input_due()) return;
-    pulsing_ = &plan_.input[next_input_++];
-    apply_run_input(engine_.scripted_input(), *pulsing_, screen(), plugged_);
   }
 
   // (Out of a --profile's samples: the run's own expressions are not the game's scripts.)
@@ -111,7 +95,7 @@ class RunSession {
   }
 
   void step() {
-    input();
+    playback_.advance(engine_.scripted_input(), screen());
     engine_.frame(engine_.fixed_delta());
     ++outcome_.frames;
     assertion();
@@ -122,9 +106,7 @@ class RunSession {
   Engine& engine_;
   const RunPlan& plan_;
   RunOutcome outcome_;
-  std::size_t next_input_ = 0;
-  const RunInput* pulsing_ = nullptr;  // the event applied on the frame before
-  PluggedPads plugged_{};
+  InputPlayback playback_;
   bool reached_ = false;
   bool truncated_ = false;
 };

@@ -292,6 +292,12 @@ Options: `--record-fps`, `--record-size`, `--record-scale`, `--record-seconds`,
 `redgem shot --scene` do; a scene the game lacks is refused, with the scenes there are.
 `--scene` also starts `redgem <game_dir> --play` on that scene.
 
+`--input plan.json` plays the recording with keys, a mouse, gamepads or touches from a file, so a
+take of real play comes out the same every time and can be shot again after a change. The file is
+the one `redgem run --input` reads ([its events](command-line.md#redgem-run-play-with-no-window)), each
+event at a zero-based frame of the video. The machine's own keyboard and mouse are left out, and
+the pointer is not captured. It works with `--play` too, one step of the plan a frame drawn.
+
 - Each frame moves the game on by exactly 1/`--record-fps` seconds (30 unless given), however
   long it takes to draw. A scene too heavy to play smoothly still comes out smooth in the video,
   and so do the wind, film grain and everything else that moves with time.

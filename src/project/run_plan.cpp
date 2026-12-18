@@ -91,10 +91,10 @@ nlohmann::json input_json(const std::vector<std::uint8_t>& bytes) {
 std::string read_input(const ToolLine& line, long long frames, RunPlan& plan) {
   const auto file = line.value(kInputOption);
   if (!file) return {};
-  const auto bytes = read_file_up_to(*file, kMostInputBytes);
-  if (!bytes) return tr("project.run.bad_input_file", {{"file", printable(*file)}});
-  const std::string problem = read_events(input_json(*bytes), frames, plan.input);
-  return problem.empty() ? order_events(plan.input) : problem;
+  auto read = read_input_plan(*file, frames);
+  if (const auto* problem = std::get_if<std::string>(&read)) return *problem;
+  plan.input = std::move(std::get<std::vector<RunInput>>(read));
+  return {};
 }
 
 std::string read_expressions(const ToolLine& line, RunPlan& plan) {
@@ -110,6 +110,16 @@ std::string read_expressions(const ToolLine& line, RunPlan& plan) {
 }
 
 }  // namespace
+
+std::variant<std::vector<RunInput>, std::string> read_input_plan(const std::filesystem::path& file, long long frames) {
+  const auto bytes = read_file_up_to(file, kMostInputBytes);
+  if (!bytes) return tr("project.run.bad_input_file", {{"file", printable(file.string())}});
+  std::vector<RunInput> events;
+  std::string problem = read_events(input_json(*bytes), frames, events);
+  if (problem.empty()) problem = order_events(events);
+  if (!problem.empty()) return problem;
+  return events;
+}
 
 std::variant<RunPlan, std::string> read_run_plan(const ToolLine& line, long long frames) {
   RunPlan plan;

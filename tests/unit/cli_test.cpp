@@ -269,6 +269,21 @@ TEST_CASE("a recording asked for wrongly is refused, saying what it needs") {
   CHECK(usage().find("--record") != std::string::npos);
 }
 
+TEST_CASE("playing or recording can read planned input instead of the player's") {
+  const CliResult recorded = parse_cli({"games/demo", "--record", "out.mp4", "--input", "plan.json"});
+  REQUIRE(recorded.ok);
+  REQUIRE(recorded.options.input);
+  CHECK(*recorded.options.input == "plan.json");
+  CHECK_FALSE(developer_play_options(recorded.options).capture_cursor);  // the pointer stays the person's
+  CHECK(parse_cli({"games/demo", "--play", "--input", "plan.json"}).ok);
+  const CliResult played = parse_cli({"games/demo", "--play"});
+  CHECK_FALSE(played.options.input);
+  CHECK(developer_play_options(played.options).capture_cursor);
+  CHECK_FALSE(parse_cli({"games/demo", "--play", "--input"}).ok);
+  CHECK_FALSE(parse_cli({"games/demo", "--input", "plan.json"}).ok);
+  CHECK(usage().find("--input plan.json") != std::string::npos);
+}
+
 TEST_CASE("playing or recording can start on a named scene") {
   const CliResult recorded = parse_cli({"games/demo", "--record", "out.mp4", "--scene", "level2"});
   REQUIRE(recorded.ok);

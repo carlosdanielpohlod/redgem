@@ -35,6 +35,8 @@ struct CliOptions {
   RecordOptions record;
   // --scene <name>: the scene playing starts on (with --play or --record); none: the game's first.
   std::optional<std::string> scene;
+  // --input <plan.json>: planned input the game reads in place of the devices (with --play or --record).
+  std::optional<std::filesystem::path> input;
   bool editor_bridge = false;  // --editor-bridge: opt-in authenticated local tooling
   // --editor-bridge-address <address>: the bridge, listening there (tools::bridge_address_allowed)
   std::string editor_bridge_address;
