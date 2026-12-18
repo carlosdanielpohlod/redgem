@@ -5,6 +5,7 @@
 #include <doctest/doctest.h>
 
 #include <filesystem>
+#include <fstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -86,6 +87,20 @@ class GameCopy {
   CeilingAtTemp ceiling_;
   fs::path dir_;
 };
+
+// A Git LFS pointer file, as Git LFS writes one in place of a scene it keeps.
+std::string lfs_pointer() {
+  return "version https://git-lfs.github.com/spec/v1\n"
+         "oid sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+         "size 12345\n";
+}
+
+void write_file(const fs::path& file, const std::string& text) {
+  std::ofstream out(file, std::ios::binary | std::ios::trunc);
+  out << text;
+  out.close();
+  REQUIRE(out);
+}
 
 ToolResult scene_tool(std::vector<std::string> words) {
   words.insert(words.begin(), kSceneCommand);
@@ -178,4 +193,73 @@ TEST_CASE("MCP scene_diff takes a revision or an earlier save, one of them") {
   CHECK_THROWS_AS(mcp::invoke(options, "scene_diff", {{"against", "scripts/coin.rb"}}), std::invalid_argument);
   CHECK(mcp::invoke(options, "scene_diff", {{"revision", "no-such-branch"}})["isError"] == true);
   CHECK_THROWS_AS(mcp::invoke(options, "asset_search", {{"query", "--help"}}), std::invalid_argument);
+}
+
+TEST_CASE("scene diff says a scene kept in Git LFS is a pointer file, at a revision and on disk") {
+  const GameCopy game("lfs_pointer", true);
+  // The scene as Git LFS keeps it: the pointer committed, the scene itself back in the folder.
+  write_file(game.scene(), lfs_pointer());
+  REQUIRE(git(game.dir(), {"commit", "-q", "-a", "-m", "pointer"}));
+  fs::copy_file(kPlatformer / "scene.glb", game.scene(), fs::copy_options::overwrite_existing);
+  const ToolResult revision = scene_tool({"diff", game.dir(), "--against", "HEAD"});
+  CHECK(revision.exit_code == kExitFailure);
+  CHECK(has(revision.err, "Git keeps scene.glb at HEAD in Git LFS"));
+  CHECK(has(revision.err, "its pointer file, not the scene itself"));
+  // The commit before it holds the scene itself, and still compares.
+  const ToolResult scene = scene_tool({"diff", game.dir(), "--against", "HEAD~1"});
+  CHECK_MESSAGE(scene.exit_code == kExitSuccess, scene.err);
+  CHECK(has(scene.out, "no object changes"));
+  // An earlier save on disk that is a pointer file says the same of itself.
+  const fs::path before = fs::path(game.dir()) / "before.glb";
+  write_file(before, lfs_pointer());
+  const ToolResult file = scene_tool({"diff", game.dir(), "--against", before.string()});
+  CHECK(file.exit_code == kExitFailure);
+  CHECK(has(file.err, "is a Git LFS pointer file, not the scene itself"));
+  // MCP's scene_diff answers with the same words, both ways.
+  mcp::Options options;
+  options.game = game.dir();
+  options.read_only = true;
+  const mcp::Json by_revision = mcp::invoke(options, "scene_diff", {{"revision", "HEAD"}});
+  CHECK(by_revision["isError"].get<bool>());
+  CHECK(has(by_revision["content"][0]["text"].get<std::string>(), "in Git LFS"));
+  const mcp::Json by_file = mcp::invoke(options, "scene_diff", {{"against", "before.glb"}});
+  CHECK(by_file["isError"].get<bool>());
+  CHECK(has(by_file["content"][0]["text"].get<std::string>(), "Git LFS pointer file"));
+}
+
+TEST_CASE("only a whole Git LFS pointer file is taken for one") {
+  const GameCopy game("lfs_lookalikes", false);
+  const fs::path candidate = fs::path(game.dir()) / "candidate.glb";
+  const std::string pointer = lfs_pointer();
+  write_file(candidate, pointer);
+  CHECK(is_git_lfs_pointer(candidate));
+  // An extension line, and Windows line ends, are still the pointer Git LFS wrote.
+  write_file(candidate, pointer + "ext-0-foo sha256:0123456789abcdef\n");
+  CHECK(is_git_lfs_pointer(candidate));
+  std::string crlf;
+  for (const char letter : pointer) crlf += letter == '\n' ? "\r\n" : std::string(1, letter);
+  write_file(candidate, crlf);
+  CHECK(is_git_lfs_pointer(candidate));
+  // A scene itself, and texts that only look like a pointer, are not one.
+  CHECK_FALSE(is_git_lfs_pointer(game.scene()));
+  const std::string version = "version https://git-lfs.github.com/spec/v1\n";
+  const std::string oid = "oid sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n";
+  // No size, no oid, a short or capital hash, a size with a leading zero or words after it, the
+  // oid twice, a blank line or words after the pointer, and words before it.
+  std::vector<std::string> lookalikes;
+  lookalikes.push_back(version + oid);
+  lookalikes.push_back(version + "size 12345\n");
+  lookalikes.push_back(version + "oid sha256:0123456789abcdef\nsize 12345\n");
+  lookalikes.push_back(version +
+                       "oid sha256:0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF\nsize 12345\n");
+  lookalikes.push_back(version + oid + "size 012345\n");
+  lookalikes.push_back(version + oid + "size 12345\n" + oid);
+  lookalikes.push_back(pointer + "\n");
+  lookalikes.push_back(pointer + "a scene that says so\n");
+  lookalikes.push_back("a scene\n" + pointer);
+  lookalikes.push_back(version + oid + "size 12345 bytes\n");
+  for (const std::string& lookalike : lookalikes) {
+    write_file(candidate, lookalike);
+    CHECK_FALSE_MESSAGE(is_git_lfs_pointer(candidate), lookalike);
+  }
 }

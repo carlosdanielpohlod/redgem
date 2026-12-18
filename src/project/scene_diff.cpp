@@ -2,10 +2,14 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
+#include <fstream>
 #include <map>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -28,6 +32,26 @@ constexpr std::size_t kMaxLabelBytes = 96;
 constexpr std::size_t kMaxValueBytes = 256;
 constexpr std::size_t kQuaternionFields = 4;
 constexpr int kDiffDecimals = 6;
+// A Git LFS pointer file, as Git LFS writes it: its version line first, then one `key value`
+// line each for the object's `oid` and `size` (and any `ext-` extension lines), and nothing
+// else. It is a small text file, never a scene's size.
+constexpr std::string_view kLfsVersionLine = "version https://git-lfs.github.com/spec/v1";
+constexpr std::string_view kLfsOidKey = "oid";
+constexpr std::string_view kLfsSizeKey = "size";
+constexpr std::string_view kLfsOidPrefix = "sha256:";
+constexpr std::string_view kLfsExtensionPrefix = "ext-";
+constexpr std::string_view kHexLetters = "0123456789abcdef";
+constexpr std::string_view kDigits = "0123456789";
+constexpr std::string_view kExtensionNameLetters = "abcdefghijklmnopqrstuvwxyz0123456789-_";
+constexpr std::string_view kValueBreaks = " \t\r";
+constexpr char kKeyValueSpace = ' ';
+constexpr char kExtensionDash = '-';
+constexpr char kLineEnd = '\n';
+constexpr char kCarriageReturn = '\r';
+constexpr char kLeadingZero = '0';
+constexpr std::size_t kSha256HexLetters = 64;
+constexpr std::size_t kLeastLfsPointerLines = 3;  // the version, the oid and the size
+constexpr std::uintmax_t kMostLfsPointerBytes = 1024;
 
 struct FieldChange {
   std::string field;
@@ -238,6 +262,91 @@ class Difference {
   std::size_t added_ = 0, removed_ = 0, changed_ = 0;
 };
 
+namespace fs = std::filesystem;
+
+bool only_letters(std::string_view text, std::string_view letters) {
+  return std::all_of(text.begin(), text.end(),
+                     [letters](char letter) { return letters.find(letter) != std::string_view::npos; });
+}
+
+bool starts_with(std::string_view text, std::string_view start) { return text.substr(0, start.size()) == start; }
+
+// An `oid` value as Git LFS writes it: `sha256:` and the hash in small hex letters.
+bool lfs_oid_value(std::string_view value) {
+  if (!starts_with(value, kLfsOidPrefix)) return false;
+  const std::string_view hash = value.substr(kLfsOidPrefix.size());
+  return hash.size() == kSha256HexLetters && only_letters(hash, kHexLetters);
+}
+
+// A `size` value: the scene's bytes as a whole number, with no leading zero.
+bool lfs_size_value(std::string_view value) {
+  return !value.empty() && value.front() != kLeadingZero && only_letters(value, kDigits);
+}
+
+// An extension line's key: `ext-<priority>-<name>`, as in `ext-0-foo`.
+bool lfs_extension_key(std::string_view key) {
+  if (!starts_with(key, kLfsExtensionPrefix)) return false;
+  const std::string_view rest = key.substr(kLfsExtensionPrefix.size());
+  const std::size_t dash = rest.find(kExtensionDash);
+  if (dash == std::string_view::npos || dash == 0) return false;
+  const std::string_view name = rest.substr(dash + 1);
+  return only_letters(rest.substr(0, dash), kDigits) && !name.empty() && only_letters(name, kExtensionNameLetters);
+}
+
+// What a pointer file has said so far: which of its two lines it has given, and every key seen
+// (a key twice is no pointer file Git LFS wrote).
+struct LfsPointer {
+  bool oid = false;
+  bool size = false;
+  std::set<std::string_view> keys;
+};
+
+// One line after the version line; whether it is a line a pointer file holds.
+bool lfs_line(std::string_view line, LfsPointer& pointer) {
+  const std::size_t space = line.find(kKeyValueSpace);
+  if (space == std::string_view::npos || space == 0 || space + 1 == line.size()) return false;
+  const std::string_view key = line.substr(0, space);
+  const std::string_view value = line.substr(space + 1);
+  if (value.find_first_of(kValueBreaks) != std::string_view::npos) return false;
+  if (!pointer.keys.insert(key).second) return false;
+  if (key == kLfsOidKey) {
+    pointer.oid = lfs_oid_value(value);
+    return pointer.oid;
+  }
+  if (key == kLfsSizeKey) {
+    pointer.size = lfs_size_value(value);
+    return pointer.size;
+  }
+  return lfs_extension_key(key);
+}
+
+// The lines of `text`, without their line ends (a `\r` before one goes with it).
+std::vector<std::string_view> lines_of(std::string_view text) {
+  std::vector<std::string_view> lines;
+  while (!text.empty()) {
+    const std::size_t end = text.find(kLineEnd);
+    std::string_view line = text.substr(0, end);
+    if (!line.empty() && line.back() == kCarriageReturn) line.remove_suffix(1);
+    lines.push_back(line);
+    if (end == std::string_view::npos) break;
+    text = text.substr(end + 1);
+  }
+  return lines;
+}
+
+// What `file` holds, when it is small enough to be a pointer file; nothing when it is not there,
+// cannot be read, or holds more than a pointer file ever does.
+std::optional<std::string> pointer_sized_text(const fs::path& file) {
+  std::error_code error;
+  const std::uintmax_t bytes = fs::file_size(file, error);
+  if (error || bytes == 0 || bytes > kMostLfsPointerBytes) return std::nullopt;
+  std::ifstream in(file, std::ios::binary);
+  std::string text(static_cast<std::size_t>(bytes), '\0');
+  in.read(text.data(), static_cast<std::streamsize>(bytes));
+  if (in.gcount() != static_cast<std::streamsize>(bytes)) return std::nullopt;
+  return text;
+}
+
 }  // namespace
 
 std::string scene_difference(const SceneDesc& before, const SceneDesc& after, const std::string& name,
@@ -245,8 +354,21 @@ std::string scene_difference(const SceneDesc& before, const SceneDesc& after, co
   return Difference(before, after, name, limit).run();
 }
 
+bool is_git_lfs_pointer(const std::filesystem::path& file) {
+  const std::optional<std::string> text = pointer_sized_text(file);
+  if (!text) return false;
+  const std::vector<std::string_view> lines = lines_of(*text);
+  if (lines.size() < kLeastLfsPointerLines || lines.front() != kLfsVersionLine) return false;
+  LfsPointer pointer;
+  for (std::size_t line = 1; line < lines.size(); ++line) {
+    if (!lfs_line(lines[line], pointer)) return false;
+  }
+  return pointer.oid && pointer.size;
+}
+
 ToolResult compare_scene_file(const SceneDesc& current, const std::string& name, const std::filesystem::path& baseline,
                               std::size_t limit) {
+  if (is_git_lfs_pointer(baseline)) return failed(tr("project.scene.lfs_pointer_file", {{"file", baseline.string()}}));
   try {
     const LoadResult before = load_gltf_scene(baseline.string());
     if (!before.ok) return failed(before.error);

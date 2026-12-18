@@ -1057,10 +1057,12 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
 - `redgem scene diff` compares loaded object content against an earlier scene file or the scene
   a Git revision saved (`--against HEAD~1`), but does not compare unused assets or unsupported
   glTF data. A revision is read with `git show`, so it needs `git` on the `PATH`; a scene kept in
-  Git LFS reads as its pointer file there, not as a scene. A revision is a branch, tag or commit
-  with `~N`, `^N` or `@{N}`; ranges and `rev:path` forms are refused. A connected editor runs
-  `git` while it answers MCP's `scene_diff` with a `revision`, so a slow repository holds its
-  frame for that long.
+  Git LFS is a pointer file there, not the scene, so the diff fails saying the scene is in Git
+  LFS (and an earlier save that is a pointer file on disk says the same of itself): fetch that
+  scene with Git LFS into a file of its own and compare with that file. A revision is a branch,
+  tag or commit with `~N`, `^N` or `@{N}`; ranges and `rev:path` forms are refused. A connected
+  editor runs `git` while it answers MCP's `scene_diff` with a `revision`, so a slow repository
+  holds its frame for that long.
 - The asset search (`redgem assets`, MCP `asset_search`) knows an asset's kind by its folder and
   its tags by the subfolders it sits in: a game has no tag files or other metadata, so nothing
   inside a file (a model's mesh names, a script's classes) is searched. It reads at most 10,000

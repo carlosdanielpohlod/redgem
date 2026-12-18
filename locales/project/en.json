@@ -272,6 +272,10 @@
       "scene diff needs one of --against <before.glb> (an earlier save of the same scene) and --revision <revision> (a Git revision: HEAD, HEAD~1, main); --against takes a revision too",
   "project.scene.diff_none": "no object changes",
   "project.scene.diff_summary": "scene {scene}: +{added} -{removed} ~{changed} objects",
+  "project.scene.lfs_pointer_file":
+      "{file} is a Git LFS pointer file, not the scene itself: the scene it points at is kept in Git LFS, so there is nothing to compare with; fetch the scene with Git LFS and compare with the fetched file",
+  "project.scene.lfs_pointer_revision":
+      "Git keeps {file} at {revision} in Git LFS: what git show reads there is its pointer file, not the scene itself, so there is nothing to compare with; fetch that scene with Git LFS into a file of its own and compare with it (--against <before.glb>)",
   "project.scene.list_header": "scene {scene}: {count} objects (#id name, then what differs from the defaults)",
   "project.scene.list_more": "+{count} more not shown (--depth N, --limit N; --limit 0 shows all)",
   "project.scene.needs_count": "--depth and --limit need a whole number, 0 or more",

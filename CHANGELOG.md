@@ -179,6 +179,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - While the game runs in the editor, the selected NPCs' gizmos show their texts too (an
   Interactable's prompt, a Schedule's plan), written over the game where its camera shows them,
   also with the game fullscreen. Only their lines were drawn.
+- `redgem scene diff` (and MCP's `scene_diff`) says when the scene it would compare with is kept
+  in Git LFS: at a Git revision `git show` reads the pointer file Git keeps there, not the scene,
+  and an earlier save on disk can be that pointer too. Both now fail saying so, instead of
+  reading the pointer as a scene; fetch that scene with Git LFS into a file of its own and
+  compare with that file.
 
 ## [0.9.0] - 2026-12-12
 
