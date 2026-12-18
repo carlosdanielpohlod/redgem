@@ -133,6 +133,8 @@ class EditorApp {
   bool npc_gizmos_shown() const { return npc_gizmos_; }
   // Those of the selection now: from their properties while editing, from their parts while the game runs.
   std::vector<NpcGizmo> selected_npc_gizmos();
+  // How many NPC gizmo texts (prompts, plans) the Scene view drew in the last frame.
+  std::size_t npc_labels_drawn() const { return npc_labels_drawn_; }
   // What the panels remember between frames (searches, half-typed names, the console's filters):
   // this editor's own, new with every game opened.
   ui::PanelState& panel_state() { return panel_state_; }
@@ -395,7 +397,11 @@ class EditorApp {
   void draw_viewport_image();
   // What the Scene view shows only while editing: the selected NPCs' labels, and a drop target.
   void draw_editing_overlays();
+  // The texts of the selected NPCs' gizmos while the game runs, from what the frame's game was fed.
+  void draw_playing_overlays();
   void draw_npc_labels(const std::vector<NpcGizmo>& gizmos);
+  // The selection's gizmos while the game runs, asked of its scripts once a frame (none while editing).
+  void take_playing_gizmos();
   void draw_viewport_drop_target();
   // What was dropped on a point of the Scene view (viewport pixels).
   void drop_prefab(const char* file, float x, float y);
@@ -557,6 +563,8 @@ class EditorApp {
   int window_settle_frames_ = 0;
   bool physics_debug_ = false;
   bool npc_gizmos_ = true;
+  std::vector<NpcGizmo> playing_gizmos_;  // the selection's while the game runs, this frame's
+  std::size_t npc_labels_drawn_ = 0;
   bool gizmo_dragging_ = false;
   group_transform::Drag group_drag_;                // the gizmo drag in progress, from where it began
   std::optional<box_select::ViewPoint> box_start_;  // where the left button went down in the view, while held

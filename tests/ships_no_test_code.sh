@@ -10,6 +10,7 @@
 set -uo pipefail
 
 # The Ruby modules of tests, the flags that once ran them, a native and a log line of theirs.
+# Whole words only: --tests-timeout is the check command's own flag, not the old --test.
 MARKERS=("TestInput" "TestScreen" "SystemTest" "RedGemTest" "--ruby-test" "--test" "--headless" "leave_note" "system test" "test-saves" "redgem-test-notes")
 TEMPLATES_OPTION="--templates"
 
@@ -37,7 +38,7 @@ for PROGRAM in "$@"; do
   [[ -n "${texts}" ]] || { echo "strings read nothing from ${PROGRAM}"; exit 2; }
   texts="$(own_texts <<<"${texts}")"
   for marker in "${MARKERS[@]}"; do
-    lines="$(grep -F -- "${marker}" <<<"${texts}" | head -5)"
+    lines="$(grep -wF -- "${marker}" <<<"${texts}" | head -5)"
     [[ -z "${lines}" ]] && continue
     found=1
     echo "test code in ${PROGRAM}: \"${marker}\""

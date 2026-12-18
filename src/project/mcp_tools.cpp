@@ -21,6 +21,7 @@
 #include "project/mcp_net_tool.hpp"
 #include "project/mcp_record_tool.hpp"
 #include "project/check_command.hpp"
+#include "project/game_tests.hpp"
 #include "project/run_plan.hpp"
 #include "project/mcp_import_settings_tool.hpp"
 #include "project/mcp_project_tools.hpp"
@@ -108,7 +109,15 @@ Words run_words(const Options& options, const Json& args) {
 
 Words check_words(const Options& options, const Json& args) {
   Words words{kCheckCommand, options.game.string()};
-  if (args.value("run_tests", false)) words.emplace_back(kRunTestsOption);
+  if (!args.value("run_tests", false)) {
+    if (args.contains("tests_timeout")) throw std::invalid_argument("tests_timeout needs run_tests=true");
+    return words;
+  }
+  words.emplace_back(kRunTestsOption);
+  // The limit is always said, so a test that never ends cannot hold the server for good: the
+  // caller's tests_timeout, or the default the check command would take anyway.
+  words.emplace_back(kTestsTimeoutOption);
+  words.push_back(std::to_string(args.value("tests_timeout", static_cast<int>(kDefaultTestsLimit.count()))));
   return words;
 }
 

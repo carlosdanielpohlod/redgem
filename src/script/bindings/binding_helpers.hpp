@@ -106,8 +106,9 @@ std::string to_name(mrb_state* mrb, mrb_value value);
 // name that stands for nothing.
 template <typename Found>
 Found known(mrb_state* mrb, const std::optional<Found>& found, const char* unknown, const std::string& name) {
-  if (!found) mrb_raisef(mrb, E_ARGUMENT_ERROR, unknown, name.c_str());
-  return *found;
+  if (found) return *found;
+  mrb_raisef(mrb, E_ARGUMENT_ERROR, unknown, name.c_str());
+  return {};
 }
 // Whether a number is finite and small enough to become a float.
 bool fits_a_float(mrb_float value);

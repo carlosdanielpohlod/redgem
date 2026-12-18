@@ -22,7 +22,8 @@ class DatabaseSlot;
 // it from their own threads: one call at a time, each whole. Writing a key (set, remove, update)
 // also holds that key's own lock (see KeyLocks): update reads the key, makes its new value and
 // writes it with no other room's write of that key in between, while rooms changing other keys go
-// on (the change itself runs under the key's lock only, not the database's).
+// on (the change itself runs under the key's lock only, not the database's). Clearing holds the
+// whole save (or slot) against its writers, so no update writes its key back after a clear.
 class SaveDatabase final : public SaveStore {
  public:
   // Opens the database at `file`, made (with its folder) if there is none yet; with an empty path,

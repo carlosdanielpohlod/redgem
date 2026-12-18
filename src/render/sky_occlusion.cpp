@@ -86,7 +86,9 @@ void redraw_sky_views(SkyViews& views) {
 
 SkyTile sky_tile(int view) {
   const float tile = 1.0f / static_cast<float>(kSkyTilesAcross);
-  return {static_cast<float>(view % kSkyTilesAcross) * tile, static_cast<float>(view / kSkyTilesAcross) * tile};
+  const int column = view % kSkyTilesAcross;
+  const int row = view / kSkyTilesAcross;  // whole rows down the atlas
+  return {static_cast<float>(column) * tile, static_cast<float>(row) * tile};
 }
 
 }  // namespace redgem::render_math

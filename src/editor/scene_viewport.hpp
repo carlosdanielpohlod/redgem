@@ -70,6 +70,8 @@ class GameView final : public Presenter {
   // Lines the editor adds to the game's debug pass (the selection's NPC gizmos), until replaced.
   void set_gizmo_lines(std::vector<DebugDrawItem> lines) { gizmo_lines_ = std::move(lines); }
   bool physics_debug_truncated() const { return physics_debug_truncated_; }
+  // Whether the view shows a picture the game drew at its size now, through the view's camera.
+  bool picture_fits_view() const { return presented_width_ == view_.width && presented_height_ == view_.height; }
   // The view is there for as long as the editor is: closing the window is the editor's business.
   bool open() const override { return true; }
   float frame_seconds() const override;
@@ -89,6 +91,8 @@ class GameView final : public Presenter {
   std::vector<DebugDrawItem> gizmo_lines_;
   DebugDrawBuffer physics_commands_;
   bool physics_debug_truncated_ = false;
+  int presented_width_ = 0;  // the size of the game's last picture (none drawn yet)
+  int presented_height_ = 0;
   bool pointer_granted(bool wanted) const { return input_.enabled && wanted; }
 
   Window& window_;

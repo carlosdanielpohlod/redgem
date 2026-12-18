@@ -30,10 +30,14 @@ mrb_value shown_from_linear(mrb_state* mrb, float linear) {
   return channel_shown(mrb, srgb_from_linear(std::clamp(linear, 0.0f, 1.0f)));
 }
 
+[[noreturn]] void raise_no_light(mrb_state* mrb, const std::string& name) {
+  mrb_raisef(mrb, E_RUNTIME_ERROR, "game object %s has no light", name.c_str());
+}
+
 // The light of the object a Light stands for.
 LightDesc& light_of(mrb_state* mrb, mrb_value self) {
   GameObject& object = alive_object(mrb, self);
-  if (!object.light) mrb_raisef(mrb, E_RUNTIME_ERROR, "game object %s has no light", object.name.c_str());
+  if (!object.light) raise_no_light(mrb, object.name);
   return *object.light;
 }
 

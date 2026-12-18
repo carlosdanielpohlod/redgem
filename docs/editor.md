@@ -307,7 +307,8 @@ Missing settings show the part's defaults. A NavAgent has nowhere to go before P
 
 During Play or Pause, they come from the parts the game's scripts gave the object, with the
 values they have now (`add_component(Perception, sight: 20)` included), and are drawn in the
-game's picture like the [physics colliders](#physics-collider-view), without the texts. Once the
+game's picture like the [physics colliders](#physics-collider-view); their texts (a prompt, a plan)
+are written over it where the game's camera shows them, also with the game fullscreen. Once the
 game loads another scene they are not drawn, and at most 64 selected objects show theirs.
 
 ## Changes panel

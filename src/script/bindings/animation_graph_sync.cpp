@@ -28,6 +28,10 @@ float number_at(mrb_state* mrb, mrb_value list, mrb_int at) {
   return static_cast<float>(finite(mrb, mrb_as_float(mrb, mrb_ary_ref(mrb, list, at))));
 }
 
+[[noreturn]] void raise_nil_graph_clip(mrb_state* mrb) {
+  mrb_raise(mrb, E_ARGUMENT_ERROR, "a graph clip cannot be nil");
+}
+
 std::vector<WeightedClipState> side_arg(mrb_state* mrb, mrb_value value) {
   if (mrb_type(value) != MRB_TT_ARRAY) mrb_raise(mrb, E_ARGUMENT_ERROR, "invalid synchronized animation clips");
   if (RARRAY_LEN(value) > static_cast<mrb_int>(kMaxGraphSideClips))
@@ -37,7 +41,7 @@ std::vector<WeightedClipState> side_arg(mrb_state* mrb, mrb_value value) {
     const auto entry = mrb_ary_ref(mrb, value, index);
     require_size(mrb, entry, kWeightedParts);
     const auto clip = animation_clip_arg(mrb, mrb_ary_ref(mrb, entry, kClipAt));
-    if (!clip) mrb_raise(mrb, E_ARGUMENT_ERROR, "a graph clip cannot be nil");
+    if (!clip) raise_nil_graph_clip(mrb);
     result.push_back({*clip, number_at(mrb, entry, kWeightAt)});
   }
   return result;

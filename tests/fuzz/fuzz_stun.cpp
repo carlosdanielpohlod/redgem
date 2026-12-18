@@ -40,7 +40,10 @@ void read_as_answer(const std::string& bytes) {
 void read_as_request(const std::string& bytes) {
   TransactionId id{};
   if (!redgem::net::stun::is_binding_request(bytes, id)) return;
-  if (redgem::net::stun::binding_request(id).size() > bytes.size()) std::abort();
+  // A request written for the same id (with its FINGERPRINT) is read back as that request.
+  TransactionId again{};
+  if (!redgem::net::stun::is_binding_request(redgem::net::stun::binding_request(id), again)) std::abort();
+  if (again != id) std::abort();
 }
 
 }  // namespace

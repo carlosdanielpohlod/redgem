@@ -226,9 +226,9 @@ void main() {
 }
 )GLSL";
 
-// One direction of the occlusion's blur (r, g and a; b, the distance, is kept), which keeps to one surface: a texel across
-// a jump in depth (an edge) counts for nothing, so that what is behind an edge is not darkened by what is in front of
-// it.
+// One direction of the occlusion's blur (r, g and a; b, the distance, is kept), which keeps to one surface: a texel
+// across a jump in depth (an edge) counts for nothing, so that what is behind an edge is not darkened by what is in
+// front of it.
 inline constexpr const char* kOcclusionBlurFragment = R"GLSL(
 #version 330
 in vec2 fragTexCoord;

@@ -30,6 +30,12 @@ ProcessEnd run_within(const std::vector<std::string>& /*arguments*/, const std::
   return {};
 }
 
+ProcessEnd run_within(const std::vector<std::string>& /*arguments*/, const std::filesystem::path& /*output*/,
+                      const std::optional<std::filesystem::path>& /*errors*/, std::chrono::milliseconds /*limit*/,
+                      Clock& /*clock*/) {
+  return {};
+}
+
 }  // namespace redgem
 #else
 #ifdef _WIN32
@@ -65,6 +71,7 @@ std::string for_the_shell(const std::string& command) { return "\"" + command + 
 constexpr const char* kReadNothingWriteTo = " < NUL > ";
 constexpr const char* kErrorsWithOutput = " 2>&1";
 constexpr const char* kErrorsTo = " 2> ";
+constexpr const char* kErrorsNowhere = " 2> NUL";
 
 // Runs `arguments` through the shell reading nothing, its output to `output` and its errors where
 // `errors_to` sends them.
@@ -274,6 +281,15 @@ ProcessEnd run_within(const std::vector<std::string>& arguments, const std::file
       shell_command(arguments) + kReadNothingWriteTo + shell_command({output.string()}) + kErrorsWithOutput;
   return run_shell_within(command, limit);
 }
+
+ProcessEnd run_within(const std::vector<std::string>& arguments, const std::filesystem::path& output,
+                      const std::optional<std::filesystem::path>& errors, std::chrono::milliseconds limit,
+                      Clock& /*clock*/) {
+  const std::string errors_to = errors ? kErrorsTo + shell_command({errors->string()}) : kErrorsNowhere;
+  const std::string command =
+      shell_command(arguments) + kReadNothingWriteTo + shell_command({output.string()}) + errors_to;
+  return run_shell_within(command, limit);
+}
 #else
 EncoderProcess start_process(const std::vector<std::string>& arguments) {
   std::array<int, kPipeEnds> ends{};
@@ -330,6 +346,21 @@ ProcessEnd run_within(const std::vector<std::string>& arguments, const std::file
   posix_spawn_file_actions_t actions;
   read_nothing_write_to(actions, output);
   posix_spawn_file_actions_adddup2(&actions, STDOUT_FILENO, STDERR_FILENO);
+  const pid_t process = spawn_in_group(arguments, actions);
+  posix_spawn_file_actions_destroy(&actions);
+  return process == 0 ? ProcessEnd{} : end_within(process, limit, clock);
+}
+
+ProcessEnd run_within(const std::vector<std::string>& arguments, const std::filesystem::path& output,
+                      const std::optional<std::filesystem::path>& errors, std::chrono::milliseconds limit,
+                      Clock& clock) {
+  posix_spawn_file_actions_t actions;
+  read_nothing_write_to(actions, output);
+  if (errors) {
+    posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, errors->c_str(), kWriteAnew, kOwnerReadWrite);
+  } else {
+    posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, kNowhere, O_WRONLY, kNoPermissions);
+  }
   const pid_t process = spawn_in_group(arguments, actions);
   posix_spawn_file_actions_destroy(&actions);
   return process == 0 ? ProcessEnd{} : end_within(process, limit, clock);

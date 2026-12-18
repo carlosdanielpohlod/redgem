@@ -160,9 +160,9 @@ void append_layer(const MipChain& chain, int side, std::vector<std::vector<std::
 // Where a level of a chain starts, its sides, and which of its texels hold a color of the cut-out's:
 // one it covers, or one filled from a coarser level's.
 struct ChainLevel {
-  std::uint8_t* pixels;
-  int width;
-  int height;
+  std::uint8_t* pixels = nullptr;
+  int width = 0;
+  int height = 0;
   std::vector<bool> known;
 };
 

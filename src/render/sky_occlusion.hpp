@@ -14,14 +14,14 @@
 
 namespace redgem::render_math {
 
-inline constexpr int kSkyViews = 16;              // SKY_VIEWS in the lit shader
-inline constexpr int kSkyTilesAcross = 4;         // SKY_TILES_ACROSS in the lit shader
-inline constexpr int kSkyAtlasSize = 2048;        // texels along each side of the atlas
+inline constexpr int kSkyViews = 16;        // SKY_VIEWS in the lit shader
+inline constexpr int kSkyTilesAcross = 4;   // SKY_TILES_ACROSS in the lit shader
+inline constexpr int kSkyAtlasSize = 2048;  // texels along each side of the atlas
 inline constexpr int kSkyTileTexels = kSkyAtlasSize / kSkyTilesAcross;
 inline constexpr int kSkyRows = 3;  // SKY_ROWS: of each view's matrix the shader takes x, y and depth
 // A view says all to this share of its half width, and fades out to its edge (SKY_EDGE_FADE).
 inline constexpr float kSkyEdgeFade = 0.8f;
-inline constexpr float kSkyViewExtent = 160.0f;   // meters across each view (a square round its middle)
+inline constexpr float kSkyViewExtent = 160.0f;  // meters across each view (a square round its middle)
 // Each view sits this far (meters) back from its middle, and holds as much depth again past it:
 // what covers the sky farther off along a direction (past 100 m of a view 10 degrees up: 17 m up)
 // counts for little, and a low view as deep as the sun's would take in a strip of the land
