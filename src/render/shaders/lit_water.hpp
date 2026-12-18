@@ -34,6 +34,7 @@ struct WaterNormal {
 };
 // Flowing water's (water_flow.hpp, after this): whether it flows, its normal, and its foam.
 bool waterFlows();
+bool waterFieldShown();
 WaterNormal waterFlowNormal();
 float waterFlowFoam(float footprint);
 float waterFlowShoreFoam(float distance, vec2 away, float footprint);
@@ -712,7 +713,8 @@ float waterFoamShoreDistance(vec3 geometric, float footprint, out vec2 away) {
 // where the water's mesh meets the real ground), and flowing water's own white water.
 float waterFoam(float shoreDistance, vec2 away, float footprint, float edge) {
   if (!waterFlows()) return waterFoamCoverage(shoreDistance, footprint) * edge;
-  float shore = waterFlowShoreFoam(shoreDistance, away, footprint) * edge;
+  // (A river with a field has its foam round rock and banks in it already.)
+  float shore = waterFieldShown() ? 0.0 : waterFlowShoreFoam(shoreDistance, away, footprint) * edge;
   return max(shore, waterFlowFoam(footprint));
 }
 
