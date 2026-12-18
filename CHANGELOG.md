@@ -45,6 +45,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- STUN Binding requests and the relay's answers now end with a FINGERPRINT (RFC 8489), and a
+  request or answer that arrives with a wrong one is ignored; one with none is still taken, as
+  older servers send none. There is still no MESSAGE-INTEGRITY, so answers stay unauthenticated:
+  the fingerprint tells a STUN message from other traffic and from a damaged copy of itself, not
+  who sent it.
+
 - Each farther cascade of the sun's shadows draws its casters' lighter levels of detail, as many
   times as far as its texels are coarser than the nearest cascade's. A dense forest's shadows cost
   about a third less (11.7 to 8.3 ms in a forest interior at high, 1280x720), with no change seen.
