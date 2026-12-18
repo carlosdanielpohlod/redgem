@@ -2684,6 +2684,22 @@
           "about": "changes its mass (more than 0)"
         },
         {
+          "name": "density",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "Float"},
+          "about": "its density in kilograms per cubic meter (500 unless said): how deep it floats in water (1000)"
+        },
+        {
+          "name": "density=",
+          "stability": "experimental",
+          "params": [
+            {"name": "kilograms_per_cubic_meter", "type": "Numeric"}
+          ],
+          "returns": {"type": "Numeric"},
+          "about": "changes its density (more than 0): under water's 1000 it floats, over it it sinks"
+        },
+        {
           "name": "kinematic?",
           "stability": "experimental",
           "params": [],

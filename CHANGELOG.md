@@ -25,6 +25,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `rigidbody.density` and `rigidbody.density =` read and change a body's density (kilograms per
+  cubic meter, 500 unless said) while the game runs, so a script can make a floating crate sink
+  (denser than water's 1000) or a sunk one float back up. Changing it wakes a settled body.
 - The editor's toolbar has a Fullscreen button beside Play and Pause: when it is on, Play shows the
   game alone over the whole screen, with no menus, panels or bars, until Esc stops it. Ctrl+F11
   switches it, also while the game runs. The editor remembers it.

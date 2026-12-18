@@ -897,6 +897,12 @@ class Rigidbody
   # changes its mass (more than 0)
   %a{redgem:experimental}
   def mass=: (Numeric kilograms) -> Numeric
+  # its density in kilograms per cubic meter (500 unless said): how deep it floats in water (1000)
+  %a{redgem:experimental}
+  def density: () -> Float
+  # changes its density (more than 0): under water's 1000 it floats, over it it sinks
+  %a{redgem:experimental}
+  def density=: (Numeric kilograms_per_cubic_meter) -> Numeric
   # whether scripts move it (instead of forces)
   %a{redgem:experimental}
   def kinematic?: () -> bool

@@ -237,7 +237,7 @@ the same pull request.
   breaking waves or planar reflections, and no cheaper view of coasts far away (both follow-ups).
   Buoyancy samples each body's collider box (spheres and capsules too) as 2 × 2 columns against
   the calm surface: waves do not lift bodies, characters do not swim, and `density` is a custom
-  property only (no script setter yet). Water fills a column down to the next surface below or
+  property only. Water fills a column down to the next surface below or
   forever: a dry tunnel under a lake counts as under water. The underwater look is
   one blend for the whole picture: a camera half through the surface sees no waterline across the
   screen, the surface itself is not drawn from below, and there are no caustics or light shafts. Shore foam estimates horizontal distance

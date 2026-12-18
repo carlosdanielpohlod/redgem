@@ -470,6 +470,8 @@ The body of an object with body = "dynamic" or "kinematic" (or a vehicle's chass
 - `angular_velocity = Vector3 vector`: sets how fast it spins *Experimental.*
 - `mass -> Float`: its mass in kilograms *Experimental.*
 - `mass = Numeric kilograms`: changes its mass (more than 0) *Experimental.*
+- `density -> Float`: its density in kilograms per cubic meter (500 unless said): how deep it floats in water (1000) *Experimental.*
+- `density = Numeric kilograms_per_cubic_meter`: changes its density (more than 0): under water's 1000 it floats, over it it sinks *Experimental.*
 - `kinematic? -> bool`: whether scripts move it (instead of forces) *Experimental.*
 - `kinematic = bool flag`: turns a dynamic body kinematic, or back *Experimental.*
 - `dynamic? -> bool`: whether forces move it *Experimental.*
