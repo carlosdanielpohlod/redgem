@@ -9,6 +9,7 @@
 #include "core/files.hpp"
 #include "core/translations.hpp"
 #include "project/cli_reading.hpp"
+#include "project/run_plan.hpp"
 #include "project/game_templates.hpp"
 
 namespace redgem {
@@ -163,6 +164,7 @@ GameWindowOptions developer_play_options(const CliOptions& options, GpuChoice gp
   window.scene_name = options.scene.value_or(config::kMainSceneName);
   // (The plan moves the pointer: the one of the person at the machine stays theirs.)
   window.capture_cursor = !options.input;
+  if (options.input) window.repeat_seed = tools::RunPlan{}.seed;  // (the one `redgem run` starts from)
   if (!options.record.file.empty()) window.record = options.record;
   return window;
 }

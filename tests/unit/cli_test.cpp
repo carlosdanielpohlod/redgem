@@ -275,10 +275,12 @@ TEST_CASE("playing or recording can read planned input instead of the player's")
   REQUIRE(recorded.options.input);
   CHECK(*recorded.options.input == "plan.json");
   CHECK_FALSE(developer_play_options(recorded.options).capture_cursor);  // the pointer stays the person's
+  CHECK(developer_play_options(recorded.options).repeat_seed);  // and the game comes out the same every time
   CHECK(parse_cli({"games/demo", "--play", "--input", "plan.json"}).ok);
   const CliResult played = parse_cli({"games/demo", "--play"});
   CHECK_FALSE(played.options.input);
   CHECK(developer_play_options(played.options).capture_cursor);
+  CHECK_FALSE(developer_play_options(played.options).repeat_seed);
   CHECK_FALSE(parse_cli({"games/demo", "--play", "--input"}).ok);
   CHECK_FALSE(parse_cli({"games/demo", "--input", "plan.json"}).ok);
   CHECK(usage().find("--input plan.json") != std::string::npos);
