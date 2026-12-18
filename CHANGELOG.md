@@ -46,6 +46,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   are stopped after 120 seconds, and the result says so, keeping the results already said: a test
   that never ends no longer holds the check, or the MCP server, for good. `--tests-timeout
   <seconds>` (MCP `tests_timeout`, 1 to 600) gives a suite that needs longer its time.
+- A dedicated server's status port can listen on an IPv6 address: `--status-bind` takes one in
+  numbers, like `::1` for this machine over IPv6 or `::` for every address (`::` takes IPv4
+  connections too where the system allows). The default stays `127.0.0.1`.
 
 ### Changed
 

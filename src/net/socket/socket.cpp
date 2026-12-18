@@ -26,8 +26,8 @@ void set_stream_options(NativeSocket socket) {
 }
 
 // A TCP socket that never waits and sends small messages right away.
-std::intptr_t open_stream(std::string& error) {
-  const std::intptr_t handle = open_non_blocking(SOCK_STREAM, IPPROTO_TCP, error);
+std::intptr_t open_stream(std::string& error, int family = AF_INET) {
+  const std::intptr_t handle = open_non_blocking(family, SOCK_STREAM, IPPROTO_TCP, error);
   if (handle != kInvalidSocket) set_stream_options(native(handle));
   return handle;
 }
@@ -50,7 +50,8 @@ bool listens_at(NativeSocket socket, const std::string& address, std::uint16_t p
 // numbers needs no looking up; only a name asks the network, and waits for it.
 addrinfo* look_up(const std::string& address, std::uint16_t port) {
   addrinfo hints{};
-  hints.ai_family = AF_INET;
+  // An IPv6 address in numbers is looked up as one; a name (or an IPv4 address) as before.
+  hints.ai_family = family_of(address) == AF_INET6 ? AF_INET6 : AF_INET;
   hints.ai_socktype = SOCK_STREAM;
   hints.ai_flags = AI_NUMERICHOST;
   const std::string service = std::to_string(port);
@@ -70,7 +71,7 @@ bool start_connecting(NativeSocket socket, const addrinfo& to) {
 
 // A TCP socket on its way to `to`; kInvalidSocket, with `error` set, when it could not set out.
 std::intptr_t open_connecting(const addrinfo& to, std::string& error) {
-  const std::intptr_t handle = open_stream(error);
+  const std::intptr_t handle = open_stream(error, to.ai_family);
   if (handle == kInvalidSocket) return handle;
   if (start_connecting(native(handle), to)) return handle;
   error = last_error();
@@ -154,12 +155,20 @@ Socket Socket::listen_local(std::uint16_t port, std::string& error) {
 }
 
 Socket Socket::listen_at(const std::string& address, std::uint16_t port, std::string& error) {
-  Socket listener(open_stream(error));
+  const int family = family_of(address);
+  if (family == AF_UNSPEC) {
+    error = "not an address in numbers: " + address;
+    return Socket();
+  }
+  Socket listener(open_stream(error, family));
   if (!listener.valid()) return listener;
 #ifndef _WIN32
   // (As listen_on: the port is free again right after the program stops.)
   set_option(native(listener.handle_), SOL_SOCKET, SO_REUSEADDR);
 #endif
+  // An IPv6 listener takes IPv4 connections too where the system allows, so that listening on ::
+  // is listening on every address of both kinds; where it does not allow, it stays IPv6 only.
+  if (family == AF_INET6) clear_option(native(listener.handle_), IPPROTO_IPV6, IPV6_V6ONLY);
   if (!listens_at(native(listener.handle_), address, port, error)) listener.close();
   return listener;
 }
@@ -179,7 +188,7 @@ IoStatus Socket::accept(Socket& guest) {
 
 std::string Socket::peer_address() const {
   if (!valid()) return {};
-  sockaddr_in address{};
+  sockaddr_storage address{};
   Length size = sizeof(address);
   if (getpeername(native(handle_), reinterpret_cast<sockaddr*>(&address), &size) != 0) return {};
   return in_numbers(address);

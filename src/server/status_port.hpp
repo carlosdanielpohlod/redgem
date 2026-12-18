@@ -24,7 +24,7 @@ class StatusPort {
  public:
   using Document = std::function<std::string()>;
 
-  // Listens on `port` of `address` (in numbers); false with `error` when it cannot.
+  // Listens on `port` of `address` (in numbers, IPv4 or IPv6); false with `error` when it cannot.
   bool open(const std::string& address, std::uint16_t port, std::string& error);
   bool is_open() const { return listener_.valid(); }
   // The port it got (0 when it is not open).
