@@ -135,8 +135,8 @@ ToolResult compare_saved_revision(const SceneDesc& current, const std::string& n
   // A scene kept in Git LFS is a pointer file in Git, and `git show` reads that pointer, not
   // the scene: say so, rather than read the pointer as a scene and fail as one.
   if (is_git_lfs_pointer(before))
-    return failed(tr("project.scene.lfs_pointer_revision",
-                     {{"file", scene_file.filename().string()}, {"revision", revision}}));
+    return failed(
+        tr("project.scene.lfs_pointer_revision", {{"file", scene_file.filename().string()}, {"revision", revision}}));
   return compare_scene_file(current, name, before, limit);
 }
 

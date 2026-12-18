@@ -170,26 +170,36 @@ void assign_entries(SceneEdit& edit, const std::vector<ObjectWords>& entries) {
   }
 }
 
+// With no shared words, every object named needs words of its own: one with none would be
+// listed as changed and not be.
+void require_own_words(const SceneEdit& edit, const Words& shared_ids, const std::vector<ObjectWords>& entries) {
+  for (const auto& id : shared_ids) {
+    const auto own = [&id](const ObjectWords& entry) { return entry.id == id; };
+    if (std::none_of(entries.begin(), entries.end(), own))
+      throw wrong(object_line(edit.document.desc(), resolve(edit.document, id)) +
+                  " gets no assignments: give assignments for all, or an object_assignments entry for it");
+  }
+}
+
+// The shared words on every object named, then each entry's own, as one step.
+void apply_set(SceneEdit& edit, const Words& ids, const Words& words, const std::vector<ObjectWords>& entries) {
+  one_step(
+      edit.document, false, [] {},
+      [&] {
+        assign_each(edit, ids, words);
+        assign_entries(edit, entries);
+      });
+}
+
 EditOutcome set_all(SceneEdit& edit, const Json& args) {
   const Words shared_ids = named_ids(edit.document, args, false);
   const std::vector<ObjectWords> entries = object_words(edit.document, args);
   const Words words = words_of(args);
   if (words.empty() && entries.empty()) throw wrong("set needs assignments or object_assignments");
   require_shared_targets(shared_ids, entries, words);
-  if (words.empty()) {
-    // An object named with no words of its own would be listed as changed and not be.
-    for (const auto& id : shared_ids) {
-      const auto own = [&id](const ObjectWords& entry) { return entry.id == id; };
-      if (std::none_of(entries.begin(), entries.end(), own))
-        throw wrong(object_line(edit.document.desc(), resolve(edit.document, id)) +
-                    " gets no assignments: give assignments for all, or an object_assignments entry for it");
-    }
-  }
+  if (words.empty()) require_own_words(edit, shared_ids, entries);
   const Words ids = with_entries(shared_ids, entries);
-  one_step(edit.document, false, [] {}, [&] {
-    assign_each(edit, ids, words);
-    assign_entries(edit, entries);
-  });
+  apply_set(edit, ids, words, entries);
   return outcome(edit, ids);
 }
 
@@ -317,8 +327,22 @@ std::vector<std::size_t> entry_copies(const SceneDocument& document, const std::
   return places;
 }
 
+// The shared words on each copy, then each entry's words on the copy of the object it names;
+// what was copied and set, as the outcome.
+EditOutcome set_copies(SceneEdit& edit, const std::vector<int>& copies, const Words& words,
+                       const std::vector<ObjectWords>& entries, const std::vector<std::size_t>& places) {
+  Words ids;
+  ids.reserve(copies.size());
+  for (const int copy : copies) ids.push_back(id_of(edit.document, copy));
+  assign_each(edit, ids, words);
+  for (std::size_t i = 0; i < entries.size(); ++i) {
+    int index = resolve(edit.document, ids[places[i]]);
+    assign(edit, index, entries[i].words);
+  }
+  return outcome(edit, ids);
+}
+
 // Copies of the objects, each with its children (the document names them apart: "Crate.001").
-// The shared words go on each copy, then each entry's words on the copy of the object it names.
 EditOutcome duplicate_all(SceneEdit& edit, const Json& args) {
   SceneDocument& document = edit.document;
   const Words shared_ids = named_ids(document, args, false);
@@ -330,16 +354,7 @@ EditOutcome duplicate_all(SceneEdit& edit, const Json& args) {
   const std::vector<std::size_t> places = entry_copies(document, roots, entries);
   std::vector<int> copies;
   EditOutcome result;
-  const Step rest = [&] {
-    Words ids;
-    for (const int copy : copies) ids.push_back(id_of(document, copy));
-    assign_each(edit, ids, words);
-    for (std::size_t i = 0; i < entries.size(); ++i) {
-      int index = resolve(edit.document, ids[places[i]]);
-      assign(edit, index, entries[i].words);
-    }
-    result = outcome(edit, ids);
-  };
+  const Step rest = [&] { result = set_copies(edit, copies, words, entries, places); };
   one_step(document, true, [&] { copies = document.duplicate(roots); }, rest);
   return result;
 }
