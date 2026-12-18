@@ -181,7 +181,7 @@ TEST_CASE("objects added one right after another leave the scenery to be laid ag
   REQUIRE(app->session().scene().scattered().copies() == kCopies);
   app->session().create_primitive(PrimitiveShape::Sphere, kTemplateOut);
   app->session().create_primitive(PrimitiveShape::Sphere, kTemplateOut);  // (before the first was caught up with)
-  frames(*app, 2 * editor_config::kAssetScanFrames + kFrames);
+  app->frame();  // (laid before this very picture: none is drawn without it)
   CHECK(app->session().scene().scattered().copies() == kCopies);
   CHECK(red_pixels(*app) > kVisiblePixels);
   std::filesystem::remove_all(game);

@@ -147,6 +147,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   name or a copy's, and tells the host the name of the copy reached. Before, only an object
   with the exact target name counted, so a place left as copies alone could never be reached.
 
+- Adding, copying or removing an object in a scene with prefab files no longer stalls the editor: it keeps
+  the files it has read and what it sent to the graphics card, and reads again only a file that is new to the
+  scene or changed on disk. Edits made by an assistant through the editor's tools no longer time out for that.
+  The scene's scattered plants are laid again before the next picture, so they do not blink out.
 - Two edits in a row that add or remove objects no longer make a scene's scattered plants vanish from the
   editor until it is opened again: they are laid again after the last one.
 - A `.flac` sound plays. The manual and the editor took such files, but the engine could not read
