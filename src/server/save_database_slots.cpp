@@ -60,6 +60,8 @@ class DatabaseSlot final : public SaveStore {
     return statements_->remove.use().bind(kSlot, name_).bind(kKey, key).run();
   }
   bool clear() override {
+    // (The whole slot against its writers first, as SaveDatabase::clear.)
+    const KeyLocks::ClearHold clearing = owner_.key_locks_.hold_for_clear(name_);
     const std::lock_guard<std::recursive_mutex> hold(owner_.lock_);
     return statements_->clear.use().bind(kSlot, name_).run();
   }

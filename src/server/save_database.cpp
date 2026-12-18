@@ -147,6 +147,9 @@ bool SaveDatabase::remove(const std::string& key) {
 }
 
 bool SaveDatabase::clear() {
+  // (The whole save against its writers first, before lock_ as a key's lock is: an update whose
+  // block is running finishes and is cleared with the rest, never writes its key back after.)
+  const KeyLocks::ClearHold clearing = key_locks_.hold_for_clear(kSaveItself);
   const std::lock_guard<std::recursive_mutex> hold(lock_);
   return executed(database_, kClear);
 }
