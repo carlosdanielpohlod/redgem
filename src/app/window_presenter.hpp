@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -51,6 +52,9 @@ struct GameWindowOptions {
   // Records the game to a video (see recording.hpp): drawn off screen at the size asked for, each
   // frame advancing the game by exactly 1/fps, the window showing what is recorded.
   std::optional<RecordOptions> record;
+  // The seed of a game played to come out the same every time (with planned input): its random
+  // numbers start from it, and a background load takes one frame. None for a person's game.
+  std::optional<std::uint32_t> repeat_seed;
 };
 
 // The window those options, a game's settings and its player's display settings ask for. A screen

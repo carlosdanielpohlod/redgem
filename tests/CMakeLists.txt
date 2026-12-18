@@ -99,6 +99,7 @@ unit/temp_dirs_test.cpp
   unit/input_bindings_test.cpp
   unit/input_bindings_store_test.cpp
   unit/mouse_bindings_test.cpp
+  unit/input_playback_test.cpp
   unit/run_input_test.cpp
   unit/bench_stats_test.cpp
   bench/bench_stats.cpp
@@ -202,6 +203,7 @@ unit/temp_dirs_test.cpp
   unit/river_field_test.cpp
   unit/buoyancy_test.cpp
   unit/sky_light_test.cpp
+  unit/sky_cache_test.cpp
   unit/sky_fog_test.cpp
   unit/shader_source_test.cpp
   unit/terrain_test.cpp
@@ -846,6 +848,7 @@ add_executable(redgem_render_system_tests render_system/render_test_main.cpp ren
                render_system/specular_brdf_render_test.cpp
                render_system/texture_limits_render_test.cpp
                render_system/height_fog_render_test.cpp
+               render_system/fog_shafts_render_test.cpp
                render_system/tone_curve_render_test.cpp
                render_system/atmosphere_render_test.cpp
                render_system/render_look_test.cpp

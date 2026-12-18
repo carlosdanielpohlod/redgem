@@ -36,7 +36,7 @@ Environment in the editor, or a Blender empty) sets the mood through its propert
 | `sky_top`, `sky_horizon`, `ground_color` | colors of the sky gradient, as `#rrggbb`; they also light the scene (with `atmosphere`, only `ground_color` counts: the ground the air's light bounces off far away) |
 | `fog_color`, `fog_density` | distance fog. The sky and the sun light it, so it darkens at dusk and in a dim scene. `fog_color` is its tint: white (the default) throws back their light as it comes, `#d0d8ff` a cooler fog |
 | `fog_height`, `fog_falloff` | experimental: fog that lies low. `fog_density` is its thickness at `fog_height` meters, and it thins by e every 1/`fog_falloff` meters up (0, the default, keeps it as thick at any height). Fog that lies low, and `haze`, cover the sky near the horizon too, so they fade into it; fog as thick at any height leaves the sky clear |
-| `fog_sun_scatter` | experimental: how much sunlight the fog throws toward the eye: looking toward the sun, fog glows (0, the default, is none; 1 is a lot) |
+| `fog_sun_scatter` | experimental: how much sunlight the fog throws toward the eye: looking toward the sun, fog glows (0, the default, is none; 1 is a lot). With shadows on, fog in a shadow takes no sunlight: shafts of light fall between a wood's trunks and through a window |
 | `haze` | experimental: the thin air of long distances, per meter (0, the default, is none; 0.0002 to 0.001 suits open land): far hills turn pale and blue, as it takes blue out of their light first. It thins with height too, by e every 1200 m |
 | `fog_start`, `fog_ramp` | meters from the eye with no air at all (no fog, `haze` or `atmosphere` haze), and meters past that over which it comes in evenly (both 0, the default: from the eye). Far trees drawn as impostors, water, particles and the sky meet the same air. Fog thick enough to hide what is far, with a start, keeps the near view clear |
 | `ambient`, `exposure` | strength of the sky's light, overall brightness |
@@ -97,9 +97,11 @@ Environment[:bloom] = nil                               # back to the default
 ```
 
 Every property of the table above can be changed. Colors take a name (`:orange`), `[r, g, b]`
-from 0 to 255 or `"#rrggbb"`. A number or a color costs nothing; a new `sky_image` loads that
-picture and works out its light, which takes a moment, so swap skies at a cut or keep the swap for
-when it is dark. The scene needs an environment object (`Environment.present?`); a scene without
+from 0 to 255 or `"#rrggbb"`. A number or a color costs nothing; a `sky_image` drawn for the
+first time loads that picture and works out its light, which takes a moment, so first swap to a
+new sky at a cut or when it is dark. Skies drawn before are kept on the graphics card (the last
+few, within a memory budget), so swapping back to one — day to night and back — costs nothing,
+unless its file changed since, in which case it is loaded anew. The scene needs an environment object (`Environment.present?`); a scene without
 one refuses changes. Each machine keeps its own look, so a game played together changes it on
 every machine, and a scene loaded anew starts from its own file.
 
@@ -128,12 +130,26 @@ Properties → Custom Properties, exported when the exporter's *Custom Propertie
 are then left out in a fine pattern that thins with their alpha, which needs no sorting at all,
 at the price of a slight grain.
 
-**Skin.** A material with the custom property `shading = "skin"` is lit as skin. Light wraps a
-little past its shadow edge, red the farthest, and the edge of a shadow on it turns red before
-it goes dark, as light that went into the flesh comes back out. It shines with two soft
-highlights of its own, weaker head-on than other surfaces (0.028 of the light, not 0.04), and its
-roughness is kept between 0.3 and 0.7 whatever the material says. Metalness is ignored; a
-clearcoat (oiled or sweaty skin) still lies over it. Give
+**Skin.** A material with the custom property `shading = "skin"` is lit as skin. Light goes into
+the flesh, spreads up to about 5 mm (red; green and blue less) and comes back out:
+
+- round a curve about that small (a nose, an ear, a finger) the light wraps past the shadow edge,
+  red the farthest, while a broad stretch (a cheek, a back) is lit as a plain surface;
+- the normal map's fine detail is softened, red the most;
+- the sun shines through thin parts (ears, fingers, a nostril's edge) by how deep its shadow map
+  says its light went through them, red the farthest.
+
+Custom properties tune it per material:
+
+| Property | Meaning | Default |
+|---|---|---|
+| `scatter` | how far light spreads, times the usual (0 to 10; 0 lights it as a plain matte surface, more for a child's or a creature's) | 1 |
+| `scatter_color` | how far each channel spreads, as a share of the farthest (`"#rrggbb"`) | `"#ffaa89"` (red farthest) |
+| `skin_mask` | the index of a glTF texture whose red says where the material is skin (1) or lit as its material says (0: eyebrows, lips, a nail), read through the base color's UV set and transform | none: all of it |
+
+Skin shines with two soft highlights of its own, weaker head-on than other surfaces (0.028 of the
+light, not 0.04), and its roughness is kept between 0.3 and 0.7 whatever the material says.
+Metalness is ignored; a clearcoat (oiled or sweaty skin) still lies over it. Without a mask, give
 skin a material of its own: a model whose one material covers sleeves, gloves and hands lights
 them all as skin.
 

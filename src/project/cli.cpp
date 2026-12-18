@@ -9,6 +9,7 @@
 #include "core/files.hpp"
 #include "core/translations.hpp"
 #include "project/cli_reading.hpp"
+#include "project/run_plan.hpp"
 #include "project/game_templates.hpp"
 
 namespace redgem {
@@ -110,6 +111,9 @@ bool loose_outside_build(const CliOptions& options) { return options.loose && op
 // Whether --scene was given to anything but playing (nothing else starts on a scene).
 bool scene_outside_play(const CliOptions& options) { return options.scene && options.mode != RunMode::Game; }
 
+// Whether --input was given to anything but playing (nothing else reads the game's input).
+bool input_outside_play(const CliOptions& options) { return options.input && options.mode != RunMode::Game; }
+
 // What is wrong with a line that was read to its end; empty when nothing is.
 std::string problem_with(const Reading& reading) {
   const CliOptions& options = reading.result.options;
@@ -119,6 +123,7 @@ std::string problem_with(const Reading& reading) {
   if (bundle_outside_build(options)) return tr("project.cli.bundle_needs_build");
   if (loose_outside_build(options)) return tr("project.cli.loose_needs_build");
   if (scene_outside_play(options)) return tr("project.cli.scene_needs_play");
+  if (input_outside_play(options)) return tr("project.cli.input_needs_play");
   return {};
 }
 
@@ -157,7 +162,15 @@ GameWindowOptions developer_play_options(const CliOptions& options, GpuChoice gp
   window.show_fps = true;
   window.gpu = gpu;
   window.scene_name = options.scene.value_or(config::kMainSceneName);
+  window.capture_cursor = true;
   if (!options.record.file.empty()) window.record = options.record;
+  return window;
+}
+
+GameWindowOptions planned_play_options(GameWindowOptions window, const std::filesystem::path& data) {
+  window.capture_cursor = false;
+  window.repeat_seed = tools::RunPlan{}.seed;  // (the one `redgem run` starts from)
+  window.data_folder = data;
   return window;
 }
 

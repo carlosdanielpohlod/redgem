@@ -178,6 +178,22 @@ TEST_CASE("a material's blending and sides are saved from it, glTF's defaults le
   CHECK_FALSE(plain.contains(kAlphaMode));
 }
 
+TEST_CASE("a dithered material is saved by its custom property, and mixed by taking it out") {
+  MaterialDesc hair;
+  hair.alpha_mode = AlphaMode::Blend;
+  hair.dithered = true;
+  const json saved = material_json(hair, {{"extras", {{"shading", "skin"}}}});
+  CHECK(saved["extras"]["transparency"] == "dithered");
+  CHECK(saved["extras"]["shading"] == "skin");  // the other custom properties stay
+  MaterialDesc mixed;
+  mixed.alpha_mode = AlphaMode::Blend;
+  const json plain = material_json(mixed, saved);
+  CHECK_FALSE(plain["extras"].contains("transparency"));
+  CHECK(plain["extras"]["shading"] == "skin");
+  // With nothing else in its extras, a mixed material leaves none behind.
+  CHECK_FALSE(material_json(mixed, material_json(hair, json::object())).contains("extras"));
+}
+
 TEST_CASE("a normal map's and an occlusion's strength are saved in their texture objects") {
   constexpr int kPicture = 2;
   constexpr float kNormalScale = 2.5f;

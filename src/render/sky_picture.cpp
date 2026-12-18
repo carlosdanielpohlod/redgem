@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "core/game_files.hpp"
 #include "core/image_header.hpp"
 #include "core/log.hpp"
 #include "core/radiance_image.hpp"
@@ -65,6 +66,22 @@ std::optional<FloatImage> decode_sky(const std::filesystem::path& file, std::uin
 }
 
 }  // namespace
+
+std::optional<SkyPictureStamp> sky_picture_stamp(const std::filesystem::path& folder, const std::string& name) {
+  if (!safe_asset_name(name)) return std::nullopt;  // (load_sky_picture says so, once)
+  const std::optional<std::filesystem::path> file = find_asset_file(folder, name, kSkyExtensions);
+  if (!file) return std::nullopt;
+  SkyPictureStamp stamp;
+  stamp.file = *file;
+  stamp.size = game_files::file_size(*file).value_or(0);
+  stamp.archived = game_files::in_archive(*file);
+  if (!stamp.archived) {
+    std::error_code fs_error;
+    const std::filesystem::file_time_type written = std::filesystem::last_write_time(*file, fs_error);
+    if (!fs_error) stamp.written = written;
+  }
+  return stamp;
+}
 
 std::optional<FloatImage> load_sky_picture(const std::filesystem::path& folder, const std::string& name,
                                            std::uint32_t widest) {
