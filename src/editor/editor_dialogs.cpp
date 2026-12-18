@@ -136,7 +136,7 @@ void EditorApp::cancel_pending() {
 }
 
 PendingAction EditorApp::take_pending() {
-  const PendingAction action = pending_.value_or(PendingAction{});
+  PendingAction action = pending_.value_or(PendingAction{});
   pending_.reset();
   ImGui::CloseCurrentPopup();
   return action;
