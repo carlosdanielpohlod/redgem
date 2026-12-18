@@ -25,9 +25,9 @@ inline constexpr int kSpecularColorMap = MATERIAL_MAP_PREFILTER;
 inline constexpr int kSpecularUnit = 27;
 inline constexpr int kSpecularColorUnit = 28;
 // The skin mask (MaterialDesc::skin_mask_image) takes the last unused entry, its unit past the
-// impostors' surface (29).
+// impostors' surface (29) and the flowing water's field (30, renderer_water.cpp).
 inline constexpr int kSkinMaskMap = MATERIAL_MAP_BRDF;
-inline constexpr int kSkinMaskUnit = 30;
+inline constexpr int kSkinMaskUnit = 31;
 
 // A texture map of materials and the texture unit it is bound to.
 struct MaterialMap {

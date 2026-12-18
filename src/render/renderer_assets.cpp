@@ -177,8 +177,8 @@ Texture2D blank_map(int slot) {
 
 // One map of a material: the texture of its image, or what a material without one shows.
 void bind_map(const std::vector<Texture2D>& textures, Material& material, int slot, int image) {
-  material.maps[slot].texture = has_texture(textures, image) ? textures[static_cast<std::size_t>(image)]
-                                                              : blank_map(slot);
+  material.maps[slot].texture =
+      has_texture(textures, image) ? textures[static_cast<std::size_t>(image)] : blank_map(slot);
 }
 
 // A texture's smaller copies add about a third to what its picture sends.
