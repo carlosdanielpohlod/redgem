@@ -531,15 +531,21 @@ std::string pose_problem() {
   return tr("project.shot.needs_pose", {{"largest", number_text(config::kLargestCoordinate, kLargestDecimals)}});
 }
 
-// The line's options, into `request`; what is wrong with them, if anything.
-std::optional<std::string> options_problem(const ToolLine& line, ShotRequest& request) {
-  if (!read_timing(line, request)) return tr("project.shot.needs_size_and_time");
-  if (!read_quality(line, request)) return tr("project.shot.needs_quality");
+// The line's camera options, into `request`: the pose or the named camera, the lens, the way.
+// What is wrong with them, if anything.
+std::optional<std::string> camera_problem(const ToolLine& line, ShotRequest& request) {
   if (names_two_cameras(line)) return tr("project.shot.pose_or_camera");
   if (!read_pose(line, request)) return pose_problem();
   if (!read_fov(line, request)) return tr("project.shot.needs_fov");
   if (!read_way(line, request)) return tr("project.shot.needs_way");
   return std::nullopt;
+}
+
+// The line's options, into `request`; what is wrong with them, if anything.
+std::optional<std::string> options_problem(const ToolLine& line, ShotRequest& request) {
+  if (!read_timing(line, request)) return tr("project.shot.needs_size_and_time");
+  if (!read_quality(line, request)) return tr("project.shot.needs_quality");
+  return camera_problem(line, request);
 }
 
 // The shot a line asks for; what is wrong with the line otherwise.
