@@ -124,6 +124,18 @@ TEST_CASE("https is spoken with a server whose certificate is trusted, and refus
   CHECK(server.requests() == requests_before);
 }
 
+// Trusting the certificate is not enough: it must name the machine the request went to. Here it
+// names another, so nothing is sent, as with a certificate nobody trusts.
+TEST_CASE("https is refused when the server's trusted certificate names another machine") {
+  HttpTestServer server(HttpTestServer::Kind::Secure, http_answer("200 OK", "secret"), "other.example");
+  net::HttpClient trusting(net::TrustStore::from_pem(server.certificate_pem()));
+  const net::HttpResponse refused = answer(trusting, start(trusting, request("GET", server.url("/"))));
+  CHECK(refused.status == 0);
+  CHECK(contains(refused.error, "certificate"));
+  CHECK(refused.body.empty());
+  CHECK(server.requests() == 0);
+}
+
 // Over TLS only the server's close_notify says the connection's end is its own: an answer that
 // lasts until the end, cut without one, could be cut short by anyone on the way.
 TEST_CASE("an https answer that lasts until the connection ends is whole only when the server says goodbye") {
@@ -168,6 +180,22 @@ TEST_CASE("a server that never answers is given up on at the request's timeout")
   CHECK(contains(response.error, "no answer within 0.3 seconds"));
   // Given up before the clock got anywhere near the default timeout: at the request's own.
   CHECK(clock->now() - started < net::kDefaultHttpTimeoutSeconds);
+}
+
+// Interim answers are passed over, but not for ever: past a head's worth of them together the
+// request fails, and the real answer behind them is never taken.
+TEST_CASE("a server sending interim answers without end is refused, not read until the timeout") {
+  const std::string interim = "HTTP/1.1 103 Early Hints\r\n\r\n";
+  std::string flood;
+  while (flood.size() <= net::kMaxHttpHeadBytes) flood += interim;
+  HttpTestServer server(HttpTestServer::Kind::Plain, flood + http_answer("200 OK", "never"));
+  // On a clock that never moves, its timeout never comes: only the refusal can end the request.
+  const auto clock = std::make_shared<test::FakeClock>();
+  net::HttpClient client(nullptr, clock);
+  const net::HttpResponse refused = answer(client, start(client, request("GET", server.url("/"))));
+  CHECK(refused.status == 0);
+  CHECK(contains(refused.error, "headers are too long"));
+  CHECK(refused.body.empty());
 }
 
 TEST_CASE("an answer larger than a game may take is refused") {

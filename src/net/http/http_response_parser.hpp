@@ -11,7 +11,9 @@ namespace redgem::net {
 // Reads an answer as its bytes arrive, in whatever pieces: the status line and the headers, then
 // the body, of the length the headers give, in chunks, or up to the end of the connection. An
 // answer is untrusted: its headers and its body are held to kMaxHttpHeadBytes and
-// kMaxHttpBodyBytes, and anything that is not HTTP fails it.
+// kMaxHttpBodyBytes, and anything that is not HTTP fails it. Interim (1xx) answers before the
+// real one are passed over, held together to kMaxHttpHeadBytes: a server sending them for ever
+// is refused, not read until the request's timeout.
 class HttpResponseParser {
  public:
   enum class State { Reading, Done, Failed };
@@ -34,8 +36,10 @@ class HttpResponseParser {
   // Whether the answer is whole once the connection ends: its body was to last until then.
   bool lasts_until_the_end() const { return head_read_ && framing_ == Framing::UntilClose; }
   void read_heads();
-  // The status line and headers (a head of an interim answer, 1xx, is passed over).
-  void read_head(const std::string& head);
+  // The status line and headers of a head of `head_bytes` whole (a head of an interim answer,
+  // 1xx, is passed over and counted, see count_interim).
+  void read_head(const std::string& head, std::size_t head_bytes);
+  void count_interim(std::size_t head_bytes);
   bool read_status(const std::string& line);
   bool read_header(const std::string& line);
   void choose_framing();
@@ -52,6 +56,7 @@ class HttpResponseParser {
 
   State state_ = State::Reading;
   bool head_read_ = false;
+  std::size_t interim_bytes_ = 0;  // the interim heads passed over so far, whole
   Framing framing_ = Framing::UntilClose;
   std::size_t length_ = 0;  // of the body, with Framing::Length
   std::string pending_;     // what arrived and was not read yet

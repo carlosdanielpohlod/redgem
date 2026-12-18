@@ -64,6 +64,33 @@ TEST_CASE("interim answers are passed over and some answers have no body") {
   CHECK(parser.take().status == kNoContent);
 }
 
+// A server sending interim answers for ever is refused once they together outgrow a head: the
+// real answer after them is never reached, and no timeout has to come first.
+TEST_CASE("interim answers without end are refused once they together outgrow a head") {
+  const std::string interim = "HTTP/1.1 103 Early Hints\r\nX-Pad: " + std::string(1024, 'a') + "\r\n\r\n";
+  HttpResponseParser parser;
+  std::size_t passed = 0;
+  while (passed + interim.size() <= kMaxHttpHeadBytes) {
+    feed(parser, interim);
+    passed += interim.size();
+    REQUIRE(parser.state() == State::Reading);
+  }
+  feed(parser, interim);  // one too many
+  REQUIRE(parser.state() == State::Failed);
+  CHECK(parser.take().error.find("headers are too long") != std::string::npos);
+
+  // As many as fit, then the real answer: read whole, its headers its own.
+  HttpResponseParser answered;
+  for (std::size_t sent = 0; sent + interim.size() <= kMaxHttpHeadBytes; sent += interim.size())
+    feed(answered, interim);
+  feed(answered, "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok");
+  REQUIRE(answered.state() == State::Done);
+  const HttpResponse response = answered.take();
+  CHECK(response.status == kOk);
+  CHECK(response.body == "ok");
+  CHECK(response.headers.size() == 1);
+}
+
 TEST_CASE("an answer cut short, or that is not HTTP, fails with the reason") {
   HttpResponseParser cut;
   feed(cut, "HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nshort");

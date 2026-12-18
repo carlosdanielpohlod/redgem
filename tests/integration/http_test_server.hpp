@@ -20,13 +20,14 @@ inline constexpr float kTestServerPatience = 10.0f;
 
 // A web server on this machine for the tests of HTTP, on a thread of its own: plain, or TLS with a
 // certificate made for the test, which nothing trusts but the clients the test hands it to
-// (certificate_pem). It answers every request with the same bytes (or with answers in turn), or
-// keeps quiet. Nothing it does reaches beyond this machine.
+// (certificate_pem). The certificate names `certificate_name` ("localhost", as url() reaches it,
+// unless a test wants a name that does not match). It answers every request with the same bytes
+// (or with answers in turn), or keeps quiet. Nothing it does reaches beyond this machine.
 class HttpTestServer {
  public:
   enum class Kind { Plain, Secure };
 
-  HttpTestServer(Kind kind, std::string answer);
+  HttpTestServer(Kind kind, std::string answer, std::string certificate_name = "localhost");
   ~HttpTestServer();
   HttpTestServer(const HttpTestServer&) = delete;
   HttpTestServer& operator=(const HttpTestServer&) = delete;

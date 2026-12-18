@@ -890,8 +890,7 @@ promise of how it will be closed.
   code, the console line, or (for a method that does it) the frame's updates. Until then, the
   engine's calls that use the name fail with Ruby errors.
 - No unit tests for the socket layer or the web requests' TLS stream on its own (only through
-  requests; game connections' TLS is tested over loopback sockets only); no test of a TLS name
-  that does not match its certificate, nor of a server sending interim (1xx) answers for ever.
+  requests; game connections' TLS is tested over loopback sockets only).
 
 ### Shipping
 

@@ -35,11 +35,11 @@ void HttpResponseParser::read_heads() {
     }
     const std::string head = pending_.substr(0, end);
     pending_.erase(0, end + std::strlen(kHeadEnd));
-    read_head(head);
+    read_head(head, end + std::strlen(kHeadEnd));
   }
 }
 
-void HttpResponseParser::read_head(const std::string& head) {
+void HttpResponseParser::read_head(const std::string& head, std::size_t head_bytes) {
   std::string lines = head + kLineEnd;
   std::string line;
   take_line(lines, line);
@@ -48,9 +48,16 @@ void HttpResponseParser::read_head(const std::string& head) {
   while (take_line(lines, line)) {
     if (!read_header(line)) return fail("a header of the answer makes no sense");
   }
-  if (response_.status < kFirstFinalStatus) return;
+  if (response_.status < kFirstFinalStatus) return count_interim(head_bytes);
   head_read_ = true;
   choose_framing();
+}
+
+// An interim answer is passed over, but counted: together they may not outgrow a head, or a
+// server sending them for ever would be read until the request's timeout.
+void HttpResponseParser::count_interim(std::size_t head_bytes) {
+  interim_bytes_ += head_bytes;
+  if (interim_bytes_ > kMaxHttpHeadBytes) fail("the answer's headers are too long");
 }
 
 bool HttpResponseParser::read_status(const std::string& line) {

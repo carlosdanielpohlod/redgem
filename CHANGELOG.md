@@ -133,6 +133,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   ropes spaced closer keep the usual streaks.
 
 ### Fixed
+- A web server sending interim (1xx) answers without end no longer keeps a request reading until
+  its timeout: once they together outgrow 64 KiB, the request fails with an error, as an answer
+  whose headers are too long does. A few interim answers before the real one are still passed
+  over, as before.
+
 - A `go_to` quest objective counts reaching a numbered copy of its place (`Mill.001` for
   `"Mill"`), as `defeat` already did: the `QuestTracker` looks for the nearest object of that
   name or a copy's, and tells the host the name of the copy reached. Before, only an object
