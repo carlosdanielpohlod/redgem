@@ -162,10 +162,15 @@ GameWindowOptions developer_play_options(const CliOptions& options, GpuChoice gp
   window.show_fps = true;
   window.gpu = gpu;
   window.scene_name = options.scene.value_or(config::kMainSceneName);
-  // (The plan moves the pointer: the one of the person at the machine stays theirs.)
-  window.capture_cursor = !options.input;
-  if (options.input) window.repeat_seed = tools::RunPlan{}.seed;  // (the one `redgem run` starts from)
+  window.capture_cursor = true;
   if (!options.record.file.empty()) window.record = options.record;
+  return window;
+}
+
+GameWindowOptions planned_play_options(GameWindowOptions window, const std::filesystem::path& data) {
+  window.capture_cursor = false;
+  window.repeat_seed = tools::RunPlan{}.seed;  // (the one `redgem run` starts from)
+  window.data_folder = data;
   return window;
 }
 

@@ -58,6 +58,10 @@ std::string missing_game_folder(const CliOptions& options);
 // The window a game is played in from the command line (--play): the developer's way to play,
 // so it comes with what a developer watches (the frames-per-second counter).
 GameWindowOptions developer_play_options(const CliOptions& options, GpuChoice gpu = GpuChoice::Auto);
+// The same window for a game played from planned input (--input), which comes out the same every
+// time: it draws the same random numbers, starts with nothing saved (its data goes in `data`, an
+// empty folder that outlives the run) and leaves the pointer to the person at the machine.
+GameWindowOptions planned_play_options(GameWindowOptions window, const std::filesystem::path& data);
 std::string usage();
 // What --version says: "RedGem" and the version the program was built as.
 std::string version_line();

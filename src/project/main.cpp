@@ -50,7 +50,8 @@ int play_planned(const redgem::CliOptions& options, const redgem::GameWindowOpti
     return redgem::kExitFailure;
   }
   redgem::tools::PlannedInputSource input(std::move(std::get<std::vector<redgem::tools::RunInput>>(plan)));
-  return redgem::play_in_window(window, input);
+  const redgem::tools::ScratchFolder data;  // (gone when this ends: no take starts from another's save)
+  return redgem::play_in_window(redgem::planned_play_options(window, data.path()), input);
 }
 
 int play_game(const redgem::CliOptions& options) {

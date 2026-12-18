@@ -274,8 +274,6 @@ TEST_CASE("playing or recording can read planned input instead of the player's")
   REQUIRE(recorded.ok);
   REQUIRE(recorded.options.input);
   CHECK(*recorded.options.input == "plan.json");
-  CHECK_FALSE(developer_play_options(recorded.options).capture_cursor);  // the pointer stays the person's
-  CHECK(developer_play_options(recorded.options).repeat_seed);  // and the game comes out the same every time
   CHECK(parse_cli({"games/demo", "--play", "--input", "plan.json"}).ok);
   const CliResult played = parse_cli({"games/demo", "--play"});
   CHECK_FALSE(played.options.input);
@@ -284,6 +282,20 @@ TEST_CASE("playing or recording can read planned input instead of the player's")
   CHECK_FALSE(parse_cli({"games/demo", "--play", "--input"}).ok);
   CHECK_FALSE(parse_cli({"games/demo", "--input", "plan.json"}).ok);
   CHECK(usage().find("--input plan.json") != std::string::npos);
+}
+
+TEST_CASE("a game played from planned input comes out the same every time") {
+  const CliResult recorded = parse_cli({"games/demo", "--record", "out.mp4", "--input", "plan.json"});
+  REQUIRE(recorded.ok);
+  const GameWindowOptions own = developer_play_options(recorded.options);
+  CHECK(own.data_folder.empty());  // (the developer's own folder, where a save or changed keys may be)
+  const GameWindowOptions planned = planned_play_options(own, "scratch");
+  CHECK(planned.data_folder == "scratch");
+  CHECK(planned.repeat_seed);
+  CHECK_FALSE(planned.capture_cursor);  // the pointer stays the person's
+  CHECK(planned.game_dir == own.game_dir);
+  REQUIRE(planned.record);
+  CHECK(planned.record->file == "out.mp4");
 }
 
 TEST_CASE("playing or recording can start on a named scene") {
