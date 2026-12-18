@@ -110,8 +110,10 @@ TEST_CASE("a game.json that is no JSON object now is not written over, nor tried
   CHECK_FALSE(edit.save(error));
   CHECK_FALSE(error.empty());
   CHECK(edit.save_error() == error);
-  std::ifstream file(game / "game.json");
-  CHECK(std::string(std::istreambuf_iterator<char>(file), {}) == kHalfTyped);
+  {  // (closed before the folder is removed: Windows removes no file that is open)
+    std::ifstream file(game / "game.json");
+    CHECK(std::string(std::istreambuf_iterator<char>(file), {}) == kHalfTyped);
+  }
   CHECK(edit.unsaved());
   CHECK_FALSE(edit.save_due());  // (not every frame)
   edit.set(kButton, "#405060");

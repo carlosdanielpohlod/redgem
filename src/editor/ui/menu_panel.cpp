@@ -58,6 +58,7 @@ struct Fields {
   MenuThemeEdit& edit;
   const ThemeSchema& schema;
   const ProjectFiles& files;
+  // cppcheck-suppress uninitMemberVarNoCtor ; a reference: whoever makes one has to give it
   const std::string& screen;  // the layer edited: "" for every screen's
 };
 
