@@ -36,6 +36,10 @@ constexpr double kHalfShadows = 0.5;
 // picture's sRGB values show as about three quarters: neither dark nor as bright as the open fog.
 constexpr float kLeastHalf = 0.5f;
 constexpr float kMostHalf = 0.9f;
+// Thick haze with a trace of fog in it: nearly all of the light in the air is the haze's.
+constexpr double kThickHaze = 0.03;
+constexpr double kTraceOfFog = 0.002;
+constexpr float kMostHazeLost = 0.1f;  // of the open haze's picture, under the roof: the fog's small share
 
 int luma(::Color c) { return c.r + c.g + c.b; }
 
@@ -98,4 +102,20 @@ TEST_CASE("fog in the shade of a roof keeps as much sunlight as the scene's shad
   MESSAGE("fog under the roof " << shaded << ", beside it " << open);
   CHECK(shaded > open * kLeastHalf);
   CHECK(shaded < open * kMostHalf);
+}
+
+TEST_CASE("haze with a trace of fog in it keeps its own light under a roof") {
+  RenderStage stage;
+  SceneDesc desc = roofed_fog();
+  PropertyMap& air = desc.nodes.back().props;
+  air["fog_density"] = kTraceOfFog;
+  air["fog_sun_scatter"] = kNone;
+  air["haze"] = kThickHaze;
+  stage.upload(desc);
+  const test::Picture picture = stage.draw(Scene::from_desc(desc), "fog_shafts_haze");
+  const auto shaded = static_cast<float>(luma(picture.at(kLeft, kLow)));
+  const auto open = static_cast<float>(luma(picture.at(kRight, kLow)));
+  MESSAGE("haze under the roof " << shaded << ", beside it " << open);
+  REQUIRE(open > static_cast<float>(kNoticeably));
+  CHECK(shaded >= open * (1.0f - kMostHazeLost));
 }

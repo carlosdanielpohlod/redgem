@@ -103,11 +103,14 @@ const float WATER_REFLECTION_BIAS = 0.02;
 const float WATER_FOG_REJECT = 0.01;  // recovering radiance from an opaque fog sample amplifies quantization
 const float WATER_FOG_ACCEPT = 0.1;
 
-// A reflected sample of the frame (`point` in view space), as the water reflects it: the air the
-// camera saw it through taken off, and the air between the water and it put on.
-vec4 waterReflectedFog(vec3 sampleColor, vec3 point) {
+// The frame at `uv`, as the water reflects what is there (`point` in view space): the air the camera
+// saw it through taken off, and the air between the water and it put on. Fog with shafts of sunlight
+// has each pixel's own noise in it, so there a single pixel is read, and its own air taken off.
+vec4 waterReflectedFog(vec2 uv, vec3 point) {
+  vec2 pixel = floor(uv * vec2(textureSize(waterBackground, 0)));
+  vec3 sampleColor = fogShafts() ? texelFetch(waterBackground, ivec2(pixel), 0).rgb : texture(waterBackground, uv).rgb;
   vec3 world = viewPos + transpose(mat3(matView)) * point;
-  Air seen = airTo(world);
+  Air seen = airSeenAt(world, pixel + HALF);
   vec3 cameraAir = max(seen.through, vec3(WATER_FOG_REJECT));
   vec3 radiance = max(seen.glow + (sampleColor - seen.glow) / cameraAir, vec3(0.0));
   Air reflected = airBetween(fragPosition, world);
@@ -365,7 +368,7 @@ vec4 waterReflectionHit(vec3 origin, vec3 ray, float before, float distance) {
   if (waterReflectionGapOutside(gap)) return vec4(0.0);
   vec2 edge = min(uv, 1.0 - uv);
   float confidence = smoothstep(0.0, WATER_REFLECTION_EDGE, min(edge.x, edge.y));
-  vec4 reflected = waterReflectedFog(texture(waterBackground, uv).rgb, origin + ray * after);
+  vec4 reflected = waterReflectedFog(uv, origin + ray * after);
   return vec4(reflected.rgb, confidence * reflected.a);
 }
 // The water's own face here, without its ripples (facing the eye): set by waterColor.

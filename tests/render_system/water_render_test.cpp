@@ -318,6 +318,62 @@ Picture attenuated_reflection(RenderStage& stage, SceneDesc desc, float path) {
   return draw(stage, desc, "water_reflection_path_reference");
 }
 
+// A dark wall far past still water, seen from just over the water, which mirrors it strongly close to
+// the eye, through fog that a row of slats overhead stripes with shade.
+SceneDesc striped_fog_pond() {
+  constexpr Vec3 kLowViewer{0.0f, 0.5f, 6.0f};
+  constexpr double kStripedFog = 0.06;
+  constexpr float kStrongSun = 3.0f;
+  constexpr Vec3 kWallAt{0.0f, 0.0f, -14.0f};
+  constexpr Vec3 kWallSize{60.0f, 30.0f, 0.1f};
+  constexpr int kSlats = 9;
+  constexpr float kSlatHeight = 9.0f;
+  constexpr float kFirstSlat = -12.0f;
+  constexpr float kSlatStride = 2.0f;
+  constexpr Vec3 kSlatSize{60.0f, 0.1f, 1.0f};
+  SceneDesc desc = clear_dark_pond();
+  desc.materials[1] = redgem::test::glowing_material(kBlackMaterial, 0.0f);
+  desc.meshes.push_back(redgem::test::cube_mesh(1));
+  desc.nodes[2] = redgem::test::camera_at(kLowViewer);
+  desc.nodes[2].camera->fov_y_radians = degrees_to_radians(kReflectionFov);
+  desc.nodes.back().light->intensity = kStrongSun;
+  auto& air = desc.nodes[kEnvironmentNode].props;
+  air["shadows"] = 1.0;
+  air["fog_density"] = kStripedFog;
+  air["fog_sun_scatter"] = 1.0;
+  air["fog_color"] = std::string("#ffffff");
+  const auto add_box = [&desc](const char* name, Vec3 at, Vec3 size) {
+    NodeDesc box;
+    box.name = name;
+    box.mesh = kRockAsset;
+    box.local.position = at;
+    box.local.scale = size;
+    desc.nodes.push_back(box);
+  };
+  add_box("Wall", kWallAt, kWallSize);
+  for (int slat = 0; slat < kSlats; ++slat)
+    add_box("Slat", {0.0f, kSlatHeight, kFirstSlat + kSlatStride * static_cast<float>(slat)}, kSlatSize);
+  return desc;
+}
+
+// How much neighboring pixels of a row differ, on average, in the middle of the picture between
+// the heights `top` and `bottom` (shares of it, down).
+float grain(const Picture& picture, float top, float bottom) {
+  constexpr float kLeft = 0.35f;
+  constexpr float kRight = 0.65f;
+  const auto first = static_cast<int>(kLeft * static_cast<float>(picture.width));
+  const auto last = static_cast<int>(kRight * static_cast<float>(picture.width));
+  int total = 0;
+  int count = 0;
+  for (int y = static_cast<int>(top * static_cast<float>(picture.height));
+       y < static_cast<int>(bottom * static_cast<float>(picture.height)); ++y)
+    for (int x = first; x < last; ++x, ++count) {
+      const auto pixel = static_cast<std::size_t>(y * picture.width + x);
+      total += std::abs(picture.pixels[pixel].g - picture.pixels[pixel + 1].g);
+    }
+  return static_cast<float>(total) / static_cast<float>(count);
+}
+
 MeshDesc sloped_bottom(int material, float far, float near, float lift = 0.0f) {
   MeshDesc mesh = plane_mesh(material);
   mesh.bounds = Bounds{};
@@ -814,6 +870,22 @@ TEST_CASE("screen reflection fog follows the reflected optical path instead of f
   constexpr int kFogPathTolerance = 4;  // ray-march thickness and pixel centers slightly perturb the geometric hit
   REQUIRE(reference.pixels[probe.pixel].r < clear.pixels[probe.pixel].r);
   CHECK(std::abs(fogged.pixels[probe.pixel].r - reference.pixels[probe.pixel].r) <= kFogPathTolerance);
+}
+
+TEST_CASE("water reflects fog striped with shade with little of the grain the fog itself shows") {
+  RenderStage stage;
+  const auto picture = draw(stage, striped_fog_pond(), "water_reflects_striped_fog");
+  constexpr float kWallTop = 0.3f;  // the wall seen directly, above the water
+  constexpr float kWallBottom = 0.4f;
+  constexpr float kReflectionTop = 0.54f;  // the wall in the water, close to the eye
+  constexpr float kReflectionBottom = 0.6f;
+  // Of the fog's grain: 0.39 with each sample's own air taken off, 0.66 with another pixel's.
+  constexpr float kMostGrain = 0.5f;
+  const float direct = grain(picture, kWallTop, kWallBottom);
+  const float reflected = grain(picture, kReflectionTop, kReflectionBottom);
+  MESSAGE("grain of the fog " << direct << ", in the water " << reflected);
+  REQUIRE(direct > 0.0f);
+  CHECK(reflected <= direct * kMostGrain);
 }
 
 TEST_CASE("still water refracts a patterned bottom according to its depth") {

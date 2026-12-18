@@ -118,8 +118,8 @@ vec3 skyAllAround() {
 }
 
 // The light the air throws toward the eye from all around it: the sky's and the ground's, and the
-// sun's (`sunSeen` of it: the share not shadowed), as bright as a white surface they light.
-vec3 airAround(float sunSeen) { return skyAllAround() * ambientStrength + sunColor * AIR_SUN_AROUND * sunSeen; }
+// sun's (`sunSeen` of it, color by color: the share not shadowed), as bright as a white surface they light.
+vec3 airAround(vec3 sunSeen) { return skyAllAround() * ambientStrength + sunColor * AIR_SUN_AROUND * sunSeen; }
 
 // Whether the sun reaches the point `p` of the air, by one texel of its shadow map: 1 outside it.
 float sunReaches(vec3 p) {
@@ -146,11 +146,10 @@ float fogBetween(vec3 ray, float a, float b) {
 // Of the light the fog on the way to a point `meters` from the eye along `ray` throws toward the
 // eye (as much as it hides of what lies behind: `hidden`), the share the sun lights, step by step
 // from `first` meters on: each step's fog counts as much as it hides of what is behind it, less
-// what the fog before it hides.
-float fogSunSeen(vec3 ray, float first, float meters, float hidden) {
+// what the fog before it hides. `jitter` (0..1): where in its step each look is.
+float fogSunSeen(vec3 ray, float first, float meters, float hidden, float jitter) {
   float last = min(meters - FOG_SHAFT_GAP, FOG_SHAFT_REACH);
   float span = (last - first) / float(FOG_SHAFT_STEPS);
-  float jitter = pixelNoise();
   float depth = 0.0;
   float seen = 0.0;
   for (int i = 0; i < FOG_SHAFT_STEPS; ++i) {
@@ -171,34 +170,38 @@ bool fogMarched(float hidden, float first, float meters) {
 // The share of the fog's sunlight on the way from the eye to `to` that its shadows let through, its
 // air starting at `from` and the fog there `fog` deep (see airAlong); as strong as the scene's
 // shadows are.
-float fogSunShare(vec3 from, vec3 to, float fog) {
+float fogSunShare(vec3 from, vec3 to, float fog, float jitter) {
   float hidden = 1.0 - exp(-fog);
   float meters = length(to - viewPos);
   float first = length(from - viewPos);
   if (!fogMarched(hidden, first, meters)) return 1.0;
   vec3 ray = (to - viewPos) / meters;
-  return mix(1.0, fogSunSeen(ray, first, meters, hidden), shadowStrength);
+  return mix(1.0, fogSunSeen(ray, first, meters, hidden, jitter), shadowStrength);
 }
 
-// The air between two points, the near one `near` meters from the eye (see airWay); `shafts`: with
-// the fog's sunlight shadowed (only for a way from the eye).
-Air airAlong(vec3 from, vec3 to, float near, bool shafts) {
+// The air between two points, the near one `near` meters from the eye (see airWay); `jitter`: the
+// noise the fog's shadows are looked up with (only for a way from the eye), or ALL_SUNLIT.
+const float ALL_SUNLIT = -1.0;
+Air airAlong(vec3 from, vec3 to, float near, float jitter) {
   AirWay way = airWay(from, to, near);
   float fog = layerDepth(fogDensity, fogFalloff, fogHeight, way.from, to) * way.share;
   vec3 haze = HAZE_SPECTRUM * layerDepth(hazeDensity, HAZE_FALLOFF, 0.0, way.from, to) * way.share;
   vec3 depth = vec3(fog) + haze;
   // Only the fog is lit by the sun toward the eye: its share of the air, color by color.
   vec3 fogShare = fog / max(depth, vec3(EPSILON));
-  float sunSeen = shafts ? fogSunShare(way.from, to, fog) : 1.0;
+  // The shadows are looked up for the fog alone: the haze, reaching far past them, keeps its sunlight.
+  float sunSeen = jitter < 0.0 ? 1.0 : fogSunShare(way.from, to, fog, jitter);
   vec3 sunlit = sunColor * fogSunScatter * sunPhase(to - from) * fogShare * sunSeen;  // on top of airAround's
-  return Air(exp(-depth), fogColor * (airAround(sunSeen) + sunlit));
+  return Air(exp(-depth), fogColor * (airAround(mix(vec3(1.0), vec3(sunSeen), fogShare)) + sunlit));
 }
 
 Air airBetween(vec3 from, vec3 to) {
-  return airAlong(from, to, length(from - viewPos), false);
+  return airAlong(from, to, length(from - viewPos), ALL_SUNLIT);
 }
 
-Air airTo(vec3 point) { return airAlong(viewPos, point, 0.0, true); }
+// The air from the eye to `point`, as the pixel whose middle is `pixel` shows it.
+Air airSeenAt(vec3 point, vec2 pixel) { return airAlong(viewPos, point, 0.0, noiseAt(pixel)); }
+Air airTo(vec3 point) { return airSeenAt(point, gl_FragCoord.xy); }
 
 #ifdef ATMOSPHERE
 // The air of the atmosphere (atmosphere.hpp) between the eye and a point: what it lets through of
