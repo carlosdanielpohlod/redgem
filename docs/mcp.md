@@ -365,6 +365,8 @@ material is shared: every object drawn with it changes with it.
 | `alpha_cutoff` | 0 to 1, for `mask`. |
 | `double_sided` | `true` draws both faces. |
 | `clearcoat`, `clearcoat_roughness` | The polished coat above it, 0 to 1 (see [Coated materials](levels.md#coated-materials)). |
+| `normal_scale` | How strongly the normal picture bumps the surface, 0 to 100 (1 is as drawn). Kept only with a picture in the `normal` slot: give one in `textures` too, or the call is refused. |
+| `occlusion_strength` | How strongly the occlusion picture darkens the surface, 0 to 1. Kept only with a picture in the `occlusion` slot, as `normal_scale` is. |
 
 `textures` puts a picture inside the game (`"images/bark.png"`) in a slot: `base_color`,
 `metallic_roughness`, `normal`, `occlusion` or `emission`. `null` takes the picture off. The

@@ -28,6 +28,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - `rigidbody.density` and `rigidbody.density =` read and change a body's density (kilograms per
   cubic meter, 500 unless said) while the game runs, so a script can make a floating crate sink
   (denser than water's 1000) or a sunk one float back up. Changing it wakes a settled body.
+- MCP's `material` sets a normal map's strength (`normal_scale`, 0 to 100) and the occlusion's
+  (`occlusion_strength`, 0 to 1), and `list` shows them. Each is kept only with a picture in its
+  slot, given in the same call or already there; without one the call is refused whole, as an
+  `alpha_cutoff` without `mask` is. Saving writes them into the scene's file (glTF's
+  `normalTexture` scale and `occlusionTexture` strength), so a material made or changed in the
+  editor keeps them too.
 - **The editor's Menu panel.** A tab beside the Story tab sets how the game's menus look, key by
   key: game.json's `"menu"` theme for every screen, or one screen's own. Each field shows what the
   screen is drawn with now; × gives a key back to the layer under it. Fonts, pictures and sounds
