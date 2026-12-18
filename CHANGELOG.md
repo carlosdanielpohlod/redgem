@@ -62,6 +62,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- On a dedicated server, `Save.clear` no longer lets an update whose block was running while
+  another room cleared the save write its key back afterwards: the clear waits for the updates
+  running in its slot, and writes starting meanwhile wait for the clear. A clear from inside an
+  update block waits at most a quarter of a second for other rooms' updates, then raises an error
+  instead of clearing, as a nested write of a busy key does.
+
 - Cut-out grass and leaves a few meters away no longer break into dots and dashes with `msaa`. Where
   a cut-out's picture is read from its smaller copies, its alpha already says how much of a pixel a
   thin blade covers; its edge was still sharpened at the cutoff as a near one is, so a blade
@@ -121,11 +127,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   48 kHz, so a device mixing at 44.1 kHz heard a cutoff about 8% lower and a reverb about 9%
   longer; now both are set from the device's own sample rate, and a cutoff in Hz and the
   reverb's length are the same either way.
-- On a dedicated server, `Save.clear` no longer lets an update whose block was running while
-  another room cleared the save write its key back afterwards: the clear waits for the updates
-  running in its slot, and writes starting meanwhile wait for the clear. A clear from inside an
-  update block waits at most a quarter of a second for other rooms' updates, then raises an error
-  instead of clearing, as a nested write of a busy key does.
 
 ## [0.9.0] - 2026-12-12
 
