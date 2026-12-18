@@ -324,7 +324,7 @@ environment object (the one with `environment = true`; see
 | Action | Result |
 |--------|--------|
 | `settings` | Every setting, a line each: its value as the renderer reads it, `(set)` by the scene or its `(default)`, and what it does. A value the renderer reads otherwise than given (held to its range) says `(set as 3)`. Then the scene's lights, at most 16. |
-| `set` | Sets `settings`. Each is checked first, for its kind and range, and the call is refused whole when one is wrong. `null` gives a setting back to its default. A scene with no environment object gets one, holding only these settings. |
+| `set` | Sets `settings`. Each is checked first, for its kind and range, and the call is refused whole when one is wrong. A `sky_image` must name a picture in the game's `images/` folder, as the renderer looks for it there (with or without its extension: `.hdr`, `.png`, `.jpg`, `.jpeg`, `.webp` or `.ktx2`; `""` or `null` for none). `null` gives a setting back to its default. A scene with no environment object gets one, holding only these settings. |
 
 ```json
 {"action": "set", "settings": {"fog_density": 0.03, "fog_height": 4, "fog_falloff": 0.25, "fog_sun_scatter": 0.5, "haze": 0.0005}}

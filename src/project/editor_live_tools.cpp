@@ -284,9 +284,10 @@ ToolResult compared_with_revision(EditorSession& session, const Json& args, std:
 // environment in the open scene: settings reads it as it is now (unsaved edits too); set is one
 // undo step, and selects the environment object.
 Json environment(EditorSession& session, const Json& args, bool busy) {
-  if (reads_environment(args.at("action"))) return tool_result(edit_environment(session.document(), args).text);
+  if (reads_environment(args.at("action")))
+    return tool_result(edit_environment(session.document(), session.game_dir(), args).text);
   require_editable(session, busy);
-  const EnvironmentOutcome outcome = edit_environment(session.document(), args);
+  const EnvironmentOutcome outcome = edit_environment(session.document(), session.game_dir(), args);
   session.refresh_preview();
   session.select(static_cast<ObjectId>(outcome.object));
   return tool_result(outcome.text + "unsaved until editor save\n");

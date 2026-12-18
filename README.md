@@ -12,6 +12,21 @@ RedGem is a 3D game engine with an editor and **Ruby** scripting. Build a level 
 import it from **Blender**, test your game with Play, and export a standalone build.
 
 <p align="center">
+  <a href="https://www.redgem-engine.org/"><img src="docs/images/demo-forest.webp" alt="Playing a first-person forest scene inside the RedGem editor" width="900"></a><br>
+  <sub>A first-person forest scene, played inside the editor.</sub>
+</p>
+
+<details>
+<summary>Assets in the forest video</summary>
+
+- **Deer:** [Deer-red](https://sketchfab.com/3d-models/deer-red-8aeb5a061f084ae1b0b205855b280d1f) by Suiteofart (Sketchfab, CC BY 4.0)
+- **Trees:** [Realistic fir trees pack](https://sketchfab.com/3d-models/realistic-fir-trees-pack-lods-gameready-f58e8b6d733e4b0586e5b7db847b89e7), [Maple trees pack](https://sketchfab.com/3d-models/maple-trees-pack-lowpoly-game-ready-lods-b5d2833c258f4054a01ee2b4ef85adf0) and [Five Birch trees pack](https://sketchfab.com/3d-models/five-birch-trees-pack-lowpoly-lods-08fe5117138e4fdaa7ca440ef1201e07) by LOLIPOP; [Quaking Aspen Trees](https://sketchfab.com/3d-models/quaking-aspen-trees-4b5716cb8e3845928e94c93cac6dd526) by Jagobo; [Beech tree](https://sketchfab.com/3d-models/beech-tree-0983d8933531491f9be71c669e8a907b) by evolveduk (Sketchfab, CC BY 4.0, modified)
+- **Plants, rocks and logs:** ferns, grasses, berry bushes, wood sorrel, boulders, logs and stumps by Quixel Megascans (Fab Standard License)
+- **Ground and sky:** [Poly Haven](https://polyhaven.com/) and [ambientCG](https://ambientcg.com/) (CC0)
+
+</details>
+
+<p align="center">
   <img src="docs/images/editor-street.webp" alt="The RedGem editor: a parked car on a street at dusk in the Scene view, its Ruby scene script open beside it, and the Inspector" width="900"><br>
   <sub>The editor on the showcase street. Assets: see <a href="showcase/CREDITS.md">showcase/CREDITS.md</a>.</sub>
 </p>

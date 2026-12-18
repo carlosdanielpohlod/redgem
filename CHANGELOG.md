@@ -45,6 +45,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- STUN Binding requests and the relay's answers now end with a FINGERPRINT (RFC 8489), and a
+  request or answer that arrives with a wrong one is ignored; one with none is still taken, as
+  older servers send none. There is still no MESSAGE-INTEGRITY, so answers stay unauthenticated:
+  the fingerprint tells a STUN message from other traffic and from a damaged copy of itself, not
+  who sent it.
+
 - Each farther cascade of the sun's shadows draws its casters' lighter levels of detail, as many
   times as far as its texels are coarser than the nearest cascade's. A dense forest's shadows cost
   about a third less (11.7 to 8.3 ms in a forest interior at high, 1280x720), with no change seen.
@@ -62,6 +68,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A connection sending something large no longer copies what is left of it on every partial
+  send, and the memory a large send took is given back afterwards, down to 64 KiB, as a
+  connection's receive buffer already gave its back.
+
 - Cut-out grass and leaves a few meters away no longer break into dots and dashes with `msaa`. Where
   a cut-out's picture is read from its smaller copies, its alpha already says how much of a pixel a
   thin blade covers; its edge was still sharpened at the cutoff as a near one is, so a blade
@@ -71,6 +81,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   a pixel).
   Up close, edges are sharpened as before.
 
+- On a dedicated server, `Save.clear` no longer lets an update whose block was running while
+  another room cleared the save write its key back afterwards: the clear waits for the updates
+  running in its slot, and writes starting meanwhile wait for the clear. A clear from inside an
+  update block waits at most a quarter of a second for other rooms' updates, then raises an error
+  instead of clearing, as a nested write of a busy key does.
+
 - The editor no longer looks frozen while a game starts or a scene opens: the toolbar's Play
   button, Ctrl+P, the Open scene menu and the Project panel first show a note saying what is
   coming, then do it.
@@ -78,6 +94,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   hashed through a sine, which each card and driver rounds its own way, so the pattern (how much
   foam a pool showed on dry ground, how hard a sheet's sides were) changed from one card to the
   next. The pattern is new, the same everywhere.
+- MCP's `environment` tool refuses a `sky_image` that names no picture in the game's `images/`
+  folder (as the renderer looks for it there, with or without its extension), instead of setting
+  it and leaving the gradient sky to show. The call is refused whole, as for a setting of the
+  wrong kind or out of its range; `""` and `null` still take the picture away.
 - A far tree's impostor is lit as its mesh with the sun from the side: its averaged normal stands
   for leaves facing every way, some of which turn toward a sun its mean is across from (about 12%
   too dark before, under 5% now), as it does for the lamps, for every impostor alike (a crown of
