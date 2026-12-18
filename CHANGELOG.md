@@ -62,11 +62,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
-- On a dedicated server, `Save.clear` no longer lets an update whose block was running while
-  another room cleared the save write its key back afterwards: the clear waits for the updates
-  running in its slot, and writes starting meanwhile wait for the clear. A clear from inside an
-  update block waits at most a quarter of a second for other rooms' updates, then raises an error
-  instead of clearing, as a nested write of a busy key does.
+- A connection sending something large no longer copies what is left of it on every partial
+  send, and the memory a large send took is given back afterwards, down to 64 KiB, as a
+  connection's receive buffer already gave its back.
 
 - Cut-out grass and leaves a few meters away no longer break into dots and dashes with `msaa`. Where
   a cut-out's picture is read from its smaller copies, its alpha already says how much of a pixel a
@@ -76,6 +74,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   blade's light varies from row to row less than half as much as before, with two or four samples
   a pixel).
   Up close, edges are sharpened as before.
+
+- On a dedicated server, `Save.clear` no longer lets an update whose block was running while
+  another room cleared the save write its key back afterwards: the clear waits for the updates
+  running in its slot, and writes starting meanwhile wait for the clear. A clear from inside an
+  update block waits at most a quarter of a second for other rooms' updates, then raises an error
+  instead of clearing, as a nested write of a busy key does.
 
 - The editor no longer looks frozen while a game starts or a scene opens: the toolbar's Play
   button, Ctrl+P, the Open scene menu and the Project panel first show a note saying what is
