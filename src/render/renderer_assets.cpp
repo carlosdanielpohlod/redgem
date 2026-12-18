@@ -397,11 +397,13 @@ bool emptied_since(const SceneDesc& desc, const std::vector<std::vector<GpuPrimi
 void Renderer::Impl::release_emptied_blade_meshes(const SceneDesc& desc) {
   const auto released = [this, &desc](int mesh) {
     const auto at = static_cast<std::size_t>(mesh);
-    if (!emptied_since(desc, meshes, at)) return false;
-    for (GpuPrimitive& part : meshes[at]) UnloadMesh(part.mesh);
-    meshes[at].clear();
-    mesh_colors.erase(mesh);
-    return true;
+    const bool emptied = emptied_since(desc, meshes, at);
+    if (emptied) {
+      for (GpuPrimitive& part : meshes[at]) UnloadMesh(part.mesh);
+      meshes[at].clear();
+      mesh_colors.erase(mesh);
+    }
+    return emptied;
   };
   blade_meshes.erase(std::remove_if(blade_meshes.begin(), blade_meshes.end(), released), blade_meshes.end());
 }
