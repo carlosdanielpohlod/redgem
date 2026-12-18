@@ -215,6 +215,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   reading the pointer as a scene; fetch that scene with Git LFS into a file of its own and
   compare with that file.
 
+### Fixed
+
+- Vector math in scripts is about 50 times faster in a large game (adding two `Vector3` took some 11
+  microseconds, now 0.2): each result looked its class up by name among every symbol the game had
+  made. Scripts that move many objects gain the most.
+
 ## [0.9.0] - 2026-12-12
 
 ### Migrating
