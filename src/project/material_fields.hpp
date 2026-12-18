@@ -9,6 +9,9 @@
 //   metallic, roughness  0..1
 //   emission             "#rrggbb": the color it glows; emission_strength 0..1000 (0: none)
 //   alpha_mode           opaque, mask or blend; alpha_cutoff 0..1 (mask)
+//   dithered             true or false: a blended material's texels left out by a fine pattern of
+//                        their alpha instead of mixed with what is behind (hair cards, fur; the
+//                        material's custom property transparency = "dithered", for blend only)
 //   double_sided         true or false
 //   clearcoat            the coat's weight, 0..1; clearcoat_roughness 0..1
 //   normal_scale         how strongly the normal picture bumps the surface, 0..100 (1: as drawn;

@@ -177,6 +177,32 @@ TEST_CASE("material set refuses a strength for a slot with no picture, and out o
   CHECK(has(before, "normal_scale = 1"));
 }
 
+TEST_CASE("material set makes a blended material dithered, and saves it") {
+  const Game game;
+  CHECK(has(game.list({{"object", "Wall"}}), "dithered = false"));
+  // Only a blended material can be dithered, and only true or false says so.
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"dithered", true}})),
+                       doctest::Contains("dithered is for alpha_mode blend"), std::invalid_argument);
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"alpha_mode", "mask"}, {"dithered", true}})),
+                       doctest::Contains("dithered is for alpha_mode blend"), std::invalid_argument);
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"alpha_mode", "blend"}, {"dithered", "yes"}})),
+                       doctest::Contains("dithered takes true or false"), std::invalid_argument);
+  CHECK(has(game.list({{"object", "Wall"}}), "alpha_mode = opaque"));
+  CHECK(has(game.list({{"object", "Wall"}}), "dithered = false"));
+  const Json done = game.call(set({{"material", "Wall"}}, {{"alpha_mode", "blend"}, {"dithered", true}}));
+  REQUIRE_MESSAGE(ok(done), done.dump());
+  CHECK(has(game.list({{"object", "Wall"}}), "dithered = true"));
+  const SceneDocument saved = game.saved();  // read back from the file, not the call's answer
+  const MaterialDesc& wall = saved.material(material_called(saved, "Wall"));
+  CHECK(wall.alpha_mode == AlphaMode::Blend);
+  CHECK(wall.dithered);
+  // Turning it off alone is taken, and the file stops saying it.
+  REQUIRE(ok(game.call(set({{"material", "Wall"}}, {{"dithered", false}}))));
+  CHECK(has(game.list({{"object", "Wall"}}), "dithered = false"));
+  const SceneDocument again = game.saved();
+  CHECK_FALSE(again.material(material_called(again, "Wall")).dithered);
+}
+
 TEST_CASE("material set refuses a wrong call and changes nothing") {
   const Game game;
   const std::string before = game.list();
