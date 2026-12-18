@@ -151,12 +151,14 @@ class GameServer {
   // status logged when it is due.
   void report(float seconds);
   void log_when_due(float seconds);
+  // The most rooms open and players in them at once, kept for the status (see ServerTotals).
+  void note_peaks();
   void place(net::Arrival arrival);
   // A machine that reconnects goes back to the room it names, full or not (the place is its own):
   // the room's game checks its token. A room nobody has counts as a guess.
   void place_back(net::Arrival& arrival);
   // A newcomer with no place for it is told why, before it is hung up on.
-  void turn_away_full(net::Arrival& arrival) const;
+  void turn_away_full(net::Arrival& arrival);
   // Whether `room` took the machine: false when there is no room, or it closed meanwhile.
   static bool handed_to(Room* room, net::Arrival& arrival);
   // A room for a newcomer, not running yet (see run); nullptr when no code was found for it.
@@ -186,6 +188,7 @@ class GameServer {
   int tick_hz_ = config::kDefaultTickHz;
   StatusPort status_port_;
   TrafficRate traffic_;
+  ServerTotals totals_;  // since the server started, for its status
   float since_status_logged_ = 0.0f;
 };
 

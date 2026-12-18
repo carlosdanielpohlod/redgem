@@ -17,6 +17,11 @@ constexpr const char* kLimit = "limit";
 constexpr const char* kList = "list";
 constexpr const char* kPlayers = "players";
 constexpr const char* kTotal = "total";
+constexpr const char* kOpenedTotal = "opened_total";
+constexpr const char* kPeakOpen = "peak_open";
+constexpr const char* kJoinedTotal = "joined_total";
+constexpr const char* kPeakTotal = "peak_total";
+constexpr const char* kTurnedAwayTotal = "turned_away_total";
 constexpr const char* kLimitPerRoom = "limit_per_room";
 constexpr const char* kFrameMs = "frame_ms";
 constexpr const char* kAverage = "average";
@@ -55,7 +60,11 @@ nlohmann::json rooms_json(const ServerStatus& status) {
     list.push_back(
         {{kPlayers, room.players}, {kFrameMs, frame_json(room.frames)}, {kInputsDropped, inputs_json(room.inputs)}});
   }
-  return {{kOpen, status.rooms.size()}, {kLimit, status.max_rooms}, {kList, std::move(list)}};
+  return {{kOpen, status.rooms.size()},
+          {kOpenedTotal, status.totals.rooms_opened},
+          {kPeakOpen, status.totals.peak_rooms_open},
+          {kLimit, status.max_rooms},
+          {kList, std::move(list)}};
 }
 
 nlohmann::json all_frames_json(const ServerStatus& status) {
@@ -88,7 +97,12 @@ nlohmann::json status_json(const ServerStatus& status) {
   return {{kEngineVersion, status.engine_version},
           {kUptime, rounded(status.uptime_seconds)},
           {kRooms, rooms_json(status)},
-          {kPlayers, {{kTotal, total_players(status)}, {kLimitPerRoom, status.max_players}}},
+          {kPlayers,
+           {{kTotal, total_players(status)},
+            {kJoinedTotal, status.totals.players_joined},
+            {kPeakTotal, status.totals.peak_players},
+            {kLimitPerRoom, status.max_players}}},
+          {kTurnedAwayTotal, status.totals.turned_away},
           {kFrameMs, all_frames_json(status)},
           {kBytesPerSecond, {{kIn, rounded(status.traffic.received)}, {kOut, rounded(status.traffic.sent)}}},
           {kThreads, {{kRunning, status.threads}, {kLimit, status.max_threads}}}};
@@ -101,7 +115,11 @@ std::string status_line(const ServerStatus& status) {
          fixed(frames.average_seconds() * kMillisecondsPerSecond) + " ms average, " +
          fixed(frames.worst_seconds * kMillisecondsPerSecond) + " ms worst (of " +
          fixed(status.tick_seconds * kMillisecondsPerSecond) + "), " + fixed(status.traffic.received) + " B/s in, " +
-         fixed(status.traffic.sent) + " B/s out, up " + fixed(status.uptime_seconds) + " s";
+         fixed(status.traffic.sent) + " B/s out, up " + fixed(status.uptime_seconds) + " s, since start " +
+         std::to_string(status.totals.rooms_opened) + " rooms opened (peak " +
+         std::to_string(status.totals.peak_rooms_open) + "), " + std::to_string(status.totals.players_joined) +
+         " players joined (peak " + std::to_string(status.totals.peak_players) + "), " +
+         std::to_string(status.totals.turned_away) + " turned away";
 }
 
 }  // namespace redgem::server

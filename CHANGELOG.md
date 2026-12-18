@@ -25,6 +25,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- A dedicated server's status (`--status-port`, and its log line) now also carries what it has
+  seen since it started: `rooms.opened_total` and `rooms.peak_open`, `players.joined_total` and
+  `players.peak_total`, and `turned_away_total` (newcomers refused a full room or server, or a
+  room code nobody has), beside the counts of the moment it already had.
 - MCP `scene_edit` takes `object_assignments` (`[{"object": ..., "assignments": [...]}]`) for `set`
   and `duplicate`: words of their own per object, set after the shared `assignments`. For
   `duplicate` an entry names the object copied and its words land on the copy, so a row of copies

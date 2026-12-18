@@ -1,5 +1,7 @@
 // GameServer: how busy it is, on its status port and in its log.
 
+#include <algorithm>
+
 #include "app/crash_report.hpp"
 #include "core/log.hpp"
 #include "net/traffic.hpp"
@@ -41,12 +43,22 @@ ServerStatus GameServer::status() const {
   for (const Room& room : rooms_) {
     status.rooms.push_back({room.slot->players(), room.slot->frame_times(), room.slot->input_drops()});
   }
+  status.totals = totals_;
+  // (Never below what this very document shows, however the peaks were last noted.)
+  status.totals.peak_rooms_open = std::max(status.totals.peak_rooms_open, status.rooms.size());
+  status.totals.peak_players = std::max(status.totals.peak_players, total_players(status));
   return status;
+}
+
+void GameServer::note_peaks() {
+  totals_.peak_rooms_open = std::max(totals_.peak_rooms_open, seats().size());
+  totals_.peak_players = std::max(totals_.peak_players, player_count());
 }
 
 void GameServer::log_status() const { log::info(status_line(status())); }
 
 void GameServer::report(float seconds) {
+  note_peaks();
   traffic_.note(clock().now(), net::traffic_totals());
   status_port_.serve(seconds, [this] { return status_json(status()).dump(); });
   log_when_due(seconds);
