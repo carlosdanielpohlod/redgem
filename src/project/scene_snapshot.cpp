@@ -60,15 +60,25 @@ Json specular(const SpecularDesc& value, const std::vector<std::string>& images)
 }
 
 Json surface_parameters(const MaterialDesc& value) {
-  return {{"name", value.name}, {"color", color(value.base_color)},
-          {"metallic", value.metallic}, {"roughness", value.roughness},
-          {"normal_scale", value.normal_scale}, {"occlusion", value.occlusion_strength},
-          {"emissive", vector(value.emissive)}, {"alpha", static_cast<int>(value.alpha_mode)},
-          {"cutoff", value.alpha_cutoff}, {"double_sided", value.double_sided},
-          {"dithered", value.dithered}, {"skin", value.skin},
-          {"scatter", value.scatter}, {"scatter_color", vector(value.scatter_color)},
+  return {{"name", value.name},
+          {"color", color(value.base_color)},
+          {"metallic", value.metallic},
+          {"roughness", value.roughness},
+          {"normal_scale", value.normal_scale},
+          {"occlusion", value.occlusion_strength},
+          {"emissive", vector(value.emissive)},
+          {"alpha", static_cast<int>(value.alpha_mode)},
+          {"cutoff", value.alpha_cutoff},
+          {"double_sided", value.double_sided},
+          {"dithered", value.dithered},
           {"foliage", value.foliage ? Json(*value.foliage) : Json(nullptr)},
           {"translucency", value.translucency}};
+}
+
+Json skin_parameters(const MaterialDesc& value) {
+  return {{"skin", value.skin},
+          {"scatter", value.scatter},
+          {"scatter_color", vector(value.scatter_color)}};
 }
 
 Json texture_parameters(const MaterialDesc& value, const std::vector<std::string>& images) {
@@ -79,6 +89,7 @@ Json texture_parameters(const MaterialDesc& value, const std::vector<std::string
 
 Json material(const MaterialDesc& value, const std::vector<std::string>& images) {
   Json out = surface_parameters(value);
+  out.update(skin_parameters(value));
   out["images"] = texture_parameters(value, images);
   out["clearcoat"] = clearcoat(value.clearcoat, images);
   out["specular"] = specular(value.specular, images);
