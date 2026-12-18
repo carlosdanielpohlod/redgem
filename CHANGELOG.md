@@ -76,6 +76,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- Swapping `sky_image` back to a sky drawn before no longer reads its picture from disk or works
+  out its light again: the last few skies are kept on the graphics card (within a memory budget,
+  the most recently swapped away from always among them), so a day sky and a night sky can be
+  swapped between freely once each has been drawn. A sky whose file changed since it was drawn
+  is read anew when swapped back to. The first swap to a new sky still holds up that frame.
 - STUN Binding requests and the relay's answers now end with a FINGERPRINT (RFC 8489), and a
   request or answer that arrives with a wrong one is ignored; one with none is still taken, as
   older servers send none. There is still no MESSAGE-INTEGRITY, so answers stay unauthenticated:

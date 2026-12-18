@@ -1,13 +1,19 @@
-// The sky as a picture (Environment::sky_image): loaded when the environment first names it, then
-// drawn behind everything and lighting every surface in place of the gradient sky.
+// The sky as a picture (Environment::sky_image): loaded when the environment names it and no
+// kept copy of it is on the card (see sky_cache.hpp), then drawn behind everything and lighting
+// every surface in place of the gradient sky.
 
 #include "render/renderer_impl.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <utility>
+#include <vector>
 
 #include "render/half_float.hpp"
+#include "render/sky_cache.hpp"
+#include "render/sky_directions.hpp"
 #include "render/sky_light.hpp"
 #include "render/sky_picture.hpp"
 #include "render/sky_specular.hpp"
@@ -35,9 +41,40 @@ std::uint32_t sky_widest(float detail) {
   return std::min(card_widest, std::max(kNarrowestSky, static_cast<std::uint32_t>(widest)));
 }
 
-// Whether the picture loaded is the one asked for, as wide as asked.
-bool sky_loaded_as(const SkyTextures& sky, const std::string& name, std::uint32_t widest) {
-  return sky.name == name && sky.widest == widest;
+// Whether the sky being drawn is the one asked for, as wide as asked, from this folder. Its
+// file is not looked at again while it is being drawn: a change to it is noticed when the sky
+// is swapped away and back (the kept copy's stamp no longer matches), as a scene loaded anew
+// with the same sky kept the picture before.
+bool sky_drawn_as(const std::optional<SkyCacheKey>& key, const std::filesystem::path& folder, const std::string& name,
+                  std::uint32_t widest) {
+  return key && key->folder == folder && key->name == name && key->widest == widest;
+}
+
+// What a kept sky takes on the card: its picture's half floats, and its cube of reflections
+// (every level, six faces). A name that meant no readable picture takes nothing.
+std::size_t sky_bytes(const SkyTextures& sky) {
+  constexpr std::size_t kBytesPerTexel = 8;  // four half floats
+  std::size_t bytes = 0;
+  if (loaded(sky.picture)) {
+    bytes +=
+        static_cast<std::size_t>(sky.picture.width) * static_cast<std::size_t>(sky.picture.height) * kBytesPerTexel;
+  }
+  if (sky.reflections != 0) {
+    for (int side = render_math::kSkyCubeSize; side >= 1; side /= 2)
+      bytes += static_cast<std::size_t>(side) * static_cast<std::size_t>(side) * render_math::kCubeMapFaces * kBytesPerTexel;
+  }
+  return bytes;
+}
+
+// Lets go of a sky's textures on the card.
+void unload_sky(SkyTextures& sky) {
+  if (loaded(sky.picture)) UnloadTexture(sky.picture);
+  if (sky.reflections != 0) rlUnloadTexture(sky.reflections);
+  sky = SkyTextures{};
+}
+
+void unload_skies(std::vector<SkyTextures> skies) {
+  for (SkyTextures& sky : skies) unload_sky(sky);
 }
 
 // The picture sent into `texture` a strip of kSkyStripRows rows at a time (see picture_texels),
@@ -89,13 +126,27 @@ Vector2 turn_into_picture(float rotation) { return {std::cos(-rotation), std::si
 
 void Renderer::Impl::use_sky_picture(const Environment& env) {
   const std::uint32_t widest = sky_widest(quality.sky_detail);
-  if (sky_loaded_as(sky, env.sky_image, widest)) return;
-  release_sky_picture();
-  sky.name = env.sky_image;
-  sky.widest = widest;
-  if (sky.name.empty()) return;
-  const std::optional<FloatImage> picture = load_sky_picture(images_dir, sky.name, widest);
-  if (picture) upload_sky_picture(*picture);
+  if (sky_drawn_as(sky_key, images_dir, env.sky_image, widest)) return;
+  // The stamp is taken before anything is loaded, so a file changed while it loads is noticed
+  // at the next swap back instead of being kept as if the kept picture were the new one.
+  SkyCacheKey key{images_dir, env.sky_image, widest,
+                  env.sky_image.empty() ? std::nullopt : sky_picture_stamp(images_dir, env.sky_image)};
+  // Taken out before the sky being replaced is put away, so putting that one away cannot push
+  // the one asked for out of the cache to make room.
+  std::vector<SkyTextures> stale;
+  const std::optional<SkyTextures> kept = env.sky_image.empty() ? std::nullopt : sky_cache.take(key, stale);
+  if (sky_key && !sky_key->name.empty())
+    unload_skies(sky_cache.put(*sky_key, sky, sky_bytes(sky)));  // put away, for a swap back
+  sky = SkyTextures{};
+  sky_key = key;
+  if (kept) {
+    sky = *kept;  // drawn before, its file unchanged: no reading it, no working its light out
+  } else if (!env.sky_image.empty()) {
+    if (const std::optional<FloatImage> picture = load_sky_picture(images_dir, env.sky_image, widest))
+      upload_sky_picture(*picture);
+  }
+  unload_skies(std::move(stale));
+  sky_material.maps[MATERIAL_MAP_ALBEDO].texture = loaded(sky.picture) ? sky.picture : sky_default_texture;
 }
 
 void Renderer::Impl::upload_sky_picture(const FloatImage& picture) {
@@ -105,21 +156,13 @@ void Renderer::Impl::upload_sky_picture(const FloatImage& picture) {
                                          render_math::kSkyCubeLevels);
   sky.irradiance = light.irradiance;
   ensure_reflectance_table();
-  sky_material.maps[MATERIAL_MAP_ALBEDO].texture = sky.picture;
 }
 
 void Renderer::Impl::ensure_reflectance_table() {
-  if (sky.reflectance == 0) sky.reflectance = reflectance_texture();
+  if (sky_reflectance == 0) sky_reflectance = reflectance_texture();
 }
 
-void Renderer::Impl::release_sky_picture() {
-  if (loaded(sky.picture)) UnloadTexture(sky.picture);
-  if (sky.reflections != 0) rlUnloadTexture(sky.reflections);
-  sky.picture = Texture2D{};
-  sky.reflections = 0;
-  sky.name.clear();
-  sky_material.maps[MATERIAL_MAP_ALBEDO].texture = sky_default_texture;
-}
+void Renderer::Impl::drop_cached_skies() { unload_skies(sky_cache.clear()); }
 
 void Renderer::Impl::send_sky_light(const Environment& env) {
   const float pictured = loaded(sky.picture) ? render_math::kOn : render_math::kOff;
@@ -140,13 +183,16 @@ void Renderer::Impl::send_picture_light() {
   const render_math::HarmonicFloats harmonics = render_math::harmonic_floats(sky.irradiance);
   SetShaderValueV(shader, lit_uniforms.sky_irradiance, harmonics.data(), SHADER_UNIFORM_VEC3, kSkyHarmonics);
   bind_cube_for_the_frame(shader, lit_uniforms.sky_reflections, kSkyReflectionSlot, sky.reflections);
-  bind_for_the_frame(shader, lit_uniforms.sky_reflectance, kSkyReflectanceSlot, sky.reflectance);
+  bind_for_the_frame(shader, lit_uniforms.sky_reflectance, kSkyReflectanceSlot, sky_reflectance);
 }
 
 void Renderer::Impl::release_sky_light() {
-  release_sky_picture();
-  if (sky.reflectance != 0) rlUnloadTexture(sky.reflectance);
-  sky.reflectance = 0;
+  unload_sky(sky);
+  sky_key.reset();
+  drop_cached_skies();
+  if (sky_reflectance != 0) rlUnloadTexture(sky_reflectance);
+  sky_reflectance = 0;
+  sky_material.maps[MATERIAL_MAP_ALBEDO].texture = sky_default_texture;
 }
 
 }  // namespace redgem
