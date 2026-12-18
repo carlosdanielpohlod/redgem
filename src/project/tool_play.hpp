@@ -39,6 +39,9 @@ struct PlayRequest {
   std::optional<std::string> camera;      // the object whose camera shows the game (else the first camera)
   std::optional<std::uint32_t> seed = 0;  // tools repeat the same stream unless given another seed
   std::optional<CameraPose> pose{};       // a still camera of its own placed there, in place of camera
+  // The lens of the camera that shows the game, vertical degrees (5 to 150, as camera_fov),
+  // in place of its own; the pose camera's own is the default 45.
+  std::optional<float> fov_degrees{};
 };
 
 // A folder of one run's own, empty as it starts and gone with it.
@@ -63,6 +66,12 @@ std::variant<std::unique_ptr<Engine>, std::string> engine_for(const PlayRequest&
 // Leaves the camera of the object `name` the only one of the scene, so it is the one that shows
 // it. Why not, when no object of that name has a camera (the cameras there are, listed).
 std::optional<std::string> keep_camera(SceneDesc& scene, const std::string& name);
+
+// The camera `request` asks for made the scene's showing one: one placed at its pose, the one it
+// names (each then the scene's only camera), or the scene's first. Its lens is the request's
+// fov_degrees when given. Why not, when the named camera is not there, or a lens is asked for
+// and the scene has no camera to put it on.
+std::optional<std::string> choose_camera(SceneDesc& scene, const PlayRequest& request);
 
 // Leaves a still camera at `pose` the only one of the scene (no script moves it), so it shows the
 // scene from there.

@@ -238,3 +238,15 @@ TEST_CASE("redgem shot refuses a pose that is not two points apart, or one given
   CHECK(has(both.err, "not both"));
   CHECK_FALSE(fs::exists(out));
 }
+
+TEST_CASE("redgem shot refuses a --fov outside the lens range camera_fov takes") {
+  const Game game;
+  const std::string folder = game.dir.string();
+  const std::string out = (game.dir / "out.png").string();
+  for (const char* fov : {"2", "200", "wide"}) {
+    const ToolResult result = run_shot_command({folder, out, "--from", "0,5,10", "--look-at", "0,0,0", "--fov", fov});
+    CHECK(result.exit_code == kExitUsage);
+    CHECK(has(result.err + result.out, "--fov is the vertical field of view in degrees, 5 to 150"));
+  }
+  CHECK_FALSE(fs::exists(out));
+}

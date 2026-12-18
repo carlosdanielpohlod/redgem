@@ -226,7 +226,11 @@ It plays the game to that moment (1 second unless `--at` says otherwise; `--fram
 steps instead; at most an hour of the game, as for `run`) the way `run` does, draws
 every frame off screen, and saves the picture of the one asked for. Small unless asked otherwise:
 `--size 1280x720` for more. `--camera Name` shows the game through the camera of that object
-instead of the scene's first camera; `--scene` starts on another scene. It needs a graphics card:
+instead of the scene's first camera, and `--from x,y,z --look-at x,y,z` through a still camera of
+its own at that point, looking at the other; `--scene` starts on another scene. `--fov degrees`
+(5 to 150, vertical, the range `camera_fov` takes) is the lens of whichever camera shows it: the
+still camera, the `--camera` one, or the scene's first. Without it the camera keeps its own lens
+(the still camera's is the default 45 degrees). It needs a graphics card:
 it opens a hidden window to draw with. The same moment gives the same picture.
 
 The last line tells how much of the graphics card's memory the game used, when the driver says

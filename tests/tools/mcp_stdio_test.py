@@ -113,6 +113,23 @@ class McpStdioTest(unittest.TestCase):
         self.assertFalse(replies[0]["result"]["isError"], replies[0])
         self.assertTrue(base64.b64decode(content[0]["data"]).startswith(PNG_SIGNATURE))
 
+    def test_shot_fov_outside_the_lens_range_is_a_tool_error(self):
+        replies, _ = exchange(GAME, [modern_call(1, "game_shot", {"width": 128, "fov": 200})])
+        self.assertTrue(replies[0]["result"]["isError"], replies[0])
+        self.assertIn("150", replies[0]["result"]["content"][0]["text"])
+
+    @unittest.skipUnless(os.environ.get("DISPLAY"), "needs a display")
+    def test_shot_fov_changes_the_picture_from_a_point(self):
+        pose = {"width": 128, "at": 0.2, "from": [-6, 8, 12], "look_at": [0, 0, 0]}
+        replies, _ = exchange(GAME, [modern_call(1, "game_shot", {**pose, "fov": 20}),
+                                     modern_call(2, "game_shot", {**pose, "fov": 90})])
+        pictures = []
+        for reply in replies:
+            self.assertFalse(reply["result"]["isError"], reply)
+            pictures.append(base64.b64decode(reply["result"]["content"][0]["data"]))
+        self.assertTrue(all(picture.startswith(PNG_SIGNATURE) for picture in pictures))
+        self.assertNotEqual(pictures[0], pictures[1])  # the wider lens frames more of the level
+
     def test_record_makes_a_video_next_to_the_game(self):
         if not shutil.which("ffmpeg") or not os.environ.get("DISPLAY"):
             self.skipTest("recording needs ffmpeg and a display")

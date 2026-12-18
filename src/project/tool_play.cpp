@@ -27,14 +27,16 @@ std::vector<std::string> camera_names(const SceneDesc& scene) {
 
 bool is_camera_named(const NodeDesc& node, const std::string& name) { return node.camera && node.name == name; }
 
-// The camera the request asks for made the scene's only one: one at its pose, or the one it names.
-std::optional<std::string> choose_camera(SceneDesc& scene, const PlayRequest& request) {
-  if (request.pose) {
-    place_camera(scene, *request.pose);
+// The lens of the first camera left in the scene, set to `degrees`: the placed or named one
+// (each the only one), else the scene's first, as the renderer picks it. Why not, when the
+// scene has no camera to put it on.
+std::optional<std::string> lens_camera(SceneDesc& scene, float degrees) {
+  for (NodeDesc& node : scene.nodes) {
+    if (!node.camera) continue;
+    node.camera->fov_y_radians = degrees_to_radians(degrees);
     return std::nullopt;
   }
-  if (!request.camera) return std::nullopt;
-  return keep_camera(scene, *request.camera);
+  return tr("project.run.no_camera_for_fov");
 }
 
 // The scene a request plays: its pictures (terrain layers, levels of detail) only when it is drawn,
@@ -124,6 +126,16 @@ void place_camera(SceneDesc& scene, const CameraPose& pose) {
   camera.local.rotation = quat_look_rotation(pose.look_at - pose.from, Vec3::up());
   camera.camera = CameraDesc{};  // the default lens
   scene.nodes.push_back(std::move(camera));
+}
+
+std::optional<std::string> choose_camera(SceneDesc& scene, const PlayRequest& request) {
+  if (request.pose) {
+    place_camera(scene, *request.pose);
+  } else if (request.camera) {
+    if (const auto problem = keep_camera(scene, *request.camera)) return problem;
+  }
+  if (!request.fov_degrees) return std::nullopt;
+  return lens_camera(scene, *request.fov_degrees);
 }
 
 CameraPose pose_along(const CameraPose& start, Vec3 to, float share) {
