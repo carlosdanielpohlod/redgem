@@ -28,11 +28,10 @@ std::string problems_of(const std::string& name, const dialogue::DialogueFile& f
 std::string text_of_dialogue(mrb_state* mrb, const std::string& name) {
   const auto path = file_inside(script_host(mrb).game_dir(), dialogue::dialogue_file({}, name));
   const auto bytes = path ? read_file_up_to(*path, dialogue::kMaxFileBytes) : std::nullopt;
-  if (!bytes) {
-    mrb_raisef(mrb, E_ARGUMENT_ERROR, "no dialogue %s: %s is not there (or is larger than %d bytes)", name.c_str(),
-               dialogue::shown_file(name).c_str(), static_cast<int>(dialogue::kMaxFileBytes));
-  }
-  return {reinterpret_cast<const char*>(bytes->data()), bytes->size()};
+  if (bytes) return {reinterpret_cast<const char*>(bytes->data()), bytes->size()};
+  mrb_raisef(mrb, E_ARGUMENT_ERROR, "no dialogue %s: %s is not there (or is larger than %d bytes)", name.c_str(),
+             dialogue::shown_file(name).c_str(), static_cast<int>(dialogue::kMaxFileBytes));
+  return {};
 }
 
 // Dialogue.__read(name): the file of that name, read (its keys strings). An ArgumentError for a name
