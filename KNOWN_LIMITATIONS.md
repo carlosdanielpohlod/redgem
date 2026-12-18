@@ -622,8 +622,7 @@ may still change, and the editor has no panel for it yet (game.json, a script, o
 - The editor's [Story panel](docs/editor.md#story-panel) runs dialogues and quests without the
   scene: `check` objectives never pass, `talk_to` objectives have no speaker, and voices are silent.
 - [NPC gizmos](docs/editor.md#npc-gizmos) show, while editing, only the parts an object's
-  properties name (a part a script adds shows once the game runs), and while the game runs they
-  show no texts (prompts, plans).
+  properties name (a part a script adds shows once the game runs).
 
 ### Shipping
 

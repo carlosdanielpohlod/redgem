@@ -26,16 +26,19 @@ constexpr int kOtherMost = 130;
 constexpr int kConePixels = 40;
 constexpr Vec3 kCameraPosition{0.0f, 14.0f, 0.5f};
 constexpr const char* kGuard = "Guard";
+constexpr Vec3 kEyePlace{0.0f, 2.0f, 8.0f};  // the game's camera: behind the guard, looking at it (along -z)
+constexpr float kEyeFov = 1.0f;              // radians
 
 void frames(EditorApp& app) {
   for (int frame = 0; frame < kFrames; ++frame) app.frame();
 }
 
-std::filesystem::path game_files() {
+std::filesystem::path game_files(bool with_camera = false) {
   const auto game = redgem::test::temp_root() / "redgem_npc_gizmos_editor";
   std::filesystem::remove_all(game);
   std::filesystem::create_directories(game / "scripts");
   auto scene = SceneDocument::create_empty(game / config::kSceneFileName);
+  if (with_camera) scene.set_local(scene.add_camera("Eye", kEyeFov), redgem::Transform{kEyePlace});
   const int guard = scene.add_empty(kGuard);
   scene.set_prop(guard, "sight", 6.0);
   scene.set_prop(guard, "fov", 90.0);
@@ -118,6 +121,32 @@ TEST_CASE("while the game runs, a selected NPC shows where its NavAgent was sent
   REQUIRE(gizmos.size() == 1);
   CHECK_FALSE(gizmos[0].lines.empty());  // the cross where it goes
   CHECK(gizmos[0].labels.empty());       // its properties alone make no part while the game runs
+  app->stop();
+  frames(*app);
+  std::filesystem::remove_all(game);
+}
+
+TEST_CASE("while the game runs, a selected NPC's prompt is written over the game where it stands, fullscreen too") {
+  const auto game = game_files(true);
+  auto app = open_editor(game);
+  app->play();
+  frames(*app);
+  const auto result = app->session().runtime()->scripts().eval(
+      "Scene.find('Guard').add_component(Interactable).prompt = 'npc.talk'", "npc_gizmos_test.rb");
+  REQUIRE_MESSAGE(result.ok, result.error);
+  app->session().select(app->session().scene().find(kGuard));
+  frames(*app);
+  REQUIRE(app->selected_npc_gizmos().size() == 1);
+  CHECK(app->npc_labels_drawn() == 1);
+  app->set_play_fullscreen(true);  // the game alone over the whole window
+  frames(*app);
+  CHECK(app->game_fills_screen());
+  CHECK(app->npc_labels_drawn() == 1);
+  app->set_play_fullscreen(false);
+  frames(*app);
+  app->set_npc_gizmos(false);
+  frames(*app);
+  CHECK(app->npc_labels_drawn() == 0);
   app->stop();
   frames(*app);
   std::filesystem::remove_all(game);

@@ -141,6 +141,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   48 kHz, so a device mixing at 44.1 kHz heard a cutoff about 8% lower and a reverb about 9%
   longer; now both are set from the device's own sample rate, and a cutoff in Hz and the
   reverb's length are the same either way.
+- While the game runs in the editor, the selected NPCs' gizmos show their texts too (an
+  Interactable's prompt, a Schedule's plan), written over the game where its camera shows them,
+  also with the game fullscreen. Only their lines were drawn.
 
 ## [0.9.0] - 2026-12-12
 
