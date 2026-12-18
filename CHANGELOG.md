@@ -29,6 +29,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   and `duplicate`: words of their own per object, set after the shared `assignments`. For
   `duplicate` an entry names the object copied and its words land on the copy, so a row of copies
   at different places takes one call instead of a `set` per copy after the `duplicate`.
+- `--input plan.json` works with `--record` and `--play`: the game is played in its window with the
+  keys, mouse, gamepads and touches of the file `redgem run --input` reads, so a recorded take of
+  real play can be shot again exactly.
+- The sunlight in fog is shadowed (and the glow `fog_sun_scatter` adds): with shadows on, fog in the shade of a roof,
+  a hill or a wood's crowns takes no sunlight, so shafts of light fall between trunks and through
+  windows.
 - `rigidbody.density` and `rigidbody.density =` read and change a body's density (kilograms per
   cubic meter, 500 unless said) while the game runs, so a script can make a floating crate sink
   (denser than water's 1000) or a sunk one float back up. Changing it wakes a settled body.
@@ -38,6 +44,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   `alpha_cutoff` without `mask` is. Saving writes them into the scene's file (glTF's
   `normalTexture` scale and `occlusionTexture` strength), so a material made or changed in the
   editor keeps them too.
+- MCP's `material` sets the dithered see-through of hair cards (`dithered`), and `list` shows it.
+  `true` is for `alpha_mode` `blend` only, given in the same call or already there; without it
+  the call is refused whole, as an `alpha_cutoff` without `mask` is. Saving writes the material's
+  custom property `transparency = "dithered"` into the scene's file, and `false` takes it out,
+  leaving its other custom properties as they are.
 - **The editor's Menu panel.** A tab beside the Story tab sets how the game's menus look, key by
   key: game.json's `"menu"` theme for every screen, or one screen's own. Each field shows what the
   screen is drawn with now; × gives a key back to the layer under it. Fonts, pictures and sounds
@@ -78,8 +89,19 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   `--scene <name>` (which also starts `--play` on that scene). A scene the game lacks is
   refused, with the scenes there are; without it, nothing changes.
 
+- Skin scatters light in its flesh by how sharply it curves: round a nose, an ear or a finger the
+  light wraps past the shadow edge, red the farthest, and a broad stretch shows no red band. The sun
+  shines through thin parts (ears, fingers) and the normal map's fine detail is softened. New
+  material custom properties: `scatter` (how far light spreads), `scatter_color` (by channel) and
+  `skin_mask` (a texture saying where the material is skin).
+
 ### Changed
 
+- Swapping `sky_image` back to a sky drawn before no longer reads its picture from disk or works
+  out its light again: the last few skies are kept on the graphics card (within a memory budget,
+  the most recently swapped away from always among them), so a day sky and a night sky can be
+  swapped between freely once each has been drawn. A sky whose file changed since it was drawn
+  is read anew when swapped back to. The first swap to a new sky still holds up that frame.
 - STUN Binding requests and the relay's answers now end with a FINGERPRINT (RFC 8489), and a
   request or answer that arrives with a wrong one is ignored; one with none is still taken, as
   older servers send none. There is still no MESSAGE-INTEGRITY, so answers stay unauthenticated:
@@ -106,12 +128,27 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   broad white streaks or scattered flecks. Rock joined to a bank turns the water as the bank does,
   and foams only thinly along it. A river's foam round rock no longer comes from the screen's depths.
 
+- Skin no longer reddens every shadow and crease on it, nor wraps the light the same way however
+  broad it is.
+
 - Irregular waterfall ropes (`rope_irregularity:`) meander down the fall, a bend every two meters or
   so whatever their `rope_length:`, instead of each running straight at its own offset. Ropes spaced
   wider (`rope_spacing:`) get as much wider streaks, not as many fine ones between them as before;
   ropes spaced closer keep the usual streaks.
 
 ### Fixed
+- A web server sending interim (1xx) answers without end no longer keeps a request reading until
+  its timeout: once they together outgrow 64 KiB, the request fails with an error, as an answer
+  whose headers are too long does. A few interim answers before the real one are still passed
+  over, as before.
+
+- A `go_to` quest objective counts reaching a numbered copy of its place (`Mill.001` for
+  `"Mill"`), as `defeat` already did: the `QuestTracker` looks for the nearest object of that
+  name or a copy's, and tells the host the name of the copy reached. Before, only an object
+  with the exact target name counted, so a place left as copies alone could never be reached.
+
+- A `.flac` sound plays. The manual and the editor took such files, but the engine could not read
+  them: the sound was silent, with only a warning in the log.
 - A script that sets a constant inside one of the engine's classes or modules to something else
   (`Input.const_set(:PLAYERS, 5)`) or removes it now gets the same error as one that sets a
   top-level constant, and the constant is put back. Before, only the top level was watched, so
@@ -209,6 +246,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   and an earlier save on disk can be that pointer too. Both now fail saying so, instead of
   reading the pointer as a scene; fetch that scene with Git LFS into a file of its own and
   compare with that file.
+
+### Fixed
+
+- Vector math in scripts is about 50 times faster in a large game (adding two `Vector3` took some 11
+  microseconds, now 0.2): each result looked its class up by name among every symbol the game had
+  made. Scripts that move many objects gain the most.
 
 ## [0.9.0] - 2026-12-12
 

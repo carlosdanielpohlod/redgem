@@ -62,10 +62,17 @@ the same pull request.
   camera. See-through surfaces, particles and the view model are not shaded by either; a scene
   with `ambient_occlusion` at 0 has no contact shadows. On graphics with fewer than 26 texture units
   (OpenGL ES phones) neither is drawn.
-- Skin (`shading = "skin"`) wraps the light and reddens shadow edges; it does not scatter light
-  inside the flesh. Light does not come through thin parts (ears, fingers against the sun), and the
-  normal map's fine detail is not softened as real skin softens it. A whole material is skin or
-  not: there is no mask picture to make part of it skin.
+- Skin's (`shading = "skin"`) light spreading in the flesh is worked out at each point from how
+  sharply its surface bends there, by the mesh's own normals (a low-poly face's facets show in the
+  wrap, and the normal map's bumps do not curve it), not by blurring the lit picture: light does
+  not spread across a crease from one surface to the next, nor past the edge of a shadow cast on it
+  (the shadow map's texels are wider than the spread). Only the sun shines through thin parts,
+  by the depth of its shadow map (which needs shadows on, and is coarser than an ear far from the
+  camera: a thin part far off, or anything that casts no shadow, lets none through); point and
+  spot lights do not. Skin is taken to curve no tighter than a fingertip: an ear's rim wraps the
+  light no farther than a fingertip does. The skin mask (`skin_mask`) reads the base color's UV set
+  and its transform (a tiled base color tiles the mask), red only. Where the mask is partly skin,
+  the plain part's roughness, metalness and reflectance are already pulled toward skin's.
 - Water hides what is drawn after it below its surface: see-through objects (blended glass, leaves)
   and particles under clear water are not seen through it, as the bottom is. Seen from under the
   water, they show.
@@ -86,8 +93,12 @@ the same pull request.
   at every height (no `fog_falloff`) leaves the sky clear, and fog thinning slower than by e
   every 100 m up fades off it, so the sky does not turn white as the falloff nears 0. What water
   reflects is fogged as before, as thick at any height. The fog's light is the sky's average, the
-  same everywhere, and its sunlight is not shadowed: fog in the shade of a hill is as bright as in
-  the open.
+  same everywhere. Its sunlight is shadowed by eight looks into the sun's shadow map along the
+  first 150 m from the eye of each ray (fog past them, past the shadow map, or in the last meter
+  before a surface is all lit): a shaft narrower than a step shows grainy until temporal
+  anti-aliasing smooths it. Only fog in front of surfaces is shadowed: fog over the sky, and
+  particles' fog, are lit as in the open, and what water reflects takes unshadowed fog between
+  the water and it. Shadows of point and spot lights do not shadow fog.
 - Where the air starts (`fog_start`, `fog_ramp`), each ray's air is taken from that point on, but
   over the ramp the share that comes in is spread evenly along the rest of the ray, so low fog
   climbing a slope just past the start is a little off. Setting a start or ramp where both were 0
@@ -465,8 +476,13 @@ the same pull request.
   files, sockets or `eval` (on purpose: a game cannot touch the player's machine).
 - All text the engine and editor show is English. Games translate their own texts.
 - `Environment` changes the scene's look on one machine only: a game played together changes it
-  on every machine. Each change of `sky_image` reads the picture from disk again and works out its
-  light, which holds up that frame: swap skies at a moment the player will not notice.
+  on every machine. Changing `sky_image` to a picture that has not been drawn yet reads it from
+  disk and works out its light, which holds up that frame: first swap to a new sky at a moment
+  the player will not notice. Skies drawn before are kept on the graphics card (a few, within a
+  memory budget; the one most recently swapped away from is always kept), so swapping back to
+  one costs nothing. A sky whose file changed since it was drawn is read anew when swapped back
+  to; a change made while its sky is being drawn is noticed only then, and a rewrite that keeps
+  the file's size and written time is not told apart.
 - A menu theme's backdrop blur (`Camera.backdrop_blur`) is a small even blur of the lit scene:
   bloom is added after it, sharp. A button's border is drawn under its fill, so a translucent
   fill shows the border's color through it. A transition fades or slides the menu's content,
@@ -766,8 +782,7 @@ promise of how it will be closed.
   a meter to be free, its mouth shut until then), and a jaw turns about its own X axis only.
 - Quests share the 1024 GameVariables entries. Each quest uses one entry and each objective
   with progress uses another. The host accepts reports of collection, delivery, defeats and
-  arrival from its clients. A `go_to` place must have the exact target name. Custom checks
-  run where a `QuestTracker` is active.
+  arrival from its clients. Custom checks run where a `QuestTracker` is active.
 - NPCs have a state machine (`Brain`) and senses (`Perception`, see
   [NPCs](docs/scripting/npcs.md)), daily schedules on a `GameClock` and head look-at, and can be
   used and talked to through [interaction](docs/scripting/interaction.md). Head look-at turns one
@@ -875,8 +890,7 @@ promise of how it will be closed.
   code, the console line, or (for a method that does it) the frame's updates. Until then, the
   engine's calls that use the name fail with Ruby errors.
 - No unit tests for the socket layer or the web requests' TLS stream on its own (only through
-  requests; game connections' TLS is tested over loopback sockets only); no test of a TLS name
-  that does not match its certificate, nor of a server sending interim (1xx) answers for ever.
+  requests; game connections' TLS is tested over loopback sockets only).
 
 ### Shipping
 
@@ -1102,9 +1116,8 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   `Navigation.path`. `animation` tells one character's clip at a time, not the layers mixed over
   it, and `physics` counts the joints of the scene's objects and their spawned copies, not the ones
   scripts made with `Joint`.
-- MCP's `material` does not set the dithered see-through of hair cards, or water: they keep what
-  the scene's file says. A picture it puts in a slot is any picture file inside the game, not only
-  of `images/`, and goes into the scene's file.
+- MCP's `material` does not set water: it keeps what the scene's file says. A picture it puts in
+  a slot is any picture file inside the game, not only of `images/`, and goes into the scene's file.
 - A script that makes a camera of its own while the game plays can still take a `game_shot`
   picture over, lens and all.
 - MCP's `project` tool checks a write as `redgem check` does: `game.json`'s physics, input and

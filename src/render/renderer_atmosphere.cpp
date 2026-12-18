@@ -316,7 +316,7 @@ void Renderer::Impl::send_air_light() {
   SetShaderValueV(shader, lit_uniforms.sky_irradiance, harmonics.data(), SHADER_UNIFORM_VEC3,
                   render_math::kSkyHarmonics);
   bind_cube_for_the_frame(shader, lit_uniforms.sky_reflections, kSkyReflectionSlot, air.reflections);
-  bind_for_the_frame(shader, lit_uniforms.sky_reflectance, kSkyReflectanceSlot, sky.reflectance);
+  bind_for_the_frame(shader, lit_uniforms.sky_reflectance, kSkyReflectanceSlot, sky_reflectance);
 }
 
 render_math::SkyGradient Renderer::Impl::sky_gradient(const Environment& env) const {

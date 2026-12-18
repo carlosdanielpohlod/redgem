@@ -14,7 +14,8 @@ namespace redgem {
 bool Engine::is_loading_scene() const { return !context_.loading_scene.empty(); }
 bool Engine::deterministic_scene_load() const {
   const bool offline = network_.state() == net::NetworkSession::State::Offline;
-  return options_.fixed_step && !serves_a_room() && offline;
+  const bool repeated = options_.fixed_step || options_.loads_in_one_frame;
+  return repeated && !serves_a_room() && offline;
 }
 
 bool Engine::wait_for_scene_read(float seconds) { return !scene_load_ || scene_load_->wait_until_ready_for(seconds); }

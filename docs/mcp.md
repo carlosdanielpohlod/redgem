@@ -377,6 +377,7 @@ material is shared: every object drawn with it changes with it.
 | `emission` | `"#rrggbb"`: the color it glows in. `emission_strength` is how bright, from 0 (none) to 1000, as `Material.set_emission` takes it; above 1 it glows through bloom. `list` shows the color with its brightest channel full, and the strength apart. |
 | `alpha_mode` | `opaque`, `mask` (texels less opaque than `alpha_cutoff` are left out) or `blend` (see-through). |
 | `alpha_cutoff` | 0 to 1, for `mask`. |
+| `dithered` | `true` leaves a blended material's texels out by a fine pattern of their alpha instead of mixing them with what is behind it, so many layers of hair cards or fur need no sorting (the material's custom property `transparency = "dithered"`). For `alpha_mode` `blend` only: give that too, or the call is refused. `false` mixes it as usual. |
 | `double_sided` | `true` draws both faces. |
 | `clearcoat`, `clearcoat_roughness` | The polished coat above it, 0 to 1 (see [Coated materials](levels.md#coated-materials)). |
 | `normal_scale` | How strongly the normal picture bumps the surface, 0 to 100 (1 is as drawn). Kept only with a picture in the `normal` slot: give one in `textures` too, or the call is refused. |

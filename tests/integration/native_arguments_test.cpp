@@ -210,3 +210,17 @@ TEST_CASE("an object that was destroyed still says its name, and refuses the res
   CHECK(refuses(scripts, "$host.transform.rotate([0, 90, 0])", "was destroyed"));
   CHECK(ruby(scripts, "Scene.find('Host').nil?") == "true");
 }
+
+// (Asking for a name already interned leaves the cache as it was: see SymbolCache.)
+TEST_CASE("vector math and object arguments find their classes by cached names") {
+  const SceneDesc scene = small_scene();
+  const auto engine = engine_for(scene);
+  ScriptHost& scripts = engine->scripts();
+  CHECK(ruby(scripts, "Vector3.new(1, 2, 3) + Vector3.new(1, 1, 1)") == "(2.000, 3.000, 4.000)");
+  ruby(scripts, "Scene.find('Host').transform.look_at(Scene.find('Camera'))");
+  RubyVm& vm = scripts.vm();
+  const std::size_t known = vm.symbols().size();
+  vm.symbol(binding::kVector3Class);
+  vm.symbol(binding::kGameObjectClass);
+  CHECK(vm.symbols().size() == known);
+}

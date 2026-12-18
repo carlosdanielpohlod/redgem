@@ -86,6 +86,20 @@ void write_texture_strengths(nlohmann::json& out, const MaterialDesc& material) 
                          material.occlusion_strength);
 }
 
+// Dithered see-through is the material's custom property transparency = "dithered" in its extras,
+// as a model brings it from Blender; mixed is no such property, so turning it off takes the
+// property out and leaves the material's other custom properties as they are.
+void write_transparency(nlohmann::json& out, const MaterialDesc& material) {
+  if (material.dithered) {
+    if (!has_object(out, kExtras)) out[kExtras] = nlohmann::json::object();
+    out[kExtras][props::kTransparency] = props::kDithered;
+    return;
+  }
+  if (!has_object(out, kExtras)) return;
+  out[kExtras].erase(props::kTransparency);
+  if (out[kExtras].empty()) out.erase(kExtras);
+}
+
 bool has_coat(const nlohmann::json& out) {
   return has_object(out, kExtensions) && out[kExtensions].contains(kClearcoatExtension);
 }
@@ -174,6 +188,7 @@ nlohmann::json material_json(const MaterialDesc& material, const nlohmann::json&
   out[kPbr][kRoughnessFactor] = material.roughness;
   write_emission(out, material);
   write_alpha(out, material);
+  write_transparency(out, material);
   write_texture_strengths(out, material);
   write_clearcoat(out, material.clearcoat);
   write_water(out, material.water);

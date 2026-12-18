@@ -13,8 +13,9 @@ const vec3 NOISE_WEIGHTS = vec3(0.06711056, 0.00583715, 52.9829189);  // interle
 uniform float noiseShift;  // 0..1: how the pattern is shifted this frame (0 unless set)
 
 // A number 0..1 that changes from pixel to pixel without a pattern the eye picks up (and, shifted
-// by noiseShift, from frame to frame: see temporal.hpp).
-float pixelNoise() { return fract(fract(NOISE_WEIGHTS.z * fract(dot(gl_FragCoord.xy, NOISE_WEIGHTS.xy))) + noiseShift); }
+// by noiseShift, from frame to frame: see temporal.hpp), for the pixel whose middle is `pixel`.
+float noiseAt(vec2 pixel) { return fract(fract(NOISE_WEIGHTS.z * fract(dot(pixel, NOISE_WEIGHTS.xy))) + noiseShift); }
+float pixelNoise() { return noiseAt(gl_FragCoord.xy); }
 
 // Whether a pixel of a copy that is fading out (or in) by distance is left out: a share of the
 // pixels that grows as it fades. A copy fading in leaves out exactly the pixels that one fading

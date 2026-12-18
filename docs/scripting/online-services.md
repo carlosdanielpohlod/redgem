@@ -45,7 +45,8 @@ end
   whose end only the connection's end marks must end with the server's TLS goodbye
   (close_notify), or it is taken as cut short.
 - An answer is at most 8 MB; 16 requests may be on their way at once; each gives up after 15
-  seconds unless `timeout:` says otherwise (at most 120), its redirects included.
+  seconds unless `timeout:` says otherwise (at most 120), its redirects included. Interim (1xx)
+  answers before the real one are passed over, up to 64 KiB of them together: more is an error.
 - **Redirects** (301, 302, 303, 307, 308) are followed, up to 10 of them: the next one is an
   error. A relative `Location` is read against the address that sent it. A 303, and a 301 or 302
   to a POST, go on as a GET without the body (as browsers do); a 307 or 308 keeps the method and

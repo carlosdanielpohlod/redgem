@@ -68,7 +68,7 @@ Each objective is one of these, with a `text` (an I18n key that may show `{progr
 
 | Objective | Done when |
 |---|---|
-| `{ "go_to": "Mill", "radius": 3 }` | A hero with a `QuestTracker` comes within `radius` meters of the object `Mill` (2 unless said). |
+| `{ "go_to": "Mill", "radius": 3 }` | A hero with a `QuestTracker` comes within `radius` meters of the object `Mill`, or of the nearest of its numbered copies (`Mill.001`) (2 unless said). |
 | `{ "talk_to": "Baker", "dialogue": "baker", "node": "thanks" }` | A conversation has `Baker` as its speaker. `dialogue` and `node` are optional: that dialogue, at that node. |
 | `{ "deliver": "flour", "to": "Baker", "count": 3 }` | The game says so: `Quests.delivered(:flour, to: baker)`. |
 | `{ "collect": "flour", "count": 3 }` | The game says so: `Quests.collected(:flour)`. |
