@@ -88,6 +88,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   hashed through a sine, which each card and driver rounds its own way, so the pattern (how much
   foam a pool showed on dry ground, how hard a sheet's sides were) changed from one card to the
   next. The pattern is new, the same everywhere.
+- MCP's `environment` tool refuses a `sky_image` that names no picture in the game's `images/`
+  folder (as the renderer looks for it there, with or without its extension), instead of setting
+  it and leaving the gradient sky to show. The call is refused whole, as for a setting of the
+  wrong kind or out of its range; `""` and `null` still take the picture away.
 - A far tree's impostor is lit as its mesh with the sun from the side: its averaged normal stands
   for leaves facing every way, some of which turn toward a sun its mean is across from (about 12%
   too dark before, under 5% now), as it does for the lamps, for every impostor alike (a crown of
