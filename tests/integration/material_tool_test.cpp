@@ -203,6 +203,66 @@ TEST_CASE("material set makes a blended material dithered, and saves it") {
   CHECK_FALSE(again.material(material_called(again, "Wall")).dithered);
 }
 
+TEST_CASE("material set makes a material water, tunes it, and saves both") {
+  const Game game;
+  CHECK(has(game.list({{"object", "Wall"}}), "water = false"));
+  // Water's tuning is for water, and only true or false says whether it is.
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"wave_height", 0.2}})),
+                       doctest::Contains("wave_height is for water: give water true too"), std::invalid_argument);
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"water", "yes"}})),
+                       doctest::Contains("water takes true or false"), std::invalid_argument);
+  // Out of the range the scene file holds them to, refused whole even with water given.
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"water", true}, {"wave_height", 11}})),
+                       doctest::Contains("wave_height takes a number from 0 to 10"), std::invalid_argument);
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"water", true}, {"wavelength", 0}})),
+                       doctest::Contains("wavelength takes a number from 0.05 to 1000"), std::invalid_argument);
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"water", true}, {"refraction", 0.2}})),
+                       doctest::Contains("refraction takes a number from 0 to 0.1"), std::invalid_argument);
+  CHECK(has(game.list({{"object", "Wall"}}), "water = false"));
+  const Json done = game.call(set({{"material", "Wall"}},
+                                  {{"water", true},
+                                   {"wave_height", 0.2},
+                                   {"wavelength", 5},
+                                   {"wave_speed", 2},
+                                   {"absorption_red", 0.5},
+                                   {"absorption_green", 0.2},
+                                   {"absorption_blue", 0.1},
+                                   {"foam_width", 1.5},
+                                   {"refraction", 0.05}}));
+  REQUIRE_MESSAGE(ok(done), done.dump());
+  const std::string listed = game.list({{"object", "Wall"}});
+  CHECK(has(listed, "water = true"));
+  CHECK(has(listed, "wave_height = 0.2"));
+  CHECK(has(listed, "wavelength = 5"));
+  CHECK(has(listed, "absorption_blue = 0.1"));
+  CHECK(has(listed, "foam_width = 1.5"));
+  CHECK(has(listed, "refraction = 0.05"));
+  const SceneDocument saved = game.saved();  // read back from the file, not the call's answer
+  const MaterialDesc& wall = saved.material(material_called(saved, "Wall"));
+  CHECK(wall.water.enabled);
+  CHECK(wall.water.wave_height == doctest::Approx(0.2));
+  CHECK(wall.water.wavelength == doctest::Approx(5.0));
+  CHECK(wall.water.speed == doctest::Approx(2.0));
+  CHECK(wall.water.absorption.x == doctest::Approx(0.5));
+  CHECK(wall.water.absorption.y == doctest::Approx(0.2));
+  CHECK(wall.water.absorption.z == doctest::Approx(0.1));
+  CHECK(wall.water.foam_width == doctest::Approx(1.5));
+  CHECK(wall.water.refraction == doctest::Approx(0.05));
+  // With water there, its tuning alone can be set.
+  REQUIRE(ok(game.call(set({{"material", "Wall"}}, {{"wave_height", 0.3}}))));
+  const SceneDocument tuned = game.saved();
+  CHECK(tuned.material(material_called(tuned, "Wall")).water.wave_height == doctest::Approx(0.3));
+  // Turning it off alone is taken, and the file keeps its tuning; tuning it while off is not.
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"water", false}, {"wave_height", 0.4}})),
+                       doctest::Contains("wave_height is for water"), std::invalid_argument);
+  REQUIRE(ok(game.call(set({{"material", "Wall"}}, {{"water", false}}))));
+  CHECK(has(game.list({{"object", "Wall"}}), "water = false"));
+  const SceneDocument again = game.saved();
+  const MaterialDesc& off = again.material(material_called(again, "Wall"));
+  CHECK_FALSE(off.water.enabled);
+  CHECK(off.water.wave_height == doctest::Approx(0.3));
+}
+
 TEST_CASE("material set refuses a wrong call and changes nothing") {
   const Game game;
   const std::string before = game.list();

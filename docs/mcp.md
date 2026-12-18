@@ -382,6 +382,10 @@ material is shared: every object drawn with it changes with it.
 | `clearcoat`, `clearcoat_roughness` | The polished coat above it, 0 to 1 (see [Coated materials](levels.md#coated-materials)). |
 | `normal_scale` | How strongly the normal picture bumps the surface, 0 to 100 (1 is as drawn). Kept only with a picture in the `normal` slot: give one in `textures` too, or the call is refused. |
 | `occlusion_strength` | How strongly the occlusion picture darkens the surface, 0 to 1. Kept only with a picture in the `occlusion` slot, as `normal_scale` is. |
+| `water` | `true` draws the material as a water surface (see [Water surfaces](levels.md#water-surfaces)): the base color is its deep-water color and `roughness` controls its reflections. `false` draws it as usual, and the file keeps its water tuning below for when it is turned back on. |
+| `wave_height`, `wavelength`, `wave_speed` | The waves: how high they rise (0 to 10 meters), how long they are (0.05 to 1000 meters) and how fast they run (0, still, to 10). For `water` only: give `water` `true` too, or the call is refused. |
+| `absorption_red`, `absorption_green`, `absorption_blue` | How much of each color the water absorbs per meter of depth, 0 to 10. For `water` only, as above. |
+| `foam_width`, `refraction` | How wide the foam band at the shore is (0 to 10 meters; 0 is none) and how strongly the bottom is bent through the surface (0 to 0.1). For `water` only, as above. |
 
 `textures` puts a picture inside the game (`"images/bark.png"`) in a slot: `base_color`,
 `metallic_roughness`, `normal`, `occlusion` or `emission`. `null` takes the picture off. The

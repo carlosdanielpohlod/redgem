@@ -1116,8 +1116,8 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   `Navigation.path`. `animation` tells one character's clip at a time, not the layers mixed over
   it, and `physics` counts the joints of the scene's objects and their spawned copies, not the ones
   scripts made with `Joint`.
-- MCP's `material` does not set water: it keeps what the scene's file says. A picture it puts in
-  a slot is any picture file inside the game, not only of `images/`, and goes into the scene's file.
+- A picture MCP's `material` puts in a slot is any picture file inside the game, not only of
+  `images/`, and goes into the scene's file.
 - A script that makes a camera of its own while the game plays can still take a `game_shot`
   picture over, lens and all.
 - MCP's `project` tool checks a write as `redgem check` does: `game.json`'s physics, input and
