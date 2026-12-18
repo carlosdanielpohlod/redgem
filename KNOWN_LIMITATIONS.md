@@ -576,9 +576,11 @@ the same pull request.
   than they could, and for the field of view of the frame they were laid out in: zooming in
   does not draw them finer (objects' levels do follow the view's field of view). Below ultra, a
   shadow, which switches sooner than the picture, may show a lighter level a little nearer than
-  the object's `visible_from`. A prefab spawned while the game runs gets its levels as it spawns:
-  the first spawn of a heavy prefab on a machine without them in its cache holds that frame while
-  they are made, and its levels are objects beyond the prefab's node limit. A small plant's weak
+  the object's `visible_from`; a farther shadow cascade switches sooner still (as many times as
+  its texels are coarser than the nearest one's), at every quality, so where it is read, a tree
+  may be shaded by its lighter level's crown. A prefab spawned while the game runs gets its levels
+  as it spawns: the first spawn of a heavy prefab on a machine without them in its cache holds
+  that frame while they are made, and its levels are objects beyond the prefab's node limit. A small plant's weak
   `lods` mesh gives way by triangles alone, even where the made level replacing it starts a little
   later than it did.
 - Terrain is one 100 m square with vertex tint painting, no holes cut through it, and no joining of
@@ -740,10 +742,9 @@ promise of how it will be closed.
   first frame.
 - One music track at a time, two while they crossfade. A game adds at most 13 mix groups of its
   own. A group's effects are a one-pole low-pass and one fixed reverb (no room size, delay or EQ);
-  they are on sounds, not on the music's tracks. The filter and the reverb's delays are tuned for
-  48 kHz: a device at 44.1 kHz hears a cutoff about 9% higher and a reverb about 9% longer. Only
-  the music group ducks, and only under the voice group. Fades and ducking are linear in volume,
-  and only the music fades by itself; a sound's levels change at once.
+  they are on sounds, not on the music's tracks. Only the music group ducks, and only under the
+  voice group. Fades and ducking are linear in volume, and only the music fades by itself; a
+  sound's levels change at once.
 
 ### Text
 
@@ -885,11 +886,9 @@ promise of how it will be closed.
   file's top-level code, the console line, or (for a method that does it) the frame's updates.
   Until then, the engine's calls that use the name fail with Ruby errors. Constants inside the
   engine's classes and modules (`Input::PLAYERS`) are not watched.
-- No unit tests for the room codes and their guessers (`room_codes.cpp` is tested only through
-  the relay and server integration tests), the socket layer or the web requests' TLS stream on
-  its own (only through requests; game connections' TLS is tested over loopback sockets only);
-  no test of a TLS name that does not match its certificate, nor of a server
-  sending interim (1xx) answers for ever.
+- No unit tests for the socket layer or the web requests' TLS stream on its own (only through
+  requests; game connections' TLS is tested over loopback sockets only); no test of a TLS name
+  that does not match its certificate, nor of a server sending interim (1xx) answers for ever.
 
 ### Shipping
 

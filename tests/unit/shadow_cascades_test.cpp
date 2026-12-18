@@ -74,6 +74,19 @@ TEST_CASE("one cascade is the single shadow map; more share it, a quarter each")
   CHECK(fit_cascades(camera, kSlantedSun, kFour + 3, kDistance).count == kFour);
 }
 
+TEST_CASE("a farther cascade judges its casters' levels of detail as far as its texels are coarser") {
+  const CascadeCamera camera = camera_at({0.0f, 2.0f, 0.0f});
+  const Cascades four = fit_cascades(camera, kSlantedSun, kFour, kDistance);
+  CHECK(cascade_level_scale(four, 0) == doctest::Approx(1.0f));
+  for (int i = 1; i < kFour; ++i) {
+    const float coarser = cascade_scale(four.cascades[i], kFour) / cascade_scale(four.cascades[0], kFour);
+    CHECK(cascade_level_scale(four, i) == doctest::Approx(coarser));
+    CHECK(cascade_level_scale(four, i) > cascade_level_scale(four, i - 1));
+  }
+  const Cascades single = fit_cascades(camera, kSlantedSun, 1, kDistance);
+  CHECK(cascade_level_scale(single, 0) == doctest::Approx(1.0f));  // the single map: as before
+}
+
 TEST_CASE("a cascade moves in whole texels: a camera moving less than one leaves it where it was") {
   const auto target_of = [](float x) {
     return fit_cascades(camera_at({x, 2.0f, 0.0f}), kSlantedSun, kFour, kDistance).cascades[0];

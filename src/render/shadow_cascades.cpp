@@ -241,4 +241,10 @@ float cascade_scale(const Cascade& cascade, int count) {
   return texel / (kShadowExtent / static_cast<float>(kShadowMapSize));
 }
 
+float cascade_level_scale(const Cascades& used, int index) {
+  const float nearest = cascade_scale(used.cascades.front(), used.count);
+  const float own = cascade_scale(used.cascades[static_cast<std::size_t>(index)], used.count);
+  return nearest > 0.0f ? std::max(own / nearest, 1.0f) : 1.0f;
+}
+
 }  // namespace redgem::render_math

@@ -212,8 +212,9 @@ struct CascadeBuild {
   render_math::KeptCascade target;
   render_math::NearerCascades nearer{};
   int nearer_count = 0;
-  Vec3 viewer{};      // who judges the casters' distances and sizes, for every part alike
-  float time = 0.0f;  // when foliage sways as drawn, for every part alike
+  Vec3 viewer{};             // who judges the casters' distances and sizes, for every part alike
+  float time = 0.0f;         // when foliage sways as drawn, for every part alike
+  float level_scale = 1.0f;  // how much farther its casters' levels are judged (cascade_level_scale)
   int part = 0;
   int parts = 0;
   bool on = false;
@@ -686,6 +687,8 @@ struct Renderer::Impl {
   // Where each cascade was fitted the frame before, and how far it moved since (meters).
   std::array<Vector3, render_math::kMaxShadowCascades> fitted_before{};
   std::array<float, render_math::kMaxShadowCascades> cascade_steps{};
+  // How much farther each cascade judges its casters' levels of detail (cascade_level_scale).
+  std::array<float, render_math::kMaxShadowCascades> cascade_level_scales{};
   // Which objects stand still, by slot, where a held one changed this frame (see still_casters.hpp),
   // and whether any moves.
   std::vector<render_math::CasterState> caster_states;
@@ -1442,7 +1445,7 @@ struct Renderer::Impl {
   void copy_held_tile(const render_math::Cascade& cascade, int index, bool to_held);
   // Draws the depth from the sun's point of view into the viewport set (particles too, unless only
   // what is held is drawn). Returns the matrix that leads into that view.
-  Matrix draw_depth_from(const Camera3D& sun_view, Vec3 viewer);
+  Matrix draw_depth_from(const Camera3D& sun_view, Vec3 viewer, float level_scale);
   void send_cascades(const render_math::Cascades& cascades, float sun_size);
 
   // --- Point and spot lights' shadows (renderer_local_shadows.cpp) ------------------------------
