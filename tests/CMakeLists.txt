@@ -99,6 +99,7 @@ unit/temp_dirs_test.cpp
   unit/input_bindings_test.cpp
   unit/input_bindings_store_test.cpp
   unit/mouse_bindings_test.cpp
+  unit/input_playback_test.cpp
   unit/run_input_test.cpp
   unit/bench_stats_test.cpp
   bench/bench_stats.cpp

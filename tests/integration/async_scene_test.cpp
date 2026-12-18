@@ -133,6 +133,26 @@ TEST_CASE("fixed-step asynchronous scene requests have reproducible activation f
   CHECK(ruby(*engine, "$loading_draws") == "1");  // the old scene's callback was released
 }
 
+TEST_CASE("a game asked to load in one frame starts the next scene on the same frame, at any frame length") {
+  constexpr float kLongFrame = 2.0f * config::kDefaultFixedDeltaSeconds;
+  EngineOptions options;
+  options.game_dir = test::fixture("games/sandbox");
+  options.loads_in_one_frame = true;
+  auto created = Engine::create(options);
+  REQUIRE(std::holds_alternative<std::unique_ptr<Engine>>(created));
+  Engine& engine = *std::get<std::unique_ptr<Engine>>(created);
+  ruby(engine, "Game.load_scene_async('level2')");
+  int frames = 0;
+  while ((frames == 0 || loading(engine)) && frames < test::kMostActivationFrames) engine.frame(kLongFrame), ++frames;
+  auto fixed = game(nullptr, true);
+  ruby(*fixed, "Game.load_scene_async('level2')");
+  int fixed_frames = 0;
+  while ((fixed_frames == 0 || loading(*fixed)) && fixed_frames < test::kMostActivationFrames)
+    frame(*fixed), ++fixed_frames;
+  CHECK(engine.scene_name() == "level2");
+  CHECK(frames == fixed_frames);
+}
+
 TEST_CASE("scene loader bounds uncollected work and reuses abandoned queue slots") {
   test::HeldSceneReader reader;
   std::vector<std::shared_ptr<SceneLoad>> slots;

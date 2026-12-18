@@ -315,6 +315,8 @@ int play(WindowPresenter& window, InputSource& input, const GameWindowOptions& o
   game.display = window.shown();
   game.display_kept_in = options.display_kept_in;
   game.data_folder = options.data_folder;
+  game.random_seed = options.repeat_seed;
+  game.loads_in_one_frame = options.repeat_seed.has_value();
   const int status = Engine::create(game, std::move(scene))->run();
   return window.recording_failed() ? kExitFailure : status;
 }
