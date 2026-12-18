@@ -318,26 +318,51 @@ TEST_CASE("a FLAC sound is read") {
   UnloadWave(wave);
 }
 
-// What the stream holds is what raylib decodes the file to, so its buffers are as large as what is
-// written in them (cmake/PatchRaylibFlacMusic.cmake).
-TEST_CASE("a FLAC file of any sample size streams as 16-bit music") {
-  // 64 samples of 8 bits, one channel at 8000 a second.
-  const std::vector<unsigned char> flac = {
-      0x66, 0x4c, 0x61, 0x43, 0x80, 0x00, 0x00, 0x22, 0x00, 0x40, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-      0x01, 0xf4, 0x00, 0x70, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-      0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xf8, 0x64, 0x02, 0x00, 0x3f, 0xd9, 0x00, 0x40, 0xb1, 0x23};
-  constexpr unsigned int kDecodedBits = 16;
+// A FLAC file of 64 samples of 8 bits, one channel at 8000 a second.
+const std::vector<unsigned char> kEightBitFlac = {
+    0x66, 0x4c, 0x61, 0x43, 0x80, 0x00, 0x00, 0x22, 0x00, 0x40, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x01, 0xf4, 0x00, 0x70, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xf8, 0x64, 0x02, 0x00, 0x3f, 0xd9, 0x00, 0x40, 0xb1, 0x23};
+constexpr std::size_t kFlacHeaderBytes = 42;  // what comes before its sounds
+constexpr std::size_t kFlacLengthByte = 25;   // the last byte of its length, in samples (the others are 0)
+
+// The music of these bytes, read from a file on the disk and from memory.
+std::vector<Music> flac_music(const std::vector<unsigned char>& bytes) {
   const auto folder = test::unique_temp_dir("flac_music");
-  const fs::path file = folder / "eight.flac";
-  std::ofstream(file, std::ios::binary).write(reinterpret_cast<const char*>(flac.data()),
-                                              static_cast<std::streamsize>(flac.size()));
-  const Music from_disk = load_game_music(file);
-  const Music from_memory = LoadMusicStreamFromMemory(".flac", flac.data(), static_cast<int>(flac.size()));
-  REQUIRE(from_disk.ctxData != nullptr);
-  REQUIRE(from_memory.ctxData != nullptr);
-  CHECK(from_disk.frameCount == 64);
-  CHECK(from_disk.stream.sampleSize == kDecodedBits);
-  CHECK(from_memory.stream.sampleSize == kDecodedBits);
-  unload_game_music(from_disk);
-  UnloadMusicStream(from_memory);
+  const fs::path file = folder / "music.flac";
+  std::ofstream(file, std::ios::binary)
+      .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+  Music from_disk = load_game_music(file);
+  return {from_disk, LoadMusicStreamFromMemory(".flac", bytes.data(), static_cast<int>(bytes.size()))};
+}
+
+// (cmake/PatchRaylibFlacMusic.cmake, for this test and the two after it.) What the stream holds is
+// what raylib decodes the file to, so its buffers are as large as what is written in them.
+TEST_CASE("a FLAC file of any sample size streams as 16-bit music") {
+  constexpr unsigned int kDecodedBits = 16;
+  for (const Music& music : flac_music(kEightBitFlac)) {
+    REQUIRE(music.ctxData != nullptr);
+    CHECK(music.frameCount == 64);
+    CHECK(music.stream.sampleSize == kDecodedBits);
+    UnloadMusicStream(music);
+  }
+}
+
+TEST_CASE("a FLAC file cut off before its first sounds is no music") {
+  const std::vector<unsigned char> cut(kEightBitFlac.begin(), kEightBitFlac.begin() + kFlacHeaderBytes + 3);
+  for (const Music& music : flac_music(cut)) {
+    CHECK(music.ctxData == nullptr);
+    CHECK(music.frameCount == 0);
+  }
+}
+
+TEST_CASE("a FLAC file that does not say how long it is has its length counted") {
+  std::vector<unsigned char> unsaid = kEightBitFlac;
+  REQUIRE(unsaid[kFlacLengthByte] == 64);
+  unsaid[kFlacLengthByte] = 0;
+  for (const Music& music : flac_music(unsaid)) {
+    REQUIRE(music.ctxData != nullptr);
+    CHECK(music.frameCount == 64);
+    UnloadMusicStream(music);
+  }
 }
