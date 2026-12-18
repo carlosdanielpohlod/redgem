@@ -72,6 +72,8 @@ class GltfReader {
   void read_clearcoat(const cgltf_material& material, MaterialDesc& out) const;
   void read_specular(const cgltf_material& material, MaterialDesc& out) const;
   void read_pbr(const cgltf_material& material, MaterialDesc& out) const;
+  // The picture of the texture a material's `skin_mask` custom property names, if any.
+  int skin_mask_of(const cgltf_material& material) const;
   // The pictures laid over the base color, and how strongly the first two count.
   void read_detail_textures(const cgltf_material& material, MaterialDesc& out) const;
   MaterialDesc load_material(const cgltf_material& material) const;

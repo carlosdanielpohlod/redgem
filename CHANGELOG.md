@@ -74,6 +74,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   `--scene <name>` (which also starts `--play` on that scene). A scene the game lacks is
   refused, with the scenes there are; without it, nothing changes.
 
+- Skin scatters light in its flesh by how sharply it curves: round a nose, an ear or a finger the
+  light wraps past the shadow edge, red the farthest, and a broad stretch shows no red band. The sun
+  shines through thin parts (ears, fingers) and the normal map's fine detail is softened. New
+  material custom properties: `scatter` (how far light spreads), `scatter_color` (by channel) and
+  `skin_mask` (a texture saying where the material is skin).
+
 ### Changed
 
 - STUN Binding requests and the relay's answers now end with a FINGERPRINT (RFC 8489), and a
@@ -101,6 +107,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   there is little, sheets with holes where there is much, a grain of bubbles through it), not as
   broad white streaks or scattered flecks. Rock joined to a bank turns the water as the bank does,
   and foams only thinly along it. A river's foam round rock no longer comes from the screen's depths.
+
+- Skin no longer reddens every shadow and crease on it, nor wraps the light the same way however
+  broad it is.
 
 - Irregular waterfall ropes (`rope_irregularity:`) meander down the fall, a bend every two meters or
   so whatever their `rope_length:`, instead of each running straight at its own offset. Ropes spaced

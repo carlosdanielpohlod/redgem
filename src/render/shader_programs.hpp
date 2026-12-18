@@ -148,6 +148,9 @@ struct LitUniforms {
   int screen_shade_texel = kNoLocation;
   int screen_shade_view = kNoLocation;
   int skin = kNoLocation;
+  int skin_scatter = kNoLocation;
+  int skin_scatter_color = kNoLocation;
+  int has_skin_mask = kNoLocation;
   // Once per frame: whether the ambient occlusion says how much of the sky each surface sees
   // (render/sky_occlusion.hpp).
   int sky_occlusion_on = kNoLocation;
