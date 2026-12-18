@@ -17,7 +17,7 @@ using redgem::test::kTolerance;
 namespace {
 
 constexpr Vec3 kEye{10.0f, 2.0f, -4.0f};
-constexpr float kLowSkew = 0.15f;  // how far from overhead the views' mean may lean, at most
+constexpr float kLowSkew = 0.15f;         // how far from overhead the views' mean may lean, at most
 constexpr float kSomewhatHigher = 10.0f;  // meters straight up: up a house, still in the views
 
 // A GLSL float constant's declaration, as the shaders write it (one decimal).
@@ -27,7 +27,9 @@ std::string float_constant(const char* name, float value) {
   return text;
 }
 
-std::string int_constant(const char* name, int value) { return "const int " + std::string(name) + " = " + std::to_string(value) + ";"; }
+std::string int_constant(const char* name, int value) {
+  return "const int " + std::string(name) + " = " + std::to_string(value) + ";";
+}
 
 SkyViews all_drawn_round(Vec3 eye) {
   SkyViews views;
