@@ -322,8 +322,7 @@ the same pull request.
 - Shape keys (glTF morph targets) move positions and normals; their tangents are not morphed. A
   copy of a mesh shows its eight heaviest keys at once, and is culled by where its keys can take
   it with weights between -1 and 1 (weights beyond that may be culled early). Their weights are
-  not sent to the other machines of a network game. Animation keys with cubic-spline
-  interpolation are played along their curve as close linear keys (eight between two keys).
+  not sent to the other machines of a network game.
 - A played scene's meshes are welded: corners at one place whose normals turn less than 15
   degrees from their mean share that normal. A model meant to look faceted at finer angles than
   that is drawn smoothed there; nothing turns the welding off yet. It happens on every load (no

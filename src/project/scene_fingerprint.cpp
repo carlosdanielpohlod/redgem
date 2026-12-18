@@ -135,6 +135,7 @@ std::string channel_key(const AnimationChannel& channel) {
   Hash hash;
   hash.range(channel.times);
   hash.range(channel.values);
+  hash.range(channel.spline_tangents);
   return hash.finish();
 }
 

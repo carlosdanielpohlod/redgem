@@ -43,7 +43,8 @@ std::uint64_t instance_bytes(const SceneDesc& scene) {
   for (const auto& skin : scene.skins) size += sizeof(SkinDesc) + bytes(skin.joints) + bytes(skin.inverse_bind);
   for (const auto& animation : scene.animations) {
     size += sizeof(AnimationDesc) + animation.name.size() + bytes(animation.channels);
-    for (const auto& channel : animation.channels) size += bytes(channel.times) + bytes(channel.values);
+    for (const auto& channel : animation.channels)
+      size += bytes(channel.times) + bytes(channel.values) + bytes(channel.spline_tangents);
   }
   return size;
 }
