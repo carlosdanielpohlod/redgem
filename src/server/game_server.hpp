@@ -58,7 +58,7 @@ inline constexpr int kMostStatusLogSeconds = 24 * 60 * 60;
 // Whether, and where, a server says how busy it is (see server_status.hpp).
 struct StatusSettings {
   std::optional<std::uint16_t> port;            // none: no status port (0 picks a free one)
-  std::string address = kDefaultStatusAddress;  // in numbers
+  std::string address = kDefaultStatusAddress;  // in numbers, IPv4 or IPv6
   int log_every_seconds = 0;                    // 0: in the log only when asked (SIGUSR1)
 };
 

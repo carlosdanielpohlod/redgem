@@ -25,6 +25,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- **The editor's Menu panel.** A tab beside the Story tab sets how the game's menus look, key by
+  key: game.json's `"menu"` theme for every screen, or one screen's own. Each field shows what the
+  screen is drawn with now; × gives a key back to the layer under it. Fonts, pictures and sounds
+  are picked from the game's folders. Every change is written to game.json and can be undone
+  (Ctrl+Z while the panel has the keyboard). **Preview** plays the game with that screen of its
+  menu open, and shows every change as it is made. What the game would not take is listed under
+  the buttons.
 - The editor's toolbar has a Fullscreen button beside Play and Pause: when it is on, Play shows the
   game alone over the whole screen, with no menus, panels or bars, until Esc stops it. Ctrl+F11
   switches it, also while the game runs. The editor remembers it.
@@ -50,6 +57,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   whichever camera shows the picture — the still camera of `--from` and `--look-at`, the
   `--camera` one, or the scene's first — in place of its own. Without it nothing changes; the
   still camera's own lens is the default 45 degrees.
+- A dedicated server's status port can listen on an IPv6 address: `--status-bind` takes one in
+  numbers, like `::1` for this machine over IPv6 or `::` for every address (`::` takes IPv4
+  connections too where the system allows). The default stays `127.0.0.1`.
 
 ### Changed
 
@@ -68,6 +78,16 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   while it and every object above it are visible. Lights, water surfaces, decals and the editor's
   click and rectangle selection follow the same rule: a light under a hidden object (or hidden
   itself) no longer shines.
+- Rivers (`River.new`) part round the rock in them. When a river is made, the engine finds what stands
+  out of its water among the scene's still, solid meshes (colliders or not) and works out how its
+  water runs: round each rock, faster beside it, piling up before it and dipping beside it. Its
+  ripples ride that flow, steeper on fast water and in churning water, calmer on slow water. Foam is
+  made where the water breaks on rock (most where it runs straight into it), in rapids and along the
+  banks, and is carried down with the flow, fading: streaks trail behind each rock and rapids spread
+  out downstream. It lies as a fine lace of threads drawn out along the flow (thin threads where
+  there is little, sheets with holes where there is much, a grain of bubbles through it), not as
+  broad white streaks or scattered flecks. Rock joined to a bank turns the water as the bank does,
+  and foams only thinly along it. A river's foam round rock no longer comes from the screen's depths.
 
 - Irregular waterfall ropes (`rope_irregularity:`) meander down the fall, a bend every two meters or
   so whatever their `rope_length:`, instead of each running straight at its own offset. Ropes spaced

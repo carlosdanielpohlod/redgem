@@ -79,19 +79,27 @@ int wait_native(std::vector<Waiting>& waiting, int milliseconds);
 bool wait_or_sleep(std::vector<Waiting>& waiting, float seconds, Clock& clock);
 
 void set_option(NativeSocket socket, int level, int option);
+// The same option, turned off instead (IPV6_V6ONLY, so that an IPv6 listener takes IPv4 too).
+void clear_option(NativeSocket socket, int level, int option);
+// Which kind of address `address` is, in numbers: AF_INET or AF_INET6, AF_UNSPEC when it is
+// neither (a name, say).
+int family_of(const std::string& address);
 // Makes sending on a connection the other side closed an error to handle, not a signal that ends
 // the program, where the send itself cannot say so (kSendFlags).
 void no_signal_on_closed(NativeSocket socket);
-// A socket of the given kind that never waits; kInvalidSocket, with `error` set, when there is none to have.
-std::intptr_t open_non_blocking(int type, int protocol, std::string& error);
+// A socket of the given kind and address family (AF_INET or AF_INET6) that never waits;
+// kInvalidSocket, with `error` set, when there is none to have.
+std::intptr_t open_non_blocking(int family, int type, int protocol, std::string& error);
 // Takes a port of this machine, on every address it has.
 bool bind_to_port(NativeSocket socket, std::uint16_t port);
 bool bind_local_port(NativeSocket socket, std::uint16_t port);
-// Takes a port on one address of this machine, given in numbers; false when that is no address
-// in numbers (`error` says so) or the port cannot be had there.
+// Takes a port on one address of this machine, given in numbers, IPv4 or IPv6 (the socket is
+// of that address's family: see family_of); false when that is no address in numbers (`error`
+// says so) or the port cannot be had there.
 bool bind_to_address(NativeSocket socket, const std::string& address, std::uint16_t port, std::string& error);
 // The port a socket got; 0 when it has none.
 std::uint16_t bound_port(NativeSocket socket);
 std::string in_numbers(const sockaddr_in& address);
+std::string in_numbers(const sockaddr_storage& address);
 
 }  // namespace redgem::net::os

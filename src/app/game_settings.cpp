@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 
 #include <nlohmann/json.hpp>
@@ -404,6 +405,21 @@ prefabs::Limits read_prefab_limits(const std::filesystem::path& game_dir) {
   return prefab_limits(read_game_settings(game_dir).prefab_budget);
 }
 
+namespace {
+
+// The file's settings, to be written back with one section changed; none (with why) when the file
+// is there but is no JSON object now (half-typed in another program): it is not written over.
+std::optional<nlohmann::json> settings_to_update(const std::filesystem::path& file, std::string& error) {
+  std::error_code missing;
+  if (!std::filesystem::exists(file, missing)) return nlohmann::json::object();
+  nlohmann::json json = read_json_file(file);
+  if (json.is_object()) return json;
+  error = file.filename().string() + " cannot be read as a JSON object now: it was left as it is";
+  return std::nullopt;
+}
+
+}  // namespace
+
 bool write_game_settings(const std::filesystem::path& game_dir, const GameSettings& settings, std::string& error) {
   // What else the file holds (its "android" section, an id these settings have none for...) stays
   // as it is.
@@ -416,6 +432,22 @@ bool write_game_settings(const std::filesystem::path& game_dir, const GameSettin
   json[kWindowHeightKey] = settings.window_height;
   write_physics_threads(json, settings.physics_threads);
   return write_text_file(game_dir / kGameSettingsFile, json.dump(kJsonIndent) + "\n", error);
+}
+
+bool write_menu_section(const std::filesystem::path& game_dir, const std::string& menu, std::string& error) {
+  const nlohmann::json section = nlohmann::json::parse(menu, nullptr, false);
+  if (!section.is_object()) {
+    error = "the menu section must be a JSON object";
+    return false;
+  }
+  std::optional<nlohmann::json> json = settings_to_update(game_dir / kGameSettingsFile, error);
+  if (!json) return false;
+  if (section.empty()) {
+    json->erase(kMenuKey);
+  } else {
+    (*json)[kMenuKey] = section;
+  }
+  return write_text_file(game_dir / kGameSettingsFile, json->dump(kJsonIndent) + "\n", error);
 }
 
 }  // namespace redgem

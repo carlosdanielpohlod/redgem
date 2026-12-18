@@ -135,6 +135,7 @@ unit/temp_dirs_test.cpp
   unit/editor_logic_test.cpp
   unit/preview_restore_test.cpp
   unit/story_preview_test.cpp
+  unit/menu_theme_edit_test.cpp
   unit/npc_gizmo_test.cpp
   unit/inspector_logic_test.cpp
   unit/hierarchy_rows_test.cpp
@@ -198,6 +199,7 @@ unit/temp_dirs_test.cpp
   unit/water_interactions_test.cpp
   unit/water_volume_test.cpp
   unit/flowing_water_test.cpp
+  unit/river_field_test.cpp
   unit/buoyancy_test.cpp
   unit/sky_light_test.cpp
   unit/sky_fog_test.cpp
@@ -804,6 +806,7 @@ add_executable(redgem_editor_system_tests editor_system/editor_test_main.cpp edi
                editor_system/physics_debug_test.cpp
                editor_system/play_quality_test.cpp
                editor_system/story_panel_test.cpp
+               editor_system/menu_panel_test.cpp
                editor_system/check_console_test.cpp
                editor_system/npc_gizmos_test.cpp
                editor_system/scene_recovery_test.cpp
