@@ -55,6 +55,10 @@ Vec3 vec3_from_vector(mrb_state* mrb, mrb_value vector) {
           static_cast<float>(finite(mrb, v.z))};
 }
 
+// One of the engine's own classes, by its cached symbol: looked up for every vector a script makes,
+// where mrb_class_get would walk the interpreter's symbols for its name each time.
+RClass* engine_class(mrb_state* mrb, const char* name) { return mrb_class_get_id(mrb, symbol(mrb, name)); }
+
 // An Array of three: [x, y, z].
 bool is_triple(mrb_value value) { return mrb_array_p(value) && RARRAY_LEN(value) == kVectorComponents; }
 
@@ -104,11 +108,11 @@ ObjectId placeable_id(mrb_state* mrb, mrb_value value, const char* what) {
 }
 
 bool is_vector3(mrb_state* mrb, mrb_value value) {
-  return mrb_obj_is_kind_of(mrb, value, mrb_class_get(mrb, kVector3Class));
+  return mrb_obj_is_kind_of(mrb, value, engine_class(mrb, kVector3Class));
 }
 
 bool is_game_object(mrb_state* mrb, mrb_value value) {
-  return mrb_obj_is_kind_of(mrb, value, mrb_class_get(mrb, kGameObjectClass));
+  return mrb_obj_is_kind_of(mrb, value, engine_class(mrb, kGameObjectClass));
 }
 
 Vec3 to_vec3(mrb_state* mrb, mrb_value value) {
@@ -120,7 +124,7 @@ Vec3 to_vec3(mrb_state* mrb, mrb_value value) {
 Vector3Value& vector3_of(mrb_value vector) { return *static_cast<Vector3Value*>(mrb_istruct_ptr(vector)); }
 
 mrb_value new_vector3(mrb_state* mrb, const Vector3Value& v) {
-  mrb_value out = mrb_obj_value(mrb_obj_alloc(mrb, MRB_TT_ISTRUCT, mrb_class_get(mrb, kVector3Class)));
+  mrb_value out = mrb_obj_value(mrb_obj_alloc(mrb, MRB_TT_ISTRUCT, engine_class(mrb, kVector3Class)));
   vector3_of(out) = v;
   return out;
 }
