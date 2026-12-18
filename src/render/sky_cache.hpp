@@ -78,22 +78,10 @@ class SkyCache {
   // the one just put away), and any older keeping of the same picture, comes back to be let go.
   std::vector<Entry> put(SkyCacheKey key, Entry entry, std::size_t bytes) {
     std::vector<Entry> let_go;
-    for (auto held = held_.begin(); held != held_.end();) {
-      if (!held->key.same_picture(key)) {
-        ++held;
-        continue;
-      }
-      let_go.push_back(std::move(held->entry));
-      bytes_ -= held->bytes;
-      held = held_.erase(held);
-    }
+    forget(key, let_go);
     held_.push_back(Held{std::move(key), std::move(entry), bytes});
     bytes_ += bytes;
-    while (held_.size() > 1 && (held_.size() > most_entries_ || bytes_ > byte_budget_)) {
-      let_go.push_back(std::move(held_.front().entry));
-      bytes_ -= held_.front().bytes;
-      held_.erase(held_.begin());
-    }
+    evict(let_go);
     return let_go;
   }
 
@@ -110,6 +98,28 @@ class SkyCache {
   std::size_t bytes() const { return bytes_; }
 
  private:
+  // Any older keeping of the same picture, into `let_go`: a picture is kept at most once.
+  void forget(const SkyCacheKey& key, std::vector<Entry>& let_go) {
+    for (auto held = held_.begin(); held != held_.end();) {
+      if (!held->key.same_picture(key)) {
+        ++held;
+        continue;
+      }
+      let_go.push_back(std::move(held->entry));
+      bytes_ -= held->bytes;
+      held = held_.erase(held);
+    }
+  }
+
+  // The least recently put away, into `let_go`, while too much is kept; never the newest.
+  void evict(std::vector<Entry>& let_go) {
+    while (held_.size() > 1 && (held_.size() > most_entries_ || bytes_ > byte_budget_)) {
+      let_go.push_back(std::move(held_.front().entry));
+      bytes_ -= held_.front().bytes;
+      held_.erase(held_.begin());
+    }
+  }
+
   struct Held {
     SkyCacheKey key;
     Entry entry;

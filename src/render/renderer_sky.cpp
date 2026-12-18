@@ -60,8 +60,10 @@ std::size_t sky_bytes(const SkyTextures& sky) {
         static_cast<std::size_t>(sky.picture.width) * static_cast<std::size_t>(sky.picture.height) * kBytesPerTexel;
   }
   if (sky.reflections != 0) {
-    for (int side = render_math::kSkyCubeSize; side >= 1; side /= 2)
-      bytes += static_cast<std::size_t>(side) * static_cast<std::size_t>(side) * render_math::kCubeMapFaces * kBytesPerTexel;
+    for (int level = 0; level < render_math::kSkyCubeLevels; ++level) {
+      const std::size_t side = static_cast<std::size_t>(render_math::kSkyCubeSize >> level);
+      bytes += side * side * render_math::kCubeMapFaces * kBytesPerTexel;
+    }
   }
   return bytes;
 }
@@ -75,6 +77,21 @@ void unload_sky(SkyTextures& sky) {
 
 void unload_skies(std::vector<SkyTextures> skies) {
   for (SkyTextures& sky : skies) unload_sky(sky);
+}
+
+// Puts the sky being drawn away in the cache, for a swap back, and leaves no sky drawn. A sky
+// of no name (none asked for) holds no picture and is not kept.
+void put_away(SkyCache<SkyTextures>& cache, const std::optional<SkyCacheKey>& key, SkyTextures& sky) {
+  if (key && !key->name.empty()) unload_skies(cache.put(*key, sky, sky_bytes(sky)));
+  sky = SkyTextures{};
+}
+
+// The picture to load and upload for a sky asked for: none when a kept copy is drawn instead,
+// or no sky is asked for, or its file cannot be read (said in a warning).
+std::optional<FloatImage> picture_to_load(const std::optional<SkyTextures>& kept, const std::filesystem::path& folder,
+                                          const std::string& name, std::uint32_t widest) {
+  if (kept || name.empty()) return std::nullopt;
+  return load_sky_picture(folder, name, widest);
 }
 
 // The picture sent into `texture` a strip of kSkyStripRows rows at a time (see picture_texels),
@@ -135,16 +152,12 @@ void Renderer::Impl::use_sky_picture(const Environment& env) {
   // the one asked for out of the cache to make room.
   std::vector<SkyTextures> stale;
   const std::optional<SkyTextures> kept = env.sky_image.empty() ? std::nullopt : sky_cache.take(key, stale);
-  if (sky_key && !sky_key->name.empty())
-    unload_skies(sky_cache.put(*sky_key, sky, sky_bytes(sky)));  // put away, for a swap back
-  sky = SkyTextures{};
+  put_away(sky_cache, sky_key, sky);
   sky_key = key;
-  if (kept) {
+  if (kept)
     sky = *kept;  // drawn before, its file unchanged: no reading it, no working its light out
-  } else if (!env.sky_image.empty()) {
-    if (const std::optional<FloatImage> picture = load_sky_picture(images_dir, env.sky_image, widest))
-      upload_sky_picture(*picture);
-  }
+  else if (const std::optional<FloatImage> picture = picture_to_load(kept, images_dir, env.sky_image, widest))
+    upload_sky_picture(*picture);
   unload_skies(std::move(stale));
   sky_material.maps[MATERIAL_MAP_ALBEDO].texture = loaded(sky.picture) ? sky.picture : sky_default_texture;
 }
