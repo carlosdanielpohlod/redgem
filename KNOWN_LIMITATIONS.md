@@ -782,8 +782,7 @@ promise of how it will be closed.
   a meter to be free, its mouth shut until then), and a jaw turns about its own X axis only.
 - Quests share the 1024 GameVariables entries. Each quest uses one entry and each objective
   with progress uses another. The host accepts reports of collection, delivery, defeats and
-  arrival from its clients. A `go_to` place must have the exact target name. Custom checks
-  run where a `QuestTracker` is active.
+  arrival from its clients. Custom checks run where a `QuestTracker` is active.
 - NPCs have a state machine (`Brain`) and senses (`Perception`, see
   [NPCs](docs/scripting/npcs.md)), daily schedules on a `GameClock` and head look-at, and can be
   used and talked to through [interaction](docs/scripting/interaction.md). Head look-at turns one

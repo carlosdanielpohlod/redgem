@@ -133,6 +133,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   ropes spaced closer keep the usual streaks.
 
 ### Fixed
+- A `go_to` quest objective counts reaching a numbered copy of its place (`Mill.001` for
+  `"Mill"`), as `defeat` already did: the `QuestTracker` looks for the nearest object of that
+  name or a copy's, and tells the host the name of the copy reached. Before, only an object
+  with the exact target name counted, so a place left as copies alone could never be reached.
+
 - A `.flac` sound plays. The manual and the editor took such files, but the engine could not read
   them: the sound was silent, with only a warning in the log.
 - A script that sets a constant inside one of the engine's classes or modules to something else
