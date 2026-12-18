@@ -237,6 +237,8 @@ class EditorSession {
   // renumbered the meshes or objects the copies name, while the scene is edited.
   void lay_scenery();
   bool lay_scenery_if_stale();
+  // Lays it now when an edit left it to be laid: before a picture is drawn, so none is without it.
+  void lay_scenery_left();
   bool external_change_pending() const { return external_change_pending_; }
   // Throws away the edits and loads the file from disk.
   bool reload_from_disk();

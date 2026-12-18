@@ -7,6 +7,7 @@
 #include "core/game_files.hpp"
 #include "core/log.hpp"
 #include "core/safe_path.hpp"
+#include "scene/prefab_kept.hpp"
 #include "scene/props.hpp"
 #include "scene/gltf/gltf_budget.hpp"
 #include "scene/gltf/gltf_loader.hpp"
@@ -103,6 +104,21 @@ class Resolver {
         origins_(origins),
         authored_(scene_.nodes.size()),
         expanded_bytes_(limits.spent_bytes) {}
+  // Starts with the files an earlier expansion read: their assets go behind the scene's own.
+  void start_with(Kept& kept) {
+    lay_assets(kept, scene_);
+    for (auto& [name, file] : kept.files) {
+      input_bytes_ += file.stamp.bytes;
+      expanded_bytes_ += file.source.asset_bytes;
+      file.source.animations.clear();  // (the clips of the scene it was placed in before)
+      stamps_[name] = file.stamp;
+      sources_.emplace(name, std::move(file.source));
+    }
+    kept.files.clear();
+  }
+  void leave_files_to(Kept& kept) {
+    for (auto& [name, source] : sources_) kept.files[name] = {std::move(source), stamps_[name]};
+  }
   SceneDesc run() {
     const auto authored = scene_.nodes.size();
     require(authored <= limits_.nodes, "prefab scene has too many nodes");
@@ -152,6 +168,7 @@ class Resolver {
     if (found != sources_.end()) return found->second;
     require(sources_.size() < limits_.files, "too many prefab files");
     reserve_bytes(input_bytes_, game_files::file_size(path).value_or(0), limits_, kSourceBudget);
+    stamps_[name] = stamp_of(path);  // (as it stood before it was read)
     return sources_.emplace(name, read_source(path)).first->second;
   }
   void enter(const fs::path& path) {
@@ -277,6 +294,7 @@ class Resolver {
   Origins* origins_ = nullptr;
   std::size_t authored_ = 0;
   std::map<std::string, Source> sources_;
+  std::map<std::string, FileStamp> stamps_;
   std::vector<fs::path> stack_;
   std::set<std::string> identities_;
   std::set<int> animated_;
@@ -289,10 +307,15 @@ class Resolver {
 };
 }  // namespace
 bool has_references(const SceneDesc& scene) { return std::any_of(scene.nodes.begin(), scene.nodes.end(), has_file); }
-SceneDesc resolve(SceneDesc scene, const std::filesystem::path& game_dir, const Limits& limits, Origins* origins) {
+SceneDesc resolve(SceneDesc scene, const std::filesystem::path& game_dir, const Limits& limits, Origins* origins,
+                  Kept* kept) {
   Origins collected;
-  if (has_references(scene))
-    scene = Resolver(std::move(scene), fs::weakly_canonical(game_dir), limits, origins ? &collected : nullptr).run();
+  if (has_references(scene)) {
+    Resolver resolver(std::move(scene), fs::weakly_canonical(game_dir), limits, origins ? &collected : nullptr);
+    if (kept) resolver.start_with(*kept);
+    scene = resolver.run();
+    if (kept) resolver.leave_files_to(*kept);
+  }
   if (origins) *origins = std::move(collected);
   return scene;
 }

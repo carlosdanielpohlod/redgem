@@ -59,24 +59,48 @@ void PrefabPreview::load(const SceneDesc& document, const std::filesystem::path&
   if (prefabs::has_references(document)) {
     const auto budget = remaining_budget(document, limits);
     remember_references(document);
-    resolved_ = std::make_unique<SceneDesc>(prefabs::resolve(document, game_dir, budget, &origins_));
+    resolved_ = std::make_unique<SceneDesc>(prefabs::resolve(document, game_dir, budget, &origins_, &kept_));
   }
   report("");
 }
 void PrefabPreview::rebuild(const SceneDesc& document, const std::filesystem::path& game_dir,
                             const prefabs::Limits& limits) {
   const bool had_snapshot = resolved_ != nullptr;
-  resolved_.reset();
-  origins_.clear();
-  references_.clear();
-  links_.clear();
+  const bool kept = keep_files(document, game_dir);
+  forget_snapshot();
   base_counts_ = counts(document);
+  if (kept && expand_kept(document, game_dir, limits)) return;
+  kept_ = {};
   try {
     load(document, game_dir, limits);
   } catch (const std::exception& error) {
     report(error.what());
   }
   if (had_snapshot || resolved_) ++generation_;
+}
+bool PrefabPreview::keep_files(const SceneDesc& document, const std::filesystem::path& game_dir) {
+  if (!resolved_ || kept_.empty() || !prefabs::has_references(document)) return false;
+  if (counts(document) != base_counts_ || !prefabs::still_as_read(kept_, game_dir)) return false;
+  const auto [meshes, materials, images] = base_counts_;
+  prefabs::take_assets(kept_, *resolved_,
+                       {static_cast<int>(images), static_cast<int>(materials), static_cast<int>(meshes)});
+  return true;
+}
+bool PrefabPreview::expand_kept(const SceneDesc& document, const std::filesystem::path& game_dir,
+                                const prefabs::Limits& limits) {
+  try {
+    load(document, game_dir, limits);
+    return true;
+  } catch (const std::exception&) {
+    forget_snapshot();
+    return false;
+  }
+}
+void PrefabPreview::forget_snapshot() {
+  resolved_.reset();
+  origins_.clear();
+  references_.clear();
+  links_.clear();
 }
 void PrefabPreview::remember_references(const SceneDesc& document) {
   for (std::size_t i = 0; i < document.nodes.size(); ++i) {
