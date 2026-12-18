@@ -755,6 +755,7 @@ struct Renderer::Impl {
   void find_pass_uniforms();
   void find_depth_program(render_detail::DepthProgram& program);
   void compile_depth_shaders();
+  void compile_scene_shaders();
   void compile_post_shaders();
   // The lit shader with these features (compiled again only when they change: the sky picture or
   // soft shadows switched on or off).

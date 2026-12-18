@@ -45,12 +45,18 @@ KeyLocks::ClearHold KeyLocks::hold_for_clear(const std::string& slot) {
   const Slots::iterator state = slots_.try_emplace(slot).first;
   ++state->second.users;
   ++state->second.clear_waiters;
-  if (waited(table, [&] { return may_clear(slot, state->second); })) {
-    --state->second.clear_waiters;
-    state->second.clearing = std::this_thread::get_id();
-    ++state->second.clear_depth;
-    return ClearHold(this, state);
-  }
+  if (waited(table, [&] { return may_clear(slot, state->second); })) return clear_taken(state);
+  clear_refused(table, state);
+}
+
+KeyLocks::ClearHold KeyLocks::clear_taken(Slots::iterator state) {
+  --state->second.clear_waiters;
+  state->second.clearing = std::this_thread::get_id();
+  ++state->second.clear_depth;
+  return ClearHold(this, state);
+}
+
+void KeyLocks::clear_refused(std::unique_lock<std::mutex>& table, Slots::iterator state) {
   --state->second.clear_waiters;  // writers queued behind this clear may go on
   table.unlock();
   changed_.notify_all();
