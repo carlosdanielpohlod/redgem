@@ -44,7 +44,8 @@ void EditorSession::keep_scenery(Scattered scenery) {
   if (preview_numbering() == scenery_numbering_) {
     preview_.scattered() = std::move(scenery);
   } else {
-    scenery_stale_ = !scenery.sets().empty();  // (laid again at the next look at the disk)
+    // Laid again at the next look at the disk. (An edit before that finds none to keep: still to be laid.)
+    scenery_stale_ = scenery_stale_ || !scenery.sets().empty();
   }
 }
 

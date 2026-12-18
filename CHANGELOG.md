@@ -147,6 +147,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   name or a copy's, and tells the host the name of the copy reached. Before, only an object
   with the exact target name counted, so a place left as copies alone could never be reached.
 
+- Two edits in a row that add or remove objects no longer make a scene's scattered plants vanish from the
+  editor until it is opened again: they are laid again after the last one.
 - A `.flac` sound plays. The manual and the editor took such files, but the engine could not read
   them: the sound was silent, with only a warning in the log.
 - A script that sets a constant inside one of the engine's classes or modules to something else
