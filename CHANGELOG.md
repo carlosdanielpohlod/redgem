@@ -62,15 +62,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
-- A connection sending something large no longer copies what is left of it on every partial
-  send, and the memory a large send took is given back afterwards, down to 64 KiB, as a
-  connection's receive buffer already gave its back.
-
-- MCP's `environment` tool refuses a `sky_image` that names no picture in the game's `images/`
-  folder (as the renderer looks for it there, with or without its extension), instead of setting
-  it and leaving the gradient sky to show. The call is refused whole, as for a setting of the
-  wrong kind or out of its range; `""` and `null` still take the picture away.
-
 - Cut-out grass and leaves a few meters away no longer break into dots and dashes with `msaa`. Where
   a cut-out's picture is read from its smaller copies, its alpha already says how much of a pixel a
   thin blade covers; its edge was still sharpened at the cutoff as a near one is, so a blade
@@ -80,12 +71,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   a pixel).
   Up close, edges are sharpened as before.
 
-- On a dedicated server, `Save.clear` no longer lets an update whose block was running while
-  another room cleared the save write its key back afterwards: the clear waits for the updates
-  running in its slot, and writes starting meanwhile wait for the clear. A clear from inside an
-  update block waits at most a quarter of a second for other rooms' updates, then raises an error
-  instead of clearing, as a nested write of a busy key does.
-
 - The editor no longer looks frozen while a game starts or a scene opens: the toolbar's Play
   button, Ctrl+P, the Open scene menu and the Project panel first show a note saying what is
   coming, then do it.
@@ -93,6 +78,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   hashed through a sine, which each card and driver rounds its own way, so the pattern (how much
   foam a pool showed on dry ground, how hard a sheet's sides were) changed from one card to the
   next. The pattern is new, the same everywhere.
+- MCP's `environment` tool refuses a `sky_image` that names no picture in the game's `images/`
+  folder (as the renderer looks for it there, with or without its extension), instead of setting
+  it and leaving the gradient sky to show. The call is refused whole, as for a setting of the
+  wrong kind or out of its range; `""` and `null` still take the picture away.
 - A far tree's impostor is lit as its mesh with the sun from the side: its averaged normal stands
   for leaves facing every way, some of which turn toward a sun its mean is across from (about 12%
   too dark before, under 5% now), as it does for the lamps, for every impostor alike (a crown of
@@ -132,10 +121,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   soft shadows and a sky picture) and the air starting away from the eye (`fog_start` or
   `fog_ramp`) no longer draws about 4 times slower: the sky picture's light is summed without a
   table the card kept in slow memory for every pixel.
-- A mix group's low-pass and reverb mean the same on every sound device. They were tuned for
-  48 kHz, so a device mixing at 44.1 kHz heard a cutoff about 8% lower and a reverb about 9%
-  longer; now both are set from the device's own sample rate, and a cutoff in Hz and the
-  reverb's length are the same either way.
 
 ## [0.9.0] - 2026-12-12
 
