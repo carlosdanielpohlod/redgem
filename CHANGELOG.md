@@ -40,6 +40,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   `alpha_cutoff` without `mask` is. Saving writes them into the scene's file (glTF's
   `normalTexture` scale and `occlusionTexture` strength), so a material made or changed in the
   editor keeps them too.
+- MCP's `material` sets the dithered see-through of hair cards (`dithered`), and `list` shows it.
+  `true` is for `alpha_mode` `blend` only, given in the same call or already there; without it
+  the call is refused whole, as an `alpha_cutoff` without `mask` is. Saving writes the material's
+  custom property `transparency = "dithered"` into the scene's file, and `false` takes it out,
+  leaving its other custom properties as they are.
 - **The editor's Menu panel.** A tab beside the Story tab sets how the game's menus look, key by
   key: game.json's `"menu"` theme for every screen, or one screen's own. Each field shows what the
   screen is drawn with now; × gives a key back to the layer under it. Fonts, pictures and sounds

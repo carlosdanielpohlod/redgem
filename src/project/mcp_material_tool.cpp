@@ -243,6 +243,13 @@ bool unkept_cutoff(const MaterialDesc& edited, const Json& fields) {
   return fields.contains("alpha_cutoff") && edited.alpha_mode != AlphaMode::Mask;
 }
 
+// Dithered see-through given to a material that is not blended, which is drawn whole or cut out
+// instead: only a blended material's texels can be left out by their alpha. Turning it off is
+// always taken, whatever the mode.
+bool dithered_without_blend(const MaterialDesc& edited, const Json& fields) {
+  return fields.contains("dithered") && edited.dithered && edited.alpha_mode != AlphaMode::Blend;
+}
+
 // A new name another material has already.
 bool taken_name(const SceneDocument& document, int index, const MaterialDesc& edited, const Json& fields) {
   const std::vector<int> called = materials_called(document, edited.name);
@@ -275,6 +282,8 @@ void check_result(const SceneDocument& document, int index, const MaterialDesc& 
                   const std::vector<TextureChange>& changes) {
   if (unkept_cutoff(edited, fields))
     throw std::invalid_argument("alpha_cutoff is for alpha_mode mask: give alpha_mode \"mask\" too");
+  if (dithered_without_blend(edited, fields))
+    throw std::invalid_argument("dithered is for alpha_mode blend: give alpha_mode \"blend\" too");
   check_strengths(edited, fields, changes);
   if (taken_name(document, index, edited, fields))
     throw std::invalid_argument("another material is called " + edited.name + ": give it a name of its own");
