@@ -80,6 +80,12 @@ void write_texture_strength(nlohmann::json& out, const char* slot, const char* m
   out[slot][member] = strength;
 }
 
+void write_texture_strengths(nlohmann::json& out, const MaterialDesc& material) {
+  write_texture_strength(out, kNormalTextureMember, kScale, material.normal_image, material.normal_scale);
+  write_texture_strength(out, kOcclusionTextureMember, kStrengthMember, material.occlusion_image,
+                         material.occlusion_strength);
+}
+
 bool has_coat(const nlohmann::json& out) {
   return has_object(out, kExtensions) && out[kExtensions].contains(kClearcoatExtension);
 }
@@ -168,9 +174,7 @@ nlohmann::json material_json(const MaterialDesc& material, const nlohmann::json&
   out[kPbr][kRoughnessFactor] = material.roughness;
   write_emission(out, material);
   write_alpha(out, material);
-  write_texture_strength(out, kNormalTextureMember, kScale, material.normal_image, material.normal_scale);
-  write_texture_strength(out, kOcclusionTextureMember, kStrengthMember, material.occlusion_image,
-                         material.occlusion_strength);
+  write_texture_strengths(out, material);
   write_clearcoat(out, material.clearcoat);
   write_water(out, material.water);
   return out;
