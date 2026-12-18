@@ -123,9 +123,9 @@ inline constexpr const char* kOuterConeAngle = "outerConeAngle";
 
 // The pictures whose strength the material itself carries (written from the material, into the
 // texture object the slot already has or is about to get: material_textures points it at a picture).
-inline constexpr const char* kNormalTexture = "normalTexture";
-inline constexpr const char* kOcclusionTexture = "occlusionTexture";
-inline constexpr const char* kStrength = "strength";  // of an occlusion texture; a normal one's is kScale
+inline constexpr const char* kNormalTextureMember = "normalTexture";
+inline constexpr const char* kOcclusionTextureMember = "occlusionTexture";
+inline constexpr const char* kStrengthMember = "strength";  // of an occlusion texture; a normal one's is kScale
 
 // How a material is blended and whether both its faces show (written from the material).
 inline constexpr const char* kAlphaMode = "alphaMode";

@@ -168,8 +168,9 @@ nlohmann::json material_json(const MaterialDesc& material, const nlohmann::json&
   out[kPbr][kRoughnessFactor] = material.roughness;
   write_emission(out, material);
   write_alpha(out, material);
-  write_texture_strength(out, kNormalTexture, kScale, material.normal_image, material.normal_scale);
-  write_texture_strength(out, kOcclusionTexture, kStrength, material.occlusion_image, material.occlusion_strength);
+  write_texture_strength(out, kNormalTextureMember, kScale, material.normal_image, material.normal_scale);
+  write_texture_strength(out, kOcclusionTextureMember, kStrengthMember, material.occlusion_image,
+                         material.occlusion_strength);
   write_clearcoat(out, material.clearcoat);
   write_water(out, material.water);
   return out;
