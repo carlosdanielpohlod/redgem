@@ -39,6 +39,8 @@ struct Range {
   float most;
 };
 constexpr Range kUnit{kNone, kWhole};
+constexpr Range kWaterRange{kNone, kMostWater};
+constexpr Range kWavelengthRange{kShortestWavelength, kLongestWavelength};
 
 std::string range_text(Range range) {
   return number_text(range.least, kDecimals) + " to " + number_text(range.most, kDecimals);
@@ -186,31 +188,25 @@ constexpr std::array<Field, kFieldCount> kFields = {{
     {"water", [](MaterialDesc& m, const json& v) { m.water.enabled = flag("water", v); },
      [](const MaterialDesc& m) { return flag_text(m.water.enabled); }},
     {"wave_height",
-     [](MaterialDesc& m, const json& v) { m.water.wave_height = number_in("wave_height", v, {kNone, kMostWater}); },
+     [](MaterialDesc& m, const json& v) { m.water.wave_height = number_in("wave_height", v, kWaterRange); },
      [](const MaterialDesc& m) { return unit_text(m.water.wave_height); }},
     {"wavelength",
-     [](MaterialDesc& m, const json& v) {
-       m.water.wavelength = number_in("wavelength", v, {kShortestWavelength, kLongestWavelength});
-     },
+     [](MaterialDesc& m, const json& v) { m.water.wavelength = number_in("wavelength", v, kWavelengthRange); },
      [](const MaterialDesc& m) { return unit_text(m.water.wavelength); }},
     {"wave_speed",
-     [](MaterialDesc& m, const json& v) { m.water.speed = number_in("wave_speed", v, {kNone, kMostWater}); },
+     [](MaterialDesc& m, const json& v) { m.water.speed = number_in("wave_speed", v, kWaterRange); },
      [](const MaterialDesc& m) { return unit_text(m.water.speed); }},
     {"absorption_red",
-     [](MaterialDesc& m, const json& v) { m.water.absorption.x = number_in("absorption_red", v, {kNone, kMostWater}); },
+     [](MaterialDesc& m, const json& v) { m.water.absorption.x = number_in("absorption_red", v, kWaterRange); },
      [](const MaterialDesc& m) { return unit_text(m.water.absorption.x); }},
     {"absorption_green",
-     [](MaterialDesc& m, const json& v) {
-       m.water.absorption.y = number_in("absorption_green", v, {kNone, kMostWater});
-     },
+     [](MaterialDesc& m, const json& v) { m.water.absorption.y = number_in("absorption_green", v, kWaterRange); },
      [](const MaterialDesc& m) { return unit_text(m.water.absorption.y); }},
     {"absorption_blue",
-     [](MaterialDesc& m, const json& v) {
-       m.water.absorption.z = number_in("absorption_blue", v, {kNone, kMostWater});
-     },
+     [](MaterialDesc& m, const json& v) { m.water.absorption.z = number_in("absorption_blue", v, kWaterRange); },
      [](const MaterialDesc& m) { return unit_text(m.water.absorption.z); }},
     {"foam_width",
-     [](MaterialDesc& m, const json& v) { m.water.foam_width = number_in("foam_width", v, {kNone, kMostWater}); },
+     [](MaterialDesc& m, const json& v) { m.water.foam_width = number_in("foam_width", v, kWaterRange); },
      [](const MaterialDesc& m) { return unit_text(m.water.foam_width); }},
     {"refraction",
      [](MaterialDesc& m, const json& v) { m.water.refraction = number_in("refraction", v, {kNone, kMostRefraction}); },

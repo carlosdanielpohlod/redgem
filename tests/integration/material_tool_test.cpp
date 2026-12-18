@@ -219,16 +219,15 @@ TEST_CASE("material set makes a material water, tunes it, and saves both") {
   CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"water", true}, {"refraction", 0.2}})),
                        doctest::Contains("refraction takes a number from 0 to 0.1"), std::invalid_argument);
   CHECK(has(game.list({{"object", "Wall"}}), "water = false"));
-  const Json done = game.call(set({{"material", "Wall"}},
-                                  {{"water", true},
-                                   {"wave_height", 0.2},
-                                   {"wavelength", 5},
-                                   {"wave_speed", 2},
-                                   {"absorption_red", 0.5},
-                                   {"absorption_green", 0.2},
-                                   {"absorption_blue", 0.1},
-                                   {"foam_width", 1.5},
-                                   {"refraction", 0.05}}));
+  const Json done = game.call(set({{"material", "Wall"}}, {{"water", true},
+                                                           {"wave_height", 0.2},
+                                                           {"wavelength", 5},
+                                                           {"wave_speed", 2},
+                                                           {"absorption_red", 0.5},
+                                                           {"absorption_green", 0.2},
+                                                           {"absorption_blue", 0.1},
+                                                           {"foam_width", 1.5},
+                                                           {"refraction", 0.05}}));
   REQUIRE_MESSAGE(ok(done), done.dump());
   const std::string listed = game.list({{"object", "Wall"}});
   CHECK(has(listed, "water = true"));
