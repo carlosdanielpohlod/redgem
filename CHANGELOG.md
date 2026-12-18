@@ -25,6 +25,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- The sunlight in fog is shadowed (and the glow `fog_sun_scatter` adds): with shadows on, fog in the shade of a roof,
+  a hill or a wood's crowns takes no sunlight, so shafts of light fall between trunks and through
+  windows.
 - `rigidbody.density` and `rigidbody.density =` read and change a body's density (kilograms per
   cubic meter, 500 unless said) while the game runs, so a script can make a floating crate sink
   (denser than water's 1000) or a sunk one float back up. Changing it wakes a settled body.
