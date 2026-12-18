@@ -55,8 +55,7 @@ class KeyLocks {
   // A key held until it is destroyed (on the thread that took it).
   class Hold {
    public:
-    Hold(KeyLocks* owner, Entries::iterator entry, Slots::iterator slot)
-        : owner_(owner), entry_(entry), slot_(slot) {}
+    Hold(KeyLocks* owner, Entries::iterator entry, Slots::iterator slot) : owner_(owner), entry_(entry), slot_(slot) {}
     Hold(Hold&& other) noexcept
         : owner_(std::exchange(other.owner_, nullptr)), entry_(other.entry_), slot_(other.slot_) {}
     Hold(const Hold&) = delete;
@@ -121,6 +120,11 @@ class KeyLocks {
   // Takes the entry for this thread, waiting as KeyLocks says; false when a nested wait ran out.
   bool acquired(std::unique_lock<std::mutex>& table, const std::string& slot, Entries::iterator entry,
                 Slots::iterator state);
+  // The clear's two ends, both with table_lock_ held and this thread counted a clear waiter:
+  // taken for this thread, or refused after a nested wait ran out (writers queued behind the
+  // clear are woken, and SaveKeyBusy is thrown).
+  ClearHold clear_taken(Slots::iterator state);
+  [[noreturn]] void clear_refused(std::unique_lock<std::mutex>& table, Slots::iterator state);
   // Gives a hold back, and forgets what nobody holds or waits for any more.
   void release(Entries::iterator entry, Slots::iterator slot);
   void release_clear(Slots::iterator slot);

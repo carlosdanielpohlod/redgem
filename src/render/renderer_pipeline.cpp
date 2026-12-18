@@ -93,6 +93,13 @@ void Renderer::Impl::compile_depth_shaders() {
 
 void Renderer::Impl::compile_shaders() {
   compile_depth_shaders();
+  compile_scene_shaders();
+  compile_post_shaders();
+  compile_air_shaders();
+}
+
+// The scene's own passes: motion, the sky, particles and decals, and the sky's occlusion.
+void Renderer::Impl::compile_scene_shaders() {
   motion_shader = compile_shader(shaders::motion_vertex().c_str(), shaders::motion_fragment().c_str(), "motion");
   temporal_shader = compile_shader(nullptr, shaders::kTemporalFragment, "temporal anti-aliasing");
   sharpen_shader = compile_shader(nullptr, shaders::kSharpenFragment, "sharpening");
@@ -106,8 +113,6 @@ void Renderer::Impl::compile_shaders() {
   occlusion_sky = find_sky_view_uniforms(occlusion_shader);
   assign_slot(occlusion_shader, occlusion_sky.map, kSkyOcclusionSlot);
   occlusion_blur_shader = compile_shader(nullptr, shaders::kOcclusionBlurFragment, "occlusion blur");
-  compile_post_shaders();
-  compile_air_shaders();
 }
 
 // The passes that work on the lit picture: bloom, tone mapping and the exposure.
