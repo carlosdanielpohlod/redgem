@@ -123,6 +123,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   ropes spaced closer keep the usual streaks.
 
 ### Fixed
+- A `.flac` sound plays. The manual and the editor took such files, but the engine could not read
+  them: the sound was silent, with only a warning in the log.
 - A script that sets a constant inside one of the engine's classes or modules to something else
   (`Input.const_set(:PLAYERS, 5)`) or removes it now gets the same error as one that sets a
   top-level constant, and the constant is put back. Before, only the top level was watched, so

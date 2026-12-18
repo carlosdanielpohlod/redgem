@@ -46,6 +46,8 @@ set(SUPPORT_FILEFORMAT_GLTF OFF CACHE BOOL "" FORCE)
 set(SUPPORT_FILEFORMAT_JPG ON CACHE BOOL "" FORCE)
 # HDRI skies (Radiance .hdr) for image based lighting.
 set(SUPPORT_FILEFORMAT_HDR ON CACHE BOOL "" FORCE)
+# FLAC sounds (.wav, .ogg and .mp3 are on already).
+set(SUPPORT_FILEFORMAT_FLAC ON CACHE BOOL "" FORCE)
 # Closing the audio device stops it before its lock goes (see the script). A desktop window gets the
 # newest OpenGL its driver has (see that script). On a Mac with no graphics card OpenGL can use,
 # windows are drawn by Apple's software renderer (see that script).
