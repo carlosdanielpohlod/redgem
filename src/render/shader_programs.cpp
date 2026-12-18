@@ -31,6 +31,7 @@ constexpr std::pair<int, const char*> kKnownUniforms[] = {
     {SHADER_LOC_MAP_DIFFUSE + kCoatNormalMap, shaders::kCoatNormalMap},
     {SHADER_LOC_MAP_DIFFUSE + kSpecularMap, shaders::kSpecularMap},
     {SHADER_LOC_MAP_DIFFUSE + kSpecularColorMap, shaders::kSpecularColorMap},
+    {SHADER_LOC_MAP_DIFFUSE + kSkinMaskMap, shaders::kSkinMaskMap},
 };
 
 constexpr std::pair<int TerrainUniforms::*, const char*> kTerrainUniforms[] = {
@@ -74,6 +75,8 @@ constexpr LitUniform kLitUniforms[] = {
     {&LitUniforms::water_planes, shaders::kWaterPlanes},
     {&LitUniforms::water_background, shaders::kWaterBackground},
     {&LitUniforms::water_depth, shaders::kWaterDepth},
+    {&LitUniforms::water_field, shaders::kWaterField},
+    {&LitUniforms::water_field_frame, shaders::kWaterFieldFrame},
     {&LitUniforms::wet_zones, shaders::kWetZones},
     {&LitUniforms::wet_zone_count, shaders::kWetZoneCount},
     {&LitUniforms::coat_factor, shaders::kCoatFactor},
@@ -119,6 +122,9 @@ constexpr LitUniform kLitUniforms[] = {
     {&LitUniforms::screen_shade_texel, shaders::kScreenShadeTexel},
     {&LitUniforms::screen_shade_view, shaders::kScreenShadeView},
     {&LitUniforms::skin, shaders::kSkin},
+    {&LitUniforms::skin_scatter, shaders::kSkinScatter},
+    {&LitUniforms::skin_scatter_color, shaders::kSkinScatterColor},
+    {&LitUniforms::has_skin_mask, shaders::kHasSkinMask},
     {&LitUniforms::sky_occlusion_on, shaders::kSkyOcclusionOn},
     {&LitUniforms::view_model_shadow_map, shaders::kViewModelShadowMap},
     {&LitUniforms::view_model_light, shaders::kViewModelLight},

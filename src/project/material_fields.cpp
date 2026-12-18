@@ -16,7 +16,8 @@ using nlohmann::json;
 
 constexpr float kNone = 0.0f;
 constexpr float kWhole = 1.0f;
-constexpr float kBrightestGlow = 1000.0f;  // as Material.set_emission takes it
+constexpr float kBrightestGlow = 1000.0f;   // as Material.set_emission takes it
+constexpr float kStrongestNormal = 100.0f;  // as a terrain layer's normal_scale is capped
 constexpr int kDecimals = 3;
 constexpr std::size_t kRgb = 3;
 constexpr std::size_t kRgba = 4;
@@ -141,7 +142,7 @@ struct Field {
   std::string (*show)(const MaterialDesc&);
 };
 
-constexpr std::size_t kFieldCount = 12;
+constexpr std::size_t kFieldCount = 14;
 constexpr std::array<Field, kFieldCount> kFields = {{
     {"name", [](MaterialDesc& m, const json& v) { m.name = name_of(v); },
      [](const MaterialDesc& m) { return property_text(PropertyValue{m.name}); }},
@@ -165,6 +166,12 @@ constexpr std::array<Field, kFieldCount> kFields = {{
     {"clearcoat_roughness",
      [](MaterialDesc& m, const json& v) { m.clearcoat.roughness = number_in("clearcoat_roughness", v, kUnit); },
      [](const MaterialDesc& m) { return unit_text(m.clearcoat.roughness); }},
+    {"normal_scale",
+     [](MaterialDesc& m, const json& v) { m.normal_scale = number_in("normal_scale", v, {kNone, kStrongestNormal}); },
+     [](const MaterialDesc& m) { return unit_text(m.normal_scale); }},
+    {"occlusion_strength",
+     [](MaterialDesc& m, const json& v) { m.occlusion_strength = number_in("occlusion_strength", v, kUnit); },
+     [](const MaterialDesc& m) { return unit_text(m.occlusion_strength); }},
 }};
 
 const std::array<Field, kFieldCount>& fields() { return kFields; }

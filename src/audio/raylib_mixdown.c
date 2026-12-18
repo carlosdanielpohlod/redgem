@@ -54,6 +54,11 @@ void RenderAudioMix(float *frames, unsigned int frameCount)
     ma_clip_samples_f32(frames, frames, samples);
 }
 
+unsigned int RedgemAudioSampleRate(void)
+{
+    return AUDIO.System.isReady ? (unsigned int)AUDIO.System.device.sampleRate : 0;
+}
+
 // How large miniaudio's device and its settings are in raylib's audio module, compiled with the
 // options raylib gives miniaudio: code elsewhere that includes miniaudio's header (the editor's
 // microphone) checks it reads them the same way before it opens a device of its own.

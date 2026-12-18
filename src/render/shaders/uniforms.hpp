@@ -131,6 +131,8 @@ inline constexpr const char* kPreviousWaterRippleCount = "previousWaterRippleCou
 inline constexpr const char* kPreviousWaterRipples = "previousWaterRipples";
 inline constexpr const char* kPreviousWaterRadii = "previousWaterRadii";
 inline constexpr const char* kWaterDepth = "waterDepth";
+inline constexpr const char* kWaterField = "waterField";
+inline constexpr const char* kWaterFieldFrame = "waterFieldFrame";
 inline constexpr const char* kWetZones = "wetZones";
 inline constexpr const char* kWetZoneCount = "wetZoneCount";
 inline constexpr const char* kCoatFactor = "coatFactor";
@@ -196,6 +198,10 @@ inline constexpr const char* kExposureCompensation = "exposureCompensation";
 inline constexpr const char* kFoliageTranslucency = "foliageTranslucency";
 // Materials lit as skin (lit_skin.hpp).
 inline constexpr const char* kSkin = "skin";
+inline constexpr const char* kSkinScatter = "skinScatter";
+inline constexpr const char* kSkinScatterColor = "skinScatterColor";
+inline constexpr const char* kHasSkinMask = "hasSkinMask";
+inline constexpr const char* kSkinMaskMap = "skinMaskMap";
 // How much of the sky a surface sees (lit_sky_occlusion.hpp).
 inline constexpr const char* kSkyOcclusionMap = "skyOcclusionMap";
 inline constexpr const char* kSkyViews = "skyViews";

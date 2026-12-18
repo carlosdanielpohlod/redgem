@@ -128,12 +128,26 @@ Properties → Custom Properties, exported when the exporter's *Custom Propertie
 are then left out in a fine pattern that thins with their alpha, which needs no sorting at all,
 at the price of a slight grain.
 
-**Skin.** A material with the custom property `shading = "skin"` is lit as skin. Light wraps a
-little past its shadow edge, red the farthest, and the edge of a shadow on it turns red before
-it goes dark, as light that went into the flesh comes back out. It shines with two soft
-highlights of its own, weaker head-on than other surfaces (0.028 of the light, not 0.04), and its
-roughness is kept between 0.3 and 0.7 whatever the material says. Metalness is ignored; a
-clearcoat (oiled or sweaty skin) still lies over it. Give
+**Skin.** A material with the custom property `shading = "skin"` is lit as skin. Light goes into
+the flesh, spreads up to about 5 mm (red; green and blue less) and comes back out:
+
+- round a curve about that small (a nose, an ear, a finger) the light wraps past the shadow edge,
+  red the farthest, while a broad stretch (a cheek, a back) is lit as a plain surface;
+- the normal map's fine detail is softened, red the most;
+- the sun shines through thin parts (ears, fingers, a nostril's edge) by how deep its shadow map
+  says its light went through them, red the farthest.
+
+Custom properties tune it per material:
+
+| Property | Meaning | Default |
+|---|---|---|
+| `scatter` | how far light spreads, times the usual (0 to 10; 0 lights it as a plain matte surface, more for a child's or a creature's) | 1 |
+| `scatter_color` | how far each channel spreads, as a share of the farthest (`"#rrggbb"`) | `"#ffaa89"` (red farthest) |
+| `skin_mask` | the index of a glTF texture whose red says where the material is skin (1) or lit as its material says (0: eyebrows, lips, a nail), read through the base color's UV set and transform | none: all of it |
+
+Skin shines with two soft highlights of its own, weaker head-on than other surfaces (0.028 of the
+light, not 0.04), and its roughness is kept between 0.3 and 0.7 whatever the material says.
+Metalness is ignored; a clearcoat (oiled or sweaty skin) still lies over it. Without a mask, give
 skin a material of its own: a model whose one material covers sleeves, gloves and hands lights
 them all as skin.
 
@@ -1074,7 +1088,8 @@ body's lower side is deeper and pushed harder, so a flat one rights itself, and 
 shore tips toward the dry side. Water also drags on each column as it moves (more vertically than
 horizontally), which settles bobbing in a few seconds. The object's `density` custom property
 (kilograms per cubic meter, 500 unless said) sets how deep it floats: the share of its height under
-water is its density over water's 1000; denser bodies sink. Buoyancy follows the calm surface, not
+water is its density over water's 1000; denser bodies sink. Scripts change it while the game runs
+with `rigidbody.density =` (see [gameplay](scripting/gameplay.md#float-in-water)). Buoyancy follows the calm surface, not
 the waves, and leaves sleeping bodies alone. Kinematic bodies, triggers and characters are not
 pushed.
 

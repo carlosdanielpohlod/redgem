@@ -29,12 +29,12 @@ Legacy clients send `initialize`, then `notifications/initialized`, before using
 | `scene_get` | Reads one `object` by persistent `#id`, unique name or hierarchy path. |
 | `scene_edit` | Changes objects (see [Editing objects](#editing-objects)): `action` `set`, `add`, `duplicate`, `group` or `remove`, on `object` or several `objects`, with `assignments` (`key=value` strings), `kind`, `from`, `parent`, `scene`. Removal requires `confirm: true`. Saves the scene file. |
 | `scene_prefab` | A [prefab placement](prefabs.md#overrides)'s overrides (see [Prefab placements](#prefab-placements)): `action` `overrides`, `override`, `revert`, `apply` or `unpack`, on `object`. |
-| `scene_diff` | Compares with an earlier scene file named by `against` (a `.glb` inside the game), or with the scene as a Git `revision` saved it (`HEAD`, `HEAD~1`, `main`, a commit hash). Takes one of the two. |
+| `scene_diff` | Compares with an earlier scene file named by `against` (a `.glb` inside the game), or with the scene as a Git `revision` saved it (`HEAD`, `HEAD~1`, `main`, a commit hash). Takes one of the two. A scene kept in Git LFS is a pointer file at a revision (and an `against` file can be one too): that fails saying the scene is in Git LFS, instead of reading the pointer as a scene. |
 | `asset_search` | Finds the game's assets by the words of `query` in their name or folder, best match first: a line each with the kind and the path. `kind` keeps one kind (`model`, `texture`, `sound`, `script`, `prefab`: the folders `models/`, `images/`, `sounds/`, `scripts/`, `prefabs/`), `tag` the assets inside a subfolder of that name; `limit` defaults to 20 (`0` for all). It searches at most 10,000 files of each kind and says which folder held more. |
 | `template_search` | Finds the templates new games start from by the words of `query` in their name or description. |
 | `game_run` | Plays headlessly with `frames` (default 60, maximum 600), `seed`, `input`, `assert`, `until`, `print`, `every`, `scene`. `input` replays keys, the mouse, gamepads and touch (see [Repeating a headless session](assistants.md#repeating-a-headless-session)). `profile: true` adds where the frames' time went and the script methods that took it, as `redgem run --profile` does. |
-| `game_check` | Checks scripts, scenes and assets. `run_tests: true` then runs the game's own tests (`tests/*_test.rb`) once the check finds no error, as `redgem check --run-tests` does, with a `FAIL` line per failing file. |
-| `game_shot` | Returns a PNG picture of the saved game at `at` seconds (default 1), `width` pixels wide (default 512, 16:9), optionally through another `camera`, or from any point: `from` and `look_at` (`[x, y, z]` in meters, both) place a still camera of its own there. |
+| `game_check` | Checks scripts, scenes and assets. `run_tests: true` then runs the game's own tests (`tests/*_test.rb`) once the check finds no error, as `redgem check --run-tests` does, with a `FAIL` line per failing file. The tests are stopped after `tests_timeout` seconds (default 120, at most 600) and the result says so, keeping the results already said, so a test that never ends cannot hold the server. |
+| `game_shot` | Returns a PNG picture of the saved game at `at` seconds (default 1), `width` pixels wide (default 512, 16:9), optionally through another `camera`, or from any point: `from` and `look_at` (`[x, y, z]` in meters, both) place a still camera of its own there. `fov` (vertical degrees, 5 to 150) is the lens of whichever camera shows it. |
 | `game_query` | Asks the playing game: `inspect` an `object`, `raycast` `from` one point `to` another, `overlap` a sphere `at` a point with a `radius`, the walkable `path` `from` one point `to` another, its `navigation` grid, an `object`'s `animation`, or its `physics` world. |
 | `project` | Reads and changes the game beyond its scenes, as files (see [The project](#the-project)): `action` `settings`, `set_settings`, `texts`, `set_texts`, `story`, `set_story`, `scenes`, `new_scene` or `new_game`. |
 | `build` | Makes a standalone game from the saved files, on a thread of its own (see [Building the game](#building-the-game)): `action` `start` or `status`. |
@@ -94,10 +94,14 @@ it returns a tool error that says so, and the server keeps answering. Some MCP c
 servers with only a few environment variables; pass `DISPLAY` in the server's configuration
 if pictures are wanted. Prefer `game_run` to find out whether something works and use pictures
 for how it looks. To see a level from anywhere, give `from` and `look_at`: the scene's
-own cameras are left out, and the still camera carries no script.
+own cameras are left out, and the still camera carries no script. `fov` is the vertical field of
+view in degrees (5 to 150, the range `camera_fov` takes) of whichever camera shows the picture:
+the still camera of `from` and `look_at`, the named `camera`, or the scene's first camera.
+Without it the camera keeps its own lens; the still camera's is the default 45 degrees. A scene
+with no camera and no `from` and `look_at` has nothing to put the lens on, and the call says so.
 
 ```json
-{"from": [0, 12, 20], "look_at": [0, 0, 0], "width": 1024}
+{"from": [0, 12, 20], "look_at": [0, 0, 0], "fov": 90, "width": 1024}
 ```
 
 Invalid arguments come back as tool errors (`isError: true`) naming the argument and what it
@@ -324,7 +328,7 @@ environment object (the one with `environment = true`; see
 | Action | Result |
 |--------|--------|
 | `settings` | Every setting, a line each: its value as the renderer reads it, `(set)` by the scene or its `(default)`, and what it does. A value the renderer reads otherwise than given (held to its range) says `(set as 3)`. Then the scene's lights, at most 16. |
-| `set` | Sets `settings`. Each is checked first, for its kind and range, and the call is refused whole when one is wrong. `null` gives a setting back to its default. A scene with no environment object gets one, holding only these settings. |
+| `set` | Sets `settings`. Each is checked first, for its kind and range, and the call is refused whole when one is wrong. A `sky_image` must name a picture in the game's `images/` folder, as the renderer looks for it there (with or without its extension: `.hdr`, `.png`, `.jpg`, `.jpeg`, `.webp` or `.ktx2`; `""` or `null` for none). `null` gives a setting back to its default. A scene with no environment object gets one, holding only these settings. |
 
 ```json
 {"action": "set", "settings": {"fog_density": 0.03, "fog_height": 4, "fog_falloff": 0.25, "fog_sun_scatter": 0.5, "haze": 0.0005}}
@@ -365,6 +369,8 @@ material is shared: every object drawn with it changes with it.
 | `alpha_cutoff` | 0 to 1, for `mask`. |
 | `double_sided` | `true` draws both faces. |
 | `clearcoat`, `clearcoat_roughness` | The polished coat above it, 0 to 1 (see [Coated materials](levels.md#coated-materials)). |
+| `normal_scale` | How strongly the normal picture bumps the surface, 0 to 100 (1 is as drawn). Kept only with a picture in the `normal` slot: give one in `textures` too, or the call is refused. |
+| `occlusion_strength` | How strongly the occlusion picture darkens the surface, 0 to 1. Kept only with a picture in the `occlusion` slot, as `normal_scale` is. |
 
 `textures` puts a picture inside the game (`"images/bark.png"`) in a slot: `base_color`,
 `metallic_roughness`, `normal`, `occlusion` or `emission`. `null` takes the picture off. The
@@ -442,6 +448,7 @@ on the `PATH`. Each frame moves the game on by exactly `1/fps` seconds.
 
 | Argument | Meaning |
 |----------|---------|
+| `scene` | The scene it starts on (`scenes/<scene>.glb`, or `main` for `scene.glb`): the scene the game starts on unless given, as in `game_run` and `game_shot`. A scene the game lacks is refused, with the scenes there are. |
 | `seconds` | How long the video is: 5 unless given, at most 30. |
 | `size` | The size the game is drawn at: `1280x720` unless given, at most `3840x2160`. |
 | `fps` | Frames a second: 30 unless given, at most 60. |

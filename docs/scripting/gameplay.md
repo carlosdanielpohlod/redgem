@@ -556,7 +556,9 @@ Dynamic bodies and vehicles float in any water surface (a material with `water =
 weight of what it displaces and slows it as it moves through. How deep one sits is its `density`
 custom property, in kilograms per cubic meter: water is 1000, so a crate of `density = 500` (what a
 body that does not say gets) floats half under, one of 250 a quarter under, and a stone of 2500
-sinks. Its mass only says how hard it is to push.
+sinks. Its mass only says how hard it is to push. A script reads and changes it while the game
+runs with `rigidbody.density` and `rigidbody.density =` (more than 0): a crate made denser than
+water sinks, and one made lighter floats back up.
 
 When the camera goes under the surface the picture fades into the water's color with distance and
 wobbles a little; it fades in as the camera goes under the waves, so crossing the surface never
@@ -1214,7 +1216,8 @@ A theme is made of layers, each over the last, and each says only what it change
 
 ### In game.json
 
-Non-programmers, and the editor, set it in game.json. This gives a game a display font for its
+Non-programmers set it in game.json, or in the editor's **Menu** panel, which writes the same keys
+and shows them in the game as they change ([Menu panel](../editor.md#menu-panel)). This gives a game a display font for its
 headings, buttons on a picture, an icon on Play, the column on the right, screens that fade in,
 and a title screen with a logo over the level, blurred, seen from a camera that flies around it:
 
@@ -1428,6 +1431,9 @@ Audio.move(@engine, car.position, car.rigidbody.velocity)          # every frame
 Audio.listener(player.position, forward, up, player.character.velocity) # ears elsewhere than the camera's
 Audio.doppler = 2.0                                                # stronger; 0 turns it off
 ```
+
+The shift is smoothed over a few tens of milliseconds, so a sound passing right by the listener
+glides down in pitch instead of jumping; a sound starts at the shift its velocity calls for.
 
 ## A sense of speed
 

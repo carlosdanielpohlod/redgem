@@ -23,8 +23,7 @@ constexpr float kWhiteSlopeFull = 0.4f;    // and here it is all white (a cascad
 constexpr float kWhiteSpeedStart = 2.5f;   // m/s
 constexpr float kWhiteSpeedFull = 7.0f;
 constexpr float kBankWhite = 0.15f;  // the foam along both banks
-constexpr float kSkirtOut = 0.3f;    // meters a river's edges reach on past its banks,
-constexpr float kSkirtDrop = 0.25f;  // sloping this far down into them: no hard rim floats
+constexpr float kSkirtDrop = 0.25f;  // meters a river's edges slope down into its banks: no hard rim floats
 
 // --- Falls --------------------------------------------------------------------------------------
 constexpr int kFallAcrossSegments = 16;    // (fine enough that its edges thin out over several columns)
@@ -164,7 +163,7 @@ bool on_a_bank(int column, int columns) { return column == 0 || column == column
 void add_river_row(PrimitiveDesc& part, const FlowSample& sample, const FlowState& flow, Vec3 origin) {
   const Vec3 normal = normalize(cross(sample.across, sample.along));
   const float bank = std::max(flow.white, kBankWhite);
-  const float skirt = sample.width * kHalf + kSkirtOut;
+  const float skirt = sample.width * kHalf + kRiverSkirtOut;
   const Vec3 down = kUp * kSkirtDrop;
   add_vertex(part,
              {sample.point - sample.across * skirt - down - origin, normal, -skirt, sample.distance, flow.speed, bank});

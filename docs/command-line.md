@@ -7,7 +7,9 @@ description: "redgem scene, run, shot and check: read and change scenes as text,
 For an MCP client, `redgem mcp <game> --read-only` exposes scene and API inspection over stdio.
 See [MCP tools](mcp.md) for editing, headless runs, process events and permission options.
 
-Besides opening the editor (`redgem my_game`), playing (`redgem my_game --play`), making a game
+Besides opening the editor (`redgem my_game`), playing (`redgem my_game --play`, with
+`--scene <name>` to start on another scene, as a `--record` video can: see
+[Recording a video](shipping.md#recording-a-video)), making a game
 (`redgem new`) and building one (`redgem build`), `redgem` has tools that answer in a few lines
 of text and end: they read and change a scene, play the game with no window, take a picture of
 it, look it over, and say what the scripting API has. They are made for scripts, terminals and coding assistants: what they say
@@ -106,7 +108,10 @@ game kept in Git, pass a revision instead (`--against HEAD` shows what changed s
 commit). `--against` takes a file that is there, or a name ending in `.glb`, for an earlier save,
 and anything else for a revision; `--revision` takes a revision only. A revision is read with
 `git rev-parse` and `git show` (so `git` must be on the `PATH`). A revision that is not there, or
-a game in no repository, ends with an error that says so. Objects
+a game in no repository, ends with an error that says so. A scene kept in Git LFS is a pointer
+file at a revision, and `git show` reads that pointer, not the scene: the diff ends with an error
+saying the scene is in Git LFS (an earlier save on disk that is a pointer file says the same of
+itself); fetch that scene with Git LFS into a file of its own and compare with that file. Objects
 are matched by their persistent identities: a rename or a reordered node array does not create
 a new object. The summary counts added, removed and changed objects; details show the fields
 that changed, including placement, hierarchy, properties, materials, image bytes, geometry,
@@ -226,7 +231,11 @@ It plays the game to that moment (1 second unless `--at` says otherwise; `--fram
 steps instead; at most an hour of the game, as for `run`) the way `run` does, draws
 every frame off screen, and saves the picture of the one asked for. Small unless asked otherwise:
 `--size 1280x720` for more. `--camera Name` shows the game through the camera of that object
-instead of the scene's first camera; `--scene` starts on another scene. It needs a graphics card:
+instead of the scene's first camera, and `--from x,y,z --look-at x,y,z` through a still camera of
+its own at that point, looking at the other; `--scene` starts on another scene. `--fov degrees`
+(5 to 150, vertical, the range `camera_fov` takes) is the lens of whichever camera shows it: the
+still camera, the `--camera` one, or the scene's first. Without it the camera keeps its own lens
+(the still camera's is the default 45 degrees). It needs a graphics card:
 it opens a hidden window to draw with. The same moment gives the same picture.
 
 The last line tells how much of the graphics card's memory the game used, when the driver says
@@ -292,7 +301,9 @@ every `sky_image` is in `images/`. It lists a screenful of problems (`--all` lis
 
 `--run-tests` then runs the game's own tests (`tests/*_test.rb`, see
 [Testing your game](testing.md)) with `redgem-test`, system tests with no window, and adds a line
-per failure with the first error it said:
+per failure with the first error it said. The tests are stopped after 120 seconds
+(`--tests-timeout <seconds>`, 1 to 600, gives another limit) and the check says so, keeping the
+results already said, so a test that never ends holds nobody for good:
 
 ```console
 $ redgem check games/my_game --run-tests

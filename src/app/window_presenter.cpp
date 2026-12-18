@@ -13,6 +13,7 @@
 
 #include "app/engine.hpp"
 #include "audio/audio.hpp"
+#include "core/config.hpp"
 #include "core/exit_codes.hpp"
 #include "core/log.hpp"
 #include "render/card_memory.hpp"
@@ -265,8 +266,9 @@ void WindowPresenter::point_into_recorded() {
 
 namespace {
 
-// The game's first scene; nothing, with the reason logged, when it cannot be read.
-std::optional<SceneDesc> first_scene(const std::filesystem::path& game_dir) {
+// The scene the game starts on; nothing, with the reason logged, when it cannot be read.
+std::optional<SceneDesc> first_scene(const std::filesystem::path& game_dir, const std::string& scene_name) {
+  if (scene_name != config::kMainSceneName) return read_scene(game_dir, scene_name);
   auto scene = read_game_scene(game_dir);
   if (auto* read = std::get_if<SceneDesc>(&scene)) return std::move(*read);
   log::error(std::get<std::string>(scene));
@@ -306,6 +308,7 @@ int play(WindowPresenter& window, InputSource& input, const GameWindowOptions& o
   const SoundTaken taken{window};
   EngineOptions game;
   game.game_dir = options.game_dir;
+  game.scene_name = options.scene_name;
   game.presenter = &window;
   game.input = &input;
   game.audio = &sound.audio();
@@ -321,7 +324,7 @@ int play(WindowPresenter& window, InputSource& input, const GameWindowOptions& o
 // through what is made here. The game is read from `input`; from the window's own devices when
 // there is none.
 int play_from_first_scene(const GameWindowOptions& options, InputSource* input) {
-  std::optional<SceneDesc> scene = first_scene(options.game_dir);
+  std::optional<SceneDesc> scene = first_scene(options.game_dir, options.scene_name);
   if (!scene) return kExitFailure;
   WindowPresenter window(options);
   return play(window, input != nullptr ? *input : window.devices(), options, std::move(*scene));

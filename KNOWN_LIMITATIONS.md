@@ -27,37 +27,12 @@ the same pull request.
   window. The AppImage needs FUSE to start (`--appimage-extract-and-run` without it), and its
   demos are read only inside it. Neither has been tried on a real desktop of another
   distribution, nor on a Steam Deck.
-- Three checks of the render system tests fail when drawn by Mesa's software renderer (llvmpipe), as
-  the CI's Linux runner draws them, while a graphics card passes them. All are in
-  `tests/render_system/impostor_fidelity_render_test.cpp`, measured against what each allows: a far
-  tree's impostor covers 18.6 pixels more or less than its mesh at 240 m, 15 degrees up (15.6
-  allowed); backing away through the cross-fade, the cover jumps at 54 m and at 64 m (by 2.37 and
-  2.64 million against 0.52 and 0.40 million allowed, scaled by the squared distance), where mesh and
-  impostor no longer share out the pixels between them; a far crown of cut-out leaves is 2.46 levels
-  off its impostor's brightness (1.77 allowed). So the CI's Linux job is red on these until they are
-  understood; nothing else in it is.
-- Five checks of the render system tests fail when drawn by Mesa's software renderer (llvmpipe), as
-  the CI's Linux runner draws them, while a graphics card passes three of them. Measured against
-  what each allows (in `tests/render_system/`):
-  - `impostor_fidelity_render_test.cpp`: a far tree's impostor covers 18.6 pixels more than its
-    mesh at 240 m, 15 degrees up (15.6 allowed): the impostor is drawn the same as on a card, but
-    the mesh, a crown some 20 pixels across, loses a few of its edge pixels there (6 pixels of
-    cover). A crown of 700 leaves at 30 m, its impostor in its own shadow, keeps 0.79 of its light
-    where its mesh keeps 0.83 (0.03 allowed), on a card too (see the impostors' limits below).
-  the CI's Linux runner draws them, while a graphics card passes them. One more is left out there:
-  a far tree's mesh at 240 m, 15 degrees up (a crown some 20 pixels across) loses a few edge pixels
-  on llvmpipe (6 pixels of cover) a card keeps, so its impostor, the card's to the pixel, covers
-  18.6 pixels more than it against 15.6 allowed; that one cover check of
-  `impostor_fidelity_render_test.cpp` is skipped on llvmpipe. The three, in
-  `tests/render_system/`, measured against what each allows:
-  - `water_pond_render_test.cpp`: a waterfall into the pond shows 22 hard steps across its sides
-    (under 20 allowed).
-  - `waterfall_ropes_render_test.cpp`: a sheet whose ropes are twice as far apart shows 5.6 ropes
-    across (under 3.73 allowed).
-  - `waterfall_shape_render_test.cpp`: a foam pool on dry ground shows 1658 pixels of foam (over
-    2285, half of the pool on a pond, wanted).
-
-  So the CI's Linux job is red on these until they are understood; nothing else in it is.
+- One check of the render system tests is left out when drawn by Mesa's software renderer
+  (llvmpipe), as the CI's Linux runner draws them: in
+  `tests/render_system/impostor_fidelity_render_test.cpp`, a far tree's mesh at 240 m, 15 degrees
+  up (a crown some 20 pixels across) is drawn about 6 pixels of cover thinner than a graphics
+  card draws it, losing a few of its edge pixels, while its impostor is drawn the same as on a
+  card, so that one cover check is skipped there and the rest are kept.
 - Android games have been run on an emulator only, not on phones. The touch controls have one
   fixed layout (a stick and three buttons). The continuous integration builds the Android player
   but runs nothing on Android.
@@ -87,10 +62,17 @@ the same pull request.
   camera. See-through surfaces, particles and the view model are not shaded by either; a scene
   with `ambient_occlusion` at 0 has no contact shadows. On graphics with fewer than 26 texture units
   (OpenGL ES phones) neither is drawn.
-- Skin (`shading = "skin"`) wraps the light and reddens shadow edges; it does not scatter light
-  inside the flesh. Light does not come through thin parts (ears, fingers against the sun), and the
-  normal map's fine detail is not softened as real skin softens it. A whole material is skin or
-  not: there is no mask picture to make part of it skin.
+- Skin's (`shading = "skin"`) light spreading in the flesh is worked out at each point from how
+  sharply its surface bends there, by the mesh's own normals (a low-poly face's facets show in the
+  wrap, and the normal map's bumps do not curve it), not by blurring the lit picture: light does
+  not spread across a crease from one surface to the next, nor past the edge of a shadow cast on it
+  (the shadow map's texels are wider than the spread). Only the sun shines through thin parts,
+  by the depth of its shadow map (which needs shadows on, and is coarser than an ear far from the
+  camera: a thin part far off, or anything that casts no shadow, lets none through); point and
+  spot lights do not. Skin is taken to curve no tighter than a fingertip: an ear's rim wraps the
+  light no farther than a fingertip does. The skin mask (`skin_mask`) reads the base color's UV set
+  and its transform (a tiled base color tiles the mask), red only. Where the mask is partly skin,
+  the plain part's roughness, metalness and reflectance are already pulled toward skin's.
 - Water hides what is drawn after it below its surface: see-through objects (blended glass, leaves)
   and particles under clear water are not seen through it, as the bottom is. Seen from under the
   water, they show.
@@ -266,7 +248,7 @@ the same pull request.
   breaking waves or planar reflections, and no cheaper view of coasts far away (both follow-ups).
   Buoyancy samples each body's collider box (spheres and capsules too) as 2 × 2 columns against
   the calm surface: waves do not lift bodies, characters do not swim, and `density` is a custom
-  property only (no script setter yet). Water fills a column down to the next surface below or
+  property only. Water fills a column down to the next surface below or
   forever: a dry tunnel under a lake counts as under water. The underwater look is
   one blend for the whole picture: a camera half through the surface sees no waterline across the
   screen, the surface itself is not drawn from below, and there are no caustics or light shafts. Shore foam estimates horizontal distance
@@ -282,9 +264,15 @@ the same pull request.
   only; overlapping water layers and transparent objects are not captured. Absorption affects
   the path from the bottom to the camera; incident lighting of submerged objects is not attenuated by water.
 - Rivers and waterfalls (`River.new`, `Waterfall.new`) are looks over a path, not a fluid: a river's
-  current does not carry what floats in it, its flow follows the path (not the rocks in it: foam
-  rings them, the water does not part round them), and its surface is a ribbon of the given width
-  that the level's banks must hold. A falling sheet and its foam pool are layers over the water they
+  current does not carry what floats in it, and its surface is a ribbon of the given width that the
+  level's banks must hold. A river's flow round its rock and its foam are worked out once, when it is
+  made, from the meshes then in the scene: rock placed, moved or removed later changes neither (it
+  gets no foam round it), so a script lays its rocks before it makes the river. The flow is smooth (no eddies turn behind a rock,
+  no wave breaks) and is worked out on texels about a 32nd of the river's mean width (12 to 60 cm):
+  stones of fewer than five of them do not part it. Rock is found where the nearest face over a
+  point of the water faces up; a mesh open underneath that hangs over the water (a bridge's deck
+  drawn as a single sheet) counts as rock there, and rock reaching from bank to bank is taken as
+  ground the water runs on under, never as a dam. Only a mesh's finest level of detail parts it. A falling sheet and its foam pool are layers over the water they
   land in: nothing floats or swims in them, objects do not pass through the sheet's water, and the
   sheet is not seen in water reflections. Sheets and pools are sorted with the other see-through
   things by their middle, so a leaf card behind a wide sheet but nearer than its middle shows in
@@ -617,8 +605,15 @@ the same pull request.
   Android. While it records the sound, nothing is heard, and after `Game.stop_recording` the game
   stays silent for the rest of the run.
 
-- The Blender scene builders do not write the same bytes twice (vertex and UV order change
-  between runs), so regenerating a demo scene shows up as a change.
+- The Blender scene builders write each exported `.glb` in a canonical byte form
+  (`tools/blender/glb_canonical.py`): vertices, triangles, accessors and buffer views are
+  ordered by content, so the same scene regenerates to the same bytes. The first
+  regeneration of a scene committed before that rewrites its `scene.glb` once. What is
+  not made byte-stable: the `.blend` saved beside it, the order of nodes, meshes and
+  materials (the exporter's, kept as it comes), and anything Blender itself computes or
+  encodes differently between runs (a decimated scan, a re-encoded picture). A `.glb`
+  the canonical form does not follow (sparse accessors, Draco and its kind) is left
+  exactly as exported.
 - The showcase demo is built from downloaded assets that may not be passed on, so it is not in
   the downloads and its tests are skipped without it.
 - The scripts that record the site's video are not part of the repository.
@@ -639,9 +634,10 @@ positions go over an unreliable, sequenced channel (UDP) beside the reliable one
 game is played online, hosted directly, on a relay or on a dedicated server.
 
 The menu theme (fonts, colors, buttons, layout, the title screen's background and logo,
-transitions, sounds and music, from `game.json` or Ruby) is in, but marked experimental: its keys
-may still change, and the editor has no panel for it yet (game.json, a script, or the assistant's
-`set_settings` set it).
+transitions, sounds and music, from `game.json`, Ruby or the editor's Menu panel) is in, but
+marked experimental: its keys may still change. The Menu panel's preview runs in the game played
+(Play): a script's `GameMenu.theme =` or `screen.theme =` goes over the panel's keys there, and
+what a game draws itself (`on_draw_button`, `on_draw_background`) the panel cannot change.
 
 ### Gameplay API
 
@@ -651,8 +647,7 @@ may still change, and the editor has no panel for it yet (game.json, a script, o
 - The editor's [Story panel](docs/editor.md#story-panel) runs dialogues and quests without the
   scene: `check` objectives never pass, `talk_to` objectives have no speaker, and voices are silent.
 - [NPC gizmos](docs/editor.md#npc-gizmos) show, while editing, only the parts an object's
-  properties name (a part a script adds shows once the game runs), and while the game runs they
-  show no texts (prompts, plans).
+  properties name (a part a script adds shows once the game runs).
 
 ### Shipping
 
@@ -738,19 +733,17 @@ promise of how it will be closed.
   positions and the listener explicitly. There is no HRTF: a light one for headphones did not fit
   the stereo mixer, since it needs per-ear delay and filtering of each sound, which a later
   backend can add. The Doppler effect needs velocities from the game (nothing follows a body by
-  itself); its shift is not smoothed, so it jumps as a sound passes right through the listener,
-  and a pitch times its shift stops at the backend's highest pitch (8). Occlusion is a ray each
-  way between the listener and each sound, every frame, through the static bodies: a wall is in
-  the way or not (no thickness, no sound going round it), and moving bodies never muffle. A solid collider that the listener or the sound is touching or
-  inside does not muffle (a sound buried in a thick wall is heard through it); walls of a mesh
-  past it still do. A sound played while an overlapped physics step runs is heard open for its
-  first frame.
+  itself), and a pitch times its shift stops at the backend's highest pitch (8). Occlusion is a ray
+  each way between the listener and each sound, every frame, through the static bodies: a wall is in
+  the way or not (no thickness, no sound going round it), and moving bodies never muffle. A solid
+  collider that the listener or the sound is touching or inside does not muffle (a sound buried in a
+  thick wall is heard through it); walls of a mesh past it still do. A sound played while an
+  overlapped physics step runs is heard open for its first frame.
 - One music track at a time, two while they crossfade. A game adds at most 13 mix groups of its
   own. A group's effects are a one-pole low-pass and one fixed reverb (no room size, delay or EQ);
-  they are on sounds, not on the music's tracks. The filter and the reverb's delays are tuned for
-  48 kHz: a device at 44.1 kHz hears a cutoff about 9% higher and a reverb about 9% longer. Only
-  the music group ducks, and only under the voice group. Fades and ducking are linear in volume,
-  and only the music fades by itself; a sound's levels change at once.
+  they are on sounds, not on the music's tracks. Only the music group ducks, and only under the
+  voice group. Fades and ducking are linear in volume, and only the music fades by itself; a
+  sound's levels change at once.
 
 ### Text
 
@@ -887,16 +880,14 @@ promise of how it will be closed.
   networks (only the clouds' known metadata addresses are refused).
 - On Windows a server's save database takes its folder's permissions: it is kept to its owner
   only on Linux and macOS.
-- A script that sets one of the engine's top-level constants to something else (`Vector3 = 5`)
-  or removes it gets an error and the constant is put back, but only once its code has run: the
-  file's top-level code, the console line, or (for a method that does it) the frame's updates.
-  Until then, the engine's calls that use the name fail with Ruby errors. Constants inside the
-  engine's classes and modules (`Input::PLAYERS`) are not watched.
-- No unit tests for the room codes and their guessers (`room_codes.cpp` is tested only through
-  the relay and server integration tests), the socket layer or the web requests' TLS stream on
-  its own (only through requests; game connections' TLS is tested over loopback sockets only);
-  no test of a TLS name that does not match its certificate, nor of a server
-  sending interim (1xx) answers for ever.
+- A script that sets one of the engine's constants, at the top level or inside its classes and
+  modules (`Vector3 = 5`, `Input.const_set(:PLAYERS, 5)`), to something else or removes it gets
+  an error and the constant is put back, but only once its code has run: the file's top-level
+  code, the console line, or (for a method that does it) the frame's updates. Until then, the
+  engine's calls that use the name fail with Ruby errors.
+- No unit tests for the socket layer or the web requests' TLS stream on its own (only through
+  requests; game connections' TLS is tested over loopback sockets only); no test of a TLS name
+  that does not match its certificate, nor of a server sending interim (1xx) answers for ever.
 
 ### Shipping
 
@@ -962,13 +953,13 @@ promise of how it will be closed.
   unknown, and every leak of mruby's memory is listed as known.
 - Some constants are defined more than once (Ruby limits that repeat C++ ones), as are a few
   string helpers.
-- A connection's send buffer copies what is left on every partial send (`socket_io.cpp`). Its
-  receive buffer gives memory back after a large message, down to 64 KiB.
 - On a dedicated server, `Save.update`'s block holds its key's lock: a slow block holds up the
   other rooms' writes of that key (not of others). A block that writes a second key another room
   is updating waits for it at most 250 ms, whether or not the two rooms wait for each other, and
-  then raises an error instead of writing. `Save.clear` takes no key's lock: an update whose block
-  runs while another room clears the save writes its key back afterwards.
+  then raises an error instead of writing. `Save.clear` waits for the updates running in its slot
+  (and writes starting meanwhile wait for the clear), so a slow block holds a clear up too; a clear
+  from inside an update block waits at most 250 ms for other rooms' updates, then raises instead
+  of clearing.
 - A web request still busy 2 seconds after its game ended is left behind: one looking its
   server's name up (the system's lookup cannot be interrupted), or, on a slow device, loading the
   system's certificates or decompressing a large answer. If the program exits meanwhile, its
@@ -1029,13 +1020,14 @@ promise of how it will be closed.
   connections in (a forwarded port, UPnP done by hand). TCP hole punching (simultaneous open) is
   not done: routers handle it unevenly, and both ends would have to agree on which is the TLS
   client. Everyone else plays through the relay, as now.
-- The relay's STUN answers are IPv4 only and unauthenticated (no MESSAGE-INTEGRITY or
-  FINGERPRINT). Its UDP port is read 64 datagrams a poll at most, STUN and rooms together, and
-  is not limited per address: a flood of forged datagrams there crowds out the real ones, whose
-  machines then go on over TCP. An answer is 32 bytes for a request of at least 20, and none goes
-  to a broadcast or multicast address, little to bounce traffic with. Behind something that proxies
-  UDP (Docker's userland proxy, rootless Docker), the relay sees the proxy's address and names
-  that instead of the player's.
+- The relay's STUN answers are IPv4 only and unauthenticated (no MESSAGE-INTEGRITY: there is no
+  key to sign with). Requests and answers carry a FINGERPRINT, checked when one arrives with it,
+  but a CRC anyone can compute proves nothing about who sent a datagram. Its UDP port is read 64
+  datagrams a poll at most, STUN and rooms together, and is not limited per address: a flood of
+  forged datagrams there crowds out the real ones, whose machines then go on over TCP. An answer
+  is 40 bytes for a request of at least 20, and none goes to a broadcast or multicast address,
+  little to bounce traffic with. Behind something that proxies UDP (Docker's userland proxy,
+  rootless Docker), the relay sees the proxy's address and names that instead of the player's.
 - A change of level is the host's alone, one at a time, and waits for every machine
   (`Network.level_timeout`) before anyone plays: there is no streaming of levels or seamless
   travel, and the players load the whole level. A game's own messages (`Network.emit`) are not
@@ -1044,8 +1036,8 @@ promise of how it will be closed.
 - A room holds at most 64 machines (a game's `network.max_players` and a dedicated server's
   `--max-players` stop at 63). Every pose still goes to every other machine: there is no
   interest management, so traffic grows with the square of the room.
-- A dedicated server's status (`--status-port`) is one JSON document of the moment: no history,
-  no Prometheus-style metrics, and no IPv6 address to bind it to.
+- A dedicated server's status (`--status-port`) is one JSON document of the moment: no history
+  and no Prometheus-style metrics.
 
 ### Documentation
 
@@ -1069,8 +1061,6 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
 - `redgem run --profile` (and MCP `game_run` `profile`) times a run with no window: nothing is
   drawn, so it says nothing of the graphics card or of drawing. Time what a scene costs to draw in
   a window, with `Debug.stats_visible = true`.
-- MCP's `game_check` `run_tests` waits for the game's tests to end, with no time limit: a test
-  that never ends holds the MCP server until it is stopped.
 - Headless input replay plays one finger, as the pointer a phone gives the game; multi-touch
   gestures and the on-screen touch controls of a phone are not replayed.
 - Reading history from an unrelated running game: MCP's `events` tool reads its own process or
@@ -1078,10 +1068,12 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
 - `redgem scene diff` compares loaded object content against an earlier scene file or the scene
   a Git revision saved (`--against HEAD~1`), but does not compare unused assets or unsupported
   glTF data. A revision is read with `git show`, so it needs `git` on the `PATH`; a scene kept in
-  Git LFS reads as its pointer file there, not as a scene. A revision is a branch, tag or commit
-  with `~N`, `^N` or `@{N}`; ranges and `rev:path` forms are refused. A connected editor runs
-  `git` while it answers MCP's `scene_diff` with a `revision`, so a slow repository holds its
-  frame for that long.
+  Git LFS is a pointer file there, not the scene, so the diff fails saying the scene is in Git
+  LFS (and an earlier save that is a pointer file on disk says the same of itself): fetch that
+  scene with Git LFS into a file of its own and compare with that file. A revision is a branch,
+  tag or commit with `~N`, `^N` or `@{N}`; ranges and `rev:path` forms are refused. A connected
+  editor runs `git` while it answers MCP's `scene_diff` with a `revision`, so a slow repository
+  holds its frame for that long.
 - The asset search (`redgem assets`, MCP `asset_search`) knows an asset's kind by its folder and
   its tags by the subfolders it sits in: a game has no tag files or other metadata, so nothing
   inside a file (a model's mesh names, a script's classes) is searched. It reads at most 10,000
@@ -1100,10 +1092,9 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
 - MCP's `terrain` works on the saved files: `paint` uses the saved mesh, and an open editor
   shows the new weights once it reads the scene's files again. The editor's layer brush has no MCP
   action yet.
-- MCP's `game_record` records the saved files, never an open editor's unsaved edits, and only the
-  scene the game starts on. `crash_reports`
-  reads the reports of this machine's players' folder only: a player's report must be copied there,
-  or read by hand.
+- MCP's `game_record` records the saved files, never an open editor's unsaved edits.
+  `crash_reports` reads the reports of this machine's players' folder only: a player's report
+  must be copied there, or read by hand.
 - MCP's `build` runs in the MCP server's process, from the files on disk: an open editor's
   unsaved edits are not in it, and its progress is not shown in the editor. A build cannot be
   cancelled, and a server asked to quit waits for its build to end.
@@ -1122,13 +1113,11 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   `Navigation.path`. `animation` tells one character's clip at a time, not the layers mixed over
   it, and `physics` counts the joints of the scene's objects and their spawned copies, not the ones
   scripts made with `Joint`.
-- MCP's `material` does not set a normal map's strength, the occlusion's strength, the dithered
-  see-through of hair cards, or water: they keep what the scene's file says. A picture it puts in a
-  slot is any picture file inside the game, not only of `images/`, and goes into the scene's file.
-- MCP's `environment` checks each setting's kind and range, but not that a `sky_image` is in the
-  images folder: a missing picture shows the gradient sky. `game_shot`'s `from` and `look_at`
-  camera has the default lens (45 degrees), and a script that makes a camera of its own while the
-  game plays can still take the picture over.
+- MCP's `material` does not set the dithered see-through of hair cards, or water: they keep what
+  the scene's file says. A picture it puts in a slot is any picture file inside the game, not only
+  of `images/`, and goes into the scene's file.
+- A script that makes a camera of its own while the game plays can still take a `game_shot`
+  picture over, lens and all.
 - MCP's `project` tool checks a write as `redgem check` does: `game.json`'s physics, input and
   menu sections, and what the locales, dialogues and quests name of each other. Other sections of
   `game.json` and items no quest names are written as given. It edits files only: an open editor

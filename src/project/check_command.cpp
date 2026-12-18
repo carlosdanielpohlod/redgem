@@ -14,7 +14,7 @@ namespace {
 
 constexpr const char* kAllOption = "--all";
 // What the command takes after its name.
-ToolGrammar grammar() { return {{}, {kRunTestsOption, kAllOption, command_line::kHelpOption}}; }
+ToolGrammar grammar() { return {{kTestsTimeoutOption}, {kRunTestsOption, kAllOption, command_line::kHelpOption}}; }
 // How many problems a check lists unless --all: a screenful.
 constexpr std::size_t kMostLines = 30;
 constexpr const char* kErrorWord = "error ";
@@ -54,11 +54,19 @@ std::string tests_line(const TestsRun& tests) {
             {{"passed", std::to_string(tests.passed)}, {"failed", std::to_string(tests.failures.size())}});
 }
 
+// How long the tests may run, as --tests-timeout says (the default without it); nothing when it
+// says no whole number of seconds in range.
+std::optional<std::chrono::seconds> tests_limit(const ToolLine& line) {
+  const auto seconds = count_option(line, kTestsTimeoutOption, static_cast<std::size_t>(kDefaultTestsLimit.count()));
+  if (!seconds || *seconds == 0 || *seconds > static_cast<std::size_t>(kMostTestsLimit.count())) return std::nullopt;
+  return std::chrono::seconds(static_cast<std::chrono::seconds::rep>(*seconds));
+}
+
 // The game's tests, run once its files are in order (a test of a broken game says nothing new).
-std::optional<TestsRun> tests_if_asked(const ToolLine& line, const CheckReport& report) {
+std::optional<TestsRun> tests_if_asked(const ToolLine& line, const CheckReport& report, std::chrono::seconds limit) {
   if (!line.has(kRunTestsOption) || !report.errors.empty()) return std::nullopt;
   ScratchFolder scratch;
-  return run_game_tests(line.words.front(), tester_beside_this_program(), scratch.path());
+  return run_game_tests(line.words.front(), tester_beside_this_program(), scratch.path(), limit);
 }
 
 std::string problem_lines(const CheckReport& report, const std::optional<TestsRun>& tests, bool all) {
@@ -74,10 +82,10 @@ bool went_wrong(const CheckReport& report, const std::optional<TestsRun>& tests)
   return !report.errors.empty() || (tests && (!tests->failures.empty() || !tests->problem.empty()));
 }
 
-ToolResult checked(const ToolLine& line) {
+ToolResult checked(const ToolLine& line, std::chrono::seconds limit) {
   CheckReport report;
   check_game(line.words.front(), report);
-  const std::optional<TestsRun> tests = tests_if_asked(line, report);
+  const std::optional<TestsRun> tests = tests_if_asked(line, report, limit);
   ToolResult result{kExitSuccess, problem_lines(report, tests, line.has(kAllOption)), {}};
   if (tests) result.out += tests_line(*tests) + "\n";
   result.out += check_summary(report) + "\n";
@@ -104,10 +112,13 @@ ToolResult run_check_command(const std::vector<std::string>& args) {
   if (!line) return usage_failure(error);
   if (line->has(command_line::kHelpOption)) return ToolResult{kExitSuccess, tr("project.check.usage"), {}};
   if (line->words.size() != 1) return usage_failure(tr("project.tools.needs_game"));
+  const auto limit = tests_limit(*line);
+  if (!limit)
+    return usage_failure(tr("project.check.tests_timeout_range", {{"most", std::to_string(kMostTestsLimit.count())}}));
   if (scene_names(line->words.front()).empty()) {
     return failed(tr("project.tools.not_a_game", {{"game_dir", line->words.front()}}));
   }
-  return checked(*line);
+  return checked(*line, *limit);
 }
 
 }  // namespace redgem::tools

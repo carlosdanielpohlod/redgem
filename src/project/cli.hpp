@@ -33,6 +33,8 @@ struct CliOptions {
   // --record <file> plays the game into a video (with --record-fps, --record-size, --record-scale,
   // --record-seconds and --record-audio); no file: nothing is recorded.
   RecordOptions record;
+  // --scene <name>: the scene playing starts on (with --play or --record); none: the game's first.
+  std::optional<std::string> scene;
   bool editor_bridge = false;  // --editor-bridge: opt-in authenticated local tooling
   // --editor-bridge-address <address>: the bridge, listening there (tools::bridge_address_allowed)
   std::string editor_bridge_address;

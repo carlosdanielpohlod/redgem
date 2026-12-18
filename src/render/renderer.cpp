@@ -44,6 +44,15 @@ void move_vertices(const Mesh& mesh, const PrimitiveDesc& primitive) {
   update_vertex_colors(mesh, primitive);
 }
 
+// Each part of a refreshed mesh gets the piece it was made from, moved to where it is now.
+void refresh_mesh_parts(std::vector<GpuPrimitive>& parts, const std::vector<PrimitiveDesc>& pieces) {
+  for (GpuPrimitive& part : parts) {
+    if (part.piece >= pieces.size()) continue;
+    move_vertices(part.mesh, pieces[part.piece]);
+    part.sphere = render_math::piece_sphere(pieces[part.piece]);
+  }
+}
+
 // A minimized window has no size: there is nothing to draw into.
 bool has_area(int width, int height) { return width > 0 && height > 0; }
 
@@ -150,16 +159,12 @@ void Renderer::refresh_mesh(const SceneDesc& desc, int mesh) {
   const bool uploaded = is_index_of(mesh, impl_->meshes.size()) && is_index_of(mesh, desc.meshes.size());
   if (!uploaded) return;
   const auto index = static_cast<std::size_t>(mesh);
-  impl_->forget_kept_cascades();  // (they hold its old shape)
+  impl_->forget_kept_cascades();                    // (they hold its old shape)
   render_math::redraw_sky_views(impl_->sky_views);  // (so do they, until each is drawn again)
   const MeshDesc& source = desc.meshes[index];
   // The mesh is cut as it was when it was uploaded: each part gets the piece it was made from.
   const std::vector<PrimitiveDesc> pieces = mesh_pieces(source, config::kMaxVerticesPerMesh);
-  for (GpuPrimitive& part : impl_->meshes[index]) {
-    if (part.piece >= pieces.size()) continue;
-    move_vertices(part.mesh, pieces[part.piece]);
-    part.sphere = render_math::piece_sphere(pieces[part.piece]);
-  }
+  refresh_mesh_parts(impl_->meshes[index], pieces);
   impl_->refresh_mesh_boxes(source, desc.materials, index);
   impl_->rebake_impostors(static_cast<int>(index));  // (its far copies show it as it is now)
 }

@@ -20,6 +20,12 @@ class GameMenu < Behaviour
       GameMenu.opened(@menu)
       @transition = theme[:transition]
       @coming = @transition[:kind] == :none ? 0.0 : @transition[:seconds].to_f
+      restyled(theme)
+    end
+
+    # The open screen's theme changed: its music and the scene behind it follow (it does not come in
+    # again).
+    def restyled(theme)
       play_music(theme[:music])
       scene_behind(theme[:background])
     end

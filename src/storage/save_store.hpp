@@ -13,8 +13,8 @@
 namespace redgem {
 
 // Thrown by a store whose writes of a key wait for each other (a dedicated server's) when a write
-// made from inside an update of another key waited too long for this one: the script is told,
-// never left to believe the value was written.
+// (or a clear) made from inside an update of another key waited too long for this one: the script
+// is told, never left to believe the value was written.
 class SaveKeyBusy : public std::runtime_error {
  public:
   using std::runtime_error::runtime_error;
@@ -40,13 +40,16 @@ class SaveStore {
   // False when it could not be written. A null value is none: the key is removed.
   virtual bool set(const std::string& key, const nlohmann::json& value) = 0;
   virtual bool remove(const std::string& key) = 0;
+  // Everything removed. On a dedicated server it waits for the updates running meanwhile (and
+  // may throw SaveKeyBusy from inside an update block: see server/key_locks.hpp), so none of
+  // them writes its key back afterwards.
   virtual bool clear() = 0;
   // In the order of their names.
   virtual std::vector<std::string> keys() = 0;
   // Reads a key, makes a new value of it and writes that, with nothing else read or written in
   // between: on a dedicated server, no other room's change to the key gets lost. What `change`
   // throws leaves the key as it was. False when it could not be written. A dedicated server's
-  // set, remove and update may throw SaveKeyBusy (see server/key_locks.hpp).
+  // set, remove, update and clear may throw SaveKeyBusy (see server/key_locks.hpp).
   virtual bool update(const std::string& key, const Change& change) = 0;
   // Puts `values` in place of everything the store holds (null values are none), whole and at once
   // where the backend can: a file in one write, a database in one transaction. This default clears

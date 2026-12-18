@@ -110,6 +110,8 @@ struct LitUniforms {
   int water_planes = kNoLocation;
   int water_background = kNoLocation;
   int water_depth = kNoLocation;
+  int water_field = kNoLocation;
+  int water_field_frame = kNoLocation;
   int wet_zones = kNoLocation;  // per frame: where spray wets the scene (render/wet_zones.hpp)
   int wet_zone_count = kNoLocation;
   int coat_factor = kNoLocation;
@@ -146,6 +148,9 @@ struct LitUniforms {
   int screen_shade_texel = kNoLocation;
   int screen_shade_view = kNoLocation;
   int skin = kNoLocation;
+  int skin_scatter = kNoLocation;
+  int skin_scatter_color = kNoLocation;
+  int has_skin_mask = kNoLocation;
   // Once per frame: whether the ambient occlusion says how much of the sky each surface sees
   // (render/sky_occlusion.hpp).
   int sky_occlusion_on = kNoLocation;

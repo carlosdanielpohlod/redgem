@@ -14,6 +14,10 @@ import sys
 import bpy
 from mathutils import Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import glb_canonical  # noqa: E402
+
 CUBE_SIZE = 1.0
 DEFAULT_SEGMENTS = 32
 DEFAULT_RING_COUNT = 16
@@ -170,8 +174,17 @@ def point_light(name, location, rgb, watts=POINT_LIGHT_WATTS):
     return obj
 
 
-def export_glb(path):
+def export_glb(path, animations=None, image_format=None):
+    """Exports the scene, then rewrites it in canonical byte form (glb_canonical.py): the
+    exporter's vertex, triangle, accessor and buffer-view order varies between runs, and
+    a regenerated scene should differ only where the scene itself changed."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    options = {}
+    if animations is not None:
+        options["export_animations"] = animations
+        options["export_animation_mode"] = "NLA_TRACKS"
+    if image_format is not None:
+        options["export_image_format"] = image_format
     bpy.ops.export_scene.gltf(
         filepath=path,
         export_format="GLB",
@@ -181,5 +194,7 @@ def export_glb(path):
         export_yup=True,
         export_apply=True,
         export_import_convert_lighting_mode="RAW",
+        **options,
     )
+    glb_canonical.canonicalize_file(path)
     print(f"[scene_kit] exported {path}")

@@ -1,6 +1,7 @@
 // Part of EditorApp: the NPC gizmos of the selected objects in the Scene view (editor/npc_gizmo.hpp).
 // While editing they come from the objects' properties and are drawn over the edited scene; while
-// the game runs, from the parts its scripts gave the objects, drawn in the game's debug pass.
+// the game runs, from the parts its scripts gave the objects: their lines are drawn in the game's
+// debug pass, their texts over the game's picture, through the camera it was last drawn with.
 
 #include "editor/editor_app.hpp"
 
@@ -40,9 +41,27 @@ NpcSettings npc_settings_of(Engine* runtime, const Scene& scene, ObjectId id) {
   return npc_settings_from_props(scene.at(id).props);
 }
 
+// Whether some of a label shows in the view: its text centered over the point (view pixels), above it.
+bool label_on_view(const SceneViewport& view, Vector2 at, ImVec2 size) {
+  const float half = size.x * kHalf;
+  return at.x + half >= 0.0f && at.y >= 0.0f && at.x - half <= static_cast<float>(view.width) &&
+         at.y - size.y <= static_cast<float>(view.height);
+}
+
 ImU32 label_color() {
   const ::Color color = rgba(kNpcLabelColor);
   return IM_COL32(color.r, color.g, color.b, color.a);
+}
+
+// One label centered over its point, its last line just above it; whether it showed.
+bool draw_npc_label(const SceneViewport& view, ImDrawList* draw, const NpcGizmoLabel& label) {
+  if (!in_front_of(view.camera, label.at)) return false;
+  const Vector2 at = GetWorldToScreenEx(to_raylib(label.at), view.camera, view.width, view.height);
+  const ImVec2 size = ImGui::CalcTextSize(label.text.c_str());
+  if (!label_on_view(view, at, size)) return false;
+  draw->AddText(ImVec2(view.screen_x + at.x - size.x * kHalf, view.screen_y + at.y - size.y), label_color(),
+                label.text.c_str());
+  return true;
 }
 
 }  // namespace
@@ -64,13 +83,10 @@ std::vector<NpcGizmo> EditorApp::selected_npc_gizmos() {
 void EditorApp::draw_npc_labels(const std::vector<NpcGizmo>& gizmos) {
   const SceneViewport& view = *viewport_;
   ImDrawList* draw = ImGui::GetWindowDrawList();
+  npc_labels_drawn_ = 0;
   for (const NpcGizmo& gizmo : gizmos) {
     for (const NpcGizmoLabel& label : gizmo.labels) {
-      if (!in_front_of(view.camera, label.at)) continue;
-      const Vector2 at = GetWorldToScreenEx(to_raylib(label.at), view.camera, view.width, view.height);
-      const ImVec2 size = ImGui::CalcTextSize(label.text.c_str());
-      draw->AddText(ImVec2(view.screen_x + at.x - size.x * kHalf, view.screen_y + at.y - size.y), label_color(),
-                    label.text.c_str());
+      if (draw_npc_label(view, draw, label)) ++npc_labels_drawn_;
     }
   }
 }

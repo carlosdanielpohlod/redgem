@@ -250,10 +250,32 @@ bool taken_name(const SceneDocument& document, int index, const MaterialDesc& ed
   return fields.contains("name") && by_another;
 }
 
+// Whether a slot holds a picture once the call's texture changes are in.
+bool slot_has_picture(const MaterialDesc& edited, const std::vector<TextureChange>& changes, Slot slot) {
+  for (const TextureChange& change : changes)
+    if (change.slot == slot) return change.picture.has_value();
+  return material_textures::image_in(edited, slot) != kNoIndex;
+}
+
+// A strength given for a slot with no picture, which saving would not keep (it lives in the
+// picture's texture object in the file).
+void check_strengths(const MaterialDesc& edited, const Json& fields, const std::vector<TextureChange>& changes) {
+  if (fields.contains("normal_scale") && !slot_has_picture(edited, changes, Slot::Normal))
+    throw std::invalid_argument(
+        "normal_scale is kept only with a picture in the normal slot: give textures "
+        "{\"normal\": \"images/normal.png\"} too");
+  if (fields.contains("occlusion_strength") && !slot_has_picture(edited, changes, Slot::Occlusion))
+    throw std::invalid_argument(
+        "occlusion_strength is kept only with a picture in the occlusion slot: give textures "
+        "{\"occlusion\": \"images/occlusion.png\"} too");
+}
+
 // What the fields leave that the material cannot be saved with.
-void check_result(const SceneDocument& document, int index, const MaterialDesc& edited, const Json& fields) {
+void check_result(const SceneDocument& document, int index, const MaterialDesc& edited, const Json& fields,
+                  const std::vector<TextureChange>& changes) {
   if (unkept_cutoff(edited, fields))
     throw std::invalid_argument("alpha_cutoff is for alpha_mode mask: give alpha_mode \"mask\" too");
+  check_strengths(edited, fields, changes);
   if (taken_name(document, index, edited, fields))
     throw std::invalid_argument("another material is called " + edited.name + ": give it a name of its own");
 }
@@ -261,11 +283,11 @@ void check_result(const SceneDocument& document, int index, const MaterialDesc& 
 // The material with the call's fields and pictures, every one checked; notes on the pictures.
 MaterialDesc edited_material(SceneDocument& document, int index, const std::filesystem::path& game_dir,
                              const Json& fields, const Json& textures, std::string& notes) {
+  const std::vector<TextureChange> changes = checked_textures(game_dir, textures);
   MaterialDesc edited = document.material(index);
   for (const auto& [key, value] : fields.items()) set_material_field(edited, key, value);
-  check_result(document, index, edited, fields);
-  for (const TextureChange& change : checked_textures(game_dir, textures))
-    notes += set_texture(document, edited, change);
+  check_result(document, index, edited, fields, changes);
+  for (const TextureChange& change : changes) notes += set_texture(document, edited, change);
   return edited;
 }
 

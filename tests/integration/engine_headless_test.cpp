@@ -454,6 +454,35 @@ TEST_CASE("a script that sets an engine constant gets a clear error, and the con
   CHECK(ruby(*engine, "MY_SPEED = 1; Object.send(:remove_const, :MY_SPEED); MY_SPEED = 2") == "2");
 }
 
+// The constants inside the engine's classes and modules are watched as the top level's are.
+TEST_CASE("a script that sets a constant inside an engine module gets a clear error, and it is put back") {
+  test::LogCapture capture;
+  auto engine = sandbox();
+  const std::string players = ruby(*engine, "Input::PLAYERS");
+  const RubyResult replaced = engine->scripts().eval("Input.const_set(:PLAYERS, 99)", "game.rb");
+  CHECK_FALSE(replaced.ok);
+  CHECK(replaced.error.find("EngineConstantError") != std::string::npos);
+  CHECK(replaced.error.find("Input::PLAYERS") != std::string::npos);
+  CHECK(ruby(*engine, "Input::PLAYERS") == players);
+  const RubyResult removed = engine->scripts().eval("Input.send(:remove_const, :PLAYERS); GC.start", "game.rb");
+  CHECK_FALSE(removed.ok);
+  CHECK(removed.error.find("Input::PLAYERS") != std::string::npos);
+  CHECK(ruby(*engine, "Input::PLAYERS") == players);
+  // Set from inside a method while the frame runs: reported, and put back by the frame's end.
+  frames(*engine, 1);  // (the sandbox's broken behaviour reports its own error on its first frame)
+  const int errors = engine->scripts().error_count();
+  REQUIRE(engine->scripts().vm().eval("Network.const_set(:MAX_INPUT_BYTES, 1)", "behaviour.rb").ok);
+  frames(*engine, 1);
+  CHECK(engine->scripts().error_count() == errors + 1);
+  CHECK(capture.contains("put back: Network::MAX_INPUT_BYTES"));
+  CHECK(ruby(*engine, "Network::MAX_INPUT_BYTES > 1") == "true");
+  // Reading them, and a game's own constants inside its own classes, are no error; nor is a
+  // second of ordinary frames, in which the engine uses its constants as they are.
+  CHECK(ruby(*engine, "class Pocket; COINS = 3; end; Pocket.const_set(:COINS, 4); Pocket::COINS") == "4");
+  frames(*engine, kOneSecondOfFrames);
+  CHECK(engine->scripts().error_count() == errors + 1);
+}
+
 // The serial says which object a wrapper stands for; a script writing something else there gets
 // a new wrapper, not a number read out of whatever it wrote.
 TEST_CASE("a wrapper whose serial a script replaced stands for nothing") {

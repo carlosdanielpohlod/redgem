@@ -178,6 +178,27 @@ TEST_CASE("a material's blending and sides are saved from it, glTF's defaults le
   CHECK_FALSE(plain.contains(kAlphaMode));
 }
 
+TEST_CASE("a normal map's and an occlusion's strength are saved in their texture objects") {
+  constexpr int kPicture = 2;
+  constexpr float kNormalScale = 2.5f;
+  constexpr float kOcclusionStrength = 0.4f;
+  MaterialDesc material;
+  material.normal_image = kPicture;
+  material.normal_scale = kNormalScale;
+  material.occlusion_image = kPicture;
+  material.occlusion_strength = kOcclusionStrength;
+  // A slot the file already has keeps its picture and takes the strength; a new slot gets the
+  // object here and its picture from material_textures.
+  const json saved = material_json(material, {{kNormalTextureMember, {{kIndex, kPicture}, {kScale, 1.0}}}});
+  CHECK(saved[kNormalTextureMember][kIndex] == kPicture);
+  CHECK(saved[kNormalTextureMember][kScale] == doctest::Approx(kNormalScale));
+  CHECK(saved[kOcclusionTextureMember][kStrengthMember] == doctest::Approx(kOcclusionStrength));
+  // Without the picture there is nowhere to keep a strength, and none is invented.
+  const json bare = material_json(MaterialDesc{}, json::object());
+  CHECK_FALSE(bare.contains(kNormalTextureMember));
+  CHECK_FALSE(bare.contains(kOcclusionTextureMember));
+}
+
 TEST_CASE("a glow brighter than a glTF factor allows is saved as a factor and a strength") {
   MaterialDesc bright;
   bright.emissive = kBrightGlow;
@@ -451,18 +472,19 @@ TEST_CASE("saving a coating preserves texture references and writes its factors 
   constexpr float kCoat = 0.8f;
   constexpr float kCoatRoughness = 0.15f;
   constexpr float kCoatNormalScale = 0.6f;
-  constexpr int kNormalTexture = 3;
+  constexpr int kNormalTextureMember = 3;
   MaterialDesc material;
   material.clearcoat.factor = kCoat;
   material.clearcoat.roughness = kCoatRoughness;
   material.clearcoat.normal_scale = kCoatNormalScale;
   const json original = {
-      {kExtensions, {{kClearcoatExtension, {{kClearcoatNormalTexture, {{kIndex, kNormalTexture}, {kScale, 1.0f}}}}}}}};
+      {kExtensions,
+       {{kClearcoatExtension, {{kClearcoatNormalTexture, {{kIndex, kNormalTextureMember}, {kScale, 1.0f}}}}}}}};
   const auto saved = material_json(material, original);
   const auto& coat = saved[kExtensions][kClearcoatExtension];
   CHECK(coat[kClearcoatFactor] == kCoat);
   CHECK(coat[kClearcoatRoughnessFactor] == kCoatRoughness);
-  CHECK(coat[kClearcoatNormalTexture][kIndex] == kNormalTexture);
+  CHECK(coat[kClearcoatNormalTexture][kIndex] == kNormalTextureMember);
   CHECK(coat[kClearcoatNormalTexture][kScale] == kCoatNormalScale);
 }
 

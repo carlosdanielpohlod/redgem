@@ -26,6 +26,7 @@
 #include "project/project_texts.hpp"
 #include "project/tool_commands.hpp"
 #include "project/mcp_command.hpp"
+#include "project/scene_command.hpp"
 
 namespace {
 
@@ -36,6 +37,15 @@ int run_editor(const redgem::CliOptions& options) {
 }
 
 int play_game(const redgem::CliOptions& options) {
+  // A named scene the game lacks is refused before any window opens, with the scenes there are
+  // (as `redgem run --scene` and `redgem shot --scene` refuse one).
+  if (options.scene) {
+    std::string error;
+    if (!redgem::tools::named_scene_file(options.game_dir, *options.scene, error)) {
+      redgem::log::error(error);
+      return redgem::kExitFailure;
+    }
+  }
   return redgem::play_in_window(redgem::developer_play_options(options, redgem::gpu_choice_for_run(options.gpu)));
 }
 

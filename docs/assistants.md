@@ -227,6 +227,8 @@ Before editing a scene, keep a copy of its `.glb`. Afterwards, use
 `redgem scene diff . --against /path/to/before.glb` to inspect the changes by persistent identity.
 In a game kept in Git, no copy is needed: `redgem scene diff . --against HEAD` compares with the
 last commit, and any other revision (`HEAD~3`, `main`, a commit hash) works the same way.
+A scene kept in Git LFS is only a pointer file at a revision, so that diff fails saying the
+scene is in Git LFS: fetch it with Git LFS into a file of its own and compare with that file.
 It reports object additions, removals and changed fields without writing either file. `--scene`
 chooses another scene and `--limit` caps the details; see [the command line](command-line.md).
 

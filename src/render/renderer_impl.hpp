@@ -447,6 +447,10 @@ struct Renderer::Impl {
   bool water_ripple_uniforms_dirty = false;
   std::size_t see_through_slots_first = 0;
   RenderTexture2D water_background{};  // immutable opaque color and depth for the water pass
+  // Rivers' fields (scene/river_field.hpp) on the card, made as a river is first drawn; each kept
+  // alive here so no other field comes to have its address.
+  std::unordered_map<const FlowField*, unsigned int> water_fields;
+  std::vector<std::shared_ptr<const FlowField>> water_field_owners;
   // The shadow map's two programs (shaders::CasterDepth): most casters', which keeps early depth
   // tests, and the impostors', drawn after them; and whether the impostors' is drawing.
   render_detail::DepthProgram drawn_depth;
@@ -755,6 +759,7 @@ struct Renderer::Impl {
   void find_pass_uniforms();
   void find_depth_program(render_detail::DepthProgram& program);
   void compile_depth_shaders();
+  void compile_scene_shaders();
   void compile_post_shaders();
   // The lit shader with these features (compiled again only when they change: the sky picture or
   // soft shadows switched on or off).
@@ -791,6 +796,9 @@ struct Renderer::Impl {
   void ensure_water_target();
   void capture_water_background();
   void send_water(const WaterDesc& water, render_math::AlphaPass pass);
+  void send_water_field(const std::shared_ptr<const FlowField>& field);
+  unsigned int water_field_texture(const std::shared_ptr<const FlowField>& field);
+  void release_water_fields();
   void reset_water_ripples();
   bool active_water_ripples() const;
   void clear_water_ripple_uniforms();
@@ -974,6 +982,8 @@ struct Renderer::Impl {
                                    const std::array<float, kFloatsPerMatrix>& inverse_bind, std::size_t texel);
   // Hands what changed to the graphics card, and the texture to the shaders that read it.
   void send_frame_texels();
+  void refresh_texel_texture(bool kept_before);
+  void bind_frame_texels();
   void remake_texel_texture();
   // What the shader needs of a part being drawn: whether bones move it, and its shape keys.
   void send_part(const GpuPrimitive& primitive, const ObjectPass& pass) const;
@@ -1091,6 +1101,7 @@ struct Renderer::Impl {
   };
   void send_base_uv(const Shader& program, const BaseUvUniforms& at, float base, const UvTransform& transform) const;
   void send_clearcoat(const ClearcoatDesc& coat);
+  void send_skin(const MaterialDesc& factors);
   void send_specular(const SpecularDesc& specular);
   void cover_edges(bool cut_out);
   void send_alpha(const render_math::AlphaTest& test);

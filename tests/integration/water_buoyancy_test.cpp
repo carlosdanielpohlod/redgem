@@ -90,6 +90,28 @@ TEST_CASE("a dropped body floats at the depth its density says, a dense one sink
   CHECK(settled_height(pond_with("dynamic", kStoneDensity)) < kSunkBelow);
 }
 
+TEST_CASE("a script changes a body's density and it floats or sinks at the new one") {
+  auto engine = engine_for(pond_with("dynamic", kLightDensity));
+  const auto height = [&] { return engine->scene().world_transform(engine->scene().find("Body")).position.y; };
+  const auto settle = [&] {
+    for (int i = 0; i < kSettleFrames; ++i) engine->frame(config::kDefaultFixedDeltaSeconds);
+  };
+  CHECK(ruby(*engine, "Scene.find('Body').rigidbody.density") == "250.0");
+  settle();
+  CHECK(height() > 0.0f);  // a quarter under: its middle above the surface
+  ruby(*engine, "Scene.find('Body').rigidbody.density = 2500");
+  CHECK(ruby(*engine, "Scene.find('Body').rigidbody.density") == "2500.0");
+  settle();
+  CHECK(height() < kSunkBelow);
+  ruby(*engine, "Scene.find('Body').rigidbody.density = 250");
+  settle();
+  CHECK(height() > 0.0f);  // and back up again
+  const RubyResult refused = engine->scripts().eval("Scene.find('Body').rigidbody.density = 0", "water_test.rb");
+  CHECK_FALSE(refused.ok);
+  CHECK(refused.error.find("density") != std::string::npos);
+  CHECK(ruby(*engine, "Scene.find('Body').rigidbody.density") == "250.0");  // refused: unchanged
+}
+
 TEST_CASE("kinematic bodies are left where scripts put them") {
   CHECK(settled_height(pond_with("kinematic", std::nullopt)) == doctest::Approx(kDropFrom.y));
 }

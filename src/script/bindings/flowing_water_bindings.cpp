@@ -6,6 +6,7 @@
 #include <mruby.h>
 #include <mruby/array.h>
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -13,6 +14,8 @@
 #include "scene/fall_mist.hpp"
 #include "scene/flowing_water.hpp"
 #include "scene/particle_emitters.hpp"
+#include "scene/river_field.hpp"
+#include "scene/river_solids.hpp"
 #include "script/bindings/binding_helpers.hpp"
 #include "script/bindings/bindings.hpp"
 
@@ -151,6 +154,15 @@ mrb_value show_mesh(mrb_state* mrb, MeshDesc mesh, Vec3 origin) {
   return object_or_nil(mrb, paused(mrb, [&] { return make(node, request); }));
 }
 
+// How the river's water runs, foams and churns, round the rock and banks the running scene's meshes
+// stand in it. (On the engine's clock, not the script's: a long, wide river takes a while.)
+std::shared_ptr<const FlowField> field_of(mrb_state* mrb, const RiverShape& river) {
+  return paused(mrb, [&] {
+    const RiverSolids solids(scene(mrb), scene_desc(mrb), river);
+    return std::make_shared<const FlowField>(river_field(river, [&solids](Vec3 point) { return solids.solid(point); }));
+  });
+}
+
 // River.__make(name, points, width (a number or one for each point), speed, foam, look) -> its object
 mrb_value river_make(mrb_state* mrb, mrb_value) {
   mrb_value points, widths, look;
@@ -162,9 +174,11 @@ mrb_value river_make(mrb_state* mrb, mrb_value) {
   const FlowLook flow = look_arg(mrb, look);
   if (sample_flow_path(river.path, 1.0f).empty())
     mrb_raise(mrb, E_ARGUMENT_ERROR, "a river's points are all in one place");
-  const int material = add_material(mrb, flowing_material(name, WaterFlow::River, flow));
+  MaterialDesc material = flowing_material(name, WaterFlow::River, flow);
+  material.water.field = field_of(mrb, river);
+  const int made = add_material(mrb, std::move(material));
   const Vec3 origin = river.path.front().point;
-  return show_mesh(mrb, river_mesh(name, river, material, origin), origin);
+  return show_mesh(mrb, river_mesh(name, river, made, origin), origin);
 }
 
 bool falls(const std::vector<Vec3>& points) { return points.back().y < points.front().y; }

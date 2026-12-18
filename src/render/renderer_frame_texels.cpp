@@ -237,17 +237,25 @@ void Renderer::Impl::send_frame_texels() {
   if (texels.rows() == 0) return;  // nothing was ever written: nothing reads it either
   const bool kept_before = temporal.on && !texels.grew();
   if (kept_before) keep_previous_texels();
+  refresh_texel_texture(kept_before);
+  if (temporal.on) carry_fresh_texels();
+  bind_frame_texels();
+  send_morph_texels();
+}
+
+void Renderer::Impl::refresh_texel_texture(bool kept_before) {
   if (texels.grew()) {
     remake_texel_texture();
   } else {
     upload_changed_rows();
   }
   if (temporal.on && !kept_before) keep_previous_texels();
-  if (temporal.on) carry_fresh_texels();
+}
+
+void Renderer::Impl::bind_frame_texels() {
   bind_for_the_frame(shader, lit_uniforms.frame_texels, kFrameTexelSlot, texel_texture);
   for (const DepthProgram* program : depth_programs())
     bind_for_the_frame(program->shader, program->uniforms.frame_texels, kFrameTexelSlot, texel_texture);
-  send_morph_texels();
 }
 
 // (Bound to its own slot even when no part has shape keys, which no shader reads then: a sampler

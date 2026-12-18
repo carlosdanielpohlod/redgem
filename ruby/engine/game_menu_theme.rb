@@ -42,6 +42,22 @@ class GameMenu < Behaviour
     menu
   end
 
+  # (The editor's Menu panel: game.json's "menu" section as it is edited, in place of the file's.)
+  # Answers what cannot be used of it, a line each.
+  def self.__use_settings(settings)
+    @game_menu, problems = UI::Theme.read_menu(settings || {})
+    UI::Theme.changed
+    problems
+  end
+
+  # (The editor's preview: opens a screen, or shows the open one with its theme as it is now,
+  # without coming in again.)
+  def __preview(name)
+    return show(name) unless @screen == name
+
+    @look.restyled(theme_of(name))
+  end
+
   # Draws the menu's buttons with a block (|label, box, state|) instead of the theme's look.
   def on_draw_button(&block)
     @button_drawer = block

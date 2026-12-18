@@ -4,6 +4,7 @@
 #include <condition_variable>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <mutex>
 #include <optional>
 #include <stdexcept>
@@ -203,6 +204,8 @@ namespace {
 
 // Far longer than two threads take to meet when nothing keeps them apart: a guard against a hang.
 constexpr std::chrono::seconds kMeetingPatience{5};
+// Far longer than a clear takes when no update holds it up: how long one is given to finish.
+constexpr std::chrono::milliseconds kClearPatience{200};
 constexpr int kInnerValue = 7;
 constexpr int kOuterValue = 1;
 constexpr int kHolderValue = 2;
@@ -301,6 +304,77 @@ TEST_CASE("a block that writes a key another room is updating is refused after a
   released.raise();
   holder.join();
   CHECK(refused);
+  CHECK(*database->get("a") == kOuterValue);
+  CHECK(*database->get("b") == kHolderValue);
+}
+
+namespace {
+
+// An update of a key the store does not hold yet, whose block says it began, then waits.
+void blocked_update(SaveStore& store, Signal& holding, const Signal& released) {
+  store.update("fresh", [&](const std::optional<nlohmann::json>&) {
+    holding.raise();
+    released.comes_up();
+    return nlohmann::json(kHolderValue);
+  });
+}
+
+// A clear while that update's block runs: it waits for the block, clears what it wrote with the
+// rest, and a write starting meanwhile is made after the clear rather than wiped by it.
+void check_clear_waits(SaveStore& store) {
+  store.set("coins", kOuterValue);
+  Signal holding;
+  Signal released;
+  std::thread holder([&] { blocked_update(store, holding, released); });
+  REQUIRE(holding.comes_up());
+  auto cleared = std::async(std::launch::async, [&store] { return store.clear(); });
+  CHECK(cleared.wait_for(kClearPatience) == std::future_status::timeout);
+  auto written = std::async(std::launch::async, [&store] { return store.set("late", kInnerValue); });
+  released.raise();
+  holder.join();
+  CHECK(cleared.get());
+  CHECK(written.get());
+  CHECK(store.keys() == std::vector<std::string>{"late"});
+}
+
+}  // namespace
+
+TEST_CASE("a clear waits for an update whose block is running: its key is not written back after") {
+  const TempData temp;
+  auto database = opened(temp.database);
+  check_clear_waits(*database);
+  auto slot = database->open_slot("arena");
+  check_clear_waits(*slot);
+}
+
+TEST_CASE("a clear from inside an update block clears its own save, and is refused while another room updates") {
+  const TempData temp;
+  auto database = opened(temp.database);
+  database->set("b", kInnerValue);
+  CHECK(database->update("a", [&](const std::optional<nlohmann::json>&) {
+    CHECK(database->clear());
+    return nlohmann::json(kOuterValue);
+  }));
+  CHECK(database->keys() == std::vector<std::string>{"a"});
+
+  Signal holding;
+  Signal released;
+  std::thread holder([&] {
+    database->update("b", [&](const std::optional<nlohmann::json>&) {
+      holding.raise();
+      released.comes_up();
+      return nlohmann::json(kHolderValue);
+    });
+  });
+  REQUIRE(holding.comes_up());
+  const auto started = std::chrono::steady_clock::now();
+  CHECK(database->update("a", [&](const std::optional<nlohmann::json>&) {
+    CHECK_THROWS_AS(database->clear(), redgem::SaveKeyBusy);
+    return nlohmann::json(kOuterValue);
+  }));
+  CHECK(std::chrono::steady_clock::now() - started >= redgem::server::kNestedKeyWait);
+  released.raise();
+  holder.join();
   CHECK(*database->get("a") == kOuterValue);
   CHECK(*database->get("b") == kHolderValue);
 }

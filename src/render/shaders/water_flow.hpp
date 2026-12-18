@@ -23,6 +23,8 @@ const float WATER_FLOW_STRETCH = 0.5;  // how much shorter along the flow fast w
 const float WATER_FLOW_FAST = 6.0;     // m/s: from here on, all of that
 const float WATER_FLOW_SLOPE_SCALE = 10.0;  // ripple steepness for each unit of height over length
 const float WATER_FLOW_WHITE_RIPPLES = 1.5;  // how much steeper white water's ripples are
+const float WATER_FLOW_SLOW_RIPPLES = 0.5;  // of their steepness on still water,
+const float WATER_FLOW_FAST_RIPPLES = 1.4;  // and on water running WATER_FLOW_FAST
 const float WATER_FLOW_MAX_SLOPE = 1.2;
 const float WATER_FLOW_WHITE_VARIANCE = 0.3;  // white water is rough: slope variance at all white
 // Foam streaks along the flow (inverse meters across and along), finer grain over them.
@@ -130,6 +132,43 @@ const float WATER_FLOW_ROUGH_MOST = 1.3;
 const float WATER_FLOW_EDGE_JITTER = 0.12;   // how much foam's edge wanders, as a share of white
 const float WATER_FLOW_EDGE_FREQUENCY = 0.9; // inverse meters
 
+// A river's field (scene/river_field.hpp): its water's velocity, foam and churn over its meters.
+uniform sampler2D waterField;
+uniform vec4 waterFieldFrame;  // its first texel's corner (across, along) and 1 over its size (0: none)
+const float WATER_FIELD_VELOCITY_SPAN = 40.0;  // m/s from 0 to 1 of its velocities (renderer_water.cpp)
+bool waterFieldShown() { return waterFieldFrame.z > 0.0; }
+// The field at `at` (the river's meters): velocity across and along, foam, churn. (Its one level is
+// read with no derivatives, so even where pixels round it are discarded.)
+vec4 waterFieldAt(vec2 at) {
+  vec4 texel = textureLod(waterField, (at - waterFieldFrame.xy) * waterFieldFrame.zw, 0.0);
+  return vec4((texel.xy - HALF) * WATER_FIELD_VELOCITY_SPAN, texel.zw);
+}
+// The field here, none where there is none: read again wherever it is needed (one read is cheap; a
+// value kept from the normal to the foam would hold registers through all of the lighting between).
+vec4 waterFieldHere() { return waterFieldShown() ? waterFieldAt(fragTexCoord) : vec4(0.0); }
+// Running water stands lower where it runs faster (Bernoulli): it piles up before a rock, where it
+// slows, and dips beside it, where it speeds past. Its height here (meters, under the still level).
+const float WATER_HEAVE_MOST_SLOPE = 0.35;  // its slope at most (steeper is a hydraulic jump: churn)
+const float WATER_HEAVE_LEAST_AREA = 1.0e-12;  // square meters a pixel covers of the river, at the least
+float waterFieldHeight() {
+  vec2 velocity = waterFieldHere().xy;
+  return -dot(velocity, velocity) / (2.0 * WATER_GRAVITY);
+}
+// How much it rises a meter across and along the river here (none with no field): its change
+// across the screen turned into the river's meters (no more reads of the field).
+vec2 waterFieldSlope() {
+  if (!waterFieldShown()) return vec2(0.0);
+  float height = waterFieldHeight();
+  vec2 screen = vec2(dFdx(height), dFdy(height));
+  vec2 dux = dFdx(fragTexCoord);
+  vec2 duy = dFdy(fragTexCoord);
+  float area = dux.x * duy.y - duy.x * dux.y;
+  if (abs(area) < WATER_HEAVE_LEAST_AREA) return vec2(0.0);  // (seen edge on)
+  vec2 slope = vec2(screen.x * duy.y - screen.y * dux.y, screen.y * dux.x - screen.x * duy.x) / area;
+  float steep = length(slope);
+  return steep > WATER_HEAVE_MOST_SLOPE ? slope * (WATER_HEAVE_MOST_SLOPE / steep) : slope;
+}
+
 bool waterFlows() { return waterFlow.x > WATER_KIND_RIVER; }
 bool waterLayer() { return waterFlow.x > WATER_KIND_FALL; }
 bool waterPool() { return waterFlow.x > WATER_KIND_POOL; }
@@ -151,8 +190,14 @@ struct WaterFlowPhases {
   vec2 second;
   float weight;
 };
+// How fast and which way the water runs here (m/s across and along): its field's, or evenly along.
+vec2 waterFlowVelocity() {
+  if (waterFieldShown() && !waterRadial()) return waterFieldHere().xy;
+  return waterFlowDirection() * waterFlowSpeed();
+}
+float waterFlowPace() { return length(waterFlowVelocity()); }
 WaterFlowPhases waterFlowPhases() {
-  vec2 velocity = waterFlowDirection() * waterFlowSpeed();
+  vec2 velocity = waterFlowVelocity();
   float phase = fract(time / WATER_FLOW_PERIOD);
   float other = fract(phase + HALF);
   float weight = 1.0 - abs(1.0 - 2.0 * phase);  // none as a phase starts again, all half way
@@ -185,12 +230,17 @@ WaterFlowFrame waterFlowFrame() {
 
 // How the flow's own meters are scaled for its ripples: to their length, shorter along fast water.
 vec2 waterFlowScale() {
-  float stretch = waterRadial() ? 1.0 : 1.0 - WATER_FLOW_STRETCH * smoothstep(0.0, WATER_FLOW_FAST, waterFlowSpeed());
+  float stretch = waterRadial() ? 1.0 : 1.0 - WATER_FLOW_STRETCH * smoothstep(0.0, WATER_FLOW_FAST, waterFlowPace());
   return vec2(1.0, 1.0 / stretch) * (WATER_FLOW_DETAIL_LENGTH / max(waterFlow.z, WATER_MIN_LENGTH));
 }
+// How white the water is for its ripples: its mesh's, or where its field says it churns.
+float waterFlowRough() { return max(waterFlowWhite(), waterFieldHere().w); }
+// Its ripples are as steep as their height and length say, WATER_FLOW_SLOW_RIPPLES of that on still
+// water up to WATER_FLOW_FAST_RIPPLES on fast, and steeper still where it is white or churning.
 float waterFlowSteepness() {
   float steep = waterFlow.y / max(waterFlow.z, WATER_MIN_LENGTH) * WATER_FLOW_SLOPE_SCALE;
-  return min(steep * (1.0 + WATER_FLOW_WHITE_RIPPLES * waterFlowWhite()), WATER_FLOW_MAX_SLOPE);
+  float pace = mix(WATER_FLOW_SLOW_RIPPLES, WATER_FLOW_FAST_RIPPLES, smoothstep(0.0, WATER_FLOW_FAST, waterFlowPace()));
+  return min(steep * pace * (1.0 + WATER_FLOW_WHITE_RIPPLES * waterFlowRough()), WATER_FLOW_MAX_SLOPE);
 }
 // Smooth noise (0 to 1) with no grid to it: `octaves` of it, each turned against the last.
 float waterFlowNoise(vec2 p, int octaves) {
@@ -227,9 +277,9 @@ WaterWaveNormal waterFlowRipples(WaterFlowPhases phases) {
 WaterNormal waterFlowNormal(WaterFlowFrame frame) {
   WaterWaveNormal ripples = waterFlowRipples(waterFlowPhases());
   float steep = waterFlowSteepness();
-  vec2 slope = ripples.slope * steep;
+  vec2 slope = ripples.slope * steep + waterFieldSlope();
   vec3 normal = normalize(frame.normal - slope.x * frame.across - slope.y * frame.along);
-  float white = waterFlowWhite();
+  float white = waterFlowRough();
   return WaterNormal(normal, ripples.variance * steep * steep + WATER_FLOW_WHITE_VARIANCE * white * white);
 }
 WaterNormal waterFlowNormal() { return waterFlowNormal(waterFlowFrame()); }
@@ -265,8 +315,56 @@ float waterFlowCover(vec2 broad, vec2 fine, float footprint, float amount) {
 vec2 waterFoamFrequency() {
   return waterRadial() ? vec2(WATER_FLOW_POOL_FREQUENCY) : WATER_FLOW_FOAM_FREQUENCY;
 }
-// A river's foam: where it is white (steep, fast, at its banks), streaked along the flow.
+// Foam on a river with a field: as much as the field carries here, carried with the flow and laid
+// as foam lies on running water: a lace of thin threads drawn out along the flow (where its noise
+// crosses its middle), only their finest where there is little foam, widening into sheets with
+// holes where there is much, a fine grain of bubbles through all of it.
+const vec2 WATER_LACE_FREQUENCY = vec2(3.0, 0.75);  // inverse meters across and along: the lace's cells
+const float WATER_LACE_LEAST = 0.02;     // less foam than this shows none
+// A thread is where the noise is within this much of its middle, all foam (the noise is seldom
+// farther from it than this: the threads have widened into a sheet).
+const float WATER_LACE_WIDEST = 0.25;
+const float WATER_LACE_SOFTNESS = 0.03;  // how soft a thread's edges are (of the noise), at the least:
+const float WATER_LACE_BLUR = 0.6;       // softer by this much of a cell a pixel spans (the noise changes
+                                         // about that much a cell), so a thread thinner than a pixel
+                                         // fades out evenly instead of breaking into specks
+const float WATER_LACE_FINE_WIDTH = 0.6;  // the finer octave's threads, this much thinner
+const float WATER_LACE_GRAIN_SHARE = 0.3;  // how much the bubbles' pores thin it
+// How much of the lace at `p` (in cells) is thread, where its threads are `width` wide (of the
+// noise): two octaves of them, each turned off the last; `amount` where a pixel cannot resolve them
+// (`footprint`: the finer octave's cells a pixel spans).
+float waterLaceThreads(vec2 p, float width, float amount, float footprint) {
+  float resolved = 1.0 - smoothstep(WATER_FOAM_FILTER_START, WATER_FOAM_FILTER_END, footprint);
+  if (resolved <= 0.0) return amount;
+  float broad = abs(waterFoamNoise(p) - HALF);
+  float fine = abs(waterFoamNoise(WATER_FLOW_TURN * p * WATER_FLOW_LACUNARITY + WATER_FLOW_OCTAVE_SHIFT) - HALF);
+  float fineWidth = width * WATER_LACE_FINE_WIDTH;
+  float soft = max(WATER_LACE_SOFTNESS, footprint / WATER_FLOW_LACUNARITY * WATER_LACE_BLUR);
+  float fineSoft = max(WATER_LACE_SOFTNESS, footprint * WATER_LACE_BLUR);
+  float threads = max(1.0 - smoothstep(width - soft, width + soft, broad),
+                      1.0 - smoothstep(fineWidth - fineSoft, fineWidth + fineSoft, fine));
+  return mix(amount, threads, resolved);
+}
+// The lace where the field carries `amount` of foam, carried with the flow (both phases mixed).
+float waterLace(float amount, float footprint) {
+  WaterFlowPhases phases = waterFlowPhases();
+  float reach = footprint * WATER_LACE_FREQUENCY.x * WATER_FLOW_LACUNARITY;
+  float width = amount * WATER_LACE_WIDEST;
+  float first = waterLaceThreads((fragTexCoord - phases.first) * WATER_LACE_FREQUENCY, width, amount, reach);
+  float second = waterLaceThreads((fragTexCoord - phases.second) * WATER_LACE_FREQUENCY, width, amount, reach);
+  return mix(second, first, phases.weight);
+}
+float waterFieldFoam(float footprint) {
+  float amount = waterFieldHere().z;
+  if (amount < WATER_LACE_LEAST) return 0.0;
+  float lace = waterLace(amount, footprint);
+  float pores = waterFoamPores(fragTexCoord * WATER_FOAM_GRAIN_FREQUENCY + WATER_FOAM_GRAIN_OFFSET,
+                               footprint * WATER_FOAM_GRAIN_FREQUENCY);
+  return lace * mix(1.0, pores, WATER_LACE_GRAIN_SHARE) * WATER_FOAM_MAX_COVERAGE;
+}
+// A river's foam: as much as its field carries, or where it is white (steep, fast, at its banks).
 float waterFlowFoam(float footprint) {
+  if (waterFieldShown() && !waterRadial()) return waterFieldFoam(footprint);
   float white = waterFlowWhite();
   if (white <= 0.0) return 0.0;
   return waterFlowCover(waterFoamFrequency(), WATER_FLOW_FINE_FREQUENCY, footprint, white) * WATER_FOAM_MAX_COVERAGE;

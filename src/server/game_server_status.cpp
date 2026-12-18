@@ -7,6 +7,16 @@
 
 namespace redgem::server {
 
+namespace {
+
+// An address and port as one reads them: an IPv6 address in brackets, as in [::1]:7778.
+std::string shown(const std::string& address, std::uint16_t port) {
+  const std::string host = address.find(':') == std::string::npos ? address : "[" + address + "]";
+  return host + ":" + std::to_string(port);
+}
+
+}  // namespace
+
 bool GameServer::open_status(std::string& error) {
   const StatusSettings& wanted = settings_.status;
   if (!wanted.port) return true;
@@ -14,7 +24,7 @@ bool GameServer::open_status(std::string& error) {
     error = "cannot open the status port: " + error;
     return false;
   }
-  log::info("status on " + wanted.address + ":" + std::to_string(status_port_.port()));
+  log::info("status on " + shown(wanted.address, status_port_.port()));
   return true;
 }
 

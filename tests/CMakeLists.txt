@@ -135,6 +135,7 @@ unit/temp_dirs_test.cpp
   unit/editor_logic_test.cpp
   unit/preview_restore_test.cpp
   unit/story_preview_test.cpp
+  unit/menu_theme_edit_test.cpp
   unit/npc_gizmo_test.cpp
   unit/inspector_logic_test.cpp
   unit/hierarchy_rows_test.cpp
@@ -198,6 +199,7 @@ unit/temp_dirs_test.cpp
   unit/water_interactions_test.cpp
   unit/water_volume_test.cpp
   unit/flowing_water_test.cpp
+  unit/river_field_test.cpp
   unit/buoyancy_test.cpp
   unit/sky_light_test.cpp
   unit/sky_fog_test.cpp
@@ -249,6 +251,8 @@ unit/temp_dirs_test.cpp
   unit/datagram_channel_test.cpp
   unit/datagram_wire_test.cpp
   unit/room_choice_test.cpp
+  unit/room_codes_test.cpp
+  unit/code_guessers_test.cpp
   unit/tick_pacer_test.cpp
   unit/server_command_test.cpp
   unit/server_status_test.cpp
@@ -802,6 +806,7 @@ add_executable(redgem_editor_system_tests editor_system/editor_test_main.cpp edi
                editor_system/physics_debug_test.cpp
                editor_system/play_quality_test.cpp
                editor_system/story_panel_test.cpp
+               editor_system/menu_panel_test.cpp
                editor_system/check_console_test.cpp
                editor_system/npc_gizmos_test.cpp
                editor_system/scene_recovery_test.cpp
@@ -931,6 +936,10 @@ add_test(NAME tools.embedded_text
          COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_files_test.py ${CMAKE_CXX_COMPILER})
 add_test(NAME tools.blender_runs_in_a_home_of_its_own
          COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tools/blender_home.sh ${CMAKE_SOURCE_DIR}/tools/blender/run.sh)
+# The Blender builders write the same scene to the same bytes: vertex, triangle, accessor
+# and buffer-view order are the exporter's, and none of them may reach the file.
+add_test(NAME tools.glb_canonical
+         COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/glb_canonical_test.py)
 # What refuses a release whose downloads are not all there, or miss what they must hold.
 add_test(NAME tools.release_downloads
          COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tools/release_downloads_test.sh ${CMAKE_SOURCE_DIR}/tools/release)

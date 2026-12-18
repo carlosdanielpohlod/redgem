@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "render_system/render_stage.hpp"
@@ -36,6 +37,8 @@ constexpr int kHalving = 2;  // a side's middle is at half of it
 
 // The card the picture is on, facing the camera: about 150 pixels across, so the picture is read
 // between its second and third smaller copies (each blade about a pixel wide).
+// The blades' glow, and the whole card's.
+const redgem::Color kGlowColor{0.0f, 1.0f, 0.0f, 1.0f};
 constexpr Vec3 kCameraAt{0.0f, 0.0f, 4.0f};
 constexpr float kCardSide = 2.0f;      // meters
 constexpr float kPlaneSide = 10.0f;    // meters across the plane a card is made from
@@ -47,6 +50,7 @@ constexpr double kUltraSamples = 4.0;  // a level's own, at ultra
 constexpr int kRowsAround = 60;    // pixels above and below the picture's middle
 constexpr int kFaintest = 8;       // a pixel's green below this shows no blade
 constexpr float kNoLight = 1e-6f;  // a blade this dim is not there
+constexpr int kMiddleAround = 4;   // pixels round the whole card's middle its light is the mean of
 // How much a blade's light may vary from row to row, at most (its rows' standard deviation over
 // their mean). A blade broken into dots varies about as much as its mean: rows with all of it,
 // rows with none. (Two samples a pixel cover a pixel by halves: a whole line varies about 0.26.)
@@ -87,17 +91,17 @@ NodeDesc dark_environment(double samples) {
 
 // Green blades cut out of the scene's first picture, glowing dimly.
 MaterialDesc blades_material() {
-  MaterialDesc blades = test::glowing_material({0.0f, 1.0f, 0.0f, 1.0f}, kDimGlow);
+  MaterialDesc blades = test::glowing_material(kGlowColor, kDimGlow);
   blades.base_color_image = 0;
   blades.alpha_mode = AlphaMode::Mask;
   blades.alpha_cutoff = kCutoff;
   return blades;
 }
 
-SceneDesc blades_card(double samples) {
+// The card, of `material`.
+SceneDesc card_of(MaterialDesc material, double samples) {
   SceneDesc desc;
-  desc.images = {blades_picture()};
-  desc.materials = {blades_material()};
+  desc.materials = {std::move(material)};
   desc.meshes = {test::cube_mesh(0)};
   desc.meshes[0].primitives[0] = make_primitive(PrimitiveShape::Plane);
   desc.meshes[0].primitives[0].material = 0;
@@ -109,6 +113,15 @@ SceneDesc blades_card(double samples) {
   desc.nodes = {test::camera_at(kCameraAt), card, dark_environment(samples)};
   return desc;
 }
+
+SceneDesc blades_card(double samples) {
+  SceneDesc desc = card_of(blades_material(), samples);
+  desc.images = {blades_picture()};
+  return desc;
+}
+
+// The card glowing whole, with no cut-out: each of its pixels as bright as one a blade covers whole.
+SceneDesc whole_card(double samples) { return card_of(test::glowing_material(kGlowColor, kDimGlow), samples); }
 
 // A pixel's green as light (the picture's is on the sRGB curve).
 float green_light(::Color pixel) { return linear_from_srgb(static_cast<float>(pixel.g) / kMaxColorChannel); }
@@ -144,21 +157,20 @@ float variation_of(const std::vector<float>& values) {
 }
 
 // What the blades look like: how much a blade's rows vary (the mean over the blades), and the light
-// of the blades' rows over that of the brightest pixel across a blade's width.
+// of the blades' rows over that of a pixel covered whole across a blade's width.
 struct BladeEdges {
   float row_variation = 0.0f;
   float kept = 0.0f;
 };
 
 // The blades of a picture, each in its own strip of columns: the card spans `card_pixels` across
-// the picture's middle.
-BladeEdges blade_edges(const Picture& picture, float card_pixels) {
+// the picture's middle, and a pixel a blade covers whole has `whole_light`. (Not the picture's
+// brightest pixel: a blade about a pixel wide may cover none whole, and would seem to keep more.)
+BladeEdges blade_edges(const Picture& picture, float card_pixels, float whole_light) {
   const float every = card_pixels / static_cast<float>(kBlades);
   const float left = static_cast<float>(picture.width) * kHalf - card_pixels * kHalf;
   float variation = 0.0f;
   float light = 0.0f;
-  float brightest = 0.0f;
-  for (const ::Color pixel : picture.pixels) brightest = std::max(brightest, green_light(pixel));
   for (int blade = 0; blade < kBlades; ++blade) {
     const auto from = static_cast<int>(std::lround(left + every * static_cast<float>(blade)));
     const auto to = static_cast<int>(std::lround(left + every * static_cast<float>(blade + 1)));
@@ -166,8 +178,26 @@ BladeEdges blade_edges(const Picture& picture, float card_pixels) {
     variation += variation_of(greens);
     light += mean_of(greens);
   }
-  const float whole = brightest * card_pixels * kBladeTexels / kTexels;
+  const float whole = whole_light * card_pixels * kBladeTexels / kTexels;
   return {variation / kBlades, light / kBlades / whole};
+}
+
+Picture drawn(RenderStage& stage, const SceneDesc& desc, const std::string& name) {
+  stage.upload(desc);
+  return stage.draw(Scene::from_desc(desc), name);
+}
+
+// The mean green light of the pixels round the picture's middle.
+float middle_light(const Picture& picture) {
+  const int x0 = picture.width / kHalving;
+  const int y0 = picture.height / kHalving;
+  float sum = 0.0f;
+  for (int y = y0 - kMiddleAround; y <= y0 + kMiddleAround; ++y) {
+    for (int x = x0 - kMiddleAround; x <= x0 + kMiddleAround; ++x)
+      sum += green_light(picture.pixels[static_cast<std::size_t>(y * picture.width + x)]);
+  }
+  const int side = kHalving * kMiddleAround + 1;
+  return sum / static_cast<float>(side * side);
 }
 
 // The card's width on the picture, in pixels: as much of the view's height as it is of the height
@@ -186,11 +216,12 @@ float card_pixels(const Picture& picture) {
 TEST_CASE("thin cut-out blades a few meters away stay lines, not rows of dots, smoothed by the samples of a pixel") {
   for (const double samples : {kHighSamples, kUltraSamples}) {
     RenderStage stage;
-    const SceneDesc desc = blades_card(samples);
-    stage.upload(desc);
-    const Picture picture =
-        stage.draw(Scene::from_desc(desc), "thin_blades_" + std::to_string(static_cast<int>(samples)));
-    const BladeEdges edges = blade_edges(picture, card_pixels(picture));
+    const std::string name = "thin_blades_" + std::to_string(static_cast<int>(samples));
+    const Picture picture = drawn(stage, blades_card(samples), name);
+    const Picture whole = drawn(stage, whole_card(samples), name + "_whole");
+    const float whole_light = middle_light(whole);
+    REQUIRE(whole_light > kNoLight);
+    const BladeEdges edges = blade_edges(picture, card_pixels(picture), whole_light);
     MESSAGE("samples " << samples << ": rows vary " << edges.row_variation << ", light kept " << edges.kept);
     CHECK(edges.row_variation < kMostRowVariation);
     CHECK(edges.kept > kLeastKept);

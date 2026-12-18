@@ -2,6 +2,8 @@
 
 #include "net/stun/stun_message.hpp"
 
+#include <zlib.h>  // crc32, for the FINGERPRINT (net already links zlib for web answers)
+
 #include <algorithm>
 #include <random>
 #include <vector>
@@ -29,6 +31,13 @@ constexpr std::size_t kAttributeAlignment = 4;
 // routers that rewrite addresses they see in packets leave it alone).
 constexpr std::uint16_t kMappedAddress = 0x0001;
 constexpr std::uint16_t kXorMappedAddress = 0x0020;
+// The FINGERPRINT (RFC 8489, section 14.7): always the last attribute, its value the CRC-32 of
+// the message before it (the header's length already counting it) XOR-ed with "STUN" in ASCII, so
+// a message can be told from other traffic and from a damaged copy of itself.
+constexpr std::uint16_t kFingerprint = 0x8028;
+constexpr std::size_t kFingerprintValueBytes = 4;
+constexpr std::size_t kFingerprintBytes = kAttributeHeaderBytes + kFingerprintValueBytes;
+constexpr std::uint32_t kFingerprintXor = 0x5354554E;
 // An address attribute's value: a reserved byte, the family, the port, then the address.
 constexpr std::size_t kFamilyAt = 1;
 constexpr std::size_t kPortAt = 2;
@@ -134,6 +143,32 @@ const Attribute* find_attribute(const std::vector<Attribute>& found, std::uint16
   return it == found.end() ? nullptr : &*it;
 }
 
+// The fingerprint of the first `count` bytes of a message whose header length already counts the
+// FINGERPRINT attribute to come (or already there).
+std::uint32_t fingerprint_of(const std::string& bytes, std::size_t count) {
+  const auto* start = reinterpret_cast<const Bytef*>(bytes.data());
+  const uLong crc = crc32(crc32(0L, Z_NULL, 0), start, static_cast<uInt>(count));
+  return static_cast<std::uint32_t>(crc) ^ kFingerprintXor;
+}
+
+// Ends a message being written with its FINGERPRINT; the header's length must count it already.
+void append_fingerprint(std::string& out) {
+  const std::uint32_t fingerprint = fingerprint_of(out, out.size());
+  put16(out, kFingerprint);
+  put16(out, static_cast<std::uint16_t>(kFingerprintValueBytes));
+  put32(out, fingerprint);
+}
+
+// Whether a message's FINGERPRINT is right, when it carries one: the last attribute, four bytes,
+// matching the message before it. No fingerprint at all is fine (older servers send none).
+bool fingerprint_ok(const std::string& bytes, const std::vector<Attribute>& found) {
+  const Attribute* fingerprint = find_attribute(found, kFingerprint);
+  if (fingerprint == nullptr) return true;
+  if (fingerprint != &found.back() || fingerprint->length != kFingerprintValueBytes) return false;
+  const std::size_t attribute_at = fingerprint->at - kAttributeHeaderBytes;
+  return read32(bytes, fingerprint->at) == fingerprint_of(bytes, attribute_at);
+}
+
 std::string dotted(std::uint32_t address) {
   std::string text;
   for (unsigned shift = 0; shift <= kHighestOctetShift; shift += kBitsPerByte) {
@@ -176,10 +211,16 @@ TransactionId random_transaction_id() {
   return id;
 }
 
-std::string binding_request(const TransactionId& id) { return header(kBindingRequest, 0, id); }
+std::string binding_request(const TransactionId& id) {
+  std::string out = header(kBindingRequest, kFingerprintBytes, id);
+  append_fingerprint(out);
+  return out;
+}
 
 bool is_binding_request(const std::string& bytes, TransactionId& id) {
   if (!is_message_of(bytes, kBindingRequest)) return false;
+  const auto found = attributes_of(bytes);
+  if (!found || !fingerprint_ok(bytes, *found)) return false;
   id = transaction_of(bytes);
   return true;
 }
@@ -187,20 +228,21 @@ bool is_binding_request(const std::string& bytes, TransactionId& id) {
 std::string binding_success(const TransactionId& id, const MappedAddress& seen_at) {
   const auto address = ipv4_number(seen_at.address);
   if (!address) return {};
-  std::string out = header(kBindingSuccess, kAttributeHeaderBytes + kIpv4ValueBytes, id);
+  std::string out = header(kBindingSuccess, kAttributeHeaderBytes + kIpv4ValueBytes + kFingerprintBytes, id);
   put16(out, kXorMappedAddress);
   put16(out, static_cast<std::uint16_t>(kIpv4ValueBytes));
   out.push_back(static_cast<char>(kReservedByte));
   out.push_back(static_cast<char>(kFamilyIpv4));
   put16(out, static_cast<std::uint16_t>(seen_at.port ^ kCookieHigh));
   put32(out, *address ^ kMagicCookie);
+  append_fingerprint(out);
   return out;
 }
 
 std::optional<MappedAddress> mapped_address(const std::string& response, const TransactionId& id) {
   if (!answers(response, id)) return std::nullopt;
   const auto found = attributes_of(response);
-  if (!found) return std::nullopt;
+  if (!found || !fingerprint_ok(response, *found)) return std::nullopt;
   // (An XOR-ed address that is no IPv4 one, IPv6 say, leaves the plain one to be read, if any.)
   if (const auto xored = ipv4_attribute(response, *found, kXorMappedAddress, true)) return xored;
   return ipv4_attribute(response, *found, kMappedAddress, false);

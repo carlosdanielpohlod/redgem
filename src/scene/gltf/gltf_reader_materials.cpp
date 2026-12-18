@@ -2,11 +2,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 #include "core/ktx2_image.hpp"
 #include "core/safe_path.hpp"
 #include "scene/gltf/extras_parser.hpp"
 #include "scene/props.hpp"
+#include "scene/property.hpp"
 #include "scene/gltf/gltf_checks.hpp"
 #include "scene/gltf/gltf_reader.hpp"
 
@@ -84,6 +86,25 @@ bool skin(const cgltf_material& material) {
   if (material.extras.data == nullptr) return false;
   const ExtrasParseResult parsed = parse_extras(material.extras.data);
   return get_string(parsed.properties, props::kShading).value_or("") == props::kSkin;
+}
+
+// Limits keep a malformed scatter from lighting skin past what any flesh spreads.
+constexpr double kMostScatter = 10.0;
+
+// What a material's custom properties say of how far light spreads in it as skin.
+void read_scatter(const PropertyMap& properties, MaterialDesc& out) {
+  const double said = get_number(properties, props::kScatter).value_or(out.scatter);
+  if (std::isfinite(said)) out.scatter = static_cast<float>(std::clamp(said, 0.0, kMostScatter));
+  const std::optional<Vec3> color = parse_hex_color(get_string(properties, props::kScatterColor).value_or(""));
+  if (color) out.scatter_color = *color;
+}
+
+// Whether a custom property's number is the index of one of the file's `count` textures: a whole
+// number in range.
+bool names_texture(std::optional<double> said, cgltf_size count) {
+  if (!said) return false;
+  const bool whole = std::floor(*said) == *said;
+  return whole && *said >= 0.0 && *said < static_cast<double>(count);
 }
 
 // What a material's custom properties say of whether it is foliage (nothing when they do not).
@@ -182,6 +203,7 @@ void read_shading(const cgltf_material& material, MaterialDesc& out) {
   out.skin = skin(material);
   out.foliage = foliage(material);
   out.translucency = translucency(material);
+  if (material.extras.data != nullptr) read_scatter(parse_extras(material.extras.data).properties, out);
 }
 
 // How the material's alpha is used (its mode and cut-off), and whether both its faces show.
@@ -254,12 +276,23 @@ void GltfReader::read_specular(const cgltf_material& material, MaterialDesc& out
   out.specular.color_image = image_of(specular.specular_color_texture);
 }
 
+// The picture of the texture a material's `skin_mask` names (by its index in the file), if any.
+int GltfReader::skin_mask_of(const cgltf_material& material) const {
+  if (material.extras.data == nullptr) return kNoIndex;
+  const std::optional<double> said = get_number(parse_extras(material.extras.data).properties, props::kSkinMask);
+  if (!said || !names_texture(said, data_.textures_count)) return kNoIndex;
+  cgltf_texture_view view{};
+  view.texture = &data_.textures[static_cast<cgltf_size>(*said)];
+  return image_of(view);
+}
+
 void GltfReader::read_detail_textures(const cgltf_material& material, MaterialDesc& out) const {
   out.normal_image = image_of(material.normal_texture);
   if (out.normal_image != kNoIndex) out.normal_scale = material.normal_texture.scale;
   out.occlusion_image = image_of(material.occlusion_texture);
   if (out.occlusion_image != kNoIndex) out.occlusion_strength = material.occlusion_texture.scale;
   out.emissive_image = image_of(material.emissive_texture);
+  out.skin_mask_image = skin_mask_of(material);
 }
 
 MaterialDesc GltfReader::load_material(const cgltf_material& material) const {

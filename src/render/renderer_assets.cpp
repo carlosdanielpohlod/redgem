@@ -164,11 +164,21 @@ bool has_texture(const std::vector<Texture2D>& textures, int image) {
   return is_index_of(image, textures.size()) && loaded(textures[static_cast<std::size_t>(image)]);
 }
 
-// What a map of a material without a picture there shows: raylib's white texel for the color (so
-// the color shows as it is), nothing for the others (the shader is told they have none).
+// Whether a map shows white when it has no picture: the color (so it shows as it is) and the skin
+// mask (a mask the material names but the scene could not decode leaves all of it skin, as none does).
+bool white_when_blank(int slot) { return slot == MATERIAL_MAP_ALBEDO || slot == render_detail::kSkinMaskMap; }
+
+// What a map of a material without a picture there shows: raylib's white texel for those that are
+// white then, nothing for the others (the shader is told they have none).
 Texture2D blank_map(int slot) {
-  if (slot != MATERIAL_MAP_ALBEDO) return Texture2D{};
+  if (!white_when_blank(slot)) return Texture2D{};
   return Texture2D{rlGetTextureIdDefault(), 1, 1, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
+}
+
+// One map of a material: the texture of its image, or what a material without one shows.
+void bind_map(const std::vector<Texture2D>& textures, Material& material, int slot, int image) {
+  material.maps[slot].texture =
+      has_texture(textures, image) ? textures[static_cast<std::size_t>(image)] : blank_map(slot);
 }
 
 // A texture's smaller copies add about a third to what its picture sends.
@@ -306,11 +316,9 @@ void Renderer::Impl::bind_textures(Material& material, const MaterialDesc& sourc
                                       {render_detail::kCoatRoughnessMap, source.clearcoat.roughness_image},
                                       {render_detail::kCoatNormalMap, source.clearcoat.normal_image},
                                       {render_detail::kSpecularMap, source.specular.factor_image},
-                                      {render_detail::kSpecularColorMap, source.specular.color_image}};
-  for (const auto& [slot, image] : maps) {
-    material.maps[slot].texture =
-        has_texture(textures, image) ? textures[static_cast<std::size_t>(image)] : blank_map(slot);
-  }
+                                      {render_detail::kSpecularColorMap, source.specular.color_image},
+                                      {render_detail::kSkinMaskMap, source.skin_mask_image}};
+  for (const auto& [slot, image] : maps) bind_map(textures, material, slot, image);
 }
 
 void Renderer::Impl::upload_new_materials(const SceneDesc& desc) {
@@ -440,6 +448,7 @@ void Renderer::Impl::release_assets() {
   release_meshes();
   skins.clear();
   release_textures();
+  release_water_fields();
   // Materials share the shader and textures released above; only free their map arrays.
   for (Material& material : materials) MemFree(material.maps);
   materials.clear();
