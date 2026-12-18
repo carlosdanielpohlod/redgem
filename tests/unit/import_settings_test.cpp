@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "audio/audio.hpp"
+#include "audio/game_music.hpp"
 #include "audio/sound_import.hpp"
 #include "core/exit_codes.hpp"
 #include "core/files.hpp"
@@ -315,4 +316,28 @@ TEST_CASE("a FLAC sound is read") {
   REQUIRE(wave.sampleSize == 16);
   CHECK(std::abs(static_cast<const short*>(wave.data)[0] - kHalfLoudest) <= 1);
   UnloadWave(wave);
+}
+
+// What the stream holds is what raylib decodes the file to, so its buffers are as large as what is
+// written in them (cmake/PatchRaylibFlacMusic.cmake).
+TEST_CASE("a FLAC file of any sample size streams as 16-bit music") {
+  // 64 samples of 8 bits, one channel at 8000 a second.
+  const std::vector<unsigned char> flac = {
+      0x66, 0x4c, 0x61, 0x43, 0x80, 0x00, 0x00, 0x22, 0x00, 0x40, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+      0x01, 0xf4, 0x00, 0x70, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xf8, 0x64, 0x02, 0x00, 0x3f, 0xd9, 0x00, 0x40, 0xb1, 0x23};
+  constexpr unsigned int kDecodedBits = 16;
+  const auto folder = test::unique_temp_dir("flac_music");
+  const fs::path file = folder / "eight.flac";
+  std::ofstream(file, std::ios::binary).write(reinterpret_cast<const char*>(flac.data()),
+                                              static_cast<std::streamsize>(flac.size()));
+  const Music from_disk = load_game_music(file);
+  const Music from_memory = LoadMusicStreamFromMemory(".flac", flac.data(), static_cast<int>(flac.size()));
+  REQUIRE(from_disk.ctxData != nullptr);
+  REQUIRE(from_memory.ctxData != nullptr);
+  CHECK(from_disk.frameCount == 64);
+  CHECK(from_disk.stream.sampleSize == kDecodedBits);
+  CHECK(from_memory.stream.sampleSize == kDecodedBits);
+  unload_game_music(from_disk);
+  UnloadMusicStream(from_memory);
 }
