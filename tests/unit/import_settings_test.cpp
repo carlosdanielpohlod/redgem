@@ -6,12 +6,14 @@
 
 #include <raylib.h>
 
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
 #include <vector>
 
 #include "audio/audio.hpp"
+#include "audio/game_music.hpp"
 #include "audio/sound_import.hpp"
 #include "core/exit_codes.hpp"
 #include "core/files.hpp"
@@ -296,4 +298,71 @@ TEST_CASE("a sound played as recorded leaves its import settings aside") {
   const VoicePlan plan = voice_plan(flat_sound(preview), settings);
   CHECK_FALSE(plan.loop);
   CHECK(plan.gain == doctest::Approx(1.0));
+}
+
+TEST_CASE("a FLAC sound is read") {
+  // 64 samples at half the loudest, one channel at 8000 a second.
+  const std::vector<unsigned char> flac = {
+      0x66, 0x4c, 0x61, 0x43, 0x00, 0x00, 0x00, 0x22, 0x00, 0x40, 0x00, 0x40, 0x00, 0x00, 0x0c, 0x00, 0x00, 0x0c,
+      0x01, 0xf4, 0x00, 0xf0, 0x00, 0x00, 0x00, 0x40, 0x9d, 0x5a, 0xf9, 0xe0, 0xd9, 0x7f, 0x8e, 0x34, 0x34, 0x81,
+      0xd9, 0xcd, 0x34, 0x88, 0x5f, 0x81, 0x84, 0x00, 0x00, 0x0e, 0x06, 0x00, 0x00, 0x00, 0x66, 0x66, 0x6d, 0x70,
+      0x65, 0x67, 0x00, 0x00, 0x00, 0x00, 0xff, 0xf8, 0x64, 0x08, 0x00, 0x3f, 0x5e, 0x01, 0x00, 0x05, 0x46, 0x35};
+  constexpr int kHalfLoudest = 16384;
+  const Wave wave = LoadWaveFromMemory(".flac", flac.data(), static_cast<int>(flac.size()));
+  REQUIRE(wave.data != nullptr);
+  CHECK(wave.frameCount == 64);
+  CHECK(wave.sampleRate == 8000);
+  CHECK(wave.channels == 1);
+  REQUIRE(wave.sampleSize == 16);
+  CHECK(std::abs(static_cast<const short*>(wave.data)[0] - kHalfLoudest) <= 1);
+  UnloadWave(wave);
+}
+
+// A FLAC file of 64 samples of 8 bits, one channel at 8000 a second.
+const std::vector<unsigned char> kEightBitFlac = {
+    0x66, 0x4c, 0x61, 0x43, 0x80, 0x00, 0x00, 0x22, 0x00, 0x40, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x01, 0xf4, 0x00, 0x70, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xf8, 0x64, 0x02, 0x00, 0x3f, 0xd9, 0x00, 0x40, 0xb1, 0x23};
+constexpr std::size_t kFlacHeaderBytes = 42;  // what comes before its sounds
+constexpr std::size_t kFlacLengthByte = 25;   // the last byte of its length, in samples (the others are 0)
+
+// The music of these bytes, read from a file on the disk and from memory.
+std::vector<Music> flac_music(const std::vector<unsigned char>& bytes) {
+  const auto folder = test::unique_temp_dir("flac_music");
+  const fs::path file = folder / "music.flac";
+  std::ofstream(file, std::ios::binary)
+      .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+  Music from_disk = load_game_music(file);
+  return {from_disk, LoadMusicStreamFromMemory(".flac", bytes.data(), static_cast<int>(bytes.size()))};
+}
+
+// (cmake/PatchRaylibFlacMusic.cmake, for this test and the two after it.) What the stream holds is
+// what raylib decodes the file to, so its buffers are as large as what is written in them.
+TEST_CASE("a FLAC file of any sample size streams as 16-bit music") {
+  constexpr unsigned int kDecodedBits = 16;
+  for (const Music& music : flac_music(kEightBitFlac)) {
+    REQUIRE(music.ctxData != nullptr);
+    CHECK(music.frameCount == 64);
+    CHECK(music.stream.sampleSize == kDecodedBits);
+    UnloadMusicStream(music);
+  }
+}
+
+TEST_CASE("a FLAC file cut off before its first sounds is no music") {
+  const std::vector<unsigned char> cut(kEightBitFlac.begin(), kEightBitFlac.begin() + kFlacHeaderBytes + 3);
+  for (const Music& music : flac_music(cut)) {
+    CHECK(music.ctxData == nullptr);
+    CHECK(music.frameCount == 0);
+  }
+}
+
+TEST_CASE("a FLAC file that does not say how long it is has its length counted") {
+  std::vector<unsigned char> unsaid = kEightBitFlac;
+  REQUIRE(unsaid[kFlacLengthByte] == 64);
+  unsaid[kFlacLengthByte] = 0;
+  for (const Music& music : flac_music(unsaid)) {
+    REQUIRE(music.ctxData != nullptr);
+    CHECK(music.frameCount == 64);
+    UnloadMusicStream(music);
+  }
 }
