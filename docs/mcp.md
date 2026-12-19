@@ -425,11 +425,18 @@ plays (`host: "player"`, the default), or a [dedicated server](dedicated-server.
 (`host: "server"`) and the guests join its rooms. `players` guests join (default 1, at most 7).
 Each joins through a link of its own that holds what it carries `latency_ms` each way (default 0,
 at most 500), as a network far away would. `jitter_ms` (default 0, at most 500) varies that hold
-by up to so much either way, from chunk to chunk and guest to guest, as a real link's lag does;
-the same settings on every guest, and whole frames of the game, as the lag is. `drop_percent`
+by up to so much either way, from chunk to chunk and guest to guest, as a real link's lag does,
+in whole frames of the game, as the lag is. `drop_percent`
 (default 0, at most 100) drops about that share of the datagrams each machine sends — the host's
 and a server room's too — so poses and input commands are lost on the way as a real network
-loses them, while what goes over TCP still gets through, as it would once sent again. The lag
+loses them, while what goes over TCP still gets through, as it would once sent again.
+`guest_links` gives guests settings of their own in place of those: a list in guest order, an
+entry a guest at most (more entries than `players` is refused), each entry any of `latency_ms`,
+`jitter_ms` and `drop_percent` — a field left out, and a guest past the end of the list, keep the
+run's setting, so a far, lossy guest can play beside a near, clean one
+(`"guest_links": [{"latency_ms": 150, "jitter_ms": 40, "drop_percent": 10}, {"latency_ms": 10}]`).
+A guest's own `drop_percent` drops the datagrams that guest sends; what the host or the server
+sends keeps the run's `drop_percent`, the same to every guest. The lag
 and jitter hold only what goes over TCP: datagrams go straight between the machines, undelayed,
 though the drop takes its share of them. The run plays `frames` frames (default 180, at most
 600) in real time, because the network's timers keep to the real clock: 180 frames take three
@@ -448,7 +455,8 @@ each room of a server, says what it dropped of the guests'
 read on every machine at the end, the server's game too, and `assert` must be true on every one,
 or the call fails and names those where it is not. The answer then says what the game's
 `game.json` makes of a match: `network.max_players` and `network.max_rewind_ms`, and what the
-links did: the lag, how far it varied, and the share of datagrams dropped. When the lag, at its
+links did: the lag, how far it varied, and the share of datagrams dropped — with `guest_links`,
+a guest at a time, and the host's or the server's own drop after them. When a guest's lag, at its
 worst with the jitter, takes a guest past what [`Physics.rewind`](scripting/multiplayer.md) goes
 back, it says so: that guest's shots are judged at the limit. A server plays the game's first scene, so `scene` is
 refused with `host: "server"`. Each machine saves into a folder of its own that goes with the
