@@ -176,10 +176,17 @@ void check_classes(const SceneChecks& checks) {
   for (const auto& [script, place] : checks.attached) check_class(checks, (*engine)->scripts(), script, place);
 }
 
-// The game file's settings that were read but sounded wrong.
+// The game file's settings that were read but sounded wrong: what a build or a section cannot
+// use is a warning here (the game plays with the default standing in), as the engine logs it.
 void add_manifest_warnings(const GameManifest& manifest, CheckReport& report) {
-  for (const std::string& warning : manifest.physics_warnings) report.warnings.push_back(warning);
-  for (const std::string& warning : manifest.texture_warnings) report.warnings.push_back(warning);
+  for (const std::string* warning : {&manifest.android_error, &manifest.id_error}) {
+    if (!warning->empty()) report.warnings.push_back(*warning);
+  }
+  for (const std::vector<std::string>* warnings :
+       {&manifest.physics_warnings, &manifest.texture_warnings, &manifest.servers_warnings,
+        &manifest.navigation_warnings, &manifest.movement_warnings, &manifest.ui_warnings}) {
+    for (const std::string& warning : *warnings) report.warnings.push_back(warning);
+  }
 }
 
 }  // namespace
@@ -200,7 +207,7 @@ std::vector<std::string> script_files(const fs::path& scripts_dir) {
 void check_game_file(const fs::path& game_dir, CheckReport& report) {
   const GameManifest manifest = read_game_manifest(game_dir);
   for (const std::string* error : {&manifest.max_bodies_error, &manifest.tick_hz_error, &manifest.prefab_budget_error,
-                                   &manifest.pack_files_error}) {
+                                   &manifest.pack_files_error, &manifest.script_budget_error}) {
     if (!error->empty()) report.errors.push_back(*error);
   }
   for (const std::string& problem : network_problems(manifest)) report.errors.push_back(problem);

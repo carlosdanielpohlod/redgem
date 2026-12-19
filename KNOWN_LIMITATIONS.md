@@ -1139,9 +1139,11 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   `images/`, and goes into the scene's file.
 - A script that makes a camera of its own while the game plays can still take a `game_shot`
   picture over, lens and all.
-- MCP's `project` tool checks a write as `redgem check` does: `game.json`'s physics, input and
-  menu sections, and what the locales, dialogues and quests name of each other. Other sections of
-  `game.json` and items no quest names are written as given. It edits files only: an open editor
+- MCP's `project` tool checks a write as `redgem check` does: what `game.json` says that cannot
+  be used (its physics, network, textures, servers, navigation, movement validation, interface,
+  Android and id sections, its script budget, input and menu), and what the locales, dialogues
+  and quests name of each other. Items no quest names are written as given. It edits files only:
+  an open editor
   sees a new scene once it rescans its files, and a game must be restarted to read changed
   settings.
 - The Agent panel ([docs/assistants.md](docs/assistants.md#the-agent-panel)) sends and shows text

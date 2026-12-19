@@ -300,7 +300,11 @@ check: 3 errors, 0 warnings (12 scripts, 2 scenes)
 
 Without playing the game it checks that every script compiles, every scene reads (with what the
 loader warns of), every script a scene attaches is there and defines the class its name says, and
-every `sky_image` is in `images/`. It lists a screenful of problems (`--all` lists every one).
+every `sky_image` is in `images/`. What `game.json` says that cannot be used is said too: a value
+the game would silently replace with a default (its script budget, tick rate, body limit, network
+rates, prefab budget, `pack_files`) is an error, and a section a build or a part of the game
+cannot use (Android, id, servers, navigation, movement validation, interface, textures, physics
+layers) is a warning. It lists a screenful of problems (`--all` lists every one).
 
 `--run-tests` then runs the game's own tests (`tests/*_test.rb`, see
 [Testing your game](testing.md)) with `redgem-test`, system tests with no window, and adds a line

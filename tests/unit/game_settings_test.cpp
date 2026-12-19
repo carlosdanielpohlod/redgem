@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -284,6 +285,27 @@ TEST_CASE("a game's builds pack its files unless game.json says pack_files: fals
   CHECK(mistyped.pack_files_error.find("pack_files") != std::string::npos);
   CHECK(read_game_manifest(game_saying(R"({"pack_files": false})")).pack_files_error.empty());
   CHECK_FALSE(read_game_settings(game_saying(R"({"pack_files": false})")).pack_files);
+}
+
+TEST_CASE("redgem check says what is wrong with the rest of game.json, not only physics and network") {
+  tools::CheckReport report;
+  const std::filesystem::path game = game_saying(R"({"script_budget_ms": "soon", "id": "Not An Id!",
+      "ui": {"match": "stretch"}, "navigation": {"cell_size": -1}})");
+  tools::check_game_file(game, report);
+  REQUIRE(report.errors.size() == 1);
+  CHECK(report.errors[0].find("script_budget_ms") != std::string::npos);
+  const auto warned = [&report](const std::string& word) {
+    return std::any_of(report.warnings.begin(), report.warnings.end(),
+                       [&word](const std::string& warning) { return warning.find(word) != std::string::npos; });
+  };
+  CHECK(warned("id must look like"));
+  CHECK(warned("ui"));
+  CHECK(warned("navigation"));
+
+  tools::CheckReport fine;
+  tools::check_game_file(game_saying(R"({"script_budget_ms": 2000, "id": "com.studio.coins"})"), fine);
+  CHECK(fine.errors.empty());
+  CHECK(fine.warnings.empty());
 }
 
 TEST_CASE("redgem check calls a pack_files that is no boolean an error") {
