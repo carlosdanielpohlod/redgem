@@ -149,8 +149,7 @@ TEST_CASE("a checkpoint with no clock leaves it as it is; one whose clock cannot
        "Save[:bad] = { 'scene' => Game.scene_name, 'objects' => [],"
        " 'clock' => { 'seconds' => -5.0, 'speed' => 60.0 } }");
   ruby(*engine, "GameClock.speed = 0.0; GameClock.set(hour: 9, minute: 45, day: 4)");
-  CHECK(ruby(*engine, "Save.restore_checkpoint(:old); [GameClock.to_s, GameClock.day].inspect") ==
-        R"(["09:45", 4])");
+  CHECK(ruby(*engine, "Save.restore_checkpoint(:old); [GameClock.to_s, GameClock.day].inspect") == R"(["09:45", 4])");
   CHECK(ruby(*engine, "begin; Save.restore_checkpoint(:bad); rescue ArgumentError; 'no'; end") == "no");
   CHECK(ruby(*engine, "[GameClock.to_s, GameClock.day, GameClock.speed].inspect") == R"(["09:45", 4, 0.0])");
 }
