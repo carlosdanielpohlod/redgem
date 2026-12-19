@@ -91,13 +91,20 @@ class Interactor < Behaviour
   # A frame with the focus settled: the prompt is drawn, and what the player does with :interact
   # (or the prompt) is acted on.
   def act(dt)
-    tapped, prompt_held = @target && prompt? ? draw_prompt : [false, false]
-    held = Input.action?(Interaction::ACTION, pad: pad) || prompt_held
+    tapped, prompt_held = prompt_frame
+    held = held?(prompt_held)
     release_hold unless held
     return cancel_hold unless @target
 
     @target.hold_seconds.positive? ? hold(dt, held) : press(tapped)
   end
+
+  # The prompt drawn for the focus there is: whether it was tapped, and whether it is held down.
+  # With nothing in focus, or no prompt asked for, neither.
+  def prompt_frame = @target && prompt? ? draw_prompt : [false, false]
+
+  # Whether :interact is held down now, by the action or by the prompt itself.
+  def held?(prompt_held) = Input.action?(Interaction::ACTION, pad: pad) || prompt_held
 
   # A press (or a tap) on one that is not held to use.
   def press(tapped)
@@ -167,12 +174,17 @@ class Interactor < Behaviour
 
   # A hold's bar over its prompt: the track, and over it as much of it as the hold has got.
   def draw_hold_bar(box)
-    bar = { x: box[:x], y: box[:y] - HOLD_BAR_GAP - HOLD_BAR_HEIGHT, width: box[:width], height: HOLD_BAR_HEIGHT }
-    UI.rect(**bar, color: UI.theme[:colors, :track], alpha: UI.theme[:colors, :track_alpha],
-            radius: HOLD_BAR_HEIGHT / 2)
+    bar = hold_bar(box)
+    theme = UI.theme
+    UI.rect(**bar, color: theme[:colors, :track], alpha: theme[:colors, :track_alpha], radius: HOLD_BAR_HEIGHT / 2)
     filled = (bar[:width] * hold_progress).to_i
-    UI.rect(**bar.merge(width: filled), color: UI.theme[:colors, :accent], radius: HOLD_BAR_HEIGHT / 2) if
-      filled.positive?
+    fill = bar.merge(width: filled)
+    UI.rect(**fill, color: theme[:colors, :accent], radius: HOLD_BAR_HEIGHT / 2) if filled.positive?
+  end
+
+  # Where a hold's bar sits: over the prompt's box, as wide as it.
+  def hold_bar(box)
+    { x: box[:x], y: box[:y] - HOLD_BAR_GAP - HOLD_BAR_HEIGHT, width: box[:width], height: HOLD_BAR_HEIGHT }
   end
 
   # The name of the :interact binding the player would reach for: a gamepad's while one is

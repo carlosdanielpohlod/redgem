@@ -83,8 +83,6 @@ class InteractionTest < RedGemTest::Case
   SIDEWAYS = 45.0           # degrees off the actor's forward
   BEHIND = Vector3.new(0, 0, 1)
   FRAME = 1.0 / 60
-  HOLD = 0.5                # seconds a hold-to-use is held for
-  HALF_HOLD = HOLD / 2
 
   def setup
     Interaction.__scene_reset
@@ -246,6 +244,13 @@ class InteractionTest < RedGemTest::Case
     error = assert_raises(ArgumentError) { Interaction.on(:poke) { nil } }
     assert error.message.include?(":poke")
   end
+end
+
+# What the Interactor does frame by frame: the focus it keeps, the prompt it shows, and holding
+# :interact to use what is in focus.
+class InteractorTest < InteractionTest
+  HOLD = 0.5                # seconds a hold-to-use is held for
+  HALF_HOLD = HOLD / 2
 
   def new_interactor(**settings)
     interactor = Interactor.new
@@ -369,7 +374,7 @@ class InteractionTest < RedGemTest::Case
     target.game_object.props[:hold_seconds] = HOLD
     assert_in_delta HOLD, target.tap(&:start).hold_seconds
     target.hold_seconds = 0
-    assert_in_delta 0.0, target.hold_seconds, "and can change while playing"
+    assert_in_delta 0.0, target.hold_seconds, 1e-3, "and can change while playing"
   end
 
   def test_the_prompt_of_a_hold_says_to_hold
@@ -383,7 +388,7 @@ class InteractionTest < RedGemTest::Case
 end
 
 # A conversation that the press of :interact ends must not also use what the hero faces that frame.
-class TalkingInteractionTest < InteractionTest
+class TalkingInteractionTest < InteractorTest
   LINE = { "start" => "a", "nodes" => { "a" => { "text" => "t", "end" => true } } }.freeze
 
   def setup
