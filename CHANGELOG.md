@@ -48,6 +48,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - `--input plan.json` works with `--record` and `--play`: the game is played in its window with the
   keys, mouse, gamepads and touches of the file `redgem run --input` reads, so a recorded take of
   real play can be shot again exactly.
+- Input replay plays every finger at once: an event's `"touches"` lists them (each with an `id`
+  that stays the same while it is down, and `"tap": true` for one frame only), the first of them
+  the pointer and together they work a phone's on-screen controls — the stick under the left
+  thumb, A, B and Start under the right — standing in for the first gamepad, as on a phone. The
+  one-finger `"touch"` and `"tap"` read as before.
 - The sunlight in fog is shadowed (and the glow `fog_sun_scatter` adds): with shadows on, fog in the shade of a roof,
   a hill or a wood's crowns takes no sunlight, so shafts of light fall between trunks and through
   windows.

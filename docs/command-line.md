@@ -179,7 +179,7 @@ with an error when a script failed. `--scene level2` starts on another scene. Wh
 goes to a folder of the run's own, deleted afterwards: a run never touches your progress.
 
 `--input plan.json` plays input from a JSON list of events, each at a zero-based frame. An event
-holds keys, mouse buttons, gamepads and a finger on the screen until the next one, and may click,
+holds keys, mouse buttons, gamepads and fingers on the screen until the next one, and may click,
 tap or turn the wheel for its frame only:
 
 ```json
@@ -189,12 +189,15 @@ tap or turn the wheel for its frame only:
   {"frame": 45, "pads": [{"pad": 0, "buttons": ["a"], "axes": {"left_x": -1}}]},
   {"frame": 60, "touch": {"x": 0.5, "y": 0.5, "normalized": true}},
   {"frame": 90, "tap": {"x": 100, "y": 200}},
+  {"frame": 105, "touches": [{"id": 1, "x": 100, "y": 180}, {"id": 2, "x": 582, "y": 288, "tap": true}]},
   {"frame": 120, "keys": []}
 ]
 ```
 
 Points are in screen pixels, or fractions of the screen with `"normalized": true`; a finger is
-the pointer, as on a phone. `--seed`, `--assert`, `--until` and `--print` make a run that checks
+the pointer, as on a phone. `"touches"` lists every finger at once: the first is the pointer, and
+together they work a phone's on-screen controls (the stick and buttons standing in for the first
+gamepad). `--seed`, `--assert`, `--until` and `--print` make a run that checks
 itself; [Making games with an AI assistant](assistants.md#repeating-a-headless-session) has every field.
 
 `--profile` times each frame and samples the scripts, as `Debug.profiling = true` does in the

@@ -22,6 +22,8 @@ constexpr const char* kMouseField = "mouse";
 constexpr const char* kPadsField = "pads";
 constexpr const char* kTouchField = "touch";
 constexpr const char* kTapField = "tap";
+constexpr const char* kTouchesField = "touches";
+constexpr const char* kIdField = "id";
 constexpr const char* kXField = "x";
 constexpr const char* kYField = "y";
 constexpr const char* kNormalizedField = "normalized";
@@ -31,10 +33,12 @@ constexpr const char* kWheelField = "wheel";
 constexpr const char* kPadField = "pad";
 constexpr const char* kAxesField = "axes";
 
-const Fields kEventFields = {kFrameField, kKeysField, kMouseField, kPadsField, kTouchField, kTapField};
-const Fields kInputFields = {kKeysField, kMouseField, kPadsField, kTouchField, kTapField};
-const Fields kPointerFields = {kMouseField, kTouchField, kTapField};  // all of them move the one pointer
+const Fields kEventFields = {kFrameField, kKeysField, kMouseField, kPadsField, kTouchField, kTapField, kTouchesField};
+const Fields kInputFields = {kKeysField, kMouseField, kPadsField, kTouchField, kTapField, kTouchesField};
+// All of them move the one pointer.
+const Fields kPointerFields = {kMouseField, kTouchField, kTapField, kTouchesField};
 const Fields kPointFields = {kXField, kYField, kNormalizedField};
+const Fields kFingerFields = {kIdField, kXField, kYField, kNormalizedField, kTapField};
 const Fields kMouseFields = {kXField, kYField, kNormalizedField, kButtonsField, kClickField, kWheelField};
 const Fields kPadFields = {kPadField, kButtonsField, kAxesField};
 
@@ -46,6 +50,8 @@ constexpr double kStickLeast = -1.0;
 constexpr double kTriggerLeast = 0.0;
 constexpr double kAxisMost = 1.0;
 constexpr std::size_t kLastPad = kMaxGamepads - 1;
+constexpr std::size_t kMostFingers = 10;  // as many as a phone's screen tells apart
+constexpr int kMostTouchId = 2147483647;
 
 template <typename T>
 using NameReader = std::optional<T> (*)(const std::string&);
@@ -254,6 +260,38 @@ std::string read_touch(const Json& value, bool tap, RunInput& event) {
   return problem;
 }
 
+// One finger of `touches`: the `number`-th listed, whose id it takes when it names none of its own.
+std::string read_finger(const Json& value, std::size_t number, RunTouch& finger) {
+  if (!value.is_object()) return not_an_object(kTouchesField);
+  const auto id = whole_within(field_or(value, kIdField, Json(number)), 0.0, static_cast<double>(kMostTouchId));
+  if (!id) return tr("project.run.bad_touch_id", {{"most", std::to_string(kMostTouchId)}});
+  const auto tap = flag_of(value, kTapField);
+  if (!tap) return tr("project.run.bad_tap");
+  finger.id = static_cast<int>(*id);
+  finger.tap = *tap;
+  return first_problem({check_fields(value, kFingerFields), read_point(value, finger.at)});
+}
+
+bool has_finger(const std::vector<RunTouch>& fingers, int id) {
+  return std::any_of(fingers.begin(), fingers.end(), [id](const RunTouch& finger) { return finger.id == id; });
+}
+
+std::string read_touches(const Json& value, RunInput& event) {
+  if (!value.is_array() || value.size() > kMostFingers)
+    return tr("project.run.bad_touches", {{"most", std::to_string(kMostFingers)}});
+  std::vector<RunTouch> fingers;
+  for (std::size_t number = 0; number < value.size(); ++number) {
+    RunTouch finger;
+    const std::string problem = read_finger(value.at(number), number, finger);
+    if (!problem.empty()) return problem;
+    if (has_finger(fingers, finger.id))
+      return tr("project.run.duplicate_touch", {{"id", std::to_string(finger.id)}});
+    fingers.push_back(finger);
+  }
+  event.touches = std::move(fingers);
+  return {};
+}
+
 std::string read_devices(const Json& value, RunInput& event) {
   return first_problem(
       {read_optional(value, kKeysField,
@@ -261,7 +299,9 @@ std::string read_devices(const Json& value, RunInput& event) {
        read_optional(value, kMouseField, [&event](const Json& mouse) { return read_mouse(mouse, event); }),
        read_optional(value, kPadsField, [&event](const Json& pads) { return read_pads(pads, event); }),
        read_optional(value, kTouchField, [&event](const Json& touch) { return read_touch(touch, false, event); }),
-       read_optional(value, kTapField, [&event](const Json& tap) { return read_touch(tap, true, event); })});
+       read_optional(value, kTapField, [&event](const Json& tap) { return read_touch(tap, true, event); }),
+       read_optional(value, kTouchesField,
+                     [&event](const Json& touches) { return read_touches(touches, event); })});
 }
 
 struct ScreenPoint {
@@ -299,6 +339,17 @@ void apply_touch(ScriptedInputSource& source, const RunTouch& touch, RunScreen s
   source.set_mouse_button(MouseButton::Left, true);
 }
 
+// The fingers down on the screen, and the pointer under the first of them, as a phone gives it.
+void apply_touches(ScriptedInputSource& source, const std::vector<RunTouch>& fingers, RunScreen screen) {
+  std::vector<TouchPoint> touches;
+  for (const RunTouch& finger : fingers) {
+    const ScreenPoint at = on_screen(finger.at, screen);
+    touches.push_back({finger.id, at.x, at.y});
+  }
+  source.set_touches(std::move(touches), screen.width, screen.height);
+  if (!fingers.empty()) apply_touch(source, fingers.front(), screen);
+}
+
 bool holds(const RunMouse& mouse, MouseButton button) {
   return std::find(mouse.buttons.begin(), mouse.buttons.end(), button) != mouse.buttons.end();
 }
@@ -309,11 +360,27 @@ void end_clicks(ScriptedInputSource& source, const RunMouse& mouse) {
   }
 }
 
-bool is_tap(const RunInput& event) { return event.touch && event.touch->tap; }
+// Whether the pointer goes down for this frame only: a tap, or a first finger that taps.
+bool is_tap(const RunInput& event) {
+  if (event.touch) return event.touch->tap;
+  return event.touches && !event.touches->empty() && event.touches->front().tap;
+}
+
+// Whether any finger taps: down for this frame only, held fingers beside it or not.
+bool taps(const RunInput& event) {
+  if (event.touch) return event.touch->tap;
+  return event.touches && std::any_of(event.touches->begin(), event.touches->end(),
+                                      [](const RunTouch& finger) { return finger.tap; });
+}
 
 bool clicks(const RunInput& event) { return event.mouse && !event.mouse->clicks.empty(); }
 
-bool holds_finger(const RunInput& event) { return event.touch && !event.touch->tap; }
+// Whether a finger stays down past this frame, keeping the pointer's button held.
+bool holds_finger(const RunInput& event) {
+  if (event.touch) return !event.touch->tap;
+  return event.touches && std::any_of(event.touches->begin(), event.touches->end(),
+                                      [](const RunTouch& finger) { return !finger.tap; });
+}
 
 bool mouse_holds(const RunInput& event, MouseButton button) { return event.mouse && holds(*event.mouse, button); }
 
@@ -338,7 +405,7 @@ std::string read_run_input(const nlohmann::json& value, long long frames, RunInp
       {check_fields(value, kEventFields), read_frame(value, frames, event), read_devices(value, event)});
 }
 
-bool lasts_one_frame(const RunInput& event) { return is_tap(event) || clicks(event); }
+bool lasts_one_frame(const RunInput& event) { return taps(event) || clicks(event); }
 
 bool hides_press(const RunInput& before, const RunInput& event) {
   if (is_tap(event) && holds_button(before, MouseButton::Left)) return true;
@@ -362,12 +429,26 @@ void apply_run_input(ScriptedInputSource& source, const RunInput& event, RunScre
   apply_pads(source, event, plugged);
   source.set_touch_pointer(event.touch.has_value());
   if (event.touch) apply_touch(source, *event.touch, screen);
+  if (event.touches) {
+    apply_touches(source, *event.touches, screen);
+  } else {
+    source.clear_touches();
+  }
 }
 
-void end_run_pulses(ScriptedInputSource& source, const RunInput& event) {
+void end_run_pulses(ScriptedInputSource& source, const RunInput& event, RunScreen screen) {
   source.set_mouse_wheel(0.0f);
   if (event.mouse) end_clicks(source, *event.mouse);
-  if (is_tap(event)) source.set_mouse_button(MouseButton::Left, false);
+  if (event.touch && event.touch->tap) source.set_mouse_button(MouseButton::Left, false);
+  if (event.touches && taps(event)) {
+    // The tapping fingers lift; the held ones stay, the pointer under the first of them.
+    std::vector<RunTouch> held;
+    for (const RunTouch& finger : *event.touches) {
+      if (!finger.tap) held.push_back(finger);
+    }
+    apply_touches(source, held, screen);
+    if (held.empty()) source.set_mouse_button(MouseButton::Left, false);
+  }
 }
 
 }  // namespace redgem::tools
