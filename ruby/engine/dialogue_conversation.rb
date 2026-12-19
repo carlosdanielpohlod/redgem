@@ -62,7 +62,8 @@ module Dialogue
     # choices goes on by itself when its clip ends; continue skips it.
     def speaking? = @voice&.playing? || false
 
-    # The line, the speaker's name and each choice fill their {placeholders} from GameVariables.
+    # The line, the speaker's name and each choice fill their {placeholders} from GameVariables
+    # and the game's placeholder source (see Dialogue.placeholder_source).
     def text = text_key && Dialogue.shown(text_key)
     def speaker_name = speaker_key && Dialogue.shown(speaker_key)
 

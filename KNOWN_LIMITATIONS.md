@@ -786,15 +786,19 @@ promise of how it will be closed.
 
 ### Gameplay API
 
-- A dialogue's texts fill their placeholders from GameVariables only. GameVariables hold only nil,
-  true, false, numbers and texts (at most 1024 of them), which a game saves itself. A machine has one
-  conversation at a time (two local players cannot talk at once), and over the network a speaker
-  without a NetworkSync is found on the client by its name. The DialogueBox has one look (a game
-  that wants another draws its own from `Dialogue.current`) and does not stop the hero while it
-  shows. A line's voice is heard only on the machine of the player in the conversation, and voice
-  clips are files (no text-to-speech). A mouth follows a voice's loudness, not its sounds (no
-  visemes or lip sync); the raylib backend measures at most 8 voices at once (another one waits for
-  a meter to be free, its mouth shut until then), and a jaw turns about its own X axis only.
+- A dialogue's texts fill their placeholders from GameVariables and the game's placeholder source
+  (`Dialogue.placeholder_source`, a Hash or a callable asked by name for what GameVariables has no
+  value for); the source is each machine's own, so over the network a placeholder it fills can
+  differ per player, and conditions and effects still read GameVariables only. GameVariables hold
+  only nil, true, false, numbers and texts (at most 1024 of them), which a game saves itself. A
+  machine has one conversation at a time (two local players cannot talk at once), and over the
+  network a speaker without a NetworkSync is found on the client by its name. The DialogueBox has
+  one look (a game that wants another draws its own from `Dialogue.current`) and does not stop the
+  hero while it shows. A line's voice is heard only on the machine of the player in the
+  conversation, and voice clips are files (no text-to-speech). A mouth follows a voice's loudness,
+  not its sounds (no visemes or lip sync); the raylib backend measures at most 8 voices at once
+  (another one waits for a meter to be free, its mouth shut until then), and a jaw turns about its
+  own X axis only.
 - Quests share the 1024 GameVariables entries. Each quest uses one entry and each objective
   with progress uses another. The host accepts reports of collection, delivery, defeats and
   arrival from its clients. Custom checks run where a `QuestTracker` is active.

@@ -7606,7 +7606,25 @@
           "static": true,
           "params": [],
           "returns": {"type": "Hash[Symbol, untyped]"},
-          "about": "what a line's, a speaker's and a choice's {placeholders} are filled from: every GameVariable, by its name"
+          "about": "what a line's, a speaker's and a choice's {placeholders} can be filled from, by name: every GameVariable, and a Hash placeholder source's values for the names GameVariables has none for (a callable source is asked by name as a text is shown, so its values are not here)"
+        },
+        {
+          "name": "placeholder_source",
+          "stability": "experimental",
+          "static": true,
+          "params": [],
+          "returns": {"type": "Hash[String | Symbol, untyped] | Proc | nil"},
+          "about": "the game's own source of {placeholder} values for the names GameVariables has no value for, or nil"
+        },
+        {
+          "name": "placeholder_source=",
+          "stability": "experimental",
+          "static": true,
+          "params": [
+            {"name": "source", "type": "Hash[String | Symbol, untyped] | Proc | nil"}
+          ],
+          "returns": {"type": "Hash[String | Symbol, untyped] | Proc | nil"},
+          "about": "sets the game's own source of {placeholder} values: a Hash by name (read as a text is shown), something callable with a placeholder's name (a String) answering its value (nil: no value), or nil for none; it is this machine's own and lasts until the next level is loaded"
         },
         {
           "name": "shown",
@@ -7616,7 +7634,7 @@
             {"name": "key", "type": "String | Symbol"}
           ],
           "returns": {"type": "String"},
-          "about": "the text of a dialogue's I18n key with its {placeholders} filled from GameVariables"
+          "about": "the text of a dialogue's I18n key with its {placeholders} filled from GameVariables and the placeholder source"
         },
         {
           "name": "stop",

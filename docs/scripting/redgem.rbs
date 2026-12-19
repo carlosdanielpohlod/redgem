@@ -2423,10 +2423,16 @@ module Dialogue
   # whether this machine's player is in a conversation, or left one this frame
   %a{redgem:experimental}
   def self.busy?: () -> bool
-  # what a line's, a speaker's and a choice's {placeholders} are filled from: every GameVariable, by its name
+  # what a line's, a speaker's and a choice's {placeholders} can be filled from, by name: every GameVariable, and a Hash placeholder source's values for the names GameVariables has none for (a callable source is asked by name as a text is shown, so its values are not here)
   %a{redgem:experimental}
   def self.placeholders: () -> Hash[Symbol, untyped]
-  # the text of a dialogue's I18n key with its {placeholders} filled from GameVariables
+  # the game's own source of {placeholder} values for the names GameVariables has no value for, or nil
+  %a{redgem:experimental}
+  def self.placeholder_source: () -> (Hash[String | Symbol, untyped] | Proc | nil)
+  # sets the game's own source of {placeholder} values: a Hash by name (read as a text is shown), something callable with a placeholder's name (a String) answering its value (nil: no value), or nil for none; it is this machine's own and lasts until the next level is loaded
+  %a{redgem:experimental}
+  def self.placeholder_source=: (Hash[String | Symbol, untyped] | Proc | nil source) -> (Hash[String | Symbol, untyped] | Proc | nil)
+  # the text of a dialogue's I18n key with its {placeholders} filled from GameVariables and the placeholder source
   %a{redgem:experimental}
   def self.shown: (String | Symbol key) -> String
   # ends the conversation this machine's player is in

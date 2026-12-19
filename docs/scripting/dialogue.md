@@ -61,7 +61,7 @@ conversations itself calls `Dialogue.start("baker", actor: hero, speaker: baker)
 
 | Key | What it is |
 |---|---|
-| `text` | The line: an I18n key. Every node has one. Its `{placeholders}` show GameVariables. |
+| `text` | The line: an I18n key. Every node has one. Its `{placeholders}` show GameVariables and the placeholder source (see [Placeholders](#placeholders)). |
 | `speaker` | Who says it: the I18n key of the name shown. |
 | `voice` | A sound in `sounds/` for the line, named as `Audio.play` names one (`"baker/hello"` is `sounds/baker/hello.ogg`). See [Voice](#voice). |
 | `effects` | What happens as the conversation reaches the node. |
@@ -121,6 +121,35 @@ Save.write(:variables, GameVariables.to_h) # and GameVariables.replace(Save.read
 A name is a text of at most 64 bytes, and a value is `nil`, `true`, `false`, a number or a text of
 at most 1024 bytes; a game holds at most 1024 of them. They last as levels change, until the game
 ends.
+
+## Placeholders
+
+A line's, a speaker's and a choice's `{placeholders}` are filled from `GameVariables`. For a name
+they have no value for, the game's own **placeholder source** is asked: values that are this
+machine's, or worked out as the line is shown (the hero's name, how much of an item the player
+carries, the time of day), which do not belong in the shared, host-owned `GameVariables`.
+
+```ruby
+Dialogue.placeholder_source = { hero: hero.name, town: "Milltown" }
+Dialogue.placeholder_source = ->(name) do
+  Inventory.count(name.delete_prefix("item:")) if name.start_with?("item:")
+end
+```
+
+A Hash is read as the text is shown, so changing it changes what shows; its keys are names, as
+Strings or Symbols. Something callable is called with the placeholder's name (a String), only for
+a name `GameVariables` has no value for and only for the names the text asks for, so
+`{item:flour}` above shows how much flour the player carries. A value shows as its `to_s`; `nil`
+is no value, and the placeholder then shows as written (`{missing}`), as one nothing has a value
+for does. `Dialogue.placeholders` lists what can be filled from by name: every `GameVariable`,
+and a Hash source's values for the names `GameVariables` has none for (a callable source is asked
+by name as a text is shown, so its values are not listed).
+
+`Dialogue.placeholder_source = nil` takes the source away. It lasts until the next level is
+loaded, as what `Dialogue.on` registers does, so a scene sets it as it starts. Over the network
+it is each machine's own: the same line can show each player their own hero's name, while a
+`GameVariable` shows everyone the same. Conditions and effects still read and change
+`GameVariables` only.
 
 ## Quests
 
@@ -209,7 +238,7 @@ changed. A step the host would not take (a choice whose conditions do not hold t
 happen, and the client is put back where the host is. `Dialogue.start` raises on a client, and so
 does setting a `GameVariables` value there. A newcomer hears of every variable as it joins. A
 line's voice plays on the machine of the player in the conversation: the other players do not hear
-it.
+it. A [placeholder source](#placeholders) is each machine's own, and is not sent over the network.
 
 ## Checking dialogues
 

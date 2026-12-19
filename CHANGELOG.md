@@ -25,6 +25,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- A dialogue's `{placeholders}` can show the game's own values besides `GameVariables`:
+  `Dialogue.placeholder_source` is a Hash by name or something callable with a placeholder's name,
+  asked only for a name `GameVariables` has no value for (the hero's name, an inventory count, the
+  time of day). It is each machine's own over the network, and lasts until the next level is
+  loaded.
 - `redirects:` in `HTTP.get` and its kin says how many redirects to follow, a whole number up to
   50 (`redirects: 20` for a longer chain than the usual 10, `redirects: 2` to stop sooner);
   `true` and `false` say what they said, and anything else is refused at once.
