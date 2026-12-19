@@ -25,9 +25,10 @@ class PlainStream : public HttpStream {
   }
 
   Flow receive(std::vector<std::uint8_t>& into) override {
+    const std::size_t before = into.size();
     const IoStatus status = socket_.read(into, kReadBytes);
     // (An end that came with the last bytes is seen at the next call.)
-    if (!into.empty()) return Flow::Moved;
+    if (into.size() > before) return Flow::Moved;
     return status == IoStatus::Closed ? Flow::Ended : Flow::WantRead;
   }
 

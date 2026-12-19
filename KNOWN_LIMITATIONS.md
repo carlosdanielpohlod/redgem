@@ -904,8 +904,9 @@ promise of how it will be closed.
   an error and the constant is put back, but only once its code has run: the file's top-level
   code, the console line, or (for a method that does it) the frame's updates. Until then, the
   engine's calls that use the name fail with Ruby errors.
-- No unit tests for the socket layer or the web requests' TLS stream on its own (only through
-  requests; game connections' TLS is tested over loopback sockets only).
+- The socket layer and the web requests' TLS stream are tested on their own only over loopback
+  sockets on this machine, as game connections' TLS is: no unit test covers a real network or
+  another machine's stack.
 
 ### Shipping
 

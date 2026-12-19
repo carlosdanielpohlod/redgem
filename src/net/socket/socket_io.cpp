@@ -21,11 +21,11 @@ constexpr std::size_t kReadChunkBytes = 16 * 1024;
 constexpr std::size_t kMostBytesSentAtOnce = 256 * 1024;
 constexpr float kMillisecondsPerSecond = 1000.0f;
 
-// Appends what one call takes from a connection to `into`. How many bytes that was: 0 when the
-// other side hung up, negative when nothing came (see would_block).
-std::ptrdiff_t read_chunk(NativeSocket socket, std::vector<std::uint8_t>& into) {
+// Appends what one call takes from a connection to `into`, `most` bytes at most. How many bytes
+// that was: 0 when the other side hung up, negative when nothing came (see would_block).
+std::ptrdiff_t read_chunk(NativeSocket socket, std::vector<std::uint8_t>& into, std::size_t most) {
   char chunk[kReadChunkBytes];
-  const auto count = recv(socket, chunk, sizeof(chunk), 0);
+  const auto count = recv(socket, chunk, static_cast<int>(std::min(most, sizeof(chunk))), 0);
   if (count > 0) into.insert(into.end(), chunk, chunk + count);
   return static_cast<std::ptrdiff_t>(count);
 }
@@ -77,7 +77,7 @@ IoStatus Socket::read(std::vector<std::uint8_t>& into, std::size_t limit) {
   if (!valid()) return IoStatus::Closed;
   std::size_t got = 0;
   while (got < limit) {
-    const std::ptrdiff_t count = read_chunk(native(handle_), into);
+    const std::ptrdiff_t count = read_chunk(native(handle_), into, limit - got);
     if (count == 0) return IoStatus::Closed;  // hung up
     if (count < 0) return nothing_more(got);
     got += static_cast<std::size_t>(count);

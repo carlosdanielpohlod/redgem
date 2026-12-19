@@ -203,6 +203,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A socket read now takes at most the bytes its caller asked for (the rest waits for the next
+  read), instead of up to a whole chunk past that limit; a plain web-request stream likewise
+  no longer reports an arrival when nothing arrived.
 - A mesh whose shape key is weighted past whole (`face.morph(:Smile, 2.5)`) is no longer culled
   where the key takes it: its culling bounds grow by the excess share of the keys' reach.
 - The sound listener shakes with `Camera.main`: a `Camera.shake` moves and turns the ears with the
