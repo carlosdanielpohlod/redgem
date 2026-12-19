@@ -25,6 +25,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `upright: true` in `Particles.burst` and `Particles.emitter`: each picture starts as it was drawn,
+  as a flame's must, instead of turned any which way.
 - MCP `scene_edit` takes `object_assignments` (`[{"object": ..., "assignments": [...]}]`) for `set`
   and `duplicate`: words of their own per object, set after the shared `assignments`. For
   `duplicate` an entry names the object copied and its words land on the copy, so a row of copies

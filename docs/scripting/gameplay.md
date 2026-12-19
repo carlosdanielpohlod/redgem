@@ -1514,6 +1514,7 @@ server, returns inactive emitter handles and does not allocate or simulate emitt
 | `image` | A picture from the game's `images/` folder drawn on each particle, tinted by `color` | a soft dot |
 | `frames`, `fps` | The image is a sprite sheet of `[columns, rows]` pictures, read like a page; `fps` of them a second, round and round, or all of them once over the particle's life without one | one picture |
 | `spin` | Degrees per second each picture turns | 0 |
+| `upright` | Each picture starts as it was drawn, as flames need, not turned any which way | `false` |
 | `lit` | Takes the light of the sun, the sky and the lights near it, as smoke and dust do (glowing ones shine with their own light either way) | `false` |
 | `soft` | Meters over which it fades where it meets the ground or a wall, instead of cutting a hard line into it | 0 |
 
@@ -1529,8 +1530,8 @@ or alpha does what particles always did: it holds for half the life, then the si
 
 ```ruby
 # A flame that licks (an 8 x 4 sheet at 30 pictures a second), shrinking from yellow to a dark ember.
-Particles.burst(torch, count: 1, image: :flame_sheet, frames: [8, 4], fps: 30, glow: true, soft: 0.3,
-                size: [0.5, 0.6, 0.15], color: [[255, 230, 160], [255, 120, 30], [70, 25, 15]], life: 0.6)
+Particles.burst(torch, count: 1, image: :flame_sheet, frames: [8, 4], fps: 30, upright: true, glow: true,
+                soft: 0.3, size: [0.5, 0.6, 0.15], color: [[255, 230, 160], [255, 120, 30], [70, 25, 15]], life: 0.6)
 
 # Smoke that grows as it rises, fades in and out, and darkens in the shade.
 Particles.burst(chimney, count: 1, image: :smoke, lit: true, soft: 1.0, size: [0.5, 2.5],

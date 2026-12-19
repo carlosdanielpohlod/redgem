@@ -142,6 +142,22 @@ TEST_CASE("particles with a picture share it, start turned any which way and kee
   CHECK(system.particles()[kBurstCount].angle == doctest::Approx(particles[kBurstCount].angle));  // no spin asked
 }
 
+TEST_CASE("upright particles start with their picture as it was drawn, and turn only when asked to") {
+  ParticleSystem system;
+  ParticleBurst flames = sparks();
+  flames.image = "flame";
+  flames.upright = true;
+  system.burst(flames);
+  for (const Particle& particle : system.particles()) CHECK(particle.angle == 0.0f);
+  system.update(kStep);
+  CHECK(system.particles().front().angle == 0.0f);
+  system.clear();
+  flames.spin_degrees = kSpin;
+  system.burst(flames);
+  system.update(kStep);
+  CHECK(system.particles().front().angle != 0.0f);
+}
+
 TEST_CASE("a burst's cone is built around its direction, or straight up when it has none") {
   constexpr float kLong = 5.0f;
   constexpr float kRightAngleSpread = 90.0f;
