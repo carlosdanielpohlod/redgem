@@ -43,11 +43,27 @@ const float SHADE_LOG_NEAREST = -4.0;
 const float SHADE_LOG_SPAN = 16.0;
 const float SAME_SHADE_DISTANCE = 0.585;  // log2 of 1.5
 
+const float HELD_LOG_REACH = 0.585;       // log2 of 1.5 meters: what is in hand is nearer to the eye than this
+
+// log2 of the meters from the eye of the surface a shade was worked out for.
+float shadeDistance(vec4 shade) { return SHADE_LOG_NEAREST + shade.b * SHADE_LOG_SPAN; }
+
 // Whether the shade at a spot of the last picture (`shade`) was worked out for a surface as far
 // from the eye as this fragment.
 bool sameDistance(vec4 shade) {
-  float there = SHADE_LOG_NEAREST + shade.b * SHADE_LOG_SPAN;
-  return abs(log2(length(viewPos - fragPosition)) - there) < SAME_SHADE_DISTANCE;
+  return abs(log2(length(viewPos - fragPosition)) - shadeDistance(shade)) < SAME_SHADE_DISTANCE;
+}
+
+// Whether the shade was worked out for something held before the eye: the view model.
+bool shadeOfHeld(vec4 shade) { return shadeDistance(shade) < HELD_LOG_REACH; }
+
+// The shade at a spot of the last picture. Where two surfaces meet there, the blend of their shades
+// was worked out for neither (it left a bright line along a weapon's edge): the nearest one's alone.
+vec4 shadeAt(vec2 uv) {
+  vec4 blended = texture(screenShade, uv);
+  if (sameDistance(blended)) return blended;
+  ivec2 size = textureSize(screenShade, 0);
+  return texelFetch(screenShade, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0);
 }
 
 // The shade here: read where the fragment was on the last picture. When it was off that picture (a
@@ -61,11 +77,15 @@ bool sameDistance(vec4 shade) {
 // from the eye, and left open otherwise: ground a step has just uncovered does not take the deep
 // shade of the rock that hid it, nor the ground under a tree's crown that of its leaves and
 // branches (seen at that spot of the picture before, they darkened it as a dark rectangle).
+// What the view model hid is borrowed from the spot it is at now: what is held stays where it is on
+// the picture, so that spot showed the world beside it. Left open, a bright outline ran along a
+// weapon as the camera turned.
 vec4 screenShadeRead() {
   bool behind;
   vec2 uv = lastPictureAt(behind);
   vec2 at = behind ? gl_FragCoord.xy * screenShadeTexel : clamp(uv, vec2(0.0), vec2(1.0));
-  vec4 shade = texture(screenShade, at);
+  vec4 shade = shadeAt(at);
+  if (!sameDistance(shade) && shadeOfHeld(shade)) shade = shadeAt(gl_FragCoord.xy * screenShadeTexel);
   return sameDistance(shade) ? shade : vec4(1.0);
 }
 
