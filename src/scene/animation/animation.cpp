@@ -70,8 +70,8 @@ bool on_spline(const AnimationChannel& channel, std::size_t keys, std::size_t wi
 void spline_between(const AnimationChannel& channel, const KeyPair& around, std::size_t width, float* out) {
   const float span = channel.times[around.next] - channel.times[around.previous];
   spline_value_at(&channel.values[around.previous * width],
-                  &channel.spline_tangents[around.previous * kSplineTangentsPerKey * width], width, span,
-                  around.blend, out);
+                  &channel.spline_tangents[around.previous * kSplineTangentsPerKey * width], width, span, around.blend,
+                  out);
 }
 
 }  // namespace

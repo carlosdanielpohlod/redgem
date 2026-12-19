@@ -800,6 +800,13 @@ TEST_CASE("a dedicated server's status port answers an HTTP GET with how busy th
   // The joining player's bytes were counted on their way in and out.
   CHECK(net::traffic_totals().received > before.received);
   CHECK(net::traffic_totals().sent > before.sent);
+  // A Prometheus server scrapes the same port's /metrics and gets metrics text, not JSON.
+  const std::string scraped = online_game.ask_status("GET /metrics HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+  CHECK(scraped.rfind("HTTP/1.1 200 OK\r\n", 0) == 0);
+  CHECK(scraped.find("Content-Type: text/plain; version=0.0.4") != std::string::npos);
+  CHECK(scraped.find("\nredgem_rooms_open 1\n") != std::string::npos);
+  CHECK(scraped.find("\nredgem_players 1\n") != std::string::npos);
+  CHECK(scraped.find(online_game.players[0]->network().room()) == std::string::npos);
 }
 
 TEST_CASE("a dedicated server's status keeps the totals and peaks since it started") {

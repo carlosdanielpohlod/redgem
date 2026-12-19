@@ -15,9 +15,10 @@
 # stay with the origin they were given to; response.url says where the answer came from.
 # cookies: { "session" => "7" } sends those cookies, and response.set_cookies gives each
 # Set-Cookie the answer carried (a redirect's own included), as its own text with its attributes,
-# for the game to keep and send back with cookies: on a later request. The engine keeps no cookie
-# jar: it stores none, sends none again on its own, and does not heed a cookie's Path, Domain or
-# expiry. When a level is loaded, the blocks of requests still on their way are not called (the
+# for the game to keep and send back with cookies: on a later request. Within one request a
+# cookie a redirect sets travels on to where the redirect sends it, heeding its Path, Domain,
+# Secure and expiry; between requests the engine keeps no cookie jar and stores none. When a
+# level is loaded, the blocks of requests still on their way are not called (the
 # requests still go out); when the game ends, those requests are given up.
 module HTTP
   DEFAULT_TIMEOUT = 15.0   # seconds
@@ -33,7 +34,7 @@ module HTTP
   class Response
     attr_reader :status, :headers, :body, :error, :url, :set_cookies
 
-    def initialize(status, headers, body, error, url = nil, set_cookies = [])
+    def initialize(status, headers, body, error, url: nil, set_cookies: [])
       @status = status
       @headers = headers   # names in lower case: response.headers["content-type"]
       @body = body
@@ -65,17 +66,20 @@ module HTTP
 
     # json: sends a value as JSON (a hash, an array...); body: sends a text as it is.
     def post(url, json: nil, body: nil, headers: {}, cookies: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
-      request(:post, url, json: json, body: body, headers: headers, cookies: cookies, timeout: timeout,
+      request(:post, url,
+              json: json, body: body, headers: headers, cookies: cookies, timeout: timeout,
               redirects: redirects, &)
     end
 
     def put(url, json: nil, body: nil, headers: {}, cookies: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
-      request(:put, url, json: json, body: body, headers: headers, cookies: cookies, timeout: timeout,
+      request(:put, url,
+              json: json, body: body, headers: headers, cookies: cookies, timeout: timeout,
               redirects: redirects, &)
     end
 
     def patch(url, json: nil, body: nil, headers: {}, cookies: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
-      request(:patch, url, json: json, body: body, headers: headers, cookies: cookies, timeout: timeout,
+      request(:patch, url,
+              json: json, body: body, headers: headers, cookies: cookies, timeout: timeout,
               redirects: redirects, &)
     end
 
@@ -94,7 +98,8 @@ module HTTP
     # Called by the engine with the answer to request `id`: its status, headers, body, error, url
     # and the Set-Cookie headers it carried.
     def __answer(id, *answer)
-      @waiting.delete(id)&.call(Response.new(*answer))
+      status, headers, body, error, url, set_cookies = answer
+      @waiting.delete(id)&.call(Response.new(status, headers, body, error, url: url, set_cookies: set_cookies || []))
     end
 
     # Called by the engine when a level is loaded: the blocks waiting belonged to the old one.

@@ -282,10 +282,9 @@ std::string read_touches(const Json& value, RunInput& event) {
   std::vector<RunTouch> fingers;
   for (std::size_t number = 0; number < value.size(); ++number) {
     RunTouch finger;
-    const std::string problem = read_finger(value.at(number), number, finger);
+    std::string problem = read_finger(value.at(number), number, finger);
     if (!problem.empty()) return problem;
-    if (has_finger(fingers, finger.id))
-      return tr("project.run.duplicate_touch", {{"id", std::to_string(finger.id)}});
+    if (has_finger(fingers, finger.id)) return tr("project.run.duplicate_touch", {{"id", std::to_string(finger.id)}});
     fingers.push_back(finger);
   }
   event.touches = std::move(fingers);
@@ -300,8 +299,7 @@ std::string read_devices(const Json& value, RunInput& event) {
        read_optional(value, kPadsField, [&event](const Json& pads) { return read_pads(pads, event); }),
        read_optional(value, kTouchField, [&event](const Json& touch) { return read_touch(touch, false, event); }),
        read_optional(value, kTapField, [&event](const Json& tap) { return read_touch(tap, true, event); }),
-       read_optional(value, kTouchesField,
-                     [&event](const Json& touches) { return read_touches(touches, event); })});
+       read_optional(value, kTouchesField, [&event](const Json& touches) { return read_touches(touches, event); })});
 }
 
 struct ScreenPoint {
@@ -369,8 +367,8 @@ bool is_tap(const RunInput& event) {
 // Whether any finger taps: down for this frame only, held fingers beside it or not.
 bool taps(const RunInput& event) {
   if (event.touch) return event.touch->tap;
-  return event.touches && std::any_of(event.touches->begin(), event.touches->end(),
-                                      [](const RunTouch& finger) { return finger.tap; });
+  return event.touches &&
+         std::any_of(event.touches->begin(), event.touches->end(), [](const RunTouch& finger) { return finger.tap; });
 }
 
 bool clicks(const RunInput& event) { return event.mouse && !event.mouse->clicks.empty(); }
@@ -378,8 +376,8 @@ bool clicks(const RunInput& event) { return event.mouse && !event.mouse->clicks.
 // Whether a finger stays down past this frame, keeping the pointer's button held.
 bool holds_finger(const RunInput& event) {
   if (event.touch) return !event.touch->tap;
-  return event.touches && std::any_of(event.touches->begin(), event.touches->end(),
-                                      [](const RunTouch& finger) { return !finger.tap; });
+  return event.touches &&
+         std::any_of(event.touches->begin(), event.touches->end(), [](const RunTouch& finger) { return !finger.tap; });
 }
 
 bool mouse_holds(const RunInput& event, MouseButton button) { return event.mouse && holds(*event.mouse, button); }
@@ -394,6 +392,17 @@ void plug_pads(ScriptedInputSource& source, const PluggedPads& plugged) {
   for (std::size_t pad = 0; pad < plugged.size(); ++pad) {
     if (plugged.at(pad)) source.plug_gamepad(pad);
   }
+}
+
+// The tapping fingers lift; the held ones stay, the pointer under the first of them.
+void end_taps(ScriptedInputSource& source, const RunInput& event, RunScreen screen) {
+  if (!event.touches || !taps(event)) return;
+  std::vector<RunTouch> held;
+  for (const RunTouch& finger : *event.touches) {
+    if (!finger.tap) held.push_back(finger);
+  }
+  apply_touches(source, held, screen);
+  if (held.empty()) source.set_mouse_button(MouseButton::Left, false);
 }
 
 }  // namespace
@@ -440,15 +449,7 @@ void end_run_pulses(ScriptedInputSource& source, const RunInput& event, RunScree
   source.set_mouse_wheel(0.0f);
   if (event.mouse) end_clicks(source, *event.mouse);
   if (event.touch && event.touch->tap) source.set_mouse_button(MouseButton::Left, false);
-  if (event.touches && taps(event)) {
-    // The tapping fingers lift; the held ones stay, the pointer under the first of them.
-    std::vector<RunTouch> held;
-    for (const RunTouch& finger : *event.touches) {
-      if (!finger.tap) held.push_back(finger);
-    }
-    apply_touches(source, held, screen);
-    if (held.empty()) source.set_mouse_button(MouseButton::Left, false);
-  }
+  end_taps(source, event, screen);
 }
 
 }  // namespace redgem::tools

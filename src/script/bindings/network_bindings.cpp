@@ -152,10 +152,10 @@ mrb_value network_emit(mrb_state* mrb, mrb_value) {
   return mrb_bool_value(network(mrb).send(name, json_from(mrb, data), recipient));
 }
 
-void install_connection_bindings(RClass* network_module, mrb_state* mrb) {
-  // The numbers and names a game and the engine must agree on, the engine's own (see
-  // ruby/engine/network.rb): the ports machines meet on, whom a message goes to, how many
-  // machines one game holds, and what a machine's input commands are called.
+// The numbers and names a game and the engine must agree on, the engine's own (see
+// ruby/engine/network.rb): the ports machines meet on, whom a message goes to, how many
+// machines one game holds, and what a machine's input commands are called.
+void install_connection_constants(RClass* network_module, mrb_state* mrb) {
   mrb_define_const(mrb, network_module, "DEFAULT_PORT", mrb_int_value(mrb, net::kDefaultPort));
   mrb_define_const(mrb, network_module, "DEFAULT_RELAY_PORT", mrb_int_value(mrb, net::kDefaultRelayPort));
   mrb_define_const(mrb, network_module, "DISCOVERY_PORT", mrb_int_value(mrb, net::kDiscoveryPort));
@@ -168,6 +168,10 @@ void install_connection_bindings(RClass* network_module, mrb_state* mrb) {
   // How many machines from one address may wait to be let in at once: unless the game says, and at most.
   mrb_define_const(mrb, network_module, "WAITING_PER_ADDRESS", mrb_int_value(mrb, net::kDefaultWaitingPerAddress));
   mrb_define_const(mrb, network_module, "MOST_WAITING_PER_ADDRESS", mrb_int_value(mrb, net::kMaxWaitingLinks));
+}
+
+void install_connection_bindings(RClass* network_module, mrb_state* mrb) {
+  install_connection_constants(network_module, mrb);
   mrb_define_module_function(mrb, network_module, "__waiting_per_address", network_waiting_per_address,
                              MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, network_module, "__host", network_host, MRB_ARGS_REQ(5));

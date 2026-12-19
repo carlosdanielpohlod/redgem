@@ -330,8 +330,7 @@ TEST_CASE("a tapping finger lifts after its frame; the held ones stay down") {
 TEST_CASE("a plugged-in gamepad is read instead of the on-screen controls, and hidden controls stand in for none") {
   ScriptedInputSource source;
   PluggedPads plugged{};
-  apply_run_input(source,
-                  event_of(R"({"frame": 0, "pads": [{"buttons": ["b"]}],
+  apply_run_input(source, event_of(R"({"frame": 0, "pads": [{"buttons": ["b"]}],
                                "touches": [{"x": 582, "y": 288}]})"),
                   kScreen, plugged);
   CHECK(pad_held(source, 0, GamepadButton::B));
@@ -356,8 +355,7 @@ TEST_CASE("a tap among fingers lasts one frame, and a held finger hides a pointe
   const RunInput held_fingers = event_of(R"({"frame": 0, "touches": [{"x": 1, "y": 1}, {"x": 2, "y": 2}]})");
   const RunInput second_taps =
       event_of(R"({"frame": 5, "touches": [{"x": 1, "y": 1}, {"x": 2, "y": 2, "tap": true}]})");
-  const RunInput first_taps =
-      event_of(R"({"frame": 5, "touches": [{"x": 1, "y": 1, "tap": true}, {"x": 2, "y": 2}]})");
+  const RunInput first_taps = event_of(R"({"frame": 5, "touches": [{"x": 1, "y": 1, "tap": true}, {"x": 2, "y": 2}]})");
   CHECK(lasts_one_frame(second_taps));
   CHECK_FALSE(lasts_one_frame(held_fingers));
   CHECK(hides_press(held_fingers, first_taps));

@@ -86,7 +86,7 @@ TEST_CASE("a cubic spline of rotations is sampled on its curve and scaled to len
   channel.times = {0.0f, 1.0f};
   const float half = std::sqrt(0.5f);
   channel.values = {0, 0, 0, 1, 0, half, 0, half};  // no turn to a quarter turn about y
-  channel.spline_tangents.assign(16, 0.0f);          // flat at both ends
+  channel.spline_tangents.assign(16, 0.0f);         // flat at both ends
   const auto at = sample_channel(channel, 0.3f);
   const float length = std::sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2] + at[3] * at[3]);
   CHECK(length == doctest::Approx(1.0f));
