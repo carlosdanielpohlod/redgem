@@ -6,16 +6,12 @@
 #include <optional>
 #include <utility>
 
+#include "core/string_helpers.hpp"
+
 namespace redgem {
 namespace {
 
 constexpr const char* kSpaces = " \t\r\n";
-
-std::string trimmed(const std::string& text) {
-  const std::size_t first = text.find_first_not_of(kSpaces);
-  if (first == std::string::npos) return {};
-  return text.substr(first, text.find_last_not_of(kSpaces) - first + 1);
-}
 
 bool within_the_clip(float at) { return std::isfinite(at) && at >= kClipStartAt && at <= kClipEndAt; }
 
@@ -33,15 +29,15 @@ bool names_a_moment(const std::string& name, float at) { return !name.empty() &&
 std::optional<AnimationMarker> marker_in(const std::string& entry) {
   const std::size_t sign = entry.rfind(kMarkerTimeSign);
   if (sign == std::string::npos) return std::nullopt;
-  const std::string name = trimmed(entry.substr(0, sign));
-  const std::optional<float> at = number_in(trimmed(entry.substr(sign + 1)));
+  const std::string name(trimmed(entry.substr(0, sign), kSpaces));
+  const std::optional<float> at = number_in(std::string(trimmed(entry.substr(sign + 1), kSpaces)));
   if (!at.has_value()) return std::nullopt;
   if (!names_a_moment(name, *at)) return std::nullopt;
   return AnimationMarker{name, *at};
 }
 
 void read_entry(const std::string& entry, ParsedMarkers& parsed) {
-  const std::string text = trimmed(entry);
+  const std::string text(trimmed(entry, kSpaces));
   if (text.empty()) return;
   if (const auto marker = marker_in(text)) {
     parsed.markers.push_back(*marker);

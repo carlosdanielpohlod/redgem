@@ -468,7 +468,8 @@ the same pull request.
   Domain, Secure and expiry; the engine stores none past that request. A request and its answer are each held whole in memory (at most 8 MB, decompressed).
   Answers compressed with anything but gzip or deflate (br, zstd) are not decompressed (the
   engine does not ask for them).
-- Redirects stop after 10. Pass `redirects: false` to see the redirect and decide.
+- Redirects stop after 10, or after as many as `redirects:` says (a whole number up to 50).
+  Pass `redirects: false` to see the redirect and decide.
 - Looking a name up cannot be cut short: a request to a name the network takes long to answer
   for can outlast its timeout by that long. A game that ends gives its requests up, hangs up
   their connections and joins their threads, 2 seconds at most: a request still looking its name
@@ -917,8 +918,9 @@ promise of how it will be closed.
   obfuscated with the game's key (`.archive_key`), which keeps casual extraction out. It is neither
   encrypted nor signed: the key is in the archive, so someone who reads the format can still
   extract it, and anyone can make another valid one. Its scripts are Ruby source, compressed, not
-  compiled. A file's CRC32 is checked when the file is read, not when the game starts: a game
-  whose archive has one damaged picture starts, and that picture fails to load. Names in it are
+  compiled. Every file's CRC32 is checked when the archive opens, so a game whose archive has one
+  damaged picture does not start, and the refusal names it; opening therefore reads the whole
+  archive once, in pieces, before the first level. Names in it are
   matched case included, even on Windows and macOS, whose own folders ignore case. A file read out
   of it is held twice for a moment (the archive's copy and the one handed to raylib or cgltf), and
   each read opens the archive file anew. A file that did not change keeps its bytes from one build
@@ -970,10 +972,6 @@ promise of how it will be closed.
   listed in `tools/sanitizers/ubsan.supp`. LeakSanitizer finds 161 bytes mruby allocated still
   held when the unit tests end; mruby is not built with the sanitizers, so whose they are is
   unknown, and every leak of mruby's memory is listed as known.
-- A few things are still defined more than once: the trimming of a text's ends (each place trims
-  its own set of blanks, in its own copy of the code), and the largest number a setting may be
-  (1,000,000, copied in Camera, Interactable, Perception and what the network accepts of an
-  object's place).
 - On a dedicated server, `Save.update`'s block holds its key's lock: a slow block holds up the
   other rooms' writes of that key (not of others). A block that writes a second key another room
   is updating waits for it at most 250 ms, whether or not the two rooms wait for each other, and
@@ -1136,8 +1134,6 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   `Navigation.path`. `animation` tells one character's clip at a time, not the layers mixed over
   it, and `physics` counts the joints of the scene's objects and their spawned copies, not the ones
   scripts made with `Joint`.
-- A picture MCP's `material` puts in a slot is any picture file inside the game, not only of
-  `images/`, and goes into the scene's file.
 - A script that makes a camera of its own while the game plays can still take a `game_shot`
   picture over, lens and all.
 - MCP's `project` tool checks a write as `redgem check` does: what `game.json` says that cannot

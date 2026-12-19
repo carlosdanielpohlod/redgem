@@ -22,6 +22,7 @@ using namespace archive_layout;
 namespace {
 
 constexpr char kFolderSeparator = '/';
+constexpr std::size_t kCheckChunkBytes = 1024 * 1024;  // what checking a file at open holds at a time
 constexpr std::string_view kCurrentStep = ".";
 
 // What the archive's first bytes say.
@@ -199,6 +200,97 @@ std::optional<std::vector<std::uint8_t>> inflated(const std::vector<std::uint8_t
   return bytes;
 }
 
+// One file's bytes checked against its CRC32 without holding them whole: its stored bytes are
+// read a piece at a time, unmasked where they sit in the file, inflated when deflated, and fed
+// to the CRC as they come. The inflated bytes must be exactly the file's size, no more, and a
+// deflate stream must end exactly with its stored bytes.
+class FileCheck {
+ public:
+  FileCheck(const ArchiveEntry& entry, const ArchiveBytes& source, std::uint64_t key)
+      : entry_(entry), source_(source), key_(key), stored_(kCheckChunkBytes), plain_(kCheckChunkBytes) {}
+
+  bool run(std::string& error) {
+    if (!open_stream()) return fail(uninflatable(), error);
+    while (whole_ && at_ < entry_.stored_size && read_piece()) take_piece();
+    return finish(error);
+  }
+
+ private:
+  bool deflated() const { return entry_.method == ArchiveMethod::Deflate; }
+  std::string uninflatable() const {
+    return "the data of " + quoted_name(entry_.name) + " in the game archive does not inflate";
+  }
+  bool open_stream() { return !deflated() || inflateInit2(&stream_, -MAX_WBITS) == Z_OK; }
+
+  // The next piece of stored bytes; false when it cannot be read.
+  bool read_piece() {
+    const std::uint64_t left = entry_.stored_size - at_;
+    count_ = static_cast<std::size_t>(std::min<std::uint64_t>(kCheckChunkBytes, left));
+    piece_at_ = at_;
+    unreadable_ = !source_.read_at(entry_.offset + at_, count_, stored_.data());
+    at_ += count_;
+    return !unreadable_;
+  }
+
+  void take_piece() {
+    mask_entry_at(stored_.data(), count_, piece_at_, entry_.name, entry_.crc, key_);
+    if (!deflated()) {
+      crc_ = crc32(crc_, stored_.data(), static_cast<uInt>(count_));
+      made_ += count_;
+      return;
+    }
+    inflate_piece();
+    if (at_ == entry_.stored_size && (!ended_ || stream_.avail_in != 0)) whole_ = false;
+  }
+
+  void inflate_piece() {
+    if (ended_) whole_ = false;  // stored bytes past the stream's end
+    stream_.next_in = stored_.data();
+    stream_.avail_in = static_cast<uInt>(count_);
+    while (whole_ && stream_.avail_in > 0) inflate_step();
+  }
+
+  void inflate_step() {
+    stream_.next_out = plain_.data();
+    stream_.avail_out = static_cast<uInt>(plain_.size());
+    const uInt offered = stream_.avail_in;
+    const int result = inflate(&stream_, Z_NO_FLUSH);
+    const std::size_t got = plain_.size() - stream_.avail_out;
+    if (got > 0) crc_ = crc32(crc_, plain_.data(), static_cast<uInt>(got));
+    made_ += got;
+    ended_ = result == Z_STREAM_END;
+    // No progress at all, more than the file, or a bad end: not whole.
+    whole_ = made_ <= entry_.size && (result == Z_OK || ended_) && (got > 0 || stream_.avail_in < offered || ended_);
+  }
+
+  bool finish(std::string& error) {
+    if (deflated()) {
+      whole_ = whole_ && stream_.total_out == entry_.size;
+      inflateEnd(&stream_);
+    }
+    if (unreadable_) return fail("cannot read " + quoted_name(entry_.name) + " from the game archive", error);
+    if (!whole_ || made_ != entry_.size) return fail(uninflatable(), error);
+    if (static_cast<std::uint32_t>(crc_) != entry_.crc)
+      return fail(quoted_name(entry_.name) + " in the game archive is damaged (its CRC32 does not match)", error);
+    return true;
+  }
+
+  const ArchiveEntry& entry_;
+  const ArchiveBytes& source_;
+  std::uint64_t key_;
+  z_stream stream_{};
+  uLong crc_ = crc32(0L, Z_NULL, 0);
+  std::uint64_t made_ = 0;  // bytes of the file itself so far
+  std::uint64_t at_ = 0;
+  std::uint64_t piece_at_ = 0;
+  std::size_t count_ = 0;
+  bool whole_ = true;
+  bool ended_ = false;  // the deflate stream said it is over
+  bool unreadable_ = false;
+  std::vector<std::uint8_t> stored_;
+  std::vector<std::uint8_t> plain_;
+};
+
 }  // namespace
 
 bool safe_archive_name(std::string_view name) {
@@ -234,6 +326,9 @@ std::optional<GameArchive> GameArchive::from_source(std::shared_ptr<const Archiv
   mask(table.data(), table.size(), header->table_offset, header->key);
   GameArchive archive(std::move(source), header->key);
   if (!archive.index(table, header->count, header->table_offset + header->table_size, error)) return std::nullopt;
+  // A damaged picture is found now, before the game starts, not when it is first drawn: opening
+  // reads the whole archive once, in pieces, and refuses it naming the file that does not match.
+  if (!archive.every_file_whole(error)) return std::nullopt;
   return archive;
 }
 
@@ -284,6 +379,17 @@ std::vector<std::string> GameArchive::files_in(const std::string& name) const {
     if (rest.find(kFolderSeparator) == std::string::npos) files.push_back(rest);
   }
   return files;
+}
+
+bool GameArchive::every_file_whole(std::string& error) const {
+  for (const ArchiveEntry& entry : entries_) {
+    if (!file_whole(entry, error)) return false;
+  }
+  return true;
+}
+
+bool GameArchive::file_whole(const ArchiveEntry& entry, std::string& error) const {
+  return FileCheck(entry, *source_, key_).run(error);
 }
 
 std::optional<std::vector<std::uint8_t>> GameArchive::stored_data(const ArchiveEntry& entry, std::string& error) const {

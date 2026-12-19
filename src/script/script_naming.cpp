@@ -1,20 +1,14 @@
 #include "script/script_naming.hpp"
 
-#include <algorithm>
 #include <cctype>
 
 #include "core/config.hpp"
+#include "core/string_helpers.hpp"
 
 namespace redgem {
 namespace {
 
-bool is_space(char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; }
-
-std::string trim(const std::string& text) {
-  const auto first = std::find_if_not(text.begin(), text.end(), is_space);
-  const auto last = std::find_if_not(text.rbegin(), std::make_reverse_iterator(first), is_space).base();
-  return std::string(first, last);
-}
+constexpr const char* kSpaces = " \t\n\v\f\r";  // what std::isspace calls a space
 
 std::string without_directory(const std::string& path) {
   const std::size_t slash = path.find_last_of('/');
@@ -71,7 +65,7 @@ std::vector<std::string> split_script_list(const std::string& value) {
   while (start <= value.size()) {
     const std::size_t comma = value.find(',', start);
     const std::size_t end = comma == std::string::npos ? value.size() : comma;
-    std::string item = trim(value.substr(start, end - start));
+    std::string item(trimmed(value.substr(start, end - start), kSpaces));
     if (!item.empty()) scripts.push_back(std::move(item));
     if (comma == std::string::npos) break;
     start = comma + 1;

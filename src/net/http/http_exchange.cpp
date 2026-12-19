@@ -114,16 +114,17 @@ HttpResponse exchange_once(const HttpRequest& request, const Url& url, const std
   return converse(*stream, request_text(request, url), patience);
 }
 
-// Follows one more redirect, unless as many as a request follows were already.
+// Follows one more redirect, unless as many as the request follows were already.
 bool redirect_again(int redirects, HttpRequest& request, Url& url, const HttpResponse& answer, std::string& error) {
-  if (redirects < kMaxHttpRedirects) return follow_redirect(request, url, answer, error);
-  error = "the answer redirected more than " + std::to_string(kMaxHttpRedirects) + " times";
+  if (redirects < request.max_redirects) return follow_redirect(request, url, answer, error);
+  error = "the answer redirected more than " + std::to_string(request.max_redirects) + " times";
   return false;
 }
 
-// Whether the request goes on to where its answer sends it.
+// Whether the request goes on to where its answer sends it: one that follows none gets the
+// redirect itself as its answer.
 bool goes_on(const HttpRequest& request, const HttpResponse& response) {
-  return request.follow_redirects && is_followed_redirect(response);
+  return request.max_redirects > 0 && is_followed_redirect(response);
 }
 
 // The answer as the game gets it: where it came from, and its body decompressed. A body that
@@ -142,26 +143,41 @@ HttpResponse with_set_cookies(HttpResponse response, std::vector<std::string> se
   return finished(std::move(response), url);
 }
 
+// A request on its way through its redirects: where it goes next, and the cookies gathered.
+struct Chain {
+  HttpRequest next;
+  Url at;
+  std::vector<std::string> set_cookies;
+  RedirectCookies cookies;  // what this chain's answers set, for where they send the request
+};
+
+// One hop of the chain: the answer when the chain ends there, nothing when it goes on to where
+// the answer sends the request.
+std::optional<HttpResponse> hop(Chain& chain, const std::shared_ptr<const TrustStore>& trust, const Patience& patience,
+                                int redirects) {
+  HttpResponse response = exchange_once(chain.next, chain.at, trust, patience);
+  keep_set_cookies(response, chain.set_cookies);
+  if (!goes_on(chain.next, response)) {
+    return with_set_cookies(std::move(response), std::move(chain.set_cookies), chain.at);
+  }
+  chain.cookies.take(response, chain.at);
+  std::string error;
+  if (!redirect_again(redirects, chain.next, chain.at, response, error)) {
+    return with_set_cookies(HttpResponse::failure(error), std::move(chain.set_cookies), chain.at);
+  }
+  chain.cookies.apply(chain.next, chain.at);
+  return std::nullopt;
+}
+
 }  // namespace
 
 HttpResponse exchange(const HttpRequest& request, const Url& url, const std::shared_ptr<const TrustStore>& trust,
                       const HttpCancel& cancel, const Clock& clock) {
   // (The timeout is the whole request's, its redirects and all.)
   const Patience patience(request.timeout_seconds, cancel, clock);
-  HttpRequest next = request;
-  Url at = url;
-  std::vector<std::string> set_cookies;
-  RedirectCookies cookies;  // what this chain's answers set, for where they send the request
+  Chain chain{request, url, {}, {}};
   for (int redirects = 0;; ++redirects) {
-    HttpResponse response = exchange_once(next, at, trust, patience);
-    keep_set_cookies(response, set_cookies);
-    if (!goes_on(next, response)) return with_set_cookies(std::move(response), std::move(set_cookies), at);
-    cookies.take(response, at);
-    std::string error;
-    if (!redirect_again(redirects, next, at, response, error)) {
-      return with_set_cookies(HttpResponse::failure(error), std::move(set_cookies), at);
-    }
-    cookies.apply(next, at);
+    if (auto answer = hop(chain, trust, patience, redirects)) return std::move(*answer);
   }
 }
 

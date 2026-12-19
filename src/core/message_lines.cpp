@@ -5,6 +5,8 @@
 #include <sstream>
 #include <vector>
 
+#include "core/string_helpers.hpp"
+
 namespace redgem {
 namespace {
 
@@ -87,17 +89,12 @@ std::string first_game_place(const std::vector<std::string>& lines, const std::f
   return {};
 }
 
-std::string trimmed(const std::string& text) {
-  const std::size_t first = text.find_first_not_of(' ');
-  return first == std::string::npos ? std::string() : text.substr(first);
-}
-
 }  // namespace
 
 std::string compact_message(const std::string& message, const std::filesystem::path& game_dir) {
   const std::vector<std::string> lines = lines_of(message);
   if (lines.empty()) return {};
-  const std::string first = without_folder(trimmed(lines.front()), game_dir);
+  const std::string first = without_folder(std::string(trimmed(lines.front(), " ", "")), game_dir);
   const std::string place = first_game_place(lines, game_dir);
   return place.empty() ? first : place + ": " + first;
 }

@@ -4,6 +4,8 @@
 #include <cstdlib>
 #include <iterator>
 
+#include "core/string_helpers.hpp"
+
 namespace redgem {
 namespace {
 
@@ -55,12 +57,6 @@ PerceptionSettings perception_from(const PropertyMap& props) {
   return settings;
 }
 
-std::string trimmed(const std::string& text) {
-  const auto first = text.find_first_not_of(kBlanks);
-  if (first == std::string::npos) return {};
-  return text.substr(first, text.find_last_not_of(kBlanks) - first + 1);
-}
-
 }  // namespace
 
 std::vector<std::string> schedule_entries(const std::string& plan) {
@@ -68,7 +64,7 @@ std::vector<std::string> schedule_entries(const std::string& plan) {
   std::size_t start = 0;
   while (start <= plan.size()) {
     const std::size_t end = std::min(plan.find(kEntrySeparator, start), plan.size());
-    const std::string entry = trimmed(plan.substr(start, end - start));
+    const std::string entry(trimmed(plan.substr(start, end - start), kBlanks));
     if (!entry.empty()) entries.push_back(entry);
     start = end + 1;
   }

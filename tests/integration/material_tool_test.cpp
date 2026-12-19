@@ -137,6 +137,25 @@ TEST_CASE("material set puts a picture of the game in a slot, and takes it off w
   CHECK(has(Game::text_of(unlit), "the emission picture shows only with a glow"));
 }
 
+TEST_CASE("material set takes a picture only from images/, and a refusal sets nothing") {
+  const Game game;
+  // The same picture kept elsewhere in the game: at its root, and in another folder.
+  fs::copy_file(game.dir / "images" / "bark.png", game.dir / "bark.png");
+  fs::create_directories(game.dir / "models");
+  fs::copy_file(game.dir / "images" / "bark.png", game.dir / "models" / "bark.png");
+  const std::string before = game.list();
+  for (const char* outside : {"bark.png", "models/bark.png", "images/../bark.png", "images/missing.png"}) {
+    CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"roughness", 0.9}}, {{"base_color", outside}})),
+                         doctest::Contains("a picture file in the game's images/ folder"), std::invalid_argument);
+  }
+  CHECK(game.list() == before);  // neither the picture nor the field beside it was set
+  // A subfolder of images/ is still of images/, and goes in.
+  fs::create_directories(game.dir / "images" / "wood");
+  fs::copy_file(game.dir / "images" / "bark.png", game.dir / "images" / "wood" / "bark.png");
+  REQUIRE(ok(game.call(set({{"material", "Wall"}}, Json::object(), {{"base_color", "images/wood/bark.png"}}))));
+  CHECK(has(game.list({{"object", "Wall"}}), "textures: base_color = bark.png"));
+}
+
 TEST_CASE("material set gives a normal map and an occlusion their strength, and saves both") {
   const Game game;
   const Json done = game.call(set({{"material", "Wall"}}, {{"normal_scale", 2.5}, {"occlusion_strength", 0.4}},
@@ -276,7 +295,7 @@ TEST_CASE("material set refuses a wrong call and changes nothing") {
   CHECK_THROWS_WITH_AS(game.call(set({{"material", "Crate"}, {"object", "Wall"}}, {{"metallic", 1}})),
                        doctest::Contains("Wall is not drawn with material"), std::invalid_argument);
   CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, Json::object(), {{"normal", "../outside.png"}})),
-                       doctest::Contains("a picture file inside the game"), std::invalid_argument);
+                       doctest::Contains("a picture file in the game's images/ folder"), std::invalid_argument);
   CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, Json::object(), {{"bump", "images/bark.png"}})),
                        doctest::Contains("no texture slot bump"), std::invalid_argument);
   CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"emission_strength", 2}})),

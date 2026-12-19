@@ -392,9 +392,10 @@ material is shared: every object drawn with it changes with it.
 | `absorption_red`, `absorption_green`, `absorption_blue` | How much of each color the water absorbs per meter of depth, 0 to 10. For `water` only, as above. |
 | `foam_width`, `refraction` | How wide the foam band at the shore is (0 to 10 meters; 0 is none) and how strongly the bottom is bent through the surface (0 to 0.1). For `water` only, as above. |
 
-`textures` puts a picture inside the game (`"images/bark.png"`) in a slot: `base_color`,
-`metallic_roughness`, `normal`, `occlusion` or `emission`. `null` takes the picture off. The
-picture goes into the scene's file, as the Inspector puts it there. When its
+`textures` puts a picture of the game's `images/` folder (`"images/bark.png"`; a subfolder of
+`images/` is fine) in a slot: `base_color`, `metallic_roughness`, `normal`, `occlusion` or
+`emission`. A picture kept elsewhere in the game is refused, and nothing is set. `null` takes
+the picture off. The picture goes into the scene's file, as the Inspector puts it there. When its
 [import settings](import-settings.md) say it is a normal map, or read it in another color space
 than the slot, the answer says so, and it goes in all the same. In a live editor `set` is one undo
 step, unsaved until `save`. On files the scene is saved at once. See the result with `game_shot`.

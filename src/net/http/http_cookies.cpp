@@ -53,7 +53,7 @@ bool is_cookie_value(const std::string& value) {
   return std::all_of(value.begin(), value.end(), travels);
 }
 
-std::string unquoted(std::string value) {
+std::string unquoted(const std::string& value) {
   constexpr std::size_t kBothQuotes = 2;
   if (value.size() >= kBothQuotes && value.front() == kQuote && value.back() == kQuote) {
     return value.substr(1, value.size() - kBothQuotes);

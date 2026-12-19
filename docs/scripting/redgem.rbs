@@ -2023,22 +2023,22 @@ end
 module HTTP
   # GET
   %a{redgem:stable}
-  def self.get: (String url, ?headers: Hash[String | Symbol, untyped], ?cookies: Hash[String | Symbol, untyped], ?timeout: Numeric, ?redirects: bool) ?{ (HTTP::Response) -> void } -> Integer
+  def self.get: (String url, ?headers: Hash[String | Symbol, untyped], ?cookies: Hash[String | Symbol, untyped], ?timeout: Numeric, ?redirects: bool | Integer) ?{ (HTTP::Response) -> void } -> Integer
   # POST
   %a{redgem:stable}
-  def self.post: (String url, ?json: untyped, ?body: String | nil, ?headers: Hash[String | Symbol, untyped], ?cookies: Hash[String | Symbol, untyped], ?timeout: Numeric, ?redirects: bool) ?{ (HTTP::Response) -> void } -> Integer
+  def self.post: (String url, ?json: untyped, ?body: String | nil, ?headers: Hash[String | Symbol, untyped], ?cookies: Hash[String | Symbol, untyped], ?timeout: Numeric, ?redirects: bool | Integer) ?{ (HTTP::Response) -> void } -> Integer
   # PUT
   %a{redgem:stable}
-  def self.put: (String url, ?json: untyped, ?body: String | nil, ?headers: Hash[String | Symbol, untyped], ?cookies: Hash[String | Symbol, untyped], ?timeout: Numeric, ?redirects: bool) ?{ (HTTP::Response) -> void } -> Integer
+  def self.put: (String url, ?json: untyped, ?body: String | nil, ?headers: Hash[String | Symbol, untyped], ?cookies: Hash[String | Symbol, untyped], ?timeout: Numeric, ?redirects: bool | Integer) ?{ (HTTP::Response) -> void } -> Integer
   # PATCH
   %a{redgem:stable}
-  def self.patch: (String url, ?json: untyped, ?body: String | nil, ?headers: Hash[String | Symbol, untyped], ?cookies: Hash[String | Symbol, untyped], ?timeout: Numeric, ?redirects: bool) ?{ (HTTP::Response) -> void } -> Integer
+  def self.patch: (String url, ?json: untyped, ?body: String | nil, ?headers: Hash[String | Symbol, untyped], ?cookies: Hash[String | Symbol, untyped], ?timeout: Numeric, ?redirects: bool | Integer) ?{ (HTTP::Response) -> void } -> Integer
   # DELETE
   %a{redgem:stable}
-  def self.delete: (String url, ?headers: Hash[String | Symbol, untyped], ?cookies: Hash[String | Symbol, untyped], ?timeout: Numeric, ?redirects: bool) ?{ (HTTP::Response) -> void } -> Integer
+  def self.delete: (String url, ?headers: Hash[String | Symbol, untyped], ?cookies: Hash[String | Symbol, untyped], ?timeout: Numeric, ?redirects: bool | Integer) ?{ (HTTP::Response) -> void } -> Integer
   # any verb
   %a{redgem:stable}
-  def self.request: (String | Symbol verb, String url, ?json: untyped, ?body: String | nil, ?headers: Hash[String | Symbol, untyped], ?cookies: Hash[String | Symbol, untyped], ?timeout: Numeric, ?redirects: bool) ?{ (HTTP::Response) -> void } -> Integer
+  def self.request: (String | Symbol verb, String url, ?json: untyped, ?body: String | nil, ?headers: Hash[String | Symbol, untyped], ?cookies: Hash[String | Symbol, untyped], ?timeout: Numeric, ?redirects: bool | Integer) ?{ (HTTP::Response) -> void } -> Integer
 end
 
 # What a web request's block is given.

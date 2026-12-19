@@ -92,8 +92,7 @@ bool VoiceInput::model_verified() {
   if (fs_error) return false;
   const std::filesystem::file_time_type written = std::filesystem::last_write_time(file, fs_error);
   if (fs_error) return false;
-  if (verified_ && verified_->file == file && verified_->bytes == bytes && verified_->written == written)
-    return true;
+  if (verified_ && verified_->file == file && verified_->bytes == bytes && verified_->written == written) return true;
   if (file_sha256(file) != model().sha256) return false;
   verified_ = Verified{file, bytes, written};
   return true;

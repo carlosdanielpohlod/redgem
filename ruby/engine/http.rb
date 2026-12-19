@@ -11,7 +11,8 @@
 # to this machine or the local network. An answer is at most 8 MB (once decompressed: gzip and
 # deflate answers come decompressed), 16 requests may be on their way at once, and each gives up
 # after 15 seconds unless timeout: says otherwise (at most 120). Up to 10 redirects are followed
-# (unless redirects: false), never from https:// to http://, and Authorization and Cookie headers
+# (redirects: says how many, a whole number up to 50; redirects: false follows none and gives the
+# redirect itself), never from https:// to http://, and Authorization and Cookie headers
 # stay with the origin they were given to; response.url says where the answer came from.
 # cookies: { "session" => "7" } sends those cookies, and response.set_cookies gives each
 # Set-Cookie the answer carried (a redirect's own included), as its own text with its attributes,
@@ -22,6 +23,8 @@
 # requests still go out); when the game ends, those requests are given up.
 module HTTP
   DEFAULT_TIMEOUT = 15.0   # seconds
+  DEFAULT_REDIRECTS = 10   # followed when redirects: is true, as it is by default
+  MOST_REDIRECTS = 50      # the most redirects: may say
   SUCCESS = (200..299)     # the statuses ok? stands for
   CONTENT_TYPE = "Content-Type".freeze
   JSON_TYPE = "application/json".freeze
@@ -55,7 +58,7 @@ module HTTP
 
   class << self
     # redirects: false gives the block a redirect's own answer (its status and Location) instead
-    # of following it.
+    # of following it; a whole number follows that many (0 as false).
     def get(url, headers: {}, cookies: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
       request(:get, url, headers: headers, cookies: cookies, timeout: timeout, redirects: redirects, &)
     end
@@ -90,7 +93,7 @@ module HTTP
 
       headers = with_cookies(texts(headers), cookies)
       body = encode(json, headers) unless json.nil?
-      id = __start(verb.to_s.upcase, url.to_s, headers, body.to_s, timeout.to_f, redirects)
+      id = __start(verb.to_s.upcase, url.to_s, headers, body.to_s, timeout.to_f, redirects_followed(redirects))
       @waiting[id] = block if block
       id
     end
@@ -106,6 +109,16 @@ module HTTP
     def __scene_reset = @waiting = {}
 
     private
+
+    # How many redirects redirects: says to follow: true the usual 10, false none, a whole
+    # number that many. Anything else is refused here, before anything is sent.
+    def redirects_followed(redirects)
+      return DEFAULT_REDIRECTS if redirects == true
+      return 0 if redirects == false
+      return redirects if redirects.is_a?(Integer) && redirects.between?(0, MOST_REDIRECTS)
+
+      raise ArgumentError, "HTTP: redirects is true, false or a whole number from 0 to #{MOST_REDIRECTS}"
+    end
 
     def texts(headers) = headers.each_with_object({}) { |(name, value), all| all[name.to_s] = value.to_s }
 

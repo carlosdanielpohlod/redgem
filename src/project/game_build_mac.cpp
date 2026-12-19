@@ -9,6 +9,7 @@
 #include "app/bundled_game.hpp"
 #include "core/files.hpp"
 #include "core/platform.hpp"
+#include "core/string_helpers.hpp"
 #include "core/translations.hpp"
 #include "core/xml_writer.hpp"
 #include "project/build_record.hpp"
@@ -82,12 +83,6 @@ std::string version_entries(const std::string& version) {
 
 bool kept_in_folder_name(char letter) { return std::string(kNotInFileNames).find(letter) == std::string::npos; }
 
-std::string trimmed(const std::string& name) {
-  const std::size_t first = name.find_first_not_of(kTrimmed);
-  if (first == std::string::npos) return {};
-  return name.substr(first, name.find_last_not_of(kTrimmed) - first + 1);
-}
-
 std::filesystem::path contents_of(const std::filesystem::path& app) { return app / kMacContentsFolder; }
 
 // What goes in Contents/Resources besides the game: its icon and the licenses.
@@ -144,7 +139,7 @@ std::string mac_app_folder(const std::string& title, const std::string& executab
   for (const char letter : title) {
     if (kept_in_folder_name(letter)) name.push_back(letter);
   }
-  name = trimmed(name);
+  name = std::string(trimmed(name, kTrimmed));
   return (name.empty() ? executable : name) + kAppExtension;
 }
 

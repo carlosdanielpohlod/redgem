@@ -25,6 +25,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `redirects:` in `HTTP.get` and its kin says how many redirects to follow, a whole number up to
+  50 (`redirects: 20` for a longer chain than the usual 10, `redirects: 2` to stop sooner);
+  `true` and `false` say what they said, and anything else is refused at once.
 - `UI` word wrap fills its lines better: a word breaks after a hyphen or a slash, a script
   written without spaces (Japanese, Chinese, Korean) breaks between its letters, no line starts
   with closing punctuation or a small kana (those hang past the width instead), and an opening
@@ -153,6 +156,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- MCP's `material` puts only a picture of the game's `images/` folder in a texture slot, as
+  the Inspector offers: one kept elsewhere in the game is refused, with nothing set, instead of
+  going into the scene's file. Move the picture into `images/` and name it from there.
 - A scene's memory budget counts a KTX2 picture that brought its mipmaps at its compressed size
   (every level, at the largest compressed format's 16 bytes a 4x4 block) instead of its RGBA8
   size, so a scene of compressed textures is no longer refused for memory it never takes. A KTX2
@@ -206,6 +212,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - A socket read now takes at most the bytes its caller asked for (the rest waits for the next
   read), instead of up to a whole chunk past that limit; a plain web-request stream likewise
   no longer reports an arrival when nothing arrived.
+- A built game whose archive (`game.rgpak`) has one damaged file no longer starts and then
+  fails when that file is first read: every file's CRC32 is checked when the archive opens,
+  and the refusal names the damaged file. Opening reads the whole archive once, in pieces.
 - A mesh whose shape key is weighted past whole (`face.morph(:Smile, 2.5)`) is no longer culled
   where the key takes it: its culling bounds grow by the excess share of the keys' reach.
 - The sound listener shakes with `Camera.main`: a `Camera.shake` moves and turns the ears with the

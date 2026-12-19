@@ -9,9 +9,6 @@
 // Following an answer that sends a request elsewhere (301, 302, 303, 307 and 308, with Location).
 namespace redgem::net {
 
-// How many redirects one request follows: the answer after one more is an error.
-inline constexpr int kMaxHttpRedirects = 10;
-
 // Whether an answer sends its request to the address in its Location header: one of the redirect
 // statuses, with that header, and no error.
 bool is_followed_redirect(const HttpResponse& response);

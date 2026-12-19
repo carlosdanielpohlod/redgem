@@ -28,7 +28,7 @@ class Perception < Behaviour
   LOUDNESS = 1.0
   HALF = 0.5
   DEGREES_PER_RADIAN = 180.0 / Math::PI
-  LARGEST = 1_000_000.0 # meters or degrees: past this, a setting is a mistake
+  LARGEST = RedGem::LARGEST_SETTING # meters or degrees: past this, a setting is a mistake
   FULL_TURN = 360.0
 
   # A noise someone heard: where it was made, how loud, who made it (or nil), and meters away.
