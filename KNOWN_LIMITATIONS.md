@@ -827,7 +827,8 @@ promise of how it will be closed.
   while editing (`Navigation.draw` shows the grid while playing). A bake runs on the main thread as
   the scene loads.
 - A vehicle steers its front wheels and takes the hand brake on its rear ones, whatever its
-  `drive`; its gears, its engine's torque curve and its tires' grip cannot be set from properties.
+  `drive`; its gears and its engine's torque curve cannot be set from properties. Its tires'
+  grip is one number for the whole car (`tire_grip`), the same along and across the wheel.
 - `Save` supports named slots, per-object pose/appearance checkpoints, save versions with
   migration hooks, and checkpoints of spawned objects whose behaviours `persist` fields. There is
   no whole-world snapshot: objects of the scene file, a behaviour's other fields, velocities,

@@ -199,6 +199,7 @@ constexpr TuningRange kTravelRange{props::kSuspensionTravel, kLeastVehicleTuning
 constexpr TuningRange kFrequencyRange{props::kSuspensionFrequency, kLeastVehicleTuning,
                                       config::kMostSuspensionFrequency};
 constexpr TuningRange kDampingRange{props::kSuspensionDamping, 0.0f, config::kMostSuspensionDamping};
+constexpr TuningRange kGripRange{props::kTireGrip, 0.0f, config::kMostTireGrip};
 
 void read_vehicle(const PropertyMap& props, BodyConfig& config) {
   if (config.type != BodyType::Vehicle) return;
@@ -208,6 +209,7 @@ void read_vehicle(const PropertyMap& props, BodyConfig& config) {
   read_tuning(props, kTravelRange, tuning.suspension_travel, config);
   read_tuning(props, kFrequencyRange, tuning.suspension_frequency, config);
   read_tuning(props, kDampingRange, tuning.suspension_damping, config);
+  read_tuning(props, kGripRange, tuning.tire_grip, config);
 }
 
 }  // namespace

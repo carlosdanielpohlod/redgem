@@ -25,6 +25,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- A vehicle's tires hold the road as hard as its `tire_grip` property says, times the usual
+  car's (0 is ice, 1 the usual, up to 4 a racing slick), along and across the wheel alike.
 - A relay's STUN answers are limited per address (a burst of 32, then 8 a second): a probe asks
   a few times over five seconds, so an honest address never meets the limit, and a flood from
   one address, forged or not, is answered at that rate while other addresses are answered as

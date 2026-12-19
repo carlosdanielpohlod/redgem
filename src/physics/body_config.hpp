@@ -17,14 +17,15 @@ enum class ColliderShape { Box, Sphere, Capsule, Mesh };
 enum class VehicleDrive { All, Front, Rear };
 
 // How a vehicle drives (its props `drive`, `engine_torque`, `suspension_travel`,
-// `suspension_frequency` and `suspension_damping`): the front wheels always steer, the rear ones
-// always take the hand brake.
+// `suspension_frequency`, `suspension_damping` and `tire_grip`): the front wheels always steer,
+// the rear ones always take the hand brake.
 struct VehicleTuning {
   VehicleDrive drive = VehicleDrive::All;
   float engine_torque = config::kVehicleEngineMaxTorque;  // newton meters, shared by the driven axles
   float suspension_travel = config::kVehicleSuspensionMaxLength - config::kVehicleSuspensionMinLength;  // meters
   float suspension_frequency = config::kVehicleSuspensionFrequency;  // bounces a second
   float suspension_damping = config::kVehicleSuspensionDamping;      // 0 none to 1 just enough
+  float tire_grip = config::kVehicleTireGrip;                        // times the usual car's hold on the road: 0 is ice
 };
 
 // What a Blender object asks for through its custom properties.
