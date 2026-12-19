@@ -4,6 +4,8 @@
 #include <iterator>
 #include <optional>
 
+#include "core/string_helpers.hpp"
+
 namespace redgem {
 namespace {
 
@@ -115,12 +117,6 @@ std::string replaced(std::string_view name, std::size_t budget) {
   return folder;
 }
 
-std::string trimmed(const std::string& name) {
-  const std::size_t first = name.find_first_not_of(kTrimmed);
-  if (first == std::string::npos) return {};
-  return name.substr(first, name.find_last_not_of(kTrimmed) - first + 1);
-}
-
 // Where the part of a name before its extension ends.
 std::size_t stem_end(const std::string& name) { return std::min(name.find(kExtensionMark), name.size()); }
 
@@ -143,7 +139,7 @@ bool names_device(const std::string& name) {
 }  // namespace
 
 std::string safe_folder_name(std::string_view name) {
-  std::string folder = trimmed(replaced(name, kMaxFolderNameBytes - kDeviceMarkBytes));
+  std::string folder(trimmed(replaced(name, kMaxFolderNameBytes - kDeviceMarkBytes), kTrimmed));
   if (names_device(folder)) folder.insert(stem_end(folder), 1, kFolderNameStandIn);
   return folder;
 }

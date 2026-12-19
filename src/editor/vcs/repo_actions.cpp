@@ -6,6 +6,7 @@
 #include <system_error>
 
 #include "core/platform.hpp"
+#include "core/string_helpers.hpp"
 #include "core/translations.hpp"
 #include "editor/vcs/repo_files.hpp"
 
@@ -28,15 +29,9 @@ constexpr const char* kAuthFailed = "Authentication failed";
 constexpr const char* kMineStage = " 2\t";  // in `git ls-files --unmerged`: "<mode> <hash> <stage>\t<file>"
 constexpr const char* kTheirsStage = " 3\t";
 
-std::string trimmed(const std::string& text) {
-  const std::size_t start = text.find_first_not_of(kSpaces);
-  if (start == std::string::npos) return "";
-  return text.substr(start, text.find_last_not_of(kSpaces) - start + 1);
-}
-
 // What a failed command says, in git's words (its error, else its output).
 ActionResult failure_of(const GitResult& result) {
-  const std::string said = trimmed(result.errors.empty() ? result.output : result.errors);
+  const std::string said(trimmed(result.errors.empty() ? result.output : result.errors, kSpaces));
   return {said.empty() ? std::string(tr("editor.vcs.git_failed")) : said};
 }
 
@@ -186,7 +181,7 @@ std::vector<Version> read_history(GitRunner& git, int count, const std::string& 
   return parse_history(git.run(arguments).output);
 }
 
-bool has_remote(GitRunner& git) { return !trimmed(git.run({"remote"}).output).empty(); }
+bool has_remote(GitRunner& git) { return !trimmed(git.run({"remote"}).output, kSpaces).empty(); }
 
 std::vector<std::string> too_large_files(GitRunner& git, const fs::path& folder, const RepoStatus& status) {
   std::vector<std::string> large;
@@ -200,12 +195,12 @@ std::vector<std::string> too_large_files(GitRunner& git, const fs::path& folder,
 ActionResult save_version(GitRunner& git, const fs::path& folder, const std::string& message) {
   const RepoStatus status = read_status(git);
   if (only_unpushed(git, status)) return push(git);  // (a version saved before GitHub took it)
-  if (trimmed(message).empty()) return {tr("editor.vcs.no_message")};
+  if (trimmed(message, kSpaces).empty()) return {tr("editor.vcs.no_message")};
   const std::string problem = save_problem(git, folder, status);
   if (!problem.empty()) return {problem};
   ActionResult identity = ensure_identity(git);
   if (!identity.ok()) return identity;
-  ActionResult saved = save_everything(git, trimmed(message));
+  ActionResult saved = save_everything(git, std::string(trimmed(message, kSpaces)));
   if (!saved.ok() || !has_remote(git)) return saved;
   return push(git);
 }

@@ -26,6 +26,14 @@ class SharedConstantsTest < RedGemTest::Case
     assert_equal 1024, GameVariables::MAX_TEXT_SIZE
   end
 
+  def test_the_largest_number_a_setting_may_be_is_one_number_everywhere
+    assert_equal 1_000_000.0, RedGem::LARGEST_SETTING
+    assert_equal RedGem::LARGEST_SETTING, Camera::LARGEST
+    assert_equal RedGem::LARGEST_SETTING, Interactable::LARGEST
+    assert_equal RedGem::LARGEST_SETTING, Perception::LARGEST
+    assert_equal RedGem::LARGEST_SETTING, Network::Said::MAX_DISTANCE
+  end
+
   def test_how_much_a_quest_may_count_and_how_long_a_nodes_id_may_be
     assert_equal 1_000_000, Quests::MAX_COUNT
     assert_equal 128, Dialogue::MAX_NODE_SIZE

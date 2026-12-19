@@ -11,7 +11,7 @@
 module Camera
   # Nothing a camera is given is further or longer than this (meters, seconds, degrees): a larger
   # number is a mistake, and would break the picture.
-  LARGEST = 1.0e6
+  LARGEST = RedGem::LARGEST_SETTING
   # Meters the camera keeps from a wall it is pulled in front of.
   WALL_MARGIN = 0.2
   # Meters it keeps from what it looks at, however near a wall is: nearer, it could not tell which
