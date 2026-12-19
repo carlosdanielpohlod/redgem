@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include "scene/prefab_kept.hpp"
 #include "scene/prefabs.hpp"
 
 namespace redgem {
@@ -14,6 +15,9 @@ class PrefabPreview {
   // Publish a validated snapshot while keeping renderer generations monotonic.
   void adopt(PrefabPreview&& ready);
   const std::string& error() const { return error_; }
+  // Expands the document anew. The prefab files already read are kept while they, and how many assets
+  // the document has of its own, stay as they were: the generation then stays too, as every asset
+  // keeps its number (those of a file new to the scene come last).
   void rebuild(const SceneDesc& document, const std::filesystem::path& game_dir, const prefabs::Limits& limits = {});
   const SceneDesc* resolved() const { return resolved_.get(); }
   // Where a placement's inherited parts are (an authored index -> its origin), empty without one.
@@ -29,6 +33,11 @@ class PrefabPreview {
   using Counts = std::array<std::size_t, kAssetKinds>;
   static Counts counts(const SceneDesc& scene);
   void load(const SceneDesc& document, const std::filesystem::path& game_dir, const prefabs::Limits& limits);
+  // Readies what was read for the next expansion (false: it must all be read again).
+  bool keep_files(const SceneDesc& document, const std::filesystem::path& game_dir);
+  // Whether it expanded (why not is thrown away: reading it all again says it, or mends it).
+  bool expand_kept(const SceneDesc& document, const std::filesystem::path& game_dir, const prefabs::Limits& limits);
+  void forget_snapshot();
   void report(const std::string& error);
   // The terrains' weights painted since (false when the terrains are not the snapshot's any more).
   bool sync_weights(const SceneDesc& document);
@@ -40,6 +49,7 @@ class PrefabPreview {
   bool links_unchanged(const NodeDesc& node, int id) const;
   std::unique_ptr<SceneDesc> resolved_;
   prefabs::Origins origins_;
+  prefabs::Kept kept_;
   std::map<int, PropertyValue> references_;
   std::map<int, std::string> links_;  // overrides and prefab_parent, of the nodes that have them
   Counts base_counts_{};

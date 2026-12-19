@@ -29,6 +29,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   seen since it started: `rooms.opened_total` and `rooms.peak_open`, `players.joined_total` and
   `players.peak_total`, and `turned_away_total` (newcomers refused a full room or server, or a
   room code nobody has), beside the counts of the moment it already had.
+- `upright: true` in `Particles.burst` and `Particles.emitter`: each picture starts as it was drawn,
+  as a flame's must, instead of turned any which way.
 - MCP `scene_edit` takes `object_assignments` (`[{"object": ..., "assignments": [...]}]`) for `set`
   and `duplicate`: words of their own per object, set after the shared `assignments`. For
   `duplicate` an entry names the object copied and its words land on the copy, so a row of copies
@@ -53,6 +55,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   the call is refused whole, as an `alpha_cutoff` without `mask` is. Saving writes the material's
   custom property `transparency = "dithered"` into the scene's file, and `false` takes it out,
   leaving its other custom properties as they are.
+- MCP's `material` sets water (`water`) and its tuning (`wave_height`, `wavelength`,
+  `wave_speed`, `absorption_red`, `absorption_green`, `absorption_blue`, `foam_width`,
+  `refraction`), and `list` shows them. The tuning is for water only, given in the same call or
+  already there; without it the call is refused whole, as an `alpha_cutoff` without `mask` is.
+  Saving writes the material's water custom properties into the scene's file, and `false` keeps
+  the tuning there for when water is turned back on.
 - **The editor's Menu panel.** A tab beside the Story tab sets how the game's menus look, key by
   key: game.json's `"menu"` theme for every screen, or one screen's own. Each field shows what the
   screen is drawn with now; × gives a key back to the layer under it. Fonts, pictures and sounds
@@ -101,6 +109,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- A scene's memory budget counts a KTX2 picture that brought its mipmaps at its compressed size
+  (every level, at the largest compressed format's 16 bytes a 4x4 block) instead of its RGBA8
+  size, so a scene of compressed textures is no longer refused for memory it never takes. A KTX2
+  picture without mipmaps still counts as RGBA8, as it goes up.
 - Swapping `sky_image` back to a sky drawn before no longer reads its picture from disk or works
   out its light again: the last few skies are kept on the graphics card (within a memory budget,
   the most recently swapped away from always among them), so a day sky and a night sky can be
@@ -140,7 +152,19 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   wider (`rope_spacing:`) get as much wider streaks, not as many fine ones between them as before;
   ropes spaced closer keep the usual streaks.
 
+- Animation keys with cubic-spline interpolation (glTF's `CUBICSPLINE`) are played on their exact
+  Hermite curve, in- and out-tangents and all, instead of as eight linear keys laid along the curve
+  between each pair of keys. A pose between two keys is now the authored one; the keys themselves,
+  and linear keys, play as before.
+
 ### Fixed
+
+- A half-seen panel of the interface (the shade behind a menu) no longer makes the picture
+  see-through: `redgem shot` of a game with its menu open no longer fails, saying the graphics card
+  did not draw the picture whole.
+- A bright outline no longer runs along a first-person weapon (a view model) over ground the ambient
+  occlusion darkens, such as grass in a wood's shade: what the weapon hides no longer counts as open
+  sky, and what a turn of the camera uncovers from behind it is shaded at once.
 - A web server sending interim (1xx) answers without end no longer keeps a request reading until
   its timeout: once they together outgrow 64 KiB, the request fails with an error, as an answer
   whose headers are too long does. A few interim answers before the real one are still passed
@@ -151,6 +175,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   name or a copy's, and tells the host the name of the copy reached. Before, only an object
   with the exact target name counted, so a place left as copies alone could never be reached.
 
+- Adding, copying or removing an object in a scene with prefab files no longer stalls the editor: it keeps
+  the files it has read and what it sent to the graphics card, and reads again only a file that is new to the
+  scene or changed on disk. Edits made by an assistant through the editor's tools no longer time out for that.
+  The scene's scattered plants are laid again before the next picture, so they do not blink out.
+- Two edits in a row that add or remove objects no longer make a scene's scattered plants vanish from the
+  editor until it is opened again: they are laid again after the last one.
 - A `.flac` sound plays. The manual and the editor took such files, but the engine could not read
   them: the sound was silent, with only a warning in the log.
 - A script that sets a constant inside one of the engine's classes or modules to something else

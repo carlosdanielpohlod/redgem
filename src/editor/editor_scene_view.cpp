@@ -62,6 +62,7 @@ void EditorApp::draw_edited_scene() {
   SceneViewport& view = *viewport_;
   aim_viewport_camera();
   set_editor_look();
+  session_->lay_scenery_left();
   sync_renderer_assets();
   renderer_->draw_world(session_->scene(), view.camera, &view.target);
   std::optional<BrushMark> brush;

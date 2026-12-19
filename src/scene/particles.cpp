@@ -92,6 +92,7 @@ Particle ParticleSystem::new_particle(const ParticleBurst& burst, const BurstCon
   particle.look.size = scaled(burst.look.size, varied(1.0f, kSizeVariation, random_unit()));
   particle.look.image = image;
   if (image != kNoParticleImage) turn_at_random(particle, degrees_to_radians(burst.spin_degrees));
+  if (burst.upright) particle.angle = 0.0f;
   return particle;
 }
 

@@ -135,6 +135,9 @@ bool onPicture(vec2 uv) { return all(greaterThanEqual(uv, vec2(0.0))) && all(les
 // reaches past the picture's edge, which the weapon often runs into).
 bool heldOffPicture(vec2 uv, bool held) { return held && !onPicture(uv); }
 
+// Whether a probe of the world's lies behind the view model, which hides what is there.
+bool hiddenByHeld(vec2 uv, bool held) { return !held && onPicture(uv) && heldDepth(texture(texture0, uv).r); }
+
 // Whether the depth at the probe's pixel lies just in front of it: something in the ray's way.
 bool blocked(vec3 probe, float bias) {
   float gap = -viewDepth(pictureAt(probe, false), false) - probe.z;
@@ -205,6 +208,9 @@ void main() {
   vec3 bitangent = cross(normal, tangent);
   float spin = noise(gl_FragCoord.xy) * TWO_PI;
   float occluded = 0.0;
+  // The samples that say something: one behind the view model does not (taken as open, the world
+  // had a bright outline round a weapon).
+  float judged = float(SAMPLES);
   for (int i = 0; i < SAMPLES; ++i) {
     float fraction = (float(i) + SAMPLE_MIDDLE) / float(SAMPLES);
     float ring = sqrt(fraction);
@@ -215,11 +221,15 @@ void main() {
     if (probe.z > -nearPlane) continue;  // behind the camera: nothing to compare with
     vec2 probeUv = pictureAt(probe, held);
     if (heldOffPicture(probeUv, held)) continue;
+    if (hiddenByHeld(probeUv, held)) {
+      judged -= 1.0;
+      continue;
+    }
     vec3 occluder = viewPosition(probeUv, held);
     float inRange = smoothstep(0.0, 1.0, radius / max(abs(position.z - occluder.z), MIN_DEPTH_GAP));
     occluded += (covers(position, normal, occluder, probe, bias, held) ? 1.0 : 0.0) * inRange;
   }
-  float open = 1.0 - occluded / float(SAMPLES);
+  float open = 1.0 - occluded / max(judged, 1.0);
   open = mix(open, 1.0, smoothstep(FAR_FADE_START, FAR_FADE_END, -position.z));
   float sun = held ? 1.0 : mix(sunOpen(position, normal, noise(gl_FragCoord.yx)), 1.0, smoothstep(CONTACT_FADE_START, CONTACT_FADE_END, -position.z));
   finalColor = vec4(open, sun, distanceCode(position), skyOpenHere(position, normal, held));

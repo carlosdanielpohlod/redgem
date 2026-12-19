@@ -76,9 +76,7 @@ Json surface_parameters(const MaterialDesc& value) {
 }
 
 Json skin_parameters(const MaterialDesc& value) {
-  return {{"skin", value.skin},
-          {"scatter", value.scatter},
-          {"scatter_color", vector(value.scatter_color)}};
+  return {{"skin", value.skin}, {"scatter", value.scatter}, {"scatter_color", vector(value.scatter_color)}};
 }
 
 Json texture_parameters(const MaterialDesc& value, const std::vector<std::string>& images) {

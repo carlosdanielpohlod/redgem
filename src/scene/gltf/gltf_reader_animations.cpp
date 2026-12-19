@@ -66,24 +66,26 @@ std::size_t width_of(const AnimationChannel& track) {
   return track.values.size() / (track.times.size() * kSplinePartsPerKey);
 }
 
-// A cubic-spline channel's keys laid along its curve as linear ones (see cubic_spline.hpp).
-void lay_out_spline(AnimationChannel& track) {
-  const bool rotation = track.path == AnimationPath::Rotation;
-  LinearKeys keys = linear_keys_of_spline(track.times, track.values, width_of(track), rotation);
-  track.times = std::move(keys.times);
+// A cubic-spline channel's packed keys taken apart into values and tangents, kept as authored so
+// sampling follows their curve exactly (see cubic_spline.hpp). A spline without its three parts a
+// key leaves the channel with no keys at all, so it is skipped.
+void take_spline_keys(AnimationChannel& track) {
+  SplineKeys keys = spline_keys_of(track.values, track.times.size(), width_of(track));
+  if (keys.values.empty()) track.times.clear();
   track.values = std::move(keys.values);
+  track.spline_tangents = std::move(keys.tangents);
 }
 
 std::string refused_marker_warning(const std::string& clip_name, const std::string& entry) {
   return "animation '" + clip_name + "': event '" + entry + "' is not name@time with a time from 0 to 1, skipped";
 }
 
-// A channel's keys, linear ones laid along a cubic spline (none for a spline without its three
-// parts a key).
+// A channel's keys, a cubic spline's taken apart into values and tangents (none for a spline
+// without its three parts a key).
 void read_keys(const cgltf_animation_channel& channel, AnimationChannel& track) {
   track.times = gltf_accessors::unpack_floats(channel.sampler->input);
   track.values = gltf_accessors::unpack_floats(channel.sampler->output);
-  if (!track.times.empty() && has_cubic_spline_keys(channel)) lay_out_spline(track);
+  if (!track.times.empty() && has_cubic_spline_keys(channel)) take_spline_keys(track);
 }
 
 }  // namespace

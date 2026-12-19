@@ -5,6 +5,7 @@
 #include <mruby/error.h>
 #include <mruby/variable.h>
 
+#include <cstdint>
 #include <cstring>
 #include <unordered_set>
 #include <utility>
@@ -36,14 +37,20 @@ struct Entry {
   std::string shown;
 };
 
+// A float's bits, as a whole number: NaN's bits are its own, though NaN is unequal to itself.
+std::uint64_t float_bits(mrb_float value) {
+  static_assert(sizeof(mrb_float) == sizeof(std::uint64_t));
+  std::uint64_t bits = 0;
+  std::memcpy(&bits, &value, sizeof(bits));
+  return bits;
+}
+
 // Whether `now` is still the remembered `kept`. A float constant may be NaN (Float::NAN), which
 // mrb_obj_eq calls unequal to itself, so floats count as the same when their bits are.
 bool same(mrb_state* mrb, mrb_value now, mrb_value kept) {
   if (mrb_obj_eq(mrb, now, kept)) return true;
   if (!mrb_float_p(now) || !mrb_float_p(kept)) return false;
-  const mrb_float now_bits = mrb_float(now);
-  const mrb_float kept_bits = mrb_float(kept);
-  return std::memcmp(&now_bits, &kept_bits, sizeof(now_bits)) == 0;
+  return float_bits(mrb_float(now)) == float_bits(mrb_float(kept));
 }
 
 // Whether `owner` still has the constant `name`, as `kept`.
@@ -72,32 +79,49 @@ bool put_back(mrb_state* mrb, mrb_value owner, mrb_sym name, mrb_value value) {
   return !failed;
 }
 
+// The constants gathered so far, the owners still to walk (with the path to each), and the
+// owners already walked.
+struct Gathering {
+  std::vector<Entry> entries;
+  std::vector<std::pair<mrb_value, std::string>> waiting;
+  std::unordered_set<RClass*> walked;
+};
+
+// The constants of one owner, gathered; each class or module among them waits to be walked into,
+// unless it was walked already (one reached by two names is walked once, under the first).
+void gather_from(mrb_state* mrb, Gathering& gathering, mrb_value owner, const std::string& path) {
+  Found found;
+  mrb_iv_foreach(mrb, owner, collect, &found);
+  for (const auto& [name, value] : found) {
+    std::string shown = path.empty() ? mrb_sym_name(mrb, name) : path + "::" + mrb_sym_name(mrb, name);
+    gathering.entries.push_back({owner, name, value, shown});
+    const bool holder = mrb_type(value) == MRB_TT_CLASS || mrb_type(value) == MRB_TT_MODULE;
+    if (holder && gathering.walked.insert(mrb_class_ptr(value)).second) {
+      gathering.waiting.emplace_back(value, std::move(shown));
+    }
+  }
+}
+
+// Every constant there is, gathered before any is kept: nothing is allocated in Ruby while the
+// variables are walked, and every owner and value gathered stays reachable from the top level
+// until it is kept. The walk goes into each class and module found, so the constants inside them
+// are gathered too; Object is not walked into again, as its constants are the top level's.
+std::vector<Entry> gather_constants(mrb_state* mrb) {
+  Gathering gathering;
+  gathering.walked.insert(mrb->object_class);
+  gathering.waiting.emplace_back(mrb_obj_value(mrb->object_class), std::string());
+  for (std::size_t next = 0; next < gathering.waiting.size(); ++next) {
+    const mrb_value owner = gathering.waiting[next].first;
+    const std::string path = gathering.waiting[next].second;  // copied: waiting grows while this owner is walked
+    gather_from(mrb, gathering, owner, path);
+  }
+  return std::move(gathering.entries);
+}
+
 }  // namespace
 
 void EngineConstants::remember(mrb_state* mrb) {
-  // Gathered first: nothing is allocated in Ruby while the variables are walked, and every owner
-  // and value gathered stays reachable from the top level until it is kept below. The walk goes
-  // into each class and module found, so the constants inside them are remembered too; one
-  // reached by two names is walked once, under the first, and Object is not walked into again,
-  // as its constants are the top level's.
-  std::vector<Entry> entries;
-  std::vector<std::pair<mrb_value, std::string>> waiting;  // owners to walk, with the path to each
-  std::unordered_set<RClass*> walked{mrb->object_class};
-  waiting.emplace_back(mrb_obj_value(mrb->object_class), std::string());
-  for (std::size_t next = 0; next < waiting.size(); ++next) {
-    const mrb_value owner = waiting[next].first;
-    const std::string path = waiting[next].second;  // copied: waiting grows while this owner is walked
-    Found found;
-    mrb_iv_foreach(mrb, owner, collect, &found);
-    for (const auto& [name, value] : found) {
-      std::string shown = path.empty() ? mrb_sym_name(mrb, name) : path + "::" + mrb_sym_name(mrb, name);
-      entries.push_back({owner, name, value, shown});
-      const bool holder = mrb_type(value) == MRB_TT_CLASS || mrb_type(value) == MRB_TT_MODULE;
-      if (holder && walked.insert(mrb_class_ptr(value)).second) {
-        waiting.emplace_back(value, std::move(shown));
-      }
-    }
-  }
+  const std::vector<Entry> entries = gather_constants(mrb);
   kept_ = mrb_ary_new(mrb);
   mrb_obj_ptr(kept_)->c = nullptr;  // (out of ObjectSpace's reach, as the host's other roots)
   mrb_gc_register(mrb, kept_);

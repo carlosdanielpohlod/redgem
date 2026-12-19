@@ -35,6 +35,7 @@ struct ParticleBurst {
   // sprite sheet of flames); empty for a soft round dot.
   std::string image;
   float spin_degrees = 0.0f;  // how fast each one turns, per second (half of them the other way)
+  bool upright = false;       // its picture starts as it was drawn (a flame), not turned any which way
 };
 
 struct Particle {

@@ -16,6 +16,9 @@ constexpr std::uint64_t kMost = std::numeric_limits<std::uint64_t>::max();
 constexpr std::uint64_t kBytesPerComponent = 4;  // a float or a 32-bit index, as the engine keeps them
 constexpr std::uint64_t kBytesPerMegabyte = 1024 * 1024;
 constexpr std::uint64_t kBytesPerPixel = 4;  // red, green, blue and alpha, as pictures are decoded
+constexpr std::uint64_t kBlockSide = 4;      // the side of a compressed picture's blocks, in pixels
+// The most a block takes compressed (BC3, ASTC 4x4 or ETC2 with alpha; BC1 and ETC1 take half).
+constexpr std::uint64_t kMostBlockBytes = 16;
 
 // a + b and a * b, staying at the largest number instead of wrapping around.
 std::uint64_t plus(std::uint64_t a, std::uint64_t b) { return a > kMost - b ? kMost : a + b; }
@@ -82,19 +85,32 @@ std::uint64_t scene_bytes(const cgltf_data& data, const std::filesystem::path& f
 
 namespace {
 
-// The size a picture that will be decoded says it has: a KTX2 one (whose levels are never larger
-// than RGBA8 ones) or any other kind the decoder reads.
-std::optional<ImageSize> picture_size(const std::vector<std::uint8_t>& encoded) {
-  if (const auto ktx2 = read_ktx2_header(encoded.data(), encoded.size())) return ktx2->size;
-  const auto image = EncodedImage::read(encoded.data(), encoded.size());
-  return image ? std::optional<ImageSize>(image->dimensions()) : std::nullopt;
+std::uint64_t rgba8_size(ImageSize size) { return std::uint64_t{size.width} * size.height * kBytesPerPixel; }
+
+std::uint64_t blocks_across(std::uint32_t side) { return (std::uint64_t{side} + kBlockSide - 1) / kBlockSide; }
+
+// What a KTX2 picture that brought its mipmaps takes where it stays compressed on the card: every
+// level it brought, in blocks. Which format it lands in depends on the card and on whether it has
+// alpha, neither known here, so it is counted at the largest compressed format's size (an opaque
+// picture on BC1 or ETC1 takes half that on the card).
+std::uint64_t compressed_size(const Ktx2Header& header) {
+  std::uint64_t bytes = 0;
+  for (std::uint32_t level = 0; level < header.levels; ++level) {
+    const std::uint32_t width = std::max(header.size.width >> level, std::uint32_t{1});
+    const std::uint32_t height = std::max(header.size.height >> level, std::uint32_t{1});
+    bytes = plus(bytes, times(times(blocks_across(width), blocks_across(height)), kMostBlockBytes));
+  }
+  return bytes;
 }
 
-// What a picture takes once decoded; nothing for one that will not be decoded.
+// What a picture takes once decoded; nothing for one that will not be decoded. A KTX2 picture
+// that brought its mipmaps stays compressed on the card and is counted so; one without them goes
+// up as RGBA8, like every other kind.
 std::uint64_t decoded_size(const ImageData& image) {
-  const std::optional<ImageSize> size = picture_size(image.encoded);
-  if (!size) return 0;
-  return std::uint64_t{size->width} * size->height * kBytesPerPixel;
+  if (const auto ktx2 = read_ktx2_header(image.encoded.data(), image.encoded.size()))
+    return ktx2->levels > 1 ? compressed_size(*ktx2) : rgba8_size(ktx2->size);
+  const auto picture = EncodedImage::read(image.encoded.data(), image.encoded.size());
+  return picture ? rgba8_size(picture->dimensions()) : 0;
 }
 
 }  // namespace

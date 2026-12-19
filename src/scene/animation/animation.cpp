@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "scene/animation/cubic_spline.hpp"
+
 namespace redgem {
 namespace {
 
@@ -56,6 +58,22 @@ ChannelValue blended_rotation(const float* a, const float* b, float blend) {
   return normalized(blended(a, b, short_way_sign(alignment), blend, kQuaternionComponents));
 }
 
+constexpr std::size_t kSplineTangentsPerKey = 2;  // in-tangent and out-tangent
+
+// Whether the stretch around a time is joined by the channel's cubic spline: it carries tangents
+// for every key, and the time is not held on the first or only key.
+bool on_spline(const AnimationChannel& channel, std::size_t keys, std::size_t width, const KeyPair& around) {
+  return around.previous != around.next && spline_tangents_fit(channel.spline_tangents, keys, width);
+}
+
+// The spline's value at the stretch around a time, written to `out` (`width` floats).
+void spline_between(const AnimationChannel& channel, const KeyPair& around, std::size_t width, float* out) {
+  const float span = channel.times[around.next] - channel.times[around.previous];
+  spline_value_at(&channel.values[around.previous * width],
+                  &channel.spline_tangents[around.previous * kSplineTangentsPerKey * width], width, span,
+                  around.blend, out);
+}
+
 }  // namespace
 
 ChannelValue sample_channel(const AnimationChannel& channel, float time) {
@@ -64,6 +82,11 @@ ChannelValue sample_channel(const AnimationChannel& channel, float time) {
   if (keys == 0) return ChannelValue{};
   // The two keys around `time`.
   const KeyPair around = keys_around(channel.times, keys, time);
+  if (on_spline(channel, keys, width, around)) {
+    ChannelValue value{};
+    spline_between(channel, around, width, value.data());
+    return channel.path == AnimationPath::Rotation ? normalized(value) : value;
+  }
   const float* a = &channel.values[around.previous * width];
   const float* b = &channel.values[around.next * width];
   if (channel.path == AnimationPath::Rotation) return blended_rotation(a, b, around.blend);
@@ -76,6 +99,10 @@ std::vector<float> sample_weights(const AnimationChannel& channel, float time) {
   const std::size_t width = channel.values.size() / keys;
   const KeyPair around = keys_around(channel.times, keys, time);
   std::vector<float> weights(width);
+  if (on_spline(channel, keys, width, around)) {
+    spline_between(channel, around, width, weights.data());
+    return weights;
+  }
   for (std::size_t i = 0; i < width; ++i) {
     const float a = channel.values[around.previous * width + i];
     weights[i] = a + (channel.values[around.next * width + i] - a) * around.blend;

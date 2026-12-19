@@ -359,6 +359,7 @@ redgem_add_library(redgem_runtime
   scene/prefab_assets.cpp
   scene/prefab_nodes.cpp
   scene/prefab_origins.cpp
+  scene/prefab_kept.cpp
   scene/prefab_loader.cpp
   scene/prefab_overrides.cpp
   scene/prefab_customize.cpp
