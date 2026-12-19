@@ -11,7 +11,7 @@ namespace redgem::tools::mcp {
 namespace {
 
 constexpr const char* kServerHost = "server";
-constexpr int kMostLatencyMs = 500;   // latency_ms and jitter_ms alike
+constexpr int kMostLatencyMs = 500;  // latency_ms and jitter_ms alike
 constexpr int kMostDropPercent = 100;
 
 // `key` as a whole number from 0 to `most` (0 when left out), refused past that: the schema

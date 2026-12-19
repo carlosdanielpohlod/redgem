@@ -52,6 +52,7 @@ constexpr double kPercent = 100.0;
 // Each guest's link varies from its own seed (this, and the guest's number), so no two guests
 // lag alike, and a run asked for again varies the same way.
 constexpr std::uint32_t kJitterSeed = 20261219;
+constexpr int kBothWays = 2;  // a guest's lag there and back
 
 // One machine: its game, the folder it saves in, and (a guest's) the link it joins through.
 struct Machine {
@@ -174,8 +175,8 @@ std::string lag_text(int frames, int jitter_frames, int tick_hz, const GameSetti
   const int worst_ms = lag_ms + frames_ms(jitter_frames, tick_hz);
   return "each guest's link holds what it carries " + std::to_string(frames) + " frames (" + std::to_string(lag_ms) +
          " ms) each way" + varying_text(jitter_frames, tick_hz) + ": what a guest does reaches the host " +
-         std::to_string(2 * lag_ms) + " ms after the host's world it saw, and more" +
-         rewind_text(2 * worst_ms, jitter_frames, settings) + "\n";
+         std::to_string(kBothWays * lag_ms) + " ms after the host's world it saw, and more" +
+         rewind_text(kBothWays * worst_ms, jitter_frames, settings) + "\n";
 }
 
 // What share of the datagrams is dropped on the way; nothing when none is.
