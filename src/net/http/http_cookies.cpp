@@ -160,10 +160,11 @@ int year_in(const std::vector<int>& numbers) {
 
 long long date_seconds(int year, int month, const std::vector<int>& numbers) {
   constexpr std::size_t kTimeNumbers = 3;
+  constexpr std::size_t kSecondAt = 2;
   const int day = numbers[0] == year ? numbers[1] : numbers[0];
   const std::size_t time_at = numbers.size() - kTimeNumbers;
   return days_since_epoch(year, month, day) * kSecondsInDay + numbers[time_at] * kSecondsInHour +
-         numbers[time_at + 1] * kSecondsInMinute + numbers[time_at + 2];
+         numbers[time_at + 1] * kSecondsInMinute + numbers[time_at + kSecondAt];
 }
 
 // A date as Expires writes it ("Wed, 21 Oct 2026 07:28:00 GMT", its older shapes too): the

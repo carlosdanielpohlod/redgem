@@ -17,7 +17,8 @@
 # Set-Cookie the answer carried (a redirect's own included), as its own text with its attributes,
 # for the game to keep and send back with cookies: on a later request. Within one request a
 # cookie a redirect sets travels on to where the redirect sends it, heeding its Path, Domain,
-# Secure and expiry; between requests the engine keeps no cookie jar and stores none. When a level is loaded, the blocks of requests still on their way are not called (the
+# Secure and expiry; between requests the engine keeps no cookie jar and stores none. When a
+# level is loaded, the blocks of requests still on their way are not called (the
 # requests still go out); when the game ends, those requests are given up.
 module HTTP
   DEFAULT_TIMEOUT = 15.0   # seconds
