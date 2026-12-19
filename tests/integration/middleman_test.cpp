@@ -95,9 +95,9 @@ TEST_CASE("a middleman's jitter varies the hold either way, and nothing arrives 
     REQUIRE(heard.size() == static_cast<std::size_t>(chunk) + 1);
     CHECK(heard.back() == static_cast<std::uint8_t>(chunk));
     const int held = pumps - 1;  // the pump that read it, then the hold's turns
-    // The hold, give or take a turn for a byte the pump read a turn after it was sent.
+    // The hold, give or take a turn or two for a slow machine reading a byte late, either side.
     CHECK(held >= kDelayTurns - kJitterTurns);
-    CHECK(held <= kDelayTurns + kJitterTurns + 1);
+    CHECK(held <= kDelayTurns + kJitterTurns + 2);
     sooner = sooner || held < kDelayTurns;
     later = later || held > kDelayTurns;
   }

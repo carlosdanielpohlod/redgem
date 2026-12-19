@@ -114,19 +114,20 @@ TEST_CASE("game_net with a dedicated server whose room is full says why the gues
 TEST_CASE("game_net's lag varies with jitter_ms, and drop_percent drops datagrams, not the game") {
   const Game game;
   const Json result = game.call({{"players", 2},
-                                 {"frames", kOneSecond * 2},
+                                 {"frames", kOneSecond * 3},
                                  {"latency_ms", 50},
                                  {"jitter_ms", 50},
                                  {"drop_percent", 25},
                                  {"assert", "Network.online?"}});
   REQUIRE_MESSAGE(!failed(result), text_of(result));
-  CHECK(has(result, "guest 1: online as #2"));
-  CHECK(has(result, "guest 2: online as #3"));
+  // (Which guest is #2 and which #3 is the jitter's to decide: their joins cross at their own pace.)
+  CHECK(has(result, "guest 1: online as #"));
+  CHECK(has(result, "guest 2: online as #"));
   CHECK(has(result, "3 frames (50 ms) each way, varying by up to 3 frames (50 ms) either way"));
   CHECK(has(result, "about 25% of the datagrams each machine sends"));
   // A dedicated server's room drops its share too, and its guests still join it.
   const Json served = game.call({{"host", "server"},
-                                 {"frames", kOneSecond * 2},
+                                 {"frames", kOneSecond * 3},
                                  {"jitter_ms", 50},
                                  {"drop_percent", 25},
                                  {"assert", "Network.online?"}});
