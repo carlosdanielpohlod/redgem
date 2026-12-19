@@ -55,6 +55,10 @@ FrameTimes all_frames(const ServerStatus& status);
 
 // The status as one JSON document (docs/dedicated-server.md shows it).
 nlohmann::json status_json(const ServerStatus& status);
+// The same status as Prometheus metrics (the text exposition a Prometheus server scrapes from
+// the status port's /metrics): gauges for the moment, counters for what has been seen since the
+// server started, and no label that names a room or a player.
+std::string status_metrics(const ServerStatus& status);
 // The same, shorter, on one line of the log.
 std::string status_line(const ServerStatus& status);
 

@@ -62,9 +62,11 @@ void StatusPort::listen_to(Client& client, const Document& document) {
 void StatusPort::answer(Client& client, StatusReply reply, const Document& document) {
   client.stage = Stage::Answering;
   if (reply == StatusReply::Http) {
-    client.answer = bytes(http_status_answer(std::string(client.received.begin(), client.received.end()), document()));
+    const StatusDocuments documents = document();
+    client.answer = bytes(http_status_answer(std::string(client.received.begin(), client.received.end()),
+                                             documents.json, documents.metrics));
   } else if (reply == StatusReply::Plain) {
-    client.answer = bytes(plain_status_answer(document()));
+    client.answer = bytes(plain_status_answer(document().json));
   } else {
     client.stage = Stage::Abandoned;
   }

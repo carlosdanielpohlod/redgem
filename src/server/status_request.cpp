@@ -12,6 +12,10 @@ constexpr const char* kEmptyLines = "\r\n";  // (a request may follow empty line
 constexpr const char* kOk = "HTTP/1.1 200 OK\r\n";
 constexpr const char* kNotAllowed = "HTTP/1.1 405 Method Not Allowed\r\nAllow: GET\r\n";
 constexpr const char* kJsonType = "Content-Type: application/json\r\n";
+constexpr const char* kMetricsType = "Content-Type: text/plain; version=0.0.4; charset=utf-8\r\n";
+constexpr const char* kMetricsPath = "/metrics";  // what a Prometheus server scrapes
+constexpr char kSpace = ' ';
+constexpr char kQueryStart = '?';
 constexpr const char* kLength = "Content-Length: ";
 // Every answer is the last on its connection, and is about now: nothing keeps it.
 constexpr const char* kClosingHeaders = "Cache-Control: no-store\r\nConnection: close\r\n";
@@ -40,6 +44,16 @@ std::string request_line_onwards(const std::string& request) {
 
 bool starts_with(const std::string& text, const char* start) { return text.rfind(start, 0) == 0; }
 
+// The path a request line asks for ("/metrics" of "GET /metrics?x=1 HTTP/1.1"), without its
+// query; empty when the line holds none.
+std::string asked_path(const std::string& request_line) {
+  const std::size_t start = request_line.find(kSpace);
+  if (start == std::string::npos) return {};
+  const std::size_t end = request_line.find(kSpace, start + 1);
+  std::string path = request_line.substr(start + 1, end - start - 1);
+  return path.substr(0, path.find(kQueryStart));
+}
+
 std::string answer(const std::string& status_and_headers, const std::string& body) {
   return status_and_headers + kLength + std::to_string(body.size()) + kLineEnd + kClosingHeaders + kLineEnd + body;
 }
@@ -60,12 +74,15 @@ StatusReply status_reply(const std::string& received, float waited, bool hung_up
   return StatusReply::Wait;
 }
 
-std::string http_status_answer(const std::string& request, const std::string& document) {
+std::string http_status_answer(const std::string& request, const std::string& document,
+                               const std::string& metrics) {
   const std::string asked = request_line_onwards(request);
-  const std::string ok = std::string(kOk) + kJsonType;
-  if (starts_with(asked, kGet)) return answer(ok, document);
+  const bool for_metrics = asked_path(asked) == kMetricsPath;
+  const std::string& body = for_metrics ? metrics : document;
+  const std::string ok = std::string(kOk) + (for_metrics ? kMetricsType : kJsonType);
+  if (starts_with(asked, kGet)) return answer(ok, body);
   // (HEAD: what GET would answer, without the document.)
-  if (starts_with(asked, kHead)) return without_body(answer(ok, document), document);
+  if (starts_with(asked, kHead)) return without_body(answer(ok, body), body);
   return answer(kNotAllowed, {});
 }
 

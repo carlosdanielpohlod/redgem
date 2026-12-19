@@ -153,10 +153,8 @@ the same pull request.
 - Scattered copies (`Scatter.place`) are drawn only: they are not objects, so no decal lands on
   them and no raycast hits them. A rock or log that shots should mark is placed or spawned as an
   object, with a collider.
-- Decals (`Decals.place`) darken what they lie on (their color multiplies it), so they take its
-  light and shade; with `paint: true` a mark is laid over it in its own color instead and can be
-  lighter than its surface (white paint on a dark wall), but then it takes none of that light and
-  shade: it is as bright in a dark corner as in the sun. Neither kind shines or reflects.
+- Decals (`Decals.place`) only darken what they lie on (their color multiplies it): a mark lighter
+  than its surface (white paint on a dark wall) cannot be made, and they do not shine or reflect.
   They are cut from the surfaces' triangles near them when placed, on the machine's main thread, and
   a mark is cut short past 512 triangles. The triangles of a dense mesh (512 or more in a part) are
   sorted for that as the scene loads, about 20 ms for each 130 000 (kept, about 2 MB); a model
@@ -1046,9 +1044,10 @@ promise of how it will be closed.
 - A room holds at most 64 machines (a game's `network.max_players` and a dedicated server's
   `--max-players` stop at 63). Every pose still goes to every other machine: there is no
   interest management, so traffic grows with the square of the room.
-- A dedicated server's status (`--status-port`) is one JSON document: it carries the totals and
-  peaks since the server started (rooms opened, players joined, newcomers turned away), but no
-  history over time and no Prometheus-style metrics.
+- A dedicated server's status (`--status-port`) carries the totals and peaks since the server
+  started (rooms opened, players joined, newcomers turned away) as one JSON document, and the
+  same as Prometheus metrics at `/metrics`; it keeps no history over time of its own (a
+  Prometheus server scraping it keeps that).
 
 ### Documentation
 

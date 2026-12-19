@@ -86,6 +86,54 @@ std::string fixed(double value) {
   return text.str();
 }
 
+// A metrics number as Prometheus reads it, whole numbers whole (a frame time in seconds keeps
+// the digits it needs: Prometheus, not the document, decides what to round).
+std::string metric_number(double value) {
+  std::ostringstream text;
+  text << std::setprecision(15) << value;
+  return text.str();
+}
+
+// A label's value as Prometheus reads it: backslash, quote and line break escaped.
+std::string metric_label(const std::string& value) {
+  std::string escaped;
+  for (const char letter : value) {
+    if (letter == '\\' || letter == '"') escaped += '\\';
+    if (letter == '\n') {
+      escaped += "\\n";
+    } else {
+      escaped += letter;
+    }
+  }
+  return escaped;
+}
+
+// One metric of the exposition: its help and type, then a sample a line.
+void metric(std::ostringstream& text, const char* name, const char* help, const char* type,
+            const std::vector<std::string>& samples) {
+  text << "# HELP " << name << ' ' << help << '\n';
+  text << "# TYPE " << name << ' ' << type << '\n';
+  for (const std::string& sample : samples) text << name << sample << '\n';
+}
+
+std::string sample(const std::string& labels, double value) {
+  return labels + ' ' + metric_number(value);
+}
+
+std::string sample(double value) { return sample("", value); }
+
+// Every room's dropped input commands together, by why they were dropped.
+net::InputDrops all_inputs(const ServerStatus& status) {
+  net::InputDrops drops;
+  for (const RoomStatus& room : status.rooms) {
+    drops.old += room.inputs.old;
+    drops.overflow += room.inputs.overflow;
+    drops.caught_up += room.inputs.caught_up;
+    drops.oversized += room.inputs.oversized;
+  }
+  return drops;
+}
+
 // The totals' share of the log line (see ServerTotals).
 std::string since_start_line(const ServerTotals& totals) {
   std::ostringstream text;
@@ -118,6 +166,52 @@ nlohmann::json status_json(const ServerStatus& status) {
           {kFrameMs, all_frames_json(status)},
           {kBytesPerSecond, {{kIn, rounded(status.traffic.received)}, {kOut, rounded(status.traffic.sent)}}},
           {kThreads, {{kRunning, status.threads}, {kLimit, status.max_threads}}}};
+}
+
+std::string status_metrics(const ServerStatus& status) {
+  const FrameTimes frames = all_frames(status);
+  const net::InputDrops inputs = all_inputs(status);
+  std::ostringstream text;
+  metric(text, "redgem_engine_info", "The engine version of the dedicated server.", "gauge",
+         {sample("{version=\"" + metric_label(status.engine_version) + "\"}", 1.0)});
+  metric(text, "redgem_uptime_seconds", "How long the dedicated server has been running.", "gauge",
+         {sample(status.uptime_seconds)});
+  metric(text, "redgem_rooms_open", "Rooms open now.", "gauge",
+         {sample(static_cast<double>(status.rooms.size()))});
+  metric(text, "redgem_rooms_limit", "The most rooms the server holds open (--rooms).", "gauge",
+         {sample(status.max_rooms)});
+  metric(text, "redgem_rooms_opened_total", "Rooms opened since the server started.", "counter",
+         {sample(static_cast<double>(status.totals.rooms_opened))});
+  metric(text, "redgem_rooms_peak_open", "The most rooms open at once since the server started.", "gauge",
+         {sample(static_cast<double>(status.totals.peak_rooms_open))});
+  metric(text, "redgem_players", "Players in the open rooms now.", "gauge",
+         {sample(static_cast<double>(total_players(status)))});
+  metric(text, "redgem_players_limit_per_room", "The most players one room holds (--max-players).", "gauge",
+         {sample(status.max_players)});
+  metric(text, "redgem_players_joined_total", "New players handed to a room since the server started.", "counter",
+         {sample(static_cast<double>(status.totals.players_joined))});
+  metric(text, "redgem_players_peak", "The most players in the rooms at once since the server started.", "gauge",
+         {sample(static_cast<double>(status.totals.peak_players))});
+  metric(text, "redgem_turned_away_total", "Newcomers turned away since the server started.", "counter",
+         {sample(static_cast<double>(status.totals.turned_away))});
+  metric(text, "redgem_frame_seconds", "Recent frame times of every room together, and one frame's budget.",
+         "gauge",
+         {sample("{stat=\"average\"}", frames.average_seconds()), sample("{stat=\"worst\"}", frames.worst_seconds),
+          sample("{stat=\"budget\"}", status.tick_seconds)});
+  metric(text, "redgem_traffic_bytes_per_second", "What the game connections move, over the last seconds.",
+         "gauge",
+         {sample("{direction=\"in\"}", status.traffic.received),
+          sample("{direction=\"out\"}", status.traffic.sent)});
+  metric(text, "redgem_threads_running", "Threads the rooms run on now.", "gauge",
+         {sample(static_cast<double>(status.threads))});
+  metric(text, "redgem_threads_limit", "The most threads the rooms run on (--threads).", "gauge",
+         {sample(status.max_threads)});
+  metric(text, "redgem_inputs_dropped_total", "Input commands the open rooms' games dropped, by why.", "counter",
+         {sample("{reason=\"old\"}", static_cast<double>(inputs.old)),
+          sample("{reason=\"overflow\"}", static_cast<double>(inputs.overflow)),
+          sample("{reason=\"caught_up\"}", static_cast<double>(inputs.caught_up)),
+          sample("{reason=\"oversized\"}", static_cast<double>(inputs.oversized))});
+  return text.str();
 }
 
 std::string status_line(const ServerStatus& status) {
