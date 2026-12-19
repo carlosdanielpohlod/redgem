@@ -185,6 +185,27 @@ TEST_CASE("a level looks like its mesh's object, and a mesh object under it is n
   CHECK(level_triangles(document.desc(), wheel) == counts[1].triangles);
 }
 
+TEST_CASE("a change to a mesh object's drawn props reaches its levels of detail") {
+  int ball = kNoIndex;
+  SceneDocument document = ball_scene(ball);
+  document.set_prop(ball, props::kTint, std::string("#ff0000"), false);
+  make_levels(document, ball, with_levels(kTwoLevels));
+  const std::vector<int> levels = document.node(ball).children;
+  REQUIRE(levels.size() == kTwoLevels);
+  const int wheel = document.add_primitive(PrimitiveShape::Sphere, "Wheel", redgem::Color{}, ball);
+
+  document.set_prop(ball, props::kTint, std::string("#00ff00"), false);
+  document.set_prop(ball, props::kCastShadow, false, false);
+  for (const int level : levels) {
+    CHECK(get_string(document.node(level).props, props::kTint) == "#00ff00");
+    CHECK(get_bool(document.node(level).props, props::kCastShadow) == false);
+  }
+  CHECK_FALSE(document.node(wheel).props.count(props::kTint));  // an ordinary child is left alone
+
+  document.remove_prop(ball, props::kTint, false);
+  for (const int level : levels) CHECK_FALSE(document.node(level).props.count(props::kTint));
+}
+
 TEST_CASE("no level of detail is made when none is asked for") {
   int ball = kNoIndex;
   SceneDocument document = ball_scene(ball);

@@ -211,6 +211,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - A speech model file changed on disk after its download is no longer used as it is: voice input
   checks its checksum again before first use (and when the file changes), and offers to download
   it again instead.
+- Changing a mesh object's tint, shadow, sway or visibility in the editor now reaches the levels
+  of detail made for it on import, instead of leaving each level with the props it was made with.
 - A camera's far limit (`camera_far`, the inspector's Far, a glTF camera's `zfar`) is used: the view
   stopped at 1000 m whatever it said, which cut far hills off. A camera that names none still sees
   1000 m. One set nearer than that now hides what is past it: raise it if a scene loses its distance.

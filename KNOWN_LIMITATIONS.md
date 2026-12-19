@@ -569,8 +569,9 @@ the same pull request.
   loads, so the vertices it shares with the full mesh in the file are held once per level in
   memory. Meshes moved by a skeleton or by shape keys get no levels. A level is chosen by its
   bounding sphere and the view's field of view: the shadow map and reflection captures switch at
-  half the camera's distances, not by their own views. Each level copies its mesh object's tint, shadow, sway and visibility
-  props when it is made: a later change to them in the Inspector does not reach the levels.
+  half the camera's distances, not by their own views. Each level copies its mesh object's tint,
+  shadow, sway and visibility props when it is made, and a later change to them on the object
+  reaches its levels in the same edit.
   Where two parts of a mesh (two materials) meet, their vertices stay put, so no crack opens;
   separate meshes are simplified apart and may part a little where they touch.
 - Levels of detail made as a game loads: the first load of a scene with many heavy meshes takes
