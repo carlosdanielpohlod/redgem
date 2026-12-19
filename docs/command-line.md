@@ -378,7 +378,9 @@ third-person: Walk and jump, the camera behind you
 `redgem assets <game> [words...]` lists the game's assets whose name or folder has every word,
 case aside, a line each: its kind and its path inside the game. A script also matches the class
 and module names it defines (`redgem assets games/my_game OrcBrain` finds the script defining
-`OrcBrain`), read from its `class` and `module` lines without running it. An asset's kind is its folder:
+`OrcBrain`, or assigning it with `OrcBrain = Class.new`), read from its `class` and `module`
+lines and its `Class.new`, `Struct.new` and `Module.new` assignments without running it. An
+asset's kind is its folder:
 `model` (`models/`), `texture` (`images/`), `sound` (`sounds/`), `script` (`scripts/`) and
 `prefab` (`prefabs/`); its tags are the subfolders it is in (`models/enemies/orc.glb` is tagged
 `enemies`). The best matches come first: a name that is the word, then one that starts with it,

@@ -25,6 +25,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `redgem assets` (and MCP `asset_search`) finds a script by a constant it assigns from
+  `Class.new`, `Struct.new` or `Module.new` (`Point = Struct.new(:x, :y)`), as it already did
+  by its `class` and `module` lines, still without running the script.
 - `redirects:` in `HTTP.get` and its kin says how many redirects to follow, a whole number up to
   50 (`redirects: 20` for a longer chain than the usual 10, `redirects: 2` to stop sooner);
   `true` and `false` say what they said, and anything else is refused at once.

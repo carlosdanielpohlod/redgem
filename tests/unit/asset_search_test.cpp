@@ -152,7 +152,8 @@ TEST_CASE("a script is found by the class and module names it defines") {
         "class AfterEnd\n");
   write(game, "scripts/items.rb", "module Game::Items\nend\nclass Game::Items::Sword\nend\n");
   const std::vector<AssetEntry> assets = game_assets(game.dir()).entries;
-  CHECK(asset_at(assets, "scripts/enemies/brain.rb").defined == std::vector<std::string>{"Enemies", "OrcBrain"});
+  CHECK(asset_at(assets, "scripts/enemies/brain.rb").defined ==
+        std::vector<std::string>{"Enemies", "OrcBrain", "Helper"});
   CHECK(asset_at(assets, "scripts/items.rb").defined == std::vector<std::string>{"Game::Items", "Game::Items::Sword"});
   CHECK(asset_at(assets, "models/enemies/orc.glb").defined.empty());
   const auto by_class = search_assets(assets, {"OrcBrain", std::nullopt, std::nullopt, kNoSearchLimit});
@@ -163,11 +164,53 @@ TEST_CASE("a script is found by the class and module names it defines") {
   CHECK(paths(by_path) == std::vector<std::string>{"scripts/items.rb"});
   CHECK(paths(search_assets(assets, {"sword", std::nullopt, std::nullopt, kNoSearchLimit})) ==
         std::vector<std::string>{"scripts/items.rb"});
-  for (const char* not_defined : {"Ghost", "Buried", "Helper", "AfterEnd"}) {
+  for (const char* not_defined : {"Ghost", "Buried", "AfterEnd"}) {
     CHECK(search_assets(assets, {not_defined, std::nullopt, std::nullopt, kNoSearchLimit}).found.empty());
   }
   const ToolResult found = tool({kAssetsCommand, game.dir().string(), "OrcBrain"});
   CHECK(found.out == "script scripts/enemies/brain.rb\n");
+}
+
+TEST_CASE("a script is found by constants it assigns from Class.new, Struct.new and Module.new") {
+  const SmallGame game("assigned");
+  write(game, "scripts/made.rb",
+        "module Game\n"
+        "  OrcBrain = Class.new(Behaviour) do\n"
+        "  end\n"
+        "  Point = Struct.new(:x, :y)\n"
+        "  Items = Module.new\n"
+        "  Game::Sword = ::Class.new\n"
+        "  ::TopHelper = Struct.new :name\n"
+        "  Lazy ||= Class.new\n"
+        "  Twin = Pair = Class.new\n"
+        "  Frozen = Class.new.freeze\n"
+        "end\n"
+        "# Ghost = Class.new\n"
+        "helper = Class.new\n"
+        "Instance = Behaviour.new\n"
+        "Compared == Class.new\n"
+        "Namespaced = Foo::Class.new\n"
+        "Newer = Class.newer\n"
+        "Quoted = \"Class.new\"\n"
+        "=begin\n"
+        "Buried = Class.new\n"
+        "=end\n"
+        "__END__\n"
+        "AfterEnd = Class.new\n");
+  const std::vector<AssetEntry> assets = game_assets(game.dir()).entries;
+  CHECK(asset_at(assets, "scripts/made.rb").defined ==
+        std::vector<std::string>{"Game", "OrcBrain", "Point", "Items", "Game::Sword", "TopHelper", "Lazy", "Twin",
+                                 "Pair", "Frozen"});
+  for (const char* assigned : {"OrcBrain", "Point", "Items", "TopHelper", "Lazy", "Pair"}) {
+    CHECK(paths(search_assets(assets, {assigned, AssetKind::Script, std::nullopt, kNoSearchLimit})) ==
+          std::vector<std::string>{"scripts/made.rb"});
+  }
+  for (const char* not_defined : {"Ghost", "Instance", "Compared", "Namespaced", "Newer", "Quoted", "Buried",
+                                  "AfterEnd"}) {
+    CHECK(search_assets(assets, {not_defined, std::nullopt, std::nullopt, kNoSearchLimit}).found.empty());
+  }
+  const ToolResult found = tool({kAssetsCommand, game.dir().string(), "Point"});
+  CHECK(found.out == "script scripts/made.rb\n");
 }
 
 TEST_CASE("a defined name scores below a file name and above a tag") {
