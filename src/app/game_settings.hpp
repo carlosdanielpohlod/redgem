@@ -116,7 +116,7 @@ struct GameManifest {
   // all the same, as one with no id does.)
   std::string id_error;
   // What is wrong with "script_budget_ms"; empty when it can be used or the file has none. (The
-  // scripts get the engine's default instead.)
+  // scripts get the engine's default instead; `redgem check` refuses it.)
   std::string script_budget_error;
   // What is wrong with "tick_hz"; empty when it can be used or the file has none. (The game ticks
   // at config::kDefaultTickHz instead; `redgem check` refuses it.)

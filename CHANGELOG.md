@@ -203,6 +203,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- `redgem check` (and MCP's `project` write check with it) now says what is wrong with the rest of
+  `game.json`: a `script_budget_ms` that cannot be used is an error, and an unusable Android, id,
+  servers, navigation, movement validation or interface section is a warning, instead of passing
+  as written.
 - A camera's far limit (`camera_far`, the inspector's Far, a glTF camera's `zfar`) is used: the view
   stopped at 1000 m whatever it said, which cut far hills off. A camera that names none still sees
   1000 m. One set nearer than that now hides what is past it: raise it if a scene loses its distance.
