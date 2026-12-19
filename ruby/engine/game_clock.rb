@@ -81,19 +81,31 @@ module GameClock
     def __checked_state(saved)
       raise ArgumentError, "GameClock state must be a Hash, not #{saved.inspect}" unless saved.is_a?(Hash)
 
-      seconds = __number(saved[:seconds] || saved["seconds"], :seconds)
-      speed = __number(saved[:speed] || saved["speed"] || SPEED, :speed)
-      raise ArgumentError, "GameClock cannot go before its first day, to #{seconds}" if seconds.negative?
-      raise ArgumentError, "GameClock.speed must be from 0 to #{FASTEST}, not #{speed}" unless
-        speed.between?(0.0, FASTEST)
-
-      [seconds, speed]
+      [__checked_seconds(__value(saved, :seconds)), __checked_speed(__value(saved, :speed) || SPEED)]
     end
 
     # Seconds of the world's time since the first day began.
     def seconds = (@since || START_HOUR * SECONDS_PER_HOUR) + (Time.elapsed - (@set_at || 0.0)) * speed
 
     private
+
+    # A saved state's value, by its symbol or string key (Save gives hashes back with string keys).
+    def __value(saved, key) = saved[key] || saved[key.to_s]
+
+    def __checked_seconds(value)
+      seconds = __number(value, :seconds)
+      raise ArgumentError, "GameClock cannot go before its first day, to #{seconds}" if seconds.negative?
+
+      seconds
+    end
+
+    def __checked_speed(value)
+      speed = __number(value, :speed)
+      raise ArgumentError, "GameClock.speed must be from 0 to #{FASTEST}, not #{speed}" unless
+        speed.between?(0.0, FASTEST)
+
+      speed
+    end
 
     def __number(value, name)
       number = Float(value)
