@@ -25,7 +25,7 @@ struct VehicleTuning {
   float suspension_travel = config::kVehicleSuspensionMaxLength - config::kVehicleSuspensionMinLength;  // meters
   float suspension_frequency = config::kVehicleSuspensionFrequency;  // bounces a second
   float suspension_damping = config::kVehicleSuspensionDamping;      // 0 none to 1 just enough
-  float tire_grip = config::kVehicleTireGrip;  // times the usual car's hold on the road: 0 is ice
+  float tire_grip = config::kVehicleTireGrip;                        // times the usual car's hold on the road: 0 is ice
 };
 
 // What a Blender object asks for through its custom properties.
