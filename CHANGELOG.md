@@ -137,6 +137,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   ropes spaced closer keep the usual streaks.
 
 ### Fixed
+
+- A bright outline no longer runs along a first-person weapon (a view model) over ground the ambient
+  occlusion darkens, such as grass in a wood's shade: what the weapon hides no longer counts as open
+  sky, and what a turn of the camera uncovers from behind it is shaded at once.
 - A web server sending interim (1xx) answers without end no longer keeps a request reading until
   its timeout: once they together outgrow 64 KiB, the request fails with an error, as an answer
   whose headers are too long does. A few interim answers before the real one are still passed
