@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -33,6 +34,17 @@ class RedirectCookies {
   void apply(HttpRequest& request, const Url& to) const;
 
  private:
+  // One Set-Cookie header read: the cookie it sets, and whether it is already over (which
+  // takes the cookie of its name, domain and path away).
+  struct Offered {
+    std::string name;
+    std::string value;
+    std::string domain;
+    std::string path;
+    bool host_only = true;
+    bool secure = false;
+    bool over = false;
+  };
   struct Cookie {
     std::string name;
     std::string value;
@@ -41,6 +53,8 @@ class RedirectCookies {
     bool host_only = true;  // set without Domain: that machine alone, no subdomain of it
     bool secure = false;
   };
+  void keep(const std::optional<Offered>& offered);
+  std::vector<const Cookie*> going_to(const Url& to) const;
   std::vector<Cookie> cookies_;  // in the order they were first set
 };
 
