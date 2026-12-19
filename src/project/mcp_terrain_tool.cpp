@@ -31,6 +31,7 @@ constexpr int kIndent = 2;
 // The brush as the editor's starts (editor/editor_config.hpp), and how far one call goes.
 constexpr double kDefaultBrushRadius = 6.0;  // meters, in the scene
 constexpr double kDefaultBrushStrength = 1.0;
+constexpr double kMostBrushRadius = 1000.0;  // meters, in the scene
 constexpr const char* kLayersExtension = ".json";
 constexpr std::uintmax_t kMaxLayersFileBytes = 1024u * 1024u;  // as the game reads one (app/terrain_files.cpp)
 
@@ -198,28 +199,46 @@ double number_in(const Json& args, const std::string& key, double fallback, doub
   return value;
 }
 
-// The brush the call asks for, in the mesh's own space as brush_layer takes it: the center and the
-// radius are the scene's meters, turned into the object's space as the editor's brush turns them
-// (editor/editor_logic.cpp local_brush), whatever the object's place and scale.
-LayerBrush brush_of(const Json& args, const TerrainLayers& layers, const Transform& world) {
-  const double radius = number_in(args, "radius", kDefaultBrushRadius, 0.0, 1000.0, "more than 0, at most 1000");
-  if (radius == 0.0) throw wrong("radius must be more than 0, not 0");
-  const double strength = number_in(args, "strength", kDefaultBrushStrength, 0.0, 1.0, "more than 0, at most 1");
-  if (strength == 0.0) throw wrong("strength must be more than 0, not 0");
-  const double falloff = number_in(args, "falloff", kDefaultBrushFalloff, 0.0, 1.0, "0 to 1");
+// The brush's numbers: its radius and strength in the scene, and how it fades at the rim.
+struct BrushNumbers {
+  double radius = kDefaultBrushRadius;
+  double strength = kDefaultBrushStrength;
+  double falloff = kDefaultBrushFalloff;
+};
+
+BrushNumbers brush_numbers(const Json& args) {
+  BrushNumbers numbers;
+  numbers.radius = number_in(args, "radius", kDefaultBrushRadius, 0.0, kMostBrushRadius, "more than 0, at most 1000");
+  if (numbers.radius == 0.0) throw wrong("radius must be more than 0, not 0");
+  numbers.strength = number_in(args, "strength", kDefaultBrushStrength, 0.0, 1.0, "more than 0, at most 1");
+  if (numbers.strength == 0.0) throw wrong("strength must be more than 0, not 0");
+  numbers.falloff = number_in(args, "falloff", kDefaultBrushFalloff, 0.0, 1.0, "0 to 1");
+  return numbers;
+}
+
+// Where the brush's middle is in the scene: its [x, z], at the object's own height.
+Vec3 brush_center(const Json& args, const Transform& world) {
   Vec3 center;
   center.x = static_cast<float>(args.at("center").at(std::size_t{0}).get<double>());
   center.y = world.position.y;
   center.z = static_cast<float>(args.at("center").at(std::size_t{1}).get<double>());
-  const Vec3 offset = rotate(conjugate(world.rotation), center - world.position);
+  return center;
+}
+
+// The brush the call asks for, in the mesh's own space as brush_layer takes it: the center and the
+// radius are the scene's meters, turned into the object's space as the editor's brush turns them
+// (editor/editor_logic.cpp local_brush), whatever the object's place and scale.
+LayerBrush brush_of(const Json& args, const TerrainLayers& layers, const Transform& world) {
+  const BrushNumbers numbers = brush_numbers(args);
+  const Vec3 offset = rotate(conjugate(world.rotation), brush_center(args, world) - world.position);
   LayerBrush stroke;
   stroke.x = offset.x / world.scale.x;
   stroke.z = offset.z / world.scale.z;
-  stroke.radius = static_cast<float>(radius) / std::fabs(world.scale.x);
+  stroke.radius = static_cast<float>(numbers.radius) / std::fabs(world.scale.x);
   if (!std::isfinite(stroke.x) || !std::isfinite(stroke.z) || !std::isfinite(stroke.radius))
     throw wrong("the object is scaled flat, so a brush in the scene has no size on it");
-  stroke.strength = static_cast<float>(strength);
-  stroke.falloff = static_cast<float>(falloff);
+  stroke.strength = static_cast<float>(numbers.strength);
+  stroke.falloff = static_cast<float>(numbers.falloff);
   stroke.layer = layer_index(layers, args.at("layer").get<std::string>());
   return stroke;
 }
@@ -232,28 +251,46 @@ std::string weights_files(const TerrainLayers& layers) {
   return files;
 }
 
-// Paints one layer into the object's saved weights with a round brush, as the editor's layer brush
-// does, and writes the weights beside the layers file. The scene itself is not changed.
-Json brush_action(const Options& options, const Json& args) {
+// What a brush call must name, before anything is opened or written.
+void brush_needs(const Json& args) {
   if (!args.contains("object")) throw wrong("brush needs object: the terrain to paint");
   if (!args.contains("layer")) throw wrong("brush needs layer: the name of the layer to paint");
   if (!args.contains("center")) throw wrong("brush needs center: [x, z] in the scene, in meters");
+}
+
+// The layers and saved weights of the object, read as the game reads them.
+TerrainLayers saved_layers(const Options& options, const NodeDesc& node, const std::string& object) {
+  std::string error;
+  auto layers = read_terrain_files(options.game, layers_named_by(node, object), TerrainReading::Weights, error);
+  if (!layers) throw wrong(error);
+  return std::move(*layers);
+}
+
+// The brushed weights written beside the layers file, and what the call answers.
+Json write_brushed(const Options& options, const Json& args, const std::string& object, std::size_t texels,
+                   const TerrainLayers& layers) {
+  std::string error;
+  if (!write_splat_pictures(options.game, layers, error)) return tool_result(error, true);
+  return tool_result("painted " + args.at("layer").get<std::string>() + " on " + object + ": " +
+                     std::to_string(texels) + " texels changed; weights in " + weights_files(layers) + "\n");
+}
+
+// Paints one layer into the object's saved weights with a round brush, as the editor's layer brush
+// does, and writes the weights beside the layers file. The scene itself is not changed.
+Json brush_action(const Options& options, const Json& args) {
+  brush_needs(args);
   const std::string object = args.at("object").get<std::string>();
   const OpenObject opened_object = open_object(options, args);
   const SceneDesc& desc = opened_object.document.desc();
   const NodeDesc& node = desc.nodes[static_cast<std::size_t>(opened_object.index)];
   if (!is_index_of(node.mesh, desc.meshes.size())) throw wrong(object + " has no mesh to paint layers over");
-  std::string error;
-  auto layers = read_terrain_files(options.game, layers_named_by(node, object), TerrainReading::Weights, error);
-  if (!layers) throw wrong(error);
-  const LayerBrush stroke = brush_of(args, *layers, scene_world_transform(desc, opened_object.index));
-  const std::size_t texels = brush_layer(*layers, desc.meshes[static_cast<std::size_t>(node.mesh)].bounds, stroke);
+  TerrainLayers layers = saved_layers(options, node, object);
+  const LayerBrush stroke = brush_of(args, layers, scene_world_transform(desc, opened_object.index));
+  const std::size_t texels = brush_layer(layers, desc.meshes[static_cast<std::size_t>(node.mesh)].bounds, stroke);
   if (texels == std::size_t{0})
     throw wrong("the brush changed no weights on " + object +
                 ": its center may miss the terrain, or its strength is too faint; nothing was written");
-  if (!write_splat_pictures(options.game, *layers, error)) return tool_result(error, true);
-  return tool_result("painted " + args.at("layer").get<std::string>() + " on " + object + ": " +
-                     std::to_string(texels) + " texels changed; weights in " + weights_files(*layers) + "\n");
+  return write_brushed(options, args, object, texels, layers);
 }
 
 using Action = Json (*)(const Options&, const Json&);
