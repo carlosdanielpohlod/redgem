@@ -193,8 +193,10 @@ std::string rewind_text(int worst_round_trip_ms, int jitter_frames, const GameSe
 // far the hold varies. `whose` is the link's owner ("each guest's", "guest 1's") and `actor` who
 // is seen late ("a guest", "guest 1"); on the run's settings a link that holds nothing is not
 // worth a line, where a guest given settings of its own is said to hold nothing back.
-std::string lag_text(const std::string& whose, const std::string& actor, int frames, int jitter_frames, int tick_hz,
+std::string lag_text(const std::string& whose, const std::string& actor, const LinkSettings& link, int tick_hz,
                      const GameSettings& settings, bool shared) {
+  const int frames = frames_of(link.latency_ms, tick_hz);
+  const int jitter_frames = frames_of(link.jitter_ms, tick_hz);
   if (frames == 0 && jitter_frames == 0) return shared ? std::string() : whose + " link holds nothing back\n";
   if (frames == 0)
     return whose + " link holds what it carries up to " + std::to_string(jitter_frames) + " frames (" +
@@ -222,16 +224,14 @@ std::string drop_text(const std::string& who, int drop_percent) {
 // two) a guest, and the host's or the server's own drop after them, as it kept the run's.
 std::string impairment_text(const NetRunRequest& request, int tick_hz, const GameSettings& settings) {
   if (request.guest_links.empty())
-    return lag_text("each guest's", "a guest", frames_of(request.latency_ms, tick_hz),
-                    frames_of(request.jitter_ms, tick_hz), tick_hz, settings, true) +
+    return lag_text("each guest's", "a guest", {request.latency_ms, request.jitter_ms, request.drop_percent}, tick_hz,
+                    settings, true) +
            drop_text("each machine", request.drop_percent);
   std::string text;
   for (int guest = 1; guest <= request.guests; ++guest) {
     const LinkSettings link = link_of(request, guest);
     const std::string name = std::string(kGuestName) + std::to_string(guest);
-    text += lag_text(name + "'s", name, frames_of(link.latency_ms, tick_hz), frames_of(link.jitter_ms, tick_hz),
-                     tick_hz, settings, false) +
-            drop_text(name, link.drop_percent);
+    text += lag_text(name + "'s", name, link, tick_hz, settings, false) + drop_text(name, link.drop_percent);
   }
   return text + drop_text(request.dedicated ? "the server" : "the host", request.drop_percent);
 }

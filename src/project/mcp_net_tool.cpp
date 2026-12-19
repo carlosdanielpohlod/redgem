@@ -34,9 +34,12 @@ GuestLink guest_link_of(const Json& entry, const std::string& where) {
   if (!entry.is_object())
     throw std::invalid_argument(where + "an object with latency_ms, jitter_ms and drop_percent, any left out");
   for (const auto& [key, ignored] : entry.items())
-    if (key != "latency_ms" && key != "jitter_ms" && key != "drop_percent")
-      throw std::invalid_argument(where + "unknown setting: " + key +
-                                  " (accepted: latency_ms, jitter_ms, drop_percent)");
+    if (key != "latency_ms" && key != "jitter_ms" && key != "drop_percent") {
+      std::string problem = where + "unknown setting: ";
+      problem += key;
+      problem += " (accepted: latency_ms, jitter_ms, drop_percent)";
+      throw std::invalid_argument(problem);
+    }
   GuestLink link;
   link.latency_ms = bounded_field(entry, "latency_ms", kMostLatencyMs, where);
   link.jitter_ms = bounded_field(entry, "jitter_ms", kMostLatencyMs, where);
@@ -55,6 +58,7 @@ std::vector<GuestLink> guest_links_of(const Json& args, int guests) {
     throw std::invalid_argument("guest_links: " + std::to_string(links.size()) + " entries for " +
                                 std::to_string(guests) + " guests; an entry a guest, in guest order");
   std::vector<GuestLink> given;
+  given.reserve(links.size());
   for (std::size_t at = 0; at < links.size(); ++at)
     given.push_back(guest_link_of(links[at], "guest_links item " + std::to_string(at + 1) + ": "));
   return given;
