@@ -69,8 +69,10 @@ end
 class << Input
   attr_accessor :interact_held, :interact_pressed
 
-  def action?(name, pad: Input::FIRST_PAD) = name == Interaction::ACTION && !!interact_held
-  def action_pressed?(name, pad: Input::FIRST_PAD) = name == Interaction::ACTION && !!interact_pressed
+  def action?(name, pad: Input::FIRST_PAD) = asking?(name, pad) && interact_held
+  def action_pressed?(name, pad: Input::FIRST_PAD) = asking?(name, pad) && interact_pressed
+
+  def asking?(name, pad) = name == Interaction::ACTION && pad == Input::FIRST_PAD
 end
 
 class InteractionTest < RedGemTest::Case
@@ -81,6 +83,8 @@ class InteractionTest < RedGemTest::Case
   SIDEWAYS = 45.0           # degrees off the actor's forward
   BEHIND = Vector3.new(0, 0, 1)
   FRAME = 1.0 / 60
+  HOLD = 0.5                # seconds a hold-to-use is held for
+  HALF_HOLD = HOLD / 2
 
   def setup
     Interaction.__scene_reset
@@ -280,9 +284,6 @@ class InteractionTest < RedGemTest::Case
     Input.bind(Interaction::ACTION, key: :f)
     assert_equal "[F] door.open", interactor.prompt_label(target)
   end
-
-  HOLD = 0.5                # seconds a hold-to-use is held for
-  HALF_HOLD = HOLD / 2
 
   # A chest that is held to use, in focus, and what it hears.
   def held_chest
