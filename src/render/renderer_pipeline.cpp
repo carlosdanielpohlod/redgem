@@ -24,8 +24,7 @@ namespace {
 
 using namespace render_detail;
 
-// Sky dome (around the camera; its size only has to fit between the near and far planes).
-constexpr float kSkyRadius = 50.0f;  // meters
+// The sky dome.
 constexpr int kSkyRings = 16;
 constexpr int kSkySlices = 32;
 
@@ -179,7 +178,7 @@ void Renderer::Impl::use_lit_features(const shaders::LitFeatures& features) {
 }
 
 void Renderer::Impl::load_sky() {
-  sky_mesh = GenMeshSphere(kSkyRadius, kSkyRings, kSkySlices);
+  sky_mesh = GenMeshSphere(render_math::kSkyRadius, kSkyRings, kSkySlices);
   sky_material = LoadMaterialDefault();
   sky_material.shader = sky_shader;
   sky_default_texture = sky_material.maps[MATERIAL_MAP_ALBEDO].texture;

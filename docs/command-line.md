@@ -141,7 +141,7 @@ What `set` (and `add`) take:
 | `light_intensity=500` | watts for a point or spot light, W/m² for a sun |
 | `light_range=12` | how far a point or spot light reaches, in meters (0: the engine's default) |
 | `spot_cone=15,30` | a spot light's inner and outer cone, in degrees |
-| `camera_fov=60`, `camera_near=0.1`, `camera_far=500` | a camera's vertical field of view (5 to 150 degrees) and clipping distances (`camera_far=0`: none) |
+| `camera_fov=60`, `camera_near=0.1`, `camera_far=500` | a camera's vertical field of view (5 to 150 degrees) and clipping distances (`camera_far=0`: the engine's own, 1000 m). The game and the editor's view draw as far as `camera_far`; `camera_near` is kept in the scene but not used yet |
 
 ```console
 $ redgem scene set games/my_game Coin1 position=1,2,3 script+=Spinner

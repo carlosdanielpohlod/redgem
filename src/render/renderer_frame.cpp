@@ -63,7 +63,20 @@ Vec3 view_model_fill_of(const Scene& scene) {
   return lens ? lens->view_model_fill : Vec3::one() * config::kDefaultViewModelFill;
 }
 
+// How far the main camera sees: its own far limit, else the engine's.
+float far_plane_of(const Scene& scene) {
+  const ObjectId id = scene.main_camera();
+  const std::optional<CameraDesc>& lens = id == kNoObject ? std::nullopt : scene.at(id).camera;
+  const bool says = lens && lens->far_plane > static_cast<float>(rlGetCullDistanceNear());
+  return says ? lens->far_plane : config::kDefaultCameraFar;
+}
+
 }  // namespace
+
+// (Kept past the frame: what is drawn over it, as the editor's handles, is measured against its depth.)
+void Renderer::Impl::use_far_plane(const Scene& scene) {
+  rlSetClipPlanes(rlGetCullDistanceNear(), static_cast<double>(far_plane_of(scene)));
+}
 
 Camera3D Renderer::Impl::camera_for(const Scene& scene) const {
   const ObjectId id = scene.main_camera();
