@@ -164,7 +164,7 @@ TEST_CASE("a script is found by the class and module names it defines") {
   CHECK(paths(by_path) == std::vector<std::string>{"scripts/items.rb"});
   CHECK(paths(search_assets(assets, {"sword", std::nullopt, std::nullopt, kNoSearchLimit})) ==
         std::vector<std::string>{"scripts/items.rb"});
-  for (const std::string& not_defined : {"Ghost", "Buried", "Helper", "AfterEnd"}) {
+  for (const char* not_defined : {"Ghost", "Buried", "Helper", "AfterEnd"}) {
     CHECK(search_assets(assets, {not_defined, std::nullopt, std::nullopt, kNoSearchLimit}).found.empty());
   }
   const ToolResult found = tool({kAssetsCommand, game.dir().string(), "OrcBrain"});

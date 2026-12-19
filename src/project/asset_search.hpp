@@ -41,7 +41,7 @@ struct AssetEntry {
   std::vector<std::string> tags;  // the folders under its kind's folder, outermost first
   // The class and module names a script defines ("OrcBrain", "Game::Items"), in the order its
   // file defines them; empty for every other kind.
-  std::vector<std::string> defined;
+  std::vector<std::string> defined = {};
 };
 
 // What to look for. Empty words find everything (of that kind and tag).
@@ -89,7 +89,7 @@ struct SearchFields {
   std::string name;
   std::vector<std::string> tags;
   std::string text;
-  std::vector<std::string> defined;  // class and module names a script defines, if any
+  std::vector<std::string> defined = {};  // class and module names a script defines, if any
 };
 int match_score(const SearchFields& fields, const std::string& words);
 
