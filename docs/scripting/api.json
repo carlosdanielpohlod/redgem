@@ -6395,7 +6395,7 @@
             {"name": "key", "type": "String | Symbol", "optional": true, "default": ":checkpoint"}
           ],
           "returns": {"type": "Integer"},
-          "about": "keeps this scene's spawned objects whose behaviours persist fields; returns how many"
+          "about": "keeps this scene's spawned objects whose behaviours persist fields and the GameClock; returns how many objects"
         },
         {
           "name": "restore_checkpoint",
@@ -6405,7 +6405,7 @@
             {"name": "key", "type": "String | Symbol", "optional": true, "default": ":checkpoint"}
           ],
           "returns": {"type": "Array[GameObject]"},
-          "about": "spawns them again in place of the current ones; returns the new copies"
+          "about": "spawns them again in place of the current ones and puts the GameClock back; returns the new copies"
         }
       ],
       "guide": "online-services.md#saving-on-a-server",
