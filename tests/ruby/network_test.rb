@@ -67,8 +67,8 @@ class NetworkTest < RedGemTest::Case
   def test_peer_ids_go_from_the_host_to_a_full_game
     assert Said.peer_id?(Network::HOST)
     assert Said.peer_id?(7)
-    assert Said.peer_id?(Network::Said::MAX_PEERS)
-    refute Said.peer_id?(Network::Said::MAX_PEERS + 1)
+    assert Said.peer_id?(Network::MAX_PEERS)
+    refute Said.peer_id?(Network::MAX_PEERS + 1)
     refute Said.peer_id?(Network::LOCAL)
     refute Said.peer_id?("2")
     refute Said.peer_id?(2.0)

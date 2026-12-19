@@ -4,6 +4,7 @@
 #include <cctype>
 #include <string_view>
 
+#include "core/string_helpers.hpp"
 #include "core/translations.hpp"
 #include "render/card_memory.hpp"
 #include "render/gl_extras.hpp"
@@ -71,15 +72,9 @@ constexpr std::string_view kWithoutCardNames[] = {
     "llvmpipe", "softpipe", "swiftshader", "software rasterizer", "microsoft basic render", "virgl",
     "svga3d",   "vmware",   "parallels"};
 
-std::string lowercase(std::string text) {
-  std::transform(text.begin(), text.end(), text.begin(),
-                 [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
-  return text;
-}
-
 template <std::size_t N>
 bool names_any(const std::string& renderer, const std::string_view (&names)[N]) {
-  const std::string said = lowercase(renderer);
+  const std::string said = lowered(renderer);
   return std::any_of(std::begin(names), std::end(names),
                      [&said](std::string_view name) { return said.find(name) != std::string::npos; });
 }

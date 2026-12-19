@@ -1,11 +1,13 @@
 #include "editor/agent/json_rpc.hpp"
 
+#include "core/string_helpers.hpp"
+
 namespace redgem::agent {
 namespace {
 
 constexpr const char* kVersion = "2.0";
 constexpr char kLineEnd = '\n';
-constexpr char kCarriageReturn = '\r';
+constexpr const char* kCarriageReturn = "\r";
 constexpr int kOnOneLine = -1;          // dump(): no indentation, no line breaks
 constexpr char kIndentCharacter = ' ';  // (unused on one line)
 
@@ -14,7 +16,6 @@ bool has_method(const Json& message) { return message.contains("method") && mess
 bool is_response(const Json& message) {
   return has_id(message) && (message.contains("result") || message.contains("error"));
 }
-bool ends_with_return(const std::string& line) { return !line.empty() && line.back() == kCarriageReturn; }
 
 RpcError error_of(const Json& error) {
   RpcError parsed;
@@ -78,7 +79,7 @@ std::optional<std::string> LineReader::next() {
   std::string line = pending_.substr(0, end);
   pending_.erase(0, end + 1);
   scanned_ = 0;
-  if (ends_with_return(line)) line.pop_back();
+  if (ends_with(line, kCarriageReturn)) line.pop_back();
   return line;
 }
 

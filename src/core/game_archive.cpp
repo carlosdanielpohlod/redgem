@@ -13,6 +13,7 @@
 
 #include "core/game_archive_layout.hpp"
 #include "core/safe_path.hpp"
+#include "core/string_helpers.hpp"
 
 namespace redgem {
 
@@ -176,10 +177,6 @@ bool has_empty_or_current_step(std::string_view name) {
     if (end == std::string_view::npos) return false;
     start = end + 1;
   }
-}
-
-bool starts_with(const std::string& text, const std::string& prefix) {
-  return text.compare(0, prefix.size(), prefix) == 0;
 }
 
 // How a folder's files start: "scripts/" (the archive's top folder: nothing).

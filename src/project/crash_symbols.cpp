@@ -5,6 +5,7 @@
 
 #include "app/crash_handlers.hpp"
 #include "app/crash_report.hpp"
+#include "core/string_helpers.hpp"
 
 namespace redgem::tools {
 namespace {
@@ -43,8 +44,6 @@ std::string joined_lines(const std::vector<std::string>& lines) {
   }
   return text;
 }
-
-bool starts_with(const std::string& text, const char* start) { return text.rfind(start, 0) == 0; }
 
 // Whether a frame's place ends at `end`, or what the loader named the frame starts there.
 bool frame_ends_at(const std::string& place, std::size_t end) {

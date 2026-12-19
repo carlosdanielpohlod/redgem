@@ -51,7 +51,17 @@ mrb_value dialogue_read(mrb_state* mrb, mrb_value) {
 
 void install_dialogue_bindings(mrb_state* mrb) {
   RClass* dialogue_module = mrb_define_module(mrb, "Dialogue");
+  // Bytes in the id of a dialogue's node, as a step carries it (see ruby/engine/network_dialogues.rb).
+  mrb_define_const(mrb, dialogue_module, "MAX_NODE_SIZE",
+                   mrb_int_value(mrb, static_cast<mrb_int>(dialogue::kMaxNodeIdBytes)));
   mrb_define_module_function(mrb, dialogue_module, "__read", dialogue_read, MRB_ARGS_REQ(1));
+  // What a variable may be called and hold, which a dialogue's conditions and effects are read
+  // against too (see ruby/engine/game_variables.rb).
+  RClass* variables_module = mrb_define_module(mrb, "GameVariables");
+  mrb_define_const(mrb, variables_module, "MAX_NAME_SIZE",
+                   mrb_int_value(mrb, static_cast<mrb_int>(dialogue::kMaxVariableNameBytes)));
+  mrb_define_const(mrb, variables_module, "MAX_TEXT_SIZE",
+                   mrb_int_value(mrb, static_cast<mrb_int>(dialogue::kMaxVariableTextBytes)));
 }
 
 }  // namespace redgem

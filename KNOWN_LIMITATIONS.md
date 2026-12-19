@@ -964,8 +964,10 @@ promise of how it will be closed.
   listed in `tools/sanitizers/ubsan.supp`. LeakSanitizer finds 161 bytes mruby allocated still
   held when the unit tests end; mruby is not built with the sanitizers, so whose they are is
   unknown, and every leak of mruby's memory is listed as known.
-- Some constants are defined more than once (Ruby limits that repeat C++ ones), as are a few
-  string helpers.
+- A few things are still defined more than once: the trimming of a text's ends (each place trims
+  its own set of blanks, in its own copy of the code), and the largest number a setting may be
+  (1,000,000, copied in Camera, Interactable, Perception and what the network accepts of an
+  object's place).
 - On a dedicated server, `Save.update`'s block holds its key's lock: a slow block holds up the
   other rooms' writes of that key (not of others). A block that writes a second key another room
   is updating waits for it at most 250 ms, whether or not the two rooms wait for each other, and

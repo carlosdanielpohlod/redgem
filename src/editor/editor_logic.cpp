@@ -4,6 +4,7 @@
 #include <cctype>
 #include <cmath>
 
+#include "core/string_helpers.hpp"
 #include "core/translations.hpp"
 #include "editor/editor_config.hpp"
 
@@ -26,8 +27,6 @@ constexpr float kBothSides = 2.0f;             // padding on the two sides of a 
 constexpr float kMaxDropDistance = 200.0f;     // meters: a drop further away than this counts as the sky
 constexpr float kFlyAxisFull = 1.0f;           // a held key pushes its axis all the way
 constexpr float kSmoothingPerStrength = 0.5f;  // Smooth and Flatten: share of the way per second, per unit of strength
-
-bool starts_with(const std::string& text, const std::string& prefix) { return text.rfind(prefix, 0) == 0; }
 
 }  // namespace
 
@@ -70,13 +69,8 @@ std::string capitalized(std::string name) {
   return name;
 }
 
-std::string lowercase(std::string text) {
-  std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return std::tolower(c); });
-  return text;
-}
-
 bool name_contains(const std::string& name, const std::string& wanted) {
-  return lowercase(name).find(wanted) != std::string::npos;
+  return lowered(name).find(wanted) != std::string::npos;
 }
 
 float centered_start(float available, float size) { return (available - size) * kCenter; }

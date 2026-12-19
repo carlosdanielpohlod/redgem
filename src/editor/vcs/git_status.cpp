@@ -6,6 +6,8 @@
 #include <sstream>
 #include <utility>
 
+#include "core/string_helpers.hpp"
+
 namespace redgem::vcs {
 namespace {
 
@@ -43,8 +45,6 @@ std::vector<std::string> split(const std::string& text, char separator) {
   parts.push_back(text.substr(from));
   return parts;
 }
-
-bool starts_with(const std::string& text, const std::string& start) { return text.rfind(start, 0) == 0; }
 
 // What follows the first `fields` spaces of a record: its path, which may have spaces in it.
 std::string path_after(const std::string& record, int fields) {

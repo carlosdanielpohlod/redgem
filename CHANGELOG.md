@@ -25,6 +25,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `Network::MAX_PEERS`: the machines one game holds, the host included, as a script can now read
+  it. `Dialogue::MAX_NODE_SIZE` likewise: the bytes in the id of a dialogue's node.
 - A mesh's own tangents (glTF's `TANGENT`) are read and a normal map is lit in their frame, and a
   shape key's tangent deltas turn them with the key, as its normal deltas turn the normals. A mesh
   whose file gives no tangents keeps the frame built from screen-space derivatives, which follows
