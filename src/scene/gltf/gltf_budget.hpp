@@ -39,7 +39,10 @@ std::string scene_problem(const cgltf_data& data, const std::filesystem::path& f
                           const gltf_checks::NamedFiles& files);
 
 // What a scene's pictures take once decoded, in bytes: four for each pixel their headers say they
-// have (a picture that will not be decoded takes none).
+// have (a picture that will not be decoded takes none). A KTX2 picture that brought its mipmaps
+// stays compressed on the card, so it is counted at the largest compressed format's size over
+// every level it brought (16 bytes a 4x4 block; an opaque picture on BC1 or ETC1 takes half that
+// on the card); one without mipmaps goes up as RGBA8 and is counted so.
 std::uint64_t decoded_bytes(const std::vector<ImageData>& images);
 
 // Why a scene that was read would need more than kMaxSceneBytes once its pictures are decoded
