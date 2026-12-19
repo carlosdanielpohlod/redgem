@@ -98,6 +98,17 @@ TEST_CASE("a game that places the listener itself takes it over, until it gives 
   CHECK(error_of(*game.engine, "Audio.follow_camera = 1").find("true or false") != std::string::npos);
 }
 
+TEST_CASE("the ears shake with the camera, without hearing the shake as a rush") {
+  Listening game;
+  frames(*game.engine, 1);
+  CHECK(game.pan() > 0.0f);  // the beep is to the camera's right
+  // The shake the renderer is given, past the beep: the ears go with it, so it is heard to the left.
+  ruby(*game.engine, "Camera.__shake_by(Scene.find('Camera'), Vector3.new(20, 0, 0), Vector3.zero)");
+  frames(*game.engine, 1);
+  CHECK(game.pan() < 0.0f);
+  CHECK(game.pitch() == doctest::Approx(kAsRecorded));  // the camera itself did not move: no Doppler
+}
+
 TEST_CASE("a cut to another camera moves the ears there at once, with no rush heard on the way") {
   Listening game;
   frames(*game.engine, 1);

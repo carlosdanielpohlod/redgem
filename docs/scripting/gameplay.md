@@ -887,9 +887,10 @@ scene's first camera, and so does the game when the chosen camera is destroyed.
 move it. The camera left behind stays where it was, and takes up its follow or orbit again when
 the game is seen through it once more (during a fade, that is from its darkest frame on). The
 choice is the scene's: a scene loaded anew starts at its own first camera. The sound listener
-(the ears) goes where `Camera.main` is every frame, moving as fast as the camera moved: a game that
-places it itself with `Audio.listener` takes it over (`Audio.follow_camera` is then false) until
-`Audio.follow_camera = true` gives it back, or a new scene does.
+(the ears) goes where `Camera.main` is every frame, its shake included, moving as fast as the
+camera itself moved: a game that places it itself with `Audio.listener` takes it over
+(`Audio.follow_camera` is then false) until `Audio.follow_camera = true` gives it back, or a new
+scene does.
 
 ## Mark things on the screen
 
