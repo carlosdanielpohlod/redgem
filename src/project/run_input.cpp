@@ -282,7 +282,7 @@ std::string read_touches(const Json& value, RunInput& event) {
   std::vector<RunTouch> fingers;
   for (std::size_t number = 0; number < value.size(); ++number) {
     RunTouch finger;
-    const std::string problem = read_finger(value.at(number), number, finger);
+    std::string problem = read_finger(value.at(number), number, finger);
     if (!problem.empty()) return problem;
     if (has_finger(fingers, finger.id)) return tr("project.run.duplicate_touch", {{"id", std::to_string(finger.id)}});
     fingers.push_back(finger);
@@ -394,6 +394,17 @@ void plug_pads(ScriptedInputSource& source, const PluggedPads& plugged) {
   }
 }
 
+// The tapping fingers lift; the held ones stay, the pointer under the first of them.
+void end_taps(ScriptedInputSource& source, const RunInput& event, RunScreen screen) {
+  if (!event.touches || !taps(event)) return;
+  std::vector<RunTouch> held;
+  for (const RunTouch& finger : *event.touches) {
+    if (!finger.tap) held.push_back(finger);
+  }
+  apply_touches(source, held, screen);
+  if (held.empty()) source.set_mouse_button(MouseButton::Left, false);
+}
+
 }  // namespace
 
 std::string read_run_input(const nlohmann::json& value, long long frames, RunInput& event) {
@@ -438,15 +449,7 @@ void end_run_pulses(ScriptedInputSource& source, const RunInput& event, RunScree
   source.set_mouse_wheel(0.0f);
   if (event.mouse) end_clicks(source, *event.mouse);
   if (event.touch && event.touch->tap) source.set_mouse_button(MouseButton::Left, false);
-  if (event.touches && taps(event)) {
-    // The tapping fingers lift; the held ones stay, the pointer under the first of them.
-    std::vector<RunTouch> held;
-    for (const RunTouch& finger : *event.touches) {
-      if (!finger.tap) held.push_back(finger);
-    }
-    apply_touches(source, held, screen);
-    if (held.empty()) source.set_mouse_button(MouseButton::Left, false);
-  }
+  end_taps(source, event, screen);
 }
 
 }  // namespace redgem::tools
