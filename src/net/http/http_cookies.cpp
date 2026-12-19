@@ -8,6 +8,7 @@
 #include <ctime>
 #include <optional>
 
+#include "core/string_helpers.hpp"
 #include "net/http/http_message.hpp"
 
 namespace redgem::net {
@@ -127,7 +128,7 @@ long long days_since_epoch(int year, int month, int day) {
 // The numbers of a date as Expires writes it ("Wed, 21 Oct 2026 07:28:00 GMT", its older shapes
 // too): the day, the month's name and the year are found wherever they stand, then the time.
 std::optional<std::time_t> expires_at(const std::string& text) {
-  const std::string lowered = lower_case(text);
+  const std::string lowered = lowered(text);
   int month = -1;
   for (int at = 0; at < kMonthsInYear; ++at) {
     if (lowered.find(kMonths[at]) != std::string::npos) month = at;
@@ -194,7 +195,7 @@ std::optional<Offered> offered_cookie(const std::string& header, const Url& from
   offered.value = unquoted(trimmed(pair.substr(name_end + 1)));
   if (!is_cookie_name(offered.name) || !is_cookie_value(offered.value)) return std::nullopt;
   if (offered.name.size() + offered.value.size() > kLongestRedirectCookie) return std::nullopt;
-  offered.domain = lower_case(from.host);
+  offered.domain = lowered(from.host);
   offered.path = default_path(from);
   std::optional<long long> age;
   std::optional<std::time_t> expires;
@@ -204,16 +205,16 @@ std::optional<Offered> offered_cookie(const std::string& header, const Url& from
     const std::string attribute = trimmed(header.substr(at + 1, next - at - 1));
     at = next;
     const std::size_t equals = attribute.find(kNameEnd);
-    const std::string name = lower_case(trimmed(attribute.substr(0, equals)));
+    const std::string name = lowered(trimmed(attribute.substr(0, equals)));
     const std::string value = equals == std::string::npos ? "" : trimmed(attribute.substr(equals + 1));
     if (name == kDomainAttribute && !value.empty()) {
-      std::string domain = lower_case(value);
+      std::string domain = lowered(value);
       if (domain.front() == kDomainDot) domain.erase(domain.begin());
       // A machine sets cookies for itself or a domain above it, never for another, never for a
       // single label, and an address only for itself.
       const std::size_t labels = 1 + static_cast<std::size_t>(std::count(domain.begin(), domain.end(), kDomainDot));
-      if (!under_domain(lower_case(from.host), domain) || labels <= kMostDomainLabels ||
-          (is_address(from.host) && domain != lower_case(from.host))) {
+      if (!under_domain(lowered(from.host), domain) || labels <= kMostDomainLabels ||
+          (is_address(from.host) && domain != lowered(from.host))) {
         return std::nullopt;
       }
       offered.domain = domain;
@@ -230,7 +231,7 @@ std::optional<Offered> offered_cookie(const std::string& header, const Url& from
   }
   // A Secure cookie from plain http is refused (this machine apart, as browsers allow it there):
   // a network attacker must not plant one for the https site of the same name.
-  if (offered.secure && !from.secure && !this_machine(lower_case(from.host))) return std::nullopt;
+  if (offered.secure && !from.secure && !this_machine(lowered(from.host))) return std::nullopt;
   offered.over = (age && *age <= 0) || (!age && expires && *expires <= std::time(nullptr));
   return offered;
 }
@@ -253,7 +254,7 @@ void RedirectCookies::take(const HttpResponse& answer, const Url& from) {
 }
 
 void RedirectCookies::apply(HttpRequest& request, const Url& to) const {
-  const std::string host = lower_case(to.host);
+  const std::string host = lowered(to.host);
   const std::string path = path_of(to);
   std::vector<const Cookie*> going;
   for (const Cookie& cookie : cookies_) {
@@ -268,7 +269,7 @@ void RedirectCookies::apply(HttpRequest& request, const Url& to) const {
   std::vector<std::string> pairs;
   // What the game itself sent stays, but for a name the chain set: that cookie is the newer.
   for (const auto& [name, value] : request.headers) {
-    if (lower_case(name) != kCookieHeader) continue;
+    if (lowered(name) != kCookieHeader) continue;
     std::size_t at = 0;
     while (at <= value.size()) {
       const std::size_t next = value.find(kPairEnd, at);

@@ -5,6 +5,7 @@
 
 #include <string>
 
+#include "core/string_helpers.hpp"
 #include "net/http/http_cookies.hpp"
 #include "net/http/http_message.hpp"
 
@@ -23,7 +24,7 @@ Url at(const std::string& host, const std::string& target = "/", bool secure = t
 
 std::string cookie_header(const HttpRequest& request) {
   for (const auto& [name, value] : request.headers) {
-    if (lower_case(name) == "cookie") return value;
+    if (lowered(name) == "cookie") return value;
   }
   return {};
 }
