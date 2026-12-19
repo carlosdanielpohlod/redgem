@@ -204,8 +204,8 @@ LayerBrush brush_of(const Json& args, const TerrainLayers& layers, const Transfo
   const double strength = number_in(args, "strength", kDefaultBrushStrength, 0.0, 1.0, "more than 0, at most 1");
   if (strength == 0.0) throw wrong("strength must be more than 0, not 0");
   const double falloff = number_in(args, "falloff", kDefaultBrushFalloff, 0.0, 1.0, "0 to 1");
-  const Vec3 center{static_cast<float>(args["center"][0].get<double>()), world.position.y,
-                    static_cast<float>(args["center"][1].get<double>())};
+  const Vec3 center{static_cast<float>(args["center"].at(0).get<double>()), world.position.y,
+                    static_cast<float>(args["center"].at(1).get<double>())};
   const TerrainBrush local =
       editor_logic::local_brush(world, center, static_cast<float>(radius), 0.0f, SculptMode::Smooth);
   if (!std::isfinite(local.x) || !std::isfinite(local.z) || !std::isfinite(local.radius))

@@ -109,10 +109,10 @@ TEST_CASE("terrain brush paints one layer into the saved weights, keeping what p
   Json no_center = brush;
   no_center.erase("center");
   CHECK_THROWS_WITH_AS(game.call(no_center), doctest::Contains("brush needs center"), std::invalid_argument);
-  Json far = brush;
-  far["center"] = {100, 100};
-  far["radius"] = 1;
-  CHECK_THROWS_WITH_AS(game.call(far), doctest::Contains("changed no weights"), std::invalid_argument);
+  Json distant = brush;
+  distant["center"] = {100, 100};
+  distant["radius"] = 1;
+  CHECK_THROWS_WITH_AS(game.call(distant), doctest::Contains("changed no weights"), std::invalid_argument);
   Json faint = brush;
   faint["strength"] = 0;
   CHECK_THROWS_AS(game.call(faint), std::invalid_argument);
