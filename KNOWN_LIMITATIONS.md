@@ -327,9 +327,8 @@ the same pull request.
   deltas turn the tangents the file gives the mesh; on a mesh without tangents of its own a normal
   map's frame comes from screen-space derivatives of the morphed surface instead, so it follows
   the keys but not a tangent direction the file meant. A copy of a mesh shows its eight heaviest
-  keys at once, and is culled by where its keys can take it with weights between -1 and 1 (weights
-  beyond that may be culled early). Their weights are not sent to the other machines of a network
-  game.
+  keys at once, and is culled by where its keys can take it, weights past whole included. Their
+  weights are not sent to the other machines of a network game.
 - A played scene's meshes are welded: corners at one place whose normals turn less than 15
   degrees from their mean share that normal. A model meant to look faceted at finer angles than
   that is drawn smoothed there; nothing turns the welding off yet. It happens on every load (no

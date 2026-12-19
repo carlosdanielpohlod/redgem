@@ -21,7 +21,7 @@ constexpr float kGlow = 0.5f;
 constexpr redgem::Color kWhite{1.0f, 1.0f, 1.0f, 1.0f};
 constexpr redgem::Color kBlack{0.0f, 0.0f, 0.0f, 1.0f};
 constexpr redgem::Color kRed{1.0f, 0.0f, 0.0f, 1.0f};
-constexpr redgem::Color kDarkWall{0.08f, 0.08f, 0.08f, 1.0f};
+constexpr redgem::Color kDarkWall{0.02f, 0.02f, 0.02f, 1.0f};
 enum Materials : int { kPlainMaterial };
 
 // The wall: a box whose face (z = kWallFace) the camera looks at straight on.

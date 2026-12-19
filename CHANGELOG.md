@@ -203,6 +203,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A mesh whose shape key is weighted past whole (`face.morph(:Smile, 2.5)`) is no longer culled
+  where the key takes it: its culling bounds grow by the excess share of the keys' reach.
 - The sound listener shakes with `Camera.main`: a `Camera.shake` moves and turns the ears with the
   picture, instead of leaving them where the unshaken camera is. Their speed for the Doppler
   effect is still the camera's own travel, so the shake is not heard as a rush.
