@@ -1,6 +1,7 @@
 // Drawing decals: the marks scripts lay on the scene's surfaces (scene/decals.hpp), drawn over the
 // opaque objects they lie on and before anything see-through. Each darkens what is under it (its
-// color multiplies it), so a mark takes the light and shade of its surface without being lit.
+// color multiplies it), so a mark takes the light and shade of its surface without being lit; a
+// painted one is laid over it in its own color instead, lighter than its surface if its color is.
 
 #include "render/culling.hpp"
 #include "render/renderer_impl.hpp"
@@ -31,9 +32,15 @@ bool on_a_drawn_object(const std::vector<ObjectSight>& sights, ObjectId id, Vec3
   return shown_from(sights[static_cast<std::size_t>(id)], viewer, scale);
 }
 
-// Darkens what is drawn: what the shader gives multiplies it. The picture's alpha is left alone.
-void blend_by_multiplying() {
-  rlSetBlendFactorsSeparate(RL_DST_COLOR, RL_ZERO, RL_ZERO, RL_ONE, RL_FUNC_ADD, RL_FUNC_ADD);
+// How a mark mixes with what is drawn under it. The picture's alpha is left alone either way: it
+// is not see-through where a mark is. Darkening multiplies (what the shader gives is the color to
+// multiply by); painting covers, as opaque as the mark is there.
+void blend_decal(bool paint) {
+  if (paint) {
+    rlSetBlendFactorsSeparate(RL_SRC_ALPHA, RL_ONE_MINUS_SRC_ALPHA, RL_ZERO, RL_ONE, RL_FUNC_ADD, RL_FUNC_ADD);
+  } else {
+    rlSetBlendFactorsSeparate(RL_DST_COLOR, RL_ZERO, RL_ZERO, RL_ONE, RL_FUNC_ADD, RL_FUNC_ADD);
+  }
   rlSetBlendMode(RL_BLEND_CUSTOM_SEPARATE);
 }
 
@@ -58,7 +65,7 @@ void Renderer::Impl::gather_decals(const Scene& scene, Vec3 viewer) {
 }
 
 void Renderer::Impl::gather_decal(const Scene& scene, const Decal& decal, Vec3 viewer) {
-  FrameDecal drawn{decal_picture(decal.image), decal.color, {}};
+  FrameDecal drawn{decal_picture(decal.image), decal.color, decal.paint, {}};
   const float scale = render_math::kNoLevelBias;  // (the picture's own levels)
   for (const DecalPiece& piece : decal.pieces) {
     const ObjectId host = scene.resolve(piece.host);
@@ -84,7 +91,20 @@ const Texture2D* Renderer::Impl::decal_picture(const std::string& image) {
 void Renderer::Impl::draw_decals() {
   if (frame_decals.empty()) return;
   begin_decals();
-  for (const FrameDecal& decal : frame_decals) send_corners(decal.corners, *decal.picture, decal.color);
+  // In the order placed (a later mark lies over an earlier one), switching how they mix only when
+  // the next mark mixes the other way: the batch is flushed there, and only there.
+  bool painting = false;
+  bool mixing_set = false;
+  for (const FrameDecal& decal : frame_decals) {
+    if (!mixing_set || decal.paint != painting) {
+      rlDrawRenderBatchActive();
+      painting = decal.paint;
+      mixing_set = true;
+      blend_decal(painting);
+      send(decal_shader, decal_paint, painting ? render_math::kOn : render_math::kOff);
+    }
+    send_corners(decal.corners, *decal.picture, decal.color);
+  }
   end_decals();
 }
 
@@ -94,7 +114,6 @@ void Renderer::Impl::begin_decals() {
   rlDisableDepthMask();
   rlDisableBackfaceCulling();
   set_polygon_offset(true);
-  blend_by_multiplying();
 }
 
 void Renderer::Impl::end_decals() {

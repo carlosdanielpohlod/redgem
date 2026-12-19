@@ -25,6 +25,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `paint: true` in `Decals.place`: the mark is laid over its surface in its own color instead of
+  darkening it, so it can be lighter than what it lies on (white paint on a dark wall, a chalk line
+  on asphalt). The picture's own colors show, tinted by `color:`, and `alpha:` says how much of the
+  surface it covers; a painted mark takes none of the surface's light and shade.
 - MCP's `terrain` brushes one layer into a terrain's saved weights (`action: "brush"`), as the
   editor's layer brush does: the `layer` by name, a `center` of `[x, z]` in the scene in meters,
   and a `radius`, `strength` and `falloff`. It keeps the weights that are there (so it goes after

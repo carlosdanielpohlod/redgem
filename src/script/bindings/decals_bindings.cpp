@@ -13,7 +13,7 @@ using namespace binding;
 
 constexpr mrb_float kLargestDecal = 100.0;  // meters across or deep: a larger one is a mistake
 constexpr mrb_float kDegreesToRadians = static_cast<mrb_float>(kPi) / kDegreesPerHalfTurn;
-constexpr std::size_t kPlaceArgs = 10;
+constexpr std::size_t kPlaceArgs = 11;
 
 DecalSystem& decals(mrb_state* mrb) {
   return required(mrb, context(mrb).decals, "Decals are only available while a game runs");
@@ -26,12 +26,13 @@ struct PlaceArgs {
   mrb_float size = 0.0, depth = 0.0, spin = 0.0;
   const char* image = nullptr;
   mrb_float red = 0.0, green = 0.0, blue = 0.0, alpha = 0.0;
+  mrb_bool paint = false;
 };
 
 PlaceArgs place_args(mrb_state* mrb) {
   PlaceArgs args;
-  mrb_get_args(mrb, "oofffzffff", &args.point, &args.normal, &args.size, &args.depth, &args.spin, &args.image,
-               &args.red, &args.green, &args.blue, &args.alpha);
+  mrb_get_args(mrb, "oofffzffffb", &args.point, &args.normal, &args.size, &args.depth, &args.spin, &args.image,
+               &args.red, &args.green, &args.blue, &args.alpha, &args.paint);
   return args;
 }
 
@@ -58,6 +59,7 @@ DecalPlacement placement_of(mrb_state* mrb, const PlaceArgs& args) {
   placement.spin_radians = static_cast<float>(finite(mrb, args.spin) * kDegreesToRadians);
   placement.image = args.image;
   placement.color = color_of(mrb, args);
+  placement.paint = args.paint;
   return placement;
 }
 

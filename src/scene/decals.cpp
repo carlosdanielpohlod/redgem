@@ -191,7 +191,7 @@ bool takes_decals(const GameObject& object, const SceneDesc& desc) {
 bool DecalSystem::place(const Scene& scene, const SceneDesc& desc, const DecalPlacement& placement) {
   const DecalBox box =
       decal_box(placement.point, placement.normal, placement.size, placement.depth, placement.spin_radians);
-  Decal decal{{}, placement.image, placement.color};
+  Decal decal{{}, placement.image, placement.color, placement.paint};
   for (const ObjectId id : scene.alive_ids()) {
     if (!marked_in_the_world(scene, id, desc)) continue;
     DecalPiece piece = piece_on(scene, id, desc, box, kMaxDecalCorners - corners_of(decal), indexes_);

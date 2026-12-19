@@ -1577,6 +1577,7 @@ if hit
   Decals.place(hit[:point], hit[:normal], image: :bullet_hole, size: 0.08, spin: rand(360))
 end
 Decals.place(crater, Vector3.up, size: 3, color: [40, 30, 20], alpha: 220)
+Decals.place(wall, facing, size: 0.5, color: :white, paint: true)  # white paint on a dark wall
 ```
 
 A mark darkens what it lies on: its color multiplies it, so it takes the surface's light and
@@ -1585,6 +1586,12 @@ folder (`image: :bullet_hole` draws `images/bullet_hole.png`): dark where it mar
 where it marks nothing. Without one, a mark is a soft round spot. `alpha:` (0 to 255) says how much
 it darkens, and `spin:` turns it about the normal (degrees). `size:` is meters across, and `depth:`
 how far into and out of the surface it reaches (as far as it is wide unless said).
+
+With `paint: true` a mark is laid over the surface in its own color instead of darkening it, so it
+can be lighter than what it lies on: white paint on a dark wall, a chalk line on asphalt. The
+picture's own colors show, tinted by `color:`, and `alpha:` says how much of the surface it covers.
+A painted mark takes none of the surface's light and shade — it is as bright in a dark corner as in
+the sun — so it suits paint and chalk, not a scorch.
 
 `Decals.place` returns whether the mark fell on anything. Marks are kept up to `Decals.limit` (256
 unless set, at most 4096): past it, placing one drops the oldest. `Decals.count` says how many are
