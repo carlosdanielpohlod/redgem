@@ -17,11 +17,11 @@ using namespace redgem::net;
 namespace {
 
 constexpr const char* kLocalhost = "127.0.0.1";
-constexpr int kMostRounds = 2000;       // of waiting for loopback to deliver, a bound, never a measure
+constexpr int kMostRounds = 2000; // of waiting for loopback to deliver, a bound, never a measure
 constexpr float kRoundSeconds = 0.005f; // one wait of a round
-constexpr std::size_t kReadLimit = 5;   // bytes a read below may take at a time
+constexpr std::size_t kReadLimit = 5; // bytes a read below may take at a time
 constexpr std::size_t kPatternPeriod = 251;
-constexpr std::size_t kLargeBytes = 16 * 1024 * 1024;  // more than loopback holds unread, on any system
+constexpr std::size_t kLargeBytes = 16 * 1024 * 1024; // more than loopback holds unread, on any system
 constexpr std::size_t kDrainBytes = 64 * 1024;
 
 std::vector<std::uint8_t> bytes_of(const std::string& text) { return {text.begin(), text.end()}; }
@@ -102,7 +102,7 @@ TEST_CASE("a listening socket has a port, nobody waiting yet, and an invalid soc
   std::vector<std::uint8_t> out = bytes_of("hi");
   CHECK(nowhere.read(into, kReadLimit) == IoStatus::Closed);
   CHECK(nowhere.write(out) == IoStatus::Closed);
-  CHECK(out.size() == 2);  // nothing was sent, so nothing was taken off
+  CHECK(out.size() == 2); // nothing was sent, so nothing was taken off
 }
 
 TEST_CASE("a connection refused is Closed, not WouldBlock for ever") {
@@ -158,7 +158,7 @@ TEST_CASE("a write larger than the connection holds goes out in pieces, whole an
   }
   CHECK(status == IoStatus::WouldBlock);
   CHECK_FALSE(outgoing.empty());
-  CHECK(outgoing.size() < kLargeBytes);  // some of it did go out
+  CHECK(outgoing.size() < kLargeBytes); // some of it did go out
 
   // Now the other end reads while this end writes the rest: every byte arrives where it belongs.
   std::size_t received = 0;
@@ -186,7 +186,7 @@ TEST_CASE("a peer that hangs up is Closed once what it sent has been read") {
     if (status == IoStatus::WouldBlock) wait_round(pair.taker);
   }
   CHECK(status == IoStatus::Closed);
-  CHECK(text_of(got) == "bye");  // what arrived before the goodbye is not lost with it
+  CHECK(text_of(got) == "bye"); // what arrived before the goodbye is not lost with it
 }
 
 TEST_CASE("waiting ends when bytes arrive, and by its time when none do") {
@@ -208,7 +208,7 @@ TEST_CASE("datagrams carry a message to a port on this machine, and say who sent
   std::string message;
   std::string from;
   std::uint16_t from_port = 0;
-  CHECK_FALSE(receiver.receive(message, from, from_port));  // nothing waiting yet
+  CHECK_FALSE(receiver.receive(message, from, from_port)); // nothing waiting yet
   REQUIRE(sender.send_to(kLocalhost, receiver.local_port(), "anyone there?"));
   bool arrived = false;
   for (int round = 0; round < kMostRounds && !arrived; ++round) {
@@ -219,5 +219,5 @@ TEST_CASE("datagrams carry a message to a port on this machine, and say who sent
   CHECK(message == "anyone there?");
   CHECK(from == kLocalhost);
   CHECK(from_port == sender.local_port());
-  CHECK_FALSE(receiver.receive(message, from, from_port));  // and nothing after it
+  CHECK_FALSE(receiver.receive(message, from, from_port)); // and nothing after it
 }

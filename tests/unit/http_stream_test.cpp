@@ -23,7 +23,7 @@ using redgem::test::HttpTestServer;
 
 namespace {
 
-constexpr int kMostRounds = 2000;       // of waiting for loopback, a bound, never a measure
+constexpr int kMostRounds = 2000; // of waiting for loopback, a bound, never a measure
 constexpr float kRoundSeconds = 0.005f; // one wait of a round
 constexpr const char* kLocalhost = "localhost";
 constexpr const char* kRequest = "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
@@ -88,9 +88,10 @@ std::pair<std::string, net::Flow> read_to_end(net::HttpStream& stream) {
 
 bool contains(const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; }
 
+using Trust = std::shared_ptr<const net::TrustStore>;
+
 // A TLS stream to the server, trusting only `trust`.
-std::unique_ptr<net::HttpStream> secure_to(const HttpTestServer& server,
-                                           std::shared_ptr<const net::TrustStore> trust) {
+std::unique_ptr<net::HttpStream> secure_to(const HttpTestServer& server, Trust trust) {
   std::string error;
   auto stream = net::secure_stream(connected_to(server), kLocalhost, std::move(trust), error);
   REQUIRE_MESSAGE(stream != nullptr, error);
@@ -136,7 +137,7 @@ TEST_CASE("a TLS stream cut without the server's goodbye is Cut, not Ended") {
   REQUIRE(send_whole(*stream, request_bytes()) == net::Flow::Moved);
   const auto [answer, ended] = read_to_end(*stream);
   CHECK(ended == net::Flow::Cut);
-  CHECK(contains(answer, "cut answer"));  // what arrived before the cut is still given
+  CHECK(contains(answer, "cut answer")); // what arrived before the cut is still given
 }
 
 TEST_CASE("a TLS stream to a certificate nobody trusts fails, and nothing is sent") {
@@ -162,8 +163,7 @@ TEST_CASE("a TLS stream to a trusted certificate naming another machine fails th
 TEST_CASE("a secure stream cannot even start with nothing trusted") {
   HttpTestServer server(HttpTestServer::Kind::Secure, http_answer("200 OK", "never"));
   std::string error;
-  const auto stream =
-      net::secure_stream(connected_to(server), kLocalhost, net::TrustStore::from_pem(""), error);
+  const auto stream = net::secure_stream(connected_to(server), kLocalhost, net::TrustStore::from_pem(""), error);
   CHECK(stream == nullptr);
   CHECK(contains(error, "no trusted certificates"));
 }
