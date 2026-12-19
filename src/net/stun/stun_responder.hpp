@@ -2,8 +2,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
+#include <unordered_map>
 
 #include "net/stun/datagram_link.hpp"
 
@@ -13,6 +15,16 @@ namespace redgem::net::stun {
 // holding up the rest of the program (the relay's rooms).
 inline constexpr std::size_t kMostReadsPerPoll = 64;
 
+// How many answers one address may draw: a burst of these at once (a roomful of machines behind
+// one shared address asking together), then this many a second. A probe asks a few times over
+// five seconds, so an honest address never meets the limit; a flood from one address, forged or
+// not, is answered at this rate and no faster, and other addresses are answered as before.
+inline constexpr double kStunAnswerBurst = 32.0;
+inline constexpr double kStunAnswersPerSecond = 8.0;
+// The most addresses whose allowance is remembered at once: past that, the one longest unheard
+// from is forgotten (its next request starts with a full burst, as a new address does).
+inline constexpr std::size_t kMostStunAddresses = 1024;
+
 // A small STUN server: answers each Binding request that arrives on `link` with the address and
 // port it came from. A relay runs one on its own port number (over UDP), so games that meet there
 // can learn their public address from a machine they already trust, with no third party. It keeps
@@ -21,7 +33,11 @@ inline constexpr std::size_t kMostReadsPerPoll = 64;
 // would bounce traffic off it.
 class StunResponder {
  public:
-  explicit StunResponder(DatagramLink& link) : link_(link) {}
+  // Seconds, only ever rising: what an address's allowance refills by. The system's steady
+  // clock, unless a test says the time itself.
+  using Clock = std::function<double()>;
+
+  explicit StunResponder(DatagramLink& link, Clock clock = nullptr);
 
   // Answers what arrived since the last poll; how many requests were answered.
   std::size_t poll();
@@ -30,7 +46,17 @@ class StunResponder {
   bool answer(const Datagram& arrival);
 
  private:
+  // One address's allowance: answers left in its burst, and when it was last counted.
+  struct Allowance {
+    double answers = kStunAnswerBurst;
+    double counted_at = 0.0;
+  };
+  // Whether `address` may draw one more answer now, taking it from its allowance when it may.
+  bool may_answer(const std::string& address);
+
   DatagramLink& link_;
+  Clock clock_;
+  std::unordered_map<std::string, Allowance> allowances_;
 };
 
 // A StunResponder on a UDP port of this machine that nothing else shares and that sends to no

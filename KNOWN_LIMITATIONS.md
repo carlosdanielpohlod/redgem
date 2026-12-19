@@ -153,10 +153,8 @@ the same pull request.
 - Scattered copies (`Scatter.place`) are drawn only: they are not objects, so no decal lands on
   them and no raycast hits them. A rock or log that shots should mark is placed or spawned as an
   object, with a collider.
-- Decals (`Decals.place`) darken what they lie on (their color multiplies it), so they take its
-  light and shade; with `paint: true` a mark is laid over it in its own color instead and can be
-  lighter than its surface (white paint on a dark wall), but then it takes none of that light and
-  shade: it is as bright in a dark corner as in the sun. Neither kind shines or reflects.
+- Decals (`Decals.place`) only darken what they lie on (their color multiplies it): a mark lighter
+  than its surface (white paint on a dark wall) cannot be made, and they do not shine or reflect.
   They are cut from the surfaces' triangles near them when placed, on the machine's main thread, and
   a mark is cut short past 512 triangles. The triangles of a dense mesh (512 or more in a part) are
   sorted for that as the scene loads, about 20 ms for each 130 000 (kept, about 2 MB); a model
@@ -323,13 +321,10 @@ the same pull request.
   budget, and every light on a card that cannot make the atlas, light through walls.
 - A skinned mesh is taken as mirrored by its first bone: a skeleton whose bones mirror only some
   of the mesh (one negative bone scale) draws that part inside out.
-- Shape keys (glTF morph targets) move positions and turn normals and tangents. A key's tangent
-  deltas turn the tangents the file gives the mesh; on a mesh without tangents of its own a normal
-  map's frame comes from screen-space derivatives of the morphed surface instead, so it follows
-  the keys but not a tangent direction the file meant. A copy of a mesh shows its eight heaviest
-  keys at once, and is culled by where its keys can take it with weights between -1 and 1 (weights
-  beyond that may be culled early). Their weights are not sent to the other machines of a network
-  game.
+- Shape keys (glTF morph targets) move positions and normals; their tangents are not morphed. A
+  copy of a mesh shows its eight heaviest keys at once, and is culled by where its keys can take
+  it with weights between -1 and 1 (weights beyond that may be culled early). Their weights are
+  not sent to the other machines of a network game.
 - A played scene's meshes are welded: corners at one place whose normals turn less than 15
   degrees from their mean share that normal. A model meant to look faceted at finer angles than
   that is drawn smoothed there; nothing turns the welding off yet. It happens on every load (no
@@ -964,10 +959,8 @@ promise of how it will be closed.
   listed in `tools/sanitizers/ubsan.supp`. LeakSanitizer finds 161 bytes mruby allocated still
   held when the unit tests end; mruby is not built with the sanitizers, so whose they are is
   unknown, and every leak of mruby's memory is listed as known.
-- A few things are still defined more than once: the trimming of a text's ends (each place trims
-  its own set of blanks, in its own copy of the code), and the largest number a setting may be
-  (1,000,000, copied in Camera, Interactable, Perception and what the network accepts of an
-  object's place).
+- Some constants are defined more than once (Ruby limits that repeat C++ ones), as are a few
+  string helpers.
 - On a dedicated server, `Save.update`'s block holds its key's lock: a slow block holds up the
   other rooms' writes of that key (not of others). A block that writes a second key another room
   is updating waits for it at most 250 ms, whether or not the two rooms wait for each other, and
@@ -1038,8 +1031,11 @@ promise of how it will be closed.
 - The relay's STUN answers are IPv4 only and unauthenticated (no MESSAGE-INTEGRITY: there is no
   key to sign with). Requests and answers carry a FINGERPRINT, checked when one arrives with it,
   but a CRC anyone can compute proves nothing about who sent a datagram. Its UDP port is read 64
-  datagrams a poll at most, STUN and rooms together, and is not limited per address: a flood of
-  forged datagrams there crowds out the real ones, whose machines then go on over TCP. An answer
+  datagrams a poll at most, STUN and rooms together: a flood of forged datagrams there crowds
+  out the real ones for that poll, whose machines then go on over TCP. STUN answers themselves
+  are limited per address (a burst of 32, then 8 a second), so one address, forged or not,
+  cannot draw them faster; a flood spread over many forged addresses is still read at the
+  port's bound. An answer
   is 40 bytes for a request of at least 20, and none goes to a broadcast or multicast address,
   little to bounce traffic with. Behind something that proxies UDP (Docker's userland proxy,
   rootless Docker), the relay sees the proxy's address and names that instead of the player's.
