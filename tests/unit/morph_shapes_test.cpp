@@ -91,6 +91,19 @@ TEST_CASE("a mesh is culled by where its shape keys can take it, either way") {
   CHECK(drawn_bounds(lifted).max.y == doctest::Approx(2.0f * static_cast<float>(kCorners - 1)));
 }
 
+TEST_CASE("a shape-key weight past whole grows the culling bounds by its excess share of the reach") {
+  const MeshDesc mesh = morph_fixture().meshes.front();
+  const Vec3 reach = shape_key_reach(mesh);
+  CHECK(reach.x == doctest::Approx(kStretch));
+  CHECK(reach.y == doctest::Approx(kLift));
+  CHECK(reach.z == doctest::Approx(0.0f));
+
+  CHECK(morph_excess({}) == doctest::Approx(0.0f));
+  CHECK(morph_excess({0.25f, -1.0f, 1.0f}) == doctest::Approx(0.0f));  // whole either way: held already
+  CHECK(morph_excess({2.5f, 0.5f}) == doctest::Approx(1.5f));
+  CHECK(morph_excess({-3.0f}) == doctest::Approx(2.0f));  // past whole the other way counts the same
+}
+
 TEST_CASE("a clip laid over by less than whole moves shape keys from the mesh's own weights, steadily") {
   const SceneDesc desc = morph_fixture();
   Scene scene = Scene::from_desc(desc);

@@ -327,9 +327,8 @@ the same pull request.
   deltas turn the tangents the file gives the mesh; on a mesh without tangents of its own a normal
   map's frame comes from screen-space derivatives of the morphed surface instead, so it follows
   the keys but not a tangent direction the file meant. A copy of a mesh shows its eight heaviest
-  keys at once, and is culled by where its keys can take it with weights between -1 and 1 (weights
-  beyond that may be culled early). Their weights are not sent to the other machines of a network
-  game.
+  keys at once, and is culled by where its keys can take it, weights past whole included. Their
+  weights are not sent to the other machines of a network game.
 - A played scene's meshes are welded: corners at one place whose normals turn less than 15
   degrees from their mean share that normal. A model meant to look faceted at finer angles than
   that is drawn smoothed there; nothing turns the welding off yet. It happens on every load (no
@@ -501,8 +500,9 @@ the same pull request.
   a frame) and no wipe. The black covers the world, never the UI.
 - The choice of camera (`Camera.main =`) belongs to the scene: a scene loaded anew is seen
   through its own first camera, and a cut in progress stops with the scene it played in.
-- The sound listener follows `Camera.main`'s place, not its shake (`Camera.shake`), and its
-  velocity (for the Doppler effect) is worked out from how far the camera went since the last frame.
+- The sound listener follows `Camera.main`'s place, its shake (`Camera.shake`) included, but its
+  velocity (for the Doppler effect) is worked out from how far the camera itself went since the
+  last frame, so a shake is not heard as a rush toward and away from every sound.
 - Only kinematic bodies and triggers ride with a moving parent. A dynamic body, a character and
   a vehicle are simulated in the world and keep their own motion; a static collider stays where
   it was made (a script setting its position moves it). A vehicle's wheels cannot change parent,
@@ -611,8 +611,9 @@ the same pull request.
 - Voice input in the Agent panel turns speech into text after the recording ends, not while you
   speak. It takes a minute of speech at most. It runs on the processor only (no graphics card),
   and on x86-64 it needs a processor with AVX2 (2013 or newer). Its model's checksum is checked
-  once, as it is downloaded: a model file changed on disk afterwards is not noticed until the model
-  cannot be read. It uses the system's default microphone; there is no list to pick another.
+  as it is downloaded and again before it is first used, and whenever the file's size or written
+  time has changed since: a model changed on disk is offered for download again instead of being
+  used. It uses the system's default microphone; there is no list to pick another.
 
 ## Tools
 

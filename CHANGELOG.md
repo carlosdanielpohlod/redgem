@@ -203,6 +203,14 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A mesh whose shape key is weighted past whole (`face.morph(:Smile, 2.5)`) is no longer culled
+  where the key takes it: its culling bounds grow by the excess share of the keys' reach.
+- The sound listener shakes with `Camera.main`: a `Camera.shake` moves and turns the ears with the
+  picture, instead of leaving them where the unshaken camera is. Their speed for the Doppler
+  effect is still the camera's own travel, so the shake is not heard as a rush.
+- A speech model file changed on disk after its download is no longer used as it is: voice input
+  checks its checksum again before first use (and when the file changes), and offers to download
+  it again instead.
 - Changing a mesh object's tint, shadow, sway or visibility in the editor now reaches the levels
   of detail made for it on import, instead of leaving each level with the props it was made with.
 - A camera's far limit (`camera_far`, the inspector's Far, a glTF camera's `zfar`) is used: the view

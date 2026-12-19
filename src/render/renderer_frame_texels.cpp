@@ -9,6 +9,7 @@
 #include <algorithm>
 
 #include "render/instance_records.hpp"
+#include "render/morph_shapes.hpp"
 #include "render/screen_levels.hpp"
 #include "scene/transform.hpp"
 
@@ -144,6 +145,12 @@ render_math::Sight Renderer::Impl::reach_of(const Scene& scene, const GameObject
   const Bounds& bounds = mesh_bounds[static_cast<std::size_t>(object.mesh)];
   render_math::Sight seen = pose ? render_math::skinned_sight_of(bounds, worlds[slot], pose->first)
                                  : render_math::sight_of(bounds, worlds[slot]);
+  // A shape-key weight past whole takes the mesh past the bounds it is culled by (drawn_bounds
+  // holds weights between -1 and 1): the sphere grows by the excess share of the keys' reach.
+  const float excess = render_math::morph_excess(object.morph_weights);
+  if (excess > 0.0f)
+    seen.sphere.radius += excess * mesh_shape_reach[static_cast<std::size_t>(object.mesh)] *
+                          render_math::longest_axis(worlds[slot].scale);
   seen.sphere.radius += mesh_wave_height(object.mesh) + water_ripple_bound(water_ripples, scene.handle(object.id));
   return seen;
 }
