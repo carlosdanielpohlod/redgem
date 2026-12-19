@@ -803,9 +803,11 @@ promise of how it will be closed.
   used and talked to through [interaction](docs/scripting/interaction.md). Head look-at turns one
   bone (no spine or eyes), its forward is guessed from the way the character faces when it starts
   to look, and it does not avoid turning through the body when the target is behind. Each machine
-  keeps its own `GameClock`, and the clock is not saved unless the game saves it. A Perception's
-  sight is one ray from its eyes to a point on each watched object (a body mostly behind a low wall
-  is hidden, and a thin gap shows it whole), it looks every frame for every watched object, and
+  keeps its own `GameClock`; `Save.checkpoint` keeps the clock of the machine that made it and
+  `Save.restore_checkpoint` puts it back, but a game that saves its own way still saves the clock
+  itself. A Perception's sight is one ray from its eyes to a point on each watched object (a body
+  mostly behind a low wall is hidden, and a thin gap shows it whole), it looks every frame for
+  every watched object, and
   hearing goes through walls. Brains and Perceptions work on the host only: a noise made on a
   client is heard by nobody, so a client's footsteps reach the host's NPCs only through the game's
   own messages. A brain's state is not saved with `Save`. An Interactor's line of sight is one ray
@@ -1022,13 +1024,13 @@ promise of how it will be closed.
   it checks positions only: not rotations, animations, collisions (walking through a wall within
   the speed limit is believed), nor objects the host moves itself. For up to two seconds after the host places an
   object (`Network.teleport`), its poses from away from the placed spot are not used. One top speed and one
-  teleport distance hold for every object of the game, and a kicked machine is not told why. In a
-  room on a relay, nothing is checked (the relay passes poses on). An object destroyed and made
-  again under the same key is checked from where it was until the host makes its copy again, so a
-  pose of it that arrives first is corrected (a spawned object gets a new key, and is not). A
-  violation is counted once a second at most, so a connection slower than that may count one
-  correction twice. A correction moves the owner's
-  transform; a physics body or character controller on it follows only if it follows the transform.
+  teleport distance hold for every object of the game. In a room on a relay, nothing is checked
+  (the relay passes poses on). An object destroyed and made again under the same key is checked
+  from where it was until the host makes its copy again, so a pose of it that arrives first is
+  corrected (a spawned object gets a new key, and is not). A violation is counted once a second
+  at most, so a connection slower than that may count one correction twice. A correction moves
+  the owner's transform; a physics body or character controller on it follows only if it follows
+  the transform.
 - Players who are not on the same network need a relay or a dedicated server: there is no direct
   connection through home routers yet. The engine has the pieces, not the path through them: the
   relay answers STUN on its UDP port (a game can learn the public address its router gives it),
@@ -1098,10 +1100,13 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   editor runs `git` while it answers MCP's `scene_diff` with a `revision`, so a slow repository
   holds its frame for that long.
 - The asset search (`redgem assets`, MCP `asset_search`) knows an asset's kind by its folder and
-  its tags by the subfolders it sits in: a game has no tag files or other metadata, so nothing
-  inside a file (a model's mesh names, a script's classes) is searched. It reads at most 10,000
-  files of each kind (and says which folder had more). `api` covers the engine's classes only, not the game's own behaviours: read the game's
-  scripts for those.
+  its tags by the subfolders it sits in: a game has no tag files or other metadata. A script is
+  also found by the class and module names it defines with `class`/`module` lines, read from the
+  first 256 KiB of each `.rb` file under `scripts/` without running it; a name made another way
+  (`Class.new`, `Struct.new`) and what is inside any other file (a model's mesh names) are not
+  searched. It reads at most 10,000 files of each kind (and says which folder had more). `api`
+  covers the engine's classes only, not the game's own behaviours: read the game's scripts for
+  those.
 - The opt-in MCP editor bridge ([docs/mcp.md](docs/mcp.md)) supports live inspection, atomic node
   edits (set, add of the GameObject menu's kinds, copies, groups and removals of several objects),
   selection of several objects and framing, undo/redo, save, play controls, single stepping,
@@ -1123,12 +1128,15 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
 - MCP's `import_settings` `apply` needs a connected editor, and it reaches only the open scene:
   other scenes keep their old import until they are opened and applied too. It finds only the
   objects the editor imported (they carry `model_file`).
-- MCP's `game_net` plays in real time, so 600 frames take ten seconds, and its lag is the same
-  on every guest and in frames (a 100 ms link at 60 Hz holds what it carries six frames). It
-  drops nothing and does not vary the lag. While it plays, the host's or the server's port
-  listens on every network of the computer, as a hosted game's does. Its dedicated server opens
-  one room, so `players` past the game's `network.max_players` are turned away, not given a room
-  of their own.
+- MCP's `game_net` plays in real time, so 600 frames take ten seconds. Its lag and jitter are
+  the same settings on every guest, though the variation differs guest by guest, and in whole
+  frames (a 100 ms link at 60 Hz holds what it carries six frames, give or take the jitter);
+  and they hold only what goes over TCP: poses and input commands sent as datagrams go straight
+  between the machines, undelayed, though `drop_percent` drops a share of them. What goes over
+  TCP is never dropped, as a retransmission would deliver it in the end. While it plays, the
+  host's or the server's port listens on every network of the computer, as a hosted game's does.
+  Its dedicated server opens one room, so `players` past the game's `network.max_players` are
+  turned away, not given a room of their own.
 - Why a game turned a guest away is in the language of the machine that turned it away (the
   host, the relay or the dedicated server), not in the guest's.
 - MCP's `game_query` `path` finds the way the grid has: bodies that move are not in it, as for

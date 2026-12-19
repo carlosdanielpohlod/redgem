@@ -26,6 +26,8 @@ struct RoomStart {
   double tick_seconds = config::kDefaultFixedDeltaSeconds;
   // The server's UDP port, which the rooms' poses and input commands go through; null: over TCP.
   std::shared_ptr<net::SharedDatagramPort> datagrams{};
+  // What the network does to the datagrams each room sends (ServerSettings::impairment).
+  net::DatagramImpairment impairment;
 };
 
 // One of a dedicated server's threads: it runs the rooms it is given, each a frame every turn,

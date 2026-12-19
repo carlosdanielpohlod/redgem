@@ -134,7 +134,7 @@ inline constexpr const char* kArrived = "j";  // to the others: someone joined
 inline constexpr const char* kGone = "l";     // to the others: someone left
 inline constexpr const char* kPing = "i";     // nothing to say: I am here
 inline constexpr const char* kConsidering = "c";  // to a newcomer: the game is deciding on your hello
-inline constexpr const char* kRefused = "x";      // to a newcomer: you are not let in, and why
+inline constexpr const char* kRefused = "x";      // you are not let in, or are let go, and why
 // Connection approval in a room on a relay, which decides nothing: it passes the newcomer's hello
 // to the room's opener, and the opener's decision back.
 inline constexpr const char* kGuarded = "g";  // opener to relay: whether its game decides who comes in (kData)
@@ -213,7 +213,8 @@ bool well_formed(const nlohmann::json& message);
 // Whether what a hello carries for the game to decide on can be handed to it: nothing, or a hash
 // within the limits of a message's data and kMaxAuthBytes.
 bool acceptable_auth(const nlohmann::json& auth);
-// What turns a newcomer away, saying why (cut to kMaxReasonBytes).
+// What turns a newcomer away, or tells a machine let go for its moves, saying why (cut to
+// kMaxReasonBytes).
 nlohmann::json refusal(const std::string& reason);
 // What the first words of a machine of protocol `theirs` are to this one: being turned away by it.
 nlohmann::json refusal_of_protocol(int theirs);

@@ -30,7 +30,7 @@ Legacy clients send `initialize`, then `notifications/initialized`, before using
 | `scene_edit` | Changes objects (see [Editing objects](#editing-objects)): `action` `set`, `add`, `duplicate`, `group` or `remove`, on `object` or several `objects`, with `assignments` (`key=value` strings) and `object_assignments` (words of their own per object, for `set` and `duplicate`), `kind`, `from`, `parent`, `scene`. Removal requires `confirm: true`. Saves the scene file. |
 | `scene_prefab` | A [prefab placement](prefabs.md#overrides)'s overrides (see [Prefab placements](#prefab-placements)): `action` `overrides`, `override`, `revert`, `apply` or `unpack`, on `object`. |
 | `scene_diff` | Compares with an earlier scene file named by `against` (a `.glb` inside the game), or with the scene as a Git `revision` saved it (`HEAD`, `HEAD~1`, `main`, a commit hash). Takes one of the two. A scene kept in Git LFS is a pointer file at a revision (and an `against` file can be one too): that fails saying the scene is in Git LFS, instead of reading the pointer as a scene. |
-| `asset_search` | Finds the game's assets by the words of `query` in their name or folder, best match first: a line each with the kind and the path. `kind` keeps one kind (`model`, `texture`, `sound`, `script`, `prefab`: the folders `models/`, `images/`, `sounds/`, `scripts/`, `prefabs/`), `tag` the assets inside a subfolder of that name; `limit` defaults to 20 (`0` for all). It searches at most 10,000 files of each kind and says which folder held more. |
+| `asset_search` | Finds the game's assets by the words of `query` in their name or folder (a script also by the class and module names it defines), best match first: a line each with the kind and the path. `kind` keeps one kind (`model`, `texture`, `sound`, `script`, `prefab`: the folders `models/`, `images/`, `sounds/`, `scripts/`, `prefabs/`), `tag` the assets inside a subfolder of that name; `limit` defaults to 20 (`0` for all). It searches at most 10,000 files of each kind and says which folder held more. |
 | `template_search` | Finds the templates new games start from by the words of `query` in their name or description. |
 | `game_run` | Plays headlessly with `frames` (default 60, maximum 600), `seed`, `input`, `assert`, `until`, `print`, `every`, `scene`. `input` replays keys, the mouse, gamepads and touch (see [Repeating a headless session](assistants.md#repeating-a-headless-session)). `profile: true` adds where the frames' time went and the script methods that took it, as `redgem run --profile` does. |
 | `game_check` | Checks scripts, scenes and assets. `run_tests: true` then runs the game's own tests (`tests/*_test.rb`) once the check finds no error, as `redgem check --run-tests` does, with a `FAIL` line per failing file. The tests are stopped after `tests_timeout` seconds (default 120, at most 600) and the result says so, keeping the results already said, so a test that never ends cannot hold the server. |
@@ -46,7 +46,7 @@ Legacy clients send `initialize`, then `notifications/initialized`, before using
 | `vcs_history` | The last versions (`limit`, default 20), of one `file` when given. Reads only. |
 | `vcs_commit` | Saves every change as a version with `message`, and pushes it when the game is published. |
 | `crash_reports` | The reports a built game wrote when it crashed (see [Crash reports and videos](#crash-reports-and-videos)): `action` `list`, `read` or `symbolize`. Read-only. |
-| `game_net` | Plays the saved game as a host and guests at once, over this computer's own network, with lag on the guests' links (see [Multiplayer](#multiplayer)). |
+| `game_net` | Plays the saved game as a host and guests at once, over this computer's own network, with lag, jitter and dropped datagrams on the guests' links (see [Multiplayer](#multiplayer)). |
 | `game_record` | Plays the saved game into a video next to it, as `redgem <game> --record` does (see [Crash reports and videos](#crash-reports-and-videos)). |
 | `api` | Reads the API index, a `class`, or a `search`. |
 | `events` | Reads this server's log history with `since`, `limit` (default 20, maximum 32), `level`. |
@@ -424,12 +424,19 @@ this computer's own network (see [Multiplayer](scripting/multiplayer.md)). One m
 plays (`host: "player"`, the default), or a [dedicated server](dedicated-server.md) hosts
 (`host: "server"`) and the guests join its rooms. `players` guests join (default 1, at most 7).
 Each joins through a link of its own that holds what it carries `latency_ms` each way (default 0,
-at most 500), as a network far away would. The run plays `frames` frames (default 180, at most
+at most 500), as a network far away would. `jitter_ms` (default 0, at most 500) varies that hold
+by up to so much either way, from chunk to chunk and guest to guest, as a real link's lag does;
+the same settings on every guest, and whole frames of the game, as the lag is. `drop_percent`
+(default 0, at most 100) drops about that share of the datagrams each machine sends — the host's
+and a server room's too — so poses and input commands are lost on the way as a real network
+loses them, while what goes over TCP still gets through, as it would once sent again. The lag
+and jitter hold only what goes over TCP: datagrams go straight between the machines, undelayed,
+though the drop takes its share of them. The run plays `frames` frames (default 180, at most
 600) in real time, because the network's timers keep to the real clock: 180 frames take three
 seconds at the default tick.
 
 ```json
-{"players": 2, "latency_ms": 80, "frames": 300, "print": "Network.peers", "assert": "Network.online?"}
+{"players": 2, "latency_ms": 80, "jitter_ms": 30, "drop_percent": 5, "frames": 300, "print": "Network.peers", "assert": "Network.online?"}
 ```
 
 The answer has a line for each machine: in the game with its id, its peers and its room, or why
@@ -440,9 +447,10 @@ each room of a server, says what it dropped of the guests'
 [input commands](scripting/multiplayer.md#input-commands), as `Network.input_stats` counts them. `print` is
 read on every machine at the end, the server's game too, and `assert` must be true on every one,
 or the call fails and names those where it is not. The answer then says what the game's
-`game.json` makes of a match: `network.max_players` and `network.max_rewind_ms`. When the lag
-takes a guest past what [`Physics.rewind`](scripting/multiplayer.md) goes back, it says so: that
-guest's shots are judged at the limit. A server plays the game's first scene, so `scene` is
+`game.json` makes of a match: `network.max_players` and `network.max_rewind_ms`, and what the
+links did: the lag, how far it varied, and the share of datagrams dropped. When the lag, at its
+worst with the jitter, takes a guest past what [`Physics.rewind`](scripting/multiplayer.md) goes
+back, it says so: that guest's shots are judged at the limit. A server plays the game's first scene, so `scene` is
 refused with `host: "server"`. Each machine saves into a folder of its own that goes with the
 run, never into the players' save.
 

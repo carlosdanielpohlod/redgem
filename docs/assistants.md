@@ -54,7 +54,7 @@ Every one answers in a few lines and ends; each says more with `--help`. See
 | Why is it slow | `redgem run . --profile`: each phase's time and the slowest script methods |
 | What it looks like | `redgem shot . shot.png --at 2`: a small picture of that moment |
 | What a class can do | `redgem api`, `redgem api Transform`, `redgem api --search raycast` |
-| Which file it is | `redgem assets . orc --kind model` (models, textures, sounds, scripts, prefabs, best match first) |
+| Which file it is | `redgem assets . orc --kind model` (models, textures, sounds, scripts, prefabs, best match first; a script is also found by the classes it defines) |
 | What changed since a commit | `redgem scene diff . --against HEAD` (any Git revision: `HEAD~1`, `main`) |
 
 Scenes are changed through the same code the editor saves them with, so an edit made from the
@@ -105,7 +105,7 @@ ran main for 30 frames (0.5 s): 1 errors, 0 warnings
 | Do its tests pass | `game_check` with `run_tests: true` |
 | Why is it slow | `game_run` with `profile: true`: each phase's time and the slowest script methods |
 | What it looks like | `game_shot` (512x288), from anywhere with `from` and `look_at`, or `editor` `capture` for the editor's view |
-| Does it play together | `game_net` with `players` and `latency_ms`; `host: "server"` for a dedicated server |
+| Does it play together | `game_net` with `players`, `latency_ms`, `jitter_ms` and `drop_percent`; `host: "server"` for a dedicated server |
 | A video of it | `game_record` with `seconds`: `<game>-recordings/recording.mp4` |
 | Why the built game crashed | `crash_reports` `list`, then `symbolize` a report by `name` |
 | What went wrong since last time | `events` with the last `cursor` |

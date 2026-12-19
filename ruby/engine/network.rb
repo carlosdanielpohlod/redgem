@@ -102,7 +102,7 @@ module Network
     lost: %i[forget_game forget_all_talks]
   }.freeze
   # The events whose handlers get why, instead of a peer.
-  REASONED = %i[failed lost].freeze
+  REASONED = %i[failed disconnected lost].freeze
 
   # (WAITING_PER_ADDRESS and MOST_WAITING_PER_ADDRESS, how many machines from one address may wait
   # to be let in at once unless the game says and at most, are the engine's: see network_bindings.cpp.)
@@ -197,7 +197,7 @@ module Network
 
     def on_connect(&block) = listen(:connected, block)        # this machine is in the game
     def on_fail(&block) = listen(:failed, block)              # |reason| the join did not work out (reason may be nil)
-    def on_disconnect(&block) = listen(:disconnected, block)  # the game is gone
+    def on_disconnect(&block) = listen(:disconnected, block)  # |reason| the game is gone (why, when said)
     def on_join(&block) = listen(:joined, block)              # |peer| someone arrived
     def on_leave(&block) = listen(:left, block)               # |peer, why| someone left (on the host: why it let it go)
     def on_reconnecting(&block) = listen(:reconnecting, block) # |peer| a connection dropped: the place is held
@@ -272,8 +272,8 @@ module Network
     # alone gets the peer alone.
     def arguments_for(block, told) = block.arity.between?(1, told.size) ? block.arity : told.size
 
-    # What the handlers of an event get: the peer, or why a join failed or this machine could not
-    # get back in (nil when nobody said).
+    # What the handlers of an event get: the peer, or why a join failed, the game ended for this
+    # machine, or it could not get back in (nil when nobody said).
     def told_about(kind, peer, name)
       return peer unless REASONED.include?(kind)
 

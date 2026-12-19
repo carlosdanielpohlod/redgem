@@ -1,5 +1,6 @@
 // MCP's game_net tool: a saved game played as a host and guests at once, over this computer's own
-// network, with a link of each guest's own that may lag, and a dedicated server in the host's place.
+// network, with a link of each guest's own that may lag and vary, datagrams dropped on the way,
+// and a dedicated server in the host's place.
 
 #include <doctest/doctest.h>
 
@@ -108,4 +109,36 @@ TEST_CASE("game_net with a dedicated server whose room is full says why the gues
   const Json result = game.call({{"host", "server"}, {"players", 3}, {"frames", kOneSecond}});
   CHECK(has(result, "server: status: 1/1 rooms, 2 players"));
   CHECK(has(result, "not in the game: \"the game is full: no place is left of the 2 it has\""));
+}
+
+TEST_CASE("game_net's lag varies with jitter_ms, and drop_percent drops datagrams, not the game") {
+  const Game game;
+  const Json result = game.call({{"players", 2},
+                                 {"frames", kOneSecond * 3},
+                                 {"latency_ms", 50},
+                                 {"jitter_ms", 50},
+                                 {"drop_percent", 25},
+                                 {"assert", "Network.online?"}});
+  REQUIRE_MESSAGE(!failed(result), text_of(result));
+  // (Which guest is #2 and which #3 is the jitter's to decide: their joins cross at their own pace.)
+  CHECK(has(result, "guest 1: online as #"));
+  CHECK(has(result, "guest 2: online as #"));
+  CHECK(has(result, "3 frames (50 ms) each way, varying by up to 3 frames (50 ms) either way"));
+  CHECK(has(result, "about 25% of the datagrams each machine sends"));
+  // A dedicated server's room drops its share too, and its guests still join it.
+  const Json served = game.call({{"host", "server"},
+                                 {"frames", kOneSecond * 3},
+                                 {"jitter_ms", 50},
+                                 {"drop_percent", 25},
+                                 {"assert", "Network.online?"}});
+  REQUIRE_MESSAGE(!failed(served), text_of(served));
+  CHECK(has(served, "server: status: 1/1 rooms, 1 players"));
+  CHECK(has(served, "holds what it carries up to 3 frames (50 ms) each way, varying"));
+  CHECK(has(served, "about 25% of the datagrams each machine sends"));
+  // Past their limits, the call is refused before anything plays.
+  CHECK_THROWS_AS(game.call({{"latency_ms", 501}}), std::invalid_argument);
+  CHECK_THROWS_AS(game.call({{"jitter_ms", 501}}), std::invalid_argument);
+  CHECK_THROWS_AS(game.call({{"jitter_ms", -1}}), std::invalid_argument);
+  CHECK_THROWS_AS(game.call({{"drop_percent", 101}}), std::invalid_argument);
+  CHECK_THROWS_AS(game.call({{"drop_percent", -1}}), std::invalid_argument);
 }

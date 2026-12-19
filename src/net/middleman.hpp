@@ -4,11 +4,16 @@
 // port of its own and carries every byte to and from `target`, unchanged (TLS goes through it
 // whole). A test cuts the connections it carries at will, as a network that fails would (with a
 // reset, which both sides hear), and may keep the next calls from getting through for a while.
-// It may also hold what it carries a number of its turns each way, as a network far away would.
-// The tests use it as a network that fails; MCP's game_net as the latency between its machines.
+// It may also hold what it carries a number of its turns each way, as a network far away would,
+// that hold varying chunk by chunk when told a jitter. What it carries is a stream, so nothing
+// it holds is dropped or sent out of order: a chunk due sooner still waits behind one held
+// longer, as it would behind a retransmission. The tests use it as a network that fails; MCP's
+// game_net as the latency between its machines.
 
+#include <algorithm>
 #include <cstdint>
 #include <deque>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -32,6 +37,14 @@ class Middleman {
 
   // What comes in from now on goes on `turns` of its turns later, each way.
   void delay(int turns) { delay_ = turns; }
+
+  // The hold varies from chunk to chunk by up to `turns` either way around delay(), never below
+  // no hold at all, as a real link's lag does. The variation comes from a generator of the given
+  // seed, so the same seed sees the same sequence of holds; another seed, another link's.
+  void jitter(int turns, std::uint32_t seed) {
+    jitter_ = turns;
+    random_.seed(seed);
+  }
 
   // Every connection carried now fails at once, with a reset on both sides.
   void cut() {
@@ -80,6 +93,7 @@ class Middleman {
   };
 
   static constexpr const char* kLocalhost = "127.0.0.1";
+  static constexpr std::uint32_t kSeed = 20261219;  // until jitter() is told another link's
 
   static bool carrying(const Line& line) { return line.near.valid() && line.far.valid(); }
   static constexpr std::size_t kReadBytes = 64 * 1024;
@@ -102,12 +116,19 @@ class Middleman {
     return status == IoStatus::Ok;
   }
 
-  // Reads what `from` sent (until it hung up), to go on `delay_` turns from now; what is due joins
-  // `ready`.
-  void hold(Socket& from, std::deque<Held>& held, std::vector<std::uint8_t>& ready, bool& gone) const {
+  // How long what comes in now is held: delay_ turns, give or take the jitter.
+  int next_delay() {
+    if (jitter_ <= 0) return delay_;
+    std::uniform_int_distribution<int> spread(-jitter_, jitter_);
+    return std::max(0, delay_ + spread(random_));
+  }
+
+  // Reads what `from` sent (until it hung up), to go on next_delay() turns from now; what is due
+  // joins `ready`, in the order it came in.
+  void hold(Socket& from, std::deque<Held>& held, std::vector<std::uint8_t>& ready, bool& gone) {
     std::vector<std::uint8_t> read;
     if (!gone) gone = from.read(read, kReadBytes) == IoStatus::Closed;
-    if (!read.empty()) held.push_back({turn_ + delay_, std::move(read)});
+    if (!read.empty()) held.push_back({turn_ + next_delay(), std::move(read)});
     for (; !held.empty() && held.front().due <= turn_; held.pop_front()) {
       ready.insert(ready.end(), held.front().bytes.begin(), held.front().bytes.end());
     }
@@ -160,6 +181,8 @@ class Middleman {
   bool blocked_ = false;
   long turn_ = 0;
   int delay_ = 0;
+  int jitter_ = 0;
+  std::mt19937 random_{kSeed};  // NOLINT(bugprone-random-generator-seed): the same link every run, on purpose
   std::uint64_t to_target_ = 0;
   std::uint64_t from_target_ = 0;
 };
