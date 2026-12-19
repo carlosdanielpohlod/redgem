@@ -232,7 +232,8 @@ bool read_line(std::vector<std::string>& names, bool& commented, std::string_vie
 std::vector<std::string> defined_names(std::string_view text) {
   std::vector<std::string> names;
   bool commented = false;
-  while (!text.empty() && names.size() < kMostDefinedNames && read_line(names, commented, take_line(text))) {}
+  while (!text.empty() && names.size() < kMostDefinedNames && read_line(names, commented, take_line(text))) {
+  }
   return names;
 }
 
