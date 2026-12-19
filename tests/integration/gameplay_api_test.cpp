@@ -470,6 +470,10 @@ TEST_CASE("scripts let out bursts of particles, which fly for a while and are go
   CHECK(engine->script_context().particles->particles().back().look.image == 0);
   CHECK(engine->script_context().particles->particles().back().spin != 0.0f);
 
+  CHECK(engine->script_context().particles->particles().back().angle != 0.0f);
+  ruby(*engine, "Particles.burst(Vector3.zero, count: 1, image: :smoke, upright: true)");
+  CHECK(engine->script_context().particles->particles().back().angle == 0.0f);
+
   ruby(*engine, "Particles.burst(Vector3.zero); Particles.clear");
   CHECK(ruby(*engine, "Particles.count") == "0");
   CHECK(fails(*engine, "Particles.burst(Vector3.zero, color: :plaid)"));
