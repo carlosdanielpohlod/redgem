@@ -51,6 +51,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   the call is refused whole, as an `alpha_cutoff` without `mask` is. Saving writes the material's
   custom property `transparency = "dithered"` into the scene's file, and `false` takes it out,
   leaving its other custom properties as they are.
+- MCP's `material` sets water (`water`) and its tuning (`wave_height`, `wavelength`,
+  `wave_speed`, `absorption_red`, `absorption_green`, `absorption_blue`, `foam_width`,
+  `refraction`), and `list` shows them. The tuning is for water only, given in the same call or
+  already there; without it the call is refused whole, as an `alpha_cutoff` without `mask` is.
+  Saving writes the material's water custom properties into the scene's file, and `false` keeps
+  the tuning there for when water is turned back on.
 - **The editor's Menu panel.** A tab beside the Story tab sets how the game's menus look, key by
   key: game.json's `"menu"` theme for every screen, or one screen's own. Each field shows what the
   screen is drawn with now; × gives a key back to the layer under it. Fonts, pictures and sounds
