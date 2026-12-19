@@ -37,6 +37,9 @@ inline constexpr const char* kEngineTorque = "engine_torque";
 inline constexpr const char* kSuspensionTravel = "suspension_travel";
 inline constexpr const char* kSuspensionFrequency = "suspension_frequency";
 inline constexpr const char* kSuspensionDamping = "suspension_damping";
+// How hard its tires hold the road, times the usual car's: 0 is ice, 1 the usual, more a
+// racing slick.
+inline constexpr const char* kTireGrip = "tire_grip";
 // A terrain: a square grid mesh made in the editor, whose ground can be sculpted there.
 inline constexpr const char* kTerrain = "terrain";
 inline constexpr const char* kTerrainSize = "terrain_size";    // meters across

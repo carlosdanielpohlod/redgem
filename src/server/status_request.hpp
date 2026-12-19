@@ -26,9 +26,10 @@ enum class StatusReply {
 // What to do with a connection that said `received` in `waited` seconds, and has `hung_up` or not.
 StatusReply status_reply(const std::string& received, float waited, bool hung_up);
 
-// The answer to an HTTP request whose head is `request`: the document for a GET, its headers
-// alone for a HEAD, a refusal for any other method. The connection is closed after it.
-std::string http_status_answer(const std::string& request, const std::string& document);
+// The answer to an HTTP request whose head is `request`: the document for a GET (the metrics
+// text for a GET of /metrics, as a Prometheus server asks), its headers alone for a HEAD, a
+// refusal for any other method. The connection is closed after it.
+std::string http_status_answer(const std::string& request, const std::string& document, const std::string& metrics);
 // The answer to a connection that asked nothing: the document and an end of line.
 std::string plain_status_answer(const std::string& document);
 

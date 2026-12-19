@@ -64,6 +64,7 @@ To know when to raise `--rooms` (or rent a bigger machine), give the server a st
 ```bash
 ./build/src/redgem-server games/platformer --status-port 7778
 curl -s http://127.0.0.1:7778/            # an HTTP GET, any path
+curl -s http://127.0.0.1:7778/metrics     # the same status as Prometheus metrics
 nc 127.0.0.1 7778                         # or a bare connection: the same document, then it closes
 ```
 
@@ -106,6 +107,12 @@ Both answer one JSON document:
   means players' commands arrive in bursts (a slow or lossy network).
 - `bytes_per_second` is everything the server's game connections received and sent over the last
   ten seconds.
+
+A Prometheus server scrapes `/metrics` on the same port: the same counts and times as metrics
+text (`redgem_rooms_open`, `redgem_players`, `redgem_frame_seconds{stat="worst"}`,
+`redgem_turned_away_total` and their kind, gauges for the moment and counters since the server
+started, no label naming a room or a player), so its history and alerts come from Prometheus
+itself. Point a scrape job at the status port; nothing else to turn on.
 
 The port listens on `127.0.0.1` only: it is for whoever is logged in to the machine (or a
 monitoring agent on it). `--status-bind ::1` keeps it to this machine over IPv6 instead

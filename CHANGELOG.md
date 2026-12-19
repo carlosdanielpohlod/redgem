@@ -29,6 +29,31 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   written without spaces (Japanese, Chinese, Korean) breaks between its letters, no line starts
   with closing punctuation or a small kana (those hang past the width instead), and an opening
   bracket moves to the line it opens.
+- A vehicle's tires hold the road as hard as its `tire_grip` property says, times the usual
+  car's (0 is ice, 1 the usual, up to 4 a racing slick), along and across the wheel alike.
+- A relay's STUN answers are limited per address (a burst of 32, then 8 a second): a probe asks
+  a few times over five seconds, so an honest address never meets the limit, and a flood from
+  one address, forged or not, is answered at that rate while other addresses are answered as
+  before.
+- A cookie a redirect sets now travels on to where the redirect sends the request, as a browser
+  sends it, heeding its `Path`, `Domain`, `Secure` and expiry: a login that answers with a
+  redirect and a `Set-Cookie` reaches the page it sends the game to signed in. Between requests
+  there is still no cookie jar: `response.set_cookies` is the game's to keep and send back with
+  `cookies:`.
+- A dedicated server's status port answers `/metrics` with the same status as Prometheus
+  metrics text (gauges for the moment, counters since the server started, no label naming a
+  room or a player), so a Prometheus server can scrape it for history and alerts. Every other
+  path still answers the JSON document, as a bare connection does.
+- `Network::MAX_PEERS`: the machines one game holds, the host included, as a script can now read
+  it. `Dialogue::MAX_NODE_SIZE` likewise: the bytes in the id of a dialogue's node.
+- A mesh's own tangents (glTF's `TANGENT`) are read and a normal map is lit in their frame, and a
+  shape key's tangent deltas turn them with the key, as its normal deltas turn the normals. A mesh
+  whose file gives no tangents keeps the frame built from screen-space derivatives, which follows
+  its shape keys through the moved surface.
+- `paint: true` in `Decals.place`: the mark is laid over its surface in its own color instead of
+  darkening it, so it can be lighter than what it lies on (white paint on a dark wall, a chalk line
+  on asphalt). The picture's own colors show, tinted by `color:`, and `alpha:` says how much of the
+  surface it covers; a painted mark takes none of the surface's light and shade.
 - MCP's `terrain` brushes one layer into a terrain's saved weights (`action: "brush"`), as the
   editor's layer brush does: the `layer` by name, a `center` of `[x, z]` in the scene in meters,
   and a `radius`, `strength` and `falloff`. It keeps the weights that are there (so it goes after

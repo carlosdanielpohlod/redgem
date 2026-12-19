@@ -3,6 +3,7 @@
 #include <optional>
 #include <vector>
 
+#include "net/http/http_cookies.hpp"
 #include "net/http/http_encoding.hpp"
 #include "net/http/http_message.hpp"
 #include "net/http/http_redirect.hpp"
@@ -19,7 +20,8 @@ bool waits(Flow flow) { return flow == Flow::WantRead || flow == Flow::WantWrite
 constexpr const char* kSetCookieHeader = "set-cookie";  // an answer's names are in lower case
 
 // The Set-Cookie headers of `response`, kept after the ones already kept: a redirect's cookies
-// are the game's to keep too, though the engine sends none of them on by itself.
+// are the game's to keep too. (Within the chain they also travel on, as http_cookies.hpp says;
+// between requests the engine keeps none.)
 void keep_set_cookies(const HttpResponse& response, std::vector<std::string>& kept) {
   for (const auto& [name, value] : response.headers) {
     if (name == kSetCookieHeader) kept.push_back(value);
@@ -134,6 +136,12 @@ HttpResponse finished(HttpResponse response, const Url& url) {
   return response;
 }
 
+// The answer as the game gets it, carrying every Set-Cookie the way there gave it.
+HttpResponse with_set_cookies(HttpResponse response, std::vector<std::string> set_cookies, const Url& url) {
+  response.set_cookies = std::move(set_cookies);
+  return finished(std::move(response), url);
+}
+
 }  // namespace
 
 HttpResponse exchange(const HttpRequest& request, const Url& url, const std::shared_ptr<const TrustStore>& trust,
@@ -143,19 +151,17 @@ HttpResponse exchange(const HttpRequest& request, const Url& url, const std::sha
   HttpRequest next = request;
   Url at = url;
   std::vector<std::string> set_cookies;
+  RedirectCookies cookies;  // what this chain's answers set, for where they send the request
   for (int redirects = 0;; ++redirects) {
     HttpResponse response = exchange_once(next, at, trust, patience);
     keep_set_cookies(response, set_cookies);
-    if (!goes_on(next, response)) {
-      response.set_cookies = std::move(set_cookies);
-      return finished(std::move(response), at);
-    }
+    if (!goes_on(next, response)) return with_set_cookies(std::move(response), std::move(set_cookies), at);
+    cookies.take(response, at);
     std::string error;
     if (!redirect_again(redirects, next, at, response, error)) {
-      HttpResponse failure = HttpResponse::failure(error);
-      failure.set_cookies = std::move(set_cookies);
-      return finished(std::move(failure), at);
+      return with_set_cookies(HttpResponse::failure(error), std::move(set_cookies), at);
     }
+    cookies.apply(next, at);
   }
 }
 

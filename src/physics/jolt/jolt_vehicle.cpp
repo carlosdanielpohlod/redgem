@@ -37,6 +37,13 @@ void hang_suspension(const WheelDesc& wheel, const VehicleTuning& tuning, JPH::W
   settings.mSuspensionSpring.mDamping = tuning.suspension_damping;
 }
 
+// The tires hold the road `grip` times as hard as the usual car's: both friction curves (along
+// the wheel and across it) are scaled whole, so their shape, and where they peak, stay.
+void hold_road(float grip, JPH::WheelSettingsWV& settings) {
+  for (auto& point : settings.mLongitudinalFriction.mPoints) point.mY *= grip;
+  for (auto& point : settings.mLateralFriction.mPoints) point.mY *= grip;
+}
+
 // Front wheels steer, rear wheels have the hand brake.
 JPH::Ref<JPH::WheelSettings> wheel_settings(const WheelDesc& wheel, const VehicleTuning& tuning) {
   const bool front = is_front(wheel);
@@ -48,6 +55,7 @@ JPH::Ref<JPH::WheelSettings> wheel_settings(const WheelDesc& wheel, const Vehicl
   settings->mWidth = wheel.width;
   settings->mMaxSteerAngle = front ? JPH::DegreesToRadians(config::kVehicleMaxSteerDegrees) : 0.0f;
   settings->mMaxHandBrakeTorque = front ? 0.0f : config::kVehicleHandBrakeTorque;
+  hold_road(tuning.tire_grip, *settings);
   return JPH::Ref<JPH::WheelSettings>(settings.GetPtr());
 }
 

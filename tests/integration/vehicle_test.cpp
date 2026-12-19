@@ -42,6 +42,7 @@ constexpr float kMuchSlower = 0.6f;    // of the default car's speed after the s
 constexpr double kLongTravel = 0.8;    // meters of suspension travel, against 0.3 by default
 constexpr float kHigherBy = 0.1f;      // meters the longer suspension holds the chassis up, at least
 constexpr double kStiffSpring = 3.0;   // bounces a second
+constexpr double kIceGrip = 0.05;      // times the usual car's hold on the road: near enough ice
 
 Bounds box_bounds(Vec3 half) {
   Bounds bounds;
@@ -115,18 +116,23 @@ TEST_CASE("a vehicle's drive, torque and suspension come from its props, and wro
                                                    {"engine_torque", kWeakTorque},
                                                    {"suspension_travel", kLongTravel},
                                                    {"suspension_frequency", kStiffSpring},
-                                                   {"suspension_damping", 0.0}});
+                                                   {"suspension_damping", 0.0},
+                                                   {"tire_grip", kIceGrip}});
   CHECK(tuned.warnings.empty());
   CHECK(tuned.vehicle.drive == VehicleDrive::Rear);
   CHECK(tuned.vehicle.engine_torque == doctest::Approx(kWeakTorque));
   CHECK(tuned.vehicle.suspension_travel == doctest::Approx(kLongTravel));
   CHECK(tuned.vehicle.suspension_frequency == doctest::Approx(kStiffSpring));
   CHECK(tuned.vehicle.suspension_damping == doctest::Approx(0.0));
+  CHECK(tuned.vehicle.tire_grip == doctest::Approx(kIceGrip));
+  CHECK(standard.tire_grip == doctest::Approx(config::kVehicleTireGrip));
   const BodyConfig wrong = body_config_from_props({{"body", std::string("vehicle")},
                                                    {"drive", std::string("sideways")},
                                                    {"engine_torque", -1.0},
-                                                   {"suspension_damping", 2.0}});
-  CHECK(wrong.warnings.size() == 3);
+                                                   {"suspension_damping", 2.0},
+                                                   {"tire_grip", -1.0}});
+  CHECK(wrong.warnings.size() == 4);
+  CHECK(wrong.vehicle.tire_grip == doctest::Approx(config::kVehicleTireGrip));
   CHECK(wrong.vehicle.drive == VehicleDrive::All);
   CHECK(wrong.vehicle.engine_torque == doctest::Approx(config::kVehicleEngineMaxTorque));
   CHECK(wrong.vehicle.suspension_damping == doctest::Approx(config::kVehicleSuspensionDamping));
@@ -148,6 +154,18 @@ TEST_CASE("a weaker engine drives slower, and a car driven by either axle alone 
     run(*world, kDriveSteps);
     CHECK_MESSAGE(world->vehicle_forward_speed(kCar) > kMinCruiseSpeed, axle);
   }
+}
+
+TEST_CASE("tires with little grip spin where the usual car's drive away") {
+  auto standard = world_with_car();
+  auto icy = world_with_car({{"tire_grip", kIceGrip}});
+  for (PhysicsWorld* world : {standard.get(), icy.get()}) {
+    run(*world, kSettleSteps);
+    world->set_vehicle_input(kCar, kFullThrottle);
+    run(*world, kDriveSteps);
+  }
+  CHECK(standard->vehicle_forward_speed(kCar) > kMinCruiseSpeed);
+  CHECK(icy->vehicle_forward_speed(kCar) < standard->vehicle_forward_speed(kCar) * kMuchSlower);
 }
 
 TEST_CASE("a longer suspension holds the car higher") {
