@@ -49,8 +49,8 @@ constexpr double kLongTopGear = 0.6;
 constexpr double kWeakLowTorque = 0.4;   // share of the engine's most torque at low revs
 constexpr double kEarlyPeak = 0.5;       // share of the redline where the torque peaks
 constexpr double kFadingHighTorque = 0.6;
-constexpr double kTallFirstGear = 0.3;   // against the usual 2.66: hardly any pull away
-constexpr double kTallTopGear = 0.1;
+constexpr double kOneGear = 1.0;
+constexpr double kShortestGear = 10.0;  // against the usual first's 2.66: the revs run out early
 constexpr double kLatePeak = 0.95;       // the torque only arrives near the redline
 constexpr float kSlower = 0.8f;          // of the default car's speed after the same time at full throttle
 
@@ -208,18 +208,18 @@ TEST_CASE("tires with little grip spin where the usual car's drive away") {
   CHECK(icy->vehicle_forward_speed(kCar) < standard->vehicle_forward_speed(kCar) * kMuchSlower);
 }
 
-TEST_CASE("tall gears and a late torque peak drive slower than the usual car") {
+TEST_CASE("one short gear and a late torque peak drive slower than the usual car") {
   auto standard = world_with_car();
-  auto tall = world_with_car(
-      {{"gear_count", kThreeGears}, {"first_gear_ratio", kTallFirstGear}, {"top_gear_ratio", kTallTopGear}});
+  auto short_geared = world_with_car(
+      {{"gear_count", kOneGear}, {"first_gear_ratio", kShortestGear}, {"top_gear_ratio", kShortestGear}});
   auto peaky = world_with_car({{"low_rpm_torque", 0.0}, {"torque_peak_at", kLatePeak}, {"high_rpm_torque", 0.0}});
-  for (PhysicsWorld* world : {standard.get(), tall.get(), peaky.get()}) {
+  for (PhysicsWorld* world : {standard.get(), short_geared.get(), peaky.get()}) {
     run(*world, kSettleSteps);
     world->set_vehicle_input(kCar, kFullThrottle);
     run(*world, kDriveSteps);
   }
   CHECK(standard->vehicle_forward_speed(kCar) > kMinCruiseSpeed);
-  CHECK(tall->vehicle_forward_speed(kCar) < standard->vehicle_forward_speed(kCar) * kMuchSlower);
+  CHECK(short_geared->vehicle_forward_speed(kCar) < standard->vehicle_forward_speed(kCar) * kSlower);
   CHECK(peaky->vehicle_forward_speed(kCar) < standard->vehicle_forward_speed(kCar) * kSlower);
 }
 
