@@ -110,6 +110,9 @@ std::string request_problem(const HttpRequest& request) {
   if (request.body.size() > kMaxHttpBodyBytes) {
     return "a request's body is at most " + std::to_string(kMaxHttpBodyBytes) + " bytes";
   }
+  if (request.max_redirects < 0 || request.max_redirects > kMostHttpRedirects) {
+    return "redirects follows at most " + std::to_string(kMostHttpRedirects) + " (0 follows none)";
+  }
   if (!is_timeout(request.timeout_seconds)) {
     return "a timeout is more than 0 seconds and at most " +
            std::to_string(static_cast<int>(kLongestHttpTimeoutSeconds));

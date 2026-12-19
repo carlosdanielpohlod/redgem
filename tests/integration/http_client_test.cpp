@@ -318,9 +318,35 @@ TEST_CASE("a request follows so many redirects, and the next one is an error") {
   net::HttpClient client;
   const net::HttpResponse response = answer(client, start(client, request("GET", server.url("/"))));
   CHECK(response.status == 0);
-  CHECK(contains(response.error, "more than " + std::to_string(net::kMaxHttpRedirects)));
+  CHECK(contains(response.error, "more than " + std::to_string(net::kDefaultHttpRedirects)));
   CHECK(response.url == server.url("/again"));
-  CHECK(server.requests() == net::kMaxHttpRedirects + 1);
+  CHECK(server.requests() == net::kDefaultHttpRedirects + 1);
+}
+
+TEST_CASE("a request may say how many redirects it follows, past the usual ten or short of them") {
+  // A chain longer than the usual ten: twelve redirects, then the answer. Only a request that
+  // said it follows more gets there; the usual one errors at the eleventh redirect.
+  HttpTestServer chain(HttpTestServer::Kind::Plain, "");
+  std::vector<std::string> answers(12, redirect_to("302 Found", "/again"));
+  answers.push_back(http_answer("200 OK", "the end"));
+  chain.answer_in_turn(answers);
+  net::HttpClient client;
+  net::HttpRequest patient = request("GET", chain.url("/"));
+  patient.max_redirects = 20;
+  const net::HttpResponse reached = answer(client, start(client, patient));
+  CHECK_MESSAGE(reached.error.empty(), reached.error);
+  CHECK(reached.status == kOk);
+  CHECK(reached.body == "the end");
+  CHECK(chain.requests() == 13);
+
+  // A shorter limit stops sooner: two followed, the third redirect is the error.
+  HttpTestServer endless(HttpTestServer::Kind::Plain, redirect_to("302 Found", "/again"));
+  net::HttpRequest brief = request("GET", endless.url("/"));
+  brief.max_redirects = 2;
+  const net::HttpResponse stopped = answer(client, start(client, brief));
+  CHECK(stopped.status == 0);
+  CHECK(contains(stopped.error, "more than 2"));
+  CHECK(endless.requests() == 3);
 }
 
 TEST_CASE("a request that does not follow redirects gets the redirect itself") {
@@ -328,7 +354,7 @@ TEST_CASE("a request that does not follow redirects gets the redirect itself") {
   HttpTestServer server(HttpTestServer::Kind::Plain, redirect_to("302 Found", "myapp://login?code=7"));
   net::HttpClient client;
   net::HttpRequest get = request("GET", server.url("/authorize"));
-  get.follow_redirects = false;
+  get.max_redirects = 0;
   const net::HttpResponse response = answer(client, start(client, get));
   CHECK_MESSAGE(response.error.empty(), response.error);
   CHECK(response.status == kFound);

@@ -76,6 +76,18 @@ class HttpTest < RedGemTest::Case
     end
   end
 
+  def test_redirects_says_how_many_to_follow_or_is_refused_at_once
+    assert HTTP.get(NOBODY_THERE, redirects: 20)
+    assert HTTP.get(NOBODY_THERE, redirects: 0)
+    assert HTTP.get(NOBODY_THERE, redirects: true)
+    error = assert_raises(ArgumentError) { HTTP.get(NOBODY_THERE, redirects: 51) }
+    assert error.message.include?("redirects"), error.message
+    assert_raises(ArgumentError) { HTTP.get(NOBODY_THERE, redirects: -1) }
+    assert_raises(ArgumentError) { HTTP.get(NOBODY_THERE, redirects: 1.5) }
+    assert_raises(ArgumentError) { HTTP.get(NOBODY_THERE, redirects: "3") }
+    assert_raises(ArgumentError) { HTTP.get(NOBODY_THERE, redirects: nil) }
+  end
+
   def test_blocks_of_a_level_that_was_replaced_are_not_called
     called = false
     id = HTTP.delete(NOBODY_THERE) { called = true }

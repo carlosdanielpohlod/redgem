@@ -1001,12 +1001,12 @@ Values are numbers, texts, true/false, `Vector3`, and arrays and hashes of those
 
 Web requests; the answer comes to the block. See [online-services.md#http](online-services.md#http).
 
-- `HTTP.get(String url, headers: Hash[String | Symbol, untyped] = {}, cookies: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool = true) ?{ (HTTP::Response) -> void } -> Integer`: GET
-- `HTTP.post(String url, json: untyped = nil, body: String | nil = nil, headers: Hash[String | Symbol, untyped] = {}, cookies: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool = true) ?{ (HTTP::Response) -> void } -> Integer`: POST
-- `HTTP.put(String url, json: untyped = nil, body: String | nil = nil, headers: Hash[String | Symbol, untyped] = {}, cookies: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool = true) ?{ (HTTP::Response) -> void } -> Integer`: PUT
-- `HTTP.patch(String url, json: untyped = nil, body: String | nil = nil, headers: Hash[String | Symbol, untyped] = {}, cookies: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool = true) ?{ (HTTP::Response) -> void } -> Integer`: PATCH
-- `HTTP.delete(String url, headers: Hash[String | Symbol, untyped] = {}, cookies: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool = true) ?{ (HTTP::Response) -> void } -> Integer`: DELETE
-- `HTTP.request(String | Symbol verb, String url, json: untyped = nil, body: String | nil = nil, headers: Hash[String | Symbol, untyped] = {}, cookies: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool = true) ?{ (HTTP::Response) -> void } -> Integer`: any verb
+- `HTTP.get(String url, headers: Hash[String | Symbol, untyped] = {}, cookies: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool | Integer = true) ?{ (HTTP::Response) -> void } -> Integer`: GET
+- `HTTP.post(String url, json: untyped = nil, body: String | nil = nil, headers: Hash[String | Symbol, untyped] = {}, cookies: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool | Integer = true) ?{ (HTTP::Response) -> void } -> Integer`: POST
+- `HTTP.put(String url, json: untyped = nil, body: String | nil = nil, headers: Hash[String | Symbol, untyped] = {}, cookies: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool | Integer = true) ?{ (HTTP::Response) -> void } -> Integer`: PUT
+- `HTTP.patch(String url, json: untyped = nil, body: String | nil = nil, headers: Hash[String | Symbol, untyped] = {}, cookies: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool | Integer = true) ?{ (HTTP::Response) -> void } -> Integer`: PATCH
+- `HTTP.delete(String url, headers: Hash[String | Symbol, untyped] = {}, cookies: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool | Integer = true) ?{ (HTTP::Response) -> void } -> Integer`: DELETE
+- `HTTP.request(String | Symbol verb, String url, json: untyped = nil, body: String | nil = nil, headers: Hash[String | Symbol, untyped] = {}, cookies: Hash[String | Symbol, untyped] = {}, timeout: Numeric = 15.0, redirects: bool | Integer = true) ?{ (HTTP::Response) -> void } -> Integer`: any verb
 
 ## HTTP::Response
 

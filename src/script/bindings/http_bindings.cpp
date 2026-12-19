@@ -46,18 +46,15 @@ net::HttpRequest request_from_args(mrb_state* mrb) {
   mrb_value headers;
   mrb_value body;
   mrb_float timeout = 0.0;
-  mrb_bool redirects = true;
-  mrb_get_args(mrb, "zzHSfb", &method, &url, &headers, &body, &timeout, &redirects);
+  mrb_int redirects = net::kDefaultHttpRedirects;
+  mrb_get_args(mrb, "zzHSfi", &method, &url, &headers, &body, &timeout, &redirects);
   timeout = at_least(mrb, timeout, 0.0, "a web request's timeout");
-  return net::HttpRequest{method,
-                          url,
-                          headers_from(mrb, headers),
-                          text_of(body),
-                          static_cast<float>(timeout),
-                          static_cast<bool>(redirects)};
+  return net::HttpRequest{
+      method, url, headers_from(mrb, headers), text_of(body), static_cast<float>(timeout), static_cast<int>(redirects)};
 }
 
 // HTTP.__start(method, url, headers, body, timeout, redirects): the number its answer comes under.
+// redirects is how many are followed, as the prelude read it (true, false or a whole number).
 // An ArgumentError, saying why, for a request that cannot go as it is.
 mrb_value http_start(mrb_state* mrb, mrb_value) {
   std::string error;
