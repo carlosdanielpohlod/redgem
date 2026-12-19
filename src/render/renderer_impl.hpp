@@ -550,7 +550,8 @@ struct Renderer::Impl {
   Material fallback_material{};
   std::vector<std::vector<GpuPrimitive>> meshes;  // per MeshDesc
   std::vector<Bounds> mesh_bounds;                // per MeshDesc, in the mesh's own space
-  std::vector<float> mesh_shape_reach;  // per MeshDesc: how far its shape keys reach (morph_shapes.hpp)
+  // Per MeshDesc: how far its shape keys reach (render_math::shape_key_reach).
+  std::vector<float> mesh_shape_reach;
   std::vector<Bounds> mesh_crowns;  // per MeshDesc, in its own space: round its leaves (render_math::crown_box)
   std::vector<Bounds> mesh_spray;  // per MeshDesc, in its own space: round its falls and pools (render_math::spray_box)
   float size_angle_drawn = 0.0f;   // the smallest the last lit pass drew a copy at (send_size_angle)
