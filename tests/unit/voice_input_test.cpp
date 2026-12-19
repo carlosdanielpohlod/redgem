@@ -449,6 +449,41 @@ TEST_CASE("voice input asks before downloading its model, then dictates") {
   CHECK_FALSE(fs::exists(model_file(setup.models_folder, setup.models.front())));
 }
 
+TEST_CASE("a model file changed on disk after its download is offered again, not used") {
+  const auto dir = redgem::test::unique_temp_dir("voice_changed");
+  Fakes fakes;
+  auto served = std::make_shared<ServedFile>();
+  served->bytes = pattern_bytes(kChunkBytes / 4);
+  VoiceSetup setup;
+  setup.settings_file = dir / "voice.json";
+  setup.models_folder = dir / "models";
+  setup.models = {model_of(served->bytes)};
+  setup.recorder = [&fakes] { return std::make_unique<FakeMicrophone>(fakes.mic); };
+  setup.transcriber = [&fakes](const fs::path&) { return std::make_unique<FakeTranscriber>(fakes.engine); };
+  setup.fetcher = [served] { return std::make_unique<FakeFetcher>(served); };
+  fs::create_directories(setup.models_folder);
+  write_file(model_file(setup.models_folder, setup.models.front()),
+             std::string(served->bytes.size(), 'x'));  // the right size, another file
+  VoiceInput voice(setup);
+  REQUIRE(voice.model_present());  // by its size alone, until it is used
+
+  voice.press(0.0);
+  CHECK(voice.step() == VoiceStep::Offering);
+  CHECK_FALSE(voice.error().empty());
+  CHECK(fakes.mic->starts == 0);  // nothing was recorded with it
+  voice.accept_download();
+  const auto give_up = std::chrono::steady_clock::now() + kThreadPatience;
+  while (voice.step() == VoiceStep::Downloading && std::chrono::steady_clock::now() < give_up) {
+    std::this_thread::yield();
+    voice.poll(0.0);
+  }
+  REQUIRE(voice.model_present());
+  CHECK(read_file(model_file(setup.models_folder, setup.models.front())) == served->bytes);
+  voice.press(1.0);
+  voice.release(1.0);
+  CHECK(voice.step() == VoiceStep::Recording);
+}
+
 TEST_CASE("voice settings are kept, and a language not offered is not read") {
   const auto dir = redgem::test::unique_temp_dir("voice_settings");
   const fs::path file = dir / "voice.json";

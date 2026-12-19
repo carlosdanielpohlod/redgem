@@ -208,6 +208,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - The sound listener shakes with `Camera.main`: a `Camera.shake` moves and turns the ears with the
   picture, instead of leaving them where the unshaken camera is. Their speed for the Doppler
   effect is still the camera's own travel, so the shake is not heard as a rush.
+- A speech model file changed on disk after its download is no longer used as it is: voice input
+  checks its checksum again before first use (and when the file changes), and offers to download
+  it again instead.
 - A camera's far limit (`camera_far`, the inspector's Far, a glTF camera's `zfar`) is used: the view
   stopped at 1000 m whatever it said, which cut far hills off. A camera that names none still sees
   1000 m. One set nearer than that now hides what is past it: raise it if a scene loses its distance.

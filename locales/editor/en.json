@@ -75,6 +75,7 @@
   "editor.voice.microphone_refused": "The microphone could not be opened. Another program may be using it, or the system did not let the editor use it (check its privacy settings).",
   "editor.voice.model": "Speech model",
   "editor.voice.model_base": "Base, faster",
+  "editor.voice.model_changed": "The speech model on disk is not the expected file (its checksum differs), so it will not be used. Download it again to replace it.",
   "editor.voice.model_missing": "Model {model}: not downloaded yet. It is offered the first time you dictate.",
   "editor.voice.model_present": "Model {model}: downloaded.",
   "editor.voice.model_small": "Small, more accurate",
