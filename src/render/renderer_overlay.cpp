@@ -3,6 +3,8 @@
 
 #include "render/renderer_impl.hpp"
 
+#include <rlgl.h>
+
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -65,6 +67,14 @@ bool clip_hud(const HudItem& item) {
   return true;
 }
 
+// Blends what is drawn over the picture by its opacity, and leaves the picture itself opaque: blended
+// as the colors are, a half-seen panel would make it see-through where the panel lies.
+void begin_drawing_over_picture() {
+  rlSetBlendFactorsSeparate(RL_SRC_ALPHA, RL_ONE_MINUS_SRC_ALPHA, RL_ONE, RL_ONE_MINUS_SRC_ALPHA, RL_FUNC_ADD,
+                            RL_FUNC_ADD);
+  BeginBlendMode(BLEND_CUSTOM_SEPARATE);
+}
+
 unsigned char control_alpha(ControlCircle::Look look) {
   if (look == ControlCircle::Look::Base) return kTouchBaseAlpha;
   return look == ControlCircle::Look::Pressed ? kTouchPressedAlpha : kTouchRestingAlpha;
@@ -121,8 +131,10 @@ void Renderer::Impl::draw_hud_picture(const HudItem& item) {
 // A clip still on at the end (a script that never ended it) ends there: nothing after the HUD is cut.
 void Renderer::draw_hud(const std::vector<HudItem>& hud) {
   bool clipped = false;
+  begin_drawing_over_picture();
   for (const HudItem& item : hud) clipped = impl_->draw_hud_item(item, clipped);
   if (clipped) EndScissorMode();
+  EndBlendMode();
 }
 
 int Renderer::text_width(const std::string& text, int size) const { return impl_->laid_text_width(text, size, ""); }
@@ -139,10 +151,12 @@ int Renderer::Impl::laid_text_width(const std::string& text, int size, const std
 }
 
 void Renderer::draw_controls(const std::vector<ControlCircle>& controls) {
+  begin_drawing_over_picture();
   for (const ControlCircle& circle : controls) {
     const ::Color fill{kTouchShade, kTouchShade, kTouchShade, control_alpha(circle.look)};
     DrawCircleV({circle.x, circle.y}, circle.radius, fill);
   }
+  EndBlendMode();
 }
 
 }  // namespace redgem

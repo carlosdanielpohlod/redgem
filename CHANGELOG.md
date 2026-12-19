@@ -138,6 +138,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A half-seen panel of the interface (the shade behind a menu) no longer makes the picture
+  see-through: `redgem shot` of a game with its menu open no longer fails, saying the graphics card
+  did not draw the picture whole.
 - A bright outline no longer runs along a first-person weapon (a view model) over ground the ambient
   occlusion darkens, such as grass in a wood's shade: what the weapon hides no longer counts as open
   sky, and what a turn of the camera uncovers from behind it is shaded at once.
