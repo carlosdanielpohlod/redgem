@@ -1074,7 +1074,7 @@ Games played together: on a local network, through a relay or on a dedicated ser
 - `Network.emit(String | Symbol name, untyped data = nil, to: Symbol | Integer = :all) -> void`: sends a message (:all, :host or a peer id)
 - `Network.on(String | Symbol name) { (untyped, Integer, Float | nil) -> void } -> void`: receives a message: |data, from, view_time| (view_time, experimental: on the host, the time the sender showed the others at, for Physics.rewind; else nil)
 - `Network.on_connect { () -> void } -> void`: this machine is in the game
-- `Network.on_disconnect { () -> void } -> void`: the game is gone
+- `Network.on_disconnect { (String | nil) -> void } -> void`: the game is gone: |reason| (why the host let this machine go, when it said; nil otherwise)
 - `Network.on_join { (Integer) -> void } -> void`: someone arrived: |peer|
 - `Network.on_leave { (Integer, String | nil) -> void } -> void`: someone left: |peer, why| (on the host, why it let the machine go; nil when it left by itself, and on the others)
 - `Network.on_fail { (String | nil) -> void } -> void`: a join did not work out: |reason|

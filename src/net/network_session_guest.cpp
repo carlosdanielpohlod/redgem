@@ -34,6 +34,7 @@ void NetworkSession::handle_as_guest(const nlohmann::json& message, std::vector<
 
 void NetworkSession::hear_of_the_game(const nlohmann::json& message, std::vector<NetworkEvent>& events) {
   const std::string kind = message[kKind];
+  if (kind == kRefused) turned_away(message);  // let go by the host, told why (its moves, say)
   if (kind == kArrived) peer_arrived(message.value(kFrom, 0), events);
   if (kind == kGone) peer_gone(message.value(kFrom, 0), events);
   if (kind == kAsking) hear_asking(message, events);
@@ -58,6 +59,9 @@ void NetworkSession::hear_while_joining(const nlohmann::json& message, std::vect
 void NetworkSession::turned_away(const nlohmann::json& refusal) {
   if (speaks_our_protocol(refusal)) {
     refusal_ = refusal.value(kReason, std::string());
+    // Let go from a game it was in: said in its log too, as the host's log says it. (A newcomer
+    // turned away hears why in on_fail, and nothing is logged for it.)
+    if (state_ == State::Online && !refusal_.empty()) log::warning("the host let this machine go: " + refusal_);
   } else {
     refusal_ = protocol_mismatch(protocol_of(refusal));
     log::warning("cannot join the game: " + refusal_);
