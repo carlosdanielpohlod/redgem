@@ -147,19 +147,20 @@ TEST_CASE("game_net's guest_links give each guest a lag, a jitter and a drop of 
   const Game game(R"({"network": {"max_rewind_ms": 250}})");
   // Guest 1 is far, varying and lossy; guest 2 is near and clean, keeping only the run's drop,
   // which the host keeps too. The run's own lag is neither guest's.
-  const Json result = game.call({{"players", 2},
-                                 {"frames", kOneSecond * 3},
-                                 {"latency_ms", 50},
-                                 {"drop_percent", 5},
-                                 {"guest_links",
-                                  Json::parse(R"([{"latency_ms": 100, "jitter_ms": 50, "drop_percent": 25},)"
-                                              R"({"latency_ms": 0, "jitter_ms": 0}])")},
-                                 {"assert", "Network.online?"}});
+  const Json result =
+      game.call({{"players", 2},
+                 {"frames", kOneSecond * 3},
+                 {"latency_ms", 50},
+                 {"drop_percent", 5},
+                 {"guest_links", Json::parse(R"([{"latency_ms": 100, "jitter_ms": 50, "drop_percent": 25},)"
+                                             R"({"latency_ms": 0, "jitter_ms": 0}])")},
+                 {"assert", "Network.online?"}});
   REQUIRE_MESSAGE(!failed(result), text_of(result));
   CHECK(has(result, "guest 1: online as #"));
   CHECK(has(result, "guest 2: online as #"));
-  CHECK(has(result, "guest 1's link holds what it carries 6 frames (100 ms) each way, varying by up to 3 frames "
-                    "(50 ms) either way from chunk to chunk: what guest 1 does reaches the host 200 ms"));
+  CHECK(has(result,
+            "guest 1's link holds what it carries 6 frames (100 ms) each way, varying by up to 3 frames "
+            "(50 ms) either way from chunk to chunk: what guest 1 does reaches the host 200 ms"));
   CHECK(has(result, "past max_rewind_ms when the lag is at its worst"));
   CHECK(has(result, "guest 2's link holds nothing back"));
   CHECK(has(result, "about 25% of the datagrams guest 1 sends"));
@@ -181,8 +182,7 @@ TEST_CASE("game_net's guest_links give each guest a lag, a jitter and a drop of 
   CHECK(has(shorter, "guest 2's link holds what it carries 3 frames (50 ms) each way"));
   CHECK(has(shorter, "about 5% of the datagrams the server sends"));
   // Past their limits, or more entries than guests, the call is refused before anything plays.
-  CHECK_THROWS_AS(game.call({{"players", 1}, {"guest_links", Json::parse("[{}, {}]")}}),
-                  std::invalid_argument);
+  CHECK_THROWS_AS(game.call({{"players", 1}, {"guest_links", Json::parse("[{}, {}]")}}), std::invalid_argument);
   CHECK_THROWS_AS(game.call({{"guest_links", Json::parse(R"([{"latency_ms": 501}])")}}), std::invalid_argument);
   CHECK_THROWS_AS(game.call({{"guest_links", Json::parse(R"([{"jitter_ms": -1}])")}}), std::invalid_argument);
   CHECK_THROWS_AS(game.call({{"guest_links", Json::parse(R"([{"drop_percent": 101}])")}}), std::invalid_argument);

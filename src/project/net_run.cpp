@@ -390,8 +390,7 @@ class NetPlay {
   NetRunResult report() {
     std::string text = "after " + std::to_string(request_.frames) + " frames:\n" + server_lines();
     for (const auto& playing : machines_) text += machine_lines(*playing);
-    text += settings_text(settings_) +
-            impairment_text(request_, settings_.tick_hz, settings_);
+    text += settings_text(settings_) + impairment_text(request_, settings_.tick_hz, settings_);
     const std::string failing = assert_failures();
     if (!failing.empty()) text += "assert is not true on " + failing + "\n";
     stop_server();
