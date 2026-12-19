@@ -63,7 +63,9 @@ object at a time, as one undo step in an open editor:
   `set_story` writes a dialogue, quest or item, `new_scene` makes a scene. Read first with
   `settings`, `texts`, `story` and `scenes`.
 - `terrain` `set_layers` writes a terrain's layers and rules (terrains/<name>.json); give the
-  object `prop.terrain_layers=<name>`, save, then `terrain` `paint` it.
+  object `prop.terrain_layers=<name>`, save, then `terrain` `paint` it. `terrain` `brush` paints
+  one layer by hand into the saved weights (`layer`, `center` [x, z] in meters, `radius`,
+  `strength`, `falloff`); brush after `paint`, which would replace brushed weights.
 - `build` `start` makes the game for a `target` from the saved files; `build` `status` with
   `wait` says what it made, or why not.
 - `import_settings` reads (`settings`) and changes (`set` with `fields`) how a model, texture or

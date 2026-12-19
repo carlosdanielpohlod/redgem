@@ -1098,9 +1098,8 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   answer the editor's dialogs: `status` says when the editor offers to recover an earlier
   session's edits (`recovery_pending`), and while that dialog is open changes are refused (try
   again once someone answered it in the editor).
-- MCP's `terrain` works on the saved files: `paint` uses the saved mesh, and an open editor
-  shows the new weights once it reads the scene's files again. The editor's layer brush has no MCP
-  action yet.
+- MCP's `terrain` works on the saved files: `paint` and `brush` use the saved mesh and weights,
+  and an open editor shows the new weights once it reads the scene's files again.
 - MCP's `game_record` records the saved files, never an open editor's unsaved edits.
   `crash_reports` reads the reports of this machine's players' folder only: a player's report
   must be copied there, or read by hand.
