@@ -70,8 +70,7 @@ bool under_domain(const std::string& host, const std::string& domain) {
 }
 
 bool is_address(const std::string& host) {
-  return host.find(':') != std::string::npos ||
-         std::all_of(host.begin(), host.end(), [](char letter) {
+  return host.find(':') != std::string::npos || std::all_of(host.begin(), host.end(), [](char letter) {
            return std::isdigit(static_cast<unsigned char>(letter)) != 0 || letter == kDomainDot;
          });
 }
@@ -98,8 +97,7 @@ bool this_machine(const std::string& host) {
 }
 
 // The months an Expires date names, in order.
-constexpr const char* kMonths[] = {"jan", "feb", "mar", "apr", "may", "jun",
-                                   "jul", "aug", "sep", "oct", "nov", "dec"};
+constexpr const char* kMonths[] = {"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"};
 constexpr int kMonthsInYear = 12;
 constexpr int kDaysInYear = 365;
 constexpr int kLeapDayEvery = 4;
@@ -112,9 +110,7 @@ constexpr int kSecondsInHour = 60 * 60;
 constexpr int kSecondsInMinute = 60;
 constexpr int kEpochYear = 1970;
 
-bool leap_year(int year) {
-  return year % kLeapDayEvery == 0 && (year % kNoLeapCentury != 0 || year % kLeapEvery == 0);
-}
+bool leap_year(int year) { return year % kLeapDayEvery == 0 && (year % kNoLeapCentury != 0 || year % kLeapEvery == 0); }
 
 // Days from the epoch to a date, counted as the calendar counts them.
 long long days_since_epoch(int year, int month, int day) {
@@ -154,9 +150,8 @@ std::optional<std::time_t> expires_at(const std::string& text) {
   if (year < 0) return std::nullopt;
   const int day = numbers[0] == year ? numbers[1] : numbers[0];
   const std::size_t time_at = numbers.size() - 3;
-  const long long seconds = days_since_epoch(year, month, day) * kSecondsInDay +
-                            numbers[time_at] * kSecondsInHour + numbers[time_at + 1] * kSecondsInMinute +
-                            numbers[time_at + 2];
+  const long long seconds = days_since_epoch(year, month, day) * kSecondsInDay + numbers[time_at] * kSecondsInHour +
+                            numbers[time_at + 1] * kSecondsInMinute + numbers[time_at + 2];
   return static_cast<std::time_t>(seconds);
 }
 
