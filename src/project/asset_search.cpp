@@ -201,23 +201,26 @@ void keep_defined(std::vector<std::string>& names, std::string_view line) {
   if (name && std::find(names.begin(), names.end(), *name) == names.end()) names.push_back(*name);
 }
 
-// The class and module names a script's text defines, each once, in order. Nothing is run:
-// a line inside a block comment or after `__END__` defines nothing, as Ruby reads it.
+// Reads one line of a script for the name it defines: false at `__END__`, where Ruby stops.
+// A line inside a block comment defines nothing, as Ruby reads it.
+bool read_line(std::vector<std::string>& names, bool& commented, std::string_view line) {
+  if (commented) {
+    commented = !block_comment_edge(line, "=end");
+  } else if (line == "__END__") {
+    return false;
+  } else if (block_comment_edge(line, "=begin")) {
+    commented = true;
+  } else {
+    keep_defined(names, line);
+  }
+  return true;
+}
+
+// The class and module names a script's text defines, each once, in order. Nothing is run.
 std::vector<std::string> defined_names(std::string_view text) {
   std::vector<std::string> names;
   bool commented = false;
-  while (!text.empty() && names.size() < kMostDefinedNames) {
-    const std::string_view line = take_line(text);
-    if (commented) {
-      commented = !block_comment_edge(line, "=end");
-    } else if (line == "__END__") {
-      break;
-    } else if (block_comment_edge(line, "=begin")) {
-      commented = true;
-    } else {
-      keep_defined(names, line);
-    }
-  }
+  while (!text.empty() && names.size() < kMostDefinedNames && read_line(names, commented, take_line(text))) {}
   return names;
 }
 

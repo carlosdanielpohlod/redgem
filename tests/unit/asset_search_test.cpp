@@ -153,8 +153,7 @@ TEST_CASE("a script is found by the class and module names it defines") {
   write(game, "scripts/items.rb", "module Game::Items\nend\nclass Game::Items::Sword\nend\n");
   const std::vector<AssetEntry> assets = game_assets(game.dir()).entries;
   CHECK(asset_at(assets, "scripts/enemies/brain.rb").defined == std::vector<std::string>{"Enemies", "OrcBrain"});
-  CHECK(asset_at(assets, "scripts/items.rb").defined ==
-        std::vector<std::string>{"Game::Items", "Game::Items::Sword"});
+  CHECK(asset_at(assets, "scripts/items.rb").defined == std::vector<std::string>{"Game::Items", "Game::Items::Sword"});
   CHECK(asset_at(assets, "models/enemies/orc.glb").defined.empty());
   const auto by_class = search_assets(assets, {"OrcBrain", std::nullopt, std::nullopt, kNoSearchLimit});
   CHECK(paths(by_class) == std::vector<std::string>{"scripts/enemies/brain.rb"});
@@ -189,8 +188,7 @@ TEST_CASE("a defined name scores below a file name and above a tag") {
 
 TEST_CASE("only the first part of a long script is read for the names it defines") {
   const SmallGame game("long-script");
-  write(game, "scripts/big.rb",
-        "class EarlyBird\n" + std::string(kMostScriptBytesRead, '#') + "\nclass LateBird\n");
+  write(game, "scripts/big.rb", "class EarlyBird\n" + std::string(kMostScriptBytesRead, '#') + "\nclass LateBird\n");
   const std::vector<AssetEntry> assets = game_assets(game.dir()).entries;
   CHECK(asset_at(assets, "scripts/big.rb").defined == std::vector<std::string>{"EarlyBird"});
   CHECK(paths(search_assets(assets, {"EarlyBird", std::nullopt, std::nullopt, kNoSearchLimit})) ==
