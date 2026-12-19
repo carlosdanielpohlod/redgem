@@ -285,13 +285,18 @@ module UI
       piece = ""
       letters.each_with_index do |letter, at|
         piece += letter
-        next unless break_after?(letters, at)
-
-        pieces << piece
-        piece = ""
+        pieces, piece = cut(pieces, piece, letters, at)
       end
       pieces << piece unless piece.empty?
       pieces
+    end
+
+    # The pieces and the piece being built, after a letter: the piece is done where a
+    # break may fall after that letter, and goes on otherwise.
+    def cut(pieces, piece, letters, at)
+      return [pieces, piece] unless break_after?(letters, at)
+
+      [pieces << piece, ""]
     end
 
     def break_after?(letters, at)
