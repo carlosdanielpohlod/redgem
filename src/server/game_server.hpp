@@ -153,6 +153,8 @@ class GameServer {
   void log_when_due(float seconds);
   // The most rooms open and players in them at once, kept for the status (see ServerTotals).
   void note_peaks();
+  // The totals as `status` shows them: its peaks never below what the document itself shows.
+  ServerTotals totals_shown(const ServerStatus& status) const;
   void place(net::Arrival arrival);
   // A machine that reconnects goes back to the room it names, full or not (the place is its own):
   // the room's game checks its token. A room nobody has counts as a guess.

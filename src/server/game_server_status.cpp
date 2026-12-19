@@ -43,11 +43,15 @@ ServerStatus GameServer::status() const {
   for (const Room& room : rooms_) {
     status.rooms.push_back({room.slot->players(), room.slot->frame_times(), room.slot->input_drops()});
   }
-  status.totals = totals_;
-  // (Never below what this very document shows, however the peaks were last noted.)
-  status.totals.peak_rooms_open = std::max(status.totals.peak_rooms_open, status.rooms.size());
-  status.totals.peak_players = std::max(status.totals.peak_players, total_players(status));
+  status.totals = totals_shown(status);
   return status;
+}
+
+ServerTotals GameServer::totals_shown(const ServerStatus& status) const {
+  ServerTotals totals = totals_;
+  totals.peak_rooms_open = std::max(totals.peak_rooms_open, status.rooms.size());
+  totals.peak_players = std::max(totals.peak_players, total_players(status));
+  return totals;
 }
 
 void GameServer::note_peaks() {
