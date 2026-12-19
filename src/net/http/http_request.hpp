@@ -43,6 +43,11 @@ struct HttpResponse {
   // The address the answer came from once redirects were followed (when none came, the last one
   // tried).
   std::string url;
+  // Each Set-Cookie the answer carried, as it came (its attributes and all), in order, a
+  // redirect's own before the answer it led to. Apart from `headers`, which joins a repeated
+  // header's values: joined, where one cookie ends and the next begins is lost (an Expires date
+  // holds a comma of its own).
+  std::vector<std::string> set_cookies;
 
   static HttpResponse failure(std::string why) {
     HttpResponse response;

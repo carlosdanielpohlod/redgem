@@ -86,6 +86,24 @@ TEST_CASE("a script's answer says where it came from once redirects were followe
   remove_save(save_file());
 }
 
+TEST_CASE("a script sends cookies, and the answer's Set-Cookie headers reach it one by one") {
+  test::LogCapture quiet;
+  HttpTestServer server(HttpTestServer::Kind::Plain,
+                        http_answer("200 OK", "{}",
+                                    "Set-Cookie: session=7; Path=/; HttpOnly\r\n"
+                                    "Set-Cookie: theme=dark; Expires=Wed, 21 Oct 2026 07:28:00 GMT\r\n"));
+  auto game = sandbox_game();
+  ruby(*game, "$got = nil; HTTP.get('" + server.url("/news") +
+                  "', cookies: { session: '7', theme: 'dark' }) { |r| $got = r.set_cookies }");
+  REQUIRE(frames_until(*game, [&game] { return ruby(*game, "$got.nil?") == "false"; }));
+  // Each as it came, apart: joined into headers, the comma of the Expires date would leave where
+  // the first cookie ends and the second begins to guesswork.
+  CHECK(ruby(*game, "$got.inspect") ==
+        "[\"session=7; Path=/; HttpOnly\", \"theme=dark; Expires=Wed, 21 Oct 2026 07:28:00 GMT\"]");
+  CHECK(server.last_request().find("\r\nCookie: session=7; theme=dark\r\n") != std::string::npos);
+  remove_save(save_file());
+}
+
 TEST_CASE("a game that ends gives its requests up: no block of it is ever called") {
   test::LogCapture quiet;
   HttpTestServer server(HttpTestServer::Kind::Plain, "");

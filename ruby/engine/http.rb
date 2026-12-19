@@ -12,26 +12,34 @@
 # deflate answers come decompressed), 16 requests may be on their way at once, and each gives up
 # after 15 seconds unless timeout: says otherwise (at most 120). Up to 10 redirects are followed
 # (unless redirects: false), never from https:// to http://, and Authorization and Cookie headers
-# stay with the origin they were given to; response.url says where the answer came from. When a
-# level is loaded, the blocks of requests still on their way are not called (the requests still
-# go out); when the game ends, those requests are given up.
+# stay with the origin they were given to; response.url says where the answer came from.
+# cookies: { "session" => "7" } sends those cookies, and response.set_cookies gives each
+# Set-Cookie the answer carried (a redirect's own included), as its own text with its attributes,
+# for the game to keep and send back with cookies: on a later request. The engine keeps no cookie
+# jar: it stores none, sends none again on its own, and does not heed a cookie's Path, Domain or
+# expiry. When a level is loaded, the blocks of requests still on their way are not called (the
+# requests still go out); when the game ends, those requests are given up.
 module HTTP
   DEFAULT_TIMEOUT = 15.0   # seconds
   SUCCESS = (200..299)     # the statuses ok? stands for
   CONTENT_TYPE = "Content-Type".freeze
   JSON_TYPE = "application/json".freeze
+  COOKIE = "Cookie".freeze
+  # What a cookie's name may hold besides letters and digits (a token, as a header's name).
+  COOKIE_NAME_SYMBOLS = "!#$%&'*+-.^_`|~".freeze
 
   # What came back. With no answer at all (no connection, a timeout, an untrusted certificate)
   # status is 0 and error says why.
   class Response
-    attr_reader :status, :headers, :body, :error, :url
+    attr_reader :status, :headers, :body, :error, :url, :set_cookies
 
-    def initialize(status, headers, body, error, url = nil)
+    def initialize(status, headers, body, error, url = nil, set_cookies = [])
       @status = status
       @headers = headers   # names in lower case: response.headers["content-type"]
       @body = body
       @error = error
       @url = url           # where the answer came from, once redirects were followed
+      @set_cookies = set_cookies   # each Set-Cookie as it came, in order (headers joins them)
     end
 
     # The server answered, with a 2xx status.
@@ -47,39 +55,44 @@ module HTTP
   class << self
     # redirects: false gives the block a redirect's own answer (its status and Location) instead
     # of following it.
-    def get(url, headers: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
-      request(:get, url, headers: headers, timeout: timeout, redirects: redirects, &)
+    def get(url, headers: {}, cookies: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
+      request(:get, url, headers: headers, cookies: cookies, timeout: timeout, redirects: redirects, &)
     end
 
-    def delete(url, headers: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
-      request(:delete, url, headers: headers, timeout: timeout, redirects: redirects, &)
+    def delete(url, headers: {}, cookies: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
+      request(:delete, url, headers: headers, cookies: cookies, timeout: timeout, redirects: redirects, &)
     end
 
     # json: sends a value as JSON (a hash, an array...); body: sends a text as it is.
-    def post(url, json: nil, body: nil, headers: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
-      request(:post, url, json: json, body: body, headers: headers, timeout: timeout, redirects: redirects, &)
+    def post(url, json: nil, body: nil, headers: {}, cookies: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
+      request(:post, url, json: json, body: body, headers: headers, cookies: cookies, timeout: timeout,
+              redirects: redirects, &)
     end
 
-    def put(url, json: nil, body: nil, headers: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
-      request(:put, url, json: json, body: body, headers: headers, timeout: timeout, redirects: redirects, &)
+    def put(url, json: nil, body: nil, headers: {}, cookies: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
+      request(:put, url, json: json, body: body, headers: headers, cookies: cookies, timeout: timeout,
+              redirects: redirects, &)
     end
 
-    def patch(url, json: nil, body: nil, headers: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
-      request(:patch, url, json: json, body: body, headers: headers, timeout: timeout, redirects: redirects, &)
+    def patch(url, json: nil, body: nil, headers: {}, cookies: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
+      request(:patch, url, json: json, body: body, headers: headers, cookies: cookies, timeout: timeout,
+              redirects: redirects, &)
     end
 
     # Any of them by its method's name. The request's number (what is waiting for it).
-    def request(verb, url, json: nil, body: nil, headers: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &block)
+    def request(verb, url, json: nil, body: nil, headers: {}, cookies: {}, timeout: DEFAULT_TIMEOUT,
+                redirects: true, &block)
       raise ArgumentError, "HTTP: give json: or body:, not both" unless json.nil? || body.nil?
 
-      headers = texts(headers)
+      headers = with_cookies(texts(headers), cookies)
       body = encode(json, headers) unless json.nil?
       id = __start(verb.to_s.upcase, url.to_s, headers, body.to_s, timeout.to_f, redirects)
       @waiting[id] = block if block
       id
     end
 
-    # Called by the engine with the answer to request `id`: its status, headers, body, error and url.
+    # Called by the engine with the answer to request `id`: its status, headers, body, error, url
+    # and the Set-Cookie headers it carried.
     def __answer(id, *answer)
       @waiting.delete(id)&.call(Response.new(*answer))
     end
@@ -90,6 +103,40 @@ module HTTP
     private
 
     def texts(headers) = headers.each_with_object({}) { |(name, value), all| all[name.to_s] = value.to_s }
+
+    # The headers with cookies: as their one Cookie header. A Cookie header of the game's own and
+    # cookies: together would leave which cookies go unclear, so one of them only.
+    def with_cookies(headers, cookies)
+      return headers if cookies.empty?
+
+      raise ArgumentError, "HTTP: give cookies: or a Cookie header, not both" if cookie_header?(headers)
+
+      headers[COOKIE] = cookies.map { |name, value| cookie_pair(name.to_s, value.to_s) }.join("; ")
+      headers
+    end
+
+    def cookie_header?(headers) = headers.keys.any? { |name| name.downcase == COOKIE.downcase }
+
+    # One cookie as it travels, name=value: a name that is no token, or a value holding ; (which
+    # would smuggle another cookie in) or a line break (which would smuggle a header in), is
+    # refused here, before anything is sent.
+    def cookie_pair(name, value)
+      raise ArgumentError, "HTTP: a cookie's name is one word of letters, digits and - (no spaces)" \
+        unless cookie_name?(name)
+      raise ArgumentError, "HTTP: a cookie's value holds no ; or line break" unless cookie_value?(value)
+
+      "#{name}=#{value}"
+    end
+
+    def cookie_name?(name) = !name.empty? && name.bytes.all? { |byte| cookie_name_byte?(byte) }
+
+    def cookie_name_byte?(byte)
+      byte.between?("0".ord, "9".ord) || byte.between?("A".ord, "Z".ord) ||
+        byte.between?("a".ord, "z".ord) || COOKIE_NAME_SYMBOLS.bytes.include?(byte)
+    end
+
+    # No ; and no byte that ends a line or a text: the rest goes as it was given.
+    def cookie_value?(value) = value.bytes.none? { |byte| byte < 32 || byte == 127 || byte == ";".ord }
 
     def encode(json, headers)
       headers[CONTENT_TYPE] = JSON_TYPE unless headers.keys.any? { |name| name.downcase == CONTENT_TYPE.downcase }

@@ -25,6 +25,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `HTTP` sends cookies: `cookies: { "session" => "7" }` on any verb, refused at once when a name
+  is not one word or a value holds `;` or a line break. An answer's cookies come back one by one
+  as `response.set_cookies`, each `Set-Cookie` as it came (a redirect's own included), instead of
+  only joined into `headers["set-cookie"]`, where an `Expires` date's comma hides where one
+  cookie ends. The engine keeps no cookie jar: a game stores what it wants and sends it back
+  itself.
 - A dedicated server's status (`--status-port`, and its log line) now also carries what it has
   seen since it started: `rooms.opened_total` and `rooms.peak_open`, `players.joined_total` and
   `players.peak_total`, and `turned_away_total` (newcomers refused a full room or server, or a

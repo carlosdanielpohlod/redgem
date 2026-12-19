@@ -337,6 +337,25 @@ TEST_CASE("a request that does not follow redirects gets the redirect itself") {
   CHECK(server.requests() == 1);
 }
 
+TEST_CASE("the Set-Cookie headers of a redirect and of the answer it led to are kept apart, in order") {
+  HttpTestServer server(HttpTestServer::Kind::Plain, "");
+  server.answer_in_turn(
+      {http_answer("302 Found", "", "Location: /next\r\nSet-Cookie: session=7; Path=/\r\n"),
+       http_answer("200 OK", "{}",
+                   "Set-Cookie: theme=dark; Expires=Wed, 21 Oct 2026 07:28:00 GMT\r\nSet-Cookie: lang=en\r\n")});
+  net::HttpClient client;
+  const net::HttpResponse response = answer(client, start(client, request("GET", server.url("/login"))));
+  CHECK_MESSAGE(response.error.empty(), response.error);
+  REQUIRE(response.set_cookies.size() == 3);
+  CHECK(response.set_cookies[0] == "session=7; Path=/");
+  CHECK(response.set_cookies[1] == "theme=dark; Expires=Wed, 21 Oct 2026 07:28:00 GMT");
+  CHECK(response.set_cookies[2] == "lang=en");
+  // The final answer's headers are as they were, apart from the redirect's.
+  CHECK(net::header_value(response.headers, "set-cookie") == "theme=dark; Expires=Wed, 21 Oct 2026 07:28:00 GMT");
+  // None of them went back out on the redirect by itself: there is no cookie jar.
+  CHECK_FALSE(contains(server.last_request(), "Cookie"));
+}
+
 TEST_CASE("a redirect from https to http is not followed: nothing goes out in plain text") {
   HttpTestServer plain(HttpTestServer::Kind::Plain, http_answer("200 OK", "{}"));
   HttpTestServer secure(HttpTestServer::Kind::Secure, redirect_to("302 Found", plain.url("/")));
