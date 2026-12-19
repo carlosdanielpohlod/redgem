@@ -224,6 +224,12 @@ module UI
       longer = joined(piece, first)
       return @line = longer if fits?(longer)
 
+      start_line_with(piece)
+    end
+
+    # A piece that did not fit beside what is on the line: starting the next line, cut
+    # between letters when a line alone is too narrow for it.
+    def start_line_with(piece)
       next_line
       return @line += piece if fits?(@line + piece)
 
@@ -274,19 +280,23 @@ module UI
     # Where a word may break, as its pieces: after a hyphen, a slash or a dash, and around
     # every letter of a script written without spaces (each such letter a piece of its own).
     def pieces(word)
+      letters = UI.letters_of(word)
       pieces = []
       piece = ""
-      letters = UI.letters_of(word)
       letters.each_with_index do |letter, at|
         piece += letter
-        following = letters[at + 1]
-        next unless following && break_between?(letter, following)
+        next unless break_after?(letters, at)
 
         pieces << piece
         piece = ""
       end
       pieces << piece unless piece.empty?
       pieces
+    end
+
+    def break_after?(letters, at)
+      following = letters[at + 1]
+      following && break_between?(letters[at], following)
     end
 
     def break_between?(letter, following)
