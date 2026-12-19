@@ -224,14 +224,20 @@ TEST_CASE("a clip's markers are read from the redgem_events property of its extr
   CHECK(warned);
 }
 
-TEST_CASE("a clip's cubic-spline keys are played along their curve, not skipped") {
+TEST_CASE("a clip's cubic-spline keys are kept as authored and played on their curve, not skipped") {
   const LoadResult result = load_spline();
   REQUIRE_MESSAGE(result.ok, result.error);
   REQUIRE(result.scene.animations.size() == 1);
   const AnimationChannel& channel = result.scene.animations[0].channels.at(0);
   CHECK(result.scene.animations[0].duration == doctest::Approx(1.0f));
+  // The two authored keys and their tangents, not linear keys laid along the curve.
+  CHECK(channel.times.size() == 2);
+  CHECK(channel.values.size() == 6);
+  CHECK(channel.spline_tangents.size() == 12);
   CHECK(sample_channel(channel, 0.5f)[0] == doctest::Approx(1.0f));  // halfway along the curve
-  CHECK(sample_channel(channel, 0.25f)[0] < 0.5f);                   // eased in: slower than a line
+  // Eased in with zero tangents, on the Hermite curve exactly: 2 * (3t^2 - 2t^3).
+  CHECK(sample_channel(channel, 0.25f)[0] == doctest::Approx(0.3125f));
+  CHECK(sample_channel(channel, 0.3f)[0] == doctest::Approx(0.432f));
   CHECK(sample_channel(channel, 1.0f)[0] == doctest::Approx(2.0f));
   CHECK_FALSE(warned_of_cubic(result));
 }

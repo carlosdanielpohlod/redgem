@@ -1,7 +1,7 @@
 #pragma once
 
 // A check of a picture read back from the graphics card. The pictures a scene is drawn into are
-// opaque but for what a HUD draws over them (text, half-seen panels); one that comes back
+// opaque, and what a HUD draws over them keeps them so; one that comes back
 // see-through over much of it was not drawn whole: the card dropped work (see frame_pacer.hpp).
 
 #include <cstddef>

@@ -307,8 +307,10 @@ the same pull request.
   textures but cannot add one in the Inspector. Elsewhere (`UI.image`, particle and sky
   pictures) a `.ktx2` file is decoded to RGBA8. A scene loads every image it lists, so the
   plain fallback of a texture that shows its KTX2 picture is uploaded (and counted) too. The
-  scene memory budget counts a KTX2 picture at its RGBA8 size even when it goes up compressed
-  (4 to 8 times smaller). The KTX2 transcoder is opened once per KTX2 texture as the scene is
+  scene memory budget counts a KTX2 picture that goes up compressed at the largest compressed
+  format's size over its levels (an opaque one on BC1 or ETC1 takes half that on the card), and
+  one on a card that takes no compressed format still counts compressed though it goes up as
+  RGBA8. The KTX2 transcoder is opened once per KTX2 texture as the scene is
   read (to fall back when it refuses the data), and again when it is uploaded.
 - Point and spot lights cast shadows only when their object sets `cast_shadow = true`, at most
   four a frame (fewer under lower quality presets) and at most two of them point lights, each in
@@ -322,8 +324,7 @@ the same pull request.
 - Shape keys (glTF morph targets) move positions and normals; their tangents are not morphed. A
   copy of a mesh shows its eight heaviest keys at once, and is culled by where its keys can take
   it with weights between -1 and 1 (weights beyond that may be culled early). Their weights are
-  not sent to the other machines of a network game. Animation keys with cubic-spline
-  interpolation are played along their curve as close linear keys (eight between two keys).
+  not sent to the other machines of a network game.
 - A played scene's meshes are welded: corners at one place whose normals turn less than 15
   degrees from their mean share that normal. A model meant to look faceted at finer angles than
   that is drawn smoothed there; nothing turns the welding off yet. It happens on every load (no
@@ -1120,8 +1121,8 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   `Navigation.path`. `animation` tells one character's clip at a time, not the layers mixed over
   it, and `physics` counts the joints of the scene's objects and their spawned copies, not the ones
   scripts made with `Joint`.
-- MCP's `material` does not set water: it keeps what the scene's file says. A picture it puts in
-  a slot is any picture file inside the game, not only of `images/`, and goes into the scene's file.
+- A picture MCP's `material` puts in a slot is any picture file inside the game, not only of
+  `images/`, and goes into the scene's file.
 - A script that makes a camera of its own while the game plays can still take a `game_shot`
   picture over, lens and all.
 - MCP's `project` tool checks a write as `redgem check` does: `game.json`'s physics, input and

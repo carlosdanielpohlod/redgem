@@ -53,6 +53,17 @@ constexpr float kGroundFrom = 0.1f;           // the rows of the picture, from i
 constexpr float kGroundTo = 0.8f;             // ... and were the field looking down
 constexpr double kDimAmbient = 0.3;           // the sky's light, under the sun's
 constexpr float kSteadyGround = 0.01f;        // the most that open ground may dim, as a share of its brightness
+// A red bar held upright before the dense field, as a weapon is: the field beside it is shaded as with no bar.
+constexpr Vec3 kHeldBarAt{0.0f, 0.0f, -0.5f};     // meters from the eye
+constexpr Vec3 kHeldBarSize{0.06f, 0.5f, 0.05f};  // taller than the picture
+constexpr redgem::Color kBarRed{1.0f, 0.0f, 0.0f, 1.0f};
+constexpr float kBarGlow = 2.0f;
+constexpr int kMostlyRed = 60;        // the bar's pixels are redder than green by this, at least
+constexpr int kBesideFrom = 3;        // pixels from the bar, past its smoothed edge...
+constexpr int kBesideTo = 16;         // ... and to here: where the bar hides what shades the field
+constexpr float kFineField = 0.4f;    // the field and the way to it, as a share of the usual: small as grass is
+constexpr float kSlightTurn = 0.04f;  // radians: a frame of looking round, the bar with the camera
+constexpr float kHeldGlare = 0.02f;   // the most the field beside it may be brighter, as a share
 // Gently rolling ground (a pebble bank), seen at a grazing angle under a high sun.
 constexpr float kRollingSide = 40.0f;  // meters across the ground
 constexpr float kTwoPi = 2.0f * kPi;
@@ -180,6 +191,79 @@ Picture turned_onto_field(double occlusion, float turned_away, const std::string
   stage.draw(scene, name);
   scene.set_world_rotation(camera, facing);
   return stage.draw(scene, name);
+}
+
+// The dense field, its creases deep, under the sky alone (no sun), and a bar held before the camera or not.
+SceneDesc field_behind_bar(bool held) {
+  SceneDesc desc = block_field(1.0);
+  desc.nodes[0].local.position = kFieldCamera * kFineField;
+  for (std::size_t i = 2; i + 1 < desc.nodes.size(); ++i) {
+    redgem::Transform& block = desc.nodes[i].local;
+    block.position = {block.position.x * kDenseField * kFineField, block.position.y * kFineField,
+                      block.position.z * kDenseField * kFineField};
+    block.scale = block.scale * kFineField;
+  }
+  desc.nodes.back().props["auto_exposure"] = false;
+  desc.nodes.back().props.erase("antialias");
+  desc.nodes.push_back(sun_of(0.0f));  // (with none, the scene gets a sun of its own)
+  if (!held) return desc;
+  desc.materials.push_back(test::glowing_material(kBarRed, kBarGlow));
+  desc.meshes.push_back(test::cube_mesh(1));
+  NodeDesc bar;
+  bar.name = "Bar";
+  bar.mesh = 2;
+  bar.parent = 0;
+  bar.local.position = kHeldBarAt;
+  bar.local.scale = kHeldBarSize;
+  bar.props["view_model"] = true;
+  desc.nodes[0].children.push_back(static_cast<int>(desc.nodes.size()));
+  desc.nodes.push_back(std::move(bar));
+  return desc;
+}
+
+// The second frame of that field, the camera turned by `turn` radians since the first.
+Picture seen_past_bar(bool held, float turn, const std::string& name) {
+  RenderStage stage;
+  stage.set_clock(0.0);
+  const SceneDesc desc = field_behind_bar(held);
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  const ObjectId camera = scene.find("Camera");
+  const Quat facing = desc.nodes[0].local.rotation;
+  scene.set_world_rotation(camera, quat_from_axis_angle(Vec3::up(), turn) * facing);
+  stage.draw(scene, name);
+  scene.set_world_rotation(camera, facing);
+  return stage.draw(scene, name);
+}
+
+// The pixels beside the bar, on both its sides.
+std::vector<std::size_t> beside_bar(const Picture& picture) {
+  std::vector<std::size_t> beside;
+  for (int y = 0; y < picture.height; ++y) {
+    const auto red = [&](int x) {
+      const ::Color c = picture.pixels[static_cast<std::size_t>(y * picture.width + x)];
+      return c.r - c.g > kMostlyRed;
+    };
+    int left = 0;
+    while (left < picture.width && !red(left)) ++left;
+    int right = left;
+    while (right < picture.width && red(right)) ++right;
+    if (left < kBesideTo || right + kBesideTo > picture.width) continue;
+    for (int off = kBesideFrom; off < kBesideTo; ++off) {
+      beside.push_back(static_cast<std::size_t>(y * picture.width + left - 1 - off));
+      beside.push_back(static_cast<std::size_t>(y * picture.width + right + off));
+    }
+  }
+  return beside;
+}
+
+// How much brighter the field beside the held bar is than with no bar, as a share, after a turn.
+float glare_beside_bar(float turn, const std::string& name) {
+  const Picture held = seen_past_bar(true, turn, name + "_held");
+  const Picture clear = seen_past_bar(false, turn, name + "_clear");
+  const std::vector<std::size_t> beside = beside_bar(held);
+  REQUIRE(beside.size() > kSomeGround / 4);
+  return -mean_dimming(clear, held, beside);
 }
 
 // The mean brightness of the strip at the picture's left that a turn brings in.
@@ -324,6 +408,15 @@ TEST_CASE("ambient occlusion leaves gently rolling sunlit ground seen at a grazi
   }
   REQUIRE(lit.size() > kSomeGround);
   CHECK(mean_dimming(open, shut, lit) < kRollingDimming);
+}
+
+TEST_CASE("the world beside a held view model is shaded as if it were not there: no bright outline") {
+  CHECK(glare_beside_bar(0.0f, "held_still") < kHeldGlare);
+}
+
+TEST_CASE("what a turn uncovers from behind a held view model is shaded at once") {
+  CHECK(glare_beside_bar(kSlightTurn, "held_turn_left") < kHeldGlare);
+  CHECK(glare_beside_bar(-kSlightTurn, "held_turn_right") < kHeldGlare);
 }
 
 TEST_CASE("the ground a quick pan up brings back is not darkened by the shade of what was in view") {

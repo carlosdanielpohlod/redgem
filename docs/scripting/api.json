@@ -5693,7 +5693,8 @@
             {"name": "frames", "type": "[Integer, Integer]", "keyword": true, "optional": true, "default": "[1, 1]"},
             {"name": "fps", "type": "Numeric", "keyword": true, "optional": true, "default": "0.0"},
             {"name": "spin", "type": "Numeric", "keyword": true, "optional": true, "default": "0.0"},
-            {"name": "scatter", "type": "Numeric", "keyword": true, "optional": true, "default": "0.0"}
+            {"name": "scatter", "type": "Numeric", "keyword": true, "optional": true, "default": "0.0"},
+            {"name": "upright", "type": "bool", "keyword": true, "optional": true, "default": "false"}
           ],
           "returns": {"type": "Integer"},
           "about": "adds particles; returns how many (size, color and alpha may be lists of up to 8 values over their life)"

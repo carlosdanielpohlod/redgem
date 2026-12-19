@@ -277,6 +277,18 @@ void check_strengths(const MaterialDesc& edited, const Json& fields, const std::
         "{\"occlusion\": \"images/occlusion.png\"} too");
 }
 
+// Water's tuning given to a material that is not water: nothing would be drawn with it, and a
+// material that never was water would not even keep it in the file. Turning water off alone is
+// always taken, and its tuning stays in the file for when it is turned back on.
+void check_water(const MaterialDesc& edited, const Json& fields) {
+  if (edited.water.enabled) return;
+  constexpr std::array<const char*, 8> kWaterFields = {"wave_height",    "wavelength",       "wave_speed",
+                                                       "absorption_red", "absorption_green", "absorption_blue",
+                                                       "foam_width",     "refraction"};
+  for (const char* key : kWaterFields)
+    if (fields.contains(key)) throw std::invalid_argument(std::string(key) + " is for water: give water true too");
+}
+
 // What the fields leave that the material cannot be saved with.
 void check_result(const SceneDocument& document, int index, const MaterialDesc& edited, const Json& fields,
                   const std::vector<TextureChange>& changes) {
@@ -284,6 +296,7 @@ void check_result(const SceneDocument& document, int index, const MaterialDesc& 
     throw std::invalid_argument("alpha_cutoff is for alpha_mode mask: give alpha_mode \"mask\" too");
   if (dithered_without_blend(edited, fields))
     throw std::invalid_argument("dithered is for alpha_mode blend: give alpha_mode \"blend\" too");
+  check_water(edited, fields);
   check_strengths(edited, fields, changes);
   if (taken_name(document, index, edited, fields))
     throw std::invalid_argument("another material is called " + edited.name + ": give it a name of its own");

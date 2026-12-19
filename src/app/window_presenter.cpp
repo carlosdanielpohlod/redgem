@@ -302,10 +302,9 @@ class SoundTaken {
   WindowPresenter* window_;
 };
 
-// Plays the game of `window` in it from `scene`, read from `input`, with its sound.
-int play(WindowPresenter& window, InputSource& input, const GameWindowOptions& options, SceneDesc scene) {
-  const GameSound sound = game_sound(window);
-  const SoundTaken taken{window};
+// The engine's options for playing `window`'s game, read from `input`, sounding through `sound`.
+EngineOptions game_options(WindowPresenter& window, InputSource& input, const GameWindowOptions& options,
+                           const GameSound& sound) {
   EngineOptions game;
   game.game_dir = options.game_dir;
   game.scene_name = options.scene_name;
@@ -317,7 +316,14 @@ int play(WindowPresenter& window, InputSource& input, const GameWindowOptions& o
   game.data_folder = options.data_folder;
   game.random_seed = options.repeat_seed;
   game.loads_in_one_frame = options.repeat_seed.has_value();
-  const int status = Engine::create(game, std::move(scene))->run();
+  return game;
+}
+
+// Plays the game of `window` in it from `scene`, read from `input`, with its sound.
+int play(WindowPresenter& window, InputSource& input, const GameWindowOptions& options, SceneDesc scene) {
+  const GameSound sound = game_sound(window);
+  const SoundTaken taken{window};
+  const int status = Engine::create(game_options(window, input, options, sound), std::move(scene))->run();
   return window.recording_failed() ? kExitFailure : status;
 }
 

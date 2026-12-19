@@ -44,13 +44,14 @@ struct BurstArgs {
   mrb_int columns = 1, rows = 1;  // of a sprite sheet
   mrb_float fps = 0.0;
   mrb_float scatter = 0.0;  // how much of the sun's light it sends on forward
+  mrb_bool upright = false;
 };
 
 constexpr std::size_t kEmitterPrefixArgs = 2;  // attached object and particles per second
-constexpr std::size_t kBurstArgs = 20;
+constexpr std::size_t kBurstArgs = 21;
 constexpr std::size_t kEmitterArgs = kBurstArgs + kEmitterPrefixArgs;
-constexpr const char* kBurstFormat = "ooifffffAAAbbfziifbf";
-constexpr const char* kEmitterFormat = "ofooifffffAAAbbfziifbf";
+constexpr const char* kBurstFormat = "ooifffffAAAbbfziifbfb";
+constexpr const char* kEmitterFormat = "ofooifffffAAAbbfziifbfb";
 
 BurstArgs burst_args(mrb_state* mrb, bool emitter = false) {
   BurstArgs args;
@@ -59,7 +60,7 @@ BurstArgs burst_args(mrb_state* mrb, bool emitter = false) {
       &args.object, &args.rate, &args.position,    &args.direction, &args.count,   &args.speed,
       &args.spread, &args.life, &args.gravity,     &args.spin,      &args.sizes,   &args.colors,
       &args.alphas, &args.glow, &args.lit,         &args.soft,      image_pointer, &args.columns,
-      &args.rows,   &args.fps,  &args.cast_shadow, &args.scatter};
+      &args.rows,   &args.fps,  &args.cast_shadow, &args.scatter,   &args.upright};
   mrb_get_args_a(mrb, emitter ? kEmitterFormat : kBurstFormat, pointers.data() + (emitter ? 0 : kEmitterPrefixArgs));
   for (mrb_float* number : {&args.speed, &args.spread, &args.gravity, &args.spin}) *number = finite(mrb, *number);
   args.life = at_least(mrb, args.life, 0.0, "a burst's life");
@@ -76,6 +77,7 @@ void set_motion(mrb_state* mrb, const BurstArgs& args, ParticleBurst& burst) {
   burst.life = static_cast<float>(args.life);
   burst.gravity = static_cast<float>(args.gravity);
   burst.spin_degrees = static_cast<float>(args.spin);
+  burst.upright = args.upright;
 }
 
 // What each particle looks like.

@@ -36,6 +36,10 @@ bool EditorSession::lay_scenery_if_stale() {
   return true;
 }
 
+void EditorSession::lay_scenery_left() {
+  if (editing() && scenery_stale_) lay_scenery();
+}
+
 std::pair<std::size_t, std::size_t> EditorSession::preview_numbering() const {
   return {preview_desc().meshes.size(), preview_desc().nodes.size()};
 }
@@ -44,7 +48,8 @@ void EditorSession::keep_scenery(Scattered scenery) {
   if (preview_numbering() == scenery_numbering_) {
     preview_.scattered() = std::move(scenery);
   } else {
-    scenery_stale_ = !scenery.sets().empty();  // (laid again at the next look at the disk)
+    // Laid again before the next picture. (An edit before that finds none to keep: still to be laid.)
+    scenery_stale_ = scenery_stale_ || !scenery.sets().empty();
   }
 }
 

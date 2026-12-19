@@ -9,6 +9,7 @@
 #include "scene/prefabs.hpp"
 #include "editor/editor_session.hpp"
 #include "editor/picking.hpp"
+#include "editor/prefab_preview.hpp"
 #include "test_support.hpp"
 #include "scene/prefab_import.hpp"
 #include "scene/scene.hpp"
@@ -646,4 +647,98 @@ TEST_CASE("nested prefab placement resolves dependencies without flattening or s
     CHECK(session->preview_desc().meshes.size() == 2);
     CHECK(session->scene().size() == 1 + (i + 1) * 2);
   }
+}
+
+namespace {
+// What the preview's scene holds of meshes, where the first placement's is, and how often it was read whole.
+struct PreviewAssets {
+  std::size_t meshes = 0;
+  int first_mesh = kNoIndex;
+  std::uint64_t generation = 0;
+};
+PreviewAssets assets_of(const PrefabPreview& preview) {
+  REQUIRE_MESSAGE(preview.resolved() != nullptr, preview.error());
+  return {preview.resolved()->meshes.size(), preview.resolved()->nodes.front().mesh, preview.generation()};
+}
+void sphere_prefab(const PrefabFiles& files, const std::string& name) {
+  auto doc = SceneDocument::create_empty(files.dir / "prefabs" / name);
+  doc.add_primitive(PrimitiveShape::Sphere, "Round", Color{1, 0, 0, 1});
+  std::string error;
+  REQUIRE_MESSAGE(doc.save(error), error);
+}
+constexpr std::size_t kMany = 5;
+}  // namespace
+
+TEST_CASE("placing more of a prefab keeps what the editor's preview read, each mesh at its number") {
+  const PrefabFiles files;
+  cube_prefab(files);
+  PrefabPreview preview;
+  preview.rebuild(placements("prefabs/cube.glb"), files.dir);
+  const auto before = assets_of(preview);
+  preview.rebuild(placements("prefabs/cube.glb", kMany), files.dir);
+  const auto after = assets_of(preview);
+  CHECK(after.generation == before.generation);  // (nothing is sent to the card again)
+  CHECK(after.meshes == before.meshes);
+  CHECK(after.first_mesh == before.first_mesh);
+  const SceneDesc whole = prefabs::resolve(placements("prefabs/cube.glb", kMany), files.dir);
+  REQUIRE(preview.resolved()->nodes.size() == whole.nodes.size());
+  for (std::size_t i = 0; i < whole.nodes.size(); ++i) {
+    CHECK(preview.resolved()->nodes[i].mesh == whole.nodes[i].mesh);
+    CHECK(preview.resolved()->nodes[i].stable_id == whole.nodes[i].stable_id);
+  }
+  for (const MeshDesc& mesh : preview.resolved()->meshes) CHECK_FALSE(mesh.primitives.empty());
+}
+
+TEST_CASE("a prefab file new to the scene adds its assets last, without reading the others again") {
+  const PrefabFiles files;
+  cube_prefab(files);
+  sphere_prefab(files, "a_sphere.glb");  // (named before the cube's)
+  PrefabPreview preview;
+  preview.rebuild(placements("prefabs/cube.glb"), files.dir);
+  const auto before = assets_of(preview);
+  SceneDesc both = placements("prefabs/cube.glb", 2);
+  both.nodes.back().props[prefabs::kFileProperty] = std::string("prefabs/a_sphere.glb");
+  preview.rebuild(both, files.dir);
+  const auto after = assets_of(preview);
+  CHECK(after.generation == before.generation);
+  CHECK(after.first_mesh == before.first_mesh);
+  CHECK(after.meshes == before.meshes + 1);
+  CHECK(preview.resolved()->nodes[1].mesh == static_cast<int>(before.meshes));
+}
+
+TEST_CASE("a prefab file changed on disk, or a mesh of the scene's own, has the preview read all again") {
+  const PrefabFiles files;
+  cube_prefab(files);
+  PrefabPreview preview;
+  preview.rebuild(placements("prefabs/cube.glb"), files.dir);
+  const auto cube = assets_of(preview);
+  sphere_prefab(files, "cube.glb");
+  preview.rebuild(placements("prefabs/cube.glb"), files.dir);
+  const auto sphere = assets_of(preview);
+  CHECK(sphere.generation > cube.generation);
+  CHECK(sphere.meshes == 1);
+  SceneDesc with_own = placements("prefabs/cube.glb");
+  with_own.meshes.emplace_back();
+  preview.rebuild(with_own, files.dir);
+  CHECK(assets_of(preview).generation > sphere.generation);
+  CHECK(assets_of(preview).first_mesh == 1);
+}
+
+TEST_CASE("the preview mends itself after a prefab file went missing, and lets go of the last placement") {
+  const PrefabFiles files;
+  cube_prefab(files);
+  const auto file = files.dir / "prefabs/cube.glb";
+  PrefabPreview preview;
+  preview.rebuild(placements("prefabs/cube.glb"), files.dir);
+  std::filesystem::rename(file, files.dir / "away.glb");
+  preview.rebuild(placements("prefabs/cube.glb", 2), files.dir);
+  CHECK(preview.resolved() == nullptr);
+  CHECK_FALSE(preview.error().empty());
+  std::filesystem::rename(files.dir / "away.glb", file);
+  preview.rebuild(placements("prefabs/cube.glb", 2), files.dir);
+  const auto mended = assets_of(preview);
+  CHECK(preview.error().empty());
+  preview.rebuild(SceneDesc{}, files.dir);
+  CHECK(preview.resolved() == nullptr);
+  CHECK(preview.generation() > mended.generation);
 }

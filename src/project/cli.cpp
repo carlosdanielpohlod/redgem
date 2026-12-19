@@ -114,17 +114,28 @@ bool scene_outside_play(const CliOptions& options) { return options.scene && opt
 // Whether --input was given to anything but playing (nothing else reads the game's input).
 bool input_outside_play(const CliOptions& options) { return options.input && options.mode != RunMode::Game; }
 
-// What is wrong with a line that was read to its end; empty when nothing is.
-std::string problem_with(const Reading& reading) {
+// What is wrong with the mode and folders a line chose; empty when nothing is.
+std::string mode_problem(const Reading& reading) {
   const CliOptions& options = reading.result.options;
   if (reading.conflict) return tr("project.cli.choose_one_mode");
   if (lacks_game(options)) return tr("project.cli.missing_game_dir");
   if (lacks_out_dir(options)) return tr("project.cli.missing_out_dir");
+  return {};
+}
+
+// What is wrong with the options a line gave its mode; empty when nothing is.
+std::string option_problem(const CliOptions& options) {
   if (bundle_outside_build(options)) return tr("project.cli.bundle_needs_build");
   if (loose_outside_build(options)) return tr("project.cli.loose_needs_build");
   if (scene_outside_play(options)) return tr("project.cli.scene_needs_play");
   if (input_outside_play(options)) return tr("project.cli.input_needs_play");
   return {};
+}
+
+// What is wrong with a line that was read to its end; empty when nothing is.
+std::string problem_with(const Reading& reading) {
+  const std::string problem = mode_problem(reading);
+  return problem.empty() ? option_problem(reading.result.options) : problem;
 }
 
 // Whether the line opens a folder it names in the editor, or plays it.

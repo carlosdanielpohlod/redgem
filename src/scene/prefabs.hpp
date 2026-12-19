@@ -45,6 +45,7 @@ struct Origin {
   std::map<int, Transform> attached;
 };
 using Origins = std::map<int, Origin>;
+struct Kept;  // what the last expansion read (scene/prefab_kept.hpp)
 Transform inherited_local(const Origin& origin, Transform placement);
 PropertyMap inherited_props(const Origin& origin, const PropertyMap& authored);
 // Resolves game-root-relative GLB references; throws on unusable dependencies. The caller's
@@ -52,8 +53,9 @@ PropertyMap inherited_props(const Origin& origin, const PropertyMap& authored);
 // Each placement's overrides (props::kPrefabOverrides) are applied, removed parts left out and
 // children hung from inherited parts (props::kPrefabParent) moved under them. With `origins` (the
 // editor's preview), authored nodes keep their indices: such a child stays under its placement,
-// its transform combined with the part's, and only inherited nodes are left out.
+// its transform combined with the part's, and only inherited nodes are left out. With `kept`, the
+// files of an earlier expansion are not read again, and those read now are kept in their turn.
 SceneDesc resolve(SceneDesc scene, const std::filesystem::path& game_dir, const Limits& limits = {},
-                  Origins* origins = nullptr);
+                  Origins* origins = nullptr, Kept* kept = nullptr);
 bool has_references(const SceneDesc& scene);
 }  // namespace redgem::prefabs
