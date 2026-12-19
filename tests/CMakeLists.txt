@@ -238,6 +238,8 @@ unit/temp_dirs_test.cpp
   unit/http_redirect_test.cpp
   unit/http_cookies_test.cpp
   unit/http_encoding_test.cpp
+  unit/socket_test.cpp
+  unit/http_stream_test.cpp
   unit/lan_discovery_test.cpp
   unit/nearby_games_test.cpp
   unit/network_event_test.cpp

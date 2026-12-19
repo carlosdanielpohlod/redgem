@@ -209,6 +209,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A socket read now takes at most the bytes its caller asked for (the rest waits for the next
+  read), instead of up to a whole chunk past that limit; a plain web-request stream likewise
+  no longer reports an arrival when nothing arrived.
 - A built game whose archive (`game.rgpak`) has one damaged file no longer starts and then
   fails when that file is first read: every file's CRC32 is checked when the archive opens,
   and the refusal names the damaged file. Opening reads the whole archive once, in pieces.
