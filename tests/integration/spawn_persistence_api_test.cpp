@@ -1,5 +1,7 @@
 // Save.checkpoint and Save.restore_checkpoint: spawned objects whose behaviours `persist` fields
-// come back after a restart, with their template, pose and fields; others are not kept.
+// come back after a restart, with their template, pose and fields; others are not kept. The
+// GameClock is kept with the checkpoint and put back on restore; a checkpoint made before clocks
+// were kept has none and leaves the clock as it is.
 
 #include <doctest/doctest.h>
 #include <string>
@@ -119,4 +121,35 @@ TEST_CASE("a copy spawned without physics comes back without a body") {
   CHECK(ruby(*engine, "Save.checkpoint") == "1");
   CHECK(ruby(*engine, "$made = Save.restore_checkpoint; $made.first.rigidbody.nil?") == "true");
   CHECK(ruby(*engine, "$made.first.get_component(Loot).health") == "4");
+}
+
+TEST_CASE("a checkpoint keeps the game clock and restoring it puts the hour back") {
+  const TempGame game(kShooterGame);
+  const auto desc = crate_scene();
+  {
+    auto engine = engine_for(game, desc);
+    ruby(*engine, "GameClock.speed = 0.0; GameClock.set(hour: 18, minute: 15, day: 3)");
+    CHECK(ruby(*engine, "Save.checkpoint") == "0");  // no spawned objects: the clock is still kept
+    ruby(*engine, "GameClock.speed = 120.0; GameClock.set(hour: 7, minute: 30, day: 2)");
+    CHECK(ruby(*engine, "Save.checkpoint(:fast)") == "0");
+  }
+  auto engine = engine_for(game, desc);
+  ruby(*engine, "GameClock.speed = GameClock::SPEED; GameClock.set(hour: 1, day: 1)");
+  CHECK(ruby(*engine, "Save.restore_checkpoint; [GameClock.to_s, GameClock.day, GameClock.speed].inspect") ==
+        R"(["18:15", 3, 0.0])");
+  CHECK(ruby(*engine, "Save.restore_checkpoint(:fast); [GameClock.to_s, GameClock.day, GameClock.speed].inspect") ==
+        R"(["07:30", 2, 120.0])");
+}
+
+TEST_CASE("a checkpoint with no clock leaves it as it is; one whose clock cannot be changes nothing") {
+  const TempGame game(kShooterGame);
+  auto engine = engine_for(game, crate_scene());
+  ruby(*engine, "Save[:old] = { 'scene' => Game.scene_name, 'objects' => [] }");
+  ruby(*engine,
+       "Save[:bad] = { 'scene' => Game.scene_name, 'objects' => [],"
+       " 'clock' => { 'seconds' => -5.0, 'speed' => 60.0 } }");
+  ruby(*engine, "GameClock.speed = 0.0; GameClock.set(hour: 9, minute: 45, day: 4)");
+  CHECK(ruby(*engine, "Save.restore_checkpoint(:old); [GameClock.to_s, GameClock.day].inspect") == R"(["09:45", 4])");
+  CHECK(ruby(*engine, "begin; Save.restore_checkpoint(:bad); rescue ArgumentError; 'no'; end") == "no");
+  CHECK(ruby(*engine, "[GameClock.to_s, GameClock.day, GameClock.speed].inspect") == R"(["09:45", 4, 0.0])");
 }

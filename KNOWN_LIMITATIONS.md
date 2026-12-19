@@ -803,9 +803,11 @@ promise of how it will be closed.
   used and talked to through [interaction](docs/scripting/interaction.md). Head look-at turns one
   bone (no spine or eyes), its forward is guessed from the way the character faces when it starts
   to look, and it does not avoid turning through the body when the target is behind. Each machine
-  keeps its own `GameClock`, and the clock is not saved unless the game saves it. A Perception's
-  sight is one ray from its eyes to a point on each watched object (a body mostly behind a low wall
-  is hidden, and a thin gap shows it whole), it looks every frame for every watched object, and
+  keeps its own `GameClock`; `Save.checkpoint` keeps the clock of the machine that made it and
+  `Save.restore_checkpoint` puts it back, but a game that saves its own way still saves the clock
+  itself. A Perception's sight is one ray from its eyes to a point on each watched object (a body
+  mostly behind a low wall is hidden, and a thin gap shows it whole), it looks every frame for
+  every watched object, and
   hearing goes through walls. Brains and Perceptions work on the host only: a noise made on a
   client is heard by nobody, so a client's footsteps reach the host's NPCs only through the game's
   own messages. A brain's state is not saved with `Save`. An Interactor's line of sight is one ray
@@ -1097,10 +1099,13 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   editor runs `git` while it answers MCP's `scene_diff` with a `revision`, so a slow repository
   holds its frame for that long.
 - The asset search (`redgem assets`, MCP `asset_search`) knows an asset's kind by its folder and
-  its tags by the subfolders it sits in: a game has no tag files or other metadata, so nothing
-  inside a file (a model's mesh names, a script's classes) is searched. It reads at most 10,000
-  files of each kind (and says which folder had more). `api` covers the engine's classes only, not the game's own behaviours: read the game's
-  scripts for those.
+  its tags by the subfolders it sits in: a game has no tag files or other metadata. A script is
+  also found by the class and module names it defines with `class`/`module` lines, read from the
+  first 256 KiB of each `.rb` file under `scripts/` without running it; a name made another way
+  (`Class.new`, `Struct.new`) and what is inside any other file (a model's mesh names) are not
+  searched. It reads at most 10,000 files of each kind (and says which folder had more). `api`
+  covers the engine's classes only, not the game's own behaviours: read the game's scripts for
+  those.
 - The opt-in MCP editor bridge ([docs/mcp.md](docs/mcp.md)) supports live inspection, atomic node
   edits (set, add of the GameObject menu's kinds, copies, groups and removals of several objects),
   selection of several objects and framing, undo/redo, save, play controls, single stepping,

@@ -1188,8 +1188,8 @@ TEST_CASE("a guest let go for its moves hears why in on_disconnect") {
   Engine* host = nullptr;
   Engine* guest = nullptr;
   std::tie(host, guest) = lan.host_and_guest();
-  ruby(*host, "Network.validate_movement(teleport_distance: " + std::to_string(kTeleportDistance) +
-                  ", kick_after: 1)");
+  ruby(*host,
+       "Network.validate_movement(teleport_distance: " + std::to_string(kTeleportDistance) + ", kick_after: 1)");
   ruby(*guest, "$why = :not_told; Network.on_disconnect { |reason| $why = reason }");
   for (Engine* machine : {host, guest}) {
     ruby(*machine, "$platform = Scene.find('Platform'); $platform.add_component(NetworkSync, owner: 2)");

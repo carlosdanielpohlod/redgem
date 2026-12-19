@@ -1,7 +1,10 @@
 # Objects a game spawned as it ran (dropped items, placed buildings), kept in the save with a
 # checkpoint. Only copies whose behaviours ask for it are: a behaviour with `persist :field, ...`
 # (see Behaviour.persist). A checkpoint keeps each copy's template, name, pose and look (its
-# capture_state) and the persisted fields of its behaviours; restoring it spawns them again.
+# capture_state) and the persisted fields of its behaviours, and the GameClock (its time and
+# speed); restoring it spawns the copies again and puts the clock back, so the hour an NPC's
+# schedule follows is the hour it was when the game saved. A checkpoint made before clocks were
+# kept has no clock in it, and restoring one leaves the clock as it is.
 #
 #   Save.checkpoint                 # in the scene, whenever the game saves
 #   Save.restore_checkpoint         # after the scene loads (its SceneScript#setup, say)
@@ -10,20 +13,30 @@ module Save
   # What an object checkpoint says of an object without a physics body.
   NO_BODY = "none".freeze
 
-  # Keeps this scene's spawned objects that persist something under `key`; returns how many.
+  # Keeps this scene's spawned objects that persist something under `key`, and the GameClock;
+  # returns how many objects.
   def self.checkpoint(key = CHECKPOINT_KEY)
     objects = Spawns.capture
-    set(key, { "scene" => Game.scene_name, "objects" => objects })
+    set(key, { "scene" => Game.scene_name, "objects" => objects,
+               "clock" => GameClock.state.transform_keys(&:to_s) })
     objects.size
   end
 
   # Spawns again what the checkpoint under `key` kept, in place of the spawned objects that persist
-  # something now; returns the new copies ([] when nothing is kept there). A checkpoint of another
-  # scene, or one naming a template or class the game no longer has, raises an ArgumentError and
-  # changes nothing.
+  # something now, and puts the GameClock back to when the checkpoint was made; returns the new
+  # copies ([] when nothing is kept there). A checkpoint of another scene, one naming a template
+  # or class the game no longer has, or one whose clock cannot be, raises an ArgumentError and
+  # changes nothing, the clock included. A checkpoint with no clock in it (made before clocks
+  # were kept) leaves the clock as it is.
   def self.restore_checkpoint(key = CHECKPOINT_KEY)
     saved = get(key)
-    saved ? Spawns.restore(saved) : []
+    return [] unless saved
+
+    clock = saved.is_a?(Hash) ? saved["clock"] : nil
+    GameClock.__checked_state(clock) if clock
+    made = Spawns.restore(saved)
+    GameClock.restore(clock)
+    made
   end
 
   # How a checkpoint is made and restored (the engine's own).

@@ -506,6 +506,8 @@ class NetworkSession {
   void enter_game(const nlohmann::json& welcome, std::vector<NetworkEvent>& events);
   // What a machine in the game hears from its host: who came, who went, what the others said.
   void hear_of_the_game(const nlohmann::json& message, std::vector<NetworkEvent>& events);
+  // ... that someone arrived, went, or is asking after this machine.
+  void hear_of_presence(const std::string& kind, const nlohmann::json& message, std::vector<NetworkEvent>& events);
   // ... that someone reconnected (kBack), or that the game is over (kBye).
   void hear_of_reconnects(const std::string& kind, const nlohmann::json& message);
   // Whether a welcome can be believed: an id this machine can have, which the list of the others lacks.

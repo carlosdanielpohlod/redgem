@@ -76,6 +76,11 @@ ToolResult tool(std::vector<std::string> words) {
 
 bool has(const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; }
 
+void write(const SmallGame& game, const std::string& file, const std::string& text) {
+  fs::create_directories((game.dir() / file).parent_path());
+  std::ofstream(game.dir() / file) << text;
+}
+
 }  // namespace
 
 TEST_CASE("a word scores best as the whole name, then its start, inside it, a tag, and the rest") {
@@ -127,6 +132,68 @@ TEST_CASE("asset searches rank the best match first, then by path, and filter by
   const auto limited = search_assets(assets, {"orc", std::nullopt, std::nullopt, kOne});
   CHECK(limited.found.size() == kOne);
   CHECK(limited.matched == kOrcMatches);
+}
+
+TEST_CASE("a script is found by the class and module names it defines") {
+  const SmallGame game("defined");
+  write(game, "scripts/enemies/brain.rb",
+        "# class Ghost\n"
+        "module Enemies\n"
+        "  class OrcBrain < Behaviour\n"
+        "    class << self\n"
+        "    end\n"
+        "  end\n"
+        "end\n"
+        "=begin\n"
+        "class Buried\n"
+        "=end\n"
+        "Helper = Class.new\n"
+        "__END__\n"
+        "class AfterEnd\n");
+  write(game, "scripts/items.rb", "module Game::Items\nend\nclass Game::Items::Sword\nend\n");
+  const std::vector<AssetEntry> assets = game_assets(game.dir()).entries;
+  CHECK(asset_at(assets, "scripts/enemies/brain.rb").defined == std::vector<std::string>{"Enemies", "OrcBrain"});
+  CHECK(asset_at(assets, "scripts/items.rb").defined == std::vector<std::string>{"Game::Items", "Game::Items::Sword"});
+  CHECK(asset_at(assets, "models/enemies/orc.glb").defined.empty());
+  const auto by_class = search_assets(assets, {"OrcBrain", std::nullopt, std::nullopt, kNoSearchLimit});
+  CHECK(paths(by_class) == std::vector<std::string>{"scripts/enemies/brain.rb"});
+  const auto by_words = search_assets(assets, {"enemies orcbrain", AssetKind::Script, std::nullopt, kNoSearchLimit});
+  CHECK(paths(by_words) == std::vector<std::string>{"scripts/enemies/brain.rb"});
+  const auto by_path = search_assets(assets, {"Game::Items::Sword", std::nullopt, std::nullopt, kNoSearchLimit});
+  CHECK(paths(by_path) == std::vector<std::string>{"scripts/items.rb"});
+  CHECK(paths(search_assets(assets, {"sword", std::nullopt, std::nullopt, kNoSearchLimit})) ==
+        std::vector<std::string>{"scripts/items.rb"});
+  for (const char* not_defined : {"Ghost", "Buried", "Helper", "AfterEnd"}) {
+    CHECK(search_assets(assets, {not_defined, std::nullopt, std::nullopt, kNoSearchLimit}).found.empty());
+  }
+  const ToolResult found = tool({kAssetsCommand, game.dir().string(), "OrcBrain"});
+  CHECK(found.out == "script scripts/enemies/brain.rb\n");
+}
+
+TEST_CASE("a defined name scores below a file name and above a tag") {
+  const SearchFields starts{"orc_boss", {}, "models/orc_boss.glb"};
+  const SearchFields defined{"brain", {}, "scripts/brain.rb", {"Orc"}};
+  const SearchFields holds{"brute_orc", {}, "models/brute_orc.glb"};
+  const SearchFields defined_starts{"brain", {}, "scripts/brain.rb", {"OrcBrain"}};
+  const SearchFields tagged{"grunt", {"Orc"}, "models/orc/grunt.glb"};
+  const SearchFields defined_holds{"brain", {}, "scripts/brain.rb", {"BruteOrc"}};
+  const SearchFields pathed{"grunt", {}, "models/orcish/grunt.glb"};
+  CHECK(match_score(starts, "orc") > match_score(defined, "orc"));
+  CHECK(match_score(defined, "orc") > match_score(holds, "orc"));
+  CHECK(match_score(holds, "orc") > match_score(defined_starts, "orc"));
+  CHECK(match_score(defined_starts, "orc") > match_score(tagged, "orc"));
+  CHECK(match_score(tagged, "orc") > match_score(defined_holds, "orc"));
+  CHECK(match_score(defined_holds, "orc") > match_score(pathed, "orc"));
+}
+
+TEST_CASE("only the first part of a long script is read for the names it defines") {
+  const SmallGame game("long-script");
+  write(game, "scripts/big.rb", "class EarlyBird\n" + std::string(kMostScriptBytesRead, '#') + "\nclass LateBird\n");
+  const std::vector<AssetEntry> assets = game_assets(game.dir()).entries;
+  CHECK(asset_at(assets, "scripts/big.rb").defined == std::vector<std::string>{"EarlyBird"});
+  CHECK(paths(search_assets(assets, {"EarlyBird", std::nullopt, std::nullopt, kNoSearchLimit})) ==
+        std::vector<std::string>{"scripts/big.rb"});
+  CHECK(search_assets(assets, {"LateBird", std::nullopt, std::nullopt, kNoSearchLimit}).found.empty());
 }
 
 TEST_CASE("a kind's folder with more files than are read says so, and keeps as many as are read") {
@@ -198,6 +265,9 @@ TEST_CASE("MCP asset_search and template_search answer from the game and the tem
   const mcp::Json assets = mcp::invoke(options, "asset_search", {{"query", "door"}, {"kind", "prefab"}});
   CHECK_FALSE(assets["isError"].get<bool>());
   CHECK(assets["content"][0]["text"] == "prefab prefabs/door.glb\n");
+  write(game, "scripts/orc_brain.rb", "class OrcBrain < Behaviour\nend\n");
+  const mcp::Json by_class = mcp::invoke(options, "asset_search", {{"query", "OrcBrain"}, {"kind", "script"}});
+  CHECK(by_class["content"][0]["text"] == "script scripts/orc_brain.rb\n");
   const mcp::Json templates = mcp::invoke(options, "template_search", {{"query", "platformer"}});
   CHECK(templates["content"][0]["text"].get<std::string>().rfind("platformer: ", 0) == 0);
   CHECK_THROWS_AS(mcp::invoke(options, "asset_search", {{"kind", "mesh"}}), std::invalid_argument);

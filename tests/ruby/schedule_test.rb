@@ -97,6 +97,15 @@ class ScheduleTest < RedGemTest::Case
     assert_raises(ArgumentError) { GameClock.restore({ seconds: 0.0, speed: -60.0 }) }
   end
 
+  def test_a_state_that_cannot_be_leaves_the_clock_as_it_is
+    assert_raises(ArgumentError) { GameClock.restore({ seconds: -1.0, speed: STOPPED }) }
+    assert_raises(ArgumentError) { GameClock.restore({ speed: GameClock::SPEED }) }
+    assert_raises(ArgumentError) { GameClock.restore({ seconds: "soon" }) }
+    assert_raises(ArgumentError) { GameClock.restore("18:15") }
+    assert_equal "06:00", GameClock.to_s
+    assert_equal GameClock::SPEED, GameClock.speed
+  end
+
   def test_a_plan_says_what_it_is_time_for_through_midnight
     plan = Schedule.parse(PLAN)
     assert_equal :work, Schedule.activity_at(plan, Schedule.minute_of("06:00"))
