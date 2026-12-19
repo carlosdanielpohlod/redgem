@@ -15,6 +15,7 @@ std::vector<float>* floats_of(const cgltf_attribute& attribute, PrimitiveDesc& p
   const cgltf_attribute_type type = attribute.type;
   if (type == cgltf_attribute_type_position) return &primitive.positions;
   if (type == cgltf_attribute_type_normal) return &primitive.normals;
+  if (type == cgltf_attribute_type_tangent) return &primitive.tangents;
   if (type == cgltf_attribute_type_texcoord) return attribute.index == 0 ? &primitive.texcoords : &primitive.texcoords1;
   return type == cgltf_attribute_type_weights ? &primitive.weights : nullptr;
 }
@@ -27,9 +28,9 @@ struct AttributeKind {
 };
 constexpr AttributeKind kAttributeKinds[] = {
     {cgltf_attribute_type_position, cgltf_type_vec3}, {cgltf_attribute_type_normal, cgltf_type_vec3},
-    {cgltf_attribute_type_texcoord, cgltf_type_vec2}, {cgltf_attribute_type_joints, cgltf_type_vec4},
-    {cgltf_attribute_type_weights, cgltf_type_vec4},  {cgltf_attribute_type_color, cgltf_type_vec3},
-    {cgltf_attribute_type_color, cgltf_type_vec4},
+    {cgltf_attribute_type_tangent, cgltf_type_vec4},  {cgltf_attribute_type_texcoord, cgltf_type_vec2},
+    {cgltf_attribute_type_joints, cgltf_type_vec4},   {cgltf_attribute_type_weights, cgltf_type_vec4},
+    {cgltf_attribute_type_color, cgltf_type_vec3},    {cgltf_attribute_type_color, cgltf_type_vec4},
 };
 
 // Whether an attribute's elements are of a kind glTF gives it (any kind, for one that is not read).
@@ -46,10 +47,11 @@ bool right_kind(const cgltf_attribute& attribute) {
 // The name a shape key the file does not name gets: the prefix and its number ("Key 2").
 constexpr const char* kUnnamedTargetPrefix = "Key ";
 
-// Where a shape key keeps the floats of an attribute; null for what is not read of it (tangents).
+// Where a shape key keeps the floats of an attribute; null for what is not read of it.
 std::vector<float>* deltas_of(cgltf_attribute_type type, MorphTarget& target) {
   if (type == cgltf_attribute_type_position) return &target.positions;
-  return type == cgltf_attribute_type_normal ? &target.normals : nullptr;
+  if (type == cgltf_attribute_type_normal) return &target.normals;
+  return type == cgltf_attribute_type_tangent ? &target.tangents : nullptr;
 }
 
 // Whether an attribute of a shape key is read (`deltas` is where it goes) as glTF gives it: three floats a vertex.
@@ -204,6 +206,7 @@ std::optional<PrimitiveDesc> GltfReader::load_primitive(const cgltf_primitive& p
     return dropped(mesh_name, "an attribute is not of the kind glTF gives it");
   if (out.positions.empty()) return dropped(mesh_name, "its positions cannot be read");
   ensure_normals(out, mesh_name);
+  fit_tangents(out, mesh_name);
   fit_second_uv_set(out, mesh_name);
   out.targets = read_targets(primitive, out.positions.size());
   out.indices = gltf_accessors::triangle_corners(primitive.indices, vertex_count_of(out));
@@ -231,6 +234,15 @@ void GltfReader::ensure_normals(PrimitiveDesc& primitive, const std::string& mes
   for (std::size_t v = 0; v < vertex_count_of(primitive); ++v) {
     primitive.normals[v * config::kFloatsPerNormal + kYOffset] = 1.0f;
   }
+}
+
+// Tangents that are not one a vertex are left out whole: a normal map's frame then comes from
+// screen-space derivatives, as on a part whose file gives no tangents.
+void GltfReader::fit_tangents(PrimitiveDesc& primitive, const std::string& mesh_name) {
+  if (primitive.tangents.empty() || primitive.tangents.size() == vertex_count_of(primitive) * config::kFloatsPerTangent)
+    return;
+  warn("mesh '" + mesh_name + "': its tangents are not one a vertex, left out");
+  primitive.tangents.clear();
 }
 
 }  // namespace redgem

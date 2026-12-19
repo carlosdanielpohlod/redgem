@@ -20,8 +20,6 @@
 
 namespace redgem::net {
 
-// The port a relay listens on unless told otherwise.
-inline constexpr std::uint16_t kDefaultRelayPort = 7778;
 // What a relay holds for all its machines together, of what arrived and of what waits to be sent.
 // Each machine's own limits, times the machines there may be, would be far more memory than a
 // small server has.

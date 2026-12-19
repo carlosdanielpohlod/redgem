@@ -11,6 +11,7 @@
 #include <variant>
 
 #include "core/config.hpp"
+#include "core/string_helpers.hpp"
 #include "core/translations.hpp"
 #include "project/closest_words.hpp"
 #include "project/component_words.hpp"
@@ -395,8 +396,10 @@ bool in_quotes(const std::string& text) {
   return text.size() >= kQuotes && text.front() == kQuote && text.back() == kQuote;
 }
 
-bool ends_with(const std::string& text, const std::string& end) {
-  return text.size() > end.size() && text.compare(text.size() - end.size(), end.size(), end) == 0;
+// Whether `name` is a script file's name already: something, then the extension.
+bool script_file_name(const std::string& name) {
+  const std::string_view extension = config::kRubyFileExtension;
+  return name.size() > extension.size() && ends_with(name, extension);
 }
 
 bool takes(const Key& key, const Assignment& assignment) { return assignment.op == kEquals || key.adds_and_takes; }
@@ -449,7 +452,7 @@ PropertyValue typed_value(const std::string& text) {
 }
 
 std::string script_file_for(const std::string& name) {
-  return ends_with(name, config::kRubyFileExtension) ? name : script_for_class_name(name);
+  return script_file_name(name) ? name : script_for_class_name(name);
 }
 
 }  // namespace redgem::tools

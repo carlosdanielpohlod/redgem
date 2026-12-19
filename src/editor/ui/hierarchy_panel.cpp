@@ -4,6 +4,7 @@
 
 #include <algorithm>
 
+#include "core/string_helpers.hpp"
 #include "core/translations.hpp"
 #include "editor/editor_config.hpp"
 #include "editor/editor_logic.hpp"
@@ -137,7 +138,7 @@ void draw_objects(PanelContext& context, HierarchyResult& result, Pending& pendi
   if (filter.empty()) {
     draw_whole_tree(context, result, pending);
   } else {
-    draw_matches(context, editor_logic::lowercase(filter), result, pending);
+    draw_matches(context, lowered(filter), result, pending);
   }
 }
 

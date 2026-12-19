@@ -7,6 +7,8 @@
 #include <cstring>
 #include <iterator>
 
+#include "core/string_helpers.hpp"
+
 namespace redgem::net {
 
 namespace {
@@ -49,7 +51,7 @@ bool is_header_value(const std::string& value) {
 
 std::string header_problem(const std::string& name, const std::string& value) {
   if (!is_header_name(name)) return "a header's name is one word of letters, digits and - (no spaces)";
-  if (listed(kReservedHeaders, lower_case(name))) return "the header " + name + " is the engine's to set";
+  if (listed(kReservedHeaders, lowered(name))) return "the header " + name + " is the engine's to set";
   if (!is_header_value(value)) {
     return "the header " + name + " is longer than " + std::to_string(kMaxHttpHeaderValueBytes) +
            " bytes, or holds a line break";
@@ -69,7 +71,7 @@ bool is_timeout(float seconds) { return seconds > 0.0f && seconds <= kLongestHtt
 
 bool has_header(const HttpHeaders& headers, const std::string& lower_name) {
   return std::any_of(headers.begin(), headers.end(),
-                     [&lower_name](const auto& header) { return lower_case(header.first) == lower_name; });
+                     [&lower_name](const auto& header) { return lowered(header.first) == lower_name; });
 }
 
 void add_header(std::string& text, const std::string& name, const std::string& value) {
@@ -81,12 +83,6 @@ bool says_body_length(const HttpRequest& request) {
 }
 
 }  // namespace
-
-std::string lower_case(std::string text) {
-  std::transform(text.begin(), text.end(), text.begin(),
-                 [](char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); });
-  return text;
-}
 
 std::string trimmed(const std::string& text) {
   const std::size_t first = text.find_first_not_of(kBlanks);
@@ -102,7 +98,7 @@ std::string header_value(const HttpHeaders& headers, const std::string& lower_na
 
 void remove_header(HttpHeaders& headers, const std::string& lower_name) {
   headers.erase(std::remove_if(headers.begin(), headers.end(),
-                               [&lower_name](const auto& entry) { return lower_case(entry.first) == lower_name; }),
+                               [&lower_name](const auto& entry) { return lowered(entry.first) == lower_name; }),
                 headers.end());
 }
 

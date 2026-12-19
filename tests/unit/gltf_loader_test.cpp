@@ -50,6 +50,49 @@ LoadResult load_spline() {
   return result;
 }
 
+// A glTF triangle with tangents of its own (xyzw a vertex, the second vertex's handedness -1) and
+// one shape key, "Turn", that moves nothing but turns every tangent from +X toward +Y.
+LoadResult load_tangents() {
+  // Positions, normals, tangents, the key's position deltas (none) and its tangent deltas, then
+  // the triangle's corners: 48 floats and 3 shorts, in that order in the binary chunk.
+  const std::array<float, 48> floats{0,  0, 0, 1,  0, 0, 0,  1,  0,           // positions
+                                     0,  0, 1, 0,  0, 1, 0,  0,  1,           // normals
+                                     1,  0, 0, 1,  1, 0, 0,  -1, 0, 1, 0, 1,  // tangents
+                                     0,  0, 0, 0,  0, 0, 0,  0,  0,           // the key's positions
+                                     -1, 1, 0, -1, 1, 0, -1, 1,  0};          // the key's tangents
+  const std::array<unsigned short, 3> corners{0, 1, 2};
+  const std::filesystem::path file = redgem::test::temp_root() / ("redgem-tangents-" + make_scene_id() + ".glb");
+  GlbFile glb;
+  glb.bin.resize(sizeof(floats) + sizeof(corners));
+  std::memcpy(glb.bin.data(), floats.data(), sizeof(floats));
+  std::memcpy(glb.bin.data() + sizeof(floats), corners.data(), sizeof(corners));
+  glb.json = nlohmann::json::parse(R"({
+    "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}],
+    "nodes": [{"name": "Face", "mesh": 0}],
+    "meshes": [{"name": "Face", "weights": [0], "extras": {"targetNames": ["Turn"]},
+      "primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "TANGENT": 2}, "indices": 5,
+                      "targets": [{"POSITION": 3, "TANGENT": 4}]}]}],
+    "buffers": [{"byteLength": 198}],
+    "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": 36},
+                    {"buffer": 0, "byteOffset": 36, "byteLength": 36},
+                    {"buffer": 0, "byteOffset": 72, "byteLength": 48},
+                    {"buffer": 0, "byteOffset": 120, "byteLength": 36},
+                    {"buffer": 0, "byteOffset": 156, "byteLength": 36},
+                    {"buffer": 0, "byteOffset": 192, "byteLength": 6}],
+    "accessors": [
+      {"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [0, 0, 0], "max": [1, 1, 0]},
+      {"bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC3"},
+      {"bufferView": 2, "componentType": 5126, "count": 3, "type": "VEC4"},
+      {"bufferView": 3, "componentType": 5126, "count": 3, "type": "VEC3"},
+      {"bufferView": 4, "componentType": 5126, "count": 3, "type": "VEC3"},
+      {"bufferView": 5, "componentType": 5123, "count": 3, "type": "SCALAR"}]})");
+  std::string error;
+  REQUIRE_MESSAGE(write_glb(file, glb, error), error);
+  LoadResult result = load_gltf_scene(file.string());
+  std::filesystem::remove(file);
+  return result;
+}
+
 bool warned_of_cubic(const LoadResult& result) {
   return std::any_of(result.warnings.begin(), result.warnings.end(),
                      [](const std::string& warning) { return warning.find("cubic") != std::string::npos; });
@@ -240,6 +283,25 @@ TEST_CASE("a clip's cubic-spline keys are kept as authored and played on their c
   CHECK(sample_channel(channel, 0.3f)[0] == doctest::Approx(0.432f));
   CHECK(sample_channel(channel, 1.0f)[0] == doctest::Approx(2.0f));
   CHECK_FALSE(warned_of_cubic(result));
+}
+
+TEST_CASE("a mesh's tangents and its shape key's tangent deltas are read from glTF") {
+  const LoadResult result = load_tangents();
+  REQUIRE_MESSAGE(result.ok, result.error);
+  REQUIRE(result.scene.meshes.size() == 1);
+  const MeshDesc& mesh = result.scene.meshes.front();
+  CHECK(mesh.target_names == std::vector<std::string>{"Turn"});
+  REQUIRE(mesh.primitives.size() == 1);
+  const PrimitiveDesc& part = mesh.primitives.front();
+  REQUIRE(part.tangents.size() == 12);  // xyzw a vertex
+  CHECK(part.tangents[0] == doctest::Approx(1.0f));
+  CHECK(part.tangents[3] == doctest::Approx(1.0f));   // the first vertex's handedness
+  CHECK(part.tangents[7] == doctest::Approx(-1.0f));  // the second's, the other way round
+  REQUIRE(part.targets.size() == 1);
+  CHECK(part.targets.front().normals.empty());         // Turn leaves the normals as they are
+  REQUIRE(part.targets.front().tangents.size() == 9);  // xyz a vertex
+  CHECK(part.targets.front().tangents[0] == doctest::Approx(-1.0f));
+  CHECK(part.targets.front().tangents[1] == doctest::Approx(1.0f));
 }
 
 TEST_CASE("a material's texture transform is read as one matrix: offset, then rotation, then scale") {

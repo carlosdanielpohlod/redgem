@@ -5,6 +5,8 @@
 #include <numeric>
 #include <utility>
 
+#include "core/string_helpers.hpp"
+
 namespace redgem::tools {
 namespace {
 
@@ -33,12 +35,6 @@ std::size_t allowed_changes(const std::string& word) {
 }
 
 }  // namespace
-
-std::string lowered(const std::string& text) {
-  std::string low = text;
-  std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) { return std::tolower(c); });
-  return low;
-}
 
 std::size_t edit_distance(const std::string& a, const std::string& b) {
   const std::string low_a = lowered(a);

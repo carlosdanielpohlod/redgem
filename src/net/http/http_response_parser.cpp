@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 
+#include "core/string_helpers.hpp"
 #include "net/http/http_message.hpp"
 
 namespace redgem::net {
@@ -17,10 +18,6 @@ constexpr const char* kTransferEncoding = "transfer-encoding";
 constexpr const char* kContentLength = "content-length";
 
 std::string too_large() { return "the answer is larger than " + std::to_string(kMaxHttpBodyBytes) + " bytes"; }
-
-bool ends_with(const std::string& text, const std::string& end) {
-  return text.size() >= end.size() && text.compare(text.size() - end.size(), end.size(), end) == 0;
-}
 
 }  // namespace
 
@@ -49,7 +46,7 @@ HttpResponse HttpResponseParser::take() { return std::move(response_); }
 void HttpResponseParser::choose_framing() {
   if (bodiless()) {
     state_ = State::Done;
-  } else if (ends_with(lower_case(header(kTransferEncoding)), kChunked)) {
+  } else if (ends_with(lowered(header(kTransferEncoding)), kChunked)) {
     framing_ = Framing::Chunked;
   } else if (!header(kContentLength).empty()) {
     read_length(header(kContentLength));

@@ -323,10 +323,13 @@ the same pull request.
   budget, and every light on a card that cannot make the atlas, light through walls.
 - A skinned mesh is taken as mirrored by its first bone: a skeleton whose bones mirror only some
   of the mesh (one negative bone scale) draws that part inside out.
-- Shape keys (glTF morph targets) move positions and normals; their tangents are not morphed. A
-  copy of a mesh shows its eight heaviest keys at once, and is culled by where its keys can take
-  it with weights between -1 and 1 (weights beyond that may be culled early). Their weights are
-  not sent to the other machines of a network game.
+- Shape keys (glTF morph targets) move positions and turn normals and tangents. A key's tangent
+  deltas turn the tangents the file gives the mesh; on a mesh without tangents of its own a normal
+  map's frame comes from screen-space derivatives of the morphed surface instead, so it follows
+  the keys but not a tangent direction the file meant. A copy of a mesh shows its eight heaviest
+  keys at once, and is culled by where its keys can take it with weights between -1 and 1 (weights
+  beyond that may be culled early). Their weights are not sent to the other machines of a network
+  game.
 - A played scene's meshes are welded: corners at one place whose normals turn less than 15
   degrees from their mean share that normal. A model meant to look faceted at finer angles than
   that is drawn smoothed there; nothing turns the welding off yet. It happens on every load (no
@@ -961,8 +964,10 @@ promise of how it will be closed.
   listed in `tools/sanitizers/ubsan.supp`. LeakSanitizer finds 161 bytes mruby allocated still
   held when the unit tests end; mruby is not built with the sanitizers, so whose they are is
   unknown, and every leak of mruby's memory is listed as known.
-- Some constants are defined more than once (Ruby limits that repeat C++ ones), as are a few
-  string helpers.
+- A few things are still defined more than once: the trimming of a text's ends (each place trims
+  its own set of blanks, in its own copy of the code), and the largest number a setting may be
+  (1,000,000, copied in Camera, Interactable, Perception and what the network accepts of an
+  object's place).
 - On a dedicated server, `Save.update`'s block holds its key's lock: a slow block holds up the
   other rooms' writes of that key (not of others). A block that writes a second key another room
   is updating waits for it at most 250 ms, whether or not the two rooms wait for each other, and

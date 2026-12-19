@@ -5,6 +5,7 @@
 
 #include "app/game_settings.hpp"
 #include "core/config.hpp"
+#include "core/string_helpers.hpp"
 #include "editor/game_scenes.hpp"
 #include "input/input_config.hpp"
 #include "project/game_checks.hpp"
@@ -99,8 +100,6 @@ std::string language_of(const Json& args) {
 fs::path locale_file(const Options& options, const std::string& language) {
   return options.game / config::kLocalesDirName / (language + kJsonExtension);
 }
-
-bool starts_with(const std::string& text, const std::string& start) { return text.rfind(start, 0) == 0; }
 
 std::string text_value(const Json& value) { return value.is_string() ? value.get<std::string>() : value.dump(); }
 
