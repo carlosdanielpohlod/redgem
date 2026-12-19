@@ -190,12 +190,14 @@ module Dialogue
 
     # A Hash placeholder source's values into `values`, by name, for the names it has one for.
     def source_placeholders(values)
-      @placeholder_source.each_key do |name|
-        next unless name.is_a?(String) || name.is_a?(Symbol)
+      @placeholder_source.each_key { |name| source_placeholder(values, name) }
+    end
 
-        value = source_value(name.to_s)
-        values[name.to_sym] = value unless value.nil? || name.to_s.empty?
-      end
+    def source_placeholder(values, name)
+      return unless name.is_a?(String) || name.is_a?(Symbol)
+
+      value = source_value(name.to_s)
+      values[name.to_sym] = value unless value.nil? || name.to_s.empty?
     end
 
     # The values of the {placeholders} a text asks for, by name: the ones that have a value.
