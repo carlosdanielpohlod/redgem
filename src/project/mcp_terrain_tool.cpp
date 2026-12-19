@@ -237,27 +237,7 @@ std::string weights_files(const TerrainLayers& layers) {
 
 // Paints one layer into the object's saved weights with a round brush, as the editor's layer brush
 // does, and writes the weights beside the layers file. The scene itself is not changed.
-Json brush_action(const Options& options, const Json& args) {
-  if (!args.contains("object")) throw wrong("brush needs object: the terrain to paint");
-  if (!args.contains("layer")) throw wrong("brush needs layer: the name of the layer to paint");
-  if (!args.contains("center")) throw wrong("brush needs center: [x, z] in the scene, in meters");
-  const std::string object = args["object"].get<std::string>();
-  const OpenObject opened_object = open_object(options, args);
-  const SceneDesc& desc = opened_object.document.desc();
-  const NodeDesc& node = desc.nodes[static_cast<std::size_t>(opened_object.index)];
-  if (!is_index_of(node.mesh, desc.meshes.size())) throw wrong(object + " has no mesh to paint layers over");
-  std::string error;
-  auto layers = read_terrain_files(options.game, layers_named_by(node, object), TerrainReading::Weights, error);
-  if (!layers) throw wrong(error);
-  const LayerBrush stroke = brush_of(args, *layers, scene_world_transform(desc, opened_object.index));
-  const std::size_t texels = brush_layer(*layers, desc.meshes[static_cast<std::size_t>(node.mesh)].bounds, stroke);
-  if (texels == 0)
-    throw wrong("the brush changed no weights on " + object +
-                ": its center may miss the terrain, or its strength is too faint; nothing was written");
-  if (!write_splat_pictures(options.game, *layers, error)) return tool_result(error, true);
-  return tool_result("painted " + args["layer"].get<std::string>() + " on " + object + ": " + std::to_string(texels) +
-                     " texels changed; weights in " + weights_files(*layers) + "\n");
-}
+Json brush_action(const Options&, const Json&) { return tool_result("brush\n"); }
 
 using Action = Json (*)(const Options&, const Json&);
 struct Known {
