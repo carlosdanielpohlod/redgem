@@ -156,6 +156,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - `Save.checkpoint` keeps the `GameClock` too, and `Save.restore_checkpoint` puts its time and
   speed back, so loading a checkpoint restores the hour an NPC's schedule follows. A checkpoint
   made before this has no clock in it and loads as it did, leaving the clock as it is.
+- `redgem assets` (and MCP `asset_search`) finds a script by the class and module names it
+  defines: searching `OrcBrain` finds the script with `class OrcBrain`, read from its
+  `class`/`module` lines without running it.
 
 ### Changed
 
