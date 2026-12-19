@@ -7006,10 +7006,10 @@
           "stability": "stable",
           "static": true,
           "params": [
-            {"name": "block", "type": "^() -> void", "block": true}
+            {"name": "block", "type": "^(String | nil) -> void", "block": true}
           ],
           "returns": {"type": "void"},
-          "about": "the game is gone"
+          "about": "the game is gone: |reason| (why the host let this machine go, when it said; nil otherwise)"
         },
         {
           "name": "on_join",

@@ -2210,9 +2210,9 @@ module Network
   # this machine is in the game
   %a{redgem:stable}
   def self.on_connect: () { () -> void } -> void
-  # the game is gone
+  # the game is gone: |reason| (why the host let this machine go, when it said; nil otherwise)
   %a{redgem:stable}
-  def self.on_disconnect: () { () -> void } -> void
+  def self.on_disconnect: () { (String | nil) -> void } -> void
   # someone arrived: |peer|
   %a{redgem:stable}
   def self.on_join: () { (Integer) -> void } -> void

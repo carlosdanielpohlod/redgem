@@ -153,6 +153,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   shines through thin parts (ears, fingers) and the normal map's fine detail is softened. New
   material custom properties: `scatter` (how far light spreads), `scatter_color` (by channel) and
   `skin_mask` (a texture saying where the material is skin).
+- A machine let go for too many moves the host did not believe (`kick_after`, movement
+  validation) is told why before its connection closes: its `Network.on_disconnect` handlers get
+  the reason (`|reason|`, nil when the host said none, as before), and its log says it too.
 - `Save.checkpoint` keeps the `GameClock` too, and `Save.restore_checkpoint` puts its time and
   speed back, so loading a checkpoint restores the hour an NPC's schedule follows. A checkpoint
   made before this has no clock in it and loads as it did, leaving the clock as it is.
