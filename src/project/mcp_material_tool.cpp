@@ -286,8 +286,7 @@ void check_water(const MaterialDesc& edited, const Json& fields) {
                                                        "absorption_red", "absorption_green", "absorption_blue",
                                                        "foam_width",     "refraction"};
   for (const char* key : kWaterFields)
-    if (fields.contains(key))
-      throw std::invalid_argument(std::string(key) + " is for water: give water true too");
+    if (fields.contains(key)) throw std::invalid_argument(std::string(key) + " is for water: give water true too");
 }
 
 // What the fields leave that the material cannot be saved with.
