@@ -149,26 +149,34 @@ std::vector<int> numbers_in(const std::string& small) {
   return numbers;
 }
 
-// A date as Expires writes it ("Wed, 21 Oct 2026 07:28:00 GMT", its older shapes too): the
-// day, the month's name and the year are found wherever they stand, then the time.
-std::optional<std::time_t> expires_at(const std::string& text) {
-  constexpr std::size_t kDateNumbers = 5;  // day, year, hour, minute, second
-  constexpr std::size_t kTimeNumbers = 3;
-  const std::string small = lowered(text);
-  const int month = month_in(small);
-  const std::vector<int> numbers = numbers_in(small);
-  if (month < 0 || numbers.size() < kDateNumbers) return std::nullopt;
-  // The year is the number too large to be a day or a time.
+// The year among a date's numbers: the one too large to be a day or a time, or -1.
+int year_in(const std::vector<int>& numbers) {
   int year = -1;
   for (const int number : numbers) {
     if (number > kDaysInYear) year = number;
   }
-  if (year < 0) return std::nullopt;
+  return year;
+}
+
+long long date_seconds(int year, int month, const std::vector<int>& numbers) {
+  constexpr std::size_t kTimeNumbers = 3;
   const int day = numbers[0] == year ? numbers[1] : numbers[0];
   const std::size_t time_at = numbers.size() - kTimeNumbers;
-  const long long seconds = days_since_epoch(year, month, day) * kSecondsInDay + numbers[time_at] * kSecondsInHour +
-                            numbers[time_at + 1] * kSecondsInMinute + numbers[time_at + 2];
-  return static_cast<std::time_t>(seconds);
+  return days_since_epoch(year, month, day) * kSecondsInDay + numbers[time_at] * kSecondsInHour +
+         numbers[time_at + 1] * kSecondsInMinute + numbers[time_at + 2];
+}
+
+// A date as Expires writes it ("Wed, 21 Oct 2026 07:28:00 GMT", its older shapes too): the
+// day, the month's name and the year are found wherever they stand, then the time.
+std::optional<std::time_t> expires_at(const std::string& text) {
+  constexpr std::size_t kDateNumbers = 5;  // day, year, hour, minute, second
+  const std::string small = lowered(text);
+  const int month = month_in(small);
+  const std::vector<int> numbers = numbers_in(small);
+  if (month < 0 || numbers.size() < kDateNumbers) return std::nullopt;
+  const int year = year_in(numbers);
+  if (year < 0) return std::nullopt;
+  return static_cast<std::time_t>(date_seconds(year, month, numbers));
 }
 
 // A Max-Age in seconds; nothing when it is not a number.
@@ -200,19 +208,19 @@ bool domain_may_stand(const std::string& domain, const Url& from) {
   return under_domain(host, domain) && labels > kMostDomainLabels && (!is_address(from.host) || domain == host);
 }
 
-// One attribute of a Set-Cookie header, taken into the offered cookie; false when the whole
-// cookie is refused for it.
-bool read_attribute(const std::string& attribute, const Url& from, Offered& offered, Lifetime& lifetime) {
-  const std::size_t equals = attribute.find(kNameEnd);
-  const std::string name = lowered(trimmed(attribute.substr(0, equals)));
-  const std::string value = equals == std::string::npos ? "" : trimmed(attribute.substr(equals + 1));
-  if (name == kDomainAttribute && !value.empty()) {
-    std::string domain = lowered(value);
-    if (domain.front() == kDomainDot) domain.erase(domain.begin());
-    if (!domain_may_stand(domain, from)) return false;
-    offered.domain = domain;
-    offered.host_only = false;
-  } else if (name == kPathAttribute && !value.empty() && value.front() == kPathStart) {
+// A Domain attribute taken into the offered cookie; false when it refuses the whole cookie.
+bool read_domain(const std::string& value, const Url& from, Offered& offered) {
+  std::string domain = lowered(value);
+  if (domain.front() == kDomainDot) domain.erase(domain.begin());
+  if (!domain_may_stand(domain, from)) return false;
+  offered.domain = domain;
+  offered.host_only = false;
+  return true;
+}
+
+// An attribute that is not Domain, taken into the offered cookie and its lifetime.
+void read_other_attribute(const std::string& name, const std::string& value, Offered& offered, Lifetime& lifetime) {
+  if (name == kPathAttribute && !value.empty() && value.front() == kPathStart) {
     offered.path = value;
   } else if (name == kSecureAttribute) {
     offered.secure = true;
@@ -221,6 +229,16 @@ bool read_attribute(const std::string& attribute, const Url& from, Offered& offe
   } else if (name == kExpiresAttribute) {
     lifetime.expires = expires_at(value);
   }
+}
+
+// One attribute of a Set-Cookie header, taken into the offered cookie; false when the whole
+// cookie is refused for it.
+bool read_attribute(const std::string& attribute, const Url& from, Offered& offered, Lifetime& lifetime) {
+  const std::size_t equals = attribute.find(kNameEnd);
+  const std::string name = lowered(trimmed(attribute.substr(0, equals)));
+  const std::string value = equals == std::string::npos ? "" : trimmed(attribute.substr(equals + 1));
+  if (name == kDomainAttribute && !value.empty()) return read_domain(value, from, offered);
+  read_other_attribute(name, value, offered, lifetime);
   return true;
 }
 
@@ -235,8 +253,9 @@ bool read_attributes(const std::string& header, std::size_t at, const Url& from,
   return true;
 }
 
-std::optional<Offered> offered_cookie(const std::string& header, const Url& from) {
-  const std::size_t pair_end = header.find(kPairEnd);
+// The pair a Set-Cookie header opens with, as a cookie of the machine and folder it came
+// from; nothing when the pair is not a cookie that may travel.
+std::optional<Offered> offered_pair(const std::string& header, std::size_t pair_end, const Url& from) {
   const std::string pair = trimmed(header.substr(0, pair_end));
   const std::size_t name_end = pair.find(kNameEnd);
   if (name_end == std::string::npos) return std::nullopt;
@@ -247,13 +266,26 @@ std::optional<Offered> offered_cookie(const std::string& header, const Url& from
   if (offered.name.size() + offered.value.size() > kLongestRedirectCookie) return std::nullopt;
   offered.domain = lowered(from.host);
   offered.path = default_path(from);
-  Lifetime lifetime;
-  if (!read_attributes(header, pair_end, from, offered, lifetime)) return std::nullopt;
+  return offered;
+}
+
+// Whether an offered cookie may stand once its attributes are read, and whether it is over.
+bool finish_offered(Offered& offered, const Lifetime& lifetime, const Url& from) {
   // A Secure cookie from plain http is refused (this machine apart, as browsers allow it there):
   // a network attacker must not plant one for the https site of the same name.
-  if (offered.secure && !from.secure && !this_machine(lowered(from.host))) return std::nullopt;
+  if (offered.secure && !from.secure && !this_machine(lowered(from.host))) return false;
   offered.over = (lifetime.age && *lifetime.age <= 0) ||
                  (!lifetime.age && lifetime.expires && *lifetime.expires <= std::time(nullptr));
+  return true;
+}
+
+std::optional<Offered> offered_cookie(const std::string& header, const Url& from) {
+  const std::size_t pair_end = header.find(kPairEnd);
+  std::optional<Offered> offered = offered_pair(header, pair_end, from);
+  if (!offered) return std::nullopt;
+  Lifetime lifetime;
+  if (!read_attributes(header, pair_end, from, *offered, lifetime)) return std::nullopt;
+  if (!finish_offered(*offered, lifetime, from)) return std::nullopt;
   return offered;
 }
 
@@ -314,17 +346,24 @@ std::string joined_pairs(const std::vector<std::string>& pairs) {
   return header;
 }
 
+// What the game itself sent, beside what the chain set.
+std::vector<std::string> kept_header_pairs(const HttpRequest& request, const std::vector<std::string>& replaced) {
+  std::vector<std::string> pairs;
+  for (const auto& [name, value] : request.headers) {
+    if (lowered(name) == kCookieHeader) kept_pairs(value, replaced, pairs);
+  }
+  return pairs;
+}
+
 }  // namespace
 
 void RedirectCookies::apply(HttpRequest& request, const Url& to) const {
   const std::vector<const Cookie*> going = going_to(to);
   if (going.empty()) return;
   std::vector<std::string> replaced;
+  replaced.reserve(going.size());
   for (const Cookie* cookie : going) replaced.push_back(cookie->name);
-  std::vector<std::string> pairs;
-  for (const auto& [name, value] : request.headers) {
-    if (lowered(name) == kCookieHeader) kept_pairs(value, replaced, pairs);
-  }
+  std::vector<std::string> pairs = kept_header_pairs(request, replaced);
   for (const Cookie* cookie : going) pairs.push_back(cookie->name + kNameEnd + cookie->value);
   remove_header(request.headers, kCookieHeader);
   request.headers.emplace_back(kCookieName, joined_pairs(pairs));
