@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "core/config.hpp"
 #include "core/import_settings.hpp"
 #include "core/safe_path.hpp"
 #include "editor/document/material_textures.hpp"
@@ -185,11 +186,22 @@ std::string misfit_note(const std::filesystem::path& picture, const std::string&
   return {};
 }
 
+// The picture a slot is given: a file of the game's images/ folder, as the Inspector offers
+// (its pictures go into the scene's file, so one kept elsewhere in the game would be carried
+// there unnamed by any folder the editor shows). Named from the game, "images/bark.png" (a
+// subfolder of images/ is fine); anything else, or a name that would leave images/ ("../x"),
+// is refused before anything is set.
 std::filesystem::path picture_file(const std::filesystem::path& game_dir, const std::string& key, const Json& value) {
-  const auto file = value.is_string() ? file_inside(game_dir, value.get<std::string>()) : std::nullopt;
+  const std::string named = value.is_string() ? value.get<std::string>() : std::string();
+  const std::string folder = std::string(config::kImagesDirName) + "/";
+  const bool in_images = named.rfind(folder, 0) == 0;
+  const auto file =
+      in_images ? file_inside(game_dir / config::kImagesDirName, named.substr(folder.size())) : std::nullopt;
   if (!file)
-    throw std::invalid_argument(
-        key + " takes a picture file inside the game, as \"images/bark.png\" (null takes it off), not " + value.dump());
+    throw std::invalid_argument(key +
+                                " takes a picture file in the game's images/ folder, as \"images/bark.png\" "
+                                "(null takes it off), not " +
+                                value.dump());
   return *file;
 }
 
