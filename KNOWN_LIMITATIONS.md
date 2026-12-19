@@ -500,8 +500,9 @@ the same pull request.
   a frame) and no wipe. The black covers the world, never the UI.
 - The choice of camera (`Camera.main =`) belongs to the scene: a scene loaded anew is seen
   through its own first camera, and a cut in progress stops with the scene it played in.
-- The sound listener follows `Camera.main`'s place, not its shake (`Camera.shake`), and its
-  velocity (for the Doppler effect) is worked out from how far the camera went since the last frame.
+- The sound listener follows `Camera.main`'s place, its shake (`Camera.shake`) included, but its
+  velocity (for the Doppler effect) is worked out from how far the camera itself went since the
+  last frame, so a shake is not heard as a rush toward and away from every sound.
 - Only kinematic bodies and triggers ride with a moving parent. A dynamic body, a character and
   a vehicle are simulated in the world and keep their own motion; a static collider stays where
   it was made (a script setting its position moves it). A vehicle's wheels cannot change parent,
