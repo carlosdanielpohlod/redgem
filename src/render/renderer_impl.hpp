@@ -917,6 +917,8 @@ struct Renderer::Impl {
   // --- A frame (renderer_frame.cpp) -------------------------------------------------------------
 
   Camera3D camera_for(const Scene& scene) const;
+  // Makes the views drawn from here on reach as far as the scene's main camera sees.
+  static void use_far_plane(const Scene& scene);
   // What every pass of a frame needs before the picture is drawn: where things are, the lights,
   // the air, the sun's shadow map and one more face of the reflections. `aspect`: width over height.
   void prepare_frame(const Scene& scene, const Camera3D& camera, const Environment& env, float aspect,

@@ -141,7 +141,7 @@ is a whole number from 0 to 2147483647. Scatter requests keep their own explicit
 traffic, web responses and scripts that read external clocks or files are outside this replay.
 
 Input comes from a JSON file. Each event replaces everything held (keys, mouse buttons, gamepads,
-a finger on the screen) before its zero-based frame; it stays held until the next event. An event
+fingers on the screen) before its zero-based frame; it stays held until the next event. An event
 with an empty `keys` list releases everything:
 
 ```json
@@ -164,11 +164,19 @@ Besides `keys`, an event may give any of these:
 | `"pads": [{"pad": 1, "buttons": ["a"], "axes": {"left_x": -1, "right_trigger": 1}}]` | Plugs in gamepad 0 to 3 (0 when `pad` is left out) for the rest of the run, holding buttons and pushing sticks (-1 to 1) and triggers (0 to 1) |
 | `"touch": {"x": 100, "y": 200}` | A finger held on the screen there: down, moved by the next `touch`, up when an event has none |
 | `"tap": {"x": 100, "y": 200}` | A finger down for this frame only |
+| `"touches": [{"id": 1, "x": 100, "y": 200}, {"x": 600, "y": 300, "tap": true}]` | Every finger on the screen at once (up to ten): down until the next event, or, with `"tap": true`, for this frame only |
 
 `x` and `y` are pixels from the top-left of the screen; with `"normalized": true` they are
 fractions (0 to 1) of its width and height. The game reads a finger the way it reads one on a
 phone: as the pointer (`Input.mouse_x`, `Input.mouse_y`), with the left button held. So `mouse`,
-`touch` and `tap` move the same pointer and an event takes only one of them; there is one finger.
+`touch`, `tap` and `touches` move the same pointer and an event takes only one of them. In
+`touches` the first finger listed is the pointer, and together the fingers work the on-screen
+controls of a phone — the stick under the left thumb, A, B and Start under the right — standing
+in for the first gamepad while none is plugged in and the game has not hidden them with
+`Input.touch_controls = false`, exactly as on a phone. A finger's `id` stays the same while it is
+down (it is its place in the list when left out), so an event can move one finger and lift
+another; `"touches": []` is the screen with every finger up, and an event with no `touches` is no
+touch screen at all.
 Everything goes through the input the game reads, so actions bound to `mouse:left` or `pad:a`
 fire as they would for a player. A gamepad stays plugged in once an event lists it, with nothing
 pressed when a later event leaves it out. A click or a tap is let go of on the next frame, so that
@@ -203,8 +211,7 @@ Use them to read state: a mutation or a call to `rand` changes the session too. 
 input, game frame, assertion, periodic print, stop condition. On an early stop, a final print
 runs after the stop condition. A syntax error, exception or timeout in any expression fails the
 run with its frame and option. The command exits 0 on success, 1 for a failed run, and 2 for
-invalid options or an invalid input file. On-screen touch controls (`Input.touch_controls`) are
-drawn only on a phone and are not replayed.
+invalid options or an invalid input file.
 
 ## Object identities
 

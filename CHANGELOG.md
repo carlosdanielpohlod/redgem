@@ -29,6 +29,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   darkening it, so it can be lighter than what it lies on (white paint on a dark wall, a chalk line
   on asphalt). The picture's own colors show, tinted by `color:`, and `alpha:` says how much of the
   surface it covers; a painted mark takes none of the surface's light and shade.
+- MCP's `terrain` brushes one layer into a terrain's saved weights (`action: "brush"`), as the
+  editor's layer brush does: the `layer` by name, a `center` of `[x, z]` in the scene in meters,
+  and a `radius`, `strength` and `falloff`. It keeps the weights that are there (so it goes after
+  `paint`), writes them beside the layers file, and says how many texels changed.
 - `HTTP` sends cookies: `cookies: { "session" => "7" }` on any verb, refused at once when a name
   is not one word or a value holds `;` or a line break. An answer's cookies come back one by one
   as `response.set_cookies`, each `Set-Cookie` as it came (a redirect's own included), instead of
@@ -48,6 +52,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - `--input plan.json` works with `--record` and `--play`: the game is played in its window with the
   keys, mouse, gamepads and touches of the file `redgem run --input` reads, so a recorded take of
   real play can be shot again exactly.
+- Input replay plays every finger at once: an event's `"touches"` lists them (each with an `id`
+  that stays the same while it is down, and `"tap": true` for one frame only), the first of them
+  the pointer and together they work a phone's on-screen controls — the stick under the left
+  thumb, A, B and Start under the right — standing in for the first gamepad, as on a phone. The
+  one-finger `"touch"` and `"tap"` read as before.
 - The sunlight in fog is shadowed (and the glow `fog_sun_scatter` adds): with shadows on, fog in the shade of a roof,
   a hill or a wood's crowns takes no sunlight, so shafts of light fall between trunks and through
   windows.
@@ -169,6 +178,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A camera's far limit (`camera_far`, the inspector's Far, a glTF camera's `zfar`) is used: the view
+  stopped at 1000 m whatever it said, which cut far hills off. A camera that names none still sees
+  1000 m. One set nearer than that now hides what is past it: raise it if a scene loses its distance.
 - A half-seen panel of the interface (the shade behind a menu) no longer makes the picture
   see-through: `redgem shot` of a game with its menu open no longer fails, saying the graphics card
   did not draw the picture whole.

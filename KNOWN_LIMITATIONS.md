@@ -1072,8 +1072,6 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
 - `redgem run --profile` (and MCP `game_run` `profile`) times a run with no window: nothing is
   drawn, so it says nothing of the graphics card or of drawing. Time what a scene costs to draw in
   a window, with `Debug.stats_visible = true`.
-- Headless input replay plays one finger, as the pointer a phone gives the game; multi-touch
-  gestures and the on-screen touch controls of a phone are not replayed.
 - Reading history from an unrelated running game: MCP's `events` tool reads its own process or
   its connected editor, using a process-local `since` cursor.
 - `redgem scene diff` compares loaded object content against an earlier scene file or the scene
@@ -1100,9 +1098,8 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   answer the editor's dialogs: `status` says when the editor offers to recover an earlier
   session's edits (`recovery_pending`), and while that dialog is open changes are refused (try
   again once someone answered it in the editor).
-- MCP's `terrain` works on the saved files: `paint` uses the saved mesh, and an open editor
-  shows the new weights once it reads the scene's files again. The editor's layer brush has no MCP
-  action yet.
+- MCP's `terrain` works on the saved files: `paint` and `brush` use the saved mesh and weights,
+  and an open editor shows the new weights once it reads the scene's files again.
 - MCP's `game_record` records the saved files, never an open editor's unsaved edits.
   `crash_reports` reads the reports of this machine's players' folder only: a player's report
   must be copied there, or read by hand.

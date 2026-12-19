@@ -176,6 +176,7 @@ void Renderer::draw_plain(const Scene& scene, const Camera3D& camera, const Rend
   const int width = output != nullptr ? output->texture.width : GetRenderWidth();
   const int height = output != nullptr ? output->texture.height : GetRenderHeight();
   if (!has_area(width, height)) return;
+  Impl::use_far_plane(scene);
   impl_->prepare_water_ripples(scene, water_ripples);
   Environment env = within_quality(scene_environment(scene), impl_->quality, impl_->gpu);
   env.auto_exposure = with_overrides(env.auto_exposure, impl_->exposure_overrides);
