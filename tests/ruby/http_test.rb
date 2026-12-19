@@ -57,7 +57,7 @@ class HttpTest < RedGemTest::Case
 
   def test_the_set_cookies_of_an_answer_come_back_one_by_one
     got = nil
-    id = HTTP.get(NOBODY_THERE, cookies: { session: "7", "theme" => "dark" }) { |response| got = response }
+    id = HTTP.get(NOBODY_THERE, cookies: { "session" => "7", "theme" => "dark" }) { |response| got = response }
     HTTP.__answer(id, OK, {}, "", nil, nil,
                   ["session=7; Path=/; HttpOnly", "theme=dark; Expires=Wed, 21 Oct 2026 07:28:00 GMT"])
     assert_equal ["session=7; Path=/; HttpOnly", "theme=dark; Expires=Wed, 21 Oct 2026 07:28:00 GMT"],

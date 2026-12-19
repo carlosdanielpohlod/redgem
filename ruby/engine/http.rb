@@ -108,6 +108,7 @@ module HTTP
     # cookies: together would leave which cookies go unclear, so one of them only.
     def with_cookies(headers, cookies)
       return headers if cookies.empty?
+
       raise ArgumentError, "HTTP: give cookies: or a Cookie header, not both" if cookie_header?(headers)
 
       headers[COOKIE] = cookies.map { |name, value| cookie_pair(name.to_s, value.to_s) }.join("; ")
