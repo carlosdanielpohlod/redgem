@@ -724,8 +724,10 @@ promise of how it will be closed.
 - Text fields take single key presses: there is no input-method composition (pre-edit text), so
   languages typed through a composition window cannot be entered even with a game font that draws
   them. raylib 5.5 and the GLFW 3.4 inside it expose no pre-edit text to build it on.
-- `UI` lays texts out a line at a time: word wrap breaks only at spaces and between letters (no
-  hyphenation, no line-breaking rules of scripts written without spaces). Sizes scale with the
+- `UI` lays texts out a line at a time: word wrap breaks at spaces, after a hyphen or a slash,
+  and between the letters of a script written without spaces, with closing punctuation hanging
+  rather than starting a line (no hyphenation of a word at a syllable, and none of the finer
+  line-breaking rules). Sizes scale with the
   screen from one reference screen (game.json's `"ui"`) and one player multiplier
   (`Settings.ui_scale`): there are no per-screen layouts (a phone held upright gets the same
   layout, only its height matched), and the touch screen's stick and buttons follow the screen's

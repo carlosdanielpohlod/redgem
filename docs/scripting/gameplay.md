@@ -980,7 +980,10 @@ stay as they are with a larger one, where only the HUD grows.
 ### Long texts: word wrap
 
 Give a text a `width:` and it wraps at spaces to lines no wider than that (a word longer than a
-line is cut between letters). Its own line breaks (`"\n"`) always start a new line, with or
+line is cut between letters; a word also breaks after a hyphen or a slash, and a script written
+without spaces — Japanese, Chinese, Korean — between its letters, so a line is filled rather
+than left short. No line starts with closing punctuation or a small kana: those hang past the
+width instead, and an opening bracket moves to the line it opens). Its own line breaks (`"\n"`) always start a new line, with or
 without a width. `UI.text_height` says how tall it will be, to size the box behind it:
 
 ```ruby
