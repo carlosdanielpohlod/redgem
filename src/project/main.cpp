@@ -42,9 +42,10 @@ int run_editor(const redgem::CliOptions& options) {
 }
 
 // The game, read from the planned input of --input (refused, before any window opens, when it is no plan).
-int play_planned(const redgem::CliOptions& options, const redgem::GameWindowOptions& window) {
+int play_planned(const redgem::CliOptions& options, const redgem::GameWindowOptions& window,
+                 const std::filesystem::path& plan_file) {
   const long long frames = redgem::frames_to_record(options.record).value_or(redgem::tools::kMostSteps);
-  auto plan = redgem::tools::read_input_plan(*options.input, frames);
+  auto plan = redgem::tools::read_input_plan(plan_file, frames);
   if (const auto* problem = std::get_if<std::string>(&plan)) {
     redgem::log::error(*problem);
     return redgem::kExitFailure;
@@ -66,7 +67,8 @@ int play_game(const redgem::CliOptions& options) {
   }
   const redgem::GameWindowOptions window =
       redgem::developer_play_options(options, redgem::gpu_choice_for_run(options.gpu));
-  return options.input ? play_planned(options, window) : redgem::play_in_window(window);
+  if (options.input) return play_planned(options, window, *options.input);
+  return redgem::play_in_window(window);
 }
 
 int show_help(const redgem::CliOptions&) {

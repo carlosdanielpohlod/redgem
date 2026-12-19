@@ -88,6 +88,7 @@ class SkyCache {
   // Everything kept, to be let go (the game's folder changed, or the window is closing).
   std::vector<Entry> clear() {
     std::vector<Entry> let_go;
+    let_go.reserve(held_.size());
     for (Held& held : held_) let_go.push_back(std::move(held.entry));
     held_.clear();
     bytes_ = 0;
@@ -123,7 +124,7 @@ class SkyCache {
   struct Held {
     SkyCacheKey key;
     Entry entry;
-    std::size_t bytes;
+    std::size_t bytes = 0;
   };
 
   std::size_t byte_budget_;

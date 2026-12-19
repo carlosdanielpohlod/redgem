@@ -53,20 +53,24 @@ void check_scene(const Options& options, const Json& args) {
     throw std::invalid_argument(error);
 }
 
-// This program, on the game, recording into `file` for as long as asked.
+// This program, on the game, recording into `file` for as long as asked, before any scene named.
+std::vector<std::string> base_record_words(const Options& options, const Json& args, const fs::path& file) {
+  return {platform::executable_path().string(),
+          game_folder(options).string(),
+          kRecordOption,
+          file.string(),
+          kRecordSecondsOption,
+          Json(args.value("seconds", kDefaultRecordingSeconds)).dump(),
+          kRecordFpsOption,
+          std::to_string(args.value("fps", kDefaultRecordFps)),
+          kRecordSizeOption,
+          size_text(args),
+          kRecordAudioOption,
+          args.value("audio", false) ? kSoundOn : kSoundOff};
+}
+
 std::vector<std::string> record_words(const Options& options, const Json& args, const fs::path& file) {
-  std::vector<std::string> words{platform::executable_path().string(),
-                                 game_folder(options).string(),
-                                 kRecordOption,
-                                 file.string(),
-                                 kRecordSecondsOption,
-                                 Json(args.value("seconds", kDefaultRecordingSeconds)).dump(),
-                                 kRecordFpsOption,
-                                 std::to_string(args.value("fps", kDefaultRecordFps)),
-                                 kRecordSizeOption,
-                                 size_text(args),
-                                 kRecordAudioOption,
-                                 args.value("audio", false) ? kSoundOn : kSoundOff};
+  std::vector<std::string> words = base_record_words(options, args, file);
   if (args.contains("scene")) {
     words.emplace_back(kSceneOption);
     words.push_back(args["scene"].get<std::string>());

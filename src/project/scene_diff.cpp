@@ -301,14 +301,18 @@ struct LfsPointer {
   std::set<std::string_view> keys;
 };
 
-// One line after the version line; whether it is a line a pointer file holds.
-bool lfs_line(std::string_view line, LfsPointer& pointer) {
+// The key and value of a pointer line, split at its space; nothing when the line holds neither
+// cleanly (no space, an empty side, or a break in the value).
+std::optional<std::pair<std::string_view, std::string_view>> lfs_key_value(std::string_view line) {
   const std::size_t space = line.find(kKeyValueSpace);
-  if (space == std::string_view::npos || space == 0 || space + 1 == line.size()) return false;
-  const std::string_view key = line.substr(0, space);
+  if (space == std::string_view::npos || space == 0 || space + 1 == line.size()) return std::nullopt;
   const std::string_view value = line.substr(space + 1);
-  if (value.find_first_of(kValueBreaks) != std::string_view::npos) return false;
-  if (!pointer.keys.insert(key).second) return false;
+  if (value.find_first_of(kValueBreaks) != std::string_view::npos) return std::nullopt;
+  return std::pair{line.substr(0, space), value};
+}
+
+// Whether `value` is what `key` asks of a pointer file, noted on `pointer` for its two lines.
+bool lfs_value(std::string_view key, std::string_view value, LfsPointer& pointer) {
   if (key == kLfsOidKey) {
     pointer.oid = lfs_oid_value(value);
     return pointer.oid;
@@ -318,6 +322,14 @@ bool lfs_line(std::string_view line, LfsPointer& pointer) {
     return pointer.size;
   }
   return lfs_extension_key(key);
+}
+
+// One line after the version line; whether it is a line a pointer file holds.
+bool lfs_line(std::string_view line, LfsPointer& pointer) {
+  const auto key_value = lfs_key_value(line);
+  if (!key_value) return false;
+  if (!pointer.keys.insert(key_value->first).second) return false;
+  return lfs_value(key_value->first, key_value->second, pointer);
 }
 
 // The lines of `text`, without their line ends (a `\r` before one goes with it).

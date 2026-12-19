@@ -125,9 +125,9 @@ TEST_CASE("MCP argument errors name the argument and what it accepts") {
   const Json long_word{{"action", "set"}, {"object", "Coin1"}, {"assignments", {std::string(4097, 'x')}}};
   CHECK(text_of(result_of(session, "scene_edit", long_word)) ==
         "assignments: item 1: is 4097 bytes; the limit is 4096");
-  const Json long_own_word = Json::parse(
-      "{\"action\":\"set\",\"object_assignments\":[{\"object\":\"Coin1\",\"assignments\":[\"" +
-      std::string(4097, 'x') + "\"]}]}");
+  const Json long_own_word =
+      Json::parse("{\"action\":\"set\",\"object_assignments\":[{\"object\":\"Coin1\",\"assignments\":[\"" +
+                  std::string(4097, 'x') + "\"]}]}");
   CHECK(text_of(result_of(session, "scene_edit", long_own_word)) ==
         "object_assignments: item 1: assignments: item 1: is 4097 bytes; the limit is 4096");
   const Json entry_without_words =
