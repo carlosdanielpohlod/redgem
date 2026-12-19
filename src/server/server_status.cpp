@@ -17,6 +17,11 @@ constexpr const char* kLimit = "limit";
 constexpr const char* kList = "list";
 constexpr const char* kPlayers = "players";
 constexpr const char* kTotal = "total";
+constexpr const char* kOpenedTotal = "opened_total";
+constexpr const char* kPeakOpen = "peak_open";
+constexpr const char* kJoinedTotal = "joined_total";
+constexpr const char* kPeakTotal = "peak_total";
+constexpr const char* kTurnedAwayTotal = "turned_away_total";
 constexpr const char* kLimitPerRoom = "limit_per_room";
 constexpr const char* kFrameMs = "frame_ms";
 constexpr const char* kAverage = "average";
@@ -55,7 +60,18 @@ nlohmann::json rooms_json(const ServerStatus& status) {
     list.push_back(
         {{kPlayers, room.players}, {kFrameMs, frame_json(room.frames)}, {kInputsDropped, inputs_json(room.inputs)}});
   }
-  return {{kOpen, status.rooms.size()}, {kLimit, status.max_rooms}, {kList, std::move(list)}};
+  return {{kOpen, status.rooms.size()},
+          {kOpenedTotal, status.totals.rooms_opened},
+          {kPeakOpen, status.totals.peak_rooms_open},
+          {kLimit, status.max_rooms},
+          {kList, std::move(list)}};
+}
+
+nlohmann::json players_json(const ServerStatus& status) {
+  return {{kTotal, total_players(status)},
+          {kJoinedTotal, status.totals.players_joined},
+          {kPeakTotal, status.totals.peak_players},
+          {kLimitPerRoom, status.max_players}};
 }
 
 nlohmann::json all_frames_json(const ServerStatus& status) {
@@ -67,6 +83,15 @@ nlohmann::json all_frames_json(const ServerStatus& status) {
 std::string fixed(double value) {
   std::ostringstream text;
   text << std::fixed << std::setprecision(kLineDecimals) << value;
+  return text.str();
+}
+
+// The totals' share of the log line (see ServerTotals).
+std::string since_start_line(const ServerTotals& totals) {
+  std::ostringstream text;
+  text << ", since start " << totals.rooms_opened << " rooms opened";
+  text << " (peak " << totals.peak_rooms_open << "), " << totals.players_joined << " players joined";
+  text << " (peak " << totals.peak_players << "), " << totals.turned_away << " turned away";
   return text.str();
 }
 
@@ -88,7 +113,8 @@ nlohmann::json status_json(const ServerStatus& status) {
   return {{kEngineVersion, status.engine_version},
           {kUptime, rounded(status.uptime_seconds)},
           {kRooms, rooms_json(status)},
-          {kPlayers, {{kTotal, total_players(status)}, {kLimitPerRoom, status.max_players}}},
+          {kPlayers, players_json(status)},
+          {kTurnedAwayTotal, status.totals.turned_away},
           {kFrameMs, all_frames_json(status)},
           {kBytesPerSecond, {{kIn, rounded(status.traffic.received)}, {kOut, rounded(status.traffic.sent)}}},
           {kThreads, {{kRunning, status.threads}, {kLimit, status.max_threads}}}};
@@ -96,12 +122,14 @@ nlohmann::json status_json(const ServerStatus& status) {
 
 std::string status_line(const ServerStatus& status) {
   const FrameTimes frames = all_frames(status);
-  return "status: " + std::to_string(status.rooms.size()) + "/" + std::to_string(status.max_rooms) + " rooms, " +
-         std::to_string(total_players(status)) + " players, frame " +
-         fixed(frames.average_seconds() * kMillisecondsPerSecond) + " ms average, " +
-         fixed(frames.worst_seconds * kMillisecondsPerSecond) + " ms worst (of " +
-         fixed(status.tick_seconds * kMillisecondsPerSecond) + "), " + fixed(status.traffic.received) + " B/s in, " +
-         fixed(status.traffic.sent) + " B/s out, up " + fixed(status.uptime_seconds) + " s";
+  const std::string moment =
+      "status: " + std::to_string(status.rooms.size()) + "/" + std::to_string(status.max_rooms) + " rooms, " +
+      std::to_string(total_players(status)) + " players, frame " +
+      fixed(frames.average_seconds() * kMillisecondsPerSecond) + " ms average, " +
+      fixed(frames.worst_seconds * kMillisecondsPerSecond) + " ms worst (of " +
+      fixed(status.tick_seconds * kMillisecondsPerSecond) + "), " + fixed(status.traffic.received) + " B/s in, " +
+      fixed(status.traffic.sent) + " B/s out, up " + fixed(status.uptime_seconds) + " s";
+  return moment + since_start_line(status.totals);
 }
 
 }  // namespace redgem::server

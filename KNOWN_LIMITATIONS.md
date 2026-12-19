@@ -1044,8 +1044,9 @@ promise of how it will be closed.
 - A room holds at most 64 machines (a game's `network.max_players` and a dedicated server's
   `--max-players` stop at 63). Every pose still goes to every other machine: there is no
   interest management, so traffic grows with the square of the room.
-- A dedicated server's status (`--status-port`) is one JSON document of the moment: no history
-  and no Prometheus-style metrics.
+- A dedicated server's status (`--status-port`) is one JSON document: it carries the totals and
+  peaks since the server started (rooms opened, players joined, newcomers turned away), but no
+  history over time and no Prometheus-style metrics.
 
 ### Documentation
 

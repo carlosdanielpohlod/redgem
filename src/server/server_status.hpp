@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -22,6 +23,19 @@ struct RoomStatus {
   net::InputDrops inputs;  // the input commands its game dropped (Network.input_stats)
 };
 
+// What the server has seen since it started, so one document read late still says how busy it
+// got: the rooms it opened and the most open at once, the new players handed to a room (one
+// coming back to its held place is no new join) and the most in its rooms at once, and the
+// newcomers it turned away (a full room or server, or a room nobody has; not the connections
+// the lobby itself hangs up on, as too many from one address).
+struct ServerTotals {
+  std::uint64_t rooms_opened = 0;
+  std::size_t peak_rooms_open = 0;
+  std::uint64_t players_joined = 0;
+  std::size_t peak_players = 0;
+  std::uint64_t turned_away = 0;
+};
+
 struct ServerStatus {
   std::string engine_version;
   double uptime_seconds = 0.0;
@@ -32,6 +46,7 @@ struct ServerStatus {
   int max_threads = 0;
   std::vector<RoomStatus> rooms;  // the open ones, in the order they opened
   BytesPerSecond traffic;
+  ServerTotals totals;  // since the server started
 };
 
 std::size_t total_players(const ServerStatus& status);

@@ -802,6 +802,40 @@ TEST_CASE("a dedicated server's status port answers an HTTP GET with how busy th
   CHECK(net::traffic_totals().sent > before.sent);
 }
 
+TEST_CASE("a dedicated server's status keeps the totals and peaks since it started") {
+  Online online_game(kTwoRoomsOfTwo);
+  Engine& first = online_game.join();
+  Engine& second = online_game.join();
+  // (The first room is full now, so the third player opens a second one.)
+  online_game.join();
+  // Nowhere for these two: the full room asked for by its code, and a room nobody has.
+  Engine& too_late = online_game.knock(first.network().room());
+  Engine& wrong_code = online_game.knock("ZZZZZZ");
+  REQUIRE(online_game.until([&] { return offline(too_late) && offline(wrong_code); }));
+
+  const nlohmann::json busy = body_of(online_game.ask_status(kStatusGet));
+  CHECK(busy["rooms"]["open"] == 2);
+  CHECK(busy["rooms"]["opened_total"] == 2);
+  CHECK(busy["rooms"]["peak_open"] == 2);
+  CHECK(busy["players"]["total"] == 3);
+  CHECK(busy["players"]["joined_total"] == 3);
+  CHECK(busy["players"]["peak_total"] == 3);
+  CHECK(busy["turned_away_total"] == 2);
+
+  // The first match ends and its room closes: the moment empties, the totals stay.
+  online_game.served(first, "Game.quit");
+  REQUIRE(online_game.until([&] { return offline(first) && offline(second); }));
+  REQUIRE(online_game.until([&] { return online_game.server.room_count() == 1; }));
+  const nlohmann::json after = body_of(online_game.ask_status(kStatusGet));
+  CHECK(after["rooms"]["open"] == 1);
+  CHECK(after["rooms"]["opened_total"] == 2);
+  CHECK(after["rooms"]["peak_open"] == 2);
+  CHECK(after["players"]["total"] == 1);
+  CHECK(after["players"]["joined_total"] == 3);
+  CHECK(after["players"]["peak_total"] == 3);
+  CHECK(after["turned_away_total"] == 2);
+}
+
 TEST_CASE("a bare connection to a dedicated server's status port gets the document alone") {
   Online online_game(kRoomy);
   const std::string answer = online_game.ask_status("");
@@ -809,7 +843,12 @@ TEST_CASE("a bare connection to a dedicated server's status port gets the docume
   CHECK(answer.back() == '\n');
   const nlohmann::json status = nlohmann::json::parse(answer);
   CHECK(status["rooms"]["open"] == 0);
+  CHECK(status["rooms"]["opened_total"] == 0);
+  CHECK(status["rooms"]["peak_open"] == 0);
   CHECK(status["players"]["total"] == 0);
+  CHECK(status["players"]["joined_total"] == 0);
+  CHECK(status["players"]["peak_total"] == 0);
+  CHECK(status["turned_away_total"] == 0);
 }
 
 TEST_CASE("a dedicated server's status port lets a request that says too much go unanswered") {

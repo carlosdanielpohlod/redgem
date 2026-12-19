@@ -32,6 +32,11 @@ constexpr double kUptime = 12.5;
 constexpr float kNoTime = 0.0f;
 constexpr double kMilliseconds = 1000.0;  // in a second
 constexpr double kTolerance = 1e-3;
+constexpr std::uint64_t kRoomsOpened = 12;
+constexpr std::size_t kPeakRoomsOpen = 3;
+constexpr std::uint64_t kPlayersJoined = 40;
+constexpr std::size_t kPeakPlayers = 7;
+constexpr std::uint64_t kTurnedAway = 3;
 constexpr std::size_t kThreads = 2;
 constexpr int kMaxThreads = 4;
 constexpr std::size_t kRooms = 2;
@@ -57,6 +62,7 @@ ServerStatus two_rooms() {
   status.rooms.push_back({kFirstRoomPlayers, {2, 2 * kShortFrame, kShortFrame}, caught_up});
   status.rooms.push_back({kSecondRoomPlayers, {2, kShortFrame + kLongFrame, kLongFrame}, {}});
   status.traffic = {static_cast<double>(kBytesInASecond), static_cast<double>(kBytesOutASecond)};
+  status.totals = {kRoomsOpened, kPeakRoomsOpen, kPlayersJoined, kPeakPlayers, kTurnedAway};
   return status;
 }
 
@@ -111,7 +117,12 @@ TEST_CASE("a server's status is one JSON document of counts and times, in millis
   CHECK(json["rooms"]["list"][1]["frame_ms"]["worst"].get<double>() == doctest::Approx(kLongFrame * kMilliseconds));
   CHECK(json["rooms"]["list"][0]["inputs_dropped"]["caught_up"] == kCaughtUpInputs);
   CHECK(json["rooms"]["list"][1]["inputs_dropped"]["oversized"] == 0);
+  CHECK(json["rooms"]["opened_total"] == kRoomsOpened);
+  CHECK(json["rooms"]["peak_open"] == kPeakRoomsOpen);
   CHECK(json["players"]["total"] == kFirstRoomPlayers + kSecondRoomPlayers);
+  CHECK(json["players"]["joined_total"] == kPlayersJoined);
+  CHECK(json["players"]["peak_total"] == kPeakPlayers);
+  CHECK(json["turned_away_total"] == kTurnedAway);
   CHECK(json["players"]["limit_per_room"] == kMaxPlayers);
   // (Three short frames and a long one.)
   const double average = (3 * kShortFrame + kLongFrame) / 4 * kMilliseconds;
@@ -142,6 +153,8 @@ TEST_CASE("a server's status says nothing of its rooms' codes or players, and fi
   CHECK(line.find("5 players") != std::string::npos);
   CHECK(line.find("10.0 ms worst") != std::string::npos);
   CHECK(line.find("500.0 B/s in") != std::string::npos);
+  CHECK(line.find("since start 12 rooms opened (peak 3)") != std::string::npos);
+  CHECK(line.find("40 players joined (peak 7), 3 turned away") != std::string::npos);
 }
 
 TEST_CASE("the status port answers an HTTP request once its head arrived, and a quiet connection plainly") {

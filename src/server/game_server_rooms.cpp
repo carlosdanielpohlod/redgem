@@ -23,27 +23,37 @@ bool one_game_full(const net::Arrival& arrival, const RoomLimits& limits) {
 void GameServer::place(net::Arrival arrival) {
   if (arrival.resumes()) return place_back(arrival);
   const Placement placement = choose_room(seats(), arrival.room, settings_.limits);
-  if (placement.kind == Placement::Kind::UnknownRoom) return lobby_.turn_away_guess(arrival);
+  if (placement.kind == Placement::Kind::UnknownRoom) return turn_away_guess(arrival);
   if (placement.kind == Placement::Kind::Full) return turn_away_full(arrival);
   const bool new_room = placement.kind == Placement::Kind::NewRoom;
   Room* room = new_room ? open_room() : find_room(placement.code);
   // (No room: no code was left for a new one. Or it closed meanwhile.)
   if (!handed_to(room, arrival)) return turn_away_full(arrival);
+  ++totals_.players_joined;
   // A new room runs once it holds its first machine: empty, it would close at its first turn.
   if (new_room) run(*room);
 }
 
-void GameServer::turn_away_full(net::Arrival& arrival) const {
+void GameServer::turn_away_full(net::Arrival& arrival) {
+  ++totals_.turned_away;
   const RoomLimits& limits = settings_.limits;
   arrival.connection.refuse(one_game_full(arrival, limits)
                                 ? net::game_full_reason(limits.max_players)
                                 : net::server_full_reason(limits.max_rooms, limits.max_players));
 }
 
+void GameServer::turn_away_guess(net::Arrival& arrival) {
+  ++totals_.turned_away;
+  lobby_.turn_away_guess(arrival);
+}
+
 void GameServer::place_back(net::Arrival& arrival) {
   Room* room = find_room(arrival.room);
-  if (room == nullptr) return lobby_.turn_away_guess(arrival);
-  if (!handed_to(room, arrival)) arrival.connection.close();
+  if (room == nullptr) return turn_away_guess(arrival);
+  if (!handed_to(room, arrival)) {
+    ++totals_.turned_away;
+    arrival.connection.close();
+  }
 }
 
 bool GameServer::handed_to(Room* room, net::Arrival& arrival) {
@@ -60,6 +70,8 @@ GameServer::Room* GameServer::open_room() {
 }
 
 void GameServer::run(Room& room) {
+  ++totals_.rooms_opened;
+  note_peaks();
   room.thread->add(room.slot);
   log::info("room " + room.slot->code() + " opened (" + std::to_string(seats().size()) + " of " +
             std::to_string(settings_.limits.max_rooms) + ")");

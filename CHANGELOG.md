@@ -31,6 +31,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   only joined into `headers["set-cookie"]`, where an `Expires` date's comma hides where one
   cookie ends. The engine keeps no cookie jar: a game stores what it wants and sends it back
   itself.
+- A dedicated server's status (`--status-port`, and its log line) now also carries what it has
+  seen since it started: `rooms.opened_total` and `rooms.peak_open`, `players.joined_total` and
+  `players.peak_total`, and `turned_away_total` (newcomers refused a full room or server, or a
+  room code nobody has), beside the counts of the moment it already had.
 - `upright: true` in `Particles.burst` and `Particles.emitter`: each picture starts as it was drawn,
   as a flame's must, instead of turned any which way.
 - MCP `scene_edit` takes `object_assignments` (`[{"object": ..., "assignments": [...]}]`) for `set`
