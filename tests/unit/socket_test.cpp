@@ -162,14 +162,16 @@ TEST_CASE("a write larger than the connection holds goes out in pieces, whole an
 
   // Now the other end reads while this end writes the rest: every byte arrives where it belongs.
   std::size_t received = 0;
+  std::size_t mismatches = 0;
   for (int round = 0; round < kMostRounds && received < kLargeBytes; ++round) {
     if (!outgoing.empty()) CHECK(pair.caller.write(outgoing) != IoStatus::Closed);
     std::vector<std::uint8_t> got;
     CHECK(pair.taker.read(got, kDrainBytes) != IoStatus::Closed);
-    for (const std::uint8_t byte : got) CHECK(byte == pattern_byte(received++));
+    for (const std::uint8_t byte : got) mismatches += byte == pattern_byte(received++) ? 0 : 1;
     if (got.empty()) wait_round(pair.taker);
   }
   CHECK(received == kLargeBytes);
+  CHECK(mismatches == 0);
   CHECK(outgoing.empty());
 }
 
