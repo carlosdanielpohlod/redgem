@@ -1070,8 +1070,6 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
 - `redgem run --profile` (and MCP `game_run` `profile`) times a run with no window: nothing is
   drawn, so it says nothing of the graphics card or of drawing. Time what a scene costs to draw in
   a window, with `Debug.stats_visible = true`.
-- Headless input replay plays one finger, as the pointer a phone gives the game; multi-touch
-  gestures and the on-screen touch controls of a phone are not replayed.
 - Reading history from an unrelated running game: MCP's `events` tool reads its own process or
   its connected editor, using a process-local `since` cursor.
 - `redgem scene diff` compares loaded object content against an earlier scene file or the scene

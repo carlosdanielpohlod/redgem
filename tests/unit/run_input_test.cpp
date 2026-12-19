@@ -1,5 +1,5 @@
-// One event of `redgem run --input`: what it reads (keys, mouse, gamepads, touch) and refuses, and
-// what it holds on the input the game reads.
+// One event of `redgem run --input`: what it reads (keys, mouse, gamepads, fingers on the screen)
+// and refuses, and what it holds on the input the game reads.
 
 #include <doctest/doctest.h>
 
@@ -53,6 +53,7 @@ TEST_CASE("a run event reads the keys it holds, as before") {
   CHECK_FALSE(event.mouse);
   CHECK(event.pads.empty());
   CHECK_FALSE(event.touch);
+  CHECK_FALSE(event.touches);
 }
 
 TEST_CASE("a run event reads the mouse: where it goes, buttons held and clicked, the wheel") {
@@ -130,6 +131,17 @@ TEST_CASE("a run event that is not one says why") {
            R"({"frame": 0, "tap": 3})",
            R"({"frame": 0, "touch": {"x": 1, "y": 1}, "tap": {"x": 1, "y": 1}})",
            R"({"frame": 0, "mouse": {}, "touch": {"x": 1, "y": 1}})",
+           R"({"frame": 0, "touches": {}})",
+           R"({"frame": 0, "touches": [3]})",
+           R"({"frame": 0, "touches": [{"x": 1}]})",
+           R"({"frame": 0, "touches": [{"id": -1, "x": 1, "y": 1}]})",
+           R"({"frame": 0, "touches": [{"id": 1.5, "x": 1, "y": 1}]})",
+           R"({"frame": 0, "touches": [{"x": 1, "y": 1, "tap": "yes"}]})",
+           R"({"frame": 0, "touches": [{"x": 1, "y": 1, "pressure": 1}]})",
+           R"({"frame": 0, "touches": [{"id": 2, "x": 1, "y": 1}, {"id": 2, "x": 2, "y": 2}]})",
+           R"({"frame": 0, "touches": [{"id": 1, "x": 1, "y": 1}, {"x": 2, "y": 2}]})",
+           R"({"frame": 0, "mouse": {}, "touches": [{"x": 1, "y": 1}]})",
+           R"({"frame": 0, "touch": {"x": 1, "y": 1}, "touches": [{"x": 1, "y": 1}]})",
        }) {
     CAPTURE(text);
     CHECK_FALSE(problem_of(text).empty());
@@ -153,7 +165,7 @@ TEST_CASE("an event holds what it says on the input the game reads, in place of 
   CHECK(source.gamepad(1).connected);
   CHECK(pad_held(source, 1, GamepadButton::B));
   CHECK(pad_axis(source, 1, GamepadAxis::LeftY) == doctest::Approx(-1.0));
-  end_run_pulses(source, event);
+  end_run_pulses(source, event, kScreen);
   CHECK(held(source, MouseButton::Left));
   apply_run_input(source, event_of(R"({"frame": 1, "keys": []})"), kScreen, plugged);
   CHECK_FALSE(held(source, MouseButton::Left));
@@ -195,7 +207,7 @@ TEST_CASE("clicks, the wheel and taps last their frame; a held button and a held
   apply_run_input(source, click, kScreen, plugged);
   CHECK(held(source, MouseButton::Right));
   CHECK(source.mouse().wheel == doctest::Approx(3.0));
-  end_run_pulses(source, click);
+  end_run_pulses(source, click, kScreen);
   CHECK(held(source, MouseButton::Left));
   CHECK_FALSE(held(source, MouseButton::Right));
   CHECK(source.mouse().wheel == doctest::Approx(0.0));
@@ -205,12 +217,12 @@ TEST_CASE("clicks, the wheel and taps last their frame; a held button and a held
   CHECK(source.touch_pointer());
   CHECK(held(source, MouseButton::Left));
   CHECK(source.mouse().x == doctest::Approx(5.0));
-  end_run_pulses(source, tap);
+  end_run_pulses(source, tap, kScreen);
   CHECK_FALSE(held(source, MouseButton::Left));
 
   const RunInput touch = event_of(R"({"frame": 2, "touch": {"x": 7, "y": 8}})");
   apply_run_input(source, touch, kScreen, plugged);
-  end_run_pulses(source, touch);
+  end_run_pulses(source, touch, kScreen);
   CHECK(held(source, MouseButton::Left));
   CHECK(source.touch_pointer());
   apply_run_input(source, event_of(R"({"frame": 3, "keys": []})"), kScreen, plugged);
@@ -231,4 +243,124 @@ TEST_CASE("a click or a tap of a button the event before still holds would show 
   CHECK_FALSE(hides_press(holds_left, right_click));
   CHECK_FALSE(hides_press(tap, left_click));
   CHECK_FALSE(hides_press(event_of(R"({"frame": 0, "keys": []})"), tap));
+}
+
+TEST_CASE("a run event reads every finger on the screen, by id, held or tapping") {
+  const RunInput event = event_of(R"({"frame": 0, "touches": [{"id": 7, "x": 10, "y": 20},
+                                      {"x": 0.5, "y": 0.25, "normalized": true, "tap": true}]})");
+  REQUIRE(event.touches);
+  REQUIRE(event.touches->size() == 2);
+  CHECK(event.touches->at(0).id == 7);
+  CHECK_FALSE(event.touches->at(0).tap);
+  CHECK(event.touches->at(1).id == 1);  // no id of its own: the second listed
+  CHECK(event.touches->at(1).tap);
+  CHECK(event.touches->at(1).at.normalized);
+  const RunInput lifted = event_of(R"({"frame": 1, "touches": []})");
+  REQUIRE(lifted.touches);
+  CHECK(lifted.touches->empty());
+}
+
+// The screen is 640 by 360: the on-screen A button sits at about (582, 288), and a thumb landing
+// at (100, 180) pushes the stick fully right by moving to (162, 180).
+TEST_CASE("fingers at once work the on-screen controls, the first of them the pointer") {
+  ScriptedInputSource source;
+  PluggedPads plugged{};
+  const RunInput both =
+      event_of(R"({"frame": 0, "touches": [{"id": 1, "x": 100, "y": 180}, {"id": 2, "x": 582, "y": 288}]})");
+  apply_run_input(source, both, kScreen, plugged);
+  CHECK(source.touch_pointer());
+  CHECK(source.mouse().x == doctest::Approx(100.0));
+  CHECK(source.mouse().y == doctest::Approx(180.0));
+  CHECK(held(source, MouseButton::Left));
+  CHECK(source.gamepad(0).connected);
+  CHECK(pad_held(source, 0, GamepadButton::A));
+  CHECK(pad_axis(source, 0, GamepadAxis::LeftX) == doctest::Approx(0.0));
+  REQUIRE(source.touch_layout() != nullptr);
+  CHECK(source.touch_layout()->a.pressed);
+
+  // The same thumb, moved: the stick is pushed from where it landed, and A is let go.
+  apply_run_input(source, event_of(R"({"frame": 10, "touches": [{"id": 1, "x": 162, "y": 180}]})"), kScreen, plugged);
+  CHECK(pad_axis(source, 0, GamepadAxis::LeftX) == doctest::Approx(1.0));
+  CHECK_FALSE(pad_held(source, 0, GamepadButton::A));
+  CHECK(source.mouse().x == doctest::Approx(162.0));
+
+  // Every finger up: the screen is still there, its controls standing in for the gamepad.
+  apply_run_input(source, event_of(R"({"frame": 20, "touches": []})"), kScreen, plugged);
+  CHECK(source.touch_pointer());
+  CHECK_FALSE(held(source, MouseButton::Left));
+  CHECK(source.gamepad(0).connected);
+  CHECK(pad_axis(source, 0, GamepadAxis::LeftX) == doctest::Approx(0.0));
+
+  // An event with no touches is no touch screen at all, as before.
+  apply_run_input(source, event_of(R"({"frame": 30, "keys": []})"), kScreen, plugged);
+  CHECK_FALSE(source.touch_pointer());
+  CHECK_FALSE(source.gamepad(0).connected);
+  CHECK(source.touch_layout() == nullptr);
+}
+
+TEST_CASE("a tapping finger lifts after its frame; the held ones stay down") {
+  ScriptedInputSource source;
+  PluggedPads plugged{};
+  const RunInput tap_a = event_of(
+      R"({"frame": 0, "touches": [{"id": 1, "x": 100, "y": 180}, {"id": 2, "x": 582, "y": 288, "tap": true}]})");
+  apply_run_input(source, tap_a, kScreen, plugged);
+  CHECK(pad_held(source, 0, GamepadButton::A));
+  end_run_pulses(source, tap_a, kScreen);
+  CHECK_FALSE(pad_held(source, 0, GamepadButton::A));
+  CHECK(held(source, MouseButton::Left));
+  CHECK(source.mouse().x == doctest::Approx(100.0));
+
+  // The first finger taps and the second holds: the pointer moves under the second.
+  const RunInput tap_first =
+      event_of(R"({"frame": 5, "touches": [{"id": 3, "x": 10, "y": 10, "tap": true}, {"id": 1, "x": 100, "y": 180}]})");
+  apply_run_input(source, tap_first, kScreen, plugged);
+  CHECK(source.mouse().x == doctest::Approx(10.0));
+  end_run_pulses(source, tap_first, kScreen);
+  CHECK(held(source, MouseButton::Left));
+  CHECK(source.mouse().x == doctest::Approx(100.0));
+
+  // Every finger tapping: the pointer is let go of too.
+  const RunInput tap_all = event_of(R"({"frame": 9, "touches": [{"x": 10, "y": 10, "tap": true}]})");
+  apply_run_input(source, tap_all, kScreen, plugged);
+  end_run_pulses(source, tap_all, kScreen);
+  CHECK_FALSE(held(source, MouseButton::Left));
+  CHECK(source.gamepad(0).connected);
+}
+
+TEST_CASE("a plugged-in gamepad is read instead of the on-screen controls, and hidden controls stand in for none") {
+  ScriptedInputSource source;
+  PluggedPads plugged{};
+  apply_run_input(source,
+                  event_of(R"({"frame": 0, "pads": [{"buttons": ["b"]}],
+                               "touches": [{"x": 582, "y": 288}]})"),
+                  kScreen, plugged);
+  CHECK(pad_held(source, 0, GamepadButton::B));
+  CHECK_FALSE(pad_held(source, 0, GamepadButton::A));
+  CHECK(source.touch_layout() == nullptr);
+  // The gamepad stays plugged in, so the controls stay out of its way.
+  apply_run_input(source, event_of(R"({"frame": 5, "touches": [{"x": 582, "y": 288}]})"), kScreen, plugged);
+  CHECK_FALSE(pad_held(source, 0, GamepadButton::A));
+  CHECK(source.touch_layout() == nullptr);
+
+  ScriptedInputSource hidden;
+  PluggedPads none_plugged{};
+  hidden.show_touch_controls(false);
+  apply_run_input(hidden, event_of(R"({"frame": 0, "touches": [{"x": 582, "y": 288}]})"), kScreen, none_plugged);
+  CHECK_FALSE(hidden.gamepad(0).connected);
+  CHECK(hidden.touch_layout() == nullptr);
+  CHECK(hidden.touch_pointer());
+  CHECK(held(hidden, MouseButton::Left));
+}
+
+TEST_CASE("a tap among fingers lasts one frame, and a held finger hides a pointer tap after it") {
+  const RunInput held_fingers = event_of(R"({"frame": 0, "touches": [{"x": 1, "y": 1}, {"x": 2, "y": 2}]})");
+  const RunInput second_taps =
+      event_of(R"({"frame": 5, "touches": [{"x": 1, "y": 1}, {"x": 2, "y": 2, "tap": true}]})");
+  const RunInput first_taps =
+      event_of(R"({"frame": 5, "touches": [{"x": 1, "y": 1, "tap": true}, {"x": 2, "y": 2}]})");
+  CHECK(lasts_one_frame(second_taps));
+  CHECK_FALSE(lasts_one_frame(held_fingers));
+  CHECK(hides_press(held_fingers, first_taps));
+  CHECK_FALSE(hides_press(held_fingers, second_taps));
+  CHECK(hides_press(first_taps, first_taps));  // its second finger still holds the pointer down
 }

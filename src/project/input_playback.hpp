@@ -21,7 +21,7 @@ class InputPlayback {
 
  private:
   bool due() const { return next_ < events_.size() && events_[next_].frame == frame_; }
-  void end_pulses(ScriptedInputSource& source);
+  void end_pulses(ScriptedInputSource& source, RunScreen screen);
 
   std::vector<RunInput> events_;
   std::size_t next_ = 0;
@@ -39,6 +39,8 @@ class PlannedInputSource final : public InputSource {
   MouseSample mouse() const override { return held_.mouse(); }
   bool touch_pointer() const override { return held_.touch_pointer(); }
   GamepadSample gamepad(std::size_t pad) const override { return held_.gamepad(pad); }
+  const TouchLayout* touch_layout() const override { return held_.touch_layout(); }
+  void show_touch_controls(bool show) override { held_.show_touch_controls(show); }
   void fit_surface(float width, float height) override { playback_.advance(held_, {width, height}); }
 
  private:
