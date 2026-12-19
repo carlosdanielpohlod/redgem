@@ -126,10 +126,36 @@ TEST_CASE("a responder reads a bounded number of datagrams a poll") {
   FakeLink link;
   StunResponder responder(link);
   for (std::size_t i = 0; i < kFlood; ++i) {
-    link.arriving.push_back(Datagram{binding_request(random_transaction_id()), kPublicAddress, kPublicPort});
+    // A flood from many addresses: one address alone is answered at its own rate (below).
+    const std::string address = "203.0.113." + std::to_string(1 + i % 250);
+    link.arriving.push_back(Datagram{binding_request(random_transaction_id()), address, kPublicPort});
   }
   CHECK(responder.poll() == kMostReadsPerPoll);
   CHECK(link.arriving.size() == kFlood - kMostReadsPerPoll);
+}
+
+TEST_CASE("a responder answers one address at a bounded rate, and others as before") {
+  FakeLink link;
+  double now = 100.0;
+  StunResponder responder(link, [&now] { return now; });
+  const auto ask = [&link](const char* address) {
+    link.arriving.push_back(Datagram{binding_request(random_transaction_id()), address, kPublicPort});
+  };
+  // A burst of machines behind one shared address is answered whole; past it, that address waits.
+  for (int i = 0; i < static_cast<int>(kStunAnswerBurst) + 8; ++i) ask(kPublicAddress);
+  CHECK(responder.poll() == static_cast<std::size_t>(kStunAnswerBurst));
+  ask(kPublicAddress);
+  ask(kStrangerAddress);
+  CHECK(responder.poll() == 1);  // the stranger's, not the flooder's
+  CHECK(link.sent.back().address == kStrangerAddress);
+  // A second later the allowance has refilled by the rate, and no more.
+  now += 1.0;
+  for (int i = 0; i < static_cast<int>(kStunAnswersPerSecond) + 4; ++i) ask(kPublicAddress);
+  CHECK(responder.poll() == static_cast<std::size_t>(kStunAnswersPerSecond));
+  // Long enough unheard from, the burst is whole again (and never more than whole).
+  now += 60.0;
+  for (int i = 0; i < static_cast<int>(kStunAnswerBurst) + 4; ++i) ask(kPublicAddress);
+  CHECK(responder.poll() == static_cast<std::size_t>(kStunAnswerBurst));
 }
 
 TEST_CASE("a probe and a responder over one fake network agree on the address") {

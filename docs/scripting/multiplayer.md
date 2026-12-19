@@ -107,7 +107,9 @@ address (a campus, some mobile networks), raise them: `--per-address <number>` (
 The relay also uses the same port number over UDP (open UDP 7778 as well as TCP): the poses and
 input commands of the machines in its rooms go through it there (see "Poses and input commands
 over UDP"), and it answers STUN Binding requests, so a machine that asks learns the public address
-and port its router gives it (games do not use that yet, see KNOWN_LIMITATIONS.md). When the UDP
+and port its router gives it (games do not use that yet, see KNOWN_LIMITATIONS.md). Its STUN
+answers are limited per address (a burst of 32, then 8 a second), so a flood from one address
+cannot draw them faster. When the UDP
 port cannot be had, the relay says so and runs without it: everything goes over TCP. Behind a proxy of UDP (Docker's userland proxy,
 rootless Docker) the relay sees the proxy's address and its answers name that one: publish the
 port without a proxy (rootful Docker with `"userland-proxy": false`, or host networking).
