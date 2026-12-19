@@ -8,7 +8,9 @@
 #   GameClock.set(hour: 21, minute: 30)  # night falls
 #   GameClock.speed = 120.0              # game seconds for each second: a day in 12 minutes
 #
-# Saving it is the game's: Save.set(:clock, GameClock.state), then GameClock.restore(Save.get(:clock)).
+# Save.checkpoint keeps the clock with the checkpoint, and Save.restore_checkpoint puts it back
+# (a checkpoint made before clocks were kept has none, and leaves the clock as it is). A game
+# that saves its own way keeps GameClock.state itself and puts it back with GameClock.restore.
 # Over the network each machine keeps its own clock: the host tells the others the time.
 module GameClock
   HOURS_PER_DAY = 24
@@ -64,18 +66,55 @@ module GameClock
     # What to save: { seconds:, speed: }.
     def state = { seconds: seconds, speed: speed }
 
-    # Back to a saved state; nil (nothing saved yet) leaves the clock as it is.
+    # Back to a saved state; nil (nothing saved yet) leaves the clock as it is. A state that
+    # cannot be a clock's raises ArgumentError and leaves the clock as it is.
     def restore(saved)
       return if saved.nil?
 
-      self.speed = saved[:speed] || saved["speed"] || SPEED
-      start_at(Float(saved[:seconds] || saved["seconds"]))
+      seconds, speed = __checked_state(saved)
+      @speed = speed
+      start_at(seconds)
+    end
+
+    # [seconds, speed] of a saved state, checked before anything changes: Save.restore_checkpoint
+    # asks first, so a checkpoint whose clock cannot be raises before anything is spawned.
+    def __checked_state(saved)
+      raise ArgumentError, "GameClock state must be a Hash, not #{saved.inspect}" unless saved.is_a?(Hash)
+
+      [__checked_seconds(__value(saved, :seconds)), __checked_speed(__value(saved, :speed) || SPEED)]
     end
 
     # Seconds of the world's time since the first day began.
     def seconds = (@since || START_HOUR * SECONDS_PER_HOUR) + (Time.elapsed - (@set_at || 0.0)) * speed
 
     private
+
+    # A saved state's value, by its symbol or string key (Save gives hashes back with string keys).
+    def __value(saved, key) = saved[key] || saved[key.to_s]
+
+    def __checked_seconds(value)
+      seconds = __number(value, :seconds)
+      raise ArgumentError, "GameClock cannot go before its first day, to #{seconds}" if seconds.negative?
+
+      seconds
+    end
+
+    def __checked_speed(value)
+      speed = __number(value, :speed)
+      raise ArgumentError, "GameClock.speed must be from 0 to #{FASTEST}, not #{speed}" unless
+        speed.between?(0.0, FASTEST)
+
+      speed
+    end
+
+    def __number(value, name)
+      number = Float(value)
+      raise ArgumentError, "GameClock #{name} must be a number, not #{value.inspect}" unless number.finite?
+
+      number
+    rescue TypeError, ArgumentError
+      raise ArgumentError, "GameClock #{name} must be a number, not #{value.inspect}"
+    end
 
     def time_of_day = seconds % SECONDS_PER_DAY
 
