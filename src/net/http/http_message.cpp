@@ -84,11 +84,7 @@ bool says_body_length(const HttpRequest& request) {
 
 }  // namespace
 
-std::string trimmed(const std::string& text) {
-  const std::size_t first = text.find_first_not_of(kBlanks);
-  if (first == std::string::npos) return {};
-  return text.substr(first, text.find_last_not_of(kBlanks) - first + 1);
-}
+std::string trimmed(const std::string& text) { return std::string(redgem::trimmed(text, kBlanks)); }
 
 std::string header_value(const HttpHeaders& headers, const std::string& lower_name) {
   const auto found = std::find_if(headers.begin(), headers.end(),

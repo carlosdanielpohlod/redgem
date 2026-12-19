@@ -24,6 +24,8 @@ constexpr std::size_t kMarkAndSpace = 2;  // "- " before an item's text, ". " af
 constexpr std::string_view kNumberEnds = ".)";
 constexpr std::string_view kRuleMarks = "-*_";
 constexpr char kSpace = ' ';
+constexpr std::string_view kSpaceText = " ";
+constexpr std::string_view kBlanks = " \t\n\v\f\r";  // what std::isspace calls a space
 constexpr char kLineEnd = '\n';
 constexpr const char* kCarriageReturn = "\r";
 
@@ -32,15 +34,8 @@ std::size_t indentation(std::string_view line) {
   return first == std::string_view::npos ? line.size() : first;
 }
 
-bool ends_in_space(std::string_view line) {
-  return !line.empty() && std::isspace(static_cast<unsigned char>(line.back()));
-}
-
-std::string_view trimmed(std::string_view line) {
-  line.remove_prefix(indentation(line));
-  while (ends_in_space(line)) line.remove_suffix(1);
-  return line;
-}
+// A line without its leading spaces and the blanks at its end (what std::isspace calls a space).
+std::string_view trimmed(std::string_view line) { return redgem::trimmed(line, kSpaceText, kBlanks); }
 
 // A line as written, without the carriage return of a Windows line end.
 

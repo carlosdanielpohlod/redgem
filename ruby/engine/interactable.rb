@@ -19,7 +19,7 @@
 class Interactable < Behaviour
   RANGE = 2.0
   PRIORITY = 0
-  LARGEST = 1_000_000.0   # meters or degrees: past this, a range or an angle is a mistake
+  LARGEST = RedGem::LARGEST_SETTING # meters or degrees: past this, a range or an angle is a mistake
 
   attr_writer :prompt, :enabled
 
