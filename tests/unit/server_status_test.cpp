@@ -153,8 +153,8 @@ TEST_CASE("a server's status says nothing of its rooms' codes or players, and fi
   CHECK(line.find("5 players") != std::string::npos);
   CHECK(line.find("10.0 ms worst") != std::string::npos);
   CHECK(line.find("500.0 B/s in") != std::string::npos);
-  CHECK(line.find("since start 12 rooms opened (peak 3), 40 players joined (peak 7), 3 turned away") !=
-        std::string::npos);
+  CHECK(line.find("since start 12 rooms opened (peak 3)") != std::string::npos);
+  CHECK(line.find("40 players joined (peak 7), 3 turned away") != std::string::npos);
 }
 
 TEST_CASE("the status port answers an HTTP request once its head arrived, and a quiet connection plainly") {

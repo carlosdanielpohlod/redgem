@@ -805,8 +805,9 @@ TEST_CASE("a dedicated server's status port answers an HTTP GET with how busy th
 TEST_CASE("a dedicated server's status keeps the totals and peaks since it started") {
   Online online_game(kTwoRoomsOfTwo);
   Engine& first = online_game.join();
-  Engine& second = online_game.join();  // (the first room is full now)
-  online_game.join();                   // (a second room opens)
+  Engine& second = online_game.join();
+  // (The first room is full now, so the third player opens a second one.)
+  online_game.join();
   // Nowhere for these two: the full room asked for by its code, and a room nobody has.
   Engine& too_late = online_game.knock(first.network().room());
   Engine& wrong_code = online_game.knock("ZZZZZZ");

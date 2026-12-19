@@ -86,6 +86,15 @@ std::string fixed(double value) {
   return text.str();
 }
 
+// The totals' share of the log line (see ServerTotals).
+std::string since_start_line(const ServerTotals& totals) {
+  std::ostringstream text;
+  text << ", since start " << totals.rooms_opened << " rooms opened";
+  text << " (peak " << totals.peak_rooms_open << "), " << totals.players_joined << " players joined";
+  text << " (peak " << totals.peak_players << "), " << totals.turned_away << " turned away";
+  return text.str();
+}
+
 }  // namespace
 
 std::size_t total_players(const ServerStatus& status) {
@@ -113,16 +122,14 @@ nlohmann::json status_json(const ServerStatus& status) {
 
 std::string status_line(const ServerStatus& status) {
   const FrameTimes frames = all_frames(status);
-  return "status: " + std::to_string(status.rooms.size()) + "/" + std::to_string(status.max_rooms) + " rooms, " +
-         std::to_string(total_players(status)) + " players, frame " +
-         fixed(frames.average_seconds() * kMillisecondsPerSecond) + " ms average, " +
-         fixed(frames.worst_seconds * kMillisecondsPerSecond) + " ms worst (of " +
-         fixed(status.tick_seconds * kMillisecondsPerSecond) + "), " + fixed(status.traffic.received) + " B/s in, " +
-         fixed(status.traffic.sent) + " B/s out, up " + fixed(status.uptime_seconds) + " s, since start " +
-         std::to_string(status.totals.rooms_opened) + " rooms opened (peak " +
-         std::to_string(status.totals.peak_rooms_open) + "), " + std::to_string(status.totals.players_joined) +
-         " players joined (peak " + std::to_string(status.totals.peak_players) + "), " +
-         std::to_string(status.totals.turned_away) + " turned away";
+  const std::string moment =
+      "status: " + std::to_string(status.rooms.size()) + "/" + std::to_string(status.max_rooms) + " rooms, " +
+      std::to_string(total_players(status)) + " players, frame " +
+      fixed(frames.average_seconds() * kMillisecondsPerSecond) + " ms average, " +
+      fixed(frames.worst_seconds * kMillisecondsPerSecond) + " ms worst (of " +
+      fixed(status.tick_seconds * kMillisecondsPerSecond) + "), " + fixed(status.traffic.received) + " B/s in, " +
+      fixed(status.traffic.sent) + " B/s out, up " + fixed(status.uptime_seconds) + " s";
+  return moment + since_start_line(status.totals);
 }
 
 }  // namespace redgem::server
