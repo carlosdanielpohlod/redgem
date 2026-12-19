@@ -45,8 +45,9 @@
 // A game keeps one key for all its builds (project/archive_key.hpp; new_archive_key makes it).
 //
 // What an archive says is never trusted: every size is bounded, every name must be one a game may
-// name (see safe_archive_name), and a file's bytes are checked against its CRC32 when read. An
-// archive that breaks any rule is refused whole, with a reason.
+// name (see safe_archive_name), and every file's bytes are checked against its CRC32 when the
+// archive opens (in pieces, so no file is held whole for the check) and again when read. An
+// archive that breaks any rule is refused whole, with a reason naming the damaged file.
 namespace redgem {
 
 inline constexpr std::size_t kArchiveMagicBytes = 8;
@@ -99,7 +100,8 @@ class ArchiveBytes {
 
 class GameArchive {
  public:
-  // An archive file, its table read and checked; nullopt with `error` saying why when it is not one.
+  // An archive file, its table read and every file's CRC32 checked; nullopt with `error` saying
+  // why (and naming the damaged file) when it is not one.
   static std::optional<GameArchive> open(const std::filesystem::path& file, std::string& error);
   // The same, for an archive held in memory.
   static std::optional<GameArchive> from_bytes(std::vector<std::uint8_t> bytes, std::string& error);
@@ -122,6 +124,9 @@ class GameArchive {
   bool index(const std::vector<std::uint8_t>& table, std::uint32_t count, std::uint64_t data_start, std::string& error);
   bool add(ArchiveEntry entry, std::uint64_t data_start, std::string& error);
   bool no_file_named_as_folder(std::string& error) const;
+  // Whether every file's bytes match its CRC32, read and inflated in pieces.
+  bool every_file_whole(std::string& error) const;
+  bool file_whole(const ArchiveEntry& entry, std::string& error) const;
   std::optional<std::vector<std::uint8_t>> stored_data(const ArchiveEntry& entry, std::string& error) const;
 
   std::shared_ptr<const ArchiveBytes> source_;

@@ -916,8 +916,9 @@ promise of how it will be closed.
   obfuscated with the game's key (`.archive_key`), which keeps casual extraction out. It is neither
   encrypted nor signed: the key is in the archive, so someone who reads the format can still
   extract it, and anyone can make another valid one. Its scripts are Ruby source, compressed, not
-  compiled. A file's CRC32 is checked when the file is read, not when the game starts: a game
-  whose archive has one damaged picture starts, and that picture fails to load. Names in it are
+  compiled. Every file's CRC32 is checked when the archive opens, so a game whose archive has one
+  damaged picture does not start, and the refusal names it; opening therefore reads the whole
+  archive once, in pieces, before the first level. Names in it are
   matched case included, even on Windows and macOS, whose own folders ignore case. A file read out
   of it is held twice for a moment (the archive's copy and the one handed to raylib or cgltf), and
   each read opens the archive file anew. A file that did not change keeps its bytes from one build

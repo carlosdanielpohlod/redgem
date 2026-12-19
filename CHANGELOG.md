@@ -203,6 +203,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A built game whose archive (`game.rgpak`) has one damaged file no longer starts and then
+  fails when that file is first read: every file's CRC32 is checked when the archive opens,
+  and the refusal names the damaged file. Opening reads the whole archive once, in pieces.
 - A mesh whose shape key is weighted past whole (`face.morph(:Smile, 2.5)`) is no longer culled
   where the key takes it: its culling bounds grow by the excess share of the keys' reach.
 - The sound listener shakes with `Camera.main`: a `Camera.shake` moves and turns the ears with the

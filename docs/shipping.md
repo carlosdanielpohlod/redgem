@@ -62,9 +62,10 @@ both are present. The editor's Play button and commands such as `redgem <game> -
 The archive is read-only. Saves, settings, bindings and crash reports are kept in the players'
 own folder (see [Notes](#notes)), never in it. A player refuses an archive whose header or table
 is damaged or was tampered with (a wrong header, a table cut short, sizes out of bounds, a name
-that reaches outside the game, a name given twice) and says why. Each file's checksum is checked
-when the file is read: a file whose bytes do not match is never handed to the game, and the error
-(a script's error, or a warning in the log for a picture or a sound) says the archive is damaged.
+that reaches outside the game, a name given twice) and says why. Every file's checksum is checked
+when the archive opens, before the game starts: an archive with one damaged picture does not
+start, and the error names that file. Opening reads the whole archive once, in pieces, so a large
+archive takes a moment longer to start; each file is checked again when it is read.
 Names in the archive are matched exactly, case included, on every system: a script that asks
 for `Player.rb` when the file is `player.rb` works loose on Windows and macOS, but not packed.
 It is not encryption: anyone with the file and the format below can list and extract it.

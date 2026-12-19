@@ -267,7 +267,7 @@ TEST_CASE("a truncated archive is refused, wherever it was cut") {
   }
 }
 
-TEST_CASE("a file whose bytes do not match its CRC32 is refused when read") {
+TEST_CASE("an archive with a file whose bytes do not match its CRC32 is refused when it opens") {
   const Scratch scratch;
   std::string error;
   Bytes bytes = archive_bytes(scratch, sample_inputs());
@@ -278,10 +278,11 @@ TEST_CASE("a file whose bytes do not match its CRC32 is refused when read") {
     Bytes damaged = bytes;
     const ArchiveEntry* entry = archive->find(name);
     damaged[static_cast<std::size_t>(entry->offset + entry->stored_size / 2)] ^= kFlipped;
-    const auto opened = GameArchive::from_bytes(damaged, error);
-    REQUIRE_MESSAGE(opened.has_value(), error);  // (the table is fine: the data is checked when read)
-    CHECK_FALSE(opened->read(*opened->find(name), kMaxArchiveEntryBytes, error).has_value());
+    // The table is fine and the game has not started: the damaged file is named at open, not
+    // when something first reads it.
+    CHECK_FALSE(GameArchive::from_bytes(damaged, error).has_value());
     CHECK(error.find(name) != std::string::npos);
+    CHECK(error.find("damaged") != std::string::npos);
   }
 }
 
@@ -380,7 +381,7 @@ TEST_CASE("a mounted archive is the game's folder: its files are read from it, a
   CHECK(game_files::is_file(game / "intruder.rb"));
 }
 
-TEST_CASE("a damaged file of a mounted archive is read as no file, and the log says why") {
+TEST_CASE("an archive with one damaged picture does not open, and the refusal names it") {
   const Scratch scratch;
   std::string error;
   Bytes bytes = archive_bytes(scratch, sample_inputs());
@@ -388,12 +389,9 @@ TEST_CASE("a damaged file of a mounted archive is read as no file, and the log s
   REQUIRE(archive.has_value());
   const ArchiveEntry* entry = archive->find("scene.glb");
   bytes[static_cast<std::size_t>(entry->offset)] ^= kFlipped;
-  auto damaged = GameArchive::from_bytes(bytes, error);
-  REQUIRE(damaged.has_value());
-  game_files::mount(scratch.dir / "game", std::move(*damaged));
-  const test::LogCapture log;
-  CHECK_FALSE(read_file_up_to(scratch.dir / "game" / "scene.glb", kMaxArchiveEntryBytes).has_value());
-  CHECK(log.contains("CRC32"));
+  CHECK_FALSE(GameArchive::from_bytes(bytes, error).has_value());
+  CHECK(error.find("scene.glb") != std::string::npos);
+  CHECK(error.find("CRC32") != std::string::npos);
 }
 
 TEST_CASE("an obfuscated archive gives back every file, while its bytes show none of them") {
@@ -457,9 +455,8 @@ TEST_CASE("a damaged obfuscated archive is refused: its table, a file's data, or
   const ArchiveEntry* script = archive->find("scripts/player.rb");
   Bytes data = bytes;
   data[static_cast<std::size_t>(script->offset + script->stored_size / kHalves)] ^= kFlipped;
-  const auto opened = GameArchive::from_bytes(data, error);
-  REQUIRE_MESSAGE(opened.has_value(), error);
-  CHECK_FALSE(opened->read(*opened->find("scripts/player.rb"), kMaxArchiveEntryBytes, error).has_value());
+  CHECK_FALSE(GameArchive::from_bytes(data, error).has_value());
+  CHECK(error.find("scripts/player.rb") != std::string::npos);
 }
 
 // The bytes a file takes in an archive, as they are on the disk.
