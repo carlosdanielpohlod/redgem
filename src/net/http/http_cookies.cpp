@@ -128,20 +128,20 @@ long long days_since_epoch(int year, int month, int day) {
 // The numbers of a date as Expires writes it ("Wed, 21 Oct 2026 07:28:00 GMT", its older shapes
 // too): the day, the month's name and the year are found wherever they stand, then the time.
 std::optional<std::time_t> expires_at(const std::string& text) {
-  const std::string lowered = lowered(text);
+  const std::string small = lowered(text);
   int month = -1;
   for (int at = 0; at < kMonthsInYear; ++at) {
-    if (lowered.find(kMonths[at]) != std::string::npos) month = at;
+    if (small.find(kMonths[at]) != std::string::npos) month = at;
   }
   std::vector<int> numbers;
-  for (std::size_t at = 0; at < lowered.size();) {
-    if (std::isdigit(static_cast<unsigned char>(lowered[at])) == 0) {
+  for (std::size_t at = 0; at < small.size();) {
+    if (std::isdigit(static_cast<unsigned char>(small[at])) == 0) {
       ++at;
       continue;
     }
     int number = 0;
-    while (at < lowered.size() && std::isdigit(static_cast<unsigned char>(lowered[at])) != 0) {
-      number = number * 10 + (lowered[at++] - '0');
+    while (at < small.size() && std::isdigit(static_cast<unsigned char>(small[at])) != 0) {
+      number = number * 10 + (small[at++] - '0');
     }
     numbers.push_back(number);
   }
