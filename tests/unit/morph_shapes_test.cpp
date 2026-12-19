@@ -176,11 +176,13 @@ TEST_CASE("the shape keys a copy shows go to the shader as (key, weight) pairs, 
   CHECK(laid == expected);
 }
 
-TEST_CASE("a part's deltas are laid out key after key, a position and a normal texel each vertex") {
+TEST_CASE("a part's deltas are laid out key after key, a position, normal and tangent texel each vertex") {
   constexpr std::size_t kVertices = 3;
+  constexpr float kTangentTurn = 2.0f;
   PrimitiveDesc part = lifted_row(kVertices);
   part.targets.push_back(part.targets.front());
   part.targets.back().normals.assign(kVertices * 3, 1.0f);
+  part.targets.back().tangents.assign(kVertices * 3, kTangentTurn);
   std::vector<float> texels(kFloatsPerTexel, 9.0f);  // a texel of another part already there
   const float first = append_morph_deltas(texels, part, kMaxTexels);
   CHECK(first == doctest::Approx(1.0f));
@@ -189,10 +191,14 @@ TEST_CASE("a part's deltas are laid out key after key, a position and a normal t
     return std::vector<float>(texels.begin() + static_cast<std::ptrdiff_t>(index * kFloatsPerTexel),
                               texels.begin() + static_cast<std::ptrdiff_t>((index + 1) * kFloatsPerTexel));
   };
-  // Key 0, vertex 2: lifted by 2, normal unturned; key 1, vertex 0: normal turned by (1, 1, 1).
-  CHECK(texel(1 + 2 * kTexelsPerMorphVertex) == std::vector<float>{0.0f, 2.0f, 0.0f, 0.0f});
-  CHECK(texel(1 + 2 * kTexelsPerMorphVertex + 1) == std::vector<float>{0.0f, 0.0f, 0.0f, 0.0f});
-  CHECK(texel(1 + kVertices * kTexelsPerMorphVertex + 1) == std::vector<float>{1.0f, 1.0f, 1.0f, 0.0f});
+  // Key 0, vertex 2: lifted by 2, normal and tangent unturned; key 1, vertex 0: its normal turned
+  // by (1, 1, 1) and its tangent by (2, 2, 2).
+  CHECK(texel(1 + 2 * kTexelsPerMorphVertex + kPositionDeltaTexel) == std::vector<float>{0.0f, 2.0f, 0.0f, 0.0f});
+  CHECK(texel(1 + 2 * kTexelsPerMorphVertex + kNormalDeltaTexel) == std::vector<float>{0.0f, 0.0f, 0.0f, 0.0f});
+  CHECK(texel(1 + 2 * kTexelsPerMorphVertex + kTangentDeltaTexel) == std::vector<float>{0.0f, 0.0f, 0.0f, 0.0f});
+  CHECK(texel(1 + kVertices * kTexelsPerMorphVertex + kNormalDeltaTexel) == std::vector<float>{1.0f, 1.0f, 1.0f, 0.0f});
+  CHECK(texel(1 + kVertices * kTexelsPerMorphVertex + kTangentDeltaTexel) ==
+        std::vector<float>{kTangentTurn, kTangentTurn, kTangentTurn, 0.0f});
 
   std::vector<float> full;
   CHECK(append_morph_deltas(full, part, kVertices) == doctest::Approx(kNoMorphs));  // no room
@@ -208,14 +214,42 @@ TEST_CASE("a vertex moves by each shape key it shows, times its weight") {
   CHECK(approx_equal(morphed_position(part, 2, {{5, 1.0f}}), Vec3{2.0f, 0.0f, 0.0f}, kTolerance));  // no such key
 }
 
+TEST_CASE("a vertex's tangent turns by each shape key it shows, times its weight") {
+  PrimitiveDesc part = lifted_row(kCorners);
+  for (std::size_t v = 0; v < kCorners; ++v) part.tangents.insert(part.tangents.end(), {1.0f, 0.0f, 0.0f, 1.0f});
+  // The key turns every tangent from +X toward +Y, whole; half of it lands between the two.
+  part.targets.front().tangents.assign(kCorners * 3, 0.0f);
+  for (std::size_t v = 0; v < kCorners; ++v) {
+    part.targets.front().tangents[v * 3] = -1.0f;
+    part.targets.front().tangents[v * 3 + 1] = 1.0f;
+  }
+  CHECK(approx_equal(morphed_tangent(part, 2, {}), Vec3{1.0f, 0.0f, 0.0f}, kTolerance));
+  CHECK(approx_equal(morphed_tangent(part, 2, {{0, 1.0f}}), Vec3{0.0f, 1.0f, 0.0f}, kTolerance));
+  CHECK(approx_equal(morphed_tangent(part, 2, {{0, 0.5f}}), Vec3{0.5f, 0.5f, 0.0f}, kTolerance));
+  CHECK(approx_equal(morphed_tangent(part, 2, {{5, 1.0f}}), Vec3{1.0f, 0.0f, 0.0f}, kTolerance));  // no such key
+  // A part without tangents of its own has none to turn, whatever its keys say.
+  part.tangents.clear();
+  CHECK(approx_equal(morphed_tangent(part, 2, {{0, 1.0f}}), Vec3::zero(), kTolerance));
+}
+
 TEST_CASE("a part cut into pieces keeps each shape key for the vertices of each piece") {
   constexpr std::size_t kVertices = 6;
   PrimitiveDesc part = lifted_row(kVertices);
   part.indices = {0, 1, 2, 3, 4, 5};
+  for (std::size_t v = 0; v < kVertices; ++v)
+    part.tangents.insert(part.tangents.end(), {static_cast<float>(v), 0.0f, 0.0f, -1.0f});
+  part.targets.front().tangents.assign(kVertices * 3, 0.0f);
+  for (std::size_t v = 0; v < kVertices; ++v) part.targets.front().tangents[v * 3 + 1] = static_cast<float>(v);
   const std::vector<PrimitiveDesc> pieces = split_primitive(part, kCorners);
   REQUIRE(pieces.size() == 2);
   REQUIRE(pieces[1].targets.size() == 1);
   CHECK(pieces[1].targets[0].positions.size() == pieces[1].positions.size());
   CHECK(y_of(pieces[1].targets[0].positions, 0) == doctest::Approx(3.0f));  // the second piece starts at vertex 3
   CHECK(pieces[1].targets[0].normals.empty());
+  // Its tangents come along too, the modeled ones and the key's, for the piece's own vertices.
+  REQUIRE(pieces[1].tangents.size() == pieces[1].positions.size() / 3 * 4);
+  CHECK(pieces[1].tangents[0] == doctest::Approx(3.0f));
+  CHECK(pieces[1].tangents[3] == doctest::Approx(-1.0f));  // the handedness of vertex 3
+  REQUIRE(pieces[1].targets[0].tangents.size() == pieces[1].positions.size());
+  CHECK(y_of(pieces[1].targets[0].tangents, 0) == doctest::Approx(3.0f));
 }

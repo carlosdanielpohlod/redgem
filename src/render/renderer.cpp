@@ -27,6 +27,7 @@ constexpr float kFullMotionBlur = 1.0f;
 constexpr int kPositionBuffer = 0;
 constexpr int kNormalBuffer = 2;
 constexpr int kColorBuffer = 3;
+constexpr int kTangentBuffer = 4;
 
 void update_vertex_colors(const Mesh& mesh, const PrimitiveDesc& primitive) {
   const auto count = vertex_count_of(primitive) * config::kChannelsPerColor;
@@ -41,6 +42,10 @@ void move_vertices(const Mesh& mesh, const PrimitiveDesc& primitive) {
   const int bytes = static_cast<int>(primitive.positions.size() * sizeof(float));
   UpdateMeshBuffer(mesh, kPositionBuffer, primitive.positions.data(), bytes, 0);
   UpdateMeshBuffer(mesh, kNormalBuffer, primitive.normals.data(), bytes, 0);
+  if (vertex_data_of(primitive).tangents && mesh.vboId[kTangentBuffer] != 0) {
+    const int tangent_bytes = static_cast<int>(primitive.tangents.size() * sizeof(float));
+    UpdateMeshBuffer(mesh, kTangentBuffer, primitive.tangents.data(), tangent_bytes, 0);
+  }
   update_vertex_colors(mesh, primitive);
 }
 

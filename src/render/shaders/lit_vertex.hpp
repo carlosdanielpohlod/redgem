@@ -23,8 +23,9 @@ namespace redgem::shaders {
 // matrices already lead to world space. A scattered copy may fade out (and in) at the ends of the
 // distances it is drawn at, and be lit as if it faced up (grass), as its record says. A part with
 // shape keys (morphFirst >= 0) moves each vertex, and turns its normal, by the keys its copy's
-// record points at, before its skeleton poses it (see morph_shapes.hpp). An impostor's quad turns
-// to the eye of the pass (impostor.hpp).
+// record points at, before its skeleton poses it (see morph_shapes.hpp); its tangent (a part
+// without tangents of its own is handed one of zero) turns with them, for a normal map's frame.
+// An impostor's quad turns to the eye of the pass (impostor.hpp).
 //
 // lit_vertex() puts its parts together: what it takes, where a copy's vertex is, and its main.
 inline constexpr const char* kVertexHead = R"GLSL(
@@ -35,6 +36,7 @@ invariant gl_Position;
 in vec3 vertexPosition;
 in vec2 vertexTexCoord;
 in vec3 vertexNormal;
+in vec4 vertexTangent;  // xyzw: a normal map's +U direction and its handedness; zero: none
 in vec4 vertexColor;
 in vec4 vertexBoneIds;
 in vec4 vertexBoneWeights;
@@ -126,14 +128,14 @@ float shapeKeysOf(sampler2D texels, int record) {
   return morphFirst < 0.0 ? NO_SHAPE_KEYS : texelOf(texels, record + MORPH_TEXEL).w;
 }
 
-// Where shape key `key`'s delta of this vertex's position is (its normal's is the next texel).
+// Where shape key `key`'s delta of this vertex's position is (its normal's and tangent's follow).
 int deltaOf(float key) {
   return int(morphFirst) + (int(key) * int(morphVertices) + gl_VertexID) * TEXELS_PER_MORPH_VERTEX;
 }
 
 // `base` moved by the shape keys whose pairs start at texel `first` of `texels`: their position
-// deltas (`part` 0) or their normal deltas (`part` 1), each times its weight. The pairs come
-// heaviest first and the unused ones weigh nothing, so the first of those ends them.
+// deltas, their normal deltas or their tangent deltas (`part` says which), each times its weight.
+// The pairs come heaviest first and the unused ones weigh nothing, so the first of those ends them.
 vec3 shaped(vec3 base, sampler2D texels, float first, int part) {
   if (first < 0.0) return base;
   for (int i = 0; i < MORPH_TEXELS; ++i) {
@@ -265,6 +267,7 @@ out vec2 fragTexCoord;                   // the base color's UV set
 out vec2 fragOtherTexCoord;              // the other one
 out vec4 fragColor;
 out vec3 fragNormal;
+out vec4 fragTangent;  // in the world, its w the handedness; xyz zero: the part has no tangents
 flat out vec3 fragTint;
 flat out float fragGlow;                 // times the material's glow, per copy
 flat out vec4 fragCopy;                  // kept as it fades out (x) and in (y), lit as facing up (z), of blades (w)
@@ -299,6 +302,13 @@ void main() {
   fragOtherTexCoord = drawsBlades() ? blade.uv : otherUv();
   fragColor = drawsBlades() ? bladeColor(blade) : vertexColor;
   fragNormal = normalize(normalToWorld * shaped(blade.normal, frameTexels, shapes, NORMAL_DELTA));
+  // The tangent a normal map is read in: the part's own, turned by its shape keys and placed as
+  // its normal is. Blades and impostors have none of their own. A copy mirrored by its placing
+  // (a negative determinant) reads its picture the other way round, so its handedness turns.
+  vec3 tangent = (drawsBlades() || drawsImpostor()) ? vec3(0.0) : vertexTangent.xyz;
+  if (dot(tangent, tangent) > 0.0) tangent = shaped(tangent, frameTexels, shapes, TANGENT_DELTA);
+  float handedness = determinant(normalToWorld) < 0.0 ? -vertexTangent.w : vertexTangent.w;
+  fragTangent = vec4(normalToWorld * tangent, handedness);
   fragTint = look.rgb;
   fragBladeAcross = blade.across;
   noteMotion(world, record, toWorld, position, ground);
@@ -317,6 +327,7 @@ inline std::string shape_key_limits() {
          constant("int", "TEXELS_PER_MORPH_VERTEX", std::to_string(render_math::kTexelsPerMorphVertex)) +
          constant("int", "POSITION_DELTA", std::to_string(render_math::kPositionDeltaTexel)) +
          constant("int", "NORMAL_DELTA", std::to_string(render_math::kNormalDeltaTexel)) +
+         constant("int", "TANGENT_DELTA", std::to_string(render_math::kTangentDeltaTexel)) +
          constant("float", "NO_SHAPE_KEYS", std::to_string(render_math::kNoMorphs));
 }
 

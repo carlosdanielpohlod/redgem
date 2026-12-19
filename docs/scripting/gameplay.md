@@ -1676,7 +1676,9 @@ face.morph(:Smile)         # => 0.7 (nil when no part has that key)
 ```
 
 Each copy of a mesh shows its own weights, the eight heaviest at most at once. A clip that moves a
-key sets it again every frame it plays, as it does a bone.
+key sets it again every frame it plays, as it does a bone. A key turns the mesh's normals and,
+where the model carries tangents of its own, its tangents too, so a normal map's bumps turn with
+the face they are on.
 
 ## Save progress
 

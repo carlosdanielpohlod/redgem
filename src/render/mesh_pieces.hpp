@@ -19,6 +19,7 @@ struct VertexData {
   bool texcoords = false;
   bool texcoords1 = false;  // the second UV set (see PrimitiveDesc::texcoords1)
   bool colors = false;
+  bool tangents = false;  // a tangent (xyzw) a vertex (see PrimitiveDesc::tangents)
   bool skin = false;
 };
 

@@ -70,6 +70,7 @@ class PrimitiveSplitter {
     if (has_.texcoords1)
       append_vertex_values(piece_.texcoords1, source_.texcoords1, vertex, config::kFloatsPerTexcoord);
     if (has_.colors) append_vertex_values(piece_.colors, source_.colors, vertex, config::kChannelsPerColor);
+    if (has_.tangents) append_vertex_values(piece_.tangents, source_.tangents, vertex, config::kFloatsPerTangent);
     copy_target_deltas(vertex);
     if (!has_.skin) return;
     append_vertex_values(piece_.joints, source_.joints, vertex, config::kJointsPerVertex);
@@ -82,6 +83,9 @@ class PrimitiveSplitter {
       append_vertex_values(piece_.targets[t].positions, from.positions, vertex, config::kFloatsPerPosition);
       if (!from.normals.empty()) {
         append_vertex_values(piece_.targets[t].normals, from.normals, vertex, config::kFloatsPerNormal);
+      }
+      if (!from.tangents.empty()) {
+        append_vertex_values(piece_.targets[t].tangents, from.tangents, vertex, config::kFloatsPerTangentDelta);
       }
     }
   }
@@ -107,6 +111,7 @@ VertexData vertex_data_of(const PrimitiveDesc& primitive) {
   has.texcoords = primitive.texcoords.size() == vertex_count * config::kFloatsPerTexcoord;
   has.texcoords1 = primitive.texcoords1.size() == vertex_count * config::kFloatsPerTexcoord;
   has.colors = primitive.colors.size() == vertex_count * config::kChannelsPerColor;
+  has.tangents = primitive.tangents.size() == vertex_count * config::kFloatsPerTangent;
   has.skin = primitive.joints.size() == influences && primitive.weights.size() == influences;
   return has;
 }

@@ -118,6 +118,9 @@ nlohmann::json append_attributes(GlbFile& glb, const PrimitiveDesc& primitive, c
   if (!primitive.texcoords1.empty()) {
     attributes[kSecondTexcoordAttribute] = append_vertex_stream(glb, primitive.texcoords1, vertices, kVec2Type);
   }
+  if (primitive.tangents.size() == vertices * config::kFloatsPerTangent) {
+    attributes[kTangentAttribute] = append_vertex_stream(glb, primitive.tangents, vertices, kVec4Type);
+  }
   return attributes;
 }
 

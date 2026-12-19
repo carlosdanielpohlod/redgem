@@ -25,6 +25,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- A mesh's own tangents (glTF's `TANGENT`) are read and a normal map is lit in their frame, and a
+  shape key's tangent deltas turn them with the key, as its normal deltas turn the normals. A mesh
+  whose file gives no tangents keeps the frame built from screen-space derivatives, which follows
+  its shape keys through the moved surface.
 - `HTTP` sends cookies: `cookies: { "session" => "7" }` on any verb, refused at once when a name
   is not one word or a value holds `;` or a line break. An answer's cookies come back one by one
   as `response.set_cookies`, each `Set-Cookie` as it came (a redirect's own included), instead of
