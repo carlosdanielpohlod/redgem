@@ -198,6 +198,10 @@ environment object, its [settings](#environment) are checked as `environment` ch
 | meters, 0.001 to 2 | `suspension_travel` |
 | bounces a second, 0.001 to 20 | `suspension_frequency` |
 | times the usual car's grip, 0 to 4 | `tire_grip` |
+| a whole number, 1 to 10 | `gear_count` |
+| a gear ratio, 0.1 to 10 | `first_gear_ratio`, `top_gear_ratio` |
+| a share of `engine_torque`, 0 to 1 | `low_rpm_torque`, `high_rpm_torque` |
+| a share of the redline, 0.01 to 0.99 | `torque_peak_at` |
 | a whole number, 1 to 16 | `lod_level` |
 | pixels, a power of two from 256 to 4096 | `impostor_atlas` |
 | a whole number, 4 to 32 | `impostor_views` |

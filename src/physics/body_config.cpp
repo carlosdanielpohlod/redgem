@@ -200,6 +200,38 @@ constexpr TuningRange kFrequencyRange{props::kSuspensionFrequency, kLeastVehicle
                                       config::kMostSuspensionFrequency};
 constexpr TuningRange kDampingRange{props::kSuspensionDamping, 0.0f, config::kMostSuspensionDamping};
 constexpr TuningRange kGripRange{props::kTireGrip, 0.0f, config::kMostTireGrip};
+constexpr TuningRange kFirstGearRange{props::kFirstGearRatio, config::kLeastGearRatio, config::kMostGearRatio};
+constexpr TuningRange kTopGearRange{props::kTopGearRatio, config::kLeastGearRatio, config::kMostGearRatio};
+constexpr TuningRange kLowTorqueRange{props::kLowRpmTorque, 0.0f, config::kMostTorqueShare};
+constexpr TuningRange kPeakAtRange{props::kTorquePeakAt, config::kLeastTorquePeakAt, config::kMostTorquePeakAt};
+constexpr TuningRange kHighTorqueRange{props::kHighRpmTorque, 0.0f, config::kMostTorqueShare};
+
+// How many forward gears: a whole number, or the usual car's with a warning.
+void read_gear_count(const PropertyMap& props, BodyConfig& config) {
+  const std::optional<double> asked = get_number(props, props::kGearCount);
+  if (!asked) return;
+  if (std::isfinite(*asked) && std::floor(*asked) == *asked && *asked >= 1.0 && *asked <= config::kMostGearCount) {
+    config.vehicle.gear_count = static_cast<int>(*asked);
+    return;
+  }
+  std::ostringstream warning;
+  warning << props::kGearCount << " must be a whole number from 1 to " << config::kMostGearCount << ", using "
+          << config.vehicle.gear_count;
+  config.warnings.push_back(warning.str());
+}
+
+// First gear is the shortest (the biggest ratio): a pair the other way round is no gearbox, so
+// both go back to the usual car's, with a warning.
+void settle_gear_ratios(BodyConfig& config) {
+  VehicleTuning& tuning = config.vehicle;
+  if (tuning.first_gear_ratio >= tuning.top_gear_ratio) return;
+  std::ostringstream warning;
+  warning << props::kFirstGearRatio << " must be at least " << props::kTopGearRatio << ", using "
+          << config::kVehicleFirstGearRatio << " and " << config::kVehicleTopGearRatio;
+  config.warnings.push_back(warning.str());
+  tuning.first_gear_ratio = config::kVehicleFirstGearRatio;
+  tuning.top_gear_ratio = config::kVehicleTopGearRatio;
+}
 
 void read_vehicle(const PropertyMap& props, BodyConfig& config) {
   if (config.type != BodyType::Vehicle) return;
@@ -210,6 +242,13 @@ void read_vehicle(const PropertyMap& props, BodyConfig& config) {
   read_tuning(props, kFrequencyRange, tuning.suspension_frequency, config);
   read_tuning(props, kDampingRange, tuning.suspension_damping, config);
   read_tuning(props, kGripRange, tuning.tire_grip, config);
+  read_gear_count(props, config);
+  read_tuning(props, kFirstGearRange, tuning.first_gear_ratio, config);
+  read_tuning(props, kTopGearRange, tuning.top_gear_ratio, config);
+  settle_gear_ratios(config);
+  read_tuning(props, kLowTorqueRange, tuning.low_rpm_torque, config);
+  read_tuning(props, kPeakAtRange, tuning.torque_peak_at, config);
+  read_tuning(props, kHighTorqueRange, tuning.high_rpm_torque, config);
 }
 
 }  // namespace

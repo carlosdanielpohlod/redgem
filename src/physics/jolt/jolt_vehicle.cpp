@@ -1,5 +1,7 @@
 #include "physics/jolt/jolt_vehicle.hpp"
 
+#include <cmath>
+
 #include <Jolt/Physics/Vehicle/VehicleCollisionTester.h>
 #include <Jolt/Physics/Vehicle/WheeledVehicleController.h>
 
@@ -69,11 +71,38 @@ std::vector<AxleLayout::Axle> driven_axles(const AxleLayout& layout, VehicleDriv
   return layout.axles;
 }
 
+// The forward gears, first to top, each the same share smaller than the one before; reverse the
+// same share bigger than first as the usual car's is.
+void gear_box(const VehicleTuning& tuning, JPH::WheeledVehicleControllerSettings& controller) {
+  auto& ratios = controller.mTransmission.mGearRatios;
+  ratios.clear();
+  const int steps = tuning.gear_count - 1;
+  for (int gear = 0; gear < tuning.gear_count; ++gear) {
+    const float share = steps == 0 ? 0.0f : static_cast<float>(gear) / static_cast<float>(steps);
+    ratios.push_back(tuning.first_gear_ratio * std::pow(tuning.top_gear_ratio / tuning.first_gear_ratio, share));
+  }
+  const float reverse = tuning.first_gear_ratio * config::kVehicleReverseGearRatio / config::kVehicleFirstGearRatio;
+  controller.mTransmission.mReverseGearRatios.clear();
+  controller.mTransmission.mReverseGearRatios.push_back(-reverse);
+}
+
+// The engine's torque curve: the share of its most torque at low revs, peaking at the whole of
+// it partway to the redline, and the share left there.
+void torque_curve(const VehicleTuning& tuning, JPH::WheeledVehicleControllerSettings& controller) {
+  auto& curve = controller.mEngine.mNormalizedTorque;
+  curve.mPoints.clear();
+  curve.AddPoint(0.0f, tuning.low_rpm_torque);
+  curve.AddPoint(tuning.torque_peak_at, 1.0f);
+  curve.AddPoint(1.0f, tuning.high_rpm_torque);
+}
+
 // An engine whose torque is shared equally between the axles it drives.
 JPH::Ref<JPH::WheeledVehicleControllerSettings> controller_settings(const std::vector<WheelDesc>& wheels,
                                                                     const VehicleTuning& tuning) {
   JPH::Ref<JPH::WheeledVehicleControllerSettings> controller = new JPH::WheeledVehicleControllerSettings();
   controller->mEngine.mMaxTorque = tuning.engine_torque;
+  torque_curve(tuning, *controller);
+  gear_box(tuning, *controller);
   const std::vector<AxleLayout::Axle> driven = driven_axles(layout_axles(wheels), tuning.drive);
   const float torque_share = driven.empty() ? 0.0f : 1.0f / static_cast<float>(driven.size());
   for (const AxleLayout::Axle& axle : driven) {

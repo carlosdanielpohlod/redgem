@@ -43,6 +43,16 @@ constexpr double kLongTravel = 0.8;    // meters of suspension travel, against 0
 constexpr float kHigherBy = 0.1f;      // meters the longer suspension holds the chassis up, at least
 constexpr double kStiffSpring = 3.0;   // bounces a second
 constexpr double kIceGrip = 0.05;      // times the usual car's hold on the road: near enough ice
+constexpr double kThreeGears = 3.0;
+constexpr double kShortFirstGear = 3.5;
+constexpr double kLongTopGear = 0.6;
+constexpr double kWeakLowTorque = 0.4;   // share of the engine's most torque at low revs
+constexpr double kEarlyPeak = 0.5;       // share of the redline where the torque peaks
+constexpr double kFadingHighTorque = 0.6;
+constexpr double kTallFirstGear = 0.3;   // against the usual 2.66: hardly any pull away
+constexpr double kTallTopGear = 0.1;
+constexpr double kLatePeak = 0.95;       // the torque only arrives near the redline
+constexpr float kSlower = 0.8f;          // of the default car's speed after the same time at full throttle
 
 Bounds box_bounds(Vec3 half) {
   Bounds bounds;
@@ -117,7 +127,13 @@ TEST_CASE("a vehicle's drive, torque and suspension come from its props, and wro
                                                    {"suspension_travel", kLongTravel},
                                                    {"suspension_frequency", kStiffSpring},
                                                    {"suspension_damping", 0.0},
-                                                   {"tire_grip", kIceGrip}});
+                                                   {"tire_grip", kIceGrip},
+                                                   {"gear_count", kThreeGears},
+                                                   {"first_gear_ratio", kShortFirstGear},
+                                                   {"top_gear_ratio", kLongTopGear},
+                                                   {"low_rpm_torque", kWeakLowTorque},
+                                                   {"torque_peak_at", kEarlyPeak},
+                                                   {"high_rpm_torque", kFadingHighTorque}});
   CHECK(tuned.warnings.empty());
   CHECK(tuned.vehicle.drive == VehicleDrive::Rear);
   CHECK(tuned.vehicle.engine_torque == doctest::Approx(kWeakTorque));
@@ -126,12 +142,36 @@ TEST_CASE("a vehicle's drive, torque and suspension come from its props, and wro
   CHECK(tuned.vehicle.suspension_damping == doctest::Approx(0.0));
   CHECK(tuned.vehicle.tire_grip == doctest::Approx(kIceGrip));
   CHECK(standard.tire_grip == doctest::Approx(config::kVehicleTireGrip));
+  CHECK(tuned.vehicle.gear_count == static_cast<int>(kThreeGears));
+  CHECK(tuned.vehicle.first_gear_ratio == doctest::Approx(kShortFirstGear));
+  CHECK(tuned.vehicle.top_gear_ratio == doctest::Approx(kLongTopGear));
+  CHECK(tuned.vehicle.low_rpm_torque == doctest::Approx(kWeakLowTorque));
+  CHECK(tuned.vehicle.torque_peak_at == doctest::Approx(kEarlyPeak));
+  CHECK(tuned.vehicle.high_rpm_torque == doctest::Approx(kFadingHighTorque));
+  CHECK(standard.gear_count == config::kVehicleGearCount);
+  CHECK(standard.first_gear_ratio == doctest::Approx(config::kVehicleFirstGearRatio));
+  CHECK(standard.top_gear_ratio == doctest::Approx(config::kVehicleTopGearRatio));
+  CHECK(standard.low_rpm_torque == doctest::Approx(config::kVehicleLowRpmTorque));
+  CHECK(standard.torque_peak_at == doctest::Approx(config::kVehicleTorquePeakAt));
+  CHECK(standard.high_rpm_torque == doctest::Approx(config::kVehicleHighRpmTorque));
   const BodyConfig wrong = body_config_from_props({{"body", std::string("vehicle")},
                                                    {"drive", std::string("sideways")},
                                                    {"engine_torque", -1.0},
                                                    {"suspension_damping", 2.0},
-                                                   {"tire_grip", -1.0}});
-  CHECK(wrong.warnings.size() == 4);
+                                                   {"tire_grip", -1.0},
+                                                   {"gear_count", 2.5},
+                                                   {"first_gear_ratio", kLongTopGear},
+                                                   {"top_gear_ratio", kShortFirstGear},
+                                                   {"low_rpm_torque", -0.1},
+                                                   {"torque_peak_at", 1.0},
+                                                   {"high_rpm_torque", 2.0}});
+  CHECK(wrong.warnings.size() == 9);
+  CHECK(wrong.vehicle.gear_count == config::kVehicleGearCount);
+  CHECK(wrong.vehicle.first_gear_ratio == doctest::Approx(config::kVehicleFirstGearRatio));
+  CHECK(wrong.vehicle.top_gear_ratio == doctest::Approx(config::kVehicleTopGearRatio));
+  CHECK(wrong.vehicle.low_rpm_torque == doctest::Approx(config::kVehicleLowRpmTorque));
+  CHECK(wrong.vehicle.torque_peak_at == doctest::Approx(config::kVehicleTorquePeakAt));
+  CHECK(wrong.vehicle.high_rpm_torque == doctest::Approx(config::kVehicleHighRpmTorque));
   CHECK(wrong.vehicle.tire_grip == doctest::Approx(config::kVehicleTireGrip));
   CHECK(wrong.vehicle.drive == VehicleDrive::All);
   CHECK(wrong.vehicle.engine_torque == doctest::Approx(config::kVehicleEngineMaxTorque));
@@ -166,6 +206,21 @@ TEST_CASE("tires with little grip spin where the usual car's drive away") {
   }
   CHECK(standard->vehicle_forward_speed(kCar) > kMinCruiseSpeed);
   CHECK(icy->vehicle_forward_speed(kCar) < standard->vehicle_forward_speed(kCar) * kMuchSlower);
+}
+
+TEST_CASE("tall gears and a late torque peak drive slower than the usual car") {
+  auto standard = world_with_car();
+  auto tall = world_with_car(
+      {{"gear_count", kThreeGears}, {"first_gear_ratio", kTallFirstGear}, {"top_gear_ratio", kTallTopGear}});
+  auto peaky = world_with_car({{"low_rpm_torque", 0.0}, {"torque_peak_at", kLatePeak}, {"high_rpm_torque", 0.0}});
+  for (PhysicsWorld* world : {standard.get(), tall.get(), peaky.get()}) {
+    run(*world, kSettleSteps);
+    world->set_vehicle_input(kCar, kFullThrottle);
+    run(*world, kDriveSteps);
+  }
+  CHECK(standard->vehicle_forward_speed(kCar) > kMinCruiseSpeed);
+  CHECK(tall->vehicle_forward_speed(kCar) < standard->vehicle_forward_speed(kCar) * kMuchSlower);
+  CHECK(peaky->vehicle_forward_speed(kCar) < standard->vehicle_forward_speed(kCar) * kSlower);
 }
 
 TEST_CASE("a longer suspension holds the car higher") {
