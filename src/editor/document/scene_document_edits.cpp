@@ -4,9 +4,12 @@
 #include "editor/document/scene_document.hpp"
 
 #include <algorithm>
+#include <iterator>
+#include <vector>
 
 #include "editor/document/material_textures.hpp"
 #include "editor/node_tree.hpp"
+#include "scene/props.hpp"
 
 namespace redgem {
 namespace {
@@ -14,6 +17,25 @@ namespace {
 using namespace node_tree;
 
 constexpr int kFirstCopySuffix = 1;  // "Crate.001" is the first name tried after "Crate"
+// What a level of detail copies of its mesh object's props (editor/lod_levels.cpp): a change to
+// one of them on the object reaches its levels in the same edit, so a level keeps looking like it.
+constexpr const char* kLevelDrawnProps[] = {props::kTint,    props::kGlow,        props::kCastShadow, props::kSway,
+                                            props::kVisible, props::kVisibleFrom, props::kVisibleTo,  props::kViewModel};
+
+bool drawn_by_levels(const std::string& key) {
+  return std::any_of(std::begin(kLevelDrawnProps), std::end(kLevelDrawnProps),
+                     [&key](const char* drawn) { return key == drawn; });
+}
+
+// The children of `index` that are levels of detail of its mesh.
+std::vector<int> level_children(const SceneDesc& desc, int index) {
+  std::vector<int> levels;
+  for (const int child : desc.nodes.at(index).children) {
+    const NodeDesc& node = desc.nodes.at(child);
+    if (node.mesh != kNoIndex && node.props.count(props::kLodLevel) > 0) levels.push_back(child);
+  }
+  return levels;
+}
 
 }  // namespace
 
@@ -32,12 +54,16 @@ void SceneDocument::set_local(int index, const Transform& local, bool record) {
 void SceneDocument::set_prop(int index, const std::string& key, const PropertyValue& value, bool record) {
   if (record) checkpoint();
   desc_.nodes.at(index).props[key] = value;
+  if (drawn_by_levels(key))
+    for (const int level : level_children(desc_, index)) desc_.nodes.at(level).props[key] = value;
   touch();
 }
 
 void SceneDocument::remove_prop(int index, const std::string& key, bool record) {
   if (record) checkpoint();
   desc_.nodes.at(index).props.erase(key);
+  if (drawn_by_levels(key))
+    for (const int level : level_children(desc_, index)) desc_.nodes.at(level).props.erase(key);
   touch();
 }
 
