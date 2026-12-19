@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <stdexcept>
 #include <utility>
 
@@ -180,11 +181,12 @@ Json paint(const Options& options, const Json& args) {
 }
 
 // The layer of `layers` the call names, by its name.
-int layer_named(const TerrainLayers& layers, const std::string& layer) {
-  for (int index = 0; index < static_cast<int>(layers.layers.size()); ++index)
-    if (layers.layers[static_cast<std::size_t>(index)].name == layer) return index;
+int layer_index(const TerrainLayers& layers, const std::string& layer) {
+  const int index = ::redgem::layer_named(layers, layer);
+  if (index != kNoLayer) return index;
+  const Lines known = layer_names(layers);
   std::string names;
-  for (const std::string& name : layer_names(layers)) names += (names.empty() ? "" : ", ") + name;
+  for (const std::string& name : known) names += (names.empty() ? "" : ", ") + name;
   throw wrong(layers.name + " has no layer " + layer + " (its layers: " + names + ")");
 }
 
@@ -206,9 +208,9 @@ LayerBrush brush_of(const Json& args, const TerrainLayers& layers, const Transfo
   if (strength == 0.0) throw wrong("strength must be more than 0, not 0");
   const double falloff = number_in(args, "falloff", kDefaultBrushFalloff, 0.0, 1.0, "0 to 1");
   Vec3 center;
-  center.x = static_cast<float>(args.at("center").at(0).get<double>());
+  center.x = static_cast<float>(args.at("center").at(std::size_t{0}).get<double>());
   center.y = world.position.y;
-  center.z = static_cast<float>(args.at("center").at(1).get<double>());
+  center.z = static_cast<float>(args.at("center").at(std::size_t{1}).get<double>());
   const Vec3 offset = rotate(conjugate(world.rotation), center - world.position);
   LayerBrush stroke;
   stroke.x = offset.x / world.scale.x;
@@ -218,7 +220,7 @@ LayerBrush brush_of(const Json& args, const TerrainLayers& layers, const Transfo
     throw wrong("the object is scaled flat, so a brush in the scene has no size on it");
   stroke.strength = static_cast<float>(strength);
   stroke.falloff = static_cast<float>(falloff);
-  stroke.layer = layer_named(layers, args.at("layer").get<std::string>());
+  stroke.layer = layer_index(layers, args.at("layer").get<std::string>());
   return stroke;
 }
 
@@ -246,14 +248,13 @@ Json brush_action(const Options& options, const Json& args) {
   if (!layers) throw wrong(error);
   const LayerBrush stroke = brush_of(args, *layers, scene_world_transform(desc, opened_object.index));
   const std::size_t texels = brush_layer(*layers, desc.meshes[static_cast<std::size_t>(node.mesh)].bounds, stroke);
-  if (texels == 0)
+  if (texels == std::size_t{0})
     throw wrong("the brush changed no weights on " + object +
                 ": its center may miss the terrain, or its strength is too faint; nothing was written");
   if (!write_splat_pictures(options.game, *layers, error)) return tool_result(error, true);
   return tool_result("painted " + args.at("layer").get<std::string>() + " on " + object + ": " +
                      std::to_string(texels) + " texels changed; weights in " + weights_files(*layers) + "\n");
 }
-
 
 using Action = Json (*)(const Options&, const Json&);
 struct Known {
