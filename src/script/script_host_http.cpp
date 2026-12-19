@@ -55,9 +55,12 @@ mrb_value text_or_nil(mrb_state* mrb, const std::string& text) {
 // headers, each as it came.
 std::vector<mrb_value> answer_arguments(mrb_state* mrb, const net::HttpResult& result) {
   const net::HttpResponse& response = result.response;
-  return {mrb_int_value(mrb, result.id),        mrb_int_value(mrb, response.status),
-          headers_value(mrb, response.headers), binding::text_value(mrb, response.body),
-          text_or_nil(mrb, response.error),     text_or_nil(mrb, response.url),
+  return {mrb_int_value(mrb, result.id),
+          mrb_int_value(mrb, response.status),
+          headers_value(mrb, response.headers),
+          binding::text_value(mrb, response.body),
+          text_or_nil(mrb, response.error),
+          text_or_nil(mrb, response.url),
           set_cookies_value(mrb, response.set_cookies)};
 }
 

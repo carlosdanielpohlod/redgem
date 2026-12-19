@@ -44,6 +44,13 @@ void blend_decal(bool paint) {
   rlSetBlendMode(RL_BLEND_CUSTOM_SEPARATE);
 }
 
+// Switching how marks mix: what is batched so far goes out under the old way first.
+void mix_as(bool paint, const Shader& shader, int paint_switch) {
+  rlDrawRenderBatchActive();
+  blend_decal(paint);
+  send(shader, paint_switch, paint ? render_math::kOn : render_math::kOff);
+}
+
 // (The picture is given after rlBegin: a batch that turns to triangles starts on the blank one.)
 void send_corners(const std::vector<DecalCorner>& corners, const Texture2D& picture, const redgem::Color& color) {
   rlBegin(RL_TRIANGLES);
@@ -93,15 +100,11 @@ void Renderer::Impl::draw_decals() {
   begin_decals();
   // In the order placed (a later mark lies over an earlier one), switching how they mix only when
   // the next mark mixes the other way: the batch is flushed there, and only there.
-  bool painting = false;
-  bool mixing_set = false;
+  bool painting = !frame_decals.front().paint;  // the other way, so the first mark switches it
   for (const FrameDecal& decal : frame_decals) {
-    if (!mixing_set || decal.paint != painting) {
-      rlDrawRenderBatchActive();
+    if (decal.paint != painting) {
       painting = decal.paint;
-      mixing_set = true;
-      blend_decal(painting);
-      send(decal_shader, decal_paint, painting ? render_math::kOn : render_math::kOff);
+      mix_as(painting, decal_shader, decal_paint);
     }
     send_corners(decal.corners, *decal.picture, decal.color);
   }

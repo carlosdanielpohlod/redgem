@@ -33,7 +33,7 @@ module HTTP
   class Response
     attr_reader :status, :headers, :body, :error, :url, :set_cookies
 
-    def initialize(status, headers, body, error, url = nil, set_cookies = [])
+    def initialize(status, headers, body, error, url: nil, set_cookies: [])
       @status = status
       @headers = headers   # names in lower case: response.headers["content-type"]
       @body = body
@@ -65,17 +65,20 @@ module HTTP
 
     # json: sends a value as JSON (a hash, an array...); body: sends a text as it is.
     def post(url, json: nil, body: nil, headers: {}, cookies: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
-      request(:post, url, json: json, body: body, headers: headers, cookies: cookies, timeout: timeout,
+      request(:post, url,
+              json: json, body: body, headers: headers, cookies: cookies, timeout: timeout,
               redirects: redirects, &)
     end
 
     def put(url, json: nil, body: nil, headers: {}, cookies: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
-      request(:put, url, json: json, body: body, headers: headers, cookies: cookies, timeout: timeout,
+      request(:put, url,
+              json: json, body: body, headers: headers, cookies: cookies, timeout: timeout,
               redirects: redirects, &)
     end
 
     def patch(url, json: nil, body: nil, headers: {}, cookies: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
-      request(:patch, url, json: json, body: body, headers: headers, cookies: cookies, timeout: timeout,
+      request(:patch, url,
+              json: json, body: body, headers: headers, cookies: cookies, timeout: timeout,
               redirects: redirects, &)
     end
 
@@ -94,7 +97,8 @@ module HTTP
     # Called by the engine with the answer to request `id`: its status, headers, body, error, url
     # and the Set-Cookie headers it carried.
     def __answer(id, *answer)
-      @waiting.delete(id)&.call(Response.new(*answer))
+      status, headers, body, error, url, set_cookies = answer
+      @waiting.delete(id)&.call(Response.new(status, headers, body, error, url: url, set_cookies: set_cookies || []))
     end
 
     # Called by the engine when a level is loaded: the blocks waiting belonged to the old one.
