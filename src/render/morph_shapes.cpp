@@ -93,14 +93,25 @@ float append_morph_deltas(std::vector<float>& texels, const PrimitiveDesc& part,
   return static_cast<float>(first);
 }
 
+Vec3 shape_key_reach(const MeshDesc& mesh) {
+  Vec3 reach = Vec3::zero();
+  for (const PrimitiveDesc& part : mesh.primitives) reach = farther(reach, shape_key_reach(part));
+  return reach;
+}
+
 Bounds drawn_bounds(const MeshDesc& mesh) {
   Bounds bounds = mesh.bounds;
   if (!bounds.valid) return bounds;
-  Vec3 reach = Vec3::zero();
-  for (const PrimitiveDesc& part : mesh.primitives) reach = farther(reach, shape_key_reach(part));
+  const Vec3 reach = shape_key_reach(mesh);
   bounds.min = bounds.min - reach;
   bounds.max = bounds.max + reach;
   return bounds;
+}
+
+float morph_excess(const std::vector<float>& weights) {
+  float heaviest = 0.0f;
+  for (const float weight : weights) heaviest = std::max(heaviest, std::fabs(weight));
+  return std::max(0.0f, heaviest - 1.0f);
 }
 
 namespace {

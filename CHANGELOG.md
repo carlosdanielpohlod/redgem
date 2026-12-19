@@ -203,6 +203,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A mesh whose shape key is weighted past whole (`face.morph(:Smile, 2.5)`) is no longer culled
+  where the key takes it: its culling bounds grow by the excess share of the keys' reach.
 - A camera's far limit (`camera_far`, the inspector's Far, a glTF camera's `zfar`) is used: the view
   stopped at 1000 m whatever it said, which cut far hills off. A camera that names none still sees
   1000 m. One set nearer than that now hides what is past it: raise it if a scene loses its distance.
