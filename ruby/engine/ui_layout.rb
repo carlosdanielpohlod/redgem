@@ -281,14 +281,18 @@ module UI
     # every letter of a script written without spaces (each such letter a piece of its own).
     def pieces(word)
       letters = UI.letters_of(word)
+      pieces, piece = build_pieces(letters)
+      pieces << piece unless piece.empty?
+      pieces
+    end
+
+    def build_pieces(letters)
       pieces = []
       piece = ""
       letters.each_with_index do |letter, at|
-        piece += letter
-        pieces, piece = cut(pieces, piece, letters, at)
+        pieces, piece = cut(pieces, piece + letter, letters, at)
       end
-      pieces << piece unless piece.empty?
-      pieces
+      [pieces, piece]
     end
 
     # The pieces and the piece being built, after a letter: the piece is done where a
