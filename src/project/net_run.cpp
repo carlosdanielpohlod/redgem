@@ -147,37 +147,49 @@ int frames_ms(int frames, int tick_hz) {
   return static_cast<int>(std::lround(frames * kMillisecondsPerSecond / tick_hz));
 }
 
-// What the guests' links do to what they carry: whole frames of the game, said as the
-// milliseconds they are, how far the hold varies, and what share of the datagrams is dropped.
-std::string impairment_text(int frames, int jitter_frames, int drop_percent, int tick_hz,
-                            const GameSettings& settings) {
-  std::string text;
-  if (frames > 0) {
-    const int lag_ms = frames_ms(frames, tick_hz);
-    const int round_trip = 2 * lag_ms;
-    text = "each guest's link holds what it carries " + std::to_string(frames) + " frames (" +
-           std::to_string(lag_ms) + " ms) each way";
-    if (jitter_frames > 0)
-      text += ", varying by up to " + std::to_string(jitter_frames) + " frames (" +
-              std::to_string(frames_ms(jitter_frames, tick_hz)) +
-              " ms) either way from chunk to chunk, and no two guests alike";
-    text += ": what a guest does reaches the host " + std::to_string(round_trip) +
-            " ms after the host's world it saw, and more";
-    if (2 * (lag_ms + frames_ms(jitter_frames, tick_hz)) > settings.max_rewind_ms)
-      text += jitter_frames > 0 ? ", past max_rewind_ms when the lag is at its worst: its shots are judged at "
-                                  "that limit"
-                                : ", past max_rewind_ms: its shots are judged at that limit";
-    text += "\n";
-  } else if (jitter_frames > 0) {
-    text = "each guest's link holds what it carries up to " + std::to_string(jitter_frames) + " frames (" +
+// How far a link's hold varies, said after the hold itself; nothing when it does not vary.
+std::string varying_text(int jitter_frames, int tick_hz) {
+  if (jitter_frames == 0) return {};
+  return ", varying by up to " + std::to_string(jitter_frames) + " frames (" +
+         std::to_string(frames_ms(jitter_frames, tick_hz)) +
+         " ms) either way from chunk to chunk, and no two guests alike";
+}
+
+// Said when the lag at its worst takes a guest past what the host rewinds.
+std::string rewind_text(int worst_round_trip_ms, int jitter_frames, const GameSettings& settings) {
+  if (worst_round_trip_ms <= settings.max_rewind_ms) return {};
+  if (jitter_frames == 0) return ", past max_rewind_ms: its shots are judged at that limit";
+  return ", past max_rewind_ms when the lag is at its worst: its shots are judged at that limit";
+}
+
+// What the guests' links hold back: whole frames of the game, said as the milliseconds they are,
+// and how far the hold varies.
+std::string lag_text(int frames, int jitter_frames, int tick_hz, const GameSettings& settings) {
+  if (frames == 0 && jitter_frames == 0) return {};
+  if (frames == 0)
+    return "each guest's link holds what it carries up to " + std::to_string(jitter_frames) + " frames (" +
            std::to_string(frames_ms(jitter_frames, tick_hz)) +
            " ms) each way, varying from chunk to chunk, and no two guests alike\n";
-  }
-  if (drop_percent > 0)
-    text += "about " + std::to_string(drop_percent) +
-            "% of the datagrams each machine sends (poses and input commands) are dropped on the way; what "
-            "goes over TCP still gets through, as it would once sent again\n";
-  return text;
+  const int lag_ms = frames_ms(frames, tick_hz);
+  const int worst_ms = lag_ms + frames_ms(jitter_frames, tick_hz);
+  return "each guest's link holds what it carries " + std::to_string(frames) + " frames (" + std::to_string(lag_ms) +
+         " ms) each way" + varying_text(jitter_frames, tick_hz) + ": what a guest does reaches the host " +
+         std::to_string(2 * lag_ms) + " ms after the host's world it saw, and more" +
+         rewind_text(2 * worst_ms, jitter_frames, settings) + "\n";
+}
+
+// What share of the datagrams is dropped on the way; nothing when none is.
+std::string drop_text(int drop_percent) {
+  if (drop_percent == 0) return {};
+  return "about " + std::to_string(drop_percent) +
+         "% of the datagrams each machine sends (poses and input commands) are dropped on the way; what "
+         "goes over TCP still gets through, as it would once sent again\n";
+}
+
+// What the guests' links do to what they carry: the lag and its variation, and the drop.
+std::string impairment_text(int frames, int jitter_frames, int drop_percent, int tick_hz,
+                            const GameSettings& settings) {
+  return lag_text(frames, jitter_frames, tick_hz, settings) + drop_text(drop_percent);
 }
 
 class NetPlay {
