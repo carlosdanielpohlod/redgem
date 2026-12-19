@@ -53,8 +53,9 @@ find!("Player").add_component(DialogueBox)
 ```
 
 `Talkable` takes `dialogue` and the Interactable's settings (`prompt`, `range`, `priority`,
-`angle`); each can also be a Blender property of the object. A game that starts conversations
-itself calls `Dialogue.start("baker", actor: hero, speaker: baker)` from its own `on_interact`.
+`angle`, `hold_seconds`); each can also be a Blender property of the object. A game that starts
+conversations itself calls `Dialogue.start("baker", actor: hero, speaker: baker)` from its own
+`on_interact`.
 
 ## Nodes
 
