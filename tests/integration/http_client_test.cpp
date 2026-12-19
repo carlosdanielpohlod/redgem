@@ -352,8 +352,9 @@ TEST_CASE("the Set-Cookie headers of a redirect and of the answer it led to are 
   CHECK(response.set_cookies[2] == "lang=en");
   // The final answer's headers are as they were, apart from the redirect's.
   CHECK(net::header_value(response.headers, "set-cookie") == "theme=dark; Expires=Wed, 21 Oct 2026 07:28:00 GMT");
-  // None of them went back out on the redirect by itself: there is no cookie jar.
-  CHECK_FALSE(contains(server.last_request(), "Cookie"));
+  // The redirect's own cookie went back out on the request it led to, as a browser sends it:
+  // a login that answers with a redirect reaches the page it sends the game to signed in.
+  CHECK(contains(server.last_request(), "\r\nCookie: session=7\r\n"));
 }
 
 TEST_CASE("a redirect from https to http is not followed: nothing goes out in plain text") {
