@@ -23,8 +23,8 @@ using redgem::test::HttpTestServer;
 
 namespace {
 
-constexpr int kMostRounds = 2000; // of waiting for loopback, a bound, never a measure
-constexpr float kRoundSeconds = 0.005f; // one wait of a round
+constexpr int kMostRounds = 2000;        // of waiting for loopback, a bound, never a measure
+constexpr float kRoundSeconds = 0.005f;  // one wait of a round
 constexpr const char* kLocalhost = "localhost";
 constexpr const char* kRequest = "GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
 
@@ -137,7 +137,7 @@ TEST_CASE("a TLS stream cut without the server's goodbye is Cut, not Ended") {
   REQUIRE(send_whole(*stream, request_bytes()) == net::Flow::Moved);
   const auto [answer, ended] = read_to_end(*stream);
   CHECK(ended == net::Flow::Cut);
-  CHECK(contains(answer, "cut answer")); // what arrived before the cut is still given
+  CHECK(contains(answer, "cut answer"));  // what arrived before the cut is still given
 }
 
 TEST_CASE("a TLS stream to a certificate nobody trusts fails, and nothing is sent") {
