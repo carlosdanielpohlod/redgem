@@ -49,7 +49,9 @@ end
   seconds unless `timeout:` says otherwise (at most 120), its redirects included. Interim (1xx)
   answers before the real one are passed over, up to 64 KiB of them together: more is an error.
 - **Redirects** (301, 302, 303, 307, 308) are followed, up to 10 of them: the next one is an
-  error. A relative `Location` is read against the address that sent it. A 303, and a 301 or 302
+  error. `redirects:` says how many to follow instead, a whole number up to 50 (`redirects: 20`
+  for a longer chain, `redirects: 2` to stop sooner); anything else is refused at once. A
+  relative `Location` is read against the address that sent it. A 303, and a 301 or 302
   to a POST, go on as a GET without the body (as browsers do); a 307 or 308 keeps the method and
   the body. A redirect from `https://` to `http://` is not followed, and every address a redirect
   leads to is checked as the first one was (`http://` only to this machine or network, never a
@@ -58,8 +60,8 @@ end
   (`Accept` and its kind, `Cache-Control`, `Content-Type` and its kind, `Range`, the `If-` ones,
   `User-Agent`): credentials and your own headers (an `X-Api-Key`) stay with the origin you sent
   them to. A `Location` with spaces or letters beyond ASCII is percent-encoded.
-  `redirects: false` gives the block the redirect itself (its `status` and its `location` header),
-  for a login flow that reads it.
+  `redirects: false` (or `redirects: 0`) gives the block the redirect itself (its `status` and
+  its `location` header), for a login flow that reads it.
 - **Cookies**: `cookies: { "session" => "7" }` sends those cookies with the request (a name that
   is not one word, or a value holding `;` or a line break, is refused at once; give `cookies:` or
   a `Cookie` header of your own, not both). `response.set_cookies` is each `Set-Cookie` the answer

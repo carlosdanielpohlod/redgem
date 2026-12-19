@@ -468,7 +468,8 @@ the same pull request.
   Domain, Secure and expiry; the engine stores none past that request. A request and its answer are each held whole in memory (at most 8 MB, decompressed).
   Answers compressed with anything but gzip or deflate (br, zstd) are not decompressed (the
   engine does not ask for them).
-- Redirects stop after 10. Pass `redirects: false` to see the redirect and decide.
+- Redirects stop after 10, or after as many as `redirects:` says (a whole number up to 50).
+  Pass `redirects: false` to see the redirect and decide.
 - Looking a name up cannot be cut short: a request to a name the network takes long to answer
   for can outlast its timeout by that long. A game that ends gives its requests up, hangs up
   their connections and joins their threads, 2 seconds at most: a request still looking its name

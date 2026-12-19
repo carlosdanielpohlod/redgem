@@ -18,6 +18,10 @@ inline constexpr std::size_t kMaxHttpHeadBytes = 64 * 1024;
 inline constexpr std::size_t kMaxHttpRequestsInFlight = 16;
 inline constexpr float kDefaultHttpTimeoutSeconds = 15.0f;
 inline constexpr float kLongestHttpTimeoutSeconds = 120.0f;
+// How many redirects one request follows unless it says otherwise, and the most it may say:
+// one more answer redirecting past that is an error.
+inline constexpr int kDefaultHttpRedirects = 10;
+inline constexpr int kMostHttpRedirects = 50;
 // What a request may carry besides its body: headers, and how long each value may be.
 inline constexpr std::size_t kMaxHttpRequestHeaders = 64;
 inline constexpr std::size_t kMaxHttpHeaderValueBytes = 8 * 1024;
@@ -31,8 +35,9 @@ struct HttpRequest {
   HttpHeaders headers;
   std::string body;
   float timeout_seconds = kDefaultHttpTimeoutSeconds;
-  // Whether a redirect is followed (see http_redirect.hpp), or its answer is the request's.
-  bool follow_redirects = true;
+  // How many redirects are followed (see http_redirect.hpp); 0 gives the redirect itself as
+  // the answer, as redirects: false does in Ruby.
+  int max_redirects = kDefaultHttpRedirects;
 };
 
 struct HttpResponse {
@@ -56,7 +61,8 @@ struct HttpResponse {
   }
 };
 
-// Why a request cannot go out as it is (its method, its headers, its body or its timeout); empty
+// Why a request cannot go out as it is (its method, its headers, its body, its timeout or how
+// many redirects it follows); empty
 // when it can. Its URL is checked apart (parse_url).
 std::string request_problem(const HttpRequest& request);
 

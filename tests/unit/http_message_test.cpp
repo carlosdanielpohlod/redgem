@@ -62,6 +62,18 @@ TEST_CASE("requests that cannot go as they are say why") {
   CHECK(contains(request_problem(request("POST", {}, std::string(kMaxHttpBodyBytes + 1, 'a'))), "body"));
 }
 
+TEST_CASE("a request follows no redirects, or a whole number of them up to the most") {
+  HttpRequest following = request("GET");
+  following.max_redirects = 0;
+  CHECK(request_problem(following).empty());
+  following.max_redirects = kMostHttpRedirects;
+  CHECK(request_problem(following).empty());
+  following.max_redirects = -1;
+  CHECK(contains(request_problem(following), "redirects"));
+  following.max_redirects = kMostHttpRedirects + 1;
+  CHECK(contains(request_problem(following), "redirects"));
+}
+
 TEST_CASE("a request waits more than nothing and at most the longest timeout") {
   HttpRequest waiting = request("GET");
   waiting.timeout_seconds = 0.0f;

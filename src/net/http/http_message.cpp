@@ -82,6 +82,12 @@ bool says_body_length(const HttpRequest& request) {
   return !request.body.empty() || listed(kMethodsWithBody, request.method);
 }
 
+// Why how many redirects a request follows cannot be, or empty when it can.
+std::string redirects_problem(const HttpRequest& request) {
+  if (request.max_redirects >= 0 && request.max_redirects <= kMostHttpRedirects) return {};
+  return "redirects follows at most " + std::to_string(kMostHttpRedirects) + " (0 follows none)";
+}
+
 }  // namespace
 
 std::string trimmed(const std::string& text) {
@@ -110,6 +116,7 @@ std::string request_problem(const HttpRequest& request) {
   if (request.body.size() > kMaxHttpBodyBytes) {
     return "a request's body is at most " + std::to_string(kMaxHttpBodyBytes) + " bytes";
   }
+  if (const std::string problem = redirects_problem(request); !problem.empty()) return problem;
   if (!is_timeout(request.timeout_seconds)) {
     return "a timeout is more than 0 seconds and at most " +
            std::to_string(static_cast<int>(kLongestHttpTimeoutSeconds));

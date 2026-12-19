@@ -114,16 +114,17 @@ HttpResponse exchange_once(const HttpRequest& request, const Url& url, const std
   return converse(*stream, request_text(request, url), patience);
 }
 
-// Follows one more redirect, unless as many as a request follows were already.
+// Follows one more redirect, unless as many as the request follows were already.
 bool redirect_again(int redirects, HttpRequest& request, Url& url, const HttpResponse& answer, std::string& error) {
-  if (redirects < kMaxHttpRedirects) return follow_redirect(request, url, answer, error);
-  error = "the answer redirected more than " + std::to_string(kMaxHttpRedirects) + " times";
+  if (redirects < request.max_redirects) return follow_redirect(request, url, answer, error);
+  error = "the answer redirected more than " + std::to_string(request.max_redirects) + " times";
   return false;
 }
 
-// Whether the request goes on to where its answer sends it.
+// Whether the request goes on to where its answer sends it: one that follows none gets the
+// redirect itself as its answer.
 bool goes_on(const HttpRequest& request, const HttpResponse& response) {
-  return request.follow_redirects && is_followed_redirect(response);
+  return request.max_redirects > 0 && is_followed_redirect(response);
 }
 
 // The answer as the game gets it: where it came from, and its body decompressed. A body that
