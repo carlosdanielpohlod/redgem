@@ -44,10 +44,9 @@ bool StunResponder::may_answer(const std::string& address) {
   if (allowance == allowances_.end()) {
     if (allowances_.size() >= kMostStunAddresses) {
       // Forged addresses must not crowd out honest ones: forget the longest unheard from.
-      const auto oldest = std::min_element(allowances_.begin(), allowances_.end(), [](const auto& one,
-                                                                                      const auto& other) {
-        return one.second.counted_at < other.second.counted_at;
-      });
+      const auto oldest = std::min_element(
+          allowances_.begin(), allowances_.end(),
+          [](const auto& one, const auto& other) { return one.second.counted_at < other.second.counted_at; });
       allowances_.erase(oldest);
     }
     allowance = allowances_.emplace(address, Allowance{kStunAnswerBurst, now}).first;
