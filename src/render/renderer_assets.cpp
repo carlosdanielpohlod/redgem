@@ -345,6 +345,7 @@ void Renderer::Impl::refresh_material_values(const SceneDesc& desc) {
 
 void Renderer::Impl::note_mesh_bounds(const SceneDesc& desc, std::size_t mesh) {
   mesh_bounds.emplace_back();
+  mesh_shape_reach.emplace_back();
   mesh_spray.emplace_back();
   mesh_crowns.emplace_back();
   refresh_mesh_boxes(desc.meshes[mesh], desc.materials, mesh_bounds.size() - 1);  // (the place just made)
@@ -353,6 +354,7 @@ void Renderer::Impl::note_mesh_bounds(const SceneDesc& desc, std::size_t mesh) {
 void Renderer::Impl::refresh_mesh_boxes(const MeshDesc& source, const std::vector<MaterialDesc>& materials,
                                         std::size_t mesh) {
   mesh_bounds[mesh] = render_math::drawn_bounds(source);
+  mesh_shape_reach[mesh] = length(render_math::shape_key_reach(source));
   mesh_spray[mesh] = render_math::spray_box(source, materials);
   mesh_crowns[mesh] = render_math::crown_box(source, materials);
 }
@@ -365,6 +367,7 @@ void Renderer::Impl::refresh_all_mesh_boxes(const SceneDesc& desc) {
 
 void Renderer::Impl::forget_mesh_boxes() {
   mesh_bounds.clear();
+  mesh_shape_reach.clear();
   mesh_spray.clear();
   mesh_crowns.clear();
 }

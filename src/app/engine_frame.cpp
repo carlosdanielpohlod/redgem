@@ -12,6 +12,7 @@
 #include "app/touch_circles.hpp"
 #include "core/config.hpp"
 #include "core/exit_codes.hpp"
+#include "scene/camera_ray.hpp"
 
 namespace redgem {
 namespace {
@@ -58,7 +59,10 @@ void Engine::move_ears_with_camera(float frame_seconds) {
     return;
   }
   const Transform world = render_poses_.drawn(scene_, camera, drawn_share());
-  AudioListener ears{world.position, rotate(world.rotation, Vec3::forward()), rotate(world.rotation, Vec3::up()), {}};
+  // The ears are where the picture is taken from, its shake on it; how fast they go is the
+  // camera's own travel, so a shake is not heard as a rush toward and away from every sound.
+  const Transform seen = viewed_from(world, scene_.at(camera).camera_shake);
+  AudioListener ears{seen.position, rotate(seen.rotation, Vec3::forward()), rotate(seen.rotation, Vec3::up()), {}};
   ears.velocity = ears_velocity(camera, world.position, frame_seconds);
   if (cut_away(ears.velocity)) ears.velocity = Vec3::zero();
   ears_ = EarsWere{camera, world.position};

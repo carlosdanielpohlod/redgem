@@ -79,6 +79,19 @@ class VoiceInput {
   void make_dictation();
   void finish_download();
   void forget_dictation();
+  // Whether the model file on disk is the model its checksum says, checked before it is first
+  // used and again when the file's size or written time has changed since (a model changed on
+  // disk after its download is not used as it is).
+  bool model_verified();
+  void remember_verified();
+
+  // The model file last found to match its checksum, as it was then.
+  struct Verified {
+    std::filesystem::path file;
+    std::uint64_t bytes = 0;
+    std::filesystem::file_time_type written{};
+  };
+  std::optional<Verified> verified_;
 
   VoiceSetup setup_;
   VoiceSettings settings_;

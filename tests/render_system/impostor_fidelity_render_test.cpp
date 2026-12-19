@@ -874,8 +874,10 @@ constexpr int kSeveralSamples = 4;     // ... and several, alpha to coverage on
 constexpr int kLookSettleFrames = 24;  // frames the temporal smoothing takes to settle a crown
 // Share of the mesh's brightness the impostor's may differ by, the sun high in front, and from off
 // the eye's side (where the leaves its texels stand for are taken to face every way round their
-// mean: the mesh's own leaves face some ways more than others).
-constexpr double kMostLevelOff = 0.03;
+// mean: the mesh's own leaves face some ways more than others). The mesh's leaves keep the shade
+// of the nearest texel where two surfaces meet, instead of none, so the crown reads a little
+// darker than its impostor, whose shade is even across it: 3.0% measured, sun high in front.
+constexpr double kMostLevelOff = 0.035;
 constexpr double kMostAsideLevelOff = 0.05;
 constexpr double kMostGrainGained = 1.1;  // times the impostor's grain with one sample a pixel
 

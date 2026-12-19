@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "core/translations.hpp"
 #include "editor/voice/http_chunk_fetcher.hpp"
 #include "editor/voice/microphone.hpp"
 #include "editor/voice/threaded_transcriber.hpp"
@@ -38,6 +39,12 @@ const SpeechModel& VoiceInput::model() const { return model_named(settings_.mode
 void VoiceInput::press(double now) {
   if (download_ || offering_) return;
   error_.clear();
+  if (present_ && !model_verified()) {
+    present_ = false;
+    error_ = tr("editor.voice.model_changed");
+    offering_ = true;  // offered for download again: what comes replaces the file that is there
+    return;
+  }
   if (model_step(state_of(present_), false) == ModelStep::AskFirst) {
     offering_ = true;
     return;
@@ -72,8 +79,32 @@ void VoiceInput::finish_download() {
   download_->poll();
   if (download_->state() == DownloadState::Failed) error_ = download_->error();
   if (!over(download_->state())) return;
+  const bool done = download_->state() == DownloadState::Done;
   download_.reset();
   present_ = model_state(setup_.models_folder, model()) == ModelState::Present;
+  if (done && present_) remember_verified();  // the download checked its checksum as it finished
+}
+
+bool VoiceInput::model_verified() {
+  const std::filesystem::path file = model_file(setup_.models_folder, model());
+  std::error_code fs_error;
+  const std::uint64_t bytes = std::filesystem::file_size(file, fs_error);
+  if (fs_error) return false;
+  const std::filesystem::file_time_type written = std::filesystem::last_write_time(file, fs_error);
+  if (fs_error) return false;
+  if (verified_ && verified_->file == file && verified_->bytes == bytes && verified_->written == written)
+    return true;
+  if (file_sha256(file) != model().sha256) return false;
+  verified_ = Verified{file, bytes, written};
+  return true;
+}
+
+void VoiceInput::remember_verified() {
+  const std::filesystem::path file = model_file(setup_.models_folder, model());
+  std::error_code fs_error;
+  const std::uint64_t bytes = std::filesystem::file_size(file, fs_error);
+  const std::filesystem::file_time_type written = std::filesystem::last_write_time(file, fs_error);
+  if (!fs_error) verified_ = Verified{file, bytes, written};
 }
 
 void VoiceInput::accept_download() {
