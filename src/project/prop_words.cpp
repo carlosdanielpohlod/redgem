@@ -34,6 +34,7 @@ using config::kMostEngineTorque;
 using config::kMostSuspensionDamping;
 using config::kMostSuspensionFrequency;
 using config::kMostSuspensionTravel;
+using config::kMostTireGrip;
 constexpr int kDecimals = 3;
 
 struct Word {
@@ -63,6 +64,7 @@ constexpr Word kWords[] = {
     number(props::kSuspensionTravel, kLeastVehicleTuning, kMostSuspensionTravel),
     number(props::kSuspensionFrequency, kLeastVehicleTuning, kMostSuspensionFrequency),
     number(props::kSuspensionDamping, 0.0, kMostSuspensionDamping),
+    number(props::kTireGrip, 0.0, kMostTireGrip),
     number(props::kMass, kLightest, kHeaviest),
     number(props::kDensity, kLightest, kDensest),
     text(props::kLayer),

@@ -89,6 +89,8 @@ inline constexpr float kMostEngineTorque = 100000.0f;     // newton meters: far 
 inline constexpr float kMostSuspensionTravel = 2.0f;      // meters
 inline constexpr float kMostSuspensionFrequency = 20.0f;  // bounces a second: stiffer is a solid axle
 inline constexpr float kMostSuspensionDamping = 1.0f;
+inline constexpr float kVehicleTireGrip = 1.0f;  // the usual car's, unless `tire_grip` says
+inline constexpr float kMostTireGrip = 4.0f;     // times the usual: past any real tire
 // Lowers the chassis center of mass by this fraction of its half height (keeps cars upright).
 inline constexpr float kVehicleCenterOfMassDrop = 0.6f;
 inline constexpr float kVehicleWheelConvexRadiusFraction = 0.1f;
