@@ -153,9 +153,13 @@ GameClock.hour                        # 6.5
 GameClock.day                         # 1
 GameClock.set(hour: 21, minute: 30)   # night falls (whole numbers; day: too, from 1)
 GameClock.speed = 120.0               # game seconds each second: a day in 12 minutes (0 stops it)
-Save.set(:clock, GameClock.state)     # saving it is the game's ...
-GameClock.restore(Save.get(:clock))   # ... and restoring it (nil, nothing saved yet: as it is)
+Save.checkpoint                       # keeps the clock too, with the spawned objects it keeps
+Save.restore_checkpoint               # ... and puts the time and speed back
 ```
+
+A checkpoint made before clocks were kept has no clock in it, and restoring one leaves the clock
+as it is. A game that saves its own way keeps `GameClock.state` itself and puts it back with
+`GameClock.restore(saved)` (`nil`, nothing saved yet, leaves the clock as it is).
 
 A `Schedule` is an NPC's day: what it does from what time. Each entry lasts until the next, and
 the last one lasts through midnight until the first:

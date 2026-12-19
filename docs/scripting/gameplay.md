@@ -1920,18 +1920,22 @@ Save.checkpoint                 # whenever the game saves; returns how many obje
 Save.restore_checkpoint         # after the scene loads (its SceneScript#setup, say)
 ```
 
-`Save.checkpoint(key = :checkpoint)` keeps, under that key of `Save`, every spawned object of the
-scene that carries such a behaviour: its template, its name, its pose and look (its
-[checkpoint](#object-checkpoints)) and the persisted fields of each of those behaviours. Their
-values are what `Save` can keep (a Symbol comes back as a String; a `GameObject` cannot be kept). Objects destroyed by then are not kept, nor are objects of the
+`Save.checkpoint(key = :checkpoint)` keeps, under that key of `Save`, the `GameClock` (its time
+and speed) and every spawned object of the scene that carries such a behaviour: its template, its
+name, its pose and look (its [checkpoint](#object-checkpoints)) and the persisted fields of each
+of those behaviours. Their values are what `Save` can keep (a Symbol comes back as a String; a
+`GameObject` cannot be kept). Objects destroyed by then are not kept, nor are objects of the
 scene file, spawned objects with no persisting behaviour, or parts of a bigger spawned copy.
 
 `Save.restore_checkpoint(key = :checkpoint)` spawns each one again from its template, poses it,
-and gives its behaviours their fields before they start (a behaviour its template did not give
-it is added). It returns the new copies, and replaces the spawned objects that persist something
-now rather than adding to them, so restoring twice leaves one set. A checkpoint of another scene,
-or one naming a template or behaviour class the game no longer has, raises an `ArgumentError`
-before anything is spawned or destroyed. Fields a class no longer persists are left as it starts
+gives its behaviours their fields before they start (a behaviour its template did not give it is
+added), and puts the `GameClock` back to when the checkpoint was made, so the hour schedules
+follow is restored with the objects. It returns the new copies, and replaces the spawned objects
+that persist something now rather than adding to them, so restoring twice leaves one set. A
+checkpoint of another scene, one naming a template or behaviour class the game no longer has, or
+one whose clock cannot be, raises an `ArgumentError` before anything is spawned or destroyed, and
+the clock is left as it was. A checkpoint made before clocks were kept has no clock in it, and
+restoring one leaves the clock as it is. Fields a class no longer persists are left as it starts
 them. A copy spawned with `physics: false` comes back without one. A spawned copy put under
 another spawned copy is not kept; one under an object of the scene file is spawned under it
 again. Only the behaviours of the spawned object itself are looked at, not those of its parts.
