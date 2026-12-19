@@ -19,11 +19,11 @@ using namespace node_tree;
 constexpr int kFirstCopySuffix = 1;  // "Crate.001" is the first name tried after "Crate"
 // What a level of detail copies of its mesh object's props (editor/lod_levels.cpp): a change to
 // one of them on the object reaches its levels in the same edit, so a level keeps looking like it.
-constexpr const char* kLevelDrawnProps[] = {props::kTint,    props::kGlow,        props::kCastShadow, props::kSway,
-                                            props::kVisible, props::kVisibleFrom, props::kVisibleTo,  props::kViewModel};
+constexpr const char* kDrawnProps[] = {props::kTint,    props::kGlow,        props::kCastShadow, props::kSway,
+                                       props::kVisible, props::kVisibleFrom, props::kVisibleTo,  props::kViewModel};
 
 bool drawn_by_levels(const std::string& key) {
-  return std::any_of(std::begin(kLevelDrawnProps), std::end(kLevelDrawnProps),
+  return std::any_of(std::begin(kDrawnProps), std::end(kDrawnProps),
                      [&key](const char* drawn) { return key == drawn; });
 }
 
