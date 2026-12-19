@@ -9,7 +9,6 @@
 #include "core/safe_path.hpp"
 #include "core/config.hpp"
 #include "editor/document/scene_document.hpp"
-#include "editor/editor_logic.hpp"
 #include "project/project_json_files.hpp"
 #include "project/scene_command.hpp"
 #include "project/scene_lookup.hpp"
@@ -209,8 +208,13 @@ LayerBrush brush_of(const Json& args, const TerrainLayers& layers, const Transfo
   center.x = static_cast<float>(args.at("center").at(0).get<double>());
   center.y = world.position.y;
   center.z = static_cast<float>(args.at("center").at(1).get<double>());
-  const TerrainBrush local_stroke =
-      editor_logic::local_brush(world, center, static_cast<float>(radius), 0.0f, SculptMode::Smooth);
+  // The center and radius in the mesh's own space, as the editor's brush turns them
+  // (editor/editor_logic.cpp local_brush): whatever the object's place and scale.
+  const Vec3 offset = rotate(conjugate(world.rotation), center - world.position);
+  TerrainBrush local_stroke;
+  local_stroke.x = offset.x / world.scale.x;
+  local_stroke.z = offset.z / world.scale.z;
+  local_stroke.radius = static_cast<float>(radius) / std::fabs(world.scale.x);
   if (!std::isfinite(local_stroke.x) || !std::isfinite(local_stroke.z) || !std::isfinite(local_stroke.radius))
     throw wrong("the object is scaled flat, so a brush in the scene has no size on it");
   LayerBrush stroke;
