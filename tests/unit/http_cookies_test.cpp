@@ -24,7 +24,7 @@ Url at(const std::string& host, const std::string& target = "/", bool secure = t
 
 std::string cookie_header(const HttpRequest& request) {
   for (const auto& [name, value] : request.headers) {
-    if (lowered(name) == "cookie") return value;
+    if (redgem::lowered(name) == "cookie") return value;
   }
   return {};
 }
