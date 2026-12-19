@@ -42,6 +42,7 @@ constexpr int kMaxThreads = 4;
 constexpr std::size_t kRooms = 2;
 constexpr const char* kGet = "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n";
 constexpr const char* kDocument = "{\"a\":1}";
+constexpr const char* kMetrics = "redgem_rooms_open 2\n";
 
 constexpr std::int64_t kCaughtUpInputs = 4;  // commands the first room's game skipped to catch up
 constexpr int kPast32BitsShift = 40;
@@ -178,21 +179,52 @@ TEST_CASE("the status port lets a request go unanswered when it is too long, too
 }
 
 TEST_CASE("the status port's HTTP answer is the document to a GET, and a refusal to anything else") {
-  const std::string ok = http_status_answer(kGet, kDocument);
+  const std::string ok = http_status_answer(kGet, kDocument, kMetrics);
   CHECK(ok.rfind("HTTP/1.1 200 OK\r\n", 0) == 0);
   CHECK(ok.find("Content-Type: application/json\r\n") != std::string::npos);
   CHECK(ok.find("Content-Length: 7\r\n") != std::string::npos);
   CHECK(ok.find("Connection: close\r\n") != std::string::npos);
   CHECK(ok.substr(ok.size() - std::string(kDocument).size()) == kDocument);
-  const std::string refused = http_status_answer("POST / HTTP/1.1\r\n\r\n", kDocument);
+  const std::string refused = http_status_answer("POST / HTTP/1.1\r\n\r\n", kDocument, kMetrics);
   CHECK(refused.rfind("HTTP/1.1 405 Method Not Allowed\r\n", 0) == 0);
   CHECK(refused.find(kDocument) == std::string::npos);
   CHECK(plain_status_answer(kDocument) == std::string(kDocument) + "\n");
-  const std::string head = http_status_answer("\r\nHEAD / HTTP/1.1\r\n\r\n", kDocument);
+  const std::string head = http_status_answer("\r\nHEAD / HTTP/1.1\r\n\r\n", kDocument, kMetrics);
   CHECK(head.rfind("HTTP/1.1 200 OK\r\n", 0) == 0);
   CHECK(head.find("Content-Length: 7\r\n") != std::string::npos);
   CHECK(head.find(kDocument) == std::string::npos);
-  CHECK(http_status_answer("\r\nGET / HTTP/1.1\r\n\r\n", kDocument).rfind("HTTP/1.1 200 OK\r\n", 0) == 0);
+  CHECK(http_status_answer("\r\nGET / HTTP/1.1\r\n\r\n", kDocument, kMetrics).rfind("HTTP/1.1 200 OK\r\n", 0) == 0);
+  // A Prometheus scrape asks for /metrics (its query and all) and gets the metrics text, not JSON.
+  const std::string scraped =
+      http_status_answer("GET /metrics?job=server HTTP/1.1\r\nHost: localhost\r\n\r\n", kDocument, kMetrics);
+  CHECK(scraped.find("Content-Type: text/plain; version=0.0.4") != std::string::npos);
+  CHECK(scraped.substr(scraped.size() - std::string(kMetrics).size()) == kMetrics);
+  CHECK(scraped.find(kDocument) == std::string::npos);
+  const std::string metrics_head = http_status_answer("HEAD /metrics HTTP/1.1\r\n\r\n", kDocument, kMetrics);
+  CHECK(metrics_head.find("Content-Length: " + std::to_string(std::string(kMetrics).size()) + "\r\n") !=
+        std::string::npos);
+  CHECK(metrics_head.find(kMetrics) == std::string::npos);
+  // A path that only starts with the metrics path is the document, as any other path is.
+  const std::string other = http_status_answer("GET /metrics2 HTTP/1.1\r\n\r\n", kDocument, kMetrics);
+  CHECK(other.substr(other.size() - std::string(kDocument).size()) == kDocument);
+}
+
+TEST_CASE("a server's status as Prometheus metrics: gauges of the moment, counters since it started") {
+  const std::string metrics = status_metrics(two_rooms());
+  CHECK(metrics.find("# TYPE redgem_rooms_open gauge\nredgem_rooms_open 2\n") != std::string::npos);
+  CHECK(metrics.find("redgem_engine_info{version=\"1.2.3\"} 1\n") != std::string::npos);
+  CHECK(metrics.find("redgem_uptime_seconds 12.5\n") != std::string::npos);
+  CHECK(metrics.find("# TYPE redgem_rooms_opened_total counter\nredgem_rooms_opened_total 12\n") != std::string::npos);
+  CHECK(metrics.find("redgem_players 5\n") != std::string::npos);
+  CHECK(metrics.find("redgem_players_joined_total 40\n") != std::string::npos);
+  CHECK(metrics.find("redgem_turned_away_total 3\n") != std::string::npos);
+  CHECK(metrics.find("redgem_frame_seconds{stat=\"worst\"} 0.01\n") != std::string::npos);
+  CHECK(metrics.find("redgem_traffic_bytes_per_second{direction=\"out\"} 2000\n") != std::string::npos);
+  CHECK(metrics.find("redgem_inputs_dropped_total{reason=\"caught_up\"} 4\n") != std::string::npos);
+  CHECK(metrics.find("redgem_inputs_dropped_total{reason=\"old\"} 0\n") != std::string::npos);
+  // Every line is a comment or a sample, and the text ends with a line break, as a scrape expects.
+  CHECK(metrics.back() == '\n');
+  CHECK(metrics.find("\n\n") == std::string::npos);
 }
 
 TEST_CASE("SIGUSR1 asks a server for its status in the log, once each time") {
