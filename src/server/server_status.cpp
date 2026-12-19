@@ -122,13 +122,13 @@ nlohmann::json status_json(const ServerStatus& status) {
 
 std::string status_line(const ServerStatus& status) {
   const FrameTimes frames = all_frames(status);
-  const std::string moment =
-      "status: " + std::to_string(status.rooms.size()) + "/" + std::to_string(status.max_rooms) + " rooms, " +
-      std::to_string(total_players(status)) + " players, frame " +
-      fixed(frames.average_seconds() * kMillisecondsPerSecond) + " ms average, " +
-      fixed(frames.worst_seconds * kMillisecondsPerSecond) + " ms worst (of " +
-      fixed(status.tick_seconds * kMillisecondsPerSecond) + "), " + fixed(status.traffic.received) + " B/s in, " +
-      fixed(status.traffic.sent) + " B/s out, up " + fixed(status.uptime_seconds) + " s";
+  const std::string moment = "status: " + std::to_string(status.rooms.size()) + "/" + std::to_string(status.max_rooms) +
+                             " rooms, " + std::to_string(total_players(status)) + " players, frame " +
+                             fixed(frames.average_seconds() * kMillisecondsPerSecond) + " ms average, " +
+                             fixed(frames.worst_seconds * kMillisecondsPerSecond) + " ms worst (of " +
+                             fixed(status.tick_seconds * kMillisecondsPerSecond) + "), " +
+                             fixed(status.traffic.received) + " B/s in, " + fixed(status.traffic.sent) +
+                             " B/s out, up " + fixed(status.uptime_seconds) + " s";
   return moment + since_start_line(status.totals);
 }
 

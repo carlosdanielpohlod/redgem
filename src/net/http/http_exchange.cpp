@@ -134,6 +134,12 @@ HttpResponse finished(HttpResponse response, const Url& url) {
   return response;
 }
 
+// The answer as the game gets it, carrying every Set-Cookie the way there gave it.
+HttpResponse with_set_cookies(HttpResponse response, std::vector<std::string> set_cookies, const Url& url) {
+  response.set_cookies = std::move(set_cookies);
+  return finished(std::move(response), url);
+}
+
 }  // namespace
 
 HttpResponse exchange(const HttpRequest& request, const Url& url, const std::shared_ptr<const TrustStore>& trust,
@@ -146,15 +152,10 @@ HttpResponse exchange(const HttpRequest& request, const Url& url, const std::sha
   for (int redirects = 0;; ++redirects) {
     HttpResponse response = exchange_once(next, at, trust, patience);
     keep_set_cookies(response, set_cookies);
-    if (!goes_on(next, response)) {
-      response.set_cookies = std::move(set_cookies);
-      return finished(std::move(response), at);
-    }
+    if (!goes_on(next, response)) return with_set_cookies(std::move(response), std::move(set_cookies), at);
     std::string error;
     if (!redirect_again(redirects, next, at, response, error)) {
-      HttpResponse failure = HttpResponse::failure(error);
-      failure.set_cookies = std::move(set_cookies);
-      return finished(std::move(failure), at);
+      return with_set_cookies(HttpResponse::failure(error), std::move(set_cookies), at);
     }
   }
 }
