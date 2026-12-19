@@ -154,7 +154,7 @@ The assignments are those of `redgem scene set` (see [the command line](command-
 `prop.mass`, `prop.layer` and `prop.cast_shadow`. A light takes `light=sun|point|spot`,
 `light_color=#rrggbb` (or `r,g,b`, each 0 to 1), `light_intensity` (watts, W/m² for a sun),
 `light_range` (meters, 0 for the engine's own) and `spot_cone=inner,outer`; a camera takes
-`camera_fov` (degrees, 5 to 150), `camera_near` and `camera_far` (0 for none).
+`camera_fov` (degrees, 5 to 150), `camera_near` and `camera_far` (0 for the engine's own, 1000 m).
 
 `object_assignments` is a list of `{"object": ..., "assignments": [...]}` entries, for `set` and
 `duplicate` only, one entry per object. Its words are set after the shared `assignments`, so they
