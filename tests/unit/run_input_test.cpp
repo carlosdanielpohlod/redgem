@@ -279,20 +279,20 @@ TEST_CASE("fingers at once work the on-screen controls, the first of them the po
   CHECK(source.touch_layout()->a.pressed);
 
   // The same thumb, moved: the stick is pushed from where it landed, and A is let go.
-  apply_run_input(source, event_of(R"({"frame": 10, "touches": [{"id": 1, "x": 162, "y": 180}]})"), kScreen, plugged);
+  apply_run_input(source, event_of(R"({"frame": 3, "touches": [{"id": 1, "x": 162, "y": 180}]})"), kScreen, plugged);
   CHECK(pad_axis(source, 0, GamepadAxis::LeftX) == doctest::Approx(1.0));
   CHECK_FALSE(pad_held(source, 0, GamepadButton::A));
   CHECK(source.mouse().x == doctest::Approx(162.0));
 
   // Every finger up: the screen is still there, its controls standing in for the gamepad.
-  apply_run_input(source, event_of(R"({"frame": 20, "touches": []})"), kScreen, plugged);
+  apply_run_input(source, event_of(R"({"frame": 6, "touches": []})"), kScreen, plugged);
   CHECK(source.touch_pointer());
   CHECK_FALSE(held(source, MouseButton::Left));
   CHECK(source.gamepad(0).connected);
   CHECK(pad_axis(source, 0, GamepadAxis::LeftX) == doctest::Approx(0.0));
 
   // An event with no touches is no touch screen at all, as before.
-  apply_run_input(source, event_of(R"({"frame": 30, "keys": []})"), kScreen, plugged);
+  apply_run_input(source, event_of(R"({"frame": 9, "keys": []})"), kScreen, plugged);
   CHECK_FALSE(source.touch_pointer());
   CHECK_FALSE(source.gamepad(0).connected);
   CHECK(source.touch_layout() == nullptr);
