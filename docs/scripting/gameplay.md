@@ -979,7 +979,10 @@ stay as they are with a larger one, where only the HUD grows.
 ### Long texts: word wrap
 
 Give a text a `width:` and it wraps at spaces to lines no wider than that (a word longer than a
-line is cut between letters). Its own line breaks (`"\n"`) always start a new line, with or
+line is cut between letters; a word also breaks after a hyphen or a slash, and a script written
+without spaces — Japanese, Chinese, Korean — between its letters, so a line is filled rather
+than left short. No line starts with closing punctuation or a small kana: those hang past the
+width instead, and an opening bracket moves to the line it opens). Its own line breaks (`"\n"`) always start a new line, with or
 without a width. `UI.text_height` says how tall it will be, to size the box behind it:
 
 ```ruby
@@ -1577,7 +1580,6 @@ if hit
   Decals.place(hit[:point], hit[:normal], image: :bullet_hole, size: 0.08, spin: rand(360))
 end
 Decals.place(crater, Vector3.up, size: 3, color: [40, 30, 20], alpha: 220)
-Decals.place(wall, facing, size: 0.5, color: :white, paint: true)  # white paint on a dark wall
 ```
 
 A mark darkens what it lies on: its color multiplies it, so it takes the surface's light and
@@ -1586,12 +1588,6 @@ folder (`image: :bullet_hole` draws `images/bullet_hole.png`): dark where it mar
 where it marks nothing. Without one, a mark is a soft round spot. `alpha:` (0 to 255) says how much
 it darkens, and `spin:` turns it about the normal (degrees). `size:` is meters across, and `depth:`
 how far into and out of the surface it reaches (as far as it is wide unless said).
-
-With `paint: true` a mark is laid over the surface in its own color instead of darkening it, so it
-can be lighter than what it lies on: white paint on a dark wall, a chalk line on asphalt. The
-picture's own colors show, tinted by `color:`, and `alpha:` says how much of the surface it covers.
-A painted mark takes none of the surface's light and shade — it is as bright in a dark corner as in
-the sun — so it suits paint and chalk, not a scorch.
 
 `Decals.place` returns whether the mark fell on anything. Marks are kept up to `Decals.limit` (256
 unless set, at most 4096): past it, placing one drops the oldest. `Decals.count` says how many are
@@ -1683,9 +1679,7 @@ face.morph(:Smile)         # => 0.7 (nil when no part has that key)
 ```
 
 Each copy of a mesh shows its own weights, the eight heaviest at most at once. A clip that moves a
-key sets it again every frame it plays, as it does a bone. A key turns the mesh's normals and,
-where the model carries tangents of its own, its tangents too, so a normal map's bumps turn with
-the face they are on.
+key sets it again every frame it plays, as it does a bone.
 
 ## Save progress
 

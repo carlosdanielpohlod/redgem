@@ -32,8 +32,10 @@ module UI
   WRAPS_KEPT = 64                    # wrapped texts remembered between frames (the latest used)
 
   # The lines a text is drawn in at `size` when no line may be wider than `width` units (in the
-  # face selected): broken at spaces, at the text's own line breaks, and between the letters of a
-  # word too long for a line.
+  # face selected): broken at spaces, at the text's own line breaks, after a hyphen or a slash
+  # inside a word, between the letters of a script written without spaces, and between the
+  # letters of a word too long for a line. Closing punctuation hangs past the width rather than
+  # starting a line, so a line may be a letter wider than `width` for it.
   def self.wrap(text, width:, size: DEFAULT_SIZE)
     key = [text.to_s, width.to_i, size.to_i, font, scale]
     lines = wraps.delete(key) || wrapped(*key)
@@ -175,8 +177,22 @@ module UI
     def shift(line) = @share.zero? ? 0 : ((@width - UI.text_width(line, size: @size)) * @share).to_i
   end
 
-  # Breaks one line of a text (no line breaks of its own) into lines no wider than a width.
+  # Breaks one line of a text (no line breaks of its own) into lines no wider than a width:
+  # at spaces, after a hyphen, a slash or a dash inside a word, between the letters of a script
+  # written without spaces (Japanese, Chinese, Korean), and between the letters of a word too
+  # long for a line. A line never starts with closing punctuation or a small kana (those hang
+  # past the width instead), nor ends with an opening bracket (it moves to the next line).
   class Wrapping
+    # Letters a line may not start with: closing punctuation, small kana, the prolonged sound
+    # mark and their kind (the kinsoku rules of Japanese typesetting, and plain punctuation).
+    NO_LINE_START = "、。,.!?%)）」』】〕〉》・ー…‥:;：；ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶゝゞヽヾ々".freeze
+    NO_LINE_END = "（「『【〔〈《([{".freeze   # opening brackets a line may not end with
+    BREAK_AFTER = "-/—".freeze             # a word may break after one of these
+    # Where the scripts written without spaces live, by codepoint: kana, ideographs, hangul and
+    # the fullwidth forms. A line may break between any two of their letters.
+    NO_SPACE_RANGES = [(0x3040..0x30FF), (0x3400..0x9FFF), (0xAC00..0xD7AF), (0xF900..0xFAFF),
+                       (0xFF00..0xFF60)].freeze
+
     def initialize(width, size)
       @width = width
       @size = size
@@ -191,31 +207,110 @@ module UI
 
     private
 
-    # A word goes on the line when it fits there, or starts the next one (cut, when even a line
-    # of its own is too narrow for it).
+    # A word goes on the line when it fits there, or piece by piece where it may break, or
+    # starts the next one (cut between letters, when even a line of its own is too narrow).
     def add(word)
       longer = @line.empty? ? word : @line + WORD_BREAK + word
       return @line = longer if fits?(longer)
 
-      next_line
-      return @line = word if fits?(word)
-
-      UI.letters_of(word).each { |letter| add_letter(letter) }
+      pieces(word).each_with_index { |piece, at| add_piece(piece, at.zero?) }
     end
 
-    # A letter of a cut word: on the line, or starting the next (a line always takes one letter).
+    # One piece of a word: beside what is on the line (with a space before a word's first
+    # piece), or starting the next line, cut between letters when a line alone is too narrow.
+    def add_piece(piece, first)
+      return @line += piece if !first && hangs?(piece)
+
+      longer = joined(piece, first)
+      return @line = longer if fits?(longer)
+
+      next_line
+      return @line += piece if fits?(@line + piece)
+
+      UI.letters_of(piece).each { |letter| add_letter(letter) }
+    end
+
+    # The line with a piece added: a space before a word's first piece, none before the rest,
+    # and none at all on an empty line or after an opening bracket carried over.
+    def joined(piece, first)
+      return piece if @line.empty?
+      return @line + piece if !first || NO_LINE_END.include?(last_letter)
+
+      @line + WORD_BREAK + piece
+    end
+
+    # A letter of a cut word: on the line, or starting the next (a line always takes one
+    # letter, and one a line may not start with hangs past the width instead).
     def add_letter(letter)
       longer = @line + letter
-      return @line = longer if @line.empty? || fits?(longer)
+      return @line = longer if @line.empty? || hangs?(letter) || fits?(longer)
 
-      @lines << @line
-      @line = letter
+      next_line
+      @line += letter
     end
 
-    # The line so far is done (unless it has nothing on it): the next starts empty.
+    # Whether a piece hangs on the line as it is, past the width: one letter a line may not
+    # start with, with something already on the line for it to close.
+    def hangs?(piece)
+      !@line.empty? && piece.bytesize == UI.letters_of(piece).first.bytesize &&
+        NO_LINE_START.include?(piece)
+    end
+
+    # The line so far is done (unless it has nothing on it): the next starts empty, or with
+    # the opening bracket the line would have ended with, carried over to what it opens.
     def next_line
+      carried = ""
+      letters = UI.letters_of(@line)
+      if letters.size > 1 && NO_LINE_END.include?(letters.last)
+        carried = letters.last
+        @line = letters[0...-1].join
+      end
       @lines << @line unless @line.empty?
-      @line = ""
+      @line = carried
+    end
+
+    def last_letter = UI.letters_of(@line).last
+
+    # Where a word may break, as its pieces: after a hyphen, a slash or a dash, and around
+    # every letter of a script written without spaces (each such letter a piece of its own).
+    def pieces(word)
+      pieces = []
+      piece = ""
+      letters = UI.letters_of(word)
+      letters.each_with_index do |letter, at|
+        piece += letter
+        following = letters[at + 1]
+        next unless following && break_between?(letter, following)
+
+        pieces << piece
+        piece = ""
+      end
+      pieces << piece unless piece.empty?
+      pieces
+    end
+
+    def break_between?(letter, following)
+      return true if no_space_letter?(letter) || no_space_letter?(following)
+
+      BREAK_AFTER.include?(letter) && letter_or_digit?(following)
+    end
+
+    def letter_or_digit?(letter)
+      byte = letter.getbyte(0)
+      byte.between?("a".ord, "z".ord) || byte.between?("A".ord, "Z".ord) || byte.between?("0".ord, "9".ord)
+    end
+
+    def no_space_letter?(letter)
+      codepoint = codepoint_of(letter)
+      NO_SPACE_RANGES.any? { |range| range.cover?(codepoint) }
+    end
+
+    # A letter's codepoint, from its UTF-8 bytes.
+    def codepoint_of(letter)
+      bytes = letter.bytes
+      return bytes.first if bytes.size == 1
+
+      bytes.drop(1).reduce(bytes.first & (0x7F >> bytes.size)) { |point, byte| (point << 6) | (byte & 0x3F) }
     end
 
     def fits?(text) = UI.text_width(text, size: @size) <= @width

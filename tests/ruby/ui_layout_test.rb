@@ -46,6 +46,23 @@ class UiLayoutTest < RedGemTest::Case
     assert_equal %w[a ç €], UI.letters_of("aç€")
   end
 
+  def test_a_word_breaks_after_a_hyphen_or_a_slash_to_fill_a_line
+    assert_equal ["a well-", "known", "fact"], UI.wrap("a well-known fact", width: 7 * LETTER, size: SIZE)
+    assert_equal ["go and/", "or stay"], UI.wrap("go and/or stay", width: 7 * LETTER, size: SIZE)
+  end
+
+  def test_a_script_without_spaces_breaks_between_its_letters_to_fill_a_line
+    # Each kana is three bytes, so three letters wide here; the line holds eight.
+    assert_equal ["go あ", "いう", "え"], UI.wrap("go あいうえ", width: 8 * LETTER, size: SIZE)
+  end
+
+  def test_no_line_starts_with_closing_punctuation_or_ends_with_an_opening_bracket
+    assert_equal ["abcdef."], UI.wrap("abcdef.", width: 6 * LETTER, size: SIZE)
+    assert_equal ["あいう。"], UI.wrap("あいう。", width: 9 * LETTER, size: SIZE)
+    assert_equal %w[abc (def], UI.wrap("abc(def", width: 4 * LETTER, size: SIZE)
+    assert_equal ["hello", "(world)"], UI.wrap("hello (world)", width: 7 * LETTER, size: SIZE)
+  end
+
   def test_the_wrapping_of_a_text_is_kept_between_frames
     first = UI.wrap(PHRASE, width: TWO_WORDS, size: SIZE)
     assert first.equal?(UI.wrap(PHRASE, width: TWO_WORDS, size: SIZE))
