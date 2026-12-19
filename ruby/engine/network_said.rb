@@ -3,7 +3,6 @@ module Network
   # What other machines say about objects, checked before any of it is used: whoever sent it may
   # not be running this game's code. What does not fit is ignored.
   module Said
-    MAX_PEERS = 64            # machines in one game, the host included (net::kMaxPeers)
     RECORD_SIZE = 6           # parts of a spawn record: key, template, owner, position, rotation, authority
     SYNC_SIZE = 3             # parts of what says where an object is: key, position, rotation
     POSE_EXTRAS = 2           # what may follow them: its animation, and the acked input number

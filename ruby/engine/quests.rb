@@ -44,7 +44,7 @@ module Quests
   ITEM_KINDS = %i[deliver collect].freeze
   REPORTED = %w[go_to deliver collect defeat].freeze   # what a client tells the host its player did
   MAX_STEPS = 64          # stages one change may go through: past this, the stages go round
-  MAX_COUNT = 1_000_000   # items, foes or places one report may count
+  # (MAX_COUNT, items, foes or places one report may count, is the engine's: see quest_bindings.cpp.)
   SAVE_KEY = :quests
   @handlers = {}
   @checks = {}

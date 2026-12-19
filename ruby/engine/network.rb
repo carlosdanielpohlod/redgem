@@ -47,11 +47,9 @@
 #   Network.on_reconnected { |peer| ... }   # it is back in its place
 #   Network.on_lost { |reason| ... }        # it could not get back in time: the game is gone
 module Network
-  DEFAULT_PORT = 7777
-  DEFAULT_RELAY_PORT = 7778
-  DISCOVERY_PORT = 7776   # where games on a local network ask each other who is hosting
-  EVERYONE = 0
-  HOST = 1
+  # (DEFAULT_PORT, DEFAULT_RELAY_PORT and DISCOVERY_PORT, the ports machines meet on; EVERYONE and
+  # HOST, whom a message goes to; and MAX_PEERS, the machines one game holds, are the engine's:
+  # see network_bindings.cpp.)
   LOCAL = 0   # the owner of something made while this machine was in no game
   MAX_SPAWNS_PER_PEER = 64   # objects one machine may have spawned at a time
   MAX_SPAWNS = 512           # ... and all of them together
@@ -78,9 +76,9 @@ module Network
   VARIABLES = "$variables".freeze  # host to a newcomer, or everyone: every variable, [[name, value]...]
   # Quests (see network_quests.rb).
   QUEST_REPORT = "$quest".freeze   # client to host: its player did this: [kind, subject, other or nil, count]
-  # Input commands (see network_inputs.rb).
-  INPUT = "$input".freeze          # a machine to the host: [sequence number, command] (net::kInputMessageName)
-  INPUT_ACK = "$input_ack".freeze  # the host to a machine: the number of its last command applied
+  # Input commands (see network_inputs.rb): INPUT, a machine to the host, [sequence number,
+  # command], and INPUT_ACK, the host to a machine, the number of its last command applied, are
+  # the engine's (see network_bindings.cpp).
   # Who answers each of them (see the methods of those names).
   ENGINE_MESSAGES = {
     SYNC => :receive_sync, SPAWN => :receive_spawn, SPAWNED => :receive_spawned, DESPAWN => :receive_despawn,

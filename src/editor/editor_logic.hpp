@@ -39,7 +39,6 @@ std::string pretty_path(const std::string& path, const std::string& home);
 std::filesystem::path expand_home(const std::filesystem::path& typed, const std::filesystem::path& home);
 // "platformer" -> "Platformer".
 std::string capitalized(std::string name);
-std::string lowercase(std::string text);
 // True when `name` contains `wanted` (already lowercase), whatever the case of the name.
 bool name_contains(const std::string& name, const std::string& wanted);
 

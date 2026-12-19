@@ -13,8 +13,6 @@ namespace redgem::net {
 // The request is one request_problem found nothing wrong with.
 std::string request_text(const HttpRequest& request, const Url& url);
 
-// A header's name as answers are read and compared: in lower case.
-std::string lower_case(std::string text);
 // A header's value as it is meant: without the spaces and tabs around it.
 std::string trimmed(const std::string& text);
 // The value of the first header named `lower_name` (an answer's names are in lower case); empty

@@ -5,6 +5,8 @@
 #include <optional>
 #include <utility>
 
+#include "core/string_helpers.hpp"
+
 namespace redgem::agent {
 namespace {
 
@@ -23,7 +25,7 @@ constexpr std::string_view kNumberEnds = ".)";
 constexpr std::string_view kRuleMarks = "-*_";
 constexpr char kSpace = ' ';
 constexpr char kLineEnd = '\n';
-constexpr char kCarriageReturn = '\r';
+constexpr const char* kCarriageReturn = "\r";
 
 std::size_t indentation(std::string_view line) {
   const std::size_t first = line.find_first_not_of(kSpace);
@@ -41,16 +43,13 @@ std::string_view trimmed(std::string_view line) {
 }
 
 // A line as written, without the carriage return of a Windows line end.
-bool ends_with_return(std::string_view line) { return !line.empty() && line.back() == kCarriageReturn; }
 
 std::string_view without_return(std::string_view line) {
-  if (ends_with_return(line)) line.remove_suffix(1);
+  if (ends_with(line, kCarriageReturn)) line.remove_suffix(1);
   return line;
 }
 
 bool blank(std::string_view line) { return trimmed(line).empty(); }
-
-bool starts_with(std::string_view text, std::string_view start) { return text.substr(0, start.size()) == start; }
 
 bool is_fence(std::string_view line) { return starts_with(trimmed(line), kFence); }
 

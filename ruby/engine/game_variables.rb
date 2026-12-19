@@ -14,8 +14,8 @@
 # What on_change registers lasts until the next level is loaded. The quests keep their state here too
 # ("quest.<name>", see quests.rb).
 module GameVariables
-  MAX_NAME_SIZE = 64      # bytes in a variable's name
-  MAX_TEXT_SIZE = 1024    # bytes in a text a variable holds
+  # (MAX_NAME_SIZE, bytes in a variable's name, and MAX_TEXT_SIZE, bytes in a text a variable
+  # holds, are the engine's: see dialogue_bindings.cpp.)
   MAX_COUNT = 1024        # variables at once: what one message to a newcomer carries
   @values = {}
   @handlers = []

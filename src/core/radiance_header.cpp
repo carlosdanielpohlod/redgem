@@ -7,6 +7,7 @@
 
 #include "core/image_header.hpp"
 #include "core/radiance_image.hpp"
+#include "core/string_helpers.hpp"
 
 namespace redgem {
 namespace {
@@ -39,8 +40,6 @@ std::optional<Line> line_at(const std::uint8_t* data, std::size_t size, std::siz
   }
   return std::nullopt;
 }
-
-bool starts_with(std::string_view text, std::string_view start) { return text.substr(0, start.size()) == start; }
 
 // A setting the picture cannot be read with: another kind of pixels than RGBE.
 bool refused_setting(std::string_view line) {

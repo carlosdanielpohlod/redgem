@@ -101,7 +101,7 @@ module Network
 
   # What machines say of conversations and variables, checked before it is used.
   module Said
-    MAX_NODE_SIZE = 128   # bytes in the id of a dialogue's node, as a step carries it
+    MAX_NODE_SIZE = Dialogue::MAX_NODE_SIZE   # bytes in the id of a dialogue's node, as a step carries it
     TALK_SIZE = 3
     STEP_SIZE = 4
     TALK_AT_SIZE = 2

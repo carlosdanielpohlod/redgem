@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "core/string_helpers.hpp"
+
 namespace redgem {
 namespace {
 
@@ -9,8 +11,6 @@ namespace {
 constexpr const char* kKeyPrefix = "key:";
 constexpr const char* kMousePrefix = "mouse:";
 constexpr const char* kPadPrefix = "pad:";
-
-bool starts_with(const std::string& text, const std::string& prefix) { return text.rfind(prefix, 0) == 0; }
 
 // The binding a text names, when it starts with `prefix` and the rest is a name `from_name` knows.
 template <typename FromName>

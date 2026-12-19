@@ -25,6 +25,11 @@ inline constexpr int kNoPeerId = 0;  // no machine: what free_peer_id gives for 
 // and how many a game takes unless it says (game.json's "network": {"max_players": N}, see
 // NetworkSession::set_room_size). Two at the least: a host and one more.
 inline constexpr int kMaxPeers = 64;
+// The ports machines meet on unless told otherwise: a game's (Network::DEFAULT_PORT, and a
+// dedicated server's), a relay's (Network::DEFAULT_RELAY_PORT), and where games on a local
+// network ask each other who is hosting (Network::DISCOVERY_PORT, net/discovery/lan_discovery.hpp).
+inline constexpr std::uint16_t kDefaultPort = 7777;
+inline constexpr std::uint16_t kDefaultRelayPort = 7778;
 inline constexpr int kDefaultRoomSize = 16;
 inline constexpr int kMinRoomSize = 2;
 // What a message may be: how long its name and the keys of its hashes, and how deep its data may

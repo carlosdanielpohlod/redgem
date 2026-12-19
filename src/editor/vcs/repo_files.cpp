@@ -6,6 +6,8 @@
 #include <set>
 #include <sstream>
 
+#include "core/string_helpers.hpp"
+
 namespace redgem::vcs {
 namespace {
 
@@ -30,12 +32,6 @@ constexpr const char* kIgnored[] = {
 
 constexpr const char* kLfsExtensions[] = {"glb", "gltf", "bin", "png", "jpg",  "jpeg", "webp", "ktx2", "hdr", "exr",
                                           "tga", "wav",  "ogg", "mp3", "flac", "ttf",  "otf",  "mp4",  "webm"};
-
-std::string lowercase(std::string text) {
-  std::transform(text.begin(), text.end(), text.begin(),
-                 [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
-  return text;
-}
 
 std::set<std::string> lines_of(const std::string& text) {
   std::set<std::string> lines;
@@ -65,7 +61,7 @@ const std::vector<std::string>& lfs_extensions() {
 }
 
 bool is_lfs_file(const std::filesystem::path& file) {
-  const std::string extension = lowercase(file.extension().string());
+  const std::string extension = lowered(file.extension().string());
   if (extension.empty()) return false;
   const std::vector<std::string>& listed = lfs_extensions();
   return std::find(listed.begin(), listed.end(), extension.substr(1)) != listed.end();

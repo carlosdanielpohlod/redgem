@@ -25,6 +25,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `Network::MAX_PEERS`: the machines one game holds, the host included, as a script can now read
+  it. `Dialogue::MAX_NODE_SIZE` likewise: the bytes in the id of a dialogue's node.
 - `HTTP` sends cookies: `cookies: { "session" => "7" }` on any verb, refused at once when a name
   is not one word or a value holds `;` or a line break. An answer's cookies come back one by one
   as `response.set_cookies`, each `Set-Cookie` as it came (a redirect's own included), instead of

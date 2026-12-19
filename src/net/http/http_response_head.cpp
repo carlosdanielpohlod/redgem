@@ -2,6 +2,7 @@
 
 #include <cstring>
 
+#include "core/string_helpers.hpp"
 #include "net/http/http_message.hpp"
 #include "net/http/http_response_parser.hpp"
 
@@ -71,7 +72,7 @@ bool HttpResponseParser::read_status(const std::string& line) {
 bool HttpResponseParser::read_header(const std::string& line) {
   const std::size_t colon = line.find(kHeaderSeparator);
   if (!names_something(colon)) return false;
-  response_.headers.emplace_back(lower_case(line.substr(0, colon)), trimmed(line.substr(colon + 1)));
+  response_.headers.emplace_back(lowered(line.substr(0, colon)), trimmed(line.substr(colon + 1)));
   return true;
 }
 

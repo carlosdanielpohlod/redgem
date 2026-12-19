@@ -6,6 +6,7 @@
 #include "app/encoder_process.hpp"
 #include "core/files.hpp"
 #include "core/platform.hpp"
+#include "core/string_helpers.hpp"
 #include "core/translations.hpp"
 
 namespace redgem::tools {
@@ -22,8 +23,6 @@ constexpr const char* kFailedMark = "FAIL ";
 constexpr const char* kOutputFile = "tests-said.txt";
 constexpr const char* kWorkFolder = "work";
 constexpr int kSucceeded = 0;  // the exit code of a program that ended well
-
-bool starts_with(const std::string& text, const char* start) { return text.rfind(start, 0) == 0; }
 
 // The limit as a person reads it: whole seconds where it is whole, milliseconds where it is not
 // (a test's short limit).

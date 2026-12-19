@@ -1,5 +1,7 @@
 #include "server/status_request.hpp"
 
+#include "core/string_helpers.hpp"
+
 namespace redgem::server {
 
 namespace {
@@ -37,8 +39,6 @@ std::string request_line_onwards(const std::string& request) {
   const std::size_t start = request.find_first_not_of(kEmptyLines);
   return start == std::string::npos ? std::string() : request.substr(start);
 }
-
-bool starts_with(const std::string& text, const char* start) { return text.rfind(start, 0) == 0; }
 
 std::string answer(const std::string& status_and_headers, const std::string& body) {
   return status_and_headers + kLength + std::to_string(body.size()) + kLineEnd + kClosingHeaders + kLineEnd + body;

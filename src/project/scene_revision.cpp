@@ -10,6 +10,7 @@
 #include "app/encoder_process.hpp"
 #include "core/config.hpp"
 #include "core/files.hpp"
+#include "core/string_helpers.hpp"
 #include "core/translations.hpp"
 #include "project/closest_words.hpp"
 #include "project/scene_diff.hpp"
