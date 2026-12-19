@@ -37,6 +37,9 @@ struct DecalPlacement {
   float spin_radians = 0.0f;
   std::string image;  // a picture of the game's images/ folder; empty for a soft round spot
   Color color{0.0f, 0.0f, 0.0f, 1.0f};
+  // Painted over the surface in its color (white paint on a dark wall) instead of multiplying it
+  // darker: a painted mark can be lighter than what it lies on, and takes none of its light.
+  bool paint = false;
 };
 
 // The part of a decal on one object: its corners in that object's own space, three a triangle.
@@ -49,6 +52,7 @@ struct Decal {
   std::vector<DecalPiece> pieces;
   std::string image;
   Color color;
+  bool paint = false;  // as DecalPlacement::paint
 };
 
 class DecalSystem {

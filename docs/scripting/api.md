@@ -912,13 +912,13 @@ A continuous particle effect attached to an object, returned by Particles.emitte
 
 Marks laid on the scene's surfaces: bullet holes, scorches, cracks. *Experimental.* See [gameplay.md#leave-marks-decals](gameplay.md#leave-marks-decals).
 
-- `Decals.place(Vector3 | Hash[Symbol, untyped] point, Vector3 | nil normal = nil, size: Numeric = 0.15, depth: Numeric | nil = nil, image: String | Symbol | nil = nil, color: Color = :black, alpha: Integer = 255, spin: Numeric = 0.0) -> bool`: projects a mark onto the surfaces at a point facing a normal, or at a raycast hit (its point and normal); returns whether it fell on any *Experimental.*
+- `Decals.place(Vector3 | Hash[Symbol, untyped] point, Vector3 | nil normal = nil, size: Numeric = 0.15, depth: Numeric | nil = nil, image: String | Symbol | nil = nil, color: Color = :black, alpha: Integer = 255, spin: Numeric = 0.0, paint: bool = false) -> bool`: projects a mark onto the surfaces at a point facing a normal, or at a raycast hit (its point and normal); returns whether it fell on any *Experimental.*
 - `Decals.count -> Integer`: how many marks are kept *Experimental.*
 - `Decals.limit -> Integer`: how many marks are kept at most (256 unless set) *Experimental.*
 - `Decals.limit = Integer count`: keeps at most this many marks, 1 to 4096: past it, placing one drops the oldest *Experimental.*
 - `Decals.clear -> void`: removes every mark *Experimental.*
 
-Marks darken what they lie on (their color multiplies it), so they take its light and shade. They stay on the object they fell on as it moves, and go with it when it is destroyed or hidden. Skinned meshes, meshes with shape keys, templates (prefab = true objects, never drawn), the view model, water, and see-through or cut-out materials take none; a two-sided surface takes them on both sides. Pieces placed from prefab files and copies made by Scene.spawn or Scene.spawn_prefab take them like any object. A shot marks what its raycast hits, and a raycast hits only what collides: give a piece a collider (a box or a mesh) for shots to mark it. Marks are local: never sent to other machines, and a machine that draws nothing keeps none. A scene loaded anew starts without them.
+Marks darken what they lie on (their color multiplies it), so they take its light and shade; with paint: true one is laid over it in its own color instead, so it can be lighter than its surface (white paint on a dark wall), and takes none of its light and shade. They stay on the object they fell on as it moves, and go with it when it is destroyed or hidden. Skinned meshes, meshes with shape keys, templates (prefab = true objects, never drawn), the view model, water, and see-through or cut-out materials take none; a two-sided surface takes them on both sides. Pieces placed from prefab files and copies made by Scene.spawn or Scene.spawn_prefab take them like any object. A shot marks what its raycast hits, and a raycast hits only what collides: give a piece a collider (a box or a mesh) for shots to mark it. Marks are local: never sent to other machines, and a machine that draws nothing keeps none. A scene loaded anew starts without them.
 
 ## Hitboxes
 

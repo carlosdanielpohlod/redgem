@@ -25,6 +25,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `paint: true` in `Decals.place`: the mark is laid over its surface in its own color instead of
+  darkening it, so it can be lighter than what it lies on (white paint on a dark wall, a chalk line
+  on asphalt). The picture's own colors show, tinted by `color:`, and `alpha:` says how much of the
+  surface it covers; a painted mark takes none of the surface's light and shade.
 - `HTTP` sends cookies: `cookies: { "session" => "7" }` on any verb, refused at once when a name
   is not one word or a value holds `;` or a line break. An answer's cookies come back one by one
   as `response.set_cookies`, each `Set-Cookie` as it came (a redirect's own included), instead of
