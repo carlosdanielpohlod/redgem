@@ -55,10 +55,18 @@ MorphTexels morph_texels(const std::vector<ActiveMorph>& active);
 // `max_texels`.
 float append_morph_deltas(std::vector<float>& texels, const PrimitiveDesc& part, std::size_t max_texels);
 
-// The bounds a mesh is culled by: its own, grown along each axis by how far its shape keys can
-// take a vertex that way with weights between -1 and 1 at once. (Its own bounds, which physics
-// uses, are the mesh as it was modeled.)
+// How far a mesh's shape keys, all applied whole (weights of 1, or of -1 the other way), can take
+// any of its vertices along each axis.
+Vec3 shape_key_reach(const MeshDesc& mesh);
+
+// The bounds a mesh is culled by: its own, grown along each axis by shape_key_reach. (Its own
+// bounds, which physics uses, are the mesh as it was modeled.)
 Bounds drawn_bounds(const MeshDesc& mesh);
+
+// How far past whole the heaviest of `weights` goes: 0 while every weight is between -1 and 1,
+// else that weight's distance from 0 less 1. A copy showing such a weight is culled by drawn_bounds
+// grown by this share of shape_key_reach again, so it is not culled where its keys take it.
+float morph_excess(const std::vector<float>& weights);
 
 // Where vertex `vertex` of a part is with the shape keys `active` applied, as the shader puts it.
 Vec3 morphed_position(const PrimitiveDesc& part, std::size_t vertex, const std::vector<ActiveMorph>& active);
