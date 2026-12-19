@@ -15,9 +15,10 @@
 # stay with the origin they were given to; response.url says where the answer came from.
 # cookies: { "session" => "7" } sends those cookies, and response.set_cookies gives each
 # Set-Cookie the answer carried (a redirect's own included), as its own text with its attributes,
-# for the game to keep and send back with cookies: on a later request. The engine keeps no cookie
-# jar: it stores none, sends none again on its own, and does not heed a cookie's Path, Domain or
-# expiry. When a level is loaded, the blocks of requests still on their way are not called (the
+# for the game to keep and send back with cookies: on a later request. Within one request a
+# cookie a redirect sets travels on to where the redirect sends it, heeding its Path, Domain,
+# Secure and expiry; between requests the engine keeps no cookie jar and stores none. When a
+# level is loaded, the blocks of requests still on their way are not called (the
 # requests still go out); when the game ends, those requests are given up.
 module HTTP
   DEFAULT_TIMEOUT = 15.0   # seconds

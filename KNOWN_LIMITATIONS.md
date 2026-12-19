@@ -462,11 +462,11 @@ the same pull request.
 
 ## Web requests (HTTP)
 
-- There is no cookie jar, no streaming, no uploads of files: cookies go only where a script
-  sends them (`cookies:`) and come back only as `response.set_cookies`, each `Set-Cookie` as it
-  came (a redirect's own included), for the script to keep. The engine stores none, sends none
-  again on its own (not even across a redirect), and does not heed a cookie's Path, Domain or
-  expiry. A request and its answer are each held whole in memory (at most 8 MB, decompressed).
+- There is no cookie jar between requests, no streaming, no uploads of files: cookies go where a
+  script sends them (`cookies:`) and come back as `response.set_cookies`, each `Set-Cookie` as it
+  came (a redirect's own included), for the script to keep and send again itself. Within one
+  request, a cookie a redirect sets travels on to where the redirect sends it, heeding its Path,
+  Domain, Secure and expiry; the engine stores none past that request. A request and its answer are each held whole in memory (at most 8 MB, decompressed).
   Answers compressed with anything but gzip or deflate (br, zstd) are not decompressed (the
   engine does not ask for them).
 - Redirects stop after 10. Pass `redirects: false` to see the redirect and decide.

@@ -25,6 +25,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- A cookie a redirect sets now travels on to where the redirect sends the request, as a browser
+  sends it, heeding its `Path`, `Domain`, `Secure` and expiry: a login that answers with a
+  redirect and a `Set-Cookie` reaches the page it sends the game to signed in. Between requests
+  there is still no cookie jar: `response.set_cookies` is the game's to keep and send back with
+  `cookies:`.
 - A dedicated server's status port answers `/metrics` with the same status as Prometheus
   metrics text (gauges for the moment, counters since the server started, no label naming a
   room or a player), so a Prometheus server can scrape it for history and alerts. Every other
