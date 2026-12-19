@@ -1,4 +1,5 @@
-# What an Interactor picks to use (range, angle, priority, sight, enabled), and who hears of a use.
+# What an Interactor picks to use (range, angle, priority, sight, enabled), holding to use one,
+# and who hears of a use.
 # The tests run in an empty scene: the objects are stand-ins, and a ray hits what the test puts in
 # its way.
 module Physics
@@ -24,7 +25,7 @@ end
 
 # What a scene object answers that interaction asks.
 class StandInObject
-  attr_reader :name, :transform, :behaviours, :children
+  attr_reader :name, :transform, :behaviours, :children, :props
   attr_accessor :parent, :alive
 
   def initialize(name, position, forward = Vector3.forward)
@@ -32,11 +33,11 @@ class StandInObject
     @transform = StandInTransform.new(position, forward)
     @behaviours = []
     @children = []
+    @props = {}
     @alive = true
   end
 
   def alive? = @alive
-  def props = {}
   def get_component(klass) = @behaviours.find { |behaviour| behaviour.is_a?(klass) }
   def __add_behaviour(behaviour) = @behaviours << behaviour
   def __notify(callback, actor) = @behaviours.each { |behaviour| behaviour.__send__(callback, actor) }
@@ -64,6 +65,14 @@ class UseRecorder < Behaviour
   def on_blur(actor) = @heard << [:blur, actor]
 end
 
+# What the test holds and presses of :interact this frame, as the player's hands would.
+class << Input
+  attr_accessor :interact_held, :interact_pressed
+
+  def action?(name, pad: Input::FIRST_PAD) = name == Interaction::ACTION && !!interact_held
+  def action_pressed?(name, pad: Input::FIRST_PAD) = name == Interaction::ACTION && !!interact_pressed
+end
+
 class InteractionTest < RedGemTest::Case
   NEAR = 1.0                # meters in front of the actor
   FAR = 5.0                 # past the default range
@@ -76,6 +85,8 @@ class InteractionTest < RedGemTest::Case
   def setup
     Interaction.__scene_reset
     Input.reset_bindings
+    Input.interact_held = false
+    Input.interact_pressed = false
     Physics.in_the_way = nil
     @actor = StandInObject.new("Hero", Vector3.zero)
   end
@@ -222,7 +233,9 @@ class InteractionTest < RedGemTest::Case
     assert_raises(ArgumentError) { target.range = -1 }
     assert_raises(ArgumentError) { target.angle = "wide" }
     assert_raises(ArgumentError) { target.priority = Float::NAN }
+    assert_raises(ArgumentError) { target.hold_seconds = -1 }
     assert_raises(ArgumentError) { interactable("Sign", ahead(NEAR), angle: "wide").start }
+    assert_raises(ArgumentError) { interactable("Sign", ahead(NEAR), hold_seconds: "long").start }
   end
 
   def test_the_events_are_named
@@ -266,6 +279,105 @@ class InteractionTest < RedGemTest::Case
     Input.unbind(Interaction::ACTION, key: :e)
     Input.bind(Interaction::ACTION, key: :f)
     assert_equal "[F] door.open", interactor.prompt_label(target)
+  end
+
+  HOLD = 0.5                # seconds a hold-to-use is held for
+  HALF_HOLD = HOLD / 2
+
+  # A chest that is held to use, in focus, and what it hears.
+  def held_chest
+    target = interactable("Chest", ahead(NEAR), hold_seconds: HOLD).tap(&:start)
+    [target, recorder_on(target), new_interactor(prompt: false)]
+  end
+
+  def uses(recorder) = recorder.heard.count { |heard| heard.first == :interact }
+
+  # A frame of the player's hands: :interact held, pressed, or neither.
+  def frame(interactor, dt, held: false, pressed: false)
+    Input.interact_held = held
+    Input.interact_pressed = pressed
+    interactor.update(dt)
+  end
+
+  def test_a_hold_uses_when_its_time_is_up
+    _target, recorder, interactor = held_chest
+    frame(interactor, HALF_HOLD, held: true, pressed: true)
+    assert_equal 0, uses(recorder), "a press is not a hold"
+    assert_in_delta 0.5, interactor.hold_progress
+    frame(interactor, HALF_HOLD, held: true)
+    assert_equal 1, uses(recorder)
+    assert_in_delta 1.0, interactor.hold_progress
+  end
+
+  def test_a_finished_hold_waits_to_be_let_go
+    _target, recorder, interactor = held_chest
+    frame(interactor, HOLD, held: true)
+    frame(interactor, HOLD, held: true)
+    assert_equal 1, uses(recorder), "still held is not used again"
+    frame(interactor, FRAME)
+    assert_in_delta 0.0, interactor.hold_progress
+    frame(interactor, HOLD, held: true)
+    assert_equal 2, uses(recorder), "let go and held again is another use"
+  end
+
+  def test_letting_go_starts_a_hold_over
+    _target, recorder, interactor = held_chest
+    frame(interactor, HALF_HOLD, held: true)
+    frame(interactor, FRAME)
+    assert_in_delta 0.0, interactor.hold_progress
+    frame(interactor, HALF_HOLD, held: true)
+    assert_equal 0, uses(recorder), "the first half was let go of"
+    frame(interactor, HALF_HOLD, held: true)
+    assert_equal 1, uses(recorder)
+  end
+
+  def test_losing_the_focus_starts_a_hold_over
+    target, recorder, interactor = held_chest
+    frame(interactor, HALF_HOLD, held: true)
+    target.enabled = false
+    frame(interactor, FRAME, held: true)
+    assert_in_delta 0.0, interactor.hold_progress
+    target.enabled = true
+    frame(interactor, HALF_HOLD, held: true)
+    assert_equal 0, uses(recorder), "the first half was out of focus"
+  end
+
+  def test_a_finished_hold_is_not_armed_again_by_losing_the_focus
+    target, recorder, interactor = held_chest
+    frame(interactor, HOLD, held: true)
+    target.enabled = false
+    frame(interactor, FRAME, held: true)
+    target.enabled = true
+    frame(interactor, HOLD, held: true)
+    assert_equal 1, uses(recorder), "still held since it finished"
+  end
+
+  def test_no_hold_is_a_press_as_always
+    target = interactable("Lever", ahead(NEAR)).tap(&:start)
+    recorder = recorder_on(target)
+    interactor = new_interactor(prompt: false)
+    assert_in_delta 0.0, target.hold_seconds
+    frame(interactor, FRAME, held: true, pressed: true)
+    frame(interactor, FRAME, held: true)
+    assert_equal 1, uses(recorder), "held on is not pressed again"
+    assert_in_delta 0.0, interactor.hold_progress
+  end
+
+  def test_a_hold_can_be_a_property_of_the_object
+    target = interactable("Chest", ahead(NEAR))
+    target.game_object.props[:hold_seconds] = HOLD
+    assert_in_delta HOLD, target.tap(&:start).hold_seconds
+    target.hold_seconds = 0
+    assert_in_delta 0.0, target.hold_seconds, "and can change while playing"
+  end
+
+  def test_the_prompt_of_a_hold_says_to_hold
+    target = interactable("Chest", ahead(NEAR), prompt: "chest.open", hold_seconds: HOLD)
+    interactor = new_interactor
+    assert_equal "Hold [E] chest.open", interactor.prompt_label(target)
+    Input.unbind(Interaction::ACTION, key: :e)
+    Input.unbind(Interaction::ACTION, button: :y)
+    assert_equal "Hold chest.open", interactor.prompt_label(target)
   end
 end
 

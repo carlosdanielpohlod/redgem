@@ -1,6 +1,7 @@
 # Something the player can use: a door, a lever, a sign, someone to talk to. The player's
 # Interactor picks the best one in reach every frame, shows its prompt, and uses it when the
-# :interact action is pressed (or the prompt is tapped). The object's behaviours hear of it:
+# :interact action is pressed (or the prompt is tapped), or, with a hold_seconds, when the action
+# (or the prompt) has been held that long. The object's behaviours hear of it:
 #
 #   find("Door").add_component(Interactable, prompt: "door.open", range: 2.5)
 #
@@ -13,13 +14,15 @@
 # Settings (each also a Blender property of the object, and each can change while playing):
 # prompt (an I18n key; the engine's "Interact" unless said), range (meters from the actor to the
 # object), priority (of those in reach, the highest wins; then the nearest), enabled (false: never
-# picked), angle (degrees off the actor's forward the object may be at; any direction unless said).
-# A range or an angle that is not a number from 0 up, or a priority that is not a number, raises
-# as it is set (or, from a setting, as the behaviour starts).
+# picked), angle (degrees off the actor's forward the object may be at; any direction unless said),
+# hold_seconds (how long :interact, or the prompt, is held before it is used; 0, a press, unless
+# said). A range, an angle or a hold_seconds that is not a number from 0 up, or a priority that is
+# not a number, raises as it is set (or, from a setting, as the behaviour starts).
 class Interactable < Behaviour
   RANGE = 2.0
   PRIORITY = 0
-  LARGEST = RedGem::LARGEST_SETTING # meters or degrees: past this, a range or an angle is a mistake
+  HOLD_SECONDS = 0.0
+  LARGEST = RedGem::LARGEST_SETTING # meters, degrees or seconds: past this, a setting is a mistake
 
   attr_writer :prompt, :enabled
 
@@ -42,7 +45,7 @@ class Interactable < Behaviour
   end
 
   def start
-    [range, priority, angle]  # a setting that is no number stops here, not in the Interactor
+    [range, priority, angle, hold_seconds]  # a setting that is no number stops here, not in the Interactor
     Interactable.registered << self
   end
 
@@ -83,5 +86,12 @@ class Interactable < Behaviour
   def angle=(degrees)
     @angle = degrees && Interactable.number(degrees, :angle)
     @angle_set = true
+  end
+
+  # Seconds :interact (or the prompt) is held before it is used; 0 is a press, as always.
+  def hold_seconds = @hold_seconds ||= Interactable.number(prop(:hold_seconds, HOLD_SECONDS), :hold_seconds)
+
+  def hold_seconds=(seconds)
+    @hold_seconds = Interactable.number(seconds, :hold_seconds)
   end
 end

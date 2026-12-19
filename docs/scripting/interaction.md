@@ -6,7 +6,8 @@ description: "Interaction: things the player can use or talk to, the prompt, the
 
 Doors, levers, signs, chests and characters to talk to all work the same way: the player walks up
 to one, a prompt shows at the bottom of the screen ("[E] Open"), and a key press (or a tap on the
-prompt) uses it. Two behaviours do this:
+prompt) uses it — or, for one with a `hold_seconds`, holding the key (or the prompt) for that long
+does. Two behaviours do this:
 
 - `Interactable`, on each thing that can be used;
 - `Interactor`, on the player's hero.
@@ -59,11 +60,13 @@ takes its place, it goes out of reach, or it is disabled.
 | `priority` | `0` | of those in reach, the highest wins |
 | `enabled` | `true` | `false`: never picked |
 | `angle` | `nil` (any direction) | degrees off the actor's forward the object may be at |
+| `hold_seconds` | `0` (a press) | seconds `:interact`, or the prompt, is held before it is used |
 
 Each setting can also be a Blender custom property of the object, and each can change while
-playing: `interactable.enabled = false`, `interactable.range = 4.0`, `interactable.angle = nil`.
-A range or an angle that is not a number from 0 up, or a priority that is not a number, raises an
-`ArgumentError` where it is set (from a setting or a property: as the Interactable starts).
+playing: `interactable.enabled = false`, `interactable.range = 4.0`, `interactable.angle = nil`,
+`interactable.hold_seconds = 1.5`. A range, an angle or a `hold_seconds` that is not a number from
+0 up, or a priority that is not a number, raises an `ArgumentError` where it is set (from a
+setting or a property: as the Interactable starts).
 
 ## The prompt and the :interact action
 
@@ -79,7 +82,17 @@ game binds it anew as any other action:
 On a phone, tapping the prompt uses the focus; a click on it does the same with a mouse. The prompt
 shows the text alone when `:interact` is bound to nothing.
 
-A game that draws its own prompt turns the engine's off and reads the focus:
+One with a `hold_seconds` (`add_component(Interactable, prompt: "chest.open", hold_seconds: 1.5)`)
+is held to use: its prompt says "Hold [E] Open" over a bar that fills while `:interact`, or the
+prompt itself, is held, and it is used once when the bar is full. Letting go, or losing the focus
+(walking out of reach, losing sight of it, it being disabled, another taking its place), starts
+the hold over; a finished hold uses it once however long it goes on being held, and must be let go
+before another hold can start. While a menu is open a hold waits with the focus. Only the player's
+hold is waited out: a script's own `Interaction.interact` (and `Interactor#use`) uses it at once,
+as below.
+
+A game that draws its own prompt turns the engine's off and reads the focus, and how far a hold of
+it has got (`hold_progress`, from 0.0 to 1.0, for its own bar):
 
 ```ruby
 interactor = find!("Player").add_component(Interactor, prompt: false)
@@ -115,10 +128,12 @@ an actor would pick now.
 ## Over the network
 
 With the game over the network (see [Multiplayer](multiplayer.md)), every machine runs its own
-hero's Interactor: the focus and the prompt are worked out where the player is. A use is not: a
-client asks the host, which looks again (range, angle and sight, where it sees that client's hero)
-and runs `on_interact` and the `:interact` handlers there. A modified client cannot use what its
-hero is not near.
+hero's Interactor: the focus and the prompt are worked out where the player is, and so is a hold —
+when it finishes, the use is asked of the host as any other. A use is not worked out where the
+player is: a client asks the host, which looks again (range, angle and sight, where it sees that
+client's hero) and runs `on_interact` and the `:interact` handlers there. A modified client cannot
+use what its hero is not near; the host does not check that a hold was held for its
+`hold_seconds`, so a modified client can ask for that use at once.
 
 - The hero needs a `NetworkSync` that is its machine's (as every hero of a networked game has): the
   host knows it by that key, and believes only its owner. A use asked by a hero with none raises.

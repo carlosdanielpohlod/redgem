@@ -65,7 +65,7 @@ The scripting API of RedGem games: the classes and methods scripts use. Generate
 | [`NetworkSync`](#networksync) | A behaviour: the same object in the same place on every machine. | [Stable](stability.md) |
 | [`PredictedCharacter`](#predictedcharacter) | A behaviour: a player's character the host moves, moved at once on the player's own machine and put right when the host's pose comes. | [Experimental](stability.md) |
 | [`Interactable`](#interactable) | A behaviour: something the player can use or talk to; its behaviours hear on_interact(actor), on_focus(actor) and on_blur(actor). | [Experimental](stability.md) |
-| [`Interactor`](#interactor) | A behaviour on the player's hero: picks the best Interactable in reach, shows its prompt and uses it with the :interact action or a tap. | [Experimental](stability.md) |
+| [`Interactor`](#interactor) | A behaviour on the player's hero: picks the best Interactable in reach, shows its prompt and uses it with the :interact action or a tap, or holding either. | [Experimental](stability.md) |
 | [`Dialogue`](#dialogue) | Conversations written in dialogue files (dialogues/<name>.json): lines, choices, conditions and effects; each player has their own, decided on the host. | [Experimental](stability.md) |
 | [`Dialogue::Conversation`](#dialogueconversation) | One player's way through a dialogue: the line it is at, the choices offered, and how it goes on. | [Experimental](stability.md) |
 | [`Dialogue::Conversation::Choice`](#dialogueconversationchoice) | An answer the player may give. | [Experimental](stability.md) |
@@ -1144,13 +1144,16 @@ A behaviour: something the player can use or talk to; its behaviours hear on_int
 - `enabled = bool flag`: false: never picked *Experimental.*
 - `angle -> Float | nil`: degrees off the actor's forward it may be at; nil for any direction *Experimental.*
 - `angle = Numeric | nil degrees`: changes the angle (nil: any direction) *Experimental.*
+- `hold_seconds -> Float`: seconds :interact, or the prompt, is held before it is used (0, a press, unless said) *Experimental.*
+- `hold_seconds = Numeric seconds`: changes how long it is held to use *Experimental.*
 
 ## Interactor
 
-A behaviour on the player's hero: picks the best Interactable in reach, shows its prompt and uses it with the :interact action or a tap. *Experimental.* See [interaction.md](interaction.md).
+A behaviour on the player's hero: picks the best Interactable in reach, shows its prompt and uses it with the :interact action or a tap, or holding either. *Experimental.* See [interaction.md](interaction.md).
 
 - `Interactor.all -> Array[Interactor]`: every Interactor of the scene: the players' heroes *Experimental.*
 - `target -> Interactable | nil`: the Interactable in focus, or nil *Experimental.*
+- `hold_progress -> Float`: how far a hold of the focus has got, from 0.0 to 1.0, for a prompt of the game's own *Experimental.*
 - `use -> bool`: uses what is in focus now; false when nothing is *Experimental.*
 - `pad -> Integer`: the player whose :interact it reads (0 unless said) *Experimental.*
 - `prompt_label(Interactable target) -> String`: what the prompt says for a target: "[E] Open" *Experimental.*
