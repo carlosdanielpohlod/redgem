@@ -110,7 +110,8 @@ bool reads_second_uv_set(const MaterialDesc& material) {
 
 bool fits_primitive(const MorphTarget& target, const PrimitiveDesc& primitive) {
   const bool turns_normals_alike = target.normals.empty() || target.normals.size() == primitive.positions.size();
-  return target.positions.size() == primitive.positions.size() && turns_normals_alike;
+  const bool turns_tangents_alike = target.tangents.empty() || target.tangents.size() == primitive.positions.size();
+  return target.positions.size() == primitive.positions.size() && turns_normals_alike && turns_tangents_alike;
 }
 
 void keep_joints_within(PrimitiveDesc& primitive, std::size_t joints) {

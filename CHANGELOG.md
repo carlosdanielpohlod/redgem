@@ -25,6 +25,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- A mesh's own tangents (glTF's `TANGENT`) are read and a normal map is lit in their frame, and a
+  shape key's tangent deltas turn them with the key, as its normal deltas turn the normals. A mesh
+  whose file gives no tangents keeps the frame built from screen-space derivatives, which follows
+  its shape keys through the moved surface.
 - `paint: true` in `Decals.place`: the mark is laid over its surface in its own color instead of
   darkening it, so it can be lighter than what it lies on (white paint on a dark wall, a chalk line
   on asphalt). The picture's own colors show, tinted by `color:`, and `alpha:` says how much of the

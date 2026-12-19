@@ -90,6 +90,7 @@ class GltfReader {
   // A mesh exported without normals is lit as if it faced up everywhere.
   void fit_second_uv_set(PrimitiveDesc& primitive, const std::string& mesh_name);
   void ensure_normals(PrimitiveDesc& primitive, const std::string& mesh_name);
+  void fit_tangents(PrimitiveDesc& primitive, const std::string& mesh_name);
   // The shape keys of a mesh's parts, their names and starting weights. Keys that do not fit
   // every part alike (a different number of them, or not one delta per vertex) are left out of
   // the whole mesh with a warning.
