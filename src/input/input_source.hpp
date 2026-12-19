@@ -2,12 +2,15 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "input/devices.hpp"
 #include "input/keys.hpp"
+#include "input/touch_controls.hpp"
 
 namespace redgem {
 
@@ -55,10 +58,36 @@ class ScriptedInputSource final : public InputSource {
  public:
   bool is_key_down(Key key) const override { return held_.count(key) != 0; }
   MouseSample mouse() const override { return mouse_; }
-  bool touch_pointer() const override { return touch_pointer_; }
+  bool touch_pointer() const override { return touch_pointer_ || touches_.has_value(); }
   // Plays a touch screen, whose taps are the mouse's left button.
   void set_touch_pointer(bool touch) { touch_pointer_ = touch; }
-  GamepadSample gamepad(std::size_t pad) const override { return gamepads_.at(pad); }
+  // Plays a touch screen of that size with these fingers down (none, when the list is empty): as on
+  // a phone, the on-screen controls stand in for the first gamepad while none is plugged in and the
+  // game has not hidden them. The pointer is the caller's to put under the first finger.
+  void set_touches(std::vector<TouchPoint> touches, float width, float height) {
+    touches_ = std::move(touches);
+    width_ = width;
+    height_ = height;
+  }
+  // No touch screen any more: the fingers are up and no controls stand in for a gamepad.
+  void clear_touches() {
+    touches_.reset();
+    controls_ = TouchControls{};
+    shown_ = false;
+  }
+  GamepadSample gamepad(std::size_t pad) const override {
+    // The on-screen controls stand in for the first gamepad only. (Reading the gamepad is where
+    // the fingers are read: the layout is its by-product, as on a real touch screen.)
+    if (pad != 0) return gamepads_.at(pad);
+    shown_ = touches_.has_value() && wanted_ && !gamepads_.at(pad).connected;
+    return shown_ ? controls_.update(*touches_, width_, height_) : gamepads_.at(pad);
+  }
+  const TouchLayout* touch_layout() const override { return shown_ ? &controls_.layout() : nullptr; }
+  void show_touch_controls(bool show) override { wanted_ = show; }
+  void fit_surface(float width, float height) override {
+    width_ = width;
+    height_ = height;
+  }
   std::string typed_text() const override { return typed_; }
   // What is "typed" every frame until told otherwise.
   void type_text(std::string text) { typed_ = std::move(text); }
@@ -92,6 +121,7 @@ class ScriptedInputSource final : public InputSource {
     mouse_.wheel = 0.0f;
     gamepads_ = {};
     typed_.clear();
+    if (touches_) touches_->clear();  // the fingers are up; the screen is still there
   }
 
  private:
@@ -99,6 +129,12 @@ class ScriptedInputSource final : public InputSource {
   MouseSample mouse_;
   bool touch_pointer_ = false;
   std::array<GamepadSample, kMaxGamepads> gamepads_{};
+  std::optional<std::vector<TouchPoint>> touches_;  // the fingers down, while a touch screen is played
+  mutable TouchControls controls_;
+  mutable bool shown_ = false;  // the on-screen controls stand in for the first gamepad
+  bool wanted_ = true;
+  float width_ = 0.0f;  // the size of the screen the fingers are on
+  float height_ = 0.0f;
   std::string typed_;
   TextInputRequest text_input_;
   bool keyboard_shown_ = false;

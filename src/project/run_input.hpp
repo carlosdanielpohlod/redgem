@@ -1,7 +1,7 @@
 #pragma once
 
 // One event of the input `redgem run --input` replays: what is held from its frame on (keys, mouse
-// buttons, gamepads, a finger on the screen), and what lasts that frame only (a click, a tap, a
+// buttons, gamepads, fingers on the screen), and what lasts that frame only (a click, a tap, a
 // turn of the wheel). It is fed to the ScriptedInputSource the game reads, as a player's would be.
 
 #include <array>
@@ -43,9 +43,10 @@ struct RunPad {
   std::vector<RunPadAxis> axes;
 };
 
-// A finger on a touch screen, which the game reads as its pointer (the mouse, a touch being its
-// left button): down until the next event, or, a tap, for this frame only.
+// A finger on a touch screen: down until the next event, or, a tap, for this frame only. Its `id`
+// stays the same while it is down, so an event can move one finger and lift another.
 struct RunTouch {
+  int id = 0;
   RunPoint at;
   bool tap = false;
 };
@@ -56,7 +57,12 @@ struct RunInput {
   std::vector<Key> keys;
   std::optional<RunMouse> mouse;
   std::vector<RunPad> pads;
+  // One finger, which the game reads as its pointer (the mouse, a touch being its left button).
   std::optional<RunTouch> touch;
+  // Every finger on the screen at once, as on a phone: the first of them is the pointer, and
+  // together they work the on-screen controls that stand in for the first gamepad. An empty list
+  // is the screen with no finger down.
+  std::optional<std::vector<RunTouch>> touches;
 };
 
 // The size of the screen normalized points are fractions of, in pixels.
@@ -80,7 +86,8 @@ bool hides_press(const RunInput& before, const RunInput& event);
 // Makes `event` what `source` holds, in place of whatever it held. A gamepad stays plugged in
 // once an event lists it (`plugged` keeps which have been), as a player's would.
 void apply_run_input(ScriptedInputSource& source, const RunInput& event, RunScreen screen, PluggedPads& plugged);
-// Lets go of what `event` held for its frame only (clicks, a tap, the wheel), the frame after it.
-void end_run_pulses(ScriptedInputSource& source, const RunInput& event);
+// Lets go of what `event` held for its frame only (clicks, taps, the wheel), the frame after it:
+// fingers held stay down, and the pointer goes under the first of them still down.
+void end_run_pulses(ScriptedInputSource& source, const RunInput& event, RunScreen screen);
 
 }  // namespace redgem::tools

@@ -1866,7 +1866,7 @@ end
 module Decals
   # projects a mark onto the surfaces at a point facing a normal, or at a raycast hit (its point and normal); returns whether it fell on any
   %a{redgem:experimental}
-  def self.place: (Vector3 | Hash[Symbol, untyped] point, ?Vector3 | nil normal, ?size: Numeric, ?depth: Numeric | nil, ?image: String | Symbol | nil, ?color: RedGem::color, ?alpha: Integer, ?spin: Numeric) -> bool
+  def self.place: (Vector3 | Hash[Symbol, untyped] point, ?Vector3 | nil normal, ?size: Numeric, ?depth: Numeric | nil, ?image: String | Symbol | nil, ?color: RedGem::color, ?alpha: Integer, ?spin: Numeric, ?paint: bool) -> bool
   # how many marks are kept
   %a{redgem:experimental}
   def self.count: () -> Integer

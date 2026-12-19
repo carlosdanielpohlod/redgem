@@ -24,8 +24,7 @@ namespace {
 
 using namespace render_detail;
 
-// Sky dome (around the camera; its size only has to fit between the near and far planes).
-constexpr float kSkyRadius = 50.0f;  // meters
+// The sky dome.
 constexpr int kSkyRings = 16;
 constexpr int kSkySlices = 32;
 
@@ -107,6 +106,7 @@ void Renderer::Impl::compile_scene_shaders() {
   particle_shader =
       compile_shader(shaders::particle_vertex().c_str(), shaders::particle_fragment().c_str(), "particles");
   decal_shader = compile_shader(shaders::kDecalVertex, shaders::kDecalFragment, "decals");
+  decal_paint = GetShaderLocation(decal_shader, shaders::kDecalPaint);
   antialias_shader = compile_shader(nullptr, shaders::kAntialiasFragment, "anti-aliasing");
   panorama_shader = compile_shader(nullptr, shaders::kPanoramaFragment, "reflection panorama");
   occlusion_shader = compile_shader(nullptr, shaders::ambient_occlusion_fragment().c_str(), "ambient occlusion");
@@ -179,7 +179,7 @@ void Renderer::Impl::use_lit_features(const shaders::LitFeatures& features) {
 }
 
 void Renderer::Impl::load_sky() {
-  sky_mesh = GenMeshSphere(kSkyRadius, kSkyRings, kSkySlices);
+  sky_mesh = GenMeshSphere(render_math::kSkyRadius, kSkyRings, kSkySlices);
   sky_material = LoadMaterialDefault();
   sky_material.shader = sky_shader;
   sky_default_texture = sky_material.maps[MATERIAL_MAP_ALBEDO].texture;

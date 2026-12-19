@@ -2,7 +2,7 @@
 
 #include <vector>
 
-#include "input/input.hpp"
+#include "input/devices.hpp"
 
 namespace redgem {
 

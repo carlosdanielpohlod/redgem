@@ -38,8 +38,10 @@ unsigned short* short_indices(const std::vector<std::uint32_t>& indices) {
 }
 
 // What a vertex has besides its place and normal: texture coordinates (zero when the primitive
-// has none; the second set only when it has one), a color (white likewise) and, for skinned meshes, the weights of its
-// joints (the joints themselves go up on their own: see skin_joints).
+// has none; the second set only when it has one), a color (white likewise), its tangent when it
+// has one (none: raylib hands the shader a tangent of zero, which is how the shader tells), and,
+// for skinned meshes, the weights of its joints (the joints themselves go up on their own: see
+// skin_joints).
 void copy_vertex_data(Mesh& mesh, const PrimitiveDesc& primitive) {
   const std::size_t texcoord_count = vertex_count_of(primitive) * config::kFloatsPerTexcoord;
   const std::size_t color_count = vertex_count_of(primitive) * config::kChannelsPerColor;
@@ -48,6 +50,7 @@ void copy_vertex_data(Mesh& mesh, const PrimitiveDesc& primitive) {
       has.texcoords ? copy_array(primitive.texcoords.data(), texcoord_count) : zeroed_array<float>(texcoord_count);
   if (has.texcoords1) mesh.texcoords2 = copy_array(primitive.texcoords1.data(), texcoord_count);
   mesh.colors = has.colors ? copy_array(primitive.colors.data(), color_count) : white_colors(color_count);
+  if (has.tangents) mesh.tangents = copy_array(primitive.tangents.data(), primitive.tangents.size());
   if (!has.skin) return;
   mesh.boneWeights = copy_array(primitive.weights.data(), primitive.weights.size());
 }
@@ -89,6 +92,7 @@ void free_cpu_mesh(Mesh& mesh) {
   MemFree(mesh.texcoords);
   if (mesh.texcoords2 != nullptr) MemFree(mesh.texcoords2);
   MemFree(mesh.colors);
+  if (mesh.tangents != nullptr) MemFree(mesh.tangents);
   MemFree(mesh.indices);
   if (mesh.boneWeights != nullptr) MemFree(mesh.boneWeights);
   mesh = Mesh{};

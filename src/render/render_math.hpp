@@ -32,6 +32,8 @@ inline constexpr float kSquareCorners = 0.0f;  // roundness of a rectangle witho
 inline constexpr float kFullyRound = 1.0f;     // roundness whose corners meet: the short side is a half circle
 inline constexpr float kDiameterPerRadius = 2.0f;
 inline constexpr Vector3 kUpAxis{0.0f, 1.0f, 0.0f};
+// The sky dome's radius in meters, around the camera: it only has to fit between the near and far planes.
+inline constexpr float kSkyRadius = 50.0f;
 inline constexpr Vector3 kForwardAxis{0.0f, 0.0f, 1.0f};
 
 // --- Conversions -----------------------------------------------------------------------------

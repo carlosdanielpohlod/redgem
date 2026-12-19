@@ -94,3 +94,32 @@ TEST_CASE("an input plan is read from its file in frame order, or says what is w
   CHECK_FALSE(std::holds_alternative<std::vector<RunInput>>(
       read_input_plan(redgem::test::temp_root() / "redgem_no_such_plan.json", kFrames)));
 }
+
+TEST_CASE("planned fingers at once work the on-screen controls, a tap for one frame") {
+  // The screen is 640 by 360: the on-screen A button sits at about (582, 288).
+  const auto read = read_input_plan(
+      plan_file(R"([{"frame": 1, "touches": [{"id": 1, "x": 100, "y": 180},
+                                             {"id": 2, "x": 582, "y": 288, "tap": true}]},
+                    {"frame": 4, "touches": []}])"),
+      kFrames);
+  const auto* events = std::get_if<std::vector<RunInput>>(&read);
+  REQUIRE(events != nullptr);
+  ScriptedInputSource source;
+  InputPlayback playback(*events);
+  const auto a_held = [&source] {
+    return source.gamepad(0).buttons[static_cast<std::size_t>(GamepadButton::A)];
+  };
+  playback.advance(source, kScreen);  // frame 0
+  CHECK_FALSE(source.gamepad(0).connected);
+  playback.advance(source, kScreen);  // frame 1: the thumb lands and A is tapped
+  CHECK(a_held());
+  CHECK(left_held(source));
+  playback.advance(source, kScreen);  // frame 2: the tap lifts, the thumb stays
+  CHECK_FALSE(a_held());
+  CHECK(left_held(source));
+  playback.advance(source, kScreen);  // frame 3: still held
+  CHECK(left_held(source));
+  playback.advance(source, kScreen);  // frame 4: every finger up
+  CHECK_FALSE(left_held(source));
+  CHECK(source.gamepad(0).connected);
+}

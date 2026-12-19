@@ -1,6 +1,6 @@
 // System test: decals in a real window. A mark placed on a wall (a mesh) and on a sculpted terrain
-// darkens what is under it there, and only there; its color tints it; and past the limit the
-// oldest mark is gone from the picture.
+// darkens what is under it there, and only there; its color tints it; a painted mark lightens a
+// dark wall, beside darkening ones; and past the limit the oldest mark is gone from the picture.
 
 #include <doctest/doctest.h>
 
@@ -21,6 +21,7 @@ constexpr float kGlow = 0.5f;
 constexpr redgem::Color kWhite{1.0f, 1.0f, 1.0f, 1.0f};
 constexpr redgem::Color kBlack{0.0f, 0.0f, 0.0f, 1.0f};
 constexpr redgem::Color kRed{1.0f, 0.0f, 0.0f, 1.0f};
+constexpr redgem::Color kDarkWall{0.08f, 0.08f, 0.08f, 1.0f};
 enum Materials : int { kPlainMaterial };
 
 // The wall: a box whose face (z = kWallFace) the camera looks at straight on.
@@ -42,6 +43,7 @@ constexpr Vec3 kCameraAbove{0.0f, 7.0f, 3.0f};
 constexpr float kMiddle = 0.5f;
 constexpr int kDark = 150;          // the sum of a marked pixel's channels is below this
 constexpr int kBright = 450;        // and an unmarked one's above this
+constexpr int kLight = 300;         // a painted pixel's sum is above this, a dark wall's below kDark
 constexpr int kStrongly = 60;       // a tinted channel is this much over the others, at least
 constexpr std::size_t kSeen = 200;  // pixels of a mark, at least
 constexpr float kLeftOfMiddle = 0.45f;
@@ -50,6 +52,7 @@ constexpr float kRightOfMiddle = 0.55f;
 int luma(::Color c) { return c.r + c.g + c.b; }
 bool dark(::Color c) { return luma(c) < kDark; }
 bool reddish(::Color c) { return c.r > c.g + kStrongly && c.r > c.b + kStrongly; }
+bool light(::Color c) { return luma(c) > kLight; }
 
 // No bloom: the bright surfaces would bleed their glow over the marks.
 NodeDesc environment() {
@@ -65,15 +68,15 @@ NodeDesc environment() {
   return node;
 }
 
-SceneDesc plain_scene() {
+SceneDesc plain_scene(redgem::Color color = kWhite) {
   SceneDesc scene;
-  scene.materials = {test::glowing_material(kWhite, kGlow)};
+  scene.materials = {test::glowing_material(color, kGlow)};
   scene.nodes = {environment()};
   return scene;
 }
 
-SceneDesc wall_scene() {
-  SceneDesc scene = plain_scene();
+SceneDesc wall_scene(redgem::Color color = kWhite) {
+  SceneDesc scene = plain_scene(color);
   scene.meshes = {test::cube_mesh(kPlainMaterial)};
   scene.nodes.push_back(test::camera_at(kCameraBack));
   NodeDesc wall;
@@ -103,13 +106,14 @@ SceneDesc terrain_scene() {
   return scene;
 }
 
-DecalPlacement mark(Vec3 point, Vec3 normal, redgem::Color color = kBlack) {
+DecalPlacement mark(Vec3 point, Vec3 normal, redgem::Color color = kBlack, bool paint = false) {
   DecalPlacement placement;
   placement.point = point;
   placement.normal = normal;
   placement.size = kMarkSize;
   placement.depth = kMarkDepth;
   placement.color = color;
+  placement.paint = paint;
   return placement;
 }
 
@@ -185,4 +189,37 @@ TEST_CASE("past their limit, the oldest decal is gone from the picture") {
   CHECK(all.across < kRightOfMiddle);
   CHECK(kept.count < all.count);
   CHECK(kept.across > kRightOfMiddle);  // the left one, the first placed, is gone
+}
+
+TEST_CASE("a painted decal lightens the dark wall it is placed on, there and nowhere else") {
+  RenderStage stage;
+  const SceneDesc desc = wall_scene(kDarkWall);
+  const Scene scene = Scene::from_desc(desc);
+  DecalSystem decals;
+  const Picture bare = draw(stage, desc, scene, decals, "decals_bare_dark_wall");
+  REQUIRE(decals.place(scene, desc, mark({0.0f, 0.0f, kWallFace}, kFacingCamera, kWhite, true)));
+  const Picture marked = draw(stage, desc, scene, decals, "decals_paint_on_dark_wall");
+  CHECK(dark(bare.at(kMiddle, kMiddle)));
+  CHECK(bare.find(light).count == 0);
+  CHECK(light(marked.at(kMiddle, kMiddle)));
+  const Picture::Found spot = marked.find(light);
+  CHECK(spot.count > kSeen);
+  CHECK(spot.across == doctest::Approx(kMiddle).epsilon(0.05));
+  CHECK(dark(marked.at(0.1f, 0.1f)));  // the wall away from it is as it was
+}
+
+TEST_CASE("painted and darkening decals side by side each mix their own way") {
+  RenderStage stage;
+  const SceneDesc desc = wall_scene();
+  const Scene scene = Scene::from_desc(desc);
+  DecalSystem decals;
+  // Darkening, painted, darkening again: how they mix switches over and back in one picture.
+  REQUIRE(decals.place(scene, desc, mark({-kAside, 0.0f, kWallFace}, kFacingCamera)));
+  REQUIRE(decals.place(scene, desc, mark({0.0f, 0.0f, kWallFace}, kFacingCamera, kRed, true)));
+  REQUIRE(decals.place(scene, desc, mark({kAside, 0.0f, kWallFace}, kFacingCamera)));
+  const Picture marked = draw(stage, desc, scene, decals, "decals_paint_beside_dark");
+  CHECK(reddish(marked.at(kMiddle, kMiddle)));
+  CHECK(marked.find(reddish).count > kSeen);
+  CHECK(marked.find(dark).count > kSeen);  // both dark marks, either side of the painted one
+  CHECK(luma(marked.at(0.1f, 0.1f)) > kBright);
 }

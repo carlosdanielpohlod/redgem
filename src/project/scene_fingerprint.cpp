@@ -103,6 +103,7 @@ void add_primitive(Hash& hash, const PrimitiveDesc& primitive) {
   hash.range(primitive.texcoords);
   hash.range(primitive.texcoords1);
   hash.range(primitive.colors);
+  hash.range(primitive.tangents);
   hash.range(primitive.indices);
   hash.range(primitive.joints);
   hash.range(primitive.weights);

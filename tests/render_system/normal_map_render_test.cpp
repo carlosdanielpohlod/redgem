@@ -231,6 +231,29 @@ constexpr Box kDomeRight{kPictureMiddle + kSlopeNear, kPictureMiddle + kSlopeFar
 constexpr Vec3 kFromAbove{0.0f, -1.0f, -1.0f};  // the sun's light travelling down onto the chart
 constexpr Vec3 kFromTheRight{-1.0f, 0.0f, -1.0f};
 
+// The chart with tangents of its own (along +X, as its picture runs) and one shape key, "Turn",
+// that moves nothing but turns every tangent to +Y, shown `weight` of the way.
+MeshDesc tangent_chart(float weight) {
+  MeshDesc mesh = chart_quad();
+  PrimitiveDesc& quad = mesh.primitives.front();
+  for (std::size_t i = 0; i < kQuadCorners; ++i) quad.tangents.insert(quad.tangents.end(), {1.0f, 0.0f, 0.0f, 1.0f});
+  MorphTarget turn;
+  turn.positions.assign(kQuadCorners * 3, 0.0f);
+  for (std::size_t i = 0; i < kQuadCorners; ++i) turn.tangents.insert(turn.tangents.end(), {-1.0f, 1.0f, 0.0f});
+  quad.targets = {turn};
+  mesh.target_names = {"Turn"};
+  mesh.target_weights = {weight};
+  return mesh;
+}
+
+// The tangent chart lit by the sun from the right, its key shown `weight` of the way; with a
+// coating of `coat`.
+SceneDesc lit_tangent_chart(float weight, float coat) {
+  SceneDesc desc = lit_chart(kFromTheRight, coat);
+  desc.meshes = {tangent_chart(weight)};
+  return desc;
+}
+
 // Whether the dome, lit along `travel`, shows its `lit` side clearly brighter than its `shaded` one.
 // (The picture is kept as `name`.)
 bool lit_toward(RenderStage& stage, Vec3 travel, float coat, Box lit, Box shaded, const std::string& name) {
@@ -239,6 +262,23 @@ bool lit_toward(RenderStage& stage, Vec3 travel, float coat, Box lit, Box shaded
 }
 
 }  // namespace
+
+TEST_CASE("a shape key turns a normal map's frame with the mesh's tangents") {
+  RenderStage stage;
+  for (const float coat : {0.0f, 1.0f}) {  // without a coating and with one: each has its own shader
+    INFO("coat: ", coat);
+    const std::string coating = coat > 0.0f ? "_coated" : "";
+    // As modeled, the tangents run along +X: lit from the right, the dome's top and bottom slopes
+    // lean neither toward the sun nor away, and light alike.
+    const Picture modeled = drawn(stage, lit_tangent_chart(0.0f, coat), "normal_map_tangent_modeled" + coating);
+    CHECK(box_light(modeled, kDomeBottom) <= box_light(modeled, kDomeTop) + kClearlyBrighter);
+    // The key whole turns every tangent to +Y, so the map's up-the-picture lean now points to the
+    // left: the top slope turns away from the sun on the right and the bottom slope toward it.
+    const Picture turned = drawn(stage, lit_tangent_chart(1.0f, coat), "normal_map_tangent_turned" + coating);
+    CHECK(box_light(turned, kDomeBottom) > box_light(turned, kDomeTop) + kClearlyBrighter);
+    CHECK(turned_pixels(modeled, turned) > kSomeTurned);
+  }
+}
 
 TEST_CASE("a raised dome on a normal map lights as raised: its side toward the sun the brighter") {
   RenderStage stage;

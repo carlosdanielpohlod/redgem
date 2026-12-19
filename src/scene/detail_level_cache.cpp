@@ -183,6 +183,7 @@ std::uint64_t mesh_key(const MeshDesc& mesh) {
     hash_list(hash, part.normals);
     hash_list(hash, part.texcoords);
     hash_list(hash, part.texcoords1);
+    hash_list(hash, part.tangents);
     hash_list(hash, part.indices);
   }
   return hash;

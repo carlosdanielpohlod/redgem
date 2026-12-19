@@ -106,6 +106,19 @@ TEST_CASE("a decal falls on the mesh under it, and on nothing in empty space") {
   CHECK(area_of(decal.pieces.front().corners) == doctest::Approx(kSize * kSize));
 }
 
+TEST_CASE("a painted decal is kept painted, and one placed without paint is not") {
+  const SceneDesc desc = floor_desc();
+  const Scene scene = Scene::from_desc(desc);
+  DecalSystem decals;
+  DecalPlacement painted = on_the_floor(Vec3::zero(), Color{1.0f, 1.0f, 1.0f, 1.0f});
+  painted.paint = true;
+  REQUIRE(decals.place(scene, desc, painted));
+  REQUIRE(decals.place(scene, desc, on_the_floor(Vec3::zero())));
+  REQUIRE(decals.decals().size() == 2);
+  CHECK(decals.decals().front().paint);
+  CHECK_FALSE(decals.decals().back().paint);
+}
+
 TEST_CASE("a decal across the edge of a surface keeps only what is on it") {
   const SceneDesc desc = floor_desc();
   const Scene scene = Scene::from_desc(desc);

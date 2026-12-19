@@ -22,9 +22,11 @@ std::uint64_t node_bytes(const NodeDesc& node) {
 }
 std::uint64_t primitive_bytes(const PrimitiveDesc& primitive) {
   std::uint64_t size = bytes(primitive.positions) + bytes(primitive.normals) + bytes(primitive.texcoords) +
-                       bytes(primitive.texcoords1) + bytes(primitive.colors) + bytes(primitive.indices) +
-                       bytes(primitive.joints) + bytes(primitive.weights) + bytes(primitive.targets);
-  for (const auto& target : primitive.targets) size += bytes(target.positions) + bytes(target.normals);
+                       bytes(primitive.texcoords1) + bytes(primitive.colors) + bytes(primitive.tangents) +
+                       bytes(primitive.indices) + bytes(primitive.joints) + bytes(primitive.weights) +
+                       bytes(primitive.targets);
+  for (const auto& target : primitive.targets)
+    size += bytes(target.positions) + bytes(target.normals) + bytes(target.tangents);
   return size;
 }
 int shifted(int index, int offset) { return index == kNoIndex ? kNoIndex : index + offset; }

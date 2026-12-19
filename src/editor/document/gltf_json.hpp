@@ -98,6 +98,7 @@ inline constexpr const char* kZnear = "znear";
 // Vertex streams of a mesh, and how an accessor says what its elements are.
 inline constexpr const char* kPositionAttribute = "POSITION";
 inline constexpr const char* kNormalAttribute = "NORMAL";
+inline constexpr const char* kTangentAttribute = "TANGENT";
 inline constexpr const char* kTexcoordAttribute = "TEXCOORD_0";
 inline constexpr const char* kSecondTexcoordAttribute = "TEXCOORD_1";
 inline constexpr const char* kVec3Type = "VEC3";
