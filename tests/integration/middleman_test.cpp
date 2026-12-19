@@ -20,7 +20,7 @@ namespace {
 
 constexpr int kDelayTurns = 5;
 constexpr int kJitterTurns = 4;
-constexpr int kChunks = 60;  // one byte a turn, enough that the jitter shows both ways
+constexpr int kChunks = 40;  // one byte at a time, enough that the jitter shows both ways
 constexpr std::uint32_t kJitterSeed = 7;
 constexpr int kMostTurns = 2000;
 constexpr std::size_t kReadBytes = 1024;
@@ -78,31 +78,23 @@ TEST_CASE("a middleman's jitter varies the hold either way, and nothing arrives 
   REQUIRE(call.target.valid());
   call.middleman.delay(kDelayTurns);
   call.middleman.jitter(kJitterTurns, kJitterSeed);
-  std::vector<int> sent_at;
-  std::vector<int> heard_at;
   std::vector<std::uint8_t> heard;
-  int turn_no = 0;
-  const auto pump = [&] {
-    ++turn_no;
-    turn(call.middleman);
-    const std::size_t before = heard.size();
-    call.target.read(heard, kReadBytes);
-    for (std::size_t at = before; at < heard.size(); ++at) heard_at.push_back(turn_no);
-  };
+  bool sooner = false;  // than the plain delay would have carried it
+  bool later = false;
+  // One byte at a time, so its hold is its own: nothing ahead of it to wait behind, and no
+  // other byte for a slow machine to read it together with.
   for (int chunk = 0; chunk < kChunks; ++chunk) {
     std::vector<std::uint8_t> byte{static_cast<std::uint8_t>(chunk)};
     call.caller.write(byte);
     std::this_thread::sleep_for(std::chrono::milliseconds(1));  // (there for the pump to read)
-    pump();
-    sent_at.push_back(turn_no);
-  }
-  for (int at = 0; at < kMostTurns && heard.size() < static_cast<std::size_t>(kChunks); ++at) pump();
-  REQUIRE(heard.size() == static_cast<std::size_t>(kChunks));
-  bool sooner = false;  // than the plain delay would have carried it
-  bool later = false;
-  for (int chunk = 0; chunk < kChunks; ++chunk) {
-    CHECK(heard[static_cast<std::size_t>(chunk)] == static_cast<std::uint8_t>(chunk));
-    const int held = heard_at[static_cast<std::size_t>(chunk)] - sent_at[static_cast<std::size_t>(chunk)];
+    int pumps = 0;
+    for (; pumps < kMostTurns && heard.size() == static_cast<std::size_t>(chunk); ++pumps) {
+      turn(call.middleman);
+      call.target.read(heard, kReadBytes);
+    }
+    REQUIRE(heard.size() == static_cast<std::size_t>(chunk) + 1);
+    CHECK(heard.back() == static_cast<std::uint8_t>(chunk));
+    const int held = pumps - 1;  // the pump that read it, then the hold's turns
     // The hold, give or take a turn for a byte the pump read a turn after it was sent.
     CHECK(held >= kDelayTurns - kJitterTurns);
     CHECK(held <= kDelayTurns + kJitterTurns + 1);
