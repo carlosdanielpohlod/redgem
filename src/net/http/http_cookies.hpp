@@ -22,6 +22,17 @@ inline constexpr std::size_t kLongestRedirectCookie = 4096;
 
 class RedirectCookies {
  public:
+  // One Set-Cookie header read: the cookie it sets, and whether it is already over (which
+  // takes the cookie of its name, domain and path away).
+  struct Offered {
+    std::string name;
+    std::string value;
+    std::string domain;
+    std::string path;
+    bool host_only = true;
+    bool secure = false;
+    bool over = false;
+  };
   // Takes the Set-Cookie headers of an answer that came from `from`. A cookie is kept for the
   // machine that set it alone, unless its Domain names that machine or one above it (never a
   // single label, as "com"); its Path, or the folder of the address it came from; and a Secure
@@ -34,17 +45,6 @@ class RedirectCookies {
   void apply(HttpRequest& request, const Url& to) const;
 
  private:
-  // One Set-Cookie header read: the cookie it sets, and whether it is already over (which
-  // takes the cookie of its name, domain and path away).
-  struct Offered {
-    std::string name;
-    std::string value;
-    std::string domain;
-    std::string path;
-    bool host_only = true;
-    bool secure = false;
-    bool over = false;
-  };
   struct Cookie {
     std::string name;
     std::string value;
