@@ -5,11 +5,11 @@
 #
 # Settings (each also a Blender property of the object): dialogue (the name of its file in
 # dialogues/, without .json), and those of the Interactable it adds (prompt, range, priority,
-# angle). In a game over the network, on_interact runs on the host, and the conversation shows on
-# the machine of the player who talked.
+# angle, hold_seconds). In a game over the network, on_interact runs on the host, and the
+# conversation shows on the machine of the player who talked.
 class Talkable < Behaviour
   PROMPT = "game.dialogue.talk".freeze
-  INTERACTABLE_SETTINGS = %i[prompt range priority angle].freeze
+  INTERACTABLE_SETTINGS = %i[prompt range priority angle hold_seconds].freeze
 
   def start
     return if get_component(Interactable)

@@ -90,6 +90,8 @@
   "game.crash.out_of_memory": "{game} ran out of memory and had to close. A report was written in {folder}",
   "game.dialogue.skip": "Skip",
   "game.dialogue.talk": "Talk",
+  "game.interaction.hold": "Hold {prompt}",
+  "game.interaction.hold_prompt": "Hold [{binding}] {prompt}",
   "game.interaction.interact": "Interact",
   "game.interaction.prompt": "[{binding}] {prompt}",
   "game.identity.bad_network": "{place} must be true, false or a section of network settings",

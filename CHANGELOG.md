@@ -153,6 +153,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   shines through thin parts (ears, fingers) and the normal map's fine detail is softened. New
   material custom properties: `scatter` (how far light spreads), `scatter_color` (by channel) and
   `skin_mask` (a texture saying where the material is skin).
+- Hold-to-use: an `Interactable` with `hold_seconds` (a setting, or a Blender property of the
+  object; 0, a press, unless said) is used only once `:interact`, or its prompt, has been held that
+  long. The prompt says "Hold [E] …" over a bar that fills as it is held; letting go, or losing the
+  focus, starts the hold over, and a finished hold uses it once, however long it goes on being
+  held, until it is let go. A game that draws its own prompt reads `Interactor#hold_progress`.
+  Over the network a finished hold asks the host as any use does; the host checks range, angle and
+  sight again, but not that the hold was held for its time.
 - MCP's `game_net` varies its lag and drops datagrams: `jitter_ms` (0 to 500) varies each guest
   link's hold by up to so much either way around `latency_ms`, from chunk to chunk and guest to
   guest, and `drop_percent` (0 to 100) drops about that share of the datagrams every machine

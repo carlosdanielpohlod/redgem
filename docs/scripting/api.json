@@ -7479,6 +7479,22 @@
           ],
           "returns": {"type": "Numeric | nil"},
           "about": "changes the angle (nil: any direction)"
+        },
+        {
+          "name": "hold_seconds",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "Float"},
+          "about": "seconds :interact, or the prompt, is held before it is used (0, a press, unless said)"
+        },
+        {
+          "name": "hold_seconds=",
+          "stability": "experimental",
+          "params": [
+            {"name": "seconds", "type": "Numeric"}
+          ],
+          "returns": {"type": "Numeric"},
+          "about": "changes how long it is held to use"
         }
       ],
       "internal": [
@@ -7494,7 +7510,7 @@
       "stability": "experimental",
       "kind": "class",
       "superclass": "Behaviour",
-      "about": "A behaviour on the player's hero: picks the best Interactable in reach, shows its prompt and uses it with the :interact action or a tap.",
+      "about": "A behaviour on the player's hero: picks the best Interactable in reach, shows its prompt and uses it with the :interact action or a tap, or holding either.",
       "methods": [
         {
           "name": "all",
@@ -7510,6 +7526,13 @@
           "params": [],
           "returns": {"type": "Interactable | nil"},
           "about": "the Interactable in focus, or nil"
+        },
+        {
+          "name": "hold_progress",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "Float"},
+          "about": "how far a hold of the focus has got, from 0.0 to 1.0, for a prompt of the game's own"
         },
         {
           "name": "use",

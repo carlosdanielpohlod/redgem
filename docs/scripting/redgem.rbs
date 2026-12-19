@@ -2380,9 +2380,15 @@ class Interactable < Behaviour
   # changes the angle (nil: any direction)
   %a{redgem:experimental}
   def angle=: (Numeric | nil degrees) -> (Numeric | nil)
+  # seconds :interact, or the prompt, is held before it is used (0, a press, unless said)
+  %a{redgem:experimental}
+  def hold_seconds: () -> Float
+  # changes how long it is held to use
+  %a{redgem:experimental}
+  def hold_seconds=: (Numeric seconds) -> Numeric
 end
 
-# A behaviour on the player's hero: picks the best Interactable in reach, shows its prompt and uses it with the :interact action or a tap.
+# A behaviour on the player's hero: picks the best Interactable in reach, shows its prompt and uses it with the :interact action or a tap, or holding either.
 %a{redgem:experimental}
 class Interactor < Behaviour
   # every Interactor of the scene: the players' heroes
@@ -2391,6 +2397,9 @@ class Interactor < Behaviour
   # the Interactable in focus, or nil
   %a{redgem:experimental}
   def target: () -> (Interactable | nil)
+  # how far a hold of the focus has got, from 0.0 to 1.0, for a prompt of the game's own
+  %a{redgem:experimental}
+  def hold_progress: () -> Float
   # uses what is in focus now; false when nothing is
   %a{redgem:experimental}
   def use: () -> bool
