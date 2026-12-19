@@ -8,6 +8,7 @@
 #include "core/config.hpp"
 #include "core/import_settings.hpp"
 #include "core/safe_path.hpp"
+#include "core/string_helpers.hpp"
 
 namespace redgem {
 namespace {
@@ -28,12 +29,6 @@ constexpr FileKind kSounds{Listing::Sounds};
 constexpr FileKind kPictures{Listing::Pictures};
 constexpr FileKind kFonts{Listing::Fonts};
 constexpr const char* kFontExtensions[] = {".ttf", ".otf"};
-
-std::string lowered(std::string text) {
-  std::transform(text.begin(), text.end(), text.begin(),
-                 [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
-  return text;
-}
 
 // A regular file of a folder, not a link (built games leave links out).
 bool plain_file(const std::filesystem::directory_entry& entry) {

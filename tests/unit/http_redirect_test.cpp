@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "core/string_helpers.hpp"
 #include "net/http/http_message.hpp"
 #include "net/http/http_redirect.hpp"
 
@@ -60,7 +61,7 @@ HttpRequest post_with_credentials() {
 
 bool has(const HttpRequest& request, const std::string& lower_name) {
   return std::any_of(request.headers.begin(), request.headers.end(),
-                     [&lower_name](const auto& header) { return lower_case(header.first) == lower_name; });
+                     [&lower_name](const auto& header) { return redgem::lowered(header.first) == lower_name; });
 }
 
 }  // namespace

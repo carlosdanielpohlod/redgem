@@ -7,6 +7,7 @@
 #include "app/json_file.hpp"
 #include "core/files.hpp"
 #include "core/platform.hpp"
+#include "core/string_helpers.hpp"
 #include "core/translations.hpp"
 #include "editor/agent/program_search.hpp"
 
@@ -18,7 +19,7 @@ constexpr const char* kAgentsKey = "agents";
 constexpr const char* kRunWithoutAsking = "--yes";  // npx: fetch the package without a question
 constexpr int kFileIndent = 2;
 constexpr char kLineEnd = '\n';
-constexpr char kCarriageReturn = '\r';
+constexpr const char* kCarriageReturn = "\r";
 constexpr char kEquals = '=';
 constexpr const char* kClaudeName = "Claude Code";  // the presets, as the picker names them
 constexpr const char* kCodexName = "Codex";
@@ -132,8 +133,6 @@ ProgramCall placed(ProgramCall call, const std::filesystem::path& found, const s
 // An '=' with a name before it.
 bool names_a_variable(std::size_t equals) { return equals != std::string::npos && equals > 0; }
 
-bool ends_with_return(const std::string& line) { return !line.empty() && line.back() == kCarriageReturn; }
-
 }  // namespace
 
 std::vector<AgentProfile> preset_agents() {
@@ -190,7 +189,7 @@ std::vector<std::string> text_lines(const std::string& text) {
   std::istringstream in(text);
   std::string line;
   while (std::getline(in, line)) {
-    if (ends_with_return(line)) line.pop_back();
+    if (ends_with(line, kCarriageReturn)) line.pop_back();
     if (!line.empty()) lines.push_back(line);
   }
   return lines;

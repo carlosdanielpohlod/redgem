@@ -217,15 +217,20 @@ std::array<int*, kMaterialImages> material_images(MaterialDesc& material);
 bool reads_second_uv_set(const MaterialDesc& material);
 
 // A shape key (glTF morph target) of a primitive: how far each of its vertices moves, and how its
-// normal turns, when the key is applied whole (weight 1).
+// normal and tangent turn, when the key is applied whole (weight 1).
 struct MorphTarget {
   std::vector<float> positions;  // xyz per vertex, as many as the primitive's positions
   std::vector<float> normals;    // xyz per vertex; empty when the key leaves the normals as they are
+  std::vector<float> tangents;   // xyz per vertex; empty when the key leaves the tangents as they are
 };
 
 struct PrimitiveDesc {
   std::vector<float> positions;  // xyz
   std::vector<float> normals;    // xyz, same count as positions
+  // xyzw per vertex (glTF's TANGENT: the direction a normal map's +U runs, and its handedness in
+  // w); empty when the file gives none, and a normal map's frame then comes from screen-space
+  // derivatives instead (shaders/lit_fragment.hpp).
+  std::vector<float> tangents;
   std::vector<float> texcoords;  // uv, empty when absent
   // uv of the second set (TEXCOORD_1); empty when absent, or when no slot of its material reads it.
   std::vector<float> texcoords1;
@@ -248,7 +253,7 @@ PictureUse picture_use(const std::vector<MaterialDesc>& materials, int image);
 // The same for each of `images` images.
 std::vector<PictureUse> picture_uses(const std::vector<MaterialDesc>& materials, std::size_t images);
 
-// Whether a shape key moves each of a primitive's vertices (and turns each normal, or none).
+// Whether a shape key moves each of a primitive's vertices (and turns each normal and tangent, or none).
 bool fits_primitive(const MorphTarget& target, const PrimitiveDesc& primitive);
 
 // Makes every joint of a primitive's vertices one of a skeleton of `joints` joints: one past its

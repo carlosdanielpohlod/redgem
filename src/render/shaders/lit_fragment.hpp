@@ -39,9 +39,10 @@ namespace redgem::shaders {
 
 // Physically based shading (GGX / Smith / Schlick, glTF metallic-roughness) with a sun, the
 // nearest point lights, light from the sky all around (a gradient, or a sky picture), emission
-// (factor x map) and fog and haze. Normal maps (no tangents needed: the frame comes from
-// screen-space derivatives), roughness/metallic maps (glTF: G and B), occlusion maps (R) and soft
-// sun shadows. Base colors from glTF are linear; color textures are sRGB (shaders/srgb_decode.hpp). The output is
+// (factor x map) and fog and haze. Normal maps (the frame is the mesh's own tangents where it
+// has them, shape keys and all; where it has none it comes from screen-space derivatives),
+// roughness/metallic maps (glTF: G and B), occlusion maps (R) and soft sun shadows. Base colors
+// from glTF are linear; color textures are sRGB (shaders/srgb_decode.hpp). The output is
 // linear HDR: exposure, bloom, tone mapping and gamma happen in the post-processing passes.
 inline constexpr const char* kLitHead = R"GLSL(
 #version 330
@@ -50,6 +51,7 @@ in vec2 fragTexCoord;                // the base color's UV set
 in vec2 fragOtherTexCoord;           // the other one
 in vec4 fragColor;
 in vec3 fragNormal;
+in vec4 fragTangent;  // the mesh's own tangent in the world (w: handedness); xyz zero: none
 flat in vec3 fragTint;             // per copy of the mesh, multiplies the base color
 flat in float fragGlow;            // per copy, multiplies the glow
 flat in vec4 fragCopy;                 // per copy: how much is kept as it fades out (x) and in (y), how much it is lit as facing up (z), of blades (w)
@@ -168,15 +170,25 @@ vec3 shade(vec3 n, vec3 v, vec3 l, vec3 radiance, vec3 albedo, vec3 f0, float ro
   return (diffuse + specular) * radiance * nl;
 }
 
-// Bends the surface normal by a tangent-space normal map's `detail`, building the tangent frame
-// from the screen-space derivatives of position and UV. Each is first brought to unit length: as
-// they are, the frame's squared length is often under 1e-12, too small for a floor to tell from none.
-// The frame is glTF's: X along +U, Y up the picture, which is along -V (V grows down it).
+// Bends the surface normal by a tangent-space normal map's `detail` in the mesh's own tangent
+// frame where it has one (its tangent squared against the normal as the shape keys and the pose
+// left them, its bitangent the normal crossed with it, turned by the handedness glTF gives), and
+// otherwise in a frame built from the screen-space derivatives of position and UV. Each derivative
+// is first brought to unit length: as they are, the frame's squared length is often under 1e-12,
+// too small for a floor to tell from none. The frame is glTF's: X along +U, Y up the picture,
+// which is along -V (V grows down it).
 vec3 bentNormal(vec3 n, vec3 position, vec2 uv, vec3 detail) {
   vec2 duv1 = dFdx(uv);
   vec2 duv2 = dFdy(uv);
   vec3 dp1 = dFdx(position);  // (every derivative before the first return: they need the whole quad)
   vec3 dp2 = dFdy(position);
+  vec3 own = fragTangent.xyz - n * dot(n, fragTangent.xyz);
+  float ownFrame = dot(own, own);
+  if (ownFrame > FRAME_FLOOR) {
+    vec3 tangent = own * inversesqrt(ownFrame);
+    vec3 bitangent = cross(n, tangent) * fragTangent.w;
+    return normalize(mat3(tangent, bitangent, n) * detail);
+  }
   float uvStep = max(length(duv1), length(duv2));
   if (uvStep < UV_STILL) return n;
   float placeStep = max(max(length(dp1), length(dp2)), STEP_FLOOR);

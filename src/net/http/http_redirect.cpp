@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/string_helpers.hpp"
 #include "net/http/http_message.hpp"
 
 namespace redgem::net {
@@ -54,8 +55,6 @@ constexpr const char* kTravellingHeaders[] = {
 bool is_redirect_status(int status) {
   return std::find(std::begin(kRedirectStatuses), std::end(kRedirectStatuses), status) != std::end(kRedirectStatuses);
 }
-
-bool starts_with(const std::string& text, const std::string& prefix) { return text.rfind(prefix, 0) == 0; }
 
 bool is_scheme_character(char c) {
   return std::isalnum(static_cast<unsigned char>(c)) != 0 || kSchemeSymbols.find(c) != std::string_view::npos;
@@ -172,7 +171,7 @@ bool turns_into_get(int status, const std::string& method) {
 }
 
 bool travels(const std::pair<std::string, std::string>& header) {
-  const std::string name = lower_case(header.first);
+  const std::string name = lowered(header.first);
   return std::find(std::begin(kTravellingHeaders), std::end(kTravellingHeaders), name) != std::end(kTravellingHeaders);
 }
 

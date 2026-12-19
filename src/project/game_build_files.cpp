@@ -7,6 +7,7 @@
 
 #include "app/game_settings.hpp"
 #include "core/config.hpp"
+#include "core/string_helpers.hpp"
 #include "project/api_rbs.hpp"
 #include "project/assistant_guide.hpp"
 
@@ -82,11 +83,6 @@ bool ships(const std::filesystem::directory_entry& entry, const Shipping& shippi
   return !signing_key_file(entry.path()) && !shipping.is_the_keystore(entry.path());
 }
 
-std::string lowercase(std::string text) {
-  for (char& c : text) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-  return text;
-}
-
 // Whether a walk of a folder has more to look at (one that cannot go on is over).
 bool still_walking(const std::filesystem::recursive_directory_iterator& walk, const std::error_code& fs_error) {
   return !fs_error && walk != std::filesystem::end(walk);
@@ -112,7 +108,7 @@ std::vector<std::filesystem::path> shipped_files(const std::filesystem::path& ga
 }
 
 bool signing_key_file(const std::filesystem::path& file) {
-  const std::string extension = lowercase(file.extension().string());
+  const std::string extension = lowered(file.extension().string());
   return std::any_of(std::begin(kSigningKeyExtensions), std::end(kSigningKeyExtensions),
                      [&extension](const char* known) { return extension == known; });
 }

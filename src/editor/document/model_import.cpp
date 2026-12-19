@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 
+#include "core/string_helpers.hpp"
 #include "editor/document/gltf_json.hpp"
 
 namespace redgem::model_import {
@@ -17,12 +18,6 @@ constexpr std::string_view kDataUriPrefix = "data:";    // an image stored insid
 constexpr const char* kParentStep = "..";               // how a path says "one folder up"
 // How deep a material's extensions are walked for texture references (they nest a few levels).
 constexpr int kMaxMaterialDepth = 64;
-
-bool ends_with(std::string_view text, std::string_view suffix) {
-  return text.size() >= suffix.size() && text.compare(text.size() - suffix.size(), suffix.size(), suffix) == 0;
-}
-
-bool starts_with(std::string_view text, std::string_view prefix) { return text.rfind(prefix, 0) == 0; }
 
 // An index the model gives, moved past what the scene already holds; null when it is no index
 // (see gltf_json::index_from), so that nothing made up is written into the scene.

@@ -25,7 +25,8 @@ constexpr char kFragmentStart = '#';
 constexpr char kPortStart = ':';
 constexpr char kCredentialsEnd = '@';
 
-bool starts_with(const std::string& text, const std::string& prefix) {
+// Whether `text` starts with `prefix`, whatever the case of the text (a scheme as typed).
+bool starts_with_ignoring_case(const std::string& text, const std::string& prefix) {
   return text.size() >= prefix.size() &&
          std::equal(prefix.begin(), prefix.end(), text.begin(),
                     [](char wanted, char found) { return wanted == std::tolower(static_cast<unsigned char>(found)); });
@@ -86,8 +87,8 @@ std::string Url::authority() const {
 
 std::optional<Url> parse_url(const std::string& text, std::string& error) {
   Url url;
-  url.secure = starts_with(text, kHttpsScheme);
-  const bool known_scheme = url.secure || starts_with(text, kHttpScheme);
+  url.secure = starts_with_ignoring_case(text, kHttpsScheme);
+  const bool known_scheme = url.secure || starts_with_ignoring_case(text, kHttpScheme);
   if (text.size() > kMaxUrlBytes) error = "the address is too long";
   if (!travels_as_is(text)) error = "an address cannot hold spaces, line breaks or other letters than ASCII";
   if (!known_scheme) error = "an address starts with https:// (or http:// on this machine or network)";

@@ -12,6 +12,7 @@
 #include "core/files.hpp"
 #include "core/game_files.hpp"
 #include "core/log.hpp"
+#include "core/string_helpers.hpp"
 
 namespace redgem::import_settings {
 namespace {
@@ -65,12 +66,6 @@ const std::vector<KindExtensions>& kind_extensions() {
   return known;
 }
 constexpr Choice<Kind> kKindWords[] = {{Kind::Model, "model"}, {Kind::Texture, "texture"}, {Kind::Sound, "sound"}};
-
-std::string lowered(std::string text) {
-  std::transform(text.begin(), text.end(), text.begin(),
-                 [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
-  return text;
-}
 
 template <typename Enum, std::size_t kCount>
 const char* word_of(const Choice<Enum> (&choices)[kCount], Enum value) {

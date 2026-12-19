@@ -69,6 +69,9 @@ mrb_value quest_names(mrb_state* mrb, mrb_value) {
 
 void install_quest_bindings(mrb_state* mrb) {
   RClass* quests_module = mrb_define_module(mrb, "Quests");
+  // Items, foes or places one report may count, and an objective may ask for (see
+  // ruby/engine/quests.rb).
+  mrb_define_const(mrb, quests_module, "MAX_COUNT", mrb_int_value(mrb, quest::kMaxCount));
   mrb_define_module_function(mrb, quests_module, "__read", quest_read, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, quests_module, "__exists?", quest_exists, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, quests_module, "__names", quest_names, MRB_ARGS_NONE());

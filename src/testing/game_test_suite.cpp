@@ -10,6 +10,7 @@
 #include "core/files.hpp"
 #include "core/log.hpp"
 #include "core/message_lines.hpp"
+#include "core/string_helpers.hpp"
 #include "core/translations.hpp"
 #include "testing/ruby_tests.hpp"
 #include "testing/system_test.hpp"
@@ -23,10 +24,6 @@ namespace fs = std::filesystem;
 constexpr const char* kTestsDir = config::kGameTestsDirName;
 constexpr const char* kTestSuffix = "_test.rb";
 constexpr const char* kSystemTestMark = "SystemTest.define";
-
-bool ends_with(const std::string& text, const std::string& end) {
-  return text.size() >= end.size() && text.compare(text.size() - end.size(), end.size(), end) == 0;
-}
 
 // Keeps the first error said while it lives, and passes every message on as before.
 class FirstError {

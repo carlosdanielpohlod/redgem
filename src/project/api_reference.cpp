@@ -7,6 +7,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "core/string_helpers.hpp"
 #include "core/translations.hpp"
 #include "project/api_json_keys.hpp"
 #include "project/api_types.hpp"

@@ -7,6 +7,7 @@
 #include "core/config.hpp"
 #include "core/image_header.hpp"
 #include "core/safe_path.hpp"
+#include "core/string_helpers.hpp"
 #include "scene/gltf/gltf_checks.hpp"
 #include "editor/project_files.hpp"
 
@@ -22,12 +23,6 @@ constexpr const char* kNotCopied = ": could not be copied";
 constexpr const char* kLinkedFolder = ": the game's folder for it is a link, which a game may not use";
 constexpr const char* kNotAPicture = ": not a picture the engine can show (a PNG, a JPEG or a still WebP)";
 constexpr const char* kTooBig = ": too big for a picture, or unreadable";
-
-std::string lowered(std::string text) {
-  std::transform(text.begin(), text.end(), text.begin(),
-                 [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
-  return text;
-}
 
 const char* folder_of(DroppedKind kind) {
   if (kind == DroppedKind::Image) return config::kImagesDirName;

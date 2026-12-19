@@ -11,6 +11,7 @@
 #include "core/ports.hpp"
 #include "net/discovery/lan_discovery.hpp"
 #include "net/network_session.hpp"
+#include "net/wire.hpp"
 #include "script/bindings/binding_helpers.hpp"
 #include "script/bindings/bindings.hpp"
 #include "script/bindings/message_values.hpp"
@@ -152,6 +153,18 @@ mrb_value network_emit(mrb_state* mrb, mrb_value) {
 }
 
 void install_connection_bindings(RClass* network_module, mrb_state* mrb) {
+  // The numbers and names a game and the engine must agree on, the engine's own (see
+  // ruby/engine/network.rb): the ports machines meet on, whom a message goes to, how many
+  // machines one game holds, and what a machine's input commands are called.
+  mrb_define_const(mrb, network_module, "DEFAULT_PORT", mrb_int_value(mrb, net::kDefaultPort));
+  mrb_define_const(mrb, network_module, "DEFAULT_RELAY_PORT", mrb_int_value(mrb, net::kDefaultRelayPort));
+  mrb_define_const(mrb, network_module, "DISCOVERY_PORT", mrb_int_value(mrb, net::kDiscoveryPort));
+  mrb_define_const(mrb, network_module, "EVERYONE", mrb_int_value(mrb, net::kEveryone));
+  mrb_define_const(mrb, network_module, "HOST", mrb_int_value(mrb, net::kHostId));
+  mrb_define_const(mrb, network_module, "MAX_PEERS", mrb_int_value(mrb, net::kMaxPeers));
+  mrb_define_const(mrb, network_module, "INPUT", mrb_obj_freeze(mrb, mrb_str_new_cstr(mrb, net::kInputMessageName)));
+  mrb_define_const(mrb, network_module, "INPUT_ACK",
+                   mrb_obj_freeze(mrb, mrb_str_new_cstr(mrb, net::kInputAckMessageName)));
   // How many machines from one address may wait to be let in at once: unless the game says, and at most.
   mrb_define_const(mrb, network_module, "WAITING_PER_ADDRESS", mrb_int_value(mrb, net::kDefaultWaitingPerAddress));
   mrb_define_const(mrb, network_module, "MOST_WAITING_PER_ADDRESS", mrb_int_value(mrb, net::kMaxWaitingLinks));

@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <string_view>
 
+#include "core/string_helpers.hpp"
+
 namespace redgem::glb_usage {
 namespace {
 
@@ -13,10 +15,6 @@ using Json = nlohmann::json;
 constexpr std::string_view kTextureSuffix = "Texture";  // "baseColorTexture", "normalTexture"...
 // How deep a material's extensions are walked for texture references (they nest a few levels).
 constexpr int kMaxMaterialDepth = 64;
-
-bool ends_with(std::string_view text, std::string_view suffix) {
-  return text.size() >= suffix.size() && text.compare(text.size() - suffix.size(), suffix.size(), suffix) == 0;
-}
 
 // A value of a material that may hold texture references, not too deep to be looked into.
 bool walkable(const Json& value, int depth) { return value.is_object() && depth <= kMaxMaterialDepth; }

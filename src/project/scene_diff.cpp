@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "core/safe_path.hpp"
+#include "core/string_helpers.hpp"
 #include "core/short_text.hpp"
 #include "core/translations.hpp"
 #include "project/scene_snapshot.hpp"
@@ -268,8 +269,6 @@ bool only_letters(std::string_view text, std::string_view letters) {
   return std::all_of(text.begin(), text.end(),
                      [letters](char letter) { return letters.find(letter) != std::string_view::npos; });
 }
-
-bool starts_with(std::string_view text, std::string_view start) { return text.substr(0, start.size()) == start; }
 
 // An `oid` value as Git LFS writes it: `sha256:` and the hash in small hex letters.
 bool lfs_oid_value(std::string_view value) {

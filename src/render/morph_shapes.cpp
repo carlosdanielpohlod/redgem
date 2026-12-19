@@ -37,6 +37,7 @@ void append_target(std::vector<float>& texels, const MorphTarget& target, std::s
   for (std::size_t v = 0; v < vertices; ++v) {
     append_delta(texels, target.positions, v);
     append_delta(texels, target.normals, v);
+    append_delta(texels, target.tangents, v);
   }
 }
 
@@ -102,14 +103,32 @@ Bounds drawn_bounds(const MeshDesc& mesh) {
   return bounds;
 }
 
+namespace {
+
+// `base` (xyz at `at`) moved by the shape keys `active` whose `deltas` turn it, each times its
+// weight; a key that leaves it as it is holds no deltas and moves nothing.
+Vec3 shaped_by(Vec3 base, const PrimitiveDesc& part, std::size_t at, const std::vector<ActiveMorph>& active,
+               const std::vector<float> MorphTarget::* deltas) {
+  for (const ActiveMorph& morph : active) {
+    if (morph.key >= part.targets.size()) continue;
+    const std::vector<float>& held = part.targets[morph.key].*deltas;
+    if (!held.empty()) base = base + vec3_from(&held[at]) * morph.weight;
+  }
+  return base;
+}
+
+}  // namespace
+
 Vec3 morphed_position(const PrimitiveDesc& part, std::size_t vertex, const std::vector<ActiveMorph>& active) {
   const std::size_t at = vertex * kAxes;
-  Vec3 position = vec3_from(&part.positions[at]);
-  for (const ActiveMorph& morph : active) {
-    if (morph.key < part.targets.size())
-      position = position + vec3_from(&part.targets[morph.key].positions[at]) * morph.weight;
-  }
-  return position;
+  return shaped_by(vec3_from(&part.positions[at]), part, at, active, &MorphTarget::positions);
+}
+
+Vec3 morphed_tangent(const PrimitiveDesc& part, std::size_t vertex, const std::vector<ActiveMorph>& active) {
+  if (part.tangents.empty()) return Vec3::zero();
+  const std::size_t at = vertex * kAxes;
+  const Vec3 modeled = vec3_from(&part.tangents[vertex * config::kFloatsPerTangent]);
+  return shaped_by(modeled, part, at, active, &MorphTarget::tangents);
 }
 
 }  // namespace redgem::render_math

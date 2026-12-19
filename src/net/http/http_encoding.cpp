@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/bits.hpp"
+#include "core/string_helpers.hpp"
 #include "net/http/http_message.hpp"
 
 namespace redgem::net {
@@ -130,7 +131,7 @@ std::string problem(Inflated state, const std::string& coding) {
 }  // namespace
 
 std::string decode_body(HttpResponse& response) {
-  const std::string coding = lower_case(trimmed(header_value(response.headers, kContentEncoding)));
+  const std::string coding = lowered(trimmed(header_value(response.headers, kContentEncoding)));
   const Coding kind = coding_of(coding);
   if (nothing_to_decode(kind, response.body)) return {};
   std::string decoded;
