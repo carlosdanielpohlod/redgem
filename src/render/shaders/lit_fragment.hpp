@@ -41,7 +41,8 @@ namespace redgem::shaders {
 // nearest point lights, light from the sky all around (a gradient, or a sky picture), emission
 // (factor x map) and fog and haze. Normal maps (the frame is the mesh's own tangents where it
 // has them, shape keys and all; where it has none it comes from screen-space derivatives),
-// roughness/metallic maps (glTF: G and B), occlusion maps (R) and soft sun shadows. Base colors from glTF are linear; color textures are sRGB (shaders/srgb_decode.hpp). The output is
+// roughness/metallic maps (glTF: G and B), occlusion maps (R) and soft sun shadows. Base colors
+// from glTF are linear; color textures are sRGB (shaders/srgb_decode.hpp). The output is
 // linear HDR: exposure, bloom, tone mapping and gamma happen in the post-processing passes.
 inline constexpr const char* kLitHead = R"GLSL(
 #version 330

@@ -105,6 +105,13 @@ int append_vertex_stream(GlbFile& glb, const std::vector<float>& values, std::si
   return append_accessor(glb.json, view, kFloatComponent, vertices, type);
 }
 
+// One optional vertex stream of a mesh as a new accessor named `name` in `attributes`, when the
+// mesh carries it (`wanted`).
+void append_stream_when(GlbFile& glb, nlohmann::json& attributes, const char* name, bool wanted,
+                        const std::vector<float>& values, std::size_t vertices, const char* type) {
+  if (wanted) attributes[name] = append_vertex_stream(glb, values, vertices, type);
+}
+
 // The vertex streams of a mesh as new accessors; returns the glTF "attributes" naming them.
 nlohmann::json append_attributes(GlbFile& glb, const PrimitiveDesc& primitive, const Bounds& bounds) {
   const std::size_t vertices = primitive.positions.size() / config::kFloatsPerPosition;
@@ -112,15 +119,12 @@ nlohmann::json append_attributes(GlbFile& glb, const PrimitiveDesc& primitive, c
   write_bounds(glb.json[kAccessors][position], bounds);
   const int normal = append_vertex_stream(glb, primitive.normals, vertices, kVec3Type);
   nlohmann::json attributes = {{kPositionAttribute, position}, {kNormalAttribute, normal}};
-  if (!primitive.texcoords.empty()) {
-    attributes[kTexcoordAttribute] = append_vertex_stream(glb, primitive.texcoords, vertices, kVec2Type);
-  }
-  if (!primitive.texcoords1.empty()) {
-    attributes[kSecondTexcoordAttribute] = append_vertex_stream(glb, primitive.texcoords1, vertices, kVec2Type);
-  }
-  if (primitive.tangents.size() == vertices * config::kFloatsPerTangent) {
-    attributes[kTangentAttribute] = append_vertex_stream(glb, primitive.tangents, vertices, kVec4Type);
-  }
+  append_stream_when(glb, attributes, kTexcoordAttribute, !primitive.texcoords.empty(), primitive.texcoords, vertices,
+                     kVec2Type);
+  append_stream_when(glb, attributes, kSecondTexcoordAttribute, !primitive.texcoords1.empty(), primitive.texcoords1,
+                     vertices, kVec2Type);
+  const bool tangents = primitive.tangents.size() == vertices * config::kFloatsPerTangent;
+  append_stream_when(glb, attributes, kTangentAttribute, tangents, primitive.tangents, vertices, kVec4Type);
   return attributes;
 }
 
