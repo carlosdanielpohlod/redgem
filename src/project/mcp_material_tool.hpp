@@ -7,7 +7,8 @@
 //         objects show it, its fields (project/material_fields.hpp) and its pictures; at most `limit`
 //   set   `fields` {"roughness": 0.4} and `textures` {"normal": "images/bark_n.png"} on one material,
 //         named by `material` (its name or #number) or as the only one `object` is drawn with. Each
-//         is checked first, then all are set as one undo step. A material is shared: every object
+//         is checked first (a picture is a file of the game's images/ folder), then all are set
+//         as one undo step. A material is shared: every object
 //         that shows it changes.
 
 #include <filesystem>

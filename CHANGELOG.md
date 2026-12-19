@@ -153,6 +153,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- MCP's `material` puts only a picture of the game's `images/` folder in a texture slot, as
+  the Inspector offers: one kept elsewhere in the game is refused, with nothing set, instead of
+  going into the scene's file. Move the picture into `images/` and name it from there.
 - A scene's memory budget counts a KTX2 picture that brought its mipmaps at its compressed size
   (every level, at the largest compressed format's 16 bytes a 4x4 block) instead of its RGBA8
   size, so a scene of compressed textures is no longer refused for memory it never takes. A KTX2
