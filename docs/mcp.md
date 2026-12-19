@@ -38,7 +38,7 @@ Legacy clients send `initialize`, then `notifications/initialized`, before using
 | `game_query` | Asks the playing game: `inspect` an `object`, `raycast` `from` one point `to` another, `overlap` a sphere `at` a point with a `radius`, the walkable `path` `from` one point `to` another, its `navigation` grid, an `object`'s `animation`, or its `physics` world. |
 | `project` | Reads and changes the game beyond its scenes, as files (see [The project](#the-project)): `action` `settings`, `set_settings`, `texts`, `set_texts`, `story`, `set_story`, `scenes`, `new_scene` or `new_game`. |
 | `build` | Makes a standalone game from the saved files, on a thread of its own (see [Building the game](#building-the-game)): `action` `start` or `status`. |
-| `terrain` | A terrain's ground layers and the rules that paint them, as files (see [Terrain layers](#terrain-layers)): `action` `layers`, `set_layers` or `paint`. |
+| `terrain` | A terrain's ground layers and the rules that paint them, as files (see [Terrain layers](#terrain-layers)): `action` `layers`, `set_layers`, `paint` or `brush`. |
 | `import_settings` | How the engine takes in one `asset` (see [Import settings](#import-settings)): `action` `settings`, `set` or `apply`. |
 | `environment` | The scene's sky, fog, light and effects (see [Environment](#environment)): `action` `settings` or `set`. |
 | `material` | The materials the scene's objects are drawn with (see [Materials](#materials)): `action` `list` or `set`. |
@@ -252,14 +252,18 @@ those files and paints them:
 | `layers` | The game's layers files; with `name`, that file; with `object`, the file the object names. |
 | `set_layers` | Writes `content` as `terrains/<name>.json`. A file the game could not read is refused, and nothing is written. Replacing a file needs `confirm: true`. |
 | `paint` | Paints the `object`'s layers by the rules of its file, on its saved mesh, and writes the weights beside the file (`terrains/<name>.splat0.png`), as `redgem scene paint` does. |
+| `brush` | Paints one `layer` (its name) into the `object`'s saved weights with a round brush, as the editor's layer brush does, and writes the weights beside the file. `center` is `[x, z]` in the scene, in meters; `radius` is in meters (default 6), `strength` 0 to 1 is how far toward the layer the middle goes (default 1), and `falloff` 0 to 1 is the share of the radius at the rim over which it fades (default 0.5). It says how many texels changed; a brush that changes none writes nothing and is refused. |
 
 ```json
 {"action": "set_layers", "name": "beach", "content": {"layers": [{"name": "sand", "albedo": "textures/sand/Color.jpg"}, {"name": "grass"}], "rules": [{"layer": "sand"}, {"layer": "grass", "height": {"min": 2, "soft": 1.5}}]}}
 {"action": "paint", "object": "Ground"}
+{"action": "brush", "object": "Ground", "layer": "sand", "center": [4, -2], "radius": 3, "strength": 0.8}
 ```
 
-Name the layers with `scene_edit` (`prop.terrain_layers=beach`) and save the scene before `paint`:
-it works on the saved files. `--read-only` keeps `layers`.
+Name the layers with `scene_edit` (`prop.terrain_layers=beach`) and save the scene before `paint`
+and `brush`: they work on the saved files. `brush` keeps the weights that are there, so brush after
+painting by the rules; painting by the rules again replaces brushed weights. `--read-only` keeps
+`layers`.
 
 ## Prefab placements
 

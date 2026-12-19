@@ -25,6 +25,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- MCP's `terrain` brushes one layer into a terrain's saved weights (`action: "brush"`), as the
+  editor's layer brush does: the `layer` by name, a `center` of `[x, z]` in the scene in meters,
+  and a `radius`, `strength` and `falloff`. It keeps the weights that are there (so it goes after
+  `paint`), writes them beside the layers file, and says how many texels changed.
 - `HTTP` sends cookies: `cookies: { "session" => "7" }` on any verb, refused at once when a name
   is not one word or a value holds `;` or a line break. An answer's cookies come back one by one
   as `response.set_cookies`, each `Set-Cookie` as it came (a redirect's own included), instead of
