@@ -96,6 +96,13 @@ inline void mask_entry(std::uint8_t* bytes, std::size_t count, const std::string
   if (key != kNoMask) xor_stream(bytes, count, 0, mixed(key ^ name_hash(name) ^ crc));
 }
 
+// The same, for the part of a file's stored bytes that starts `offset` bytes into the file: a
+// file checked in pieces (when its archive opens) is unmasked piece by piece.
+inline void mask_entry_at(std::uint8_t* bytes, std::size_t count, std::uint64_t offset, const std::string& name,
+                          std::uint32_t crc, std::uint64_t key) {
+  if (key != kNoMask) xor_stream(bytes, count, offset, mixed(key ^ name_hash(name) ^ crc));
+}
+
 // Whether `count` bytes from `offset` lie inside `total` bytes (without the sum wrapping around).
 inline bool fits(std::uint64_t offset, std::uint64_t count, std::uint64_t total) {
   return offset <= total && count <= total - offset;
