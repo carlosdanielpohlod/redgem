@@ -1,8 +1,10 @@
 #include "project/asset_search.hpp"
 
 #include <algorithm>
+#include <fstream>
 #include <iterator>
 #include <sstream>
+#include <string_view>
 #include <system_error>
 #include <utility>
 
@@ -19,9 +21,14 @@ namespace fs = std::filesystem;
 // How much each way a word can match adds to a score.
 constexpr int kNameIsWord = 100;
 constexpr int kNameStartsWithWord = 60;
+constexpr int kDefinedIsWord = 45;
 constexpr int kNameHoldsWord = 30;
+constexpr int kDefinedStartsWithWord = 25;
 constexpr int kTagIsWord = 20;
+constexpr int kDefinedHoldsWord = 15;
 constexpr int kTextHoldsWord = 10;
+// A script keeps at most this many defined names: a search answers, it does not index a book.
+constexpr std::size_t kMostDefinedNames = 512;
 constexpr int kNoMatch = 0;
 // The score of everything when no word is asked for: all match, none better.
 constexpr int kEveryMatch = 1;
@@ -49,12 +56,27 @@ bool has_tag(const std::vector<std::string>& tags, const std::string& word) {
   return std::find(tags.begin(), tags.end(), word) != tags.end();
 }
 
+// What one (lowercase) word adds for the (lowercase) names a script defines.
+int defined_score(const std::vector<std::string>& defined, const std::string& word) {
+  int best = kNoMatch;
+  for (const std::string& name : defined) {
+    if (name == word) return kDefinedIsWord;
+    if (name.rfind(word, 0) == 0) best = std::max(best, kDefinedStartsWithWord);
+    if (holds(name, word)) best = std::max(best, kDefinedHoldsWord);
+  }
+  return best;
+}
+
 // What one (lowercase) word adds to the score of lowercase fields.
 int word_score(const SearchFields& fields, const std::string& word) {
   if (fields.name == word) return kNameIsWord;
   if (fields.name.rfind(word, 0) == 0) return kNameStartsWithWord;
+  const int defined = defined_score(fields.defined, word);
+  if (defined == kDefinedIsWord) return defined;
   if (holds(fields.name, word)) return kNameHoldsWord;
+  if (defined == kDefinedStartsWithWord) return defined;
   if (has_tag(fields.tags, word)) return kTagIsWord;
+  if (defined != kNoMatch) return defined;
   if (holds(fields.text, word)) return kTextHoldsWord;
   return kNoMatch;
 }
@@ -67,7 +89,7 @@ std::vector<std::string> lowered_all(const std::vector<std::string>& texts) {
 }
 
 SearchFields lowered_fields(const SearchFields& fields) {
-  return {lowered(fields.name), lowered_all(fields.tags), lowered(fields.text)};
+  return {lowered(fields.name), lowered_all(fields.tags), lowered(fields.text), lowered_all(fields.defined)};
 }
 
 bool hidden(const fs::path& file) {
@@ -124,8 +146,100 @@ bool add_kind(const fs::path& game_dir, const KindFolder& kind, std::size_t most
   return true;
 }
 
+bool blank(char letter) { return letter == ' ' || letter == '\t'; }
+bool capital(char letter) { return letter >= 'A' && letter <= 'Z'; }
+bool name_letter(char letter) {
+  return capital(letter) || (letter >= 'a' && letter <= 'z') || (letter >= '0' && letter <= '9') || letter == '_';
+}
+
+// The constant path at the start of `text` ("Game::Items"), or nothing when it does not start
+// with one: a segment starts with a capital, as a class or module name must.
+std::optional<std::string> constant_path(std::string_view text) {
+  constexpr std::string_view kScope = "::";
+  if (text.rfind(kScope, 0) == 0) text.remove_prefix(kScope.size());
+  std::size_t taken = 0;
+  while (true) {
+    if (taken >= text.size() || !capital(text[taken])) return std::nullopt;
+    while (taken < text.size() && name_letter(text[taken])) ++taken;
+    if (text.substr(taken, kScope.size()) != kScope) break;
+    taken += kScope.size();
+  }
+  return std::string(text.substr(0, taken));
+}
+
+// The name one line of a script defines ("class OrcBrain < Behaviour", "module Game::Items"),
+// or nothing: `class << self`, a comment and a name made another way define none here.
+std::optional<std::string> defined_on_line(std::string_view line) {
+  while (!line.empty() && blank(line.front())) line.remove_prefix(1);
+  for (const std::string_view word : {"class", "module"}) {
+    if (line.rfind(word, 0) != 0) continue;
+    std::string_view rest = line.substr(word.size());
+    if (rest.empty() || !blank(rest.front())) return std::nullopt;
+    while (!rest.empty() && blank(rest.front())) rest.remove_prefix(1);
+    return constant_path(rest);
+  }
+  return std::nullopt;
+}
+
+// Whether a line is a Ruby block comment's edge ("=begin", "=end") at the start of the line.
+bool block_comment_edge(std::string_view line, std::string_view edge) {
+  return line.rfind(edge, 0) == 0 && (line.size() == edge.size() || blank(line[edge.size()]));
+}
+
+// The next line of `text`, taken off its front.
+std::string_view take_line(std::string_view& text) {
+  const std::size_t end = text.find('\n');
+  std::string_view line = text.substr(0, end);
+  text.remove_prefix(end == std::string_view::npos ? text.size() : end + 1);
+  if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
+  return line;
+}
+
+// Keeps the name a line defines, once, while there is room for it.
+void keep_defined(std::vector<std::string>& names, std::string_view line) {
+  const std::optional<std::string> name = defined_on_line(line);
+  if (name && std::find(names.begin(), names.end(), *name) == names.end()) names.push_back(*name);
+}
+
+// The class and module names a script's text defines, each once, in order. Nothing is run:
+// a line inside a block comment or after `__END__` defines nothing, as Ruby reads it.
+std::vector<std::string> defined_names(std::string_view text) {
+  std::vector<std::string> names;
+  bool commented = false;
+  while (!text.empty() && names.size() < kMostDefinedNames) {
+    const std::string_view line = take_line(text);
+    if (commented) {
+      commented = !block_comment_edge(line, "=end");
+    } else if (line == "__END__") {
+      break;
+    } else if (block_comment_edge(line, "=begin")) {
+      commented = true;
+    } else {
+      keep_defined(names, line);
+    }
+  }
+  return names;
+}
+
+// The names a script file defines, from at most `kMostScriptBytesRead` bytes of it: a longer
+// file's last line read may be cut in half, so it is left out rather than half-read.
+std::vector<std::string> script_defined_names(const fs::path& file) {
+  if (lowered(file.extension().string()) != ".rb") return {};
+  std::ifstream script(file, std::ios::binary);
+  if (!script) return {};
+  std::string text(kMostScriptBytesRead, '\0');
+  script.read(text.data(), static_cast<std::streamsize>(text.size()));
+  text.resize(static_cast<std::size_t>(script.gcount()));
+  char past = '\0';
+  if (script.get(past)) {
+    const std::size_t whole = text.rfind('\n');
+    text.resize(whole == std::string::npos ? 0 : whole + 1);
+  }
+  return defined_names(text);
+}
+
 SearchFields asset_fields(const AssetEntry& asset) {
-  return {fs::path(asset.path).stem().string(), asset.tags, asset.path};
+  return {fs::path(asset.path).stem().string(), asset.tags, asset.path, asset.defined};
 }
 
 bool of_asked_kind(const AssetEntry& asset, const AssetQuery& query) {
@@ -215,6 +329,9 @@ GameAssets game_assets(const fs::path& game_dir, std::size_t most_of_a_kind) {
   GameAssets assets;
   for (const KindFolder& kind : kKindFolders) {
     if (add_kind(game_dir, kind, most_of_a_kind, assets.entries)) assets.cut_short.push_back(kind.kind);
+  }
+  for (AssetEntry& asset : assets.entries) {
+    if (asset.kind == AssetKind::Script) asset.defined = script_defined_names(game_dir / asset.path);
   }
   std::sort(assets.entries.begin(), assets.entries.end(),
             [](const AssetEntry& a, const AssetEntry& b) { return a.path < b.path; });
