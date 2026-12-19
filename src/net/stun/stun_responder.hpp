@@ -53,6 +53,7 @@ class StunResponder {
   };
   // Whether `address` may draw one more answer now, taking it from its allowance when it may.
   bool may_answer(const std::string& address);
+  Allowance& allowance_for(const std::string& address, double now);
 
   DatagramLink& link_;
   Clock clock_;

@@ -38,20 +38,22 @@ double steady_seconds() {
 StunResponder::StunResponder(DatagramLink& link, Clock clock)
     : link_(link), clock_(clock ? std::move(clock) : Clock(steady_seconds)) {}
 
+StunResponder::Allowance& StunResponder::allowance_for(const std::string& address, double now) {
+  auto allowance = allowances_.find(address);
+  if (allowance != allowances_.end()) return allowance->second;
+  if (allowances_.size() >= kMostStunAddresses) {
+    // Forged addresses must not crowd out honest ones: forget the longest unheard from.
+    const auto oldest = std::min_element(
+        allowances_.begin(), allowances_.end(),
+        [](const auto& one, const auto& other) { return one.second.counted_at < other.second.counted_at; });
+    allowances_.erase(oldest);
+  }
+  return allowances_.emplace(address, Allowance{kStunAnswerBurst, now}).first->second;
+}
+
 bool StunResponder::may_answer(const std::string& address) {
   const double now = clock_();
-  auto allowance = allowances_.find(address);
-  if (allowance == allowances_.end()) {
-    if (allowances_.size() >= kMostStunAddresses) {
-      // Forged addresses must not crowd out honest ones: forget the longest unheard from.
-      const auto oldest = std::min_element(
-          allowances_.begin(), allowances_.end(),
-          [](const auto& one, const auto& other) { return one.second.counted_at < other.second.counted_at; });
-      allowances_.erase(oldest);
-    }
-    allowance = allowances_.emplace(address, Allowance{kStunAnswerBurst, now}).first;
-  }
-  Allowance& held = allowance->second;
+  Allowance& held = allowance_for(address, now);
   held.answers = std::min(kStunAnswerBurst, held.answers + (now - held.counted_at) * kStunAnswersPerSecond);
   held.counted_at = now;
   if (held.answers < 1.0) return false;
