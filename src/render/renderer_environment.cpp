@@ -4,6 +4,7 @@
 
 #include <raymath.h>
 
+#include <algorithm>
 #include <utility>
 
 #include "render/scene_lights.hpp"
@@ -17,6 +18,7 @@ namespace {
 using namespace render_detail;
 using render_math::to_raylib;
 
+constexpr float kWholeDome = 1.0f;
 constexpr float kLightFadeDistance = 12.0f;  // meters over which the farthest used lights fade out
 
 }  // namespace
@@ -154,12 +156,16 @@ render_math::SkyAround Renderer::Impl::sky_around(const Environment& env) const 
   return around;
 }
 
+// (Only the way to each of its points counts, so the dome shrinks to stay within a near far limit.)
 void Renderer::Impl::draw_sky(const Camera3D& camera) {
+  const float fits = static_cast<float>(rlGetCullDistanceFar()) * kHalf / render_math::kSkyRadius;
+  const float size = std::min(kWholeDome, fits);
+  const Matrix around_eye = MatrixTranslate(camera.position.x, camera.position.y, camera.position.z);
   send(sky_shader, shaders::kEyePosition, camera.position);
   rlDisableBackfaceCulling();
   rlDisableDepthMask();
   rlDisableDepthTest();
-  DrawMesh(sky_mesh, sky_material, MatrixTranslate(camera.position.x, camera.position.y, camera.position.z));
+  DrawMesh(sky_mesh, sky_material, MatrixMultiply(MatrixScale(size, size, size), around_eye));
   rlEnableDepthTest();
   rlEnableDepthMask();
   rlEnableBackfaceCulling();

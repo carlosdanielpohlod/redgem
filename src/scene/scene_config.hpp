@@ -7,6 +7,8 @@ namespace redgem::config {
 
 // --- Cameras --------------------------------------------------------------------
 inline constexpr float kDefaultFovYDegrees = 45.0f;
+// How far a camera sees, in meters, unless it says.
+inline constexpr float kDefaultCameraFar = 1000.0f;
 // The view model's (a first-person weapon's) field of view unless the game says.
 inline constexpr float kDefaultViewModelFovYDegrees = 50.0f;
 // The view model's own fill light, from the eye: how bright (0 is none) unless the game says, and

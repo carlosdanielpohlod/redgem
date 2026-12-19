@@ -739,10 +739,12 @@ struct Renderer::Impl {
   struct FrameDecal {
     const Texture2D* picture = nullptr;
     redgem::Color color;
+    bool paint = false;
     std::vector<DecalCorner> corners;
   };
   std::vector<FrameDecal> frame_decals;
   Shader decal_shader{};
+  int decal_paint = -1;                                  // its paint switch (shaders::kDecalPaint)
   Texture2D decal_spot{};                                // what a decal without a picture shows: a soft round spot
   std::vector<render_math::SeeThroughDraw> see_through;  // the frame's, in the order they are drawn
   std::vector<bool> see_through_meshes;                  // by mesh: whether a part of it is drawn see-through
@@ -915,6 +917,8 @@ struct Renderer::Impl {
   // --- A frame (renderer_frame.cpp) -------------------------------------------------------------
 
   Camera3D camera_for(const Scene& scene) const;
+  // Makes the views drawn from here on reach as far as the scene's main camera sees.
+  static void use_far_plane(const Scene& scene);
   // What every pass of a frame needs before the picture is drawn: where things are, the lights,
   // the air, the sun's shadow map and one more face of the reflections. `aspect`: width over height.
   void prepare_frame(const Scene& scene, const Camera3D& camera, const Environment& env, float aspect,

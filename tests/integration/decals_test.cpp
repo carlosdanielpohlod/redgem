@@ -130,6 +130,20 @@ TEST_CASE("Decals.place marks the surface a raycast hit, from the hit or its poi
   CHECK(ruby(*engine, "Decals.count") == "2");
 }
 
+TEST_CASE("Decals.place with paint: true keeps a painted mark, lighter than its surface can be") {
+  const TempGame game(kGame);
+  const SceneDesc scene = floor_scene();
+  NullPresenter presenter({kScreenWidth, kScreenHeight});
+  auto engine = drawn_engine(game, &scene, &presenter);
+  frames(*engine, 1);
+  CHECK(ruby(*engine, "Decals.place(Vector3.zero, Vector3.up, color: :white, paint: true)") == "true");
+  const Decal& painted = decals_of(*engine).decals().back();
+  CHECK(painted.paint);
+  CHECK(painted.color.r == doctest::Approx(1.0f));
+  CHECK(ruby(*engine, "Decals.place(Vector3.zero, Vector3.up)") == "true");
+  CHECK_FALSE(decals_of(*engine).decals().back().paint);
+}
+
 TEST_CASE("Decals.limit keeps the newest marks, and Decals.clear takes them all") {
   const TempGame game(kGame);
   const SceneDesc scene = floor_scene();
