@@ -153,6 +153,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   shines through thin parts (ears, fingers) and the normal map's fine detail is softened. New
   material custom properties: `scatter` (how far light spreads), `scatter_color` (by channel) and
   `skin_mask` (a texture saying where the material is skin).
+- MCP's `game_net` varies its lag and drops datagrams: `jitter_ms` (0 to 500) varies each guest
+  link's hold by up to so much either way around `latency_ms`, from chunk to chunk and guest to
+  guest, and `drop_percent` (0 to 100) drops about that share of the datagrams every machine
+  sends, a dedicated server's room included, so poses and input commands are lost on the way as
+  a real network loses them. What goes over TCP still gets through, and the answer says what the
+  links did; past their limits, `latency_ms` included, the call is refused before anything plays.
 
 ### Changed
 

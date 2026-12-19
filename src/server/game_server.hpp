@@ -70,6 +70,9 @@ struct ServerSettings {
   int connections_per_address = net::kDefaultConnectionsPerAddress;  // machines one address may connect
   std::filesystem::path data_dir;   // where Save is kept; empty: nothing is written (kept in memory for this run)
   int threads = processor_count();  // the threads the rooms run on, at most
+  // What the network does to the datagrams each room sends: none, unless a test of the game
+  // (MCP's game_net) asks for a share of them to be dropped on the way.
+  net::DatagramImpairment impairment;
   StatusSettings status;
   // What the server's turns and its rooms keep to: a test's own clock in tests, which outlives the
   // server; the steady clock when null.

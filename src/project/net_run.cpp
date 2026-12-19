@@ -48,6 +48,10 @@ constexpr const char* kWatchJoin =
     "Network.on_disconnect { $__game_net[:gone] = true }\n";
 constexpr const char* kFailReason = "($__game_net || {})[:failed]";
 constexpr const char* kHost = "Network.online? || Network.host(port: 0, visible: false)";
+constexpr double kPercent = 100.0;
+// Each guest's link varies from its own seed (this, and the guest's number), so no two guests
+// lag alike, and a run asked for again varies the same way.
+constexpr std::uint32_t kJitterSeed = 20261219;
 
 // One machine: its game, the folder it saves in, and (a guest's) the link it joins through.
 struct Machine {
@@ -139,16 +143,41 @@ std::string settings_text(const GameSettings& settings) {
          " ms at most (network.max_rewind_ms)\n";
 }
 
-// What the guests' links hold back: whole frames of the game, said as the milliseconds they are.
-std::string latency_text(int frames, int tick_hz, const GameSettings& settings) {
-  if (frames == 0) return {};
-  const auto lag_ms = static_cast<int>(std::lround(frames * kMillisecondsPerSecond / tick_hz));
-  const int round_trip = 2 * lag_ms;
-  std::string text = "each guest's link holds what it carries " + std::to_string(frames) + " frames (" +
-                     std::to_string(lag_ms) + " ms) each way: what a guest does reaches the host " +
-                     std::to_string(round_trip) + " ms after the host's world it saw, and more";
-  if (round_trip > settings.max_rewind_ms) text += ", past max_rewind_ms: its shots are judged at that limit";
-  return text + "\n";
+int frames_ms(int frames, int tick_hz) {
+  return static_cast<int>(std::lround(frames * kMillisecondsPerSecond / tick_hz));
+}
+
+// What the guests' links do to what they carry: whole frames of the game, said as the
+// milliseconds they are, how far the hold varies, and what share of the datagrams is dropped.
+std::string impairment_text(int frames, int jitter_frames, int drop_percent, int tick_hz,
+                            const GameSettings& settings) {
+  std::string text;
+  if (frames > 0) {
+    const int lag_ms = frames_ms(frames, tick_hz);
+    const int round_trip = 2 * lag_ms;
+    text = "each guest's link holds what it carries " + std::to_string(frames) + " frames (" +
+           std::to_string(lag_ms) + " ms) each way";
+    if (jitter_frames > 0)
+      text += ", varying by up to " + std::to_string(jitter_frames) + " frames (" +
+              std::to_string(frames_ms(jitter_frames, tick_hz)) +
+              " ms) either way from chunk to chunk, and no two guests alike";
+    text += ": what a guest does reaches the host " + std::to_string(round_trip) +
+            " ms after the host's world it saw, and more";
+    if (2 * (lag_ms + frames_ms(jitter_frames, tick_hz)) > settings.max_rewind_ms)
+      text += jitter_frames > 0 ? ", past max_rewind_ms when the lag is at its worst: its shots are judged at "
+                                  "that limit"
+                                : ", past max_rewind_ms: its shots are judged at that limit";
+    text += "\n";
+  } else if (jitter_frames > 0) {
+    text = "each guest's link holds what it carries up to " + std::to_string(jitter_frames) + " frames (" +
+           std::to_string(frames_ms(jitter_frames, tick_hz)) +
+           " ms) each way, varying from chunk to chunk, and no two guests alike\n";
+  }
+  if (drop_percent > 0)
+    text += "about " + std::to_string(drop_percent) +
+            "% of the datagrams each machine sends (poses and input commands) are dropped on the way; what "
+            "goes over TCP still gets through, as it would once sent again\n";
+  return text;
 }
 
 class NetPlay {
@@ -177,11 +206,17 @@ class NetPlay {
     return made;
   }
 
+  // What the network does to the datagrams every machine sends: the share dropped on the way.
+  net::DatagramImpairment impairment() const {
+    return {static_cast<float>(request_.drop_percent / kPercent), 0.0f, 0.0f, false};
+  }
+
   // The port the guests join: the hosting player's, or the dedicated server's.
   std::uint16_t open_host() {
     if (request_.dedicated) return open_server();
     machines_.push_back(machine(kHostName));
     Engine& host = *machines_.back()->engine;
+    host.network().impair_datagrams(impairment());
     const std::string hosted = shown(host, kHost);
     if (hosted != kTrue) throw std::runtime_error("the host could not host the game: " + hosted);
     return host.network().port();
@@ -193,17 +228,21 @@ class NetPlay {
     settings.port = 0;
     settings.limits = {server::kGamesPlayers, server::kOneRoom};  // (the guests play one game together)
     settings.threads = 1;
+    settings.impairment = impairment();
     server_ = std::make_unique<server::GameServer>(std::move(settings));
     std::string error;
     if (!server_->start(error)) throw std::runtime_error("the server could not start: " + error);
     return server_->port();
   }
 
-  // A link that holds what it carries latency_ms each way: that many of the game's frames.
-  int delay_turns() const {
-    const double frames = request_.latency_ms / kMillisecondsPerSecond * settings_.tick_hz;
+  // A link that holds what it carries latency_ms each way: that many of the game's frames. The
+  // jitter is whole frames too.
+  int turns_of(int milliseconds) const {
+    const double frames = milliseconds / kMillisecondsPerSecond * settings_.tick_hz;
     return static_cast<int>(std::lround(frames));
   }
+  int delay_turns() const { return turns_of(request_.latency_ms); }
+  int jitter_turns() const { return turns_of(request_.jitter_ms); }
 
   double step_seconds() const { return 1.0 / settings_.tick_hz; }
 
@@ -213,6 +252,8 @@ class NetPlay {
     joining.line = std::make_unique<net::Middleman>(port);
     if (!joining.line->valid()) throw std::runtime_error("no port on this computer for a guest's link");
     joining.line->delay(delay_turns());
+    joining.line->jitter(jitter_turns(), kJitterSeed + static_cast<std::uint32_t>(guest));
+    joining.engine->network().impair_datagrams(impairment());
     const std::string asked =
         "Network.join('" + std::string(net::kThisMachine) + "', port: " + std::to_string(joining.line->port()) + ")";
     const std::string joined = shown(*joining.engine, kWatchJoin + asked);
@@ -296,7 +337,8 @@ class NetPlay {
   NetRunResult report() {
     std::string text = "after " + std::to_string(request_.frames) + " frames:\n" + server_lines();
     for (const auto& playing : machines_) text += machine_lines(*playing);
-    text += settings_text(settings_) + latency_text(delay_turns(), settings_.tick_hz, settings_);
+    text += settings_text(settings_) +
+            impairment_text(delay_turns(), jitter_turns(), request_.drop_percent, settings_.tick_hz, settings_);
     const std::string failing = assert_failures();
     if (!failing.empty()) text += "assert is not true on " + failing + "\n";
     stop_server();
