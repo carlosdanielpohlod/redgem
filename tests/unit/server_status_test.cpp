@@ -214,8 +214,7 @@ TEST_CASE("a server's status as Prometheus metrics: gauges of the moment, counte
   CHECK(metrics.find("# TYPE redgem_rooms_open gauge\nredgem_rooms_open 2\n") != std::string::npos);
   CHECK(metrics.find("redgem_engine_info{version=\"1.2.3\"} 1\n") != std::string::npos);
   CHECK(metrics.find("redgem_uptime_seconds 12.5\n") != std::string::npos);
-  CHECK(metrics.find("# TYPE redgem_rooms_opened_total counter\nredgem_rooms_opened_total 12\n") !=
-        std::string::npos);
+  CHECK(metrics.find("# TYPE redgem_rooms_opened_total counter\nredgem_rooms_opened_total 12\n") != std::string::npos);
   CHECK(metrics.find("redgem_players 5\n") != std::string::npos);
   CHECK(metrics.find("redgem_players_joined_total 40\n") != std::string::npos);
   CHECK(metrics.find("redgem_turned_away_total 3\n") != std::string::npos);

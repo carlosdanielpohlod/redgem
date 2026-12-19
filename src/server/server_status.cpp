@@ -90,7 +90,8 @@ std::string fixed(double value) {
 // the digits it needs: Prometheus, not the document, decides what to round).
 std::string metric_number(double value) {
   std::ostringstream text;
-  text << std::setprecision(15) << value;
+  constexpr int kMetricDigits = 15;
+  text << std::setprecision(kMetricDigits) << value;
   return text.str();
 }
 
@@ -116,9 +117,7 @@ void metric(std::ostringstream& text, const char* name, const char* help, const 
   for (const std::string& sample : samples) text << name << sample << '\n';
 }
 
-std::string sample(const std::string& labels, double value) {
-  return labels + ' ' + metric_number(value);
-}
+std::string sample(const std::string& labels, double value) { return labels + ' ' + metric_number(value); }
 
 std::string sample(double value) { return sample("", value); }
 
@@ -168,61 +167,79 @@ nlohmann::json status_json(const ServerStatus& status) {
           {kThreads, {{kRunning, status.threads}, {kLimit, status.max_threads}}}};
 }
 
-std::string status_metrics(const ServerStatus& status) {
+namespace {
+
+// One metric of one number, as most of the exposition is.
+void gauge(std::ostringstream& text, const char* name, const char* help, double value) {
+  metric(text, name, help, "gauge", {sample(value)});
+}
+void counter(std::ostringstream& text, const char* name, const char* help, double value) {
+  metric(text, name, help, "counter", {sample(value)});
+}
+
+void room_metrics(std::ostringstream& text, const ServerStatus& status) {
+  gauge(text, "redgem_rooms_open", "Rooms open now.", static_cast<double>(status.rooms.size()));
+  gauge(text, "redgem_rooms_limit", "The most rooms the server holds open (--rooms).", status.max_rooms);
+  counter(text, "redgem_rooms_opened_total", "Rooms opened since the server started.",
+          static_cast<double>(status.totals.rooms_opened));
+  gauge(text, "redgem_rooms_peak_open", "The most rooms open at once since the server started.",
+        static_cast<double>(status.totals.peak_rooms_open));
+}
+
+void player_metrics(std::ostringstream& text, const ServerStatus& status) {
+  gauge(text, "redgem_players", "Players in the open rooms now.", static_cast<double>(total_players(status)));
+  gauge(text, "redgem_players_limit_per_room", "The most players one room holds (--max-players).", status.max_players);
+  counter(text, "redgem_players_joined_total", "New players handed to a room since the server started.",
+          static_cast<double>(status.totals.players_joined));
+  gauge(text, "redgem_players_peak", "The most players in the rooms at once since the server started.",
+        static_cast<double>(status.totals.peak_players));
+  counter(text, "redgem_turned_away_total", "Newcomers turned away since the server started.",
+          static_cast<double>(status.totals.turned_away));
+}
+
+void frame_and_traffic_metrics(std::ostringstream& text, const ServerStatus& status) {
   const FrameTimes frames = all_frames(status);
-  const net::InputDrops inputs = all_inputs(status);
-  std::ostringstream text;
-  metric(text, "redgem_engine_info", "The engine version of the dedicated server.", "gauge",
-         {sample("{version=\"" + metric_label(status.engine_version) + "\"}", 1.0)});
-  metric(text, "redgem_uptime_seconds", "How long the dedicated server has been running.", "gauge",
-         {sample(status.uptime_seconds)});
-  metric(text, "redgem_rooms_open", "Rooms open now.", "gauge",
-         {sample(static_cast<double>(status.rooms.size()))});
-  metric(text, "redgem_rooms_limit", "The most rooms the server holds open (--rooms).", "gauge",
-         {sample(status.max_rooms)});
-  metric(text, "redgem_rooms_opened_total", "Rooms opened since the server started.", "counter",
-         {sample(static_cast<double>(status.totals.rooms_opened))});
-  metric(text, "redgem_rooms_peak_open", "The most rooms open at once since the server started.", "gauge",
-         {sample(static_cast<double>(status.totals.peak_rooms_open))});
-  metric(text, "redgem_players", "Players in the open rooms now.", "gauge",
-         {sample(static_cast<double>(total_players(status)))});
-  metric(text, "redgem_players_limit_per_room", "The most players one room holds (--max-players).", "gauge",
-         {sample(status.max_players)});
-  metric(text, "redgem_players_joined_total", "New players handed to a room since the server started.", "counter",
-         {sample(static_cast<double>(status.totals.players_joined))});
-  metric(text, "redgem_players_peak", "The most players in the rooms at once since the server started.", "gauge",
-         {sample(static_cast<double>(status.totals.peak_players))});
-  metric(text, "redgem_turned_away_total", "Newcomers turned away since the server started.", "counter",
-         {sample(static_cast<double>(status.totals.turned_away))});
-  metric(text, "redgem_frame_seconds", "Recent frame times of every room together, and one frame's budget.",
-         "gauge",
+  metric(text, "redgem_frame_seconds", "Recent frame times of every room together, and one frame's budget.", "gauge",
          {sample("{stat=\"average\"}", frames.average_seconds()), sample("{stat=\"worst\"}", frames.worst_seconds),
           sample("{stat=\"budget\"}", status.tick_seconds)});
-  metric(text, "redgem_traffic_bytes_per_second", "What the game connections move, over the last seconds.",
-         "gauge",
-         {sample("{direction=\"in\"}", status.traffic.received),
-          sample("{direction=\"out\"}", status.traffic.sent)});
-  metric(text, "redgem_threads_running", "Threads the rooms run on now.", "gauge",
-         {sample(static_cast<double>(status.threads))});
-  metric(text, "redgem_threads_limit", "The most threads the rooms run on (--threads).", "gauge",
-         {sample(status.max_threads)});
+  metric(text, "redgem_traffic_bytes_per_second", "What the game connections move, over the last seconds.", "gauge",
+         {sample("{direction=\"in\"}", status.traffic.received), sample("{direction=\"out\"}", status.traffic.sent)});
+}
+
+void thread_and_input_metrics(std::ostringstream& text, const ServerStatus& status) {
+  const net::InputDrops inputs = all_inputs(status);
+  gauge(text, "redgem_threads_running", "Threads the rooms run on now.", static_cast<double>(status.threads));
+  gauge(text, "redgem_threads_limit", "The most threads the rooms run on (--threads).", status.max_threads);
   metric(text, "redgem_inputs_dropped_total", "Input commands the open rooms' games dropped, by why.", "counter",
          {sample("{reason=\"old\"}", static_cast<double>(inputs.old)),
           sample("{reason=\"overflow\"}", static_cast<double>(inputs.overflow)),
           sample("{reason=\"caught_up\"}", static_cast<double>(inputs.caught_up)),
           sample("{reason=\"oversized\"}", static_cast<double>(inputs.oversized))});
+}
+
+}  // namespace
+
+std::string status_metrics(const ServerStatus& status) {
+  std::ostringstream text;
+  metric(text, "redgem_engine_info", "The engine version of the dedicated server.", "gauge",
+         {sample("{version=\"" + metric_label(status.engine_version) + "\"}", 1.0)});
+  gauge(text, "redgem_uptime_seconds", "How long the dedicated server has been running.", status.uptime_seconds);
+  room_metrics(text, status);
+  player_metrics(text, status);
+  frame_and_traffic_metrics(text, status);
+  thread_and_input_metrics(text, status);
   return text.str();
 }
 
 std::string status_line(const ServerStatus& status) {
   const FrameTimes frames = all_frames(status);
-  const std::string moment =
-      "status: " + std::to_string(status.rooms.size()) + "/" + std::to_string(status.max_rooms) + " rooms, " +
-      std::to_string(total_players(status)) + " players, frame " +
-      fixed(frames.average_seconds() * kMillisecondsPerSecond) + " ms average, " +
-      fixed(frames.worst_seconds * kMillisecondsPerSecond) + " ms worst (of " +
-      fixed(status.tick_seconds * kMillisecondsPerSecond) + "), " + fixed(status.traffic.received) + " B/s in, " +
-      fixed(status.traffic.sent) + " B/s out, up " + fixed(status.uptime_seconds) + " s";
+  const std::string moment = "status: " + std::to_string(status.rooms.size()) + "/" + std::to_string(status.max_rooms) +
+                             " rooms, " + std::to_string(total_players(status)) + " players, frame " +
+                             fixed(frames.average_seconds() * kMillisecondsPerSecond) + " ms average, " +
+                             fixed(frames.worst_seconds * kMillisecondsPerSecond) + " ms worst (of " +
+                             fixed(status.tick_seconds * kMillisecondsPerSecond) + "), " +
+                             fixed(status.traffic.received) + " B/s in, " + fixed(status.traffic.sent) +
+                             " B/s out, up " + fixed(status.uptime_seconds) + " s";
   return moment + since_start_line(status.totals);
 }
 

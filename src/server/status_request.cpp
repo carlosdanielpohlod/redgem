@@ -74,8 +74,7 @@ StatusReply status_reply(const std::string& received, float waited, bool hung_up
   return StatusReply::Wait;
 }
 
-std::string http_status_answer(const std::string& request, const std::string& document,
-                               const std::string& metrics) {
+std::string http_status_answer(const std::string& request, const std::string& document, const std::string& metrics) {
   const std::string asked = request_line_onwards(request);
   const bool for_metrics = asked_path(asked) == kMetricsPath;
   const std::string& body = for_metrics ? metrics : document;
