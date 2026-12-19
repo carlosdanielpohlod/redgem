@@ -1127,12 +1127,15 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
 - MCP's `import_settings` `apply` needs a connected editor, and it reaches only the open scene:
   other scenes keep their old import until they are opened and applied too. It finds only the
   objects the editor imported (they carry `model_file`).
-- MCP's `game_net` plays in real time, so 600 frames take ten seconds, and its lag is the same
-  on every guest and in frames (a 100 ms link at 60 Hz holds what it carries six frames). It
-  drops nothing and does not vary the lag. While it plays, the host's or the server's port
-  listens on every network of the computer, as a hosted game's does. Its dedicated server opens
-  one room, so `players` past the game's `network.max_players` are turned away, not given a room
-  of their own.
+- MCP's `game_net` plays in real time, so 600 frames take ten seconds. Its lag and jitter are
+  the same settings on every guest, though the variation differs guest by guest, and in whole
+  frames (a 100 ms link at 60 Hz holds what it carries six frames, give or take the jitter);
+  and they hold only what goes over TCP: poses and input commands sent as datagrams go straight
+  between the machines, undelayed, though `drop_percent` drops a share of them. What goes over
+  TCP is never dropped, as a retransmission would deliver it in the end. While it plays, the
+  host's or the server's port listens on every network of the computer, as a hosted game's does.
+  Its dedicated server opens one room, so `players` past the game's `network.max_players` are
+  turned away, not given a room of their own.
 - Why a game turned a guest away is in the language of the machine that turned it away (the
   host, the relay or the dedicated server), not in the guest's.
 - MCP's `game_query` `path` finds the way the grid has: bodies that move are not in it, as for

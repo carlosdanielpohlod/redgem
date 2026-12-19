@@ -11,6 +11,17 @@ namespace redgem::tools::mcp {
 namespace {
 
 constexpr const char* kServerHost = "server";
+constexpr int kMostLatencyMs = 500;  // latency_ms and jitter_ms alike
+constexpr int kMostDropPercent = 100;
+
+// `key` as a whole number from 0 to `most` (0 when left out), refused past that: the schema
+// says the same, and a caller that skips it hears why here instead of playing a different game.
+int bounded_arg(const Json& args, const char* key, int most) {
+  const int value = args.value(key, 0);
+  if (value < 0 || value > most)
+    throw std::invalid_argument(std::string(key) + ": a whole number from 0 to " + std::to_string(most));
+  return value;
+}
 
 std::optional<std::string> text_arg(const Json& args, const char* key) {
   if (!args.contains(key)) return std::nullopt;
@@ -33,7 +44,9 @@ NetRunRequest request_of(const Options& options, const Json& args) {
   request.guests = args.value("players", kDefaultNetGuests);
   request.dedicated = dedicated(args);
   request.frames = args.value("frames", kDefaultNetFrames);
-  request.latency_ms = args.value("latency_ms", 0);
+  request.latency_ms = bounded_arg(args, "latency_ms", kMostLatencyMs);
+  request.jitter_ms = bounded_arg(args, "jitter_ms", kMostLatencyMs);
+  request.drop_percent = bounded_arg(args, "drop_percent", kMostDropPercent);
   request.print = text_arg(args, "print");
   request.assertion = text_arg(args, "assert");
   return request;

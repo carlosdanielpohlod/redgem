@@ -1,5 +1,6 @@
-// The stand-in network (net/middleman.hpp): what it holds back goes on that many turns later, and
-// a side that hangs up is heard hung up only once all it said went through.
+// The stand-in network (net/middleman.hpp): what it holds back goes on that many turns later,
+// give or take the jitter, in the order it came in; and a side that hangs up is heard hung up
+// only once all it said went through.
 
 #include <doctest/doctest.h>
 
@@ -18,6 +19,9 @@ using namespace redgem::net;
 namespace {
 
 constexpr int kDelayTurns = 5;
+constexpr int kJitterTurns = 4;
+constexpr int kChunks = 40;  // one byte at a time, enough that the jitter shows both ways
+constexpr std::uint32_t kJitterSeed = 7;
 constexpr int kMostTurns = 2000;
 constexpr std::size_t kReadBytes = 1024;
 const std::vector<std::uint8_t> kWord{'b', 'y', 'e'};
@@ -67,4 +71,37 @@ TEST_CASE("a middleman holds what it carries, and hangs up only once that went t
   CHECK(heard == kWord);
   CHECK(status == IoStatus::Closed);
   CHECK(call.middleman.bytes_from_target() == kWord.size());
+}
+
+TEST_CASE("a middleman's jitter varies the hold either way, and nothing arrives out of order") {
+  Call call;
+  REQUIRE(call.target.valid());
+  call.middleman.delay(kDelayTurns);
+  call.middleman.jitter(kJitterTurns, kJitterSeed);
+  std::vector<std::uint8_t> heard;
+  bool sooner = false;  // than the plain delay would have carried it
+  bool later = false;
+  // One byte at a time, so its hold is its own: nothing ahead of it to wait behind, and no
+  // other byte for a slow machine to read it together with.
+  for (int chunk = 0; chunk < kChunks; ++chunk) {
+    std::vector<std::uint8_t> byte{static_cast<std::uint8_t>(chunk)};
+    call.caller.write(byte);
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));  // (there for the pump to read)
+    int pumps = 0;
+    for (; pumps < kMostTurns && heard.size() == static_cast<std::size_t>(chunk); ++pumps) {
+      turn(call.middleman);
+      call.target.read(heard, kReadBytes);
+    }
+    REQUIRE(heard.size() == static_cast<std::size_t>(chunk) + 1);
+    CHECK(heard.back() == static_cast<std::uint8_t>(chunk));
+    const int held = pumps - 1;  // the pump that read it, then the hold's turns
+    // The hold, give or take a turn or two for a slow machine reading a byte late, either side.
+    CHECK(held >= kDelayTurns - kJitterTurns);
+    CHECK(held <= kDelayTurns + kJitterTurns + 2);
+    sooner = sooner || held < kDelayTurns;
+    later = later || held > kDelayTurns;
+  }
+  CHECK(sooner);
+  CHECK(later);
+  CHECK(call.middleman.bytes_to_target() == static_cast<std::uint64_t>(kChunks));
 }
