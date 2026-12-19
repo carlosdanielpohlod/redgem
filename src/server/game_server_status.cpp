@@ -64,7 +64,10 @@ void GameServer::log_status() const { log::info(status_line(status())); }
 void GameServer::report(float seconds) {
   note_peaks();
   traffic_.note(clock().now(), net::traffic_totals());
-  status_port_.serve(seconds, [this] { return status_json(status()).dump(); });
+  status_port_.serve(seconds, [this] {
+    const ServerStatus now = status();
+    return StatusDocuments{status_json(now).dump(), status_metrics(now)};
+  });
   log_when_due(seconds);
 }
 

@@ -334,6 +334,7 @@ redgem_add_library(redgem_net
   net/http/http_stream.cpp
   net/http/http_tls.cpp
   net/http/http_redirect.cpp
+  net/http/http_cookies.cpp
   net/http/http_encoding.cpp
   net/http/http_exchange.cpp
   net/http/http_client.cpp)

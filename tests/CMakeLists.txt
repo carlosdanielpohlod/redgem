@@ -236,6 +236,7 @@ unit/temp_dirs_test.cpp
   unit/http_message_test.cpp
   unit/http_response_parser_test.cpp
   unit/http_redirect_test.cpp
+  unit/http_cookies_test.cpp
   unit/http_encoding_test.cpp
   unit/lan_discovery_test.cpp
   unit/nearby_games_test.cpp

@@ -20,9 +20,16 @@ inline constexpr std::size_t kMostStatusClients = 8;
 // The longest a connection is kept, its answer included: one that does not read it is let go.
 inline constexpr float kMostStatusClientSeconds = 5.0f;
 
+// What one answer of the status port may carry: the JSON document, and the same status as
+// Prometheus metrics for a GET of /metrics. Both are made of one reading of the server.
+struct StatusDocuments {
+  std::string json;
+  std::string metrics;
+};
+
 class StatusPort {
  public:
-  using Document = std::function<std::string()>;
+  using Document = std::function<StatusDocuments()>;
 
   // Listens on `port` of `address` (in numbers, IPv4 or IPv6); false with `error` when it cannot.
   bool open(const std::string& address, std::uint16_t port, std::string& error);
