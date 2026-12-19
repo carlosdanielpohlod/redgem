@@ -1,5 +1,7 @@
 #include "server/status_request.hpp"
 
+#include "core/string_helpers.hpp"
+
 namespace redgem::server {
 
 namespace {
@@ -41,8 +43,6 @@ std::string request_line_onwards(const std::string& request) {
   const std::size_t start = request.find_first_not_of(kEmptyLines);
   return start == std::string::npos ? std::string() : request.substr(start);
 }
-
-bool starts_with(const std::string& text, const char* start) { return text.rfind(start, 0) == 0; }
 
 // The path a request line asks for ("/metrics" of "GET /metrics?x=1 HTTP/1.1"), without its
 // query; empty when the line holds none.
