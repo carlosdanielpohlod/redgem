@@ -88,7 +88,7 @@ struct NetworkEvent {
   enum class Kind {
     Connected,     // this machine is in the game (hosting, or its join was accepted)
     Failed,        // a join did not work out
-    Disconnected,  // the game is gone (the host left, or the connection dropped)
+    Disconnected,  // the game is gone (`name` says why, when the host said: let go for its moves)
     PeerJoined,    // someone else arrived
     PeerLeft,      // someone else is gone
     Message,       // `peer` sent `name` with `data`
@@ -101,7 +101,7 @@ struct NetworkEvent {
   };
   Kind kind = Kind::Message;
   int peer = 0;
-  std::string name;  // a message's; a Failed join's reason, when the host gave one
+  std::string name;  // a message's; a Failed join's or a Disconnected game's reason, when given
   nlohmann::json data;
   int ticket = 0;  // an Approval's: what the decision names
   // A message's time on the host's clock (NetworkSession::clock), when it has one: for a pose, when
@@ -537,8 +537,8 @@ class NetworkSession {
   // Whether a checked pose goes on as its machine sent it: believed, and the others place the
   // object where its machine does (or will, from this whole pose on).
   bool passes_as_sent(const std::pair<int, std::string>& source, const PoseUpdate& update, bool valid) const;
-  // Tells the machine at `link` where its object `key` is believed to be; lets it go when it
-  // `struck_out` (went past kick_after).
+  // Tells the machine at `link` where its object `key` is believed to be; lets it go, told why,
+  // when it `struck_out` (went past kick_after).
   void correct(Link& link, const std::string& key, Vec3 position, bool struck_out);
   // Forgets what was checked of the moves of a machine that left.
   void forget_movement_of(int peer);
@@ -550,8 +550,8 @@ class NetworkSession {
   std::set<std::pair<int, std::string>>::const_iterator first_diverged_of(int peer) const {
     return diverged_.lower_bound({peer, std::string()});
   }
-  // The host turned this machine away: the game it was joining ends, saying why (in its own words
-  // when the two speak different versions of the protocol).
+  // The host turned this machine away, or let it go from the game it was in: the game ends for
+  // it, saying why (in its own words when the two speak different versions of the protocol).
   void turned_away(const nlohmann::json& refusal);
   void peer_arrived(int peer, std::vector<NetworkEvent>& events);
   // `peer` is gone; `why` the host let it go, if it did (the game's on_leave hears it).
@@ -658,7 +658,7 @@ class NetworkSession {
   int last_ticket_ = 0;
   int waiting_per_address_ = kDefaultWaitingPerAddress;
   int room_size_ = kDefaultRoomSize;
-  std::string refusal_;  // why the host turned this machine away, while joining
+  std::string refusal_;  // why the host turned this machine away, or let it go
   std::string room_;
   Socket listener_;
   std::shared_ptr<const TlsIdentity> identity_;  // what a game hosted here proves itself with (null: plaintext)

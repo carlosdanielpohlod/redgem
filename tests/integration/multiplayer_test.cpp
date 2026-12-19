@@ -1183,6 +1183,24 @@ TEST_CASE("a guest's object moved further than the host allows is put back, on e
   CHECK(x_of(*host, "$platform") == doctest::Approx(1.0f).epsilon(kNear));
 }
 
+TEST_CASE("a guest let go for its moves hears why in on_disconnect") {
+  Lan lan;
+  Engine* host = nullptr;
+  Engine* guest = nullptr;
+  std::tie(host, guest) = lan.host_and_guest();
+  ruby(*host, "Network.validate_movement(teleport_distance: " + std::to_string(kTeleportDistance) +
+                  ", kick_after: 1)");
+  ruby(*guest, "$why = :not_told; Network.on_disconnect { |reason| $why = reason }");
+  for (Engine* machine : {host, guest}) {
+    ruby(*machine, "$platform = Scene.find('Platform'); $platform.add_component(NetworkSync, owner: 2)");
+  }
+  lan.rounds(kSettleRounds);
+  ruby(*guest, "$platform.transform.position = Vector3.new(" + std::to_string(kFarAlong) + ", 0, 0)");
+  REQUIRE(lan.until([guest] { return ruby(*guest, "$why.to_s.include?('movement validation')") == "true"; }));
+  CHECK(ruby(*guest, "Network.online?") == "false");
+  REQUIRE(lan.until([host] { return ruby(*host, "Network.peers.inspect") == "[]"; }));
+}
+
 TEST_CASE("a guest's input commands reach the host in order, and the host's acks come back") {
   constexpr int kCommands = 3;
   Lan lan;

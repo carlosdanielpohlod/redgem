@@ -178,3 +178,32 @@ TEST_CASE("a machine let go says why: in the host's log, and to the host's game"
   CHECK(game.events[kHostSeat].back().kind == NetworkEvent::Kind::PeerLeft);
   CHECK(game.events[kHostSeat].back().name.empty());
 }
+
+TEST_CASE("a machine let go for its moves is told why, and its game hears it as it disconnects") {
+  const redgem::test::LogCapture log;
+  Game game;
+  game.host.validate_movement(teleport_rules(1));
+  game.move_to(0.0f);
+  REQUIRE(game.mover.send_pose(kHero, {kFar, 0.0f, 0.0f}, redgem::Quat::identity()));
+  REQUIRE(game.until([&game] { return game.any(kMoverSeat, NetworkEvent::Kind::Disconnected); }));
+  CHECK(game.mover.state() == NetworkSession::State::Offline);
+  // The correction came first, then the disconnection, saying why: the same words the host logs.
+  std::size_t correction_at = game.events[kMoverSeat].size();
+  std::size_t disconnected_at = game.events[kMoverSeat].size();
+  for (std::size_t i = 0; i < game.events[kMoverSeat].size(); ++i) {
+    const NetworkEvent& event = game.events[kMoverSeat][i];
+    if (event.kind == NetworkEvent::Kind::Message && event.name == kCorrectionMessageName) correction_at = i;
+    if (event.kind == NetworkEvent::Kind::Disconnected) disconnected_at = i;
+  }
+  REQUIRE(correction_at < disconnected_at);
+  const std::string why = game.events[kMoverSeat][disconnected_at].name;
+  CHECK(why.find("too many moves the host did not believe") != std::string::npos);
+  CHECK(why.find("movement validation") != std::string::npos);
+  CHECK(log.contains("the host let this machine go: too many moves the host did not believe"));
+  // The watcher stays in the game, and hears of the leaving with no reason, as before.
+  REQUIRE(game.until([&game] { return game.any(kWatcherSeat, NetworkEvent::Kind::PeerLeft); }));
+  CHECK(game.watcher.state() == NetworkSession::State::Online);
+  for (const NetworkEvent& event : game.events[kWatcherSeat]) {
+    if (event.kind == NetworkEvent::Kind::PeerLeft) CHECK(event.name.empty());
+  }
+}
