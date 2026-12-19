@@ -305,10 +305,12 @@ the same pull request.
   when the file carries its mipmaps; one without goes up as RGBA8. BC7 is not used (the
   higher-quality desktop target for UASTC: BC3 is used instead), nor are HDR Basis data, KTX2
   arrays and cube maps, or KTX2 files that hold other formats than Basis data. KTX2 is
-  transcoded on the main thread as the scene's textures are uploaded. The editor shows KTX2
-  textures but cannot add one in the Inspector. Elsewhere (`UI.image`, particle and sky
-  pictures) a `.ktx2` file is decoded to RGBA8. A scene loads every image it lists, so the
-  plain fallback of a texture that shows its KTX2 picture is uploaded (and counted) too. The
+  transcoded on the main thread as the scene's textures are uploaded. A KTX2 picture added in
+  the Inspector has no plain fallback (the saved file requires `KHR_texture_basisu`), and one
+  bigger than its import settings' `max_size` is refused there, as it cannot be scaled down.
+  Elsewhere (`UI.image`, particle and sky pictures) a `.ktx2` file is decoded to RGBA8. A scene
+  loads every image it lists, so the plain fallback of a texture that shows its KTX2 picture is
+  uploaded (and counted) too. The
   scene memory budget counts a KTX2 picture that goes up compressed at the largest compressed
   format's size over its levels (an opaque one on BC1 or ETC1 takes half that on the card), and
   one on a card that takes no compressed format still counts compressed though it goes up as

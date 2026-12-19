@@ -351,7 +351,9 @@ memory of an RGBA8 one, and is drawn from the mipmaps the file brought, so make 
 compress it (`basisu -ktx2 -mipmap picture.png`, or `toktx --t2 --encode uastc --genmipmap`). A
 KTX2 picture without mipmaps, or on a card that takes none of the formats, goes up as RGBA8 with
 mipmaps the card makes, as any PNG does. Its pixels are read as they are (no color conversion
-from the file's transfer function), and HDR Basis data is not read.
+from the file's transfer function), and HDR Basis data is not read. In the editor, pick one from
+the game's `images/` folder in a material's texture slot, as any picture: the scene carries it
+through `KHR_texture_basisu` with no plain fallback, so the saved file requires the extension.
 
 ## Grass, forests and cities
 

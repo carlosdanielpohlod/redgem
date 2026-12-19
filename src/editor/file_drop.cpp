@@ -6,6 +6,7 @@
 
 #include "core/config.hpp"
 #include "core/image_header.hpp"
+#include "core/ktx2_image.hpp"
 #include "core/safe_path.hpp"
 #include "core/string_helpers.hpp"
 #include "scene/gltf/gltf_checks.hpp"
@@ -17,11 +18,11 @@ namespace {
 constexpr const char* kModelExtension = ".glb";
 constexpr const char* kSoundExtensions[] = {".wav", ".ogg", ".mp3", ".flac"};
 constexpr const char* kNotForAGame =
-    ": not a .glb model, a sound (.wav, .ogg, .mp3, .flac) or a picture (.png, .jpg, .jpeg, .webp)";
+    ": not a .glb model, a sound (.wav, .ogg, .mp3, .flac) or a picture (.png, .jpg, .jpeg, .webp, .ktx2)";
 constexpr const char* kAlreadyThere = ": the game already has a file (or a link) of that name";
 constexpr const char* kNotCopied = ": could not be copied";
 constexpr const char* kLinkedFolder = ": the game's folder for it is a link, which a game may not use";
-constexpr const char* kNotAPicture = ": not a picture the engine can show (a PNG, a JPEG or a still WebP)";
+constexpr const char* kNotAPicture = ": not a picture the engine can show (a PNG, a JPEG, a still WebP or a KTX2)";
 constexpr const char* kTooBig = ": too big for a picture, or unreadable";
 
 const char* folder_of(DroppedKind kind) {
@@ -61,7 +62,8 @@ const char* copy_into(const std::filesystem::path& folder, const std::filesystem
 const char* picture_problem(const std::filesystem::path& file) {
   const std::optional<std::vector<std::uint8_t>> bytes = read_file_up_to(file, gltf_checks::kMaxImageFileBytes);
   if (!bytes) return kTooBig;
-  return decodable_image(bytes->data(), bytes->size()) ? nullptr : kNotAPicture;
+  const bool showable = decodable_image(bytes->data(), bytes->size()) || opens_ktx2(bytes->data(), bytes->size());
+  return showable ? nullptr : kNotAPicture;
 }
 
 // What keeps a dropped file of `kind` out of the game, before it is copied; nullptr for nothing.
