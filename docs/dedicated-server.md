@@ -73,13 +73,14 @@ Both answer one JSON document:
 {
   "engine_version": "0.9.0",
   "uptime_seconds": 3600.5,
-  "rooms": {"open": 2, "limit": 8, "list": [
+  "rooms": {"open": 2, "opened_total": 12, "peak_open": 3, "limit": 8, "list": [
     {"players": 3, "frame_ms": {"average": 0.84, "worst": 2.1},
      "inputs_dropped": {"old": 0, "overflow": 0, "caught_up": 4, "oversized": 0}},
     {"players": 1, "frame_ms": {"average": 0.52, "worst": 1.3},
      "inputs_dropped": {"old": 0, "overflow": 0, "caught_up": 0, "oversized": 0}}
   ]},
-  "players": {"total": 4, "limit_per_room": 8},
+  "players": {"total": 4, "joined_total": 40, "peak_total": 7, "limit_per_room": 8},
+  "turned_away_total": 3,
   "frame_ms": {"average": 0.76, "worst": 2.1, "budget": 16.667},
   "bytes_per_second": {"in": 5210.0, "out": 18034.0},
   "threads": {"running": 2, "limit": 4}
@@ -87,6 +88,13 @@ Both answer one JSON document:
 ```
 
 - `rooms.open` near `rooms.limit` most of the time: players are being turned away, raise `--rooms`.
+- `opened_total`, `joined_total` and `turned_away_total` count since the server started (with
+  `uptime_seconds`), and `peak_open` and `peak_total` are the most rooms open and players in them
+  at once since then, so one document read after a busy evening still says how busy it got.
+  `joined_total` counts new players handed to a room (coming back to a held place after a drop is
+  no new join), and `turned_away_total` the newcomers refused a full room or server, or a room
+  code nobody has — not the connections the lobby itself hangs up on, as too many from one
+  address. A `turned_away_total` that keeps rising is the sign to raise `--rooms`.
 - `frame_ms.worst` near `frame_ms.budget` (one frame: a fixed step of the game, 16.667 ms at the
   default 60 Hz, 7.8125 ms for a game whose `game.json` sets `"tick_hz": 128`): rooms are
   falling behind: raise `--threads` (up to the machine's cores) or get a bigger machine. A room's
@@ -115,7 +123,7 @@ and macOS `kill -USR1 <pid>` (or `systemctl kill -s USR1 <unit>`, `docker kill -
 <container>`) writes it once:
 
 ```text
-status: 2/8 rooms, 4 players, frame 0.8 ms average, 2.1 ms worst (of 16.7), 5210.0 B/s in, 18034.0 B/s out, up 3600.5 s
+status: 2/8 rooms, 4 players, frame 0.8 ms average, 2.1 ms worst (of 16.7), 5210.0 B/s in, 18034.0 B/s out, up 3600.5 s, since start 12 rooms opened (peak 3), 40 players joined (peak 7), 3 turned away
 ```
 
 ## Tick rate
