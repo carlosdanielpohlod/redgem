@@ -159,6 +159,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   sends, a dedicated server's room included, so poses and input commands are lost on the way as
   a real network loses them. What goes over TCP still gets through, and the answer says what the
   links did; past their limits, `latency_ms` included, the call is refused before anything plays.
+- A machine let go for too many moves the host did not believe (`kick_after`, movement
+  validation) is told why before its connection closes: its `Network.on_disconnect` handlers get
+  the reason (`|reason|`, nil when the host said none, as before), and its log says it too.
+- `Save.checkpoint` keeps the `GameClock` too, and `Save.restore_checkpoint` puts its time and
+  speed back, so loading a checkpoint restores the hour an NPC's schedule follows. A checkpoint
+  made before this has no clock in it and loads as it did, leaving the clock as it is.
+- `redgem assets` (and MCP `asset_search`) finds a script by the class and module names it
+  defines: searching `OrcBrain` finds the script with `class OrcBrain`, read from its
+  `class`/`module` lines without running it.
 
 ### Changed
 

@@ -992,8 +992,8 @@ What the game keeps between runs. See [online-services.md#saving-on-a-server](on
 - `Save.version -> Integer | nil`: the version of the saved data this game writes, or nil *Experimental.*
 - `Save.version = Integer number`: declares that version (1 or more): older slots are migrated, newer ones refused *Experimental.*
 - `Save.migrate(from: Integer) { (Hash[String, untyped]) -> Hash[String, untyped] } -> void`: the hook turning a slot of version from into from + 1: gets the values Hash, returns the new one *Experimental.*
-- `Save.checkpoint(String | Symbol key = :checkpoint) -> Integer`: keeps this scene's spawned objects whose behaviours persist fields; returns how many *Experimental.*
-- `Save.restore_checkpoint(String | Symbol key = :checkpoint) -> Array[GameObject]`: spawns them again in place of the current ones; returns the new copies *Experimental.*
+- `Save.checkpoint(String | Symbol key = :checkpoint) -> Integer`: keeps this scene's spawned objects whose behaviours persist fields and the GameClock; returns how many objects *Experimental.*
+- `Save.restore_checkpoint(String | Symbol key = :checkpoint) -> Array[GameObject]`: spawns them again in place of the current ones and puts the GameClock back; returns the new copies *Experimental.*
 
 Values are numbers, texts, true/false, `Vector3`, and arrays and hashes of those; hashes come back with string keys. Named slots start on default for every engine and keep their selection across scenes. Selection is local to each engine, including shared-database server rooms. Names are 1–48 lowercase ASCII letters/digits, hyphens or underscores, starting with a letter/digit. At most 64 named stores may be opened per run/local backend and 4096 names listed; invalid names or unavailable backends leave selection unchanged and raise a Ruby error. The existing default file/table is preserved. Named files use their own atomic writes/backups; SQLite uses separate slot tables. Save.update writes to its entry store even if its block selects another slot. Each slot records the Save.version that wrote it: the first use of a slot (or Save.slot =) runs the migration hooks it needs, in order, and writes the result back at once; a slot from a newer game, or one a hook raised on, is left untouched and every use of it raises a RuntimeError saying why (Save.slot = then keeps the previous slot). A slot written before the game declared a version counts as version 1.
 
@@ -1074,7 +1074,7 @@ Games played together: on a local network, through a relay or on a dedicated ser
 - `Network.emit(String | Symbol name, untyped data = nil, to: Symbol | Integer = :all) -> void`: sends a message (:all, :host or a peer id)
 - `Network.on(String | Symbol name) { (untyped, Integer, Float | nil) -> void } -> void`: receives a message: |data, from, view_time| (view_time, experimental: on the host, the time the sender showed the others at, for Physics.rewind; else nil)
 - `Network.on_connect { () -> void } -> void`: this machine is in the game
-- `Network.on_disconnect { () -> void } -> void`: the game is gone
+- `Network.on_disconnect { (String | nil) -> void } -> void`: the game is gone: |reason| (why the host let this machine go, when it said; nil otherwise)
 - `Network.on_join { (Integer) -> void } -> void`: someone arrived: |peer|
 - `Network.on_leave { (Integer, String | nil) -> void } -> void`: someone left: |peer, why| (on the host, why it let the machine go; nil when it left by itself, and on the others)
 - `Network.on_fail { (String | nil) -> void } -> void`: a join did not work out: |reason|
