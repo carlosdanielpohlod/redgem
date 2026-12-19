@@ -8,6 +8,7 @@
 
 #include "core/config.hpp"
 #include "core/import_settings.hpp"
+#include "core/string_helpers.hpp"
 #include "project/closest_words.hpp"
 
 namespace redgem::tools {

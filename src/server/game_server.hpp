@@ -27,7 +27,7 @@ namespace redgem::server {
 
 // Where games join a dedicated server unless told otherwise: the port a game is joined at by
 // its address (Network::DEFAULT_PORT).
-inline constexpr std::uint16_t kDefaultServerPort = 7777;
+inline constexpr std::uint16_t kDefaultServerPort = net::kDefaultPort;
 // How big a server is unless told otherwise, and at most: the players of one room (every place of
 // a game but the host's, which is the server's; unless told, as many as the game holds: game.json's
 // "network": {"max_players": N}), and the rooms open at once (each a whole game running: memory

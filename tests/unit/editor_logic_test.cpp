@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "core/string_helpers.hpp"
 #include "editor/editor_config.hpp"
 #include "editor/editor_logic.hpp"
 #include "test_support.hpp"
@@ -122,7 +123,7 @@ TEST_CASE("paths under the home folder are shown and typed with a tilde") {
 TEST_CASE("names are capitalized for titles and compared without case when searching") {
   CHECK(capitalized("platformer") == "Platformer");
   CHECK(capitalized("Empty") == "Empty");
-  CHECK(lowercase("Main Camera") == "main camera");
+  CHECK(lowered("Main Camera") == "main camera");
   CHECK(name_contains("Main Camera", "cam"));
   CHECK(name_contains("Main Camera", ""));
   CHECK_FALSE(name_contains("Main Camera", "light"));
