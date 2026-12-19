@@ -76,7 +76,7 @@ OpenObject open_object(const Options& options, const Json& args) {
   SceneDocument document = std::move(std::get<SceneDocument>(opened));
   const FoundObject found = find_object(document.desc(), args["object"].get<std::string>());
   if (found.index == kNoIndex) throw wrong(found.error);
-  return {std::move(document), found.index};
+  return OpenObject{std::move(document), found.index};
 }
 
 // The name of the layers an object names with its terrain_layers property.
@@ -88,15 +88,15 @@ std::string layers_named_by(const NodeDesc& node, const std::string& object) {
 
 // The name of the layers the scene's object names with its terrain_layers property.
 std::string named_by_object(const Options& options, const Json& args) {
-  const OpenObject open = open_object(options, args);
-  return layers_named_by(open.document.node(open.index), args["object"].get<std::string>());
+  const OpenObject opened_object = open_object(options, args);
+  return layers_named_by(opened_object.document.node(opened_object.index), args["object"].get<std::string>());
 }
 
 // Where an object is in the scene, its parents' places taken in.
-Transform world_transform(const SceneDesc& desc, int index) {
+Transform scene_world_transform(const SceneDesc& desc, int index) {
   const NodeDesc& node = desc.nodes[static_cast<std::size_t>(index)];
   if (node.parent == kNoIndex) return node.local;
-  return combine(world_transform(desc, node.parent), node.local);
+  return combine(scene_world_transform(desc, node.parent), node.local);
 }
 
 // Whether a call names its layers twice: by name and by the object that names them.
@@ -190,9 +190,10 @@ int layer_named(const TerrainLayers& layers, const std::string& layer) {
 }
 
 // A number of the call, held to its range: outside it, what is wrong.
-double number_in(const Json& args, const char* key, double fallback, double low, double high, const char* range) {
-  const double value = args.value(key, fallback);
-  if (value < low || value > high) throw wrong(std::string(key) + " must be " + range + ", not " + args[key].dump());
+double number_in(const Json& args, const std::string& key, double fallback, double low, double high,
+                 const char* range) {
+  const double value = args.contains(key) ? args.at(key).get<double>() : fallback;
+  if (value < low || value > high) throw wrong(key + " must be " + range + ", not " + args.at(key).dump());
   return value;
 }
 
@@ -204,16 +205,18 @@ LayerBrush brush_of(const Json& args, const TerrainLayers& layers, const Transfo
   const double strength = number_in(args, "strength", kDefaultBrushStrength, 0.0, 1.0, "more than 0, at most 1");
   if (strength == 0.0) throw wrong("strength must be more than 0, not 0");
   const double falloff = number_in(args, "falloff", kDefaultBrushFalloff, 0.0, 1.0, "0 to 1");
-  const Vec3 center{static_cast<float>(args["center"].at(0).get<double>()), world.position.y,
-                    static_cast<float>(args["center"].at(1).get<double>())};
-  const TerrainBrush local =
+  Vec3 center;
+  center.x = static_cast<float>(args.at("center").at(0).get<double>());
+  center.y = world.position.y;
+  center.z = static_cast<float>(args.at("center").at(1).get<double>());
+  const TerrainBrush local_stroke =
       editor_logic::local_brush(world, center, static_cast<float>(radius), 0.0f, SculptMode::Smooth);
-  if (!std::isfinite(local.x) || !std::isfinite(local.z) || !std::isfinite(local.radius))
+  if (!std::isfinite(local_stroke.x) || !std::isfinite(local_stroke.z) || !std::isfinite(local_stroke.radius))
     throw wrong("the object is scaled flat, so a brush in the scene has no size on it");
   LayerBrush stroke;
-  stroke.x = local.x;
-  stroke.z = local.z;
-  stroke.radius = local.radius;
+  stroke.x = local_stroke.x;
+  stroke.z = local_stroke.z;
+  stroke.radius = local_stroke.radius;
   stroke.strength = static_cast<float>(strength);
   stroke.falloff = static_cast<float>(falloff);
   stroke.layer = layer_named(layers, args["layer"].get<std::string>());
@@ -230,19 +233,19 @@ std::string weights_files(const TerrainLayers& layers) {
 
 // Paints one layer into the object's saved weights with a round brush, as the editor's layer brush
 // does, and writes the weights beside the layers file. The scene itself is not changed.
-Json brush(const Options& options, const Json& args) {
+Json brush_action(const Options& options, const Json& args) {
   if (!args.contains("object")) throw wrong("brush needs object: the terrain to paint");
   if (!args.contains("layer")) throw wrong("brush needs layer: the name of the layer to paint");
   if (!args.contains("center")) throw wrong("brush needs center: [x, z] in the scene, in meters");
   const std::string object = args["object"].get<std::string>();
-  const OpenObject open = open_object(options, args);
-  const SceneDesc& desc = open.document.desc();
-  const NodeDesc& node = desc.nodes[static_cast<std::size_t>(open.index)];
+  const OpenObject opened_object = open_object(options, args);
+  const SceneDesc& desc = opened_object.document.desc();
+  const NodeDesc& node = desc.nodes[static_cast<std::size_t>(opened_object.index)];
   if (!is_index_of(node.mesh, desc.meshes.size())) throw wrong(object + " has no mesh to paint layers over");
   std::string error;
   auto layers = read_terrain_files(options.game, layers_named_by(node, object), TerrainReading::Weights, error);
   if (!layers) throw wrong(error);
-  const LayerBrush stroke = brush_of(args, *layers, world_transform(desc, open.index));
+  const LayerBrush stroke = brush_of(args, *layers, scene_world_transform(desc, opened_object.index));
   const std::size_t texels = brush_layer(*layers, desc.meshes[static_cast<std::size_t>(node.mesh)].bounds, stroke);
   if (texels == 0)
     throw wrong("the brush changed no weights on " + object +
@@ -262,7 +265,7 @@ constexpr Known kActions[] = {
     {"layers", layers, true},
     {"set_layers", set_layers, false},
     {"paint", paint, false},
-    {"brush", brush, false},
+    {"brush", brush_action, false},
 };
 
 const Known* action_named(const std::string& name) {
