@@ -67,18 +67,17 @@ int defined_score(const std::vector<std::string>& defined, const std::string& wo
   return best;
 }
 
-// What one (lowercase) word adds to the score of lowercase fields.
+// The score a match earns, or no match.
+int when(bool matches, int score) { return matches ? score : kNoMatch; }
+
+// What one (lowercase) word adds to the score of lowercase fields: the best way it matches.
 int word_score(const SearchFields& fields, const std::string& word) {
-  if (fields.name == word) return kNameIsWord;
-  if (fields.name.rfind(word, 0) == 0) return kNameStartsWithWord;
-  const int defined = defined_score(fields.defined, word);
-  if (defined == kDefinedIsWord) return defined;
-  if (holds(fields.name, word)) return kNameHoldsWord;
-  if (defined == kDefinedStartsWithWord) return defined;
-  if (has_tag(fields.tags, word)) return kTagIsWord;
-  if (defined != kNoMatch) return defined;
-  if (holds(fields.text, word)) return kTextHoldsWord;
-  return kNoMatch;
+  int best = defined_score(fields.defined, word);
+  best = std::max(best, when(fields.name == word, kNameIsWord));
+  best = std::max(best, when(fields.name.rfind(word, 0) == 0, kNameStartsWithWord));
+  best = std::max(best, when(holds(fields.name, word), kNameHoldsWord));
+  best = std::max(best, when(has_tag(fields.tags, word), kTagIsWord));
+  return std::max(best, when(holds(fields.text, word), kTextHoldsWord));
 }
 
 std::vector<std::string> lowered_all(const std::vector<std::string>& texts) {
@@ -154,29 +153,42 @@ bool name_letter(char letter) {
 
 // The constant path at the start of `text` ("Game::Items"), or nothing when it does not start
 // with one: a segment starts with a capital, as a class or module name must.
+// Takes one segment of a constant path at `taken`: false when none starts there, a segment
+// starting with a capital as a class or module name must.
+bool take_segment(std::string_view text, std::size_t& taken) {
+  if (taken >= text.size() || !capital(text[taken])) return false;
+  while (taken < text.size() && name_letter(text[taken])) ++taken;
+  return true;
+}
+
 std::optional<std::string> constant_path(std::string_view text) {
   constexpr std::string_view kScope = "::";
   if (text.rfind(kScope, 0) == 0) text.remove_prefix(kScope.size());
   std::size_t taken = 0;
-  while (true) {
-    if (taken >= text.size() || !capital(text[taken])) return std::nullopt;
-    while (taken < text.size() && name_letter(text[taken])) ++taken;
-    if (text.substr(taken, kScope.size()) != kScope) break;
+  bool segment = take_segment(text, taken);
+  while (segment && text.substr(taken, kScope.size()) == kScope) {
     taken += kScope.size();
+    segment = take_segment(text, taken);
   }
+  if (!segment) return std::nullopt;
   return std::string(text.substr(0, taken));
 }
 
 // The name one line of a script defines ("class OrcBrain < Behaviour", "module Game::Items"),
 // or nothing: `class << self`, a comment and a name made another way define none here.
+std::string_view skip_blanks(std::string_view text) {
+  while (!text.empty() && blank(text.front())) text.remove_prefix(1);
+  return text;
+}
+
 std::optional<std::string> defined_on_line(std::string_view line) {
-  while (!line.empty() && blank(line.front())) line.remove_prefix(1);
-  for (const std::string_view word : {"class", "module"}) {
+  constexpr std::string_view kWords[] = {"class", "module"};
+  line = skip_blanks(line);
+  for (const std::string_view word : kWords) {
     if (line.rfind(word, 0) != 0) continue;
-    std::string_view rest = line.substr(word.size());
+    const std::string_view rest = line.substr(word.size());
     if (rest.empty() || !blank(rest.front())) return std::nullopt;
-    while (!rest.empty() && blank(rest.front())) rest.remove_prefix(1);
-    return constant_path(rest);
+    return constant_path(skip_blanks(rest));
   }
   return std::nullopt;
 }
