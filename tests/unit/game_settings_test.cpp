@@ -289,8 +289,9 @@ TEST_CASE("a game's builds pack its files unless game.json says pack_files: fals
 
 TEST_CASE("redgem check says what is wrong with the rest of game.json, not only physics and network") {
   tools::CheckReport report;
-  tools::check_game_file(game_saying(R"({"script_budget_ms": "soon", "id": "Not An Id!",
-      "ui": {"match": "stretch"}, "navigation": {"cell_size": -1}})"), report);
+  const std::filesystem::path game = game_saying(R"({"script_budget_ms": "soon", "id": "Not An Id!",
+      "ui": {"match": "stretch"}, "navigation": {"cell_size": -1}})");
+  tools::check_game_file(game, report);
   REQUIRE(report.errors.size() == 1);
   CHECK(report.errors[0].find("script_budget_ms") != std::string::npos);
   const auto warned = [&report](const std::string& word) {
