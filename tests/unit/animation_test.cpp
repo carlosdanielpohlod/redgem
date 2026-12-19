@@ -47,6 +47,68 @@ TEST_CASE("rotations blend along the shortest arc and stay normalized") {
   CHECK(std::fabs(half[3]) == doctest::Approx(std::fabs(eighth.w)).epsilon(0.01));
 }
 
+TEST_CASE("cubic-spline keys are sampled on their Hermite curve exactly") {
+  AnimationChannel channel;
+  channel.path = AnimationPath::Translation;
+  channel.times = {0.0f, 1.0f};
+  channel.values = {0, 0, 0, 1, 0, 0};
+  channel.spline_tangents.assign(12, 0.0f);  // zero tangents: an ease-in-out from 0 to 1
+  // At 0.3 the curve is at 3t^2 - 2t^3 = 0.216; eight linear keys laid along it would give
+  // 0.2203125 there, between their keys at 0.25 and 0.375.
+  CHECK(sample_channel(channel, 0.3f)[0] == doctest::Approx(0.216f));
+  CHECK(std::fabs(sample_channel(channel, 0.3f)[0] - 0.2203125f) > 0.004f);
+  CHECK(sample_channel(channel, 0.0f)[0] == doctest::Approx(0.0f));
+  CHECK(sample_channel(channel, 1.0f)[0] == doctest::Approx(1.0f));
+  CHECK(sample_channel(channel, -1.0f)[0] == doctest::Approx(0.0f));  // held before the first key
+  CHECK(sample_channel(channel, 9.0f)[0] == doctest::Approx(1.0f));   // and after the last
+
+  // Tangents that do not fit the keys are no spline at all: the keys join by a straight line.
+  channel.spline_tangents = {1.0f, 2.0f, 3.0f};
+  CHECK(sample_channel(channel, 0.5f)[0] == doctest::Approx(0.5f));
+}
+
+TEST_CASE("a cubic spline meets its keys from both sides") {
+  AnimationChannel channel;
+  channel.path = AnimationPath::Translation;
+  channel.times = {0.0f, 1.0f, 2.0f};
+  channel.values = {0, 0, 0, 1, 0, 0, 1, 0, 0};
+  // In- and out-tangent a key: the middle key is arrived at fast and left backwards, so the curve
+  // turns there, but its value is the key's from either side.
+  channel.spline_tangents = {0, 0, 0, 0, 0, 0, 2, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0};
+  CHECK(sample_channel(channel, 1.0f)[0] == doctest::Approx(1.0f));
+  CHECK(std::fabs(sample_channel(channel, 0.999f)[0] - 1.0f) < 0.01f);
+  CHECK(std::fabs(sample_channel(channel, 1.001f)[0] - 1.0f) < 0.01f);
+}
+
+TEST_CASE("a cubic spline of rotations is sampled on its curve and scaled to length 1") {
+  AnimationChannel channel;
+  channel.path = AnimationPath::Rotation;
+  channel.times = {0.0f, 1.0f};
+  const float half = std::sqrt(0.5f);
+  channel.values = {0, 0, 0, 1, 0, half, 0, half};  // no turn to a quarter turn about y
+  channel.spline_tangents.assign(16, 0.0f);          // flat at both ends
+  const auto at = sample_channel(channel, 0.3f);
+  const float length = std::sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2] + at[3] * at[3]);
+  CHECK(length == doctest::Approx(1.0f));
+  // The Hermite curve at 0.3, scaled to length 1: eased in, so turned less than a blend would.
+  CHECK(at[1] == doctest::Approx(0.16092534f));
+  CHECK(at[3] == doctest::Approx(0.98696658f));
+  CHECK(sample_channel(channel, 0.0f)[3] == doctest::Approx(1.0f));
+  CHECK(sample_channel(channel, 1.0f)[1] == doctest::Approx(half));
+}
+
+TEST_CASE("cubic-spline shape-key weights are sampled on their curve") {
+  AnimationChannel channel;
+  channel.path = AnimationPath::Weights;
+  channel.times = {0.0f, 1.0f};
+  channel.values = {0, 1, 1, 0};            // two shape keys trading places
+  channel.spline_tangents.assign(8, 0.0f);  // flat at both ends
+  const std::vector<float> weights = sample_weights(channel, 0.3f);
+  REQUIRE(weights.size() == 2);
+  CHECK(weights[0] == doctest::Approx(0.216f));
+  CHECK(weights[1] == doctest::Approx(0.784f));
+}
+
 TEST_CASE("a clip poses its nodes and loops") {
   SceneDesc desc;
   NodeDesc mover;

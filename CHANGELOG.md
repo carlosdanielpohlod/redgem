@@ -148,6 +148,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   wider (`rope_spacing:`) get as much wider streaks, not as many fine ones between them as before;
   ropes spaced closer keep the usual streaks.
 
+- Animation keys with cubic-spline interpolation (glTF's `CUBICSPLINE`) are played on their exact
+  Hermite curve, in- and out-tangents and all, instead of as eight linear keys laid along the curve
+  between each pair of keys. A pose between two keys is now the authored one; the keys themselves,
+  and linear keys, play as before.
+
 ### Fixed
 
 - A half-seen panel of the interface (the shade behind a menu) no longer makes the picture

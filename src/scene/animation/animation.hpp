@@ -16,11 +16,13 @@ using ChannelValue = std::array<float, kMaxChannelFloats>;
 
 // The value of a channel at `time` seconds (clamped to its first and last keys): 3 floats for
 // translation and scale, a normalized quaternion (x y z w) for rotation. Keys are interpolated
-// linearly (rotations along the shortest arc).
+// linearly (rotations along the shortest arc), or on their cubic Hermite curve when the channel
+// carries spline tangents (a rotation's curve is then scaled back to length 1, as glTF says).
 ChannelValue sample_channel(const AnimationChannel& channel, float time);
 
 // The shape-key weights of a weights channel at `time` seconds (clamped to its first and last
-// keys), one per shape key, interpolated linearly. Empty for a channel without keys.
+// keys), one per shape key, interpolated as sample_channel interpolates. Empty for a channel
+// without keys.
 std::vector<float> sample_weights(const AnimationChannel& channel, float time);
 
 // `weights` moved `share` of the way to `to` (all the way at 1 or more), as far as both go.

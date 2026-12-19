@@ -349,6 +349,10 @@ struct AnimationChannel {
   std::vector<float> times;  // seconds, increasing
   // 3 floats per key (4 for rotations: x y z w; for weights, one per shape key of the node's mesh).
   std::vector<float> values;
+  // Cubic-spline keys only (glTF's CUBICSPLINE): each key's in- and out-tangents, as many floats a
+  // tangent as a value holds, so twice `values` in all. Empty: the keys are joined by straight
+  // lines. With them, a pose between two keys is on the Hermite curve they shape.
+  std::vector<float> spline_tangents;
 };
 
 // A named moment of a clip authored with it (a footstep, a hit frame), read from the glTF.
