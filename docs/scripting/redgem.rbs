@@ -1203,6 +1203,15 @@ class Animator
   # whether a hand or a foot reaches for something, or is on its way back
   %a{redgem:experimental}
   def reaching?: (bone: String | Symbol | GameObject) -> bool
+  # from now on each foot finds the ground under it by itself, at most step meters up or down, leaning to a slope by at most tilt degrees, and the hips sink to let the lower one there; sole is the height of the soles over the object's origin (its body's bottom unless told), layers what is ground
+  %a{redgem:experimental}
+  def plant_feet: (?bones: Array[String | Symbol | GameObject], ?step: Numeric, ?tilt: Numeric, ?sole: Numeric | nil, ?layers: Array[Symbol] | Symbol | nil) -> void
+  # the feet go back to their clips' pose, easing out
+  %a{redgem:experimental}
+  def lift_feet: () -> void
+  # whether the feet find the ground by themselves, or are on their way back
+  %a{redgem:experimental}
+  def feet_planted?: () -> bool
   # the object under the character with that name (or that name after a rig's prefix:), or nil
   %a{redgem:experimental}
   def bone: (String | Symbol name) -> (GameObject | nil)

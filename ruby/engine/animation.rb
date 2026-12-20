@@ -146,6 +146,9 @@ class Animator
   HEAD = "Head".freeze     # the bone look_at turns unless told
   LOOK_ANGLE = 60.0        # degrees: the most the bone turns off its pose
   PREFIX_SEPARATOR = ":".freeze   # "mixamorig:Head" is a "Head"
+  FEET = %w[LeftFoot RightFoot].freeze  # what plant_feet puts on the ground unless told
+  STEP = 0.45              # meters: how far up or down a foot finds the ground
+  TILT = 35.0              # degrees: the most a foot leans to a slope
   EYE_HEIGHT = 1.6         # meters above an object's origin look_at looks at: someone's eyes
 
   # Turns a bone (a name, or the object; the head unless said) toward a point, or an object's eyes
@@ -178,6 +181,27 @@ class Animator
 
   # Whether a hand or a foot reaches for something (or is on its way back).
   def reaching?(bone:) = @game_object.__reaching(bone_of(bone))
+
+  # From now on each foot finds the ground under it by itself, on a ramp, on stairs or on a rock:
+  # it goes as far up or down from its clips' pose as the ground there is from where the character
+  # stands, and the hips sink so that the lower foot gets there. Off the ground, the clips' pose is
+  # left as it is.
+  #   bones:  the feet (names, or the objects), each with two bones over it
+  #   step:   how far up or down a foot looks for the ground, in meters
+  #   tilt:   how far it leans to a slope, in degrees
+  #   sole:   the height of the soles over this object's origin; without one, the bottom of its
+  #           body (its capsule), or the origin itself
+  #   layers: the collision layers that are ground; every one unless told
+  def plant_feet(bones: FEET, step: STEP, tilt: TILT, sole: nil, layers: nil)
+    feet = bones.map { |bone| bone_of(bone) }
+    @game_object.__plant_feet(feet, Float(step), Float(tilt), sole && Float(sole), layers && [layers].flatten)
+  end
+
+  # The feet go back to the clips' pose, easing out.
+  def lift_feet = @game_object.__lift_feet
+
+  # Whether the feet find the ground by themselves (or are on their way back).
+  def feet_planted? = @game_object.__feet_planted
 
   # The object under the character with that name (or that name after a rig's "prefix:"), or nil.
   def bone(name)

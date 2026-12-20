@@ -262,6 +262,38 @@ the script's own.
 
 Like look-at, it is what each machine sees: a networked game calls it on every machine.
 
+## Feet on uneven ground
+
+A walk made on a flat floor leaves one foot in the air and the other inside the ground on a ramp, on
+stairs or on rocks. One line has each foot find the ground by itself from then on:
+
+```ruby
+class Walker < Behaviour
+  def start = animation.plant_feet
+end
+```
+
+Each frame a foot goes as far up or down as the ground under it is from where the character stands,
+so one that a stride lifts stays lifted. It leans to the slope, and the hips sink so that the lower
+foot gets there. In a jump or a fall the clips' pose is left alone, and a body that goes up a step of
+stairs at once does so smoothly. `animation.lift_feet` goes back to the clips, and
+`animation.feet_planted?` tells whether the feet are planted.
+
+| Option | Meaning | Default |
+|---|---|---|
+| `bones` | the feet: names, or the objects, each with two bones over it and all under one hips bone | `LeftFoot`, `RightFoot` |
+| `step` | how far up or down a foot looks for the ground, in meters | 0.45 |
+| `tilt` | the most a foot leans to a slope, in degrees | 35 |
+| `sole` | the height of the soles over the object's origin, in meters | the bottom of its body, or its origin |
+| `layers` | the collision layers that are ground | every one |
+
+Call it on the object whose clips play. Give `sole` to a model that has no body and whose origin is
+not at its feet: `plant_feet(sole: -0.9)` for one with its origin at the waist. A character without
+a `character` body is always taken to stand on something: call `lift_feet` when it jumps. `reach` for
+a planted foot wins over the ground.
+
+The ground is what the physics has: a mesh without a collider is not found.
+
 ## Over the network
 
 Only the host thinks and perceives: on a client, a `Brain` and a `Perception` do nothing, and a

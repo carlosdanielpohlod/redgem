@@ -36,6 +36,7 @@ struct ReachGoal {
   std::optional<Vec3> pole;
   std::optional<Quat> rotation;  // the end bone's, in the world; its pose's when there is none
   float weight = 1.0f;           // how much of the way from its pose (0) to the goal (1)
+  bool eased = true;             // whether it goes there and back little by little, or at once
 };
 
 class LimbReaches {

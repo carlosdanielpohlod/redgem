@@ -215,7 +215,8 @@ void Engine::update_frame(float delta) {
   scripts_->update(delta);
   process_destroyed();
   undo_bone_turns();
-  turn_bones(delta);  // heads and limbs, on top of the clips' pose and the scripts'
+  if (delta > 0.0f) find_ground_for_feet(delta);
+  turn_bones(delta);  // feet, heads and limbs, on top of the clips' pose and the scripts'
   snap_hitboxes();    // (the steps until the next frame meet them so posed)
   if (context_.renders_particles) particle_emitters_.advance(delta, scene_, particles_);
   record_lag();  // (where the frame shows them, all moved)
@@ -233,13 +234,21 @@ void Engine::pose_by_clips(float delta) {
   snap_hitboxes();
 }
 
-// A limb may share bones with a head's aim, which turned first: the last turned is undone first.
+// They may share bones: the last turned is undone first.
 void Engine::undo_bone_turns() {
   limb_reaches_.undo(scene_);
   head_aims_.undo(scene_);
+  foot_plants_.undo(scene_);
+}
+
+void Engine::forget_bone_turns() {
+  head_aims_.clear();
+  limb_reaches_.clear();
+  foot_plants_.clear();
 }
 
 void Engine::turn_bones(float delta) {
+  foot_plants_.apply(scene_);  // (first: the hips carry all the rest)
   head_aims_.apply(scene_, delta);
   limb_reaches_.apply(scene_, delta);  // (hands and feet go where they reach, from a body so turned)
 }
@@ -269,10 +278,13 @@ Transform Engine::drawn_transform(ObjectId id) {
   return drawn;
 }
 
-// A bone's rotation as its clips and scripts have it, without its look or its reach.
-Quat Engine::rotation_in_pose(ObjectId bone) const {
-  const Quat unreached = limb_reaches_.pose_behind(scene_, bone, scene_.at(bone).local.rotation);
-  return head_aims_.pose_behind(scene_, bone, unreached);
+// Where a bone is under its parent as its clips and scripts have it: without its look, its reach or
+// the ground its feet found.
+Transform Engine::local_in_pose(ObjectId bone) const {
+  Transform local = scene_.at(bone).local;
+  local.rotation = limb_reaches_.pose_behind(scene_, bone, local.rotation);
+  local.rotation = head_aims_.pose_behind(scene_, bone, local.rotation);
+  return foot_plants_.pose_behind(scene_, bone, local);
 }
 
 // Bones the physics turned in its step (a ragdoll's, a crate that looks at something): where it
@@ -281,6 +293,7 @@ void Engine::take_driven_bones() {
   const auto driven = [this](ObjectId id) { return physics_->simulated_pose(id).has_value(); };
   head_aims_.forget_driven(scene_, driven);
   limb_reaches_.forget_driven(scene_, driven);
+  foot_plants_.forget_driven(scene_, driven);
 }
 
 void Engine::apply_root_motion() {

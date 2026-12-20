@@ -11,6 +11,7 @@ constexpr std::size_t kRoot = 0;
 constexpr std::size_t kMiddle = 1;
 constexpr std::size_t kEnd = 2;
 constexpr float kNoWeight = 0.0f;
+constexpr float kWholeWay = 1.0f;  // from a pose to the goal, in one go
 // The share of its whole length a limb stretches to: a hair under all of it, so that it keeps a
 // side to bend to and does not snap straight.
 constexpr float kMostStretch = 0.9995f;
@@ -261,7 +262,7 @@ void LimbReaches::bend(Scene& scene, const Bones& bones, const Reach& reach) {
 }
 
 void LimbReaches::ease(Reach& reach, float dt) {
-  const float step = dt / kEaseSeconds;
+  const float step = reach.goal.eased ? dt / kEaseSeconds : kWholeWay;
   const float goal = reach.held ? reach.goal.weight : kNoWeight;
   reach.weight = std::clamp(goal, reach.weight - step, reach.weight + step);
 }

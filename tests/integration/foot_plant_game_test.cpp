@@ -1,0 +1,139 @@
+// Feet that find the ground in a running game: real capsules on ramps and steps.
+
+#include <doctest/doctest.h>
+
+#include <cmath>
+#include <memory>
+#include <string>
+
+#include "physics_game.hpp"
+
+using namespace redgem;
+using namespace redgem::test::physics_game;
+
+namespace {
+
+constexpr float kRampDegrees = 20.0f;
+constexpr float kRiser = 0.2f;  // meters
+constexpr const char* kPlant = "Scene.find('Body').animation.plant_feet";
+constexpr const char* kLift = "Scene.find('Body').animation.lift_feet";
+// Meters of each ankle (0.1 over its sole) over the ground a ray finds under it.
+constexpr const char* kAnkles =
+    "%w[LeftFoot RightFoot].map { |name| at = Scene.find(name).transform.position; "
+    "hit = Physics.raycast(at + Vector3.up, Vector3.down, 5.0, ignore: [Scene.find('Body')]); at.y - hit[:point].y }";
+
+void hang(SceneDesc& scene, int parent, NodeDesc child) {
+  child.parent = parent;
+  scene.nodes[parent].children.push_back(static_cast<int>(scene.nodes.size()));
+  scene.nodes.push_back(std::move(child));
+}
+
+void add_leg(SceneDesc& scene, int hips, const std::string& side, float x) {
+  hang(scene, hips, node(side + "Thigh", {x, -0.05f, 0}, Vec3::one(), {}));
+  hang(scene, static_cast<int>(scene.nodes.size()) - 1, node(side + "Shin", {0, -0.4f, -0.03f}, Vec3::one(), {}));
+  hang(scene, static_cast<int>(scene.nodes.size()) - 1, node(side + "Foot", {0, -0.35f, 0.03f}, Vec3::one(), {}));
+}
+
+// A capsule 1.8 m tall with legs under it, its origin in its middle, over `ground`.
+SceneDesc legs_scene(const NodeDesc& ground) {
+  SceneDesc scene = scene_with({ground, node("Body", {0, 1.6f, 0}, {0.6f, 1.8f, 0.6f}, moving("character"))});
+  const int body = static_cast<int>(scene.nodes.size()) - 1;
+  // (The capsule is a scaled cube: its legs are not.)
+  hang(scene, body, node("Hips", {0, 0, 0}, {1 / 0.6f, 1 / 1.8f, 1 / 0.6f}, {}));
+  const int hips = body + 1;
+  add_leg(scene, hips, "Left", -0.12f);
+  add_leg(scene, hips, "Right", 0.12f);
+  for (NodeDesc& each : scene.nodes) each.stable_id = each.name;
+  return scene;
+}
+
+NodeDesc ramp() {
+  NodeDesc ramp = node("Ramp", {0, 0, 0}, {6, 0.4f, 6}, solid());
+  ramp.local.rotation = quat_from_euler_degrees({0, 0, kRampDegrees});
+  return ramp;
+}
+
+NodeDesc step() { return node("Step", {1.0f, kRiser / 2, 0}, {2, kRiser, 4}, solid()); }
+
+struct LegsGame {
+  TempGame game{"{}"};
+  SceneDesc scene;
+  std::unique_ptr<Engine> engine;
+
+  explicit LegsGame(const NodeDesc& ground) : scene(legs_scene(ground)), engine(engine_for(game, scene)) {
+    frames(*engine, kTwoSeconds);
+  }
+  std::string run(const std::string& code) { return ruby(*engine, code); }
+  // How far the worst foot is from standing where it should.
+  float worst() { return std::stof(run("(" + std::string(kAnkles) + ").map { |over| (over - 0.1).abs }.max")); }
+};
+
+}  // namespace
+
+TEST_CASE("feet stand on a ramp and on a step once they are planted, and not before") {
+  NodeDesc ground = step();
+  SUBCASE("a ramp") { ground = ramp(); }
+  SUBCASE("a step under one foot") {}
+  LegsGame game(ground);
+  CHECK(game.worst() > 0.03f);
+  game.run(kPlant);
+  frames(*game.engine, kOneSecond);
+  CHECK(game.worst() < 0.015f);
+  game.run(kLift);
+  frames(*game.engine, kOneSecond);
+  CHECK(game.worst() > 0.03f);
+  CHECK(game.run("Scene.find('Body').animation.feet_planted?") == "false");
+}
+
+TEST_CASE("planted feet on flat ground stay where their clips have them") {
+  LegsGame game(node("FarStep", {20, 0, 0}, Vec3::one(), solid()));
+  const std::string bones = "$now = %w[Hips LeftFoot RightFoot].map { |name| Scene.find(name).transform.position }; ";
+  game.run(bones + "$before = $now");
+  game.run(kPlant);
+  frames(*game.engine, kOneSecond);
+  CHECK(game.run(bones + "$now.zip($before).all? { |now, before| (now - before).length < 0.002 }") == "true");
+}
+
+TEST_CASE("a copy and a checkpoint of a character with planted feet have its pose") {
+  LegsGame game(ramp());
+  const std::string hips = "Scene.find('Hips').capture_state.inspect";
+  const std::string before = game.run(hips);
+  game.run(kPlant);
+  frames(*game.engine, kOneSecond);
+  CHECK(game.run(hips) == before);
+  game.run("$twin = Scene.spawn('Body', name: 'Twin', position: Vector3.new(0, 20, 0))");
+  CHECK(
+      game.run("h = $twin.animation.bone('Hips'); (h.transform.position - $twin.transform.position).length < 0.0001") ==
+      "true");
+}
+
+TEST_CASE("a jump leaves the feet to the clips, and landing plants them again") {
+  LegsGame game(step());
+  game.run(kPlant);
+  frames(*game.engine, kOneSecond);
+  game.run("Scene.find('Body').character.jump(8)");
+  frames(*game.engine, kOneSecond / 2);
+  CHECK(game.run("a, b = %w[LeftFoot RightFoot].map { |n| Scene.find(n).transform.position.y }; (a - b).abs < 0.001") ==
+        "true");
+  frames(*game.engine, kTwoSeconds);
+  CHECK(game.worst() < 0.015f);
+}
+
+TEST_CASE("a hand-made reach of a planted foot wins") {
+  LegsGame game(step());
+  game.run(kPlant);
+  game.run("$to = Scene.find('LeftFoot').transform.position + Vector3.new(0, 0.3, -0.2)");
+  game.run("Scene.find('Body').animation.reach($to, bone: 'LeftFoot')");
+  frames(*game.engine, kOneSecond);
+  CHECK(game.run("(Scene.find('LeftFoot').transform.position - $to).length < 0.01") == "true");
+}
+
+TEST_CASE("planting feet refuses what it cannot plant") {
+  LegsGame game(step());
+  const auto refused = [&](const std::string& with) { return error_of(*game.engine, std::string(kPlant) + with); };
+  CHECK(refused("(bones: ['Hips'])").find("two bones") != std::string::npos);
+  CHECK(refused("(bones: [])").find("a foot to plant") != std::string::npos);
+  CHECK(refused("(step: 0)").find("step") != std::string::npos);
+  CHECK(refused("(tilt: 120)").find("tilt") != std::string::npos);
+  CHECK(refused("(layers: :nowhere)").find("nowhere") != std::string::npos);
+}

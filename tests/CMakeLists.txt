@@ -272,6 +272,7 @@ unit/temp_dirs_test.cpp
   unit/particle_layout_test.cpp
   unit/animation_player_test.cpp
   unit/head_aim_test.cpp
+  unit/foot_plant_test.cpp
   unit/limb_reach_test.cpp
   unit/animation_blend_grid_test.cpp
   unit/animation_graph_test.cpp
@@ -354,6 +355,7 @@ unit/temp_dirs_test.cpp
   integration/ui_scale_test.cpp
   integration/camera_helpers_test.cpp
   integration/hitboxes_test.cpp
+  integration/foot_plant_game_test.cpp
   integration/limb_reach_game_test.cpp
   integration/lag_history_test.cpp
   integration/lag_compensation_test.cpp
