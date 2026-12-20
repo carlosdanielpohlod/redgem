@@ -298,12 +298,13 @@ void GameFonts::hold_glyphs(const std::vector<ShapedRun>& shaped, const std::vec
 // A glyph drawn with the clear margin around it in its atlas: cut at its own edge, a letter drawn
 // smaller than its atlas, or between two pixels, would lose the soft side of its strokes.
 PlacedGlyph GameFonts::with_margin(const PlacedGlyph& glyph, float margin, float scale) {
+  constexpr float kSides = 2.0f;  // a margin on each side
   const float drawn = margin * scale;
   PlacedGlyph wider = glyph;
-  wider.source = {glyph.source.x - margin, glyph.source.y - margin, glyph.source.width + 2.0f * margin,
-                  glyph.source.height + 2.0f * margin};
+  wider.source = {glyph.source.x - margin, glyph.source.y - margin, glyph.source.width + kSides * margin,
+                  glyph.source.height + kSides * margin};
   wider.at = {glyph.at.x - drawn, glyph.at.y - drawn};
-  wider.size = {glyph.size.x + 2.0f * drawn, glyph.size.y + 2.0f * drawn};
+  wider.size = {glyph.size.x + kSides * drawn, glyph.size.y + kSides * drawn};
   return wider;
 }
 
