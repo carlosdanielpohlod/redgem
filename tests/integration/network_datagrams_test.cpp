@@ -26,6 +26,7 @@ constexpr float kSomeLoss = 0.02f;
 constexpr float kSomeHeld = 0.05f;
 constexpr float kSomeDoubled = 0.05f;
 constexpr float kInputLoss = 0.1f;
+constexpr int kDelayTurns = 10;  // turns a far network holds a datagram
 constexpr std::int64_t kAckedNumber = 9;
 // Some poses are lost, and some held back come after a newer one and are dropped, on each of the
 // two ways to the other guest (about 7% each): that is fine.
@@ -153,6 +154,18 @@ TEST_CASE("a guest's last input command, lost on the way, goes again with no new
   REQUIRE(game.table.until([&game] { return !game.table.heard(Game::kHostSeat, kInputMessageName).empty(); }));
   game.table.rounds(kSettleRounds);
   CHECK(game.table.heard(Game::kHostSeat, kInputMessageName).size() == 1);  // its repeats go unheard
+}
+
+TEST_CASE("a datagram a far network holds arrives turns later, not at once") {
+  Game game;
+  REQUIRE(game.table.until([&game] { return game.all_on_datagrams(); }));
+  game.guest.impair_datagrams({0.0f, 0.0f, 0.0f, false, kDelayTurns, 0});
+  REQUIRE(game.guest.send_pose("hero", {1.0f, 2.0f, 3.0f}, redgem::Quat::identity()));
+  game.table.rounds(kDelayTurns / 2);
+  CHECK(game.table.heard(Game::kHostSeat, kPoseMessageName).empty());
+  REQUIRE(game.table.until(
+      [&game] { return !game.table.heard(Game::kHostSeat, kPoseMessageName).empty(); }));
+  CHECK(x_of(game.table.heard(Game::kHostSeat, kPoseMessageName).back()) == doctest::Approx(1.0f));
 }
 
 TEST_CASE("with UDP blocked a guest gives up on datagrams, and nothing it sends is lost") {

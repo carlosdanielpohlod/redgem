@@ -144,6 +144,9 @@ void NetworkSession::flush_datagrams() {
   if (!relaying() && !links_.empty()) repeat_inputs(links_.front());
   for (Link& link : links_)
     if (link.datagrams) link.datagrams->flush(datagrams_out());
+  // A turn of the impaired link: what its delay held and is due goes on (see DatagramImpairment).
+  impaired_.turn();
+  if (served_out_) served_out_->turn();
 }
 
 void NetworkSession::send_on(Link& link, const nlohmann::json& message) {
