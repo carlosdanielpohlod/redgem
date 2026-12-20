@@ -50,8 +50,6 @@ struct ShapingFace::Impl {
   float upem = 1.0f;  // the face's units to an em: advances come back in those, and are divided by it
 };
 
-namespace {
-
 // A face and a font reading its tables directly (no FreeType: glyphs are rasterized apart).
 std::unique_ptr<ShapingFace::Impl> ShapingFace::make_impl(const std::uint8_t* data, std::size_t size) {
   if (data == nullptr || size == 0) return nullptr;
@@ -67,6 +65,8 @@ std::unique_ptr<ShapingFace::Impl> ShapingFace::make_impl(const std::uint8_t* da
   hb_font_set_scale(impl->font.get(), scale, scale);
   return impl;
 }
+
+namespace {
 
 void set_run(Buffer& buffer, bool right_to_left, std::uint32_t script) {
   hb_buffer_set_direction(buffer.get(), right_to_left ? HB_DIRECTION_RTL : HB_DIRECTION_LTR);
