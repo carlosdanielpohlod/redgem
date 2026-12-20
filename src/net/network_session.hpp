@@ -212,9 +212,9 @@ class NetworkSession {
   // of their own within it of the object posed (a machine with none the host knows of hears of
   // everything). 0, the default, sends every pose to every machine. The host hears every pose
   // itself, and game messages are never filtered. It lasts while hosting other games, until
-  // changed. (In a room on a relay the relay passes the poses on, and nothing is filtered
-  // there.)
-  void set_interest_radius(float radius) { interest_.set_radius(radius); }
+  // changed. (In a room this machine opened on a relay, the relay is told the radius and does
+  // the filtering there; a relay that does not know of it passes every pose to everyone.)
+  void set_interest_radius(float radius);
   float interest_radius() const { return interest_.radius(); }
   const MovementRules& movement_rules() const { return movement_.rules(); }
   // How many violations of the movement rules machine `peer` was caught at in this game.
@@ -482,6 +482,8 @@ class NetworkSession {
   // decisions back (network_session_room_approval.cpp).
   bool guards_a_room() const { return opening_room_ && state_ == State::Online; }
   void tell_relay_who_decides();
+  // The relay of the room this machine opened is told its interest radius (set_interest_radius).
+  void tell_relay_the_radius();
   void hear_asking(const nlohmann::json& message, std::vector<NetworkEvent>& events);
   // Whether the relay's word that `peer` asks to come in can be believed: someone who can arrive,
   // and is not asking already.

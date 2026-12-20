@@ -124,6 +124,15 @@ void NetworkSession::hear_pose(int from, const nlohmann::json& message, std::vec
   }
 }
 
+void NetworkSession::set_interest_radius(float radius) {
+  interest_.set_radius(radius);
+  if (guards_a_room()) tell_relay_the_radius();
+}
+
+void NetworkSession::tell_relay_the_radius() {
+  links_.front().connection.send({{kKind, kInterest}, {kData, interest_.radius()}});
+}
+
 void NetworkSession::validate_movement(const MovementRules& rules) {
   // (What the others place where the host believed it stays so until its machine sends it whole:
   // turned off, the host still passes its poses on whole until then.)

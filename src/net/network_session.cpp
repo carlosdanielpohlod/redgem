@@ -104,6 +104,7 @@ bool NetworkSession::host_room(const std::string& address, std::uint16_t port, s
   said[kRoom] = kNewRoom;
   said[kGuards] = approving_;
   said[kRoomSize] = room_size_;
+  said[kInterestRadius] = interest_.radius();
   if (!connect_out(address, port, said, trust, error)) return false;
   through_relay_ = true;
   opening_room_ = true;

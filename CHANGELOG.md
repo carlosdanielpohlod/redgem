@@ -213,6 +213,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   long on a dedicated server, or sent away by the game, in a room on a relay as hosted directly.
   Its `Network.on_disconnect` handlers get the reason and its log says it too. One gone silent
   is not told: its place may be held for it to come back to.
+- Interest management: `"network": {"interest_radius": 60}` in game.json, or
+  `Network.interest_radius = 60` on the host, sends a pose only to the machines with a synced
+  object of their own within that many meters of the object posed, instead of to every machine
+  in the room — where a player hosts directly, on a dedicated server, and in a room on a relay,
+  whose opener tells the relay the radius (a relay too old to know of it passes every pose to
+  everyone, as before). Leaving takes a quarter more room than entering, and an object coming
+  back in reach is sent whole for its first poses. A machine with no synced object of its own
+  hears of everything, the host hears every pose itself, and `Network.emit` messages are never
+  filtered. 0, the default, changes nothing.
 - `"textures": {"compression": "auto"}` in `game.json` (experimental) compresses a game's scene
   textures for the graphics card on every platform that takes them, with no KTX2 file to make
   first: by the driver on desktop cards (BC1 for a picture with no alpha in it, BC3 with it) and
