@@ -15,6 +15,7 @@ namespace redgem {
 namespace {
 
 constexpr const char* kReconnectWindow = "Network.reconnect_window";
+constexpr const char* kInterestRadius = "Network.interest_radius";
 
 mrb_value ids_value(mrb_state* mrb, const std::vector<int>& ids) {
   const mrb_value list = mrb_ary_new(mrb);
@@ -40,6 +41,17 @@ mrb_value network_set_reconnect_window(mrb_state* mrb, mrb_value) {
 }
 mrb_value network_reconnect_window(mrb_state* mrb, mrb_value) {
   return mrb_float_value(mrb, network(mrb).reconnect_window());
+}
+// Network.interest_radius = meters: how far a machine is told of the others' objects, hosting
+// (net/interest.hpp); 0 tells every machine of every pose.
+mrb_value network_set_interest_radius(mrb_state* mrb, mrb_value) {
+  const mrb_float meters = binding::float_arg(mrb);
+  network(mrb).set_interest_radius(
+      static_cast<float>(binding::from_to(mrb, meters, 0.0, net::kMostInterestRadius, kInterestRadius)));
+  return mrb_nil_value();
+}
+mrb_value network_interest_radius(mrb_state* mrb, mrb_value) {
+  return mrb_float_value(mrb, network(mrb).interest_radius());
 }
 mrb_value network_hosting(mrb_state* mrb, mrb_value) { return mrb_bool_value(network(mrb).hosting()); }
 mrb_value network_serving(mrb_state* mrb, mrb_value) { return mrb_bool_value(network(mrb).serving()); }
@@ -79,6 +91,10 @@ void install_connection_functions(RClass* network_module, mrb_state* mrb) {
   mrb_define_module_function(mrb, network_module, "reconnecting?", network_reconnecting, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, network_module, "reconnect_window=", network_set_reconnect_window, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, network_module, "reconnect_window", network_reconnect_window, MRB_ARGS_NONE());
+  // The largest interest radius a game may set (Network.interest_radius=).
+  mrb_define_const(mrb, network_module, "MOST_INTEREST_RADIUS", mrb_float_value(mrb, net::kMostInterestRadius));
+  mrb_define_module_function(mrb, network_module, "interest_radius=", network_set_interest_radius, MRB_ARGS_REQ(1));
+  mrb_define_module_function(mrb, network_module, "interest_radius", network_interest_radius, MRB_ARGS_NONE());
 }
 
 // Who this machine is in the session, who else is in it, and how often poses go out.

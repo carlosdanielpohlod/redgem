@@ -164,21 +164,31 @@ bool NetworkSession::goes_unreliably(const nlohmann::json& message) const {
   return message[kKind] == kPose ? unreliable_turn_ : is_input_talk(message);
 }
 
-bool NetworkSession::deliver_pose(const nlohmann::json& message, const nlohmann::json& whole) {
-  if (relaying()) return deliver_pose_as_host(message, whole);
+bool NetworkSession::deliver_pose(const nlohmann::json& message, const nlohmann::json& whole, const std::string& key,
+                                  Vec3 position) {
+  if (relaying()) return deliver_pose_as_host(message, whole, key, position);
   Link& host = links_.front();
   if (!host.datagrams || !host.datagrams->add(packed(whole))) host.connection.send(message);
   return true;
 }
 
-bool NetworkSession::deliver_pose_as_host(const nlohmann::json& message, const nlohmann::json& whole) {
+bool NetworkSession::deliver_pose_as_host(const nlohmann::json& message, const nlohmann::json& whole,
+                                          const std::string& key, Vec3 position) {
   const std::vector<std::uint8_t> changed = packed(stamped(message, clock_));
   const std::vector<std::uint8_t> all_of_it = packed(stamped(whole, clock_));
   for (Link& link : links_) {
-    if (!link.is_another_than(id_)) continue;
-    if (!link.datagrams || !link.datagrams->add(all_of_it)) link.connection.send_packed(changed);
+    if (link.is_another_than(id_)) deliver_pose_to(link, key, position, changed, all_of_it);
   }
   return true;
+}
+
+void NetworkSession::deliver_pose_to(Link& link, const std::string& key, Vec3 position,
+                                     const std::vector<std::uint8_t>& changed, const std::vector<std::uint8_t>& whole) {
+  const PoseReach reach = interest_.reach(link.peer, id_, key, position);
+  if (reach == PoseReach::Skip) return;
+  if (!link.datagrams || !link.datagrams->add(whole)) {
+    link.connection.send_packed(reach == PoseReach::Whole ? whole : changed);
+  }
 }
 
 PoseUpdate NetworkSession::datagram_pose(const std::string& key, Vec3 position, Quat rotation,
