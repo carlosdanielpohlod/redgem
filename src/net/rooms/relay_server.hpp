@@ -199,6 +199,9 @@ class RelayServer {
   // False when the room has no radius, or where the object is is not known yet: pass_on then
   // sends it to everyone, as it always did.
   bool pass_pose_on(Member& sender, const nlohmann::json& passed, bool unreliable);
+  // That pose, where the object is claimed to be, to the machines of the room in reach of it.
+  void send_pose_on(Member& sender, const nlohmann::json& passed, const PoseUpdate& update, const Pose& claimed,
+                    bool unreliable);
   // One message to one member: over its datagrams when `unreliable` and they take it.
   static void send_to(Member& member, const std::vector<std::uint8_t>& bytes, bool unreliable);
   // Datagrams (relay_server_datagrams.cpp).

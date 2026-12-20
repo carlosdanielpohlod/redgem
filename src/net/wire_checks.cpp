@@ -171,8 +171,7 @@ bool well_formed(const nlohmann::json& message) {
          is_list_of_peers(message, kPeers) && is_short_text(message, kRoom) && is_flag(message, kServer) &&
          is_flag(message, kGuards) && is_text_up_to(message, kReason, kMaxReasonBytes) && is_version(message) &&
          is_room_size(message) && is_interest_radius(message) && resumes_well(message) && is_acked_input(message) &&
-         is_pose_number(message) &&
-         offers_well(message) && carries_what_it_may(message);
+         is_pose_number(message) && offers_well(message) && carries_what_it_may(message);
 }
 
 bool acceptable_auth(const nlohmann::json& auth) {
