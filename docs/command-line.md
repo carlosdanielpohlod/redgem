@@ -379,13 +379,16 @@ third-person: Walk and jump, the camera behind you
 case aside, a line each: its kind and its path inside the game. A script also matches the class
 and module names it defines (`redgem assets games/my_game OrcBrain` finds the script defining
 `OrcBrain`, or assigning it with `OrcBrain = Class.new`), read from its `class` and `module`
-lines and its `Class.new`, `Struct.new` and `Module.new` assignments without running it. An
+lines and its `Class.new`, `Struct.new` and `Module.new` assignments without running it. A model
+(a prefab too) also matches the names of the meshes inside it, read from its glTF (a `.gltf`
+file, or a `.glb` file's JSON chunk) without loading it. An
 asset's kind is its folder:
 `model` (`models/`), `texture` (`images/`), `sound` (`sounds/`), `script` (`scripts/`) and
 `prefab` (`prefabs/`); its tags are the subfolders it is in (`models/enemies/orc.glb` is tagged
 `enemies`). The best matches come first: a name that is the word, then one that starts with it,
-a defined name that is the word, one that holds it, a defined name that starts with it, a tag
-that is the word, a defined name that holds it, and last the rest of the path; ties go by path.
+a name inside it that is the word, one that holds it, a name inside it that starts with it, a
+tag that is the word, a name inside it that holds it, and last the rest of the path; ties go by
+path.
 `--kind` and `--tag` keep one kind or one tag, and `--limit N` shows the best N (20 unless said,
 `0` for all). No words lists everything. It searches at most 10,000 files of each kind, and says which folder held more. `redgem assets <game> --settings <asset> [field=value...]`
 lists or sets a model's, texture's or sound's [import settings](import-settings.md#from-the-command-line). `redgem assets <game> --bake <model> [--out <file>] [--replace] [field=value...]` writes the model with its settings applied and its levels of detail made, as a GLB of its own ([baking](import-settings.md#baking-a-model)). `redgem templates [words...]` does the same for the

@@ -88,7 +88,7 @@ struct NetworkEvent {
   enum class Kind {
     Connected,     // this machine is in the game (hosting, or its join was accepted)
     Failed,        // a join did not work out
-    Disconnected,  // the game is gone (`name` says why, when the host said: let go for its moves)
+    Disconnected,  // the game is gone (`name` says why, when the host said it let this machine go)
     PeerJoined,    // someone else arrived
     PeerLeft,      // someone else is gone
     Message,       // `peer` sent `name` with `data`
@@ -581,7 +581,8 @@ class NetworkSession {
   // Tells the others `peer` left, and the game (with why the host let it go, if it did).
   void farewell(int peer, std::vector<NetworkEvent>& events, const std::string& why = {});
   // On the host: lets a machine go for `why` (too many moves not believed, a flood, silence),
-  // saying so in the log as a warning; the game hears why in on_leave. No place is held for it.
+  // telling it why first when it was in, and saying so in the log as a warning; the game hears
+  // why in on_leave. No place is held for it.
   void kick(Link& link, const std::string& why);
   // Why a link that closed was let go (kick's reason, else its connection's, said in the log
   // then); empty when it left by itself.
