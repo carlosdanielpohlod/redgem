@@ -21,8 +21,8 @@ namespace redgem::render_detail {
 Image decode_picture(const std::vector<std::uint8_t>& encoded);
 
 // What the textures of the scenes loaded from now on may take of the card (see texture_limits.hpp):
-// their longest side capped, and compressed by the driver as they go up. Set before a game's first
-// scene loads; any thread may decode pictures after.
+// their longest side capped, and compressed as they go up. Set before a game's first scene
+// loads; any thread may decode pictures after.
 void set_scene_texture_limits(const TextureLimits& limits);
 
 // The limits above for as long as it lives, and none again after.
@@ -50,7 +50,8 @@ DecodedPicture decode_scene_picture(const ImageData& image, PictureUse use);
 // a texture. Missing, refused and undecodable files become an opaque checkerboard, with a warning.
 // Every result is independently owned by the caller, including placeholders.
 // Its import settings' max_size (core/import_settings.hpp) applies: a bigger picture is scaled down.
-// When they ask for mipmaps, a picture of 8-bit texels gets them made in linear light.
+// When they ask for mipmaps, a picture of 8-bit texels gets them made in linear light; when they
+// ask for compression, it goes up compressed however the card can (compressed_textures.hpp).
 Texture2D load_picture_file(const std::filesystem::path& folder, const std::string& name);
 
 // The file load_picture_file reads for `name`; nullopt when there is none.

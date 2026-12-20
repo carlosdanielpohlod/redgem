@@ -92,6 +92,7 @@ unit/temp_dirs_test.cpp
   unit/image_header_test.cpp
   unit/webp_image_test.cpp
   unit/ktx2_image_test.cpp
+  unit/block_texture_encoder_test.cpp
   unit/radiance_image_test.cpp
   unit/body_config_test.cpp
   unit/joint_config_test.cpp

@@ -32,12 +32,15 @@ void read_compression(const nlohmann::json& textures, TextureLimitsReading& read
   if (!textures.contains(kTextureCompressionKey)) return;
   const nlohmann::json& value = textures[kTextureCompressionKey];
   const std::string name = value.is_string() ? value.get<std::string>() : std::string();
-  if (name == kNoCompression || name == kDriverCompression) {
-    reading.limits.driver_compression = name == kDriverCompression;
+  if (name == kNoCompression || name == kDriverCompression || name == kAutoCompression) {
+    reading.limits.compression = name == kAutoCompression ? TextureCompression::Auto
+                                 : name == kDriverCompression ? TextureCompression::Driver
+                                                              : TextureCompression::None;
     return;
   }
   reading.warnings.push_back(std::string(kWhere) + kTextureCompressionKey + " must be \"" + kNoCompression +
-                             "\" or \"" + kDriverCompression + "\"; textures are not compressed");
+                             "\", \"" + kDriverCompression + "\" or \"" + kAutoCompression +
+                             "\"; textures are not compressed");
 }
 
 }  // namespace

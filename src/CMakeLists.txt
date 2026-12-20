@@ -240,6 +240,7 @@ redgem_add_library(redgem_core
   core/ktx2_header.cpp
   core/ktx2_image.cpp
   core/gpu_texture_formats.cpp
+  core/block_texture_encoder.cpp
   core/float_image.cpp
   core/radiance_header.cpp
   core/radiance_pixels.cpp
