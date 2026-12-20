@@ -8,7 +8,7 @@ namespace redgem {
 
 // The kinds of picture file a material can show (what the images/ folder lists, and what dropped
 // on the editor goes there), lowercase.
-inline constexpr const char* kImageFileExtensions[] = {".png", ".jpg", ".jpeg", ".webp"};
+inline constexpr const char* kImageFileExtensions[] = {".png", ".jpg", ".jpeg", ".webp", ".ktx2"};
 
 // Whether a file is a picture a material can show, by its extension (whatever its case).
 bool is_picture_file(const std::filesystem::path& file);
@@ -18,7 +18,7 @@ bool is_picture_file(const std::filesystem::path& file);
 //   models   models/*.glb             file names  ("tree.glb")
 //   sounds   sounds/*.wav|ogg|mp3|flac  sound names ("jump", what Audio.play takes)
 //   scenes   scene.glb, scenes/*.glb  scene names ("main" first, then "level2": what Game.load_scene takes)
-//   images   images/*.png|jpg|jpeg|webp  file names ("wood.png"): pictures for materials
+//   images   images/*.png|jpg|jpeg|webp|ktx2  file names ("wood.png"): pictures for materials
 //   fonts    fonts/*.ttf|otf          font names ("Bangers", what UI.font takes)
 struct ProjectFiles {
   std::vector<std::string> scripts;

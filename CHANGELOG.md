@@ -33,6 +33,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - `redgem assets` (and MCP `asset_search`) finds a script by a constant it assigns from
   `Class.new`, `Struct.new` or `Module.new` (`Point = Struct.new(:x, :y)`), as it already did
   by its `class` and `module` lines, still without running the script.
+- A KTX2 (Basis Universal) picture in the game's `images/` folder can be picked in a material's
+  texture slot in the Inspector (or dropped on the editor, then picked), as a PNG, JPEG or WebP
+  one can: the scene carries it as it is, through `KHR_texture_basisu` with no plain fallback.
+  One bigger than its import settings' `max_size` is refused, since it cannot be scaled down.
 - `redirects:` in `HTTP.get` and its kin says how many redirects to follow, a whole number up to
   50 (`redirects: 20` for a longer chain than the usual 10, `redirects: 2` to stop sooner);
   `true` and `false` say what they said, and anything else is refused at once.

@@ -34,11 +34,11 @@ TEST_CASE("the pictures of images/ are listed by file name, whatever the case of
   const std::filesystem::path game = redgem::test::temp_root() / "redgem_project_files_images";
   std::filesystem::remove_all(game);
   std::filesystem::create_directories(game / "images");
-  for (const char* file : {"wood.png", "Bark.JPG", "moss.webp", "notes.txt"}) {
+  for (const char* file : {"wood.png", "Bark.JPG", "moss.webp", "stone.ktx2", "notes.txt"}) {
     std::ofstream(game / "images" / file) << "data";
   }
   const ProjectFiles files = ProjectFiles::scan(game);
-  CHECK(files.images == std::vector<std::string>{"Bark.JPG", "moss.webp", "wood.png"});
+  CHECK(files.images == std::vector<std::string>{"Bark.JPG", "moss.webp", "stone.ktx2", "wood.png"});
   std::filesystem::remove_all(game);
 }
 

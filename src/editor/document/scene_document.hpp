@@ -160,10 +160,11 @@ class SceneDocument {
   // How many nodes show this material.
   int material_users(int material) const;
   void set_material(int index, const MaterialDesc& material, bool record = true);
-  // Adds a picture file (PNG, JPEG or WebP, e.g. from the game's images/ folder) to the scene: its
-  // bytes go inside the scene's file, as an image a material's texture slot can show. The same
-  // picture added again is the image it already is. Returns the image's number, or kNoIndex with
-  // why in `error`. (Images are only ever added; saving leaves out the ones no material shows.)
+  // Adds a picture file (PNG, JPEG, WebP or KTX2, e.g. from the game's images/ folder) to the
+  // scene: its bytes go inside the scene's file, as an image a material's texture slot can
+  // show. The same picture added again is the image it already is. Returns the image's
+  // number, or kNoIndex with why in `error`. (Images are only ever added; saving leaves out
+  // the ones no material shows.)
   int add_image(const std::filesystem::path& file, std::string& error);
   // What an image is called in the file (the picture file it came from), "" when nothing.
   std::string image_name(int image) const;
