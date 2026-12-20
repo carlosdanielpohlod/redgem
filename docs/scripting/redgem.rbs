@@ -2123,6 +2123,12 @@ module Network
   # holds a dropped player's place and id that long, up to 300 (0 turns it off)
   %a{redgem:experimental}
   def self.reconnect_window=: (Numeric seconds) -> Numeric
+  # meters within which a machine is told of the others' objects, hosting (0: every pose to every machine)
+  %a{redgem:experimental}
+  def self.interest_radius: () -> Float
+  # tells a machine only of the objects within that many meters of its own, hosting (0 turns it off)
+  %a{redgem:experimental}
+  def self.interest_radius=: (Numeric meters) -> Numeric
   # poses a second a NetworkSync sends unless it says otherwise: game.json's network send_hz (20 by default)
   %a{redgem:experimental}
   def self.send_hz: () -> Integer

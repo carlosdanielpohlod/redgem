@@ -51,7 +51,7 @@ constexpr Choice<Colliders> kColliderChoices[] = {
 constexpr Choice<Materials> kMaterialChoices[] = {{Materials::Keep, "keep"}, {Materials::Extract, "extract"}};
 constexpr Choice<ColorSpace> kColorSpaces[] = {
     {ColorSpace::Auto, "auto"}, {ColorSpace::Srgb, "srgb"}, {ColorSpace::Linear, "linear"}};
-constexpr Choice<Compression> kCompressions[] = {{Compression::None, "none"}};
+constexpr Choice<Compression> kCompressions[] = {{Compression::None, "none"}, {Compression::Auto, "auto"}};
 
 struct KindExtensions {
   Kind kind = Kind::Model;

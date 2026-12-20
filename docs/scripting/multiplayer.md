@@ -372,6 +372,34 @@ Traffic grows with the square of the room: each moving player's poses go to ever
 At 20 poses a second a room of 32 moving players sends about 32 × 31 × 700 bytes, near 700 KB a
 second in all, which a dedicated server or a relay sends out.
 
+### Interest radius
+
+A game spread over a big world can say how far a machine is told of the others' objects, in
+meters, so a player is only sent the poses of what is near their own objects:
+
+```json
+{ "network": {"max_players": 32, "interest_radius": 60} }
+```
+
+```ruby
+Network.interest_radius = 60   # on the host, a room's opener, or a server room's manager; 0: off
+```
+
+With a radius set, a pose goes only to the machines with a synced object of their own within it
+of the object posed — a player character, a camera rig, whatever the game syncs for them; any
+one of their objects counts. A machine with no synced object the host knows of (a spectator, a
+player not spawned yet) is told of everything. An object must come within the radius to be
+heard of, and go a quarter farther to stop being heard of, so one on the edge does not flicker
+in and out; coming back in, its first poses go whole, so the machine has it where it is and
+what changed adds up from there. Its animation catches up with the next change or whole pose.
+The host hears every pose itself, whatever the radius: they arrive there anyway, and its
+scripts go by where everything is. Messages (`Network.emit`) are never filtered, only poses.
+It works where a player hosts directly, on a dedicated server, and in a room on a relay (the
+opener tells the relay the radius; a relay too old to know of it passes every pose to
+everyone, as it always did). Turning it on or changing it mid-game takes hold as the objects'
+whole poses come in, within a couple of seconds. A radius past 10000, or below 0, is refused by `redgem check`
+and warned of in a game played with one, which then tells every machine of every pose.
+
 What the object's own animation does goes along with its place: play an attack on the owner's
 machine (`animation.play(:Attack, loop: false, fade: 0.1)`) and the others see the same clip,
 from the same moment of it, as far behind as they show the object, fading in as it does there.
