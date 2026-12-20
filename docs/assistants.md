@@ -54,7 +54,7 @@ Every one answers in a few lines and ends; each says more with `--help`. See
 | Why is it slow | `redgem run . --profile`: each phase's time and the slowest script methods |
 | What it looks like | `redgem shot . shot.png --at 2`: a small picture of that moment |
 | What a class can do | `redgem api`, `redgem api Transform`, `redgem api --search raycast` |
-| Which file it is | `redgem assets . orc --kind model` (models, textures, sounds, scripts, prefabs, best match first; a script is also found by the classes it defines) |
+| Which file it is | `redgem assets . orc --kind model` (models, textures, sounds, scripts, prefabs, best match first; a script is also found by the classes it defines, a model by its mesh names) |
 | What changed since a commit | `redgem scene diff . --against HEAD` (any Git revision: `HEAD~1`, `main`) |
 
 Scenes are changed through the same code the editor saves them with, so an edit made from the

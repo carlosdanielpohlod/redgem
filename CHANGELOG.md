@@ -197,6 +197,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - `redgem assets` (and MCP `asset_search`) finds a script by the class and module names it
   defines: searching `OrcBrain` finds the script with `class OrcBrain`, read from its
   `class`/`module` lines without running it.
+- `redgem assets` (and MCP `asset_search`) finds a model (a prefab too) by the names of the
+  meshes inside it, read from its glTF (a `.gltf` file, or a `.glb` file's JSON chunk) without
+  loading it, as it already found a script by the classes it defines.
 
 ### Changed
 

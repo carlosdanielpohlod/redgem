@@ -1,12 +1,15 @@
 #include "project/asset_search.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <fstream>
 #include <iterator>
 #include <sstream>
 #include <string_view>
 #include <system_error>
 #include <utility>
+
+#include <nlohmann/json.hpp>
 
 #include "core/config.hpp"
 #include "core/import_settings.hpp"
@@ -21,14 +24,14 @@ namespace fs = std::filesystem;
 // How much each way a word can match adds to a score.
 constexpr int kNameIsWord = 100;
 constexpr int kNameStartsWithWord = 60;
-constexpr int kDefinedIsWord = 45;
+constexpr int kInsideIsWord = 45;
 constexpr int kNameHoldsWord = 30;
-constexpr int kDefinedStartsWithWord = 25;
+constexpr int kInsideStartsWithWord = 25;
 constexpr int kTagIsWord = 20;
-constexpr int kDefinedHoldsWord = 15;
+constexpr int kInsideHoldsWord = 15;
 constexpr int kTextHoldsWord = 10;
-// A script keeps at most this many defined names: a search answers, it does not index a book.
-constexpr std::size_t kMostDefinedNames = 512;
+// An asset keeps at most this many names inside it: a search answers, it does not index a book.
+constexpr std::size_t kMostInsideNames = 512;
 constexpr int kNoMatch = 0;
 // The score of everything when no word is asked for: all match, none better.
 constexpr int kEveryMatch = 1;
@@ -56,13 +59,13 @@ bool has_tag(const std::vector<std::string>& tags, const std::string& word) {
   return std::find(tags.begin(), tags.end(), word) != tags.end();
 }
 
-// What one (lowercase) word adds for the (lowercase) names a script defines.
-int defined_score(const std::vector<std::string>& defined, const std::string& word) {
+// What one (lowercase) word adds for the (lowercase) names inside an asset.
+int inside_score(const std::vector<std::string>& inside, const std::string& word) {
   int best = kNoMatch;
-  for (const std::string& name : defined) {
-    if (name == word) return kDefinedIsWord;
-    if (name.rfind(word, 0) == 0) best = std::max(best, kDefinedStartsWithWord);
-    if (holds(name, word)) best = std::max(best, kDefinedHoldsWord);
+  for (const std::string& name : inside) {
+    if (name == word) return kInsideIsWord;
+    if (name.rfind(word, 0) == 0) best = std::max(best, kInsideStartsWithWord);
+    if (holds(name, word)) best = std::max(best, kInsideHoldsWord);
   }
   return best;
 }
@@ -72,7 +75,7 @@ int when(bool matches, int score) { return matches ? score : kNoMatch; }
 
 // What one (lowercase) word adds to the score of lowercase fields: the best way it matches.
 int word_score(const SearchFields& fields, const std::string& word) {
-  int best = defined_score(fields.defined, word);
+  int best = inside_score(fields.inside, word);
   best = std::max(best, when(fields.name == word, kNameIsWord));
   best = std::max(best, when(fields.name.rfind(word, 0) == 0, kNameStartsWithWord));
   best = std::max(best, when(holds(fields.name, word), kNameHoldsWord));
@@ -88,7 +91,7 @@ std::vector<std::string> lowered_all(const std::vector<std::string>& texts) {
 }
 
 SearchFields lowered_fields(const SearchFields& fields) {
-  return {lowered(fields.name), lowered_all(fields.tags), lowered(fields.text), lowered_all(fields.defined)};
+  return {lowered(fields.name), lowered_all(fields.tags), lowered(fields.text), lowered_all(fields.inside)};
 }
 
 bool hidden(const fs::path& file) {
@@ -293,7 +296,7 @@ std::string_view take_line(std::string_view& text) {
 // Keeps the names a line defines, each once, while there is room for them.
 void keep_defined(std::vector<std::string>& names, std::string_view line) {
   for (const std::string& name : defined_on_line(line)) {
-    if (names.size() < kMostDefinedNames && std::find(names.begin(), names.end(), name) == names.end())
+    if (names.size() < kMostInsideNames && std::find(names.begin(), names.end(), name) == names.end())
       names.push_back(name);
   }
 }
@@ -317,7 +320,7 @@ bool read_line(std::vector<std::string>& names, bool& commented, std::string_vie
 std::vector<std::string> defined_names(std::string_view text) {
   std::vector<std::string> names;
   bool commented = false;
-  while (!text.empty() && names.size() < kMostDefinedNames && read_line(names, commented, take_line(text))) {
+  while (!text.empty() && names.size() < kMostInsideNames && read_line(names, commented, take_line(text))) {
   }
   return names;
 }
@@ -339,8 +342,68 @@ std::vector<std::string> script_defined_names(const fs::path& file) {
   return defined_names(text);
 }
 
+// Reads `bytes` of `file` from where it stands, or nothing when it holds fewer.
+std::optional<std::string> read_bytes(std::ifstream& file, std::size_t bytes) {
+  std::string text(bytes, '\0');
+  file.read(text.data(), static_cast<std::streamsize>(text.size()));
+  if (static_cast<std::size_t>(file.gcount()) != bytes) return std::nullopt;
+  return text;
+}
+
+// A little-endian word of a `.glb` header, at `at` in it.
+std::uint32_t glb_word(const std::string& header, std::size_t at) {
+  std::uint32_t word = 0;
+  for (std::size_t byte = 0; byte < sizeof(word); ++byte)
+    word |= static_cast<std::uint32_t>(static_cast<unsigned char>(header[at + byte])) << (byte * 8);
+  return word;
+}
+
+// The glTF JSON of a model file, or nothing when it is not one this reader takes: a `.gltf`
+// file whole, or a `.glb` file's first chunk when that chunk is its JSON. Past
+// `kMostModelBytesRead` bytes it is left unread, as a search does not load a model.
+std::optional<std::string> model_json(const fs::path& file) {
+  const std::string extension = lowered(file.extension().string());
+  if (extension != ".glb" && extension != ".gltf") return std::nullopt;
+  std::ifstream model(file, std::ios::binary);
+  if (!model) return std::nullopt;
+  if (extension == ".gltf") {
+    model.seekg(0, std::ios::end);
+    const std::streamoff size = model.tellg();
+    if (size < 0 || static_cast<std::size_t>(size) > kMostModelBytesRead) return std::nullopt;
+    model.seekg(0);
+    return read_bytes(model, static_cast<std::size_t>(size));
+  }
+  // A `.glb` file: magic, version and length, then its first chunk's length and kind.
+  constexpr std::size_t kHeaderBytes = 20;
+  constexpr std::size_t kChunkLengthAt = 12;
+  constexpr std::size_t kChunkKindAt = 16;
+  const std::optional<std::string> header = read_bytes(model, kHeaderBytes);
+  if (!header || header->compare(0, 4, "glTF") != 0 || header->compare(kChunkKindAt, 4, "JSON") != 0)
+    return std::nullopt;
+  const std::uint32_t chunk = glb_word(*header, kChunkLengthAt);
+  if (chunk > kMostModelBytesRead) return std::nullopt;
+  return read_bytes(model, chunk);
+}
+
+// The names of the meshes inside a model file, each once in the order its glTF holds them: a
+// mesh with no name, or a file that is no glTF this reader takes, gives none.
+std::vector<std::string> model_mesh_names(const fs::path& file) {
+  const std::optional<std::string> text = model_json(file);
+  if (!text) return {};
+  const nlohmann::json gltf = nlohmann::json::parse(*text, nullptr, false);
+  if (!gltf.is_object() || !gltf.contains("meshes") || !gltf["meshes"].is_array()) return {};
+  std::vector<std::string> names;
+  for (const nlohmann::json& mesh : gltf["meshes"]) {
+    if (names.size() >= kMostInsideNames) break;
+    if (!mesh.is_object() || !mesh.contains("name") || !mesh["name"].is_string()) continue;
+    const std::string name = mesh["name"].get<std::string>();
+    if (!name.empty() && std::find(names.begin(), names.end(), name) == names.end()) names.push_back(name);
+  }
+  return names;
+}
+
 SearchFields asset_fields(const AssetEntry& asset) {
-  return {fs::path(asset.path).stem().string(), asset.tags, asset.path, asset.defined};
+  return {fs::path(asset.path).stem().string(), asset.tags, asset.path, asset.inside};
 }
 
 bool of_asked_kind(const AssetEntry& asset, const AssetQuery& query) {
@@ -432,7 +495,9 @@ GameAssets game_assets(const fs::path& game_dir, std::size_t most_of_a_kind) {
     if (add_kind(game_dir, kind, most_of_a_kind, assets.entries)) assets.cut_short.push_back(kind.kind);
   }
   for (AssetEntry& asset : assets.entries) {
-    if (asset.kind == AssetKind::Script) asset.defined = script_defined_names(game_dir / asset.path);
+    if (asset.kind == AssetKind::Script) asset.inside = script_defined_names(game_dir / asset.path);
+    if (asset.kind == AssetKind::Model || asset.kind == AssetKind::Prefab)
+      asset.inside = model_mesh_names(game_dir / asset.path);
   }
   std::sort(assets.entries.begin(), assets.entries.end(),
             [](const AssetEntry& a, const AssetEntry& b) { return a.path < b.path; });
