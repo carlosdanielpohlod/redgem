@@ -26,7 +26,7 @@ class CompositionTracker {
   void commit(const std::string& text);
   // The composition is over, committed or called off: no pre-edit text.
   void end();
-  TextComposition current() const { return current_; }
+  const TextComposition& current() const { return current_; }
   // What was committed since this was last asked, as text typed.
   std::string take_committed();
 
