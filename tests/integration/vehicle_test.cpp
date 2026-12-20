@@ -47,12 +47,15 @@ constexpr double kThreeGears = 3.0;
 constexpr double kShortFirstGear = 3.5;
 constexpr double kLongTopGear = 0.6;
 constexpr double kWeakLowTorque = 0.4;  // share of the engine's most torque at low revs
-constexpr double kEarlyPeak = 0.5;  // share of the redline where the torque peaks
+// The share of the redline where the torque peaks.
+constexpr double kEarlyPeak = 0.5;
 constexpr double kFadingHighTorque = 0.6;
 constexpr double kOneGear = 1.0;
 constexpr double kShortestGear = 10.0;  // against the usual first's 2.66: the revs run out early
-constexpr double kLatePeak = 0.95;  // the torque only arrives near the redline
-constexpr float kSlower = 0.8f;  // of the default car's speed after the same time at full throttle
+// The torque only arrives near the redline.
+constexpr double kLatePeak = 0.95;
+// Of the default car's speed after the same time at full throttle.
+constexpr float kSlower = 0.8f;
 
 Bounds box_bounds(Vec3 half) {
   Bounds bounds;
