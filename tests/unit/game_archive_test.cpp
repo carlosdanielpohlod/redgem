@@ -34,6 +34,7 @@ constexpr std::size_t kRecordBytes = 32;
 constexpr std::size_t kVersionAt = 8;
 constexpr std::size_t kCountAt = 12;
 constexpr std::size_t kSizeInRecord = 16;
+constexpr std::size_t kStoredSizeInRecord = 24;
 constexpr std::uint8_t kFlipped = 0xFF;
 constexpr std::uint64_t kFewBytes = 4;
 constexpr std::size_t kSeedSceneBytes = 8;                  // the stand-in scene of the fuzzer's seed
@@ -284,6 +285,21 @@ TEST_CASE("an archive with a file whose bytes do not match its CRC32 is refused 
     CHECK(error.find(name) != std::string::npos);
     CHECK(error.find("damaged") != std::string::npos);
   }
+}
+
+TEST_CASE("a file with bytes left after its deflate stream ends is refused, not read forever") {
+  const Scratch scratch;
+  std::string error;
+  const Bytes good = archive_bytes(scratch, {archive_input_from_bytes("a.rb", bytes_of(repeated_script()))});
+  const auto archive = GameArchive::from_bytes(good, error);
+  REQUIRE_MESSAGE(archive.has_value(), error);
+  const ArchiveEntry* entry = archive->find("a.rb");
+  REQUIRE(entry != nullptr);
+  REQUIRE(entry->method == ArchiveMethod::Deflate);
+  Bytes longer = good;  // its data is the archive's last
+  longer.insert(longer.end(), kFewBytes, 0);
+  put_number(longer, kHeaderBytes + kStoredSizeInRecord, entry->stored_size + kFewBytes, sizeof(std::uint64_t));
+  CHECK(refusal_of(longer).find("does not inflate") != std::string::npos);
 }
 
 TEST_CASE("an archive that names a file outside the game, or one file twice, is refused") {

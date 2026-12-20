@@ -269,6 +269,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A game archive (`game.rgpak`) damaged so that a file's data goes on after its deflate stream
+  ended is refused, naming the file. The player hung on it instead, reading the same bytes
+  forever as the archive opened.
 - A script that scales an object with a body no longer stops it or puts back what a script set
   on it: the body made anew at its new size keeps its mass, its gravity scale, a dynamic body's
   velocity and turn, and whether it slept, on the layer and of the type it had.

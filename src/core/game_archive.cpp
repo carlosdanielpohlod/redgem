@@ -247,7 +247,8 @@ class FileCheck {
     if (ended_) whole_ = false;  // stored bytes past the stream's end
     stream_.next_in = stored_.data();
     stream_.avail_in = static_cast<uInt>(count_);
-    while (whole_ && stream_.avail_in > 0) inflate_step();
+    // (A stream that ended takes no more: what is left of the piece is judged in take_piece.)
+    while (whole_ && !ended_ && stream_.avail_in > 0) inflate_step();
   }
 
   void inflate_step() {
