@@ -590,6 +590,9 @@ module Input
   # what was typed this frame
   %a{redgem:stable}
   def self.text: () -> String
+  # what an input method is composing now (its pre-edit text), shown in a text field until it is committed and joins what was typed; empty when nothing is being composed
+  %a{redgem:experimental}
+  def self.composition: () -> String
   # shows the on-screen stick and buttons of a phone
   %a{redgem:stable}
   def self.touch_controls=: (bool on) -> bool

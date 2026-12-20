@@ -8,17 +8,22 @@
 #include <utility>
 #include <vector>
 
+#include "input/composition.hpp"
 #include "input/devices.hpp"
 #include "input/keys.hpp"
 #include "input/touch_controls.hpp"
 
 namespace redgem {
 
-// What the game's text fields asked of a touch screen's on-screen keyboard over a frame: whether
-// one was drawn, and whether one was tapped (which brings back a keyboard the player put away).
+// What the game's text fields asked of the keyboard over a frame: whether one was drawn, whether
+// one was tapped (which brings back a touch screen's keyboard the player put away), and where
+// its caret is in the window's pixels, so an input method's candidate window can sit by the field.
 struct TextInputRequest {
   bool field_shown = false;
   bool field_tapped = false;
+  bool has_caret = false;
+  int caret_x = 0;
+  int caret_y = 0;
 };
 
 // Where raw key, mouse and gamepad states come from: the real devices, or code that says what is
@@ -38,6 +43,9 @@ class InputSource {
   virtual GamepadSample gamepad(std::size_t) const { return {}; }
   // What was typed since the last frame, as text (UTF-8): letters as the keyboard layout gives them.
   virtual std::string typed_text() const { return {}; }
+  // What an input method is composing now (its pre-edit text, input/composition.hpp): shown in
+  // the field while the player picks, and no part of what was typed until it is committed.
+  virtual TextComposition composition() const { return {}; }
   // The on-screen controls to draw, on a touch screen showing them; null otherwise.
   virtual const struct TouchLayout* touch_layout() const { return nullptr; }
   // Shows or hides a touch screen's controls (a game with a touch interface of its own hides them).
@@ -91,6 +99,9 @@ class ScriptedInputSource final : public InputSource {
   std::string typed_text() const override { return typed_; }
   // What is "typed" every frame until told otherwise.
   void type_text(std::string text) { typed_ = std::move(text); }
+  TextComposition composition() const override { return composition_; }
+  // What an input method is "composing" until told otherwise.
+  void set_composition(TextComposition composition) { composition_ = std::move(composition); }
   void request_text_input(const TextInputRequest& request) override { text_input_ = request; }
   bool soft_keyboard_shown() const override { return keyboard_shown_; }
   // What the engine last said the text fields asked for.
@@ -121,6 +132,7 @@ class ScriptedInputSource final : public InputSource {
     mouse_.wheel = 0.0f;
     gamepads_ = {};
     typed_.clear();
+    composition_ = TextComposition{};
     if (touches_) touches_->clear();  // the fingers are up; the screen is still there
   }
 
@@ -136,6 +148,7 @@ class ScriptedInputSource final : public InputSource {
   float width_ = 0.0f;  // the size of the screen the fingers are on
   float height_ = 0.0f;
   std::string typed_;
+  TextComposition composition_;
   TextInputRequest text_input_;
   bool keyboard_shown_ = false;
 };

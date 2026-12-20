@@ -19,7 +19,22 @@ class GatedInputSource final : public InputSource {
   MouseSample mouse() const override { return seen(device.mouse()); }
   bool mouse_jumped() const override { return jumped_; }
   GamepadSample gamepad(std::size_t pad) const override { return enabled ? device.gamepad(pad) : GamepadSample{}; }
-  std::string typed_text() const override { return enabled ? device.typed_text() : std::string(); }
+  // Read even while the game has no input, so what was committed meanwhile is let go of rather
+  // than handed to the game when it next has the keyboard.
+  std::string typed_text() const override {
+    const std::string typed = device.typed_text();
+    return enabled ? typed : std::string();
+  }
+  TextComposition composition() const override { return enabled ? device.composition() : TextComposition{}; }
+  // A text field drawn in the game asks for the input method by its caret, in the window's
+  // pixels: the field's caret is in the Scene view's, where the view sits in the window.
+  void request_text_input(const TextInputRequest& request) override {
+    TextInputRequest asked = request;
+    asked.field_shown = asked.field_shown && enabled;
+    asked.caret_x += static_cast<int>(origin_x);
+    asked.caret_y += static_cast<int>(origin_y);
+    device.request_text_input(asked);
+  }
 
   // Once a frame, before the game reads it: whether the game has the keys and mouse now, and
   // whether the pointer is captured (hidden and kept in the window).

@@ -129,15 +129,17 @@ The engine itself is **C++17**, built with CMake. Demo assets come from
 
 ## Quick start
 
-**Download and run**, nothing to install:
+**Download and run** (the tarball, AppImage and zips install nothing; installers beside them):
 
 | System | Download | Then |
 |--------|----------|------|
 | Linux (x86_64) | [redgem-linux-x86_64.tar.gz](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-linux-x86_64.tar.gz) | unpack, run `bin/redgem` |
 | Linux (x86_64), AppImage | [RedGem-x86_64.AppImage](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/RedGem-x86_64.AppImage) | `chmod +x` it, run it |
+| Linux (x86_64), Flatpak | [redgem-linux-x86_64.flatpak](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-linux-x86_64.flatpak) | `flatpak install --user` it, run `flatpak run io.github.carlosdanielpohlod.redgem` |
 | Windows (x86_64) | [redgem-windows-x86_64.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-windows-x86_64.zip) | unpack, run `redgem.exe` |
-| macOS (Apple Silicon) | [redgem-macos-arm64.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-macos-arm64.zip) | unpack, open `RedGem.app` (see the macOS note below) |
-| macOS (Intel) | [redgem-macos-x86_64.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-macos-x86_64.zip) | unpack, open `RedGem.app` (see the macOS note below) |
+| Windows (x86_64), installer | [redgem-windows-x86_64-installer.exe](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-windows-x86_64-installer.exe) | run it, open RedGem from the Start Menu |
+| macOS (Apple Silicon) | [redgem-macos-arm64.dmg](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-macos-arm64.dmg) | open it, drag `RedGem.app` into Applications (see the macOS note below) |
+| macOS (Intel) | [redgem-macos-x86_64.dmg](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-macos-x86_64.dmg) | open it, drag `RedGem.app` into Applications (see the macOS note below) |
 
 > [!WARNING]
 > **macOS:** the app is not signed nor notarized by Apple yet, so macOS refuses to open it the

@@ -751,9 +751,13 @@ promise of how it will be closed.
   `Input.rumble?` is false. A capture catches keys, mouse buttons, the
   wheel and gamepad buttons, not sticks, triggers or mouse movement. Keys are named for their place
   on a US keyboard, and the page shows them by those names whatever the layout types.
-- Text fields take single key presses: there is no input-method composition (pre-edit text), so
-  languages typed through a composition window cannot be entered even with a game font that draws
-  them. raylib 5.5 and the GLFW 3.4 inside it expose no pre-edit text to build it on.
+- A text field shows an input method's composition (its pre-edit text, underlined) while a word
+  is being composed, and the committed text joins the field's. On Windows the composition is read
+  from the window through IMM32 while a field is drawn, with the candidate window by the field's
+  caret. On Linux and macOS only the committed text arrives, as typed letters through GLFW's own
+  input method handling: the pre-edit text is not shown, since raylib 5.5 and the GLFW 3.4 inside
+  it expose none, so a composition there is invisible until it commits. The editor's own fields
+  show no composition.
 - `UI` lays texts out a line at a time: word wrap breaks at spaces, after a hyphen or a slash,
   and between the letters of a script written without spaces, with closing punctuation hanging
   rather than starting a line (no hyphenation of a word at a syllable, and none of the finer
@@ -967,9 +971,14 @@ promise of how it will be closed.
   raylib streams music only from a file on the disk. On Android the archive is copied out of the
   APK into the app's storage on the first run (and after each update), so it takes its room twice
   on the phone.
-- No installers: no Windows installer or code signing, no Linux AppImage or Flatpak. A game's Mac
-  app (and the editor's) is signed ad hoc only, with no Developer ID nor notarization: a Mac that
-  downloads it warns that its developer cannot be verified.
+- The installers are built but not signed: a Windows installer beside the zip, a Flatpak bundle
+  beside the tarball and AppImage, and a disk image beside each Mac zip, all made and checked by
+  the CI on every release. There is no Windows code signing yet, and a game's Mac app (and the
+  editor's) is signed ad hoc only, with no Developer ID nor notarization: SmartScreen and a Mac
+  that downloads it warn that their developer cannot be verified. The pipeline signs and
+  notarizes once the accounts and secrets in `docs/release-signing.md` exist; until then it
+  packs unsigned and says so on the run. None of the installers has been tried on a real
+  desktop of its system.
 - An App Bundle (`--bundle`) needs Google's bundletool installed apart. Bundles have been checked
   with bundletool, never uploaded to Google Play. Whether an app asks for the network, when
   `game.json` does not say, is guessed from its scripts' text (`Network.` or `HTTP.`): a script

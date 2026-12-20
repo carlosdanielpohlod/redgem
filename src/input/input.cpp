@@ -94,6 +94,7 @@ void InputState::update(const InputSource& source) {
   previous_gamepads_ = gamepads_;
   for (std::size_t pad = 0; pad < kMaxGamepads; ++pad) gamepads_[pad] = source.gamepad(pad);
   typed_ = source.typed_text();
+  composition_ = source.composition();
   catch_capture();
 }
 
