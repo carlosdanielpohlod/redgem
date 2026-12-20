@@ -35,7 +35,8 @@ bool in_range(int codepoint, int first, int last) { return codepoint >= first &&
 // Cuts a text into the pieces one face shapes at a time, remembering the letter before within
 // each piece of one direction, so what belongs to it stays with it.
 struct Itemizer {
-  std::size_t faces = 0;
+  Itemizer(std::size_t faces_, const HasGlyph& has_glyph_) : faces(faces_), has_glyph(has_glyph_) {}
+  std::size_t faces;
   const HasGlyph& has_glyph;
   std::vector<TextRun> runs;
 
@@ -122,7 +123,7 @@ std::string font_chain(const std::vector<std::string>& names) {
 }
 
 std::vector<TextRun> text_runs(const std::vector<VisualRun>& visual, std::size_t faces, const HasGlyph& has_glyph) {
-  Itemizer itemizer{faces, has_glyph, {}};
+  Itemizer itemizer(faces, has_glyph);
   for (const VisualRun& run : visual) itemizer.add_visual(run);
   return itemizer.runs;
 }
