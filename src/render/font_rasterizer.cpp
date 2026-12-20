@@ -82,11 +82,10 @@ void set_glyph_metrics(GlyphInfo& glyph, FT_Face face) {
   glyph.offsetX = slot->bitmap_left;
   glyph.offsetY = static_cast<int>(face->size->metrics.ascender / kMetricUnit) - slot->bitmap_top;
 }
-GlyphInfo glyph_of(FT_Face face, int codepoint, std::size_t& remaining) {
+GlyphInfo glyph_of(FT_Face face, std::uint32_t index, std::size_t& remaining) {
   GlyphInfo glyph{};
-  glyph.value = codepoint;
-  if (FT_Get_Char_Index(face, static_cast<FT_ULong>(codepoint)) == 0) return glyph;
-  if (FT_Load_Char(face, static_cast<FT_ULong>(codepoint), kGlyphFlags) != 0) return glyph;
+  glyph.value = static_cast<int>(index);
+  if (FT_Load_Glyph(face, index, kGlyphFlags) != 0) return glyph;
   glyph.image = glyph_image(face->glyph->bitmap, remaining);
   if (!rejected_bitmap(face->glyph->bitmap, glyph.image)) set_glyph_metrics(glyph, face);
   return glyph;
@@ -108,7 +107,7 @@ void discard_unpacked(Font& font, const Image& atlas) {
   for (int i = 0; i < font.glyphCount; ++i) {
     if (packed_glyph(font.recs[i], atlas)) continue;
     font.recs[i] = {};
-    font.glyphs[i].value = 0;  // resolve to the visible fallback, never sample outside the atlas
+    font.glyphs[i].value = -1;  // no glyph of the face: never sample outside the atlas
   }
 }
 void upload_atlas(Font& font) {
@@ -130,20 +129,20 @@ Font glyph_font(std::size_t count, int pixels) {
   return font;
 }
 bool more_coverage(FT_UInt glyph, const std::vector<int>& codes) { return glyph != 0 && codes.size() < kMaxCoverage; }
-void fill_glyphs(Font& font, FT_Face face, const std::set<int>& letters) {
+void fill_glyphs(Font& font, FT_Face face, const std::set<std::uint32_t>& glyphs) {
   std::size_t remaining = kGlyphPixelBudget;
-  int index = 0;
-  for (const int code : letters) font.glyphs[index++] = glyph_of(face, code, remaining);
+  int at = 0;
+  for (const std::uint32_t index : glyphs) font.glyphs[at++] = glyph_of(face, index, remaining);
 }
 
 }  // namespace
 
-Font rasterize_game_font(const std::vector<std::uint8_t>& bytes, const std::set<int>& letters, int pixels) {
+Font rasterize_game_font(const std::vector<std::uint8_t>& bytes, const std::set<std::uint32_t>& glyphs, int pixels) {
   FontFace decoder(bytes.data(), bytes.size(), pixels);
   if (!decoder.ready) return {};
-  Font font = glyph_font(letters.size(), pixels);
+  Font font = glyph_font(glyphs.size(), pixels);
   if (font.glyphs == nullptr) return {};
-  fill_glyphs(font, decoder.face, letters);
+  fill_glyphs(font, decoder.face, glyphs);
   upload_atlas(font);
   if (font.texture.id == 0) {
     UnloadFont(font);

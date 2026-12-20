@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <string>
+#include <vector>
 
 #include "render/bidi_text.hpp"
 
@@ -54,4 +55,46 @@ TEST_CASE("very long texts are drawn as written, without ordering work") {
   std::string text;
   for (std::size_t i = 0; i < kLongRepeats; ++i) text += kShalom;
   CHECK(visual_order(text) == text);
+}
+
+TEST_CASE("runs are in drawing order, their letters as written for shaping") {
+  const std::vector<VisualRun> runs = visual_runs(std::string("abc ") + kShalom + " def");
+  REQUIRE(runs.size() == 3);
+  CHECK(runs[0].text == "abc ");
+  CHECK_FALSE(runs[0].right_to_left);
+  CHECK(runs[1].text == kShalom);  // not reversed: shaping orders its glyphs
+  CHECK(runs[1].right_to_left);
+  CHECK(runs[2].text == " def");
+  CHECK_FALSE(runs[2].right_to_left);
+}
+
+TEST_CASE("a right-to-left line is one run, its brackets mirrored for shaping to place") {
+  const std::vector<VisualRun> runs = visual_runs(std::string("(") + kShalom + ")");
+  REQUIRE(runs.size() == 1);
+  // Mirrored as written: shaping right to left draws the last letter first, so the brackets
+  // land as "(" on the left and ")" on the right.
+  CHECK(runs[0].text == std::string(")") + kShalom + "(");
+  CHECK(runs[0].right_to_left);
+}
+
+TEST_CASE("runs keep line breaks as pieces of their own") {
+  const std::vector<VisualRun> runs = visual_runs(std::string("abc\n") + kShalom + "\n\ndef");
+  REQUIRE(runs.size() == 6);
+  CHECK(runs[0].text == "abc");
+  CHECK(runs[1].text == "\n");
+  CHECK(runs[2].text == kShalom);
+  CHECK(runs[2].right_to_left);
+  CHECK(runs[3].text == "\n");
+  CHECK(runs[4].text == "\n");
+  CHECK(runs[5].text == "def");
+}
+
+TEST_CASE("plain and empty texts run left to right") {
+  CHECK(visual_runs("").empty());
+  const std::vector<VisualRun> runs = visual_runs("Score: 120\nbest");
+  REQUIRE(runs.size() == 3);
+  CHECK(runs[0].text == "Score: 120");
+  CHECK(runs[1].text == "\n");
+  CHECK(runs[2].text == "best");
+  for (const VisualRun& run : runs) CHECK_FALSE(run.right_to_left);
 }

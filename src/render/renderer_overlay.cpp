@@ -82,15 +82,18 @@ unsigned char control_alpha(ControlCircle::Look look) {
 
 }  // namespace
 
-// A text in its font chain: each piece with the face that has its letters, right-to-left runs reversed,
-// drawn from the face's atlas made nearest above its size (its letters are never stretched).
+// A text in its font chain: each piece shaped by the face that has its letters, its glyphs drawn
+// where shaping put them, from the face's atlas made nearest above its size (never stretched).
 void Renderer::Impl::draw_hud_text(const HudItem& item) {
   const float size = static_cast<float>(item.size);
   const float spacing = size * kUiLetterSpacing;
   for (const FontPiece& piece : ui_fonts.layout(item.font, item.text, size, spacing)) {
-    if (piece.font == nullptr) continue;  // a line break
+    if (piece.texture == nullptr) continue;  // a line break
     const Vector2 at{static_cast<float>(item.x) + piece.at.x, static_cast<float>(item.y) + piece.at.y};
-    DrawTextEx(*piece.font, piece.text.c_str(), at, size, spacing, to_raylib(item.color));
+    for (const PlacedGlyph& glyph : piece.glyphs) {
+      const Rectangle dest{at.x + glyph.at.x, at.y + glyph.at.y, glyph.size.x, glyph.size.y};
+      DrawTexturePro(*piece.texture, glyph.source, dest, Vector2{0.0f, 0.0f}, 0.0f, to_raylib(item.color));
+    }
   }
 }
 

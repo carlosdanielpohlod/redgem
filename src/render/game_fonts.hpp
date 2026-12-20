@@ -5,24 +5,36 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <functional>
 #include <map>
+#include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "render/text_shaping.hpp"
+
 namespace redgem {
 
-struct FaceRun;
+struct TextRun;
+
+// One glyph of a laid-out piece: where in its face's atlas it is, and where and how large it is
+// drawn, from the piece's top-left corner, in the text's pixels.
+struct PlacedGlyph {
+  Rectangle source{};
+  Vector2 at{};
+  Vector2 size{};
+};
 
 // A piece of a text drawn with one face, where it starts from the text's top-left corner, and how
-// wide it is. A line break is a piece with no font.
+// wide it is. A line break is a piece with no texture and no glyphs.
 struct FontPiece {
-  const Font* font = nullptr;
+  const Texture2D* texture = nullptr;
   std::string text;
   Vector2 at{};
   float width = 0.0f;
+  std::vector<PlacedGlyph> glyphs;
 };
 
 // How wide laid-out text is: its widest line.
@@ -38,12 +50,15 @@ class GameFonts {
   GameFonts(const GameFonts&) = delete;
   GameFonts& operator=(const GameFonts&) = delete;
   static constexpr int kDefaultPixels = 72;  // the raster size of a face asked for at no size
-  // The face `name` (empty: the built-in one) with every letter of `text`, made for text `pixels` tall.
+  // The face `name` (empty: the built-in one) with every glyph of `text` shaped in it, made for
+  // text `pixels` tall.
   const Font& get(const std::string& name, const std::string& text, int pixels = kDefaultPixels);
   // The raster size a text `pixels` tall is drawn from.
   static int raster_pixels(int pixels);
-  // The text laid out with a font chain (render/font_chain.hpp), `size` pixels tall: in the order
-  // its letters are drawn (render/bidi_text.hpp), each piece with the first face that has its letters.
+  // The text laid out with a font chain (render/font_chain.hpp), `size` pixels tall: ordered by
+  // direction (render/bidi_text.hpp), each piece shaped by the first face that has its letters
+  // (render/text_shaping.hpp), with `spacing` extra pixels between letters where the script
+  // allows it.
   std::vector<FontPiece> layout(const std::string& chain, const std::string& text, float size, float spacing);
   // Whether a face has a glyph for a letter and room for it (the built-in face for an empty name).
   bool covers(const std::string& name, int codepoint, int pixels = kDefaultPixels);
@@ -52,18 +67,26 @@ class GameFonts {
 
  private:
   struct File {
-    std::vector<std::uint8_t> bytes;  // empty for the built-in face
+    std::vector<std::uint8_t> bytes;  // the built-in face's too, copied from where it is embedded
     std::vector<int> coverage;        // the letters the file has, in increasing order
     bool failed = false;
+    // Shapes with the bytes above, which it reads where they lie: let go before them.
+    std::unique_ptr<ShapingFace> shaping;
   };
   struct Face {
     const File* file = nullptr;
     int pixels = kDefaultPixels;
-    std::set<int> letters;
+    std::set<std::uint32_t> glyphs;         // the glyphs its atlas holds, by index in the face
+    std::map<std::uint32_t, int> in_atlas;  // a glyph's place in the atlas font's glyphs
     Font font{};
     bool owned = false;
     bool failed = false;
     bool full = false;
+  };
+  // A run of a layout, shaped, before its face's atlas is made to hold its glyphs.
+  struct ShapedRun {
+    const TextRun* run = nullptr;
+    std::vector<ShapedGlyph> glyphs;
   };
   using FaceKey = std::pair<std::string, int>;  // a face's name, and the raster size of its atlas
   Face& face(const std::string& name, int pixels);
@@ -76,11 +99,22 @@ class GameFonts {
   static void read_coverage(File& file);
   static bool has_room_for(const Face& face, int codepoint);
   static bool can_draw(const Face& face, int codepoint);
-  std::vector<FontPiece> pieces(const std::vector<std::string>& names, const std::vector<FaceRun>& runs,
-                                const std::function<bool(std::size_t, int)>& has_glyph, int pixels);
+  static std::string drawable_text(const TextRun& run, const Face& face);
+  std::vector<ShapedRun> shape_runs(const std::vector<TextRun>& runs, const std::vector<Face*>& faces);
+  void hold_glyphs(const std::vector<ShapedRun>& shaped, const std::vector<Face*>& faces);
+  FontPiece piece_of(const ShapedRun& shaped, Face& face, float size, float spacing);
+  std::vector<FontPiece> pieces_of(const std::vector<ShapedRun>& shaped, const std::vector<Face*>& faces, float size,
+                                   float spacing);
+  // Where a glyph is in its face's atlas; the face's '?' when the glyph has no room there.
+  static std::optional<int> atlas_place(const Face& face, std::uint32_t glyph);
+  // A shaped glyph placed at the pen, in a text `size` pixels tall; none when it draws nothing
+  // (a space, or a face that could not be decoded).
+  static std::optional<PlacedGlyph> placed_glyph(const Face& face, const ShapedGlyph& glyph, float pen, float size);
+  static void index_atlas(Face& face);
   const Font& fallback(const std::string& name, const std::string& text, int pixels);
-  bool add_letters(Face& face, const std::string& text);
-  bool add_letter(Face& face, int codepoint);
+  bool add_glyph(Face& face, std::uint32_t glyph);
+  bool add_shaped(Face& face, const std::vector<ShapedGlyph>& glyphs);
+  void ensure_atlas(Face& face);
   void rebuild(Face& face);
   void release_face(Face& face);
   std::filesystem::path directory_;
