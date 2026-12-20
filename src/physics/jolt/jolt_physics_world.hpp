@@ -155,6 +155,9 @@ class World final : public PhysicsWorld, JPH::ContactListener, JPH::CharacterCon
   void remove_joint(JointId joint) override;
   bool has_joint(JointId joint) const override { return joints_.count(joint) != 0; }
   bool joint_broken(JointId joint) const override { return broken_joints_.count(joint) != 0; }
+  JointCounts joint_counts() const override {
+    return {static_cast<int>(joints_.size()), static_cast<int>(broken_joints_.size())};
+  }
   void set_joint_enabled(JointId joint, bool enabled) override;
   bool joint_enabled(JointId joint) const override;
   void set_joint_break_force(JointId joint, float force) override;
