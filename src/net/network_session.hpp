@@ -426,8 +426,8 @@ class NetworkSession {
                             Vec3 position);
   // This machine's pose of `key` at `position` to one link, hosting: nothing out of reach of
   // it, whole to a machine it just came in reach of or one on datagrams, what changed else.
-  void deliver_pose_to(Link& link, const std::string& key, Vec3 position,
-                       const std::vector<std::uint8_t>& changed, const std::vector<std::uint8_t>& whole);
+  void deliver_pose_to(Link& link, const std::string& key, Vec3 position, const std::vector<std::uint8_t>& changed,
+                       const std::vector<std::uint8_t>& whole);
   // The whole pose of an object that goes over datagrams, with its animation when that is news or
   // was not long ago (kRepeatedAnimationPoses).
   PoseUpdate datagram_pose(const std::string& key, Vec3 position, Quat rotation, const PoseUpdate& update);

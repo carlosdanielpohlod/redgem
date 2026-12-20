@@ -183,8 +183,7 @@ bool NetworkSession::deliver_pose_as_host(const nlohmann::json& message, const n
 }
 
 void NetworkSession::deliver_pose_to(Link& link, const std::string& key, Vec3 position,
-                                     const std::vector<std::uint8_t>& changed,
-                                     const std::vector<std::uint8_t>& whole) {
+                                     const std::vector<std::uint8_t>& changed, const std::vector<std::uint8_t>& whole) {
   const PoseReach reach = interest_.reach(link.peer, id_, key, position);
   if (reach == PoseReach::Skip) return;
   if (!link.datagrams || !link.datagrams->add(whole)) {
