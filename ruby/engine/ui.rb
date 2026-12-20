@@ -39,6 +39,7 @@ module UI
 
   FIELD_MAX_LENGTH = 64
   FIELD_CARET = "_".freeze
+  COMPOSITION_UNDERLINE = 2  # how thick the line under what an input method is composing is
   SECRET_LETTER = "*".freeze  # what a secret text field shows for each letter
   CONTINUATION_MASK = 0xC0
   CONTINUATION_BITS = 0x80
@@ -114,17 +115,26 @@ module UI
   end
 
   # A box to type in. Returns the text after this frame's typing: keep it and pass it back. A
-  # secret one (a password) shows a star for each letter. On a phone, the system's keyboard is up
-  # while a text field is drawn (see UI.keyboard_visible?).
+  # secret one (a password) shows a star for each letter. What an input method is composing
+  # (Input.composition) shows after the text, underlined, until it is committed and joins it. On
+  # a phone, the system's keyboard is up while a text field is drawn (see UI.keyboard_visible?).
   #   @name = UI.text_field(@name, x: 40, y: 200, width: 320, height: 48)
   def self.text_field(value, x:, y:, width:, height:, max_length: FIELD_MAX_LENGTH, color: nil,
                       text_color: nil, secret: false, anchor: nil)
     box = placed(anchor, x, y, width, height)
-    __text_field_drawn(clicked?(mouse_over?(**box)))
     value = typed_into(value, max_length)
     shown = secret ? SECRET_LETTER * letters(value) : value
+    __text_field_drawn(clicked?(mouse_over?(**box)), *caret_pixels(box, shown + Input.composition))
     draw_field(shown, box, color, text_color)
     value
+  end
+
+  # Where a field's caret is, in the window's pixels: an input method's candidate window sits
+  # there, under what is being composed.
+  def self.caret_pixels(box, shown)
+    size = label_size(box[:height])
+    x = box[:x] + padding + text_width(shown, size: size)
+    shifted_point(x, box[:y] + box[:height]).map { |at| (at * scale).to_i }
   end
 
   # A text field's text after this frame's typing: what was typed added, a letter taken off by
@@ -136,12 +146,23 @@ module UI
     value
   end
 
-  # A text field's box and what it shows, with the caret after it.
+  # A text field's box and what it shows, what is being composed underlined, the caret after it.
   def self.draw_field(shown, box, color, text_color)
     color ? face(box, rgb(color)) : plain_face(box)   # (a color of its own: not the theme's skin)
     size = label_size(box[:height])
-    text(shown + FIELD_CARET, x: box[:x] + padding, y: centered(box[:y], box[:height], size), size: size,
-                              color: text_color || theme[:colors, :text])
+    text(shown + Input.composition + FIELD_CARET, x: box[:x] + padding,
+                                                  y: centered(box[:y], box[:height], size), size: size,
+                                                  color: text_color || theme[:colors, :text])
+    underline_composition(shown, box, size, text_color)
+  end
+
+  def self.underline_composition(shown, box, size, text_color)
+    return if Input.composition.empty?
+
+    x = box[:x] + padding + text_width(shown, size: size)
+    y = centered(box[:y], box[:height], size) + size
+    rect(x: x, y: y, width: text_width(Input.composition, size: size), height: COMPOSITION_UNDERLINE,
+         color: text_color || theme[:colors, :text])
   end
 
   # A text without its last letter: all of that letter's bytes (accented letters take several).

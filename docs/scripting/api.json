@@ -1750,6 +1750,14 @@
           "about": "what was typed this frame"
         },
         {
+          "name": "composition",
+          "stability": "experimental",
+          "static": true,
+          "params": [],
+          "returns": {"type": "String"},
+          "about": "what an input method is composing now (its pre-edit text), shown in a text field until it is committed and joins what was typed; empty when nothing is being composed"
+        },
+        {
           "name": "touch_controls=",
           "stability": "stable",
           "static": true,
@@ -4372,6 +4380,7 @@
         "button_fill",
         "button_icon",
         "button_skin",
+        "caret_pixels",
         "centered",
         "chop",
         "clicked?",
@@ -4435,6 +4444,7 @@
         "theme_of_menu",
         "themes",
         "typed_into",
+        "underline_composition",
         "widest",
         "with_font",
         "within?",
@@ -6730,6 +6740,24 @@
           ],
           "returns": {"type": "Numeric"},
           "about": "holds a dropped player's place and id that long, up to 300 (0 turns it off)"
+        },
+        {
+          "name": "interest_radius",
+          "stability": "experimental",
+          "static": true,
+          "params": [],
+          "returns": {"type": "Float"},
+          "about": "meters within which a machine is told of the others' objects, hosting (0: every pose to every machine)"
+        },
+        {
+          "name": "interest_radius=",
+          "stability": "experimental",
+          "static": true,
+          "params": [
+            {"name": "meters", "type": "Numeric"}
+          ],
+          "returns": {"type": "Numeric"},
+          "about": "tells a machine only of the objects within that many meters of its own, hosting (0 turns it off)"
         },
         {
           "name": "send_hz",

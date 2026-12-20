@@ -1,4 +1,4 @@
-// System test: a game's cap on its scene textures, and the driver compressing them, on a real card.
+// System test: a game's cap on its scene textures, and their compression, on a real card.
 #include <doctest/doctest.h>
 
 #include <raylib.h>
@@ -51,7 +51,7 @@ TEST_CASE("a game's cap scales its scene textures down, in proportion, as they l
   const Texture2D full = loaded_under({}, picture);
   CHECK(full.width == kWide);
   CHECK(full.height == kTall);
-  const Texture2D capped = loaded_under({kCap, false}, picture);
+  const Texture2D capped = loaded_under({kCap, TextureCompression::None}, picture);
   CHECK(capped.width == kCap);
   CHECK(capped.height == kCap * kTall / kWide);
   CHECK(capped.mipmaps > 1);
@@ -61,16 +61,47 @@ TEST_CASE("a game's cap scales its scene textures down, in proportion, as they l
 
 TEST_CASE("a game that asks for it gets its scene textures compressed by the driver, where the card can") {
   RenderStage stage;
-  const Texture2D texture = loaded_under({kUncappedTextureSize, true}, green_picture());
+  // The picture is opaque, alpha channel or not, so it takes the smaller BC1.
+  const Texture2D texture = loaded_under({kUncappedTextureSize, TextureCompression::Driver}, green_picture());
   CHECK(texture.id != 0);
   CHECK(texture.mipmaps > 1);
-  if (render_detail::gpu_texture_support().bc) CHECK(texture.format == PIXELFORMAT_COMPRESSED_DXT5_RGBA);
+  if (render_detail::gpu_texture_support().bc) CHECK(texture.format == PIXELFORMAT_COMPRESSED_DXT1_RGB);
+  UnloadTexture(texture);
+}
+
+TEST_CASE("a picture with alpha in it is compressed with its alpha, by the driver or automatically") {
+  RenderStage stage;
+  constexpr ::Color kSeeThroughGreen{40, 160, 60, 128};
+  Image image = GenImageColor(kWide, kTall, kSeeThroughGreen);
+  int bytes = 0;
+  unsigned char* png = ExportImageToMemory(image, ".png", &bytes);
+  UnloadImage(image);
+  const ImageData picture{std::vector<std::uint8_t>(png, png + bytes), ".png"};
+  MemFree(png);
+  for (const TextureCompression compression : {TextureCompression::Driver, TextureCompression::Auto}) {
+    const Texture2D texture = loaded_under({kUncappedTextureSize, compression}, picture);
+    CHECK(texture.id != 0);
+    CHECK(texture.mipmaps > 1);
+    if (render_detail::gpu_texture_support().bc) CHECK(texture.format == PIXELFORMAT_COMPRESSED_DXT5_RGBA);
+    UnloadTexture(texture);
+  }
+}
+
+TEST_CASE("a game that asks for automatic compression gets it where the card takes BC or ETC2") {
+  RenderStage stage;
+  const Texture2D texture = loaded_under({kUncappedTextureSize, TextureCompression::Auto}, green_picture());
+  CHECK(texture.id != 0);
+  CHECK(texture.mipmaps > 1);
+  const GpuTextureSupport& support = render_detail::gpu_texture_support();
+  if (support.bc) CHECK(texture.format == PIXELFORMAT_COMPRESSED_DXT1_RGB);
+  if (!support.bc && support.etc2) CHECK(texture.format == PIXELFORMAT_COMPRESSED_ETC2_RGB);
   UnloadTexture(texture);
 }
 
 TEST_CASE("a picture with no alpha channel is compressed by the driver to BC1, whatever its width") {
   RenderStage stage;
-  const Texture2D texture = loaded_under({kUncappedTextureSize, true}, green_picture(kOddWide, false));
+  const Texture2D texture =
+      loaded_under({kUncappedTextureSize, TextureCompression::Driver}, green_picture(kOddWide, false));
   CHECK(texture.id != 0);
   CHECK(texture.width == kOddWide);
   if (render_detail::gpu_texture_support().bc) CHECK(texture.format == PIXELFORMAT_COMPRESSED_DXT1_RGB);

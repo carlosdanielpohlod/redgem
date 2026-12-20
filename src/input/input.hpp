@@ -73,6 +73,9 @@ class InputState {
   std::optional<CapturedBinding> take_captured();
 
   const std::string& typed_text() const { return typed_; }
+  // What an input method is composing now (its pre-edit text): no part of the typed text until
+  // it is committed, when it arrives in typed_text like any other typing.
+  const TextComposition& composition() const { return composition_; }
 
   bool gamepad_connected(std::size_t pad = kFirstGamepad) const { return gamepads_.at(pad).connected; }
   // The numbers of the gamepads plugged in, smallest first.
@@ -146,6 +149,7 @@ class InputState {
   Gamepads gamepads_{};
   Gamepads previous_gamepads_{};
   std::string typed_;
+  TextComposition composition_;
   bool capturing_ = false;
   std::optional<CapturedBinding> captured_;
   std::vector<InputBinding> capture_cancels_;

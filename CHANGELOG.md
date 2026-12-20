@@ -220,6 +220,35 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   programs, installer and shipped Windows player, and the Mac app under a Developer ID with
   its notarization ticket stapled to the disk image — and until then ships unsigned, saying
   so on the run.
+- A text field shows what an input method is composing (its pre-edit text, underlined, also
+  `Input.composition`) until it is committed and joins the field's text, so languages typed
+  through a composition window can be entered. On Windows the composition is read from the
+  window while a field is drawn, with the candidate window by the field's caret; on Linux and
+  macOS the committed text arrives as typed letters and the pre-edit text is not shown.
+- Interest management: `"network": {"interest_radius": 60}` in game.json, or
+  `Network.interest_radius = 60` on the host, sends a pose only to the machines with a synced
+  object of their own within that many meters of the object posed, instead of to every machine
+  in the room — where a player hosts directly, on a dedicated server, and in a room on a relay,
+  whose opener tells the relay the radius (a relay too old to know of it passes every pose to
+  everyone, as before). Leaving takes a quarter more room than entering, and an object coming
+  back in reach is sent whole for its first poses. A machine with no synced object of its own
+  hears of everything, the host hears every pose itself, and `Network.emit` messages are never
+  filtered. 0, the default, changes nothing.
+- `"textures": {"compression": "auto"}` in `game.json` (experimental) compresses a game's scene
+  textures for the graphics card on every platform that takes them, with no KTX2 file to make
+  first: by the driver on desktop cards (BC1 for a picture with no alpha in it, BC3 with it) and
+  with the engine's own encoder where the driver cannot, which is OpenGL ES (Android, the web),
+  where PNG, JPEG and WebP textures become ETC2 as they load, at a quarter to an eighth of the
+  memory. `"driver"` still asks only the driver. A texture's import settings take
+  `"compression": "auto"` too, for a picture the game loads by name (`UI.image`, particles).
+- Interest management for a game a player hosts directly or a dedicated server hosts:
+  `"network": {"interest_radius": 60}` in game.json, or `Network.interest_radius = 60` on the
+  host, sends a pose only to the machines with a synced object of their own within that many
+  meters of the object posed, instead of to every machine in the room. Leaving takes a quarter
+  more room than entering, and an object coming back in reach is sent whole for its first
+  poses. A machine with no synced object of its own hears of everything, the host hears every
+  pose itself, and `Network.emit` messages are never filtered. 0, the default, changes
+  nothing. In a room on a relay every pose still goes to every machine.
 
 ### Changed
 
@@ -276,6 +305,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A game archive (`game.rgpak`) damaged so that a file's data goes on after its deflate stream
+  ended is refused, naming the file. The player hung on it instead, reading the same bytes
+  forever as the archive opened.
 - A script that scales an object with a body no longer stops it or puts back what a script set
   on it: the body made anew at its new size keeps its mass, its gravity scale, a dynamic body's
   velocity and turn, and whether it slept, on the layer and of the type it had.

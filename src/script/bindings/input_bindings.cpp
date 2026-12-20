@@ -93,6 +93,8 @@ mrb_value input_set_touch_controls(mrb_state* mrb, mrb_value) {
 
 mrb_value input_text(mrb_state* mrb, mrb_value) { return text_value(mrb, input(mrb).typed_text()); }
 
+mrb_value input_composition(mrb_state* mrb, mrb_value) { return text_value(mrb, input(mrb).composition().preedit); }
+
 mrb_value input_gamepad(mrb_state* mrb, mrb_value) {
   mrb_int pad = 0;
   mrb_get_args(mrb, "i", &pad);
@@ -152,6 +154,7 @@ void install_key_bindings(RClass* input_module, mrb_state* mrb) {
   mrb_define_module_function(mrb, input_module, "__action_pressed", input_action_pressed, MRB_ARGS_REQ(2));
   mrb_define_module_function(mrb, input_module, "__action_released", input_action_released, MRB_ARGS_REQ(2));
   mrb_define_module_function(mrb, input_module, "text", input_text, MRB_ARGS_NONE());
+  mrb_define_module_function(mrb, input_module, "composition", input_composition, MRB_ARGS_NONE());
 }
 
 void install_mouse_bindings(RClass* input_module, mrb_state* mrb) {

@@ -313,6 +313,7 @@ Keyboard, mouse, gamepad and touch, read every frame. See [gameplay.md](gameplay
 - `Input.rumble? -> bool`: whether gamepads can rumble here: never yet (the window library has no vibration on desktops nor Android) *Experimental.*
 - `Input.rumble(Integer pad, Numeric strength, Numeric seconds) -> bool`: rumbles a player's gamepad (strength 0 to 1); a hook that does nothing yet and returns false (see rumble?) *Experimental.*
 - `Input.text -> String`: what was typed this frame
+- `Input.composition -> String`: what an input method is composing now (its pre-edit text), shown in a text field until it is committed and joins what was typed; empty when nothing is being composed *Experimental.*
 - `Input.touch_controls = bool on`: shows the on-screen stick and buttons of a phone
 - `Input.touch_controls? -> bool`: whether they are shown
 
@@ -1044,6 +1045,8 @@ Games played together: on a local network, through a relay or on a dedicated ser
 - `Network.reconnecting? -> bool`: whether this machine's connection dropped and it is getting back in *Experimental.*
 - `Network.reconnect_window -> Float`: seconds the game hosted here holds a dropped player's place (0: none) *Experimental.*
 - `Network.reconnect_window = Numeric seconds`: holds a dropped player's place and id that long, up to 300 (0 turns it off) *Experimental.*
+- `Network.interest_radius -> Float`: meters within which a machine is told of the others' objects, hosting (0: every pose to every machine) *Experimental.*
+- `Network.interest_radius = Numeric meters`: tells a machine only of the objects within that many meters of its own, hosting (0 turns it off) *Experimental.*
 - `Network.send_hz -> Integer`: poses a second a NetworkSync sends unless it says otherwise: game.json's network send_hz (20 by default) *Experimental.*
 - `Network.time -> Float`: seconds on this machine's network clock: on the host, the clock lag compensation goes by *Experimental.*
 - `Network.input(untyped command) -> Integer`: in fixed_update, numbers what the player asked for this step (any message value, MAX_INPUT_BYTES at most) and sends it to the host; its number *Experimental.*

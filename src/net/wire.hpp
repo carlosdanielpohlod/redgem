@@ -125,6 +125,10 @@ inline constexpr const char* kGuards = "g";
 // ... and how many machines its game takes, the opener included (kMinRoomSize to kMaxPeers; the
 // relay takes kDefaultRoomSize from a hello without it).
 inline constexpr const char* kRoomSize = "M";
+// In a hello that opens a room on a relay: how far, in meters, a machine in it is told of the
+// others' objects (interest management, net/interest.hpp; 0 or absent: every pose to every
+// machine, as a relay that does not know of it does with any number here).
+inline constexpr const char* kInterestRadius = "R";
 inline constexpr const char* kVersion = "v";  // in every first message of a connection: kProtocolVersion
 inline constexpr const char* kGameMessage = "m";
 inline constexpr const char* kPose = "o";     // where an object is (NetworkSync): its pose in kData (pose_codec.hpp)
@@ -142,6 +146,9 @@ inline constexpr const char* kAsking = "q";   // relay to opener: newcomer kFrom
 inline constexpr const char* kVerdict = "v";  // opener to relay: newcomer kTo is let in (kData), or not and why
 // The opener's game lets machine kTo go (one late to load a level, see NetworkSession::dismiss).
 inline constexpr const char* kDismiss = "u";
+// Opener to relay: the room's interest radius is now kData meters (kInterestRadius in its
+// hello said it when the room opened). A relay that does not know of it lets it go by.
+inline constexpr const char* kInterest = "R";
 // Reconnecting. In a welcome: the token that gets this machine's place back should its connection
 // drop, and for how many seconds the game holds it (kWindow). In a hello: the token of the place
 // to get back, instead of a new one.
