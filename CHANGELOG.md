@@ -197,6 +197,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - `redgem assets` (and MCP `asset_search`) finds a script by the class and module names it
   defines: searching `OrcBrain` finds the script with `class OrcBrain`, read from its
   `class`/`module` lines without running it.
+- MCP's `game_net` holds the datagrams too: a guest's poses and input commands are held its
+  link's `latency_ms`, varying by its `jitter_ms` from datagram to datagram (its `guest_links`
+  settings, when given), and the host's or the server's are held the run's lag and jitter, the
+  same to every guest, as their `drop_percent` already was. The answer says what the host's or
+  the server's datagrams met when the guests have settings of their own.
 
 ### Changed
 
