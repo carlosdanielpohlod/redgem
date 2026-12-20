@@ -238,8 +238,7 @@ std::string read_interest_radius(const nlohmann::json& json, GameSettings& setti
     return {};
   }
   return std::string(kGameSettingsFile) + ": network." + kInterestRadiusKey + " must be a number from 0 to " +
-         std::to_string(static_cast<int>(net::kMostInterestRadius)) +
-         "; every machine is told of every pose";
+         std::to_string(static_cast<int>(net::kMostInterestRadius)) + "; every machine is told of every pose";
 }
 
 void read_physics(const nlohmann::json& json, GameManifest& manifest) {
@@ -398,9 +397,8 @@ GameManifest read_game_manifest(const std::filesystem::path& game_dir) {
 
 std::vector<std::string> network_problems(const GameManifest& manifest) {
   std::vector<std::string> problems;
-  for (const std::string* error :
-       {&manifest.send_hz_error, &manifest.max_players_error, &manifest.max_rewind_error,
-        &manifest.interest_radius_error}) {
+  for (const std::string* error : {&manifest.send_hz_error, &manifest.max_players_error, &manifest.max_rewind_error,
+                                   &manifest.interest_radius_error}) {
     if (!error->empty()) problems.push_back(*error);
   }
   return problems;
