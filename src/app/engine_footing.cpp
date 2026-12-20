@@ -29,6 +29,39 @@ void add_bodies(const Scene& scene, const PhysicsWorld& physics, ObjectId id, st
   for (const ObjectId child : scene.at(id).children) add_bodies(scene, physics, child, bodies);
 }
 
+// How a body is placed and turned in the physics, its object being drawn at `drawn`.
+Transform pose_of(const PhysicsWorld& physics, ObjectId body, const Transform& drawn) {
+  Transform pose = physics.body_pose(body).value_or(drawn);
+  // (A character's capsule does not turn with it.)
+  if (physics.body_type(body) == BodyType::Character) pose.rotation = drawn.rotation;
+  return pose;
+}
+
+// A place on a body, where that body is drawn.
+GroundSpot as_drawn(const RaycastHit& hit, const Transform& body, const Transform& drawn) {
+  const Quat turn = drawn.rotation * conjugate(body.rotation);
+  return {drawn.position + rotate(turn, hit.point - body.position), rotate(turn, hit.normal)};
+}
+
+bool can_stand_on(Vec3 normal) { return normal.y >= kLeastFacingUp; }
+
+// The same surface, taken as flat, straight under (or over) a point.
+GroundSpot straight_under(Vec3 from, GroundSpot spot) {
+  const Vec3 aside = from - spot.point;
+  spot.point = {from.x, spot.point.y - (spot.normal.x * aside.x + spot.normal.z * aside.z) / spot.normal.y, from.z};
+  return spot;
+}
+
+// The place under a foot of the surface a ray met, if a foot stands there. (What was put far from
+// its body since the last step is not under the foot any more.)
+std::optional<GroundSpot> stood_on(Vec3 from, float reach, const GroundSpot& met) {
+  if (!can_stand_on(met.normal)) return std::nullopt;
+  const GroundSpot spot = straight_under(from, met);
+  const float down = from.y - spot.point.y;
+  const bool in_reach = down >= 0.0f && down <= reach;
+  return in_reach ? std::optional<GroundSpot>(spot) : std::nullopt;
+}
+
 }  // namespace
 
 bool Engine::stands(ObjectId body) const {
@@ -41,11 +74,11 @@ float Engine::sole_height(ObjectId character, ObjectId body, const PlantOptions&
   const float origin = scene_.world_transform(character).position.y;
   if (options.sole) return origin + *options.sole;
   const std::optional<Bounds> bounds = body != kNoObject ? physics_->body_bounds(body) : std::nullopt;
-  const std::optional<Vec3> placed = body != kNoObject ? physics_->body_position(body) : std::nullopt;
+  const std::optional<Transform> placed = body != kNoObject ? physics_->body_pose(body) : std::nullopt;
   const bool has_collider = bounds && placed;
   if (!has_collider) return origin;
   // (From where the object is now: a kinematic body gets there with the next step.)
-  const float bottom = scene_.world_transform(body).position.y + bounds->min.y - placed->y;
+  const float bottom = scene_.world_transform(body).position.y + bounds->min.y - placed->position.y;
   // (The physics holds a character's capsule this far over what it stands on.)
   const bool hovers = physics_->body_type(body) == BodyType::Character;
   return bottom - (hovers ? config::kCharacterPadding : 0.0f);
@@ -56,11 +89,11 @@ std::optional<GroundSpot> Engine::ground_below(Vec3 from, float reach, const Que
   const std::vector<RaycastHit> hits = physics_->raycast_all(from, Vec3::up() * -1.0f, reach, filter);
   const auto hit =
       std::find_if(hits.begin(), hits.end(), [](const RaycastHit& each) { return each.distance > kLeastRay; });
-  const bool stands_there = hit != hits.end() && hit->normal.y >= kLeastFacingUp;
-  if (!stands_there) return std::nullopt;
-  const Vec3 drawn = render_poses_.drawn(scene_, hit->object, drawn_share()).position;
-  const Vec3 ahead = drawn - physics_->body_position(hit->object).value_or(drawn);
-  return GroundSpot{hit->point + ahead, hit->normal, scene_.handle(hit->object)};
+  if (hit == hits.end()) return std::nullopt;
+  const Transform drawn = render_poses_.drawn(scene_, hit->object, drawn_share());
+  std::optional<GroundSpot> spot = stood_on(from, reach, as_drawn(*hit, pose_of(*physics_, hit->object, drawn), drawn));
+  if (spot) spot->object = scene_.handle(hit->object);
+  return spot;
 }
 
 std::optional<Transform> Engine::drawn_place(ObjectHandle object) const {

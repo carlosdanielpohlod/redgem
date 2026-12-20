@@ -118,6 +118,7 @@ class FootPlants {
 
   Plant* with_hips(ObjectHandle hips);
   const Plant* under(const Scene& scene, ObjectId object) const;
+  static bool carries(const Scene& scene, ObjectId object, const Plant& plant);
   static float lifted_at_once(const Plant& plant, const Footing& footing);
   static std::optional<Vec3> carried(const Contact& contact, const Footing& footing);
   static std::optional<Contact> contact_at(const std::optional<GroundSpot>& spot, const Footing& footing);
@@ -126,6 +127,7 @@ class FootPlants {
   static std::vector<Foot> feet_of(const Scene& scene, const Plant& plant, const std::vector<ObjectId>& feet);
   static void ease_weight(Plant& plant, const Footing& footing, float dt);
   static void find_under(const Scene& scene, Plant& plant, const Footing& footing, float dt);
+  static void ease_hips(Plant& plant, float down, const Follow& follow);
   static void ease_foot(Foot& foot, const std::optional<GroundSpot>& spot, float base, const Follow& follow);
   void place(Scene& scene, Plant& plant);
   static ReachGoal goal_of(const Scene& scene, const Plant& plant, const Foot& foot);

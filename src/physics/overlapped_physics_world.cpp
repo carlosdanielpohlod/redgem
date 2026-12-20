@@ -49,8 +49,8 @@ std::vector<ContactEvent> OverlappedPhysicsWorld::drain_events() { return settle
 std::optional<Bounds> OverlappedPhysicsWorld::body_bounds(ObjectId object) const {
   return settled().body_bounds(object);
 }
-std::optional<Vec3> OverlappedPhysicsWorld::body_position(ObjectId object) const {
-  return settled().body_position(object);
+std::optional<Transform> OverlappedPhysicsWorld::body_pose(ObjectId object) const {
+  return settled().body_pose(object);
 }
 Vec3 OverlappedPhysicsWorld::velocity(ObjectId object) const { return settled().velocity(object); }
 void OverlappedPhysicsWorld::set_velocity(ObjectId object, Vec3 velocity) { settled().set_velocity(object, velocity); }

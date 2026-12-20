@@ -6,6 +6,7 @@
 #include <functional>
 #include <vector>
 
+#include "scene/props.hpp"
 #include "scene/scene_desc.hpp"
 
 using namespace redgem;
@@ -228,6 +229,61 @@ TEST_CASE("a body that goes up a step at once does not take its feet and hips al
     walker.frame();
     CHECK(std::fabs(walker.at(kLeftFoot).y - (left.y + kRiser)) < kTolerance);
   }
+}
+
+TEST_CASE("feet on their way back to the clips go up a step with no snap either") {
+  Walker walker;
+  walker.frame(kSettled);
+  walker.plants.lift(walker.scene, kBody);
+  walker.frame();
+  const float hips = walker.at(kHips).y;
+  walker.plants.undo(walker.scene);
+  walker.scene.at(kBody).local.position.y += kRiser;
+  walker.ground = [](Vec3 from) { return GroundSpot{{from.x, kRiser, from.z}}; };
+  walker.frame();
+  CHECK(walker.at(kHips).y - hips < kRiser / 2);
+}
+
+TEST_CASE("a steep rock under one foot is no slope the body walks on") {
+  Walker walker;
+  // Flat ground a little under the soles, and a rock level with them under the right foot.
+  walker.ground = [](Vec3 from) {
+    const bool rock = from.x > kSide / 2;
+    return rock ? GroundSpot{{from.x, 0.0f, from.z}, normalize(Vec3{0.0f, 0.5f, 0.87f})}
+                : GroundSpot{{from.x, -kSide, from.z}};
+  };
+  walker.frame(kSettled);
+  const float hips = walker.at(kHips).y;
+  walker.plants.undo(walker.scene);
+  walker.scene.at(kBody).local.position.z -= kSide;
+  walker.frame();
+  CHECK(std::fabs(walker.at(kHips).y - hips) < kTolerance);
+}
+
+TEST_CASE("an object lifts the feet it planted, not those of a character it carries") {
+  Walker walker;
+  FootPlants plants;
+  // (The left shin and toe for a rider's leg, planted first; the hips carry it.)
+  for (const ObjectId character : {kBody, kHips}) {
+    walker.scene.at(character).props[props::kBody] = std::string(props::kBodyCharacter);
+  }
+  plants.plant(walker.scene, kHips, {kLeftToe}, Walker::options());
+  plants.plant(walker.scene, kBody, {kRightFoot}, Walker::options());
+  plants.lift(walker.scene, kBody);
+  plants.apply(walker.scene);
+  CHECK(plants.planted(walker.scene, kHips));
+  CHECK_FALSE(plants.planted(walker.scene, kBody));
+}
+
+TEST_CASE("an object lifts its own feet first, when what it carries is told by no body") {
+  Walker walker;
+  FootPlants plants;
+  plants.plant(walker.scene, kHips, {kLeftToe}, Walker::options());
+  plants.plant(walker.scene, kBody, {kRightFoot}, Walker::options());
+  plants.lift(walker.scene, kBody);
+  plants.apply(walker.scene);
+  // (The rider's are still there: lifted, with nothing to ease, they would be gone.)
+  CHECK(plants.planted(walker.scene, kHips));
 }
 
 TEST_CASE("feet stay on a lift that goes up, unevenly from frame to frame") {

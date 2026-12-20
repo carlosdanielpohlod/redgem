@@ -174,6 +174,50 @@ TEST_CASE("feet stay on a board that turns under them") {
   CHECK(game.worst() < 0.025f);
 }
 
+// What a script does to the board in each update: it is drawn a step before its body gets there.
+void move_board(LegsGame& game, const std::string& code) {
+  game.run("Mover = Class.new(Behaviour) do\n  def update(dt)\n    " + code +
+           "\n  end\nend\nScene.find('Board').add_component(Mover)");
+}
+
+// The most meters an ankle is off where it belongs over the board's top, along the way that faces.
+constexpr const char* kOffBoard =
+    "board = Scene.find('Board').transform; %w[LeftFoot RightFoot].map { |name| "
+    "((Scene.find(name).transform.position - board.position).dot(board.up) - 0.2).abs }.max";
+
+NodeDesc board() { return node("Board", {0, 1, 0}, {8, 0.2f, 4}, moving("kinematic")); }
+
+TEST_CASE("feet stand on a turning board where it is drawn") {
+  LegsGame game(board(), "character", {2, 2.2f, 0});
+  game.run(kPlant);
+  frames(*game.engine, kOneSecond);
+  move_board(game, "transform.rotation = Vector3.new(0, 0, @angle = (@angle || 0) + 60 * dt)");
+  frames(*game.engine, kOneSecond / 4);
+  CHECK(std::stof(game.run(kOffBoard)) < 0.02f);
+}
+
+TEST_CASE("feet stand on a sloped board that goes sideways where it is drawn") {
+  NodeDesc sloped = board();
+  sloped.local.rotation = quat_from_axis_angle({0, 0, 1}, degrees_to_radians(20));
+  LegsGame game(sloped, "character", {0, 1.5f, 0});
+  game.run(kPlant);
+  frames(*game.engine, kOneSecond);
+  CHECK(std::stof(game.run(kOffBoard)) < 0.02f);
+  move_board(game, "transform.position += Vector3.new(6 * dt, 0, 0)");
+  frames(*game.engine, kOneSecond / 4);
+  CHECK(std::stof(game.run(kOffBoard)) < 0.02f);
+}
+
+TEST_CASE("ground sent far away takes no hips along") {
+  LegsGame game(board(), "character", {2, 2.2f, 0});
+  game.run(kPlant);
+  frames(*game.engine, kOneSecond);
+  move_board(game, "transform.position = Vector3.new(0, -20, 0)");
+  frames(*game.engine, 1);
+  CHECK(game.run("(Scene.find('Hips').transform.position - Scene.find('Body').transform.position).length < 0.1") ==
+        "true");
+}
+
 TEST_CASE("a body put somewhere else, a little higher, has its feet and hips there at once") {
   LegsGame game(node("FarStep", {20, 0.15f, 0}, {4, 0.3f, 4}, solid()), "kinematic", {0, 0.9f, 0});
   game.run(kPlant);

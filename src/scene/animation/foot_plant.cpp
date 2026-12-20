@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "scene/props.hpp"
+
 namespace redgem {
 namespace {
 
@@ -45,6 +47,28 @@ std::optional<GroundSpot> spot_under(Vec3 ankle, const Footing& footing, float s
   Vec3 from = ankle + footing.shift;
   from.y = footing.base.y + step;
   return footing.ground_under(from, kTwo * step);
+}
+
+// The character's body an object is of: itself or the nearest it hangs from; none without one.
+ObjectId carrier_of(const Scene& scene, ObjectId object) {
+  for (ObjectId id = object; id != kNoObject; id = scene.at(id).parent) {
+    if (get_string(scene.at(id).props, props::kBody) == props::kBodyCharacter) return id;
+  }
+  return kNoObject;
+}
+
+// Whether `hips` are of another character than `object`, as a rider's under a horse are.
+bool of_another(const Scene& scene, ObjectId object, ObjectId hips) {
+  const ObjectId carrier = carrier_of(scene, object);
+  return carrier != kNoObject && carrier != carrier_of(scene, hips);
+}
+
+// A place with the slope of the ground under the body, if there is any: that is what the body walks
+// on, and not a steep rock under one foot.
+std::optional<GroundSpot> sloped_as(std::optional<GroundSpot> spot, const std::optional<GroundSpot>& middle) {
+  const bool both = spot && middle;
+  if (both) spot->normal = middle->normal;
+  return spot;
 }
 
 // The turn that leans a foot from flat ground to ground that faces `normal`.
@@ -117,14 +141,25 @@ void FootPlants::lift(const Scene& scene, ObjectId character) {
 
 bool FootPlants::planted(const Scene& scene, ObjectId character) const { return under(scene, character) != nullptr; }
 
-// The plant of the legs an object carries, whichever object of the character they were planted from.
+// The plant of the legs an object carries: the one it planted, or else one planted from another
+// object of the same character.
 const FootPlants::Plant* FootPlants::under(const Scene& scene, ObjectId object) const {
-  const auto found = std::find_if(plants_.begin(), plants_.end(), [&](const Plant& plant) {
-    const ObjectId hips = scene.resolve(plant.hips);
-    const bool kept = plant.character != kNoHandle && hips != kNoObject;
-    return kept && scene.would_cycle(object, hips);  // (the hips are under it)
-  });
-  return found != plants_.end() ? &*found : nullptr;
+  const ObjectHandle handle = scene.handle(object);
+  const Plant* carried = nullptr;
+  for (const Plant& plant : plants_) {
+    if (!carries(scene, object, plant)) continue;
+    if (plant.character == handle) return &plant;
+    const bool first_of_it = carried == nullptr && !of_another(scene, object, scene.resolve(plant.hips));
+    if (first_of_it) carried = &plant;
+  }
+  return carried;
+}
+
+// Whether the hips of a plant that is somebody's are under an object.
+bool FootPlants::carries(const Scene& scene, ObjectId object, const Plant& plant) {
+  const ObjectId hips = scene.resolve(plant.hips);
+  const bool kept = plant.character != kNoHandle && hips != kNoObject;
+  return kept && scene.would_cycle(object, hips);
 }
 
 FootPlants::Plant* FootPlants::find(const Scene& scene, ObjectId character) {
@@ -159,8 +194,8 @@ void FootPlants::find_ground(const Scene& scene, float dt, const FootingOf& foot
     if (!whole(scene, plant)) continue;
     const Footing footing = footing_of(scene.resolve(plant.character), scene.resolve(plant.hips), plant.options);
     ease_weight(plant, footing, dt);
-    const bool follows = plant.held && footing.standing;
-    if (follows) {
+    // (Feet on their way back to the clips follow the ground too, or stairs would show in them.)
+    if (footing.standing) {
       find_under(scene, plant, footing, dt);
     } else {
       plant.base.reset();
@@ -179,7 +214,8 @@ void FootPlants::ease_weight(Plant& plant, const Footing& footing, float dt) {
 void FootPlants::find_under(const Scene& scene, Plant& plant, const Footing& footing, float dt) {
   const Follow follow{lifted_at_once(plant, footing), 1.0f - std::exp(-dt * kFollowRate)};
   const float base = footing.base.y;
-  std::optional<GroundSpot> nearest = spot_under(footing.base - footing.shift, footing, plant.options.step);
+  const std::optional<GroundSpot> middle = spot_under(footing.base - footing.shift, footing, plant.options.step);
+  std::optional<GroundSpot> nearest = middle;
   float lowest = base;
   for (Foot& foot : plant.feet) {
     const std::optional<GroundSpot> spot = spot_under(ankle_of(scene, foot.bone), footing, plant.options.step);
@@ -187,10 +223,16 @@ void FootPlants::find_under(const Scene& scene, Plant& plant, const Footing& foo
     lowest = std::min(lowest, spot ? spot->point.y : base);
     nearest = nearer(nearest, spot, base);
   }
-  // (The body goes up a step of stairs at once: the hips and the feet stay behind, and follow.)
-  plant.drop += follow.rise + (base - lowest - plant.drop - follow.rise) * follow.share;
+  ease_hips(plant, base - lowest, follow);
   plant.base = footing.base;
-  plant.contact = contact_at(nearest, footing);
+  plant.contact = contact_at(sloped_as(nearest, middle), footing);
+}
+
+// The hips go `down` to let the lower foot reach. The body goes up a step of stairs at once: they
+// and the feet stay behind, and follow.
+void FootPlants::ease_hips(Plant& plant, float down, const Follow& follow) {
+  plant.drop += follow.rise;
+  plant.drop += (down - plant.drop) * follow.share;
 }
 
 std::optional<FootPlants::Contact> FootPlants::contact_at(const std::optional<GroundSpot>& spot,
