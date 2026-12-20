@@ -38,10 +38,14 @@ float width_of(const std::vector<ShapedGlyph>& glyphs) {
 }
 }  // namespace
 
-TEST_CASE("Arabic letters join, and lam-alef is one glyph") {
+TEST_CASE("Arabic letters join into their contextual forms") {
   LoadedFace arabic(kArabicFont);
   REQUIRE(arabic.face.usable());
-  CHECK(arabic.face.shape("لا", true, script_of(0x644)).size() == 1);  // lam, alef
+  // Lam-alef: Amiri draws the pair as two joined contextual forms, neither the isolated letter.
+  const std::vector<ShapedGlyph> lam_alef = arabic.face.shape("لا", true, script_of(0x644));
+  REQUIRE(lam_alef.size() == 2);
+  CHECK(lam_alef[0].glyph != arabic.face.glyph_for(0x627));
+  CHECK(lam_alef[1].glyph != arabic.face.glyph_for(0x644));
   const std::vector<ShapedGlyph> joined = arabic.face.shape("بب", true, script_of(kBeh));
   REQUIRE(joined.size() == 2);
   // Neither beh keeps its isolated form: one is final, the other initial.
@@ -53,7 +57,7 @@ TEST_CASE("Arabic letters join, and lam-alef is one glyph") {
 TEST_CASE("a shaped right-to-left run comes back in drawing order") {
   LoadedFace arabic(kArabicFont);
   const std::vector<ShapedGlyph> glyphs = arabic.face.shape("سلام", true, script_of(0x633));
-  REQUIRE(glyphs.size() == 3);  // seen, the lam-alef ligature, meem
+  REQUIRE(glyphs.size() == 4);  // seen, lam, alef, meem, drawn last letter first
   CHECK(glyphs.front().cluster > glyphs.back().cluster);
   CHECK(width_of(glyphs) > 0.0f);
 }
