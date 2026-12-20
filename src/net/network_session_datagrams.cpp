@@ -164,19 +164,27 @@ bool NetworkSession::goes_unreliably(const nlohmann::json& message) const {
   return message[kKind] == kPose ? unreliable_turn_ : is_input_talk(message);
 }
 
-bool NetworkSession::deliver_pose(const nlohmann::json& message, const nlohmann::json& whole) {
-  if (relaying()) return deliver_pose_as_host(message, whole);
+bool NetworkSession::deliver_pose(const nlohmann::json& message, const nlohmann::json& whole, const std::string& key,
+                                  Vec3 position) {
+  if (relaying()) return deliver_pose_as_host(message, whole, key, position);
   Link& host = links_.front();
   if (!host.datagrams || !host.datagrams->add(packed(whole))) host.connection.send(message);
   return true;
 }
 
-bool NetworkSession::deliver_pose_as_host(const nlohmann::json& message, const nlohmann::json& whole) {
+bool NetworkSession::deliver_pose_as_host(const nlohmann::json& message, const nlohmann::json& whole,
+                                          const std::string& key, Vec3 position) {
   const std::vector<std::uint8_t> changed = packed(stamped(message, clock_));
   const std::vector<std::uint8_t> all_of_it = packed(stamped(whole, clock_));
   for (Link& link : links_) {
     if (!link.is_another_than(id_)) continue;
-    if (!link.datagrams || !link.datagrams->add(all_of_it)) link.connection.send_packed(changed);
+    // Out of reach of this object, a machine is told nothing of it; one it just came in reach
+    // of is sent it whole even over TCP, whose poses otherwise say only what changed.
+    const PoseReach reach = interest_.reach(link.peer, id_, key, position);
+    if (reach == PoseReach::Skip) continue;
+    if (!link.datagrams || !link.datagrams->add(all_of_it)) {
+      link.connection.send_packed(reach == PoseReach::Whole ? all_of_it : changed);
+    }
   }
   return true;
 }

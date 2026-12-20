@@ -80,7 +80,9 @@ bool NetworkSession::send_pose(const std::string& key, Vec3 position, Quat rotat
   const std::int64_t number = ++pose_number_;
   const nlohmann::json message = with_acked_input(pose_message(encoded(update), id_, number), acked);
   const PoseUpdate whole = datagram_pose(key, position, rotation, update);
-  return deliver_pose(message, with_acked_input(pose_message(encoded(whole), id_, number), acked));
+  // Where this machine's objects are is what the others' reach is judged from, hosting.
+  if (relaying() && interest_.enabled()) interest_.track(id_, key, position);
+  return deliver_pose(message, with_acked_input(pose_message(encoded(whole), id_, number), acked), key, position);
 }
 
 void NetworkSession::hear_from_game(const nlohmann::json& message, std::vector<NetworkEvent>& events) {
@@ -120,6 +122,51 @@ void NetworkSession::relay_checked_pose(Link& link, const nlohmann::json& passed
   check_and_relay_pose(link, *update, *claimed, passed, events);
 }
 
+void NetworkSession::relay_interest_pose(Link& link, const nlohmann::json& passed, std::vector<NetworkEvent>& events) {
+  const auto update = decoded(passed[kData].get_binary());
+  if (!update) {  // not a pose: as without interest management, nobody makes anything of it
+    if (pass_on(link.peer, passed.value(kTo, kEveryone), passed)) hear_from_game(passed, events);
+    return;
+  }
+  const auto claimed = poses_.heard.take(link.peer, *update, pose_number_in(passed).value_or(0));
+  if (!claimed) {
+    queue_for_everyone_but(link.peer, passed);  // where it is is not known yet: everyone hears it
+    return;
+  }
+  interest_.track(link.peer, update->key, claimed->position);
+  const std::int64_t number = pose_number_in(passed).value_or(0);
+  const nlohmann::json whole = with_acked_input(
+      stamped(pose_message(encoded(whole_pose(*update, *claimed)), link.peer, number), clock_),
+      acked_input_in(passed));
+  queue_pose(link.peer, update->key, claimed->position, passed, whole);
+  events.push_back(
+      NetworkEvent::message(link.peer, kPoseMessageName, placement(*update, *claimed, acked_input_in(passed)),
+                            clock_));
+}
+
+void NetworkSession::queue_pose(int from, const std::string& key, Vec3 position, const nlohmann::json& as_sent,
+                                const nlohmann::json& whole) {
+  if (!interest_.enabled()) return queue_for_everyone_but(from, as_sent);
+  const bool unreliable = goes_unreliably(as_sent);
+  std::optional<std::vector<std::uint8_t>> sent_bytes;
+  std::optional<std::vector<std::uint8_t>> whole_bytes;
+  for (Link& link : links_) {
+    if (!link.is_another_than(from)) continue;
+    switch (interest_.reach(link.peer, from, key, position)) {
+      case PoseReach::Skip:
+        break;
+      case PoseReach::AsSent:
+        if (!sent_bytes) sent_bytes = packed(as_sent);
+        send_packed_on(link, *sent_bytes, unreliable);
+        break;
+      case PoseReach::Whole:
+        if (!whole_bytes) whole_bytes = packed(whole);
+        send_packed_on(link, *whole_bytes, unreliable);
+        break;
+    }
+  }
+}
+
 void NetworkSession::check_and_relay_pose(Link& link, const PoseUpdate& update, const Pose& claimed,
                                           const nlohmann::json& passed, std::vector<NetworkEvent>& events) {
   if (placed_.from_before(link.peer, update.key, claimed.position)) return drop_late_pose(link.peer, update.key);
@@ -134,14 +181,22 @@ void NetworkSession::check_and_relay_pose(Link& link, const PoseUpdate& update, 
 void NetworkSession::relay_pose(int from, const PoseUpdate& update, const Pose& shown, const nlohmann::json& passed,
                                 bool valid) {
   const auto source = std::make_pair(from, update.key);
+  if (interest_.enabled()) interest_.track(from, update.key, shown.position);
+  const std::int64_t number = pose_number_in(passed).value_or(0);
+  // The pose whole, where the host believes it: what a machine it just came in reach of is
+  // sent, and what everyone is sent while the others place it there (below).
+  const auto whole = [&] {
+    return with_acked_input(stamped(pose_message(encoded(whole_pose(update, shown)), from, number), clock_),
+                            acked_input_in(passed));
+  };
   if (passes_as_sent(source, update, valid)) {
     diverged_.erase(source);
-    queue_for_everyone_but(from, passed);
+    queue_pose(from, update.key, shown.position, passed, interest_.enabled() ? whole() : passed);
     return;
   }
   if (diverged_of(from) < kMaxDivergedObjects) diverged_.insert(source);
-  const std::int64_t number = pose_number_in(passed).value_or(0);
-  queue_for_everyone_but(from, stamped(pose_message(encoded(whole_pose(update, shown)), from, number), clock_));
+  const nlohmann::json believed = whole();
+  queue_pose(from, update.key, shown.position, believed, believed);
 }
 
 bool NetworkSession::passes_as_sent(const std::pair<int, std::string>& source, const PoseUpdate& update,
@@ -160,6 +215,7 @@ void NetworkSession::correct(Link& link, const std::string& key, Vec3 position, 
 void NetworkSession::place_object(int owner, const std::string& key, Vec3 position) {
   movement_.place(owner, key, position);
   placed_.place(owner, key, position);
+  if (interest_.enabled()) interest_.track(owner, key, position);
 }
 
 void NetworkSession::drop_late_pose(int peer, const std::string& key) {

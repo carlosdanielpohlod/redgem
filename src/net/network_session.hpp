@@ -18,6 +18,7 @@
 #include "net/byte_allowance.hpp"
 #include "net/connection.hpp"
 #include "net/input_window.hpp"
+#include "net/interest.hpp"
 #include "net/datagram/datagram_channel.hpp"
 #include "net/datagram/impaired_link.hpp"
 #include "net/datagram/shared_datagram_port.hpp"
@@ -206,6 +207,15 @@ class NetworkSession {
   // off (as it starts). It lasts while hosting other games, until turned off. (In a room on a
   // relay the relay passes the poses on: nothing is checked there.)
   void validate_movement(const MovementRules& rules);
+  // Interest management (see net/interest.hpp), on the machine hosting directly or a dedicated
+  // server's room: with a `radius` in meters, a pose goes only to the machines with an object
+  // of their own within it of the object posed (a machine with none the host knows of hears of
+  // everything). 0, the default, sends every pose to every machine. The host hears every pose
+  // itself, and game messages are never filtered. It lasts while hosting other games, until
+  // changed. (In a room on a relay the relay passes the poses on, and nothing is filtered
+  // there.)
+  void set_interest_radius(float radius) { interest_.set_radius(radius); }
+  float interest_radius() const { return interest_.radius(); }
   const MovementRules& movement_rules() const { return movement_.rules(); }
   // How many violations of the movement rules machine `peer` was caught at in this game.
   int movement_violations(int peer) const { return movement_.violations(peer); }
@@ -411,8 +421,10 @@ class NetworkSession {
   // an input command or its ack.
   bool goes_unreliably(const nlohmann::json& message) const;
   // A pose of this machine: `message` (what changed) for links on TCP, `whole` for those on datagrams.
-  bool deliver_pose(const nlohmann::json& message, const nlohmann::json& whole);
-  bool deliver_pose_as_host(const nlohmann::json& message, const nlohmann::json& whole);
+  bool deliver_pose(const nlohmann::json& message, const nlohmann::json& whole, const std::string& key,
+                    Vec3 position);
+  bool deliver_pose_as_host(const nlohmann::json& message, const nlohmann::json& whole, const std::string& key,
+                            Vec3 position);
   // The whole pose of an object that goes over datagrams, with its animation when that is news or
   // was not long ago (kRepeatedAnimationPoses).
   PoseUpdate datagram_pose(const std::string& key, Vec3 position, Quat rotation, const PoseUpdate& update);
@@ -528,6 +540,14 @@ class NetworkSession {
   static bool oversized_input(const nlohmann::json& message);
   // A pose from the machine at `link`, checked, passed on to everyone as the host believes it.
   void relay_checked_pose(Link& link, const nlohmann::json& passed, std::vector<NetworkEvent>& events);
+  // A pose from the machine at `link`, passed on to the machines in reach of it (interest
+  // management, unchecked): the host hears it, and where the object is is remembered.
+  void relay_interest_pose(Link& link, const nlohmann::json& passed, std::vector<NetworkEvent>& events);
+  // Sends machine `from`'s pose of `key` at `position` on to the machines in reach of it:
+  // `as_sent` to those that heard the poses before, `whole` to one it just came in reach of.
+  // With no radius set, `as_sent` goes to everyone else, as every pose always did.
+  void queue_pose(int from, const std::string& key, Vec3 position, const nlohmann::json& as_sent,
+                  const nlohmann::json& whole);
   // Checks a decoded pose against where the object was and may go, then passes it on as the host
   // believes it.
   void check_and_relay_pose(Link& link, const PoseUpdate& update, const Pose& claimed, const nlohmann::json& passed,
@@ -709,6 +729,7 @@ class NetworkSession {
   };
   std::unordered_map<std::string, RepeatedAnimation> repeated_animations_;
   MovementValidator movement_;  // its rules last while hosting other games, until turned off
+  InterestFilter interest_;     // whose poses go to whom, hosting (its radius lasts likewise)
   // The objects (machine, key) the others place where the host believes them, not where their
   // machine does (see relay_pose).
   std::set<std::pair<int, std::string>> diverged_;

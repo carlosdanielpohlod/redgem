@@ -9,6 +9,7 @@
 #include "app/android/android_settings.hpp"
 #include "app/prefab_budget.hpp"
 #include "core/config.hpp"
+#include "net/interest.hpp"
 #include "net/movement_rules.hpp"
 #include "net/wire.hpp"
 #include "net/secure/server_pins.hpp"
@@ -68,6 +69,11 @@ struct GameSettings {
   // dedicated server hosts and plays nobody), from net::kMinRoomSize to kMostPlayers:
   //   "network": {"max_players": 32}
   int max_players = net::kDefaultRoomSize;
+  // How far, in meters, a machine is told of the others' objects (interest management, see
+  // net/interest.hpp): a pose goes only to machines with an object of their own that near it.
+  // 0, the default, tells every machine of every pose.
+  //   "network": {"interest_radius": 60}
+  float interest_radius = 0.0f;
   // Which bodies collide with which: the "physics" section (see physics/collision_layers.hpp).
   CollisionLayers collision_layers;
   // How many threads solve the game's physics: the "threads" key of the "physics" section (see
@@ -132,6 +138,9 @@ struct GameManifest {
   // What is wrong with the "network" section's "max_players"; empty when it can be used or there
   // is none. (Games hold net::kDefaultRoomSize players instead; `redgem check` refuses it.)
   std::string max_players_error;
+  // What is wrong with the "network" section's "interest_radius"; empty when it can be used or
+  // there is none. (Every machine is told of every pose instead; `redgem check` refuses it.)
+  std::string interest_radius_error;
   // What is wrong with "prefab_budget_mb"; empty when it can be used or the file has none. (The
   // prefabs get the engine's budgets instead; `redgem check` refuses it.)
   std::string prefab_budget_error;
@@ -154,7 +163,8 @@ struct GameManifest {
 GameManifest read_game_manifest(const std::filesystem::path& game_dir);
 // What is wrong with the "physics" section, a line each (its layers', then its body limit's).
 std::vector<std::string> physics_problems(const GameManifest& manifest);
-// What is wrong with the "network" section, a line each (its send rate's, then its room size's).
+// What is wrong with the "network" section, a line each (its send rate's, its room size's,
+// its interest radius's).
 std::vector<std::string> network_problems(const GameManifest& manifest);
 
 // Whether a text can be a game's id: small letters, digits, '.', '-' and '_', starting and ending

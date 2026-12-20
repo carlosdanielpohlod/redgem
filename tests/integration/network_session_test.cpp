@@ -739,3 +739,61 @@ TEST_CASE("a machine that joins hears the others' objects whole, though they onl
   REQUIRE(lone.table.until([&] { return poses_heard(lone.table, late_seat).size() == 1; }));
   CHECK(poses_heard(lone.table, late_seat).back().data[1][0].get<float>() == doctest::Approx(5.0f));
 }
+
+TEST_CASE("with an interest radius, a pose goes only to machines with an object of their own near it") {
+  Party party(false);  // over TCP alone: what changed is what travels, unless told whole
+  party.host.set_interest_radius(10.0f);
+  const redgem::Quat facing = redgem::Quat::identity();
+  const auto heard = [&party](std::size_t seat, const char* key) {
+    std::vector<NetworkEvent> poses;
+    for (const NetworkEvent& event : poses_heard(party.table, seat)) {
+      if (event.data[0] == key) poses.push_back(event);
+    }
+    return poses;
+  };
+  const auto settle = [&party] {
+    int rounds = 0;
+    party.table.until([&rounds] { return ++rounds == kSettleRounds; });
+  };
+  // Each guest's hero, far apart: the host hears both, and knows where each machine is.
+  REQUIRE(party.first.send_pose("hero-2", {0.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(party.second.send_pose("hero-3", {100.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(party.table.until([&] {
+    return heard(Party::kHostSeat, "hero-2").size() == 1 && heard(Party::kHostSeat, "hero-3").size() == 1;
+  }));
+  settle();
+  const std::size_t second_heard = heard(Party::kSecondSeat, "hero-2").size();
+  const std::size_t first_heard = heard(Party::kFirstSeat, "hero-3").size();
+  // Both heroes move a little. The host hears both moves; neither guest hears of the other's.
+  REQUIRE(party.first.send_pose("hero-2", {1.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(party.second.send_pose("hero-3", {101.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(party.table.until([&] {
+    return heard(Party::kHostSeat, "hero-2").size() == 2 && heard(Party::kHostSeat, "hero-3").size() == 2;
+  }));
+  settle();
+  CHECK(heard(Party::kSecondSeat, "hero-2").size() == second_heard);
+  CHECK(heard(Party::kFirstSeat, "hero-3").size() == first_heard);
+  // The host's own object likewise: near the first guest, far from the second.
+  REQUIRE(party.host.send_pose("lift", {0.0f, 5.0f, 0.0f}, facing));
+  REQUIRE(party.table.until([&] { return heard(Party::kFirstSeat, "lift").size() == 1; }));
+  settle();
+  CHECK(heard(Party::kSecondSeat, "lift").empty());
+  // A game message is never filtered.
+  REQUIRE(party.first.send("hit", 1));
+  REQUIRE(party.table.until([&] {
+    for (const NetworkEvent& event : party.table.events[Party::kSecondSeat]) {
+      if (event.kind == NetworkEvent::Kind::Message && event.name == "hit") return true;
+    }
+    return false;
+  }));
+  // The second guest comes near. The next pose of the first guest's hero reaches it whole, where
+  // the hero is, though the hero only said what changed; the move after adds up from there.
+  REQUIRE(party.second.send_pose("hero-3", {5.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(party.table.until([&] { return heard(Party::kHostSeat, "hero-3").size() == 3; }));
+  REQUIRE(party.first.send_pose("hero-2", {2.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(party.table.until([&] { return heard(Party::kSecondSeat, "hero-2").size() == second_heard + 1; }));
+  CHECK(heard(Party::kSecondSeat, "hero-2").back().data[1][0].get<float>() == doctest::Approx(2.0f));
+  REQUIRE(party.first.send_pose("hero-2", {3.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(party.table.until([&] { return heard(Party::kSecondSeat, "hero-2").size() == second_heard + 2; }));
+  CHECK(heard(Party::kSecondSeat, "hero-2").back().data[1][0].get<float>() == doctest::Approx(3.0f));
+}

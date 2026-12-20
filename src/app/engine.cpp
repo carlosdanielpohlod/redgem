@@ -137,6 +137,7 @@ void Engine::initialize() {
 
 void Engine::open_network(const GameSettings& settings) {
   network_.validate_movement(settings.movement);
+  network_.set_interest_radius(settings.interest_radius);
   // A player hosting is one of the game's players. A dedicated server places as many in a room as
   // it was told (see server/room_choice.hpp), and plays nobody itself.
   network_.set_room_size(serves_a_room() ? net::kMaxPeers : settings.max_players);

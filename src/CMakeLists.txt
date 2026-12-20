@@ -278,6 +278,7 @@ redgem_add_library(redgem_net
   net/animation_codec.cpp
   net/graph_animation_codec.cpp
   net/pose_baselines.cpp
+  net/interest.cpp
   net/movement_validator.cpp
   net/placed_objects.cpp
   net/movement_rules.cpp

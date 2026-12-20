@@ -39,6 +39,7 @@ constexpr const char* kNetworkKey = "network";
 constexpr const char* kSendHzKey = "send_hz";
 constexpr const char* kMaxRewindKey = "max_rewind_ms";
 constexpr const char* kMaxPlayersKey = "max_players";
+constexpr const char* kInterestRadiusKey = "interest_radius";
 constexpr const char* kUiKey = "ui";
 constexpr const char* kPackFilesKey = "pack_files";
 constexpr const char* kUiReferenceKey = "reference";
@@ -225,6 +226,22 @@ std::string read_max_players(const nlohmann::json& json, GameSettings& settings)
          std::to_string(net::kDefaultRoomSize) + " players";
 }
 
+// How far a machine is told of the others' objects, when the "network" section gives a number
+// that can be used; what is wrong with it otherwise.
+std::string read_interest_radius(const nlohmann::json& json, GameSettings& settings) {
+  if (!has_network_section(json)) return {};
+  const nlohmann::json& section = json[kNetworkKey];
+  if (!section.contains(kInterestRadiusKey)) return {};
+  const nlohmann::json& asked = section[kInterestRadiusKey];
+  if (asked.is_number() && asked.get<double>() >= 0.0 && asked.get<double>() <= net::kMostInterestRadius) {
+    settings.interest_radius = asked.get<float>();
+    return {};
+  }
+  return std::string(kGameSettingsFile) + ": network." + kInterestRadiusKey + " must be a number from 0 to " +
+         std::to_string(static_cast<int>(net::kMostInterestRadius)) +
+         "; every machine is told of every pose";
+}
+
 void read_physics(const nlohmann::json& json, GameManifest& manifest) {
   if (!json.contains(kPhysicsKey)) return;
   CollisionLayersReading reading = collision_layers_from_json(json[kPhysicsKey]);
@@ -359,6 +376,7 @@ void read_checked_fields(const nlohmann::json& json, GameManifest& manifest) {
   manifest.send_hz_error = read_send_hz(json, manifest.settings);
   manifest.max_players_error = read_max_players(json, manifest.settings);
   manifest.max_rewind_error = read_max_rewind(json, manifest.settings);
+  manifest.interest_radius_error = read_interest_radius(json, manifest.settings);
   manifest.prefab_budget_error = read_prefab_budget(json, manifest.settings.prefab_budget);
   manifest.pack_files_error = read_pack_files(json, manifest.settings);
 }
@@ -380,7 +398,9 @@ GameManifest read_game_manifest(const std::filesystem::path& game_dir) {
 
 std::vector<std::string> network_problems(const GameManifest& manifest) {
   std::vector<std::string> problems;
-  for (const std::string* error : {&manifest.send_hz_error, &manifest.max_players_error, &manifest.max_rewind_error}) {
+  for (const std::string* error :
+       {&manifest.send_hz_error, &manifest.max_players_error, &manifest.max_rewind_error,
+        &manifest.interest_radius_error}) {
     if (!error->empty()) problems.push_back(*error);
   }
   return problems;

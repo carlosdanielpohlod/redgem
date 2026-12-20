@@ -85,6 +85,10 @@ void NetworkSession::take_from_game(Link& link, const nlohmann::json& given, std
     relay_checked_pose(link, passed, events);
     return;
   }
+  if (passed[kKind] == kPose && interest_.enabled() && passed.value(kTo, kEveryone) == kEveryone) {
+    relay_interest_pose(link, passed, events);
+    return;
+  }
   if (pass_on(link.peer, passed.value(kTo, kEveryone), passed)) hear_from_game(passed, events);
 }
 

@@ -317,3 +317,21 @@ TEST_CASE("redgem check calls a pack_files that is no boolean an error") {
   tools::check_game_file(game_saying(R"({"pack_files": false})"), fine);
   CHECK(fine.errors.empty());
 }
+
+TEST_CASE("game.json's network section says how far a machine is told of the others' objects") {
+  const GameManifest ranged = read_game_manifest(game_saying(R"({"network": {"interest_radius": 60}})"));
+  CHECK(ranged.settings.interest_radius == doctest::Approx(60.0f));
+  CHECK(ranged.interest_radius_error.empty());
+  CHECK(network_problems(ranged).empty());
+  const GameManifest fractional = read_game_manifest(game_saying(R"({"network": {"interest_radius": 12.5}})"));
+  CHECK(fractional.settings.interest_radius == doctest::Approx(12.5f));
+  const GameManifest silent = read_game_manifest(game_saying("{}"));
+  CHECK(silent.settings.interest_radius == 0.0f);  // every machine is told of every pose
+  for (const char* json : {R"({"network": {"interest_radius": -1}})", R"({"network": {"interest_radius": 10001}})",
+                           R"({"network": {"interest_radius": "far"}})"}) {
+    const GameManifest refused = read_game_manifest(game_saying(json));
+    CHECK(refused.settings.interest_radius == 0.0f);
+    CHECK_FALSE(refused.interest_radius_error.empty());
+    CHECK(network_problems(refused).size() == 1);
+  }
+}
