@@ -262,13 +262,20 @@ mrb_value ui_text_width(mrb_state* mrb, mrb_value) {
   return mrb_int_value(mrb, static_cast<mrb_int>(std::ceil(units)));
 }
 
-// A text field drawn this frame, tapped (or clicked) or not: a touch screen shows its keyboard
-// for it.
+// A text field drawn this frame, tapped (or clicked) or not, with its caret in the window's
+// pixels: a touch screen shows its keyboard for it, and an input method's candidate window sits
+// by the caret.
 mrb_value ui_text_field_drawn(mrb_state* mrb, mrb_value) {
-  const bool tapped = bool_arg(mrb);
+  mrb_bool tapped = false;
+  mrb_int caret_x = 0;
+  mrb_int caret_y = 0;
+  mrb_get_args(mrb, "bii", &tapped, &caret_x, &caret_y);
   TextInputRequest& request = context(mrb).text_input;
   request.field_shown = true;
   request.field_tapped = request.field_tapped || tapped;
+  request.has_caret = true;
+  request.caret_x = static_cast<int>(caret_x);
+  request.caret_y = static_cast<int>(caret_y);
   return mrb_nil_value();
 }
 
@@ -299,7 +306,7 @@ void install_ui_bindings(mrb_state* mrb) {
   mrb_define_module_function(mrb, ui_module, "__clip", ui_clip, MRB_ARGS_REQ(4));
   mrb_define_module_function(mrb, ui_module, "__unclip", ui_unclip, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, ui_module, "__text_width", ui_text_width, MRB_ARGS_REQ(2));
-  mrb_define_module_function(mrb, ui_module, "__text_field_drawn", ui_text_field_drawn, MRB_ARGS_REQ(1));
+  mrb_define_module_function(mrb, ui_module, "__text_field_drawn", ui_text_field_drawn, MRB_ARGS_REQ(3));
   mrb_define_module_function(mrb, ui_module, "keyboard_visible?", ui_keyboard_visible, MRB_ARGS_NONE());
   install_ui_size_bindings(mrb, ui_module);
 }

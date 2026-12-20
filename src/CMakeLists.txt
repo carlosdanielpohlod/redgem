@@ -483,7 +483,9 @@ redgem_add_library(redgem_runtime
   input/input_map.cpp
   input/input_config.cpp
   input/player_bindings.cpp
+  input/composition.cpp
   input/raylib_input_source.cpp
+  input/windows_ime.cpp
   input/touch_controls.cpp
   input/touch_input_source.cpp
   input/soft_keyboard.cpp
@@ -749,8 +751,9 @@ target_link_libraries(redgem_runtime PUBLIC redgem_net raylib Jolt mruby_lib cgl
 target_link_libraries(redgem_runtime PRIVATE freetype redgem_sheenbidi meshoptimizer)
 target_link_libraries(redgem_runtime PRIVATE ${CMAKE_DL_LIBS})  # render/window.cpp keeps the OpenGL libraries loaded
 if(WIN32)
-  # mruby's socket and time gems use Windows' own libraries.
-  target_link_libraries(redgem_runtime PUBLIC ws2_32)
+  # mruby's socket and time gems use Windows' own libraries; an input method's composition is
+  # read through IMM32 (input/windows_ime.cpp).
+  target_link_libraries(redgem_runtime PUBLIC ws2_32 imm32)
 endif()
 # What a crash report says the engine's version is: the version in project() at the top of the build.
 set_source_files_properties(app/crash_report.cpp PROPERTIES COMPILE_DEFINITIONS REDGEM_VERSION="${redgem_VERSION}")
