@@ -233,6 +233,19 @@ void settle_gear_ratios(BodyConfig& config) {
   tuning.top_gear_ratio = config::kVehicleTopGearRatio;
 }
 
+void read_gears(const PropertyMap& props, BodyConfig& config) {
+  read_gear_count(props, config);
+  read_tuning(props, kFirstGearRange, config.vehicle.first_gear_ratio, config);
+  read_tuning(props, kTopGearRange, config.vehicle.top_gear_ratio, config);
+  settle_gear_ratios(config);
+}
+
+void read_torque_curve(const PropertyMap& props, BodyConfig& config) {
+  read_tuning(props, kLowTorqueRange, config.vehicle.low_rpm_torque, config);
+  read_tuning(props, kPeakAtRange, config.vehicle.torque_peak_at, config);
+  read_tuning(props, kHighTorqueRange, config.vehicle.high_rpm_torque, config);
+}
+
 void read_vehicle(const PropertyMap& props, BodyConfig& config) {
   if (config.type != BodyType::Vehicle) return;
   VehicleTuning& tuning = config.vehicle;
@@ -242,13 +255,8 @@ void read_vehicle(const PropertyMap& props, BodyConfig& config) {
   read_tuning(props, kFrequencyRange, tuning.suspension_frequency, config);
   read_tuning(props, kDampingRange, tuning.suspension_damping, config);
   read_tuning(props, kGripRange, tuning.tire_grip, config);
-  read_gear_count(props, config);
-  read_tuning(props, kFirstGearRange, tuning.first_gear_ratio, config);
-  read_tuning(props, kTopGearRange, tuning.top_gear_ratio, config);
-  settle_gear_ratios(config);
-  read_tuning(props, kLowTorqueRange, tuning.low_rpm_torque, config);
-  read_tuning(props, kPeakAtRange, tuning.torque_peak_at, config);
-  read_tuning(props, kHighTorqueRange, tuning.high_rpm_torque, config);
+  read_gears(props, config);
+  read_torque_curve(props, config);
 }
 
 }  // namespace
