@@ -17,8 +17,8 @@ enum class ColliderShape { Box, Sphere, Capsule, Mesh };
 enum class VehicleDrive { All, Front, Rear };
 
 // How a vehicle drives (its props `drive`, `engine_torque`, `suspension_travel`,
-// `suspension_frequency`, `suspension_damping` and `tire_grip`): the front wheels always steer,
-// the rear ones always take the hand brake.
+// `suspension_frequency`, `suspension_damping`, `tire_grip`, the `gear_*` ones and the torque
+// curve's): the front wheels always steer, the rear ones always take the hand brake.
 struct VehicleTuning {
   VehicleDrive drive = VehicleDrive::All;
   float engine_torque = config::kVehicleEngineMaxTorque;  // newton meters, shared by the driven axles
@@ -26,6 +26,12 @@ struct VehicleTuning {
   float suspension_frequency = config::kVehicleSuspensionFrequency;  // bounces a second
   float suspension_damping = config::kVehicleSuspensionDamping;      // 0 none to 1 just enough
   float tire_grip = config::kVehicleTireGrip;                        // times the usual car's hold on the road: 0 is ice
+  int gear_count = config::kVehicleGearCount;                        // forward gears, first to top
+  float first_gear_ratio = config::kVehicleFirstGearRatio;           // engine turns per gearbox turn in first
+  float top_gear_ratio = config::kVehicleTopGearRatio;               // and in top gear, the ones between evenly spaced
+  float low_rpm_torque = config::kVehicleLowRpmTorque;               // share of `engine_torque` at low revs
+  float torque_peak_at = config::kVehicleTorquePeakAt;               // share of the redline where the peak sits
+  float high_rpm_torque = config::kVehicleHighRpmTorque;             // share of `engine_torque` at the redline
 };
 
 // What a Blender object asks for through its custom properties.

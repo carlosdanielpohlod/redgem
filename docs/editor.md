@@ -116,9 +116,11 @@ Click a slot to pick one of the pictures of the game's `images/` folder (or *Non
 picture from the Project panel's Images onto it. The picture goes inside the scene's `.glb` (the
 same picture used twice is stored once), so the scene still shows it in Blender and when copied to
 another scene; a picture no material shows any more is left out when the scene is saved. Each
-change is one undo step. PNG, JPEG and still WebP pictures can be used. A picture's
-[import settings](import-settings.md#textures) can cap its size, and the Inspector warns when they
-say it belongs in another slot.
+change is one undo step. PNG, JPEG, still WebP and KTX2 (Basis Universal) pictures can be used.
+A picture's [import settings](import-settings.md#textures) can cap its size, and the Inspector
+warns when they say it belongs in another slot. A KTX2 picture is carried as it is (the scene
+then requires `KHR_texture_basisu`, with no plain fallback), so one bigger than the cap is
+refused instead of scaled down.
 
 ## Import settings
 

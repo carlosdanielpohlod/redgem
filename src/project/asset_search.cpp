@@ -161,36 +161,119 @@ bool take_segment(std::string_view text, std::size_t& taken) {
   return true;
 }
 
-std::optional<std::string> constant_path(std::string_view text) {
+// The constant path at the start of `text`, advancing `taken` past it, or nothing when none
+// starts there. A leading `::` is taken but not kept ("::Game::Items" is "Game::Items").
+std::optional<std::string> take_constant_path(std::string_view text, std::size_t& taken) {
   constexpr std::string_view kScope = "::";
-  if (text.rfind(kScope, 0) == 0) text.remove_prefix(kScope.size());
-  std::size_t taken = 0;
-  bool segment = take_segment(text, taken);
-  while (segment && text.substr(taken, kScope.size()) == kScope) {
-    taken += kScope.size();
-    segment = take_segment(text, taken);
+  std::size_t at = text.rfind(kScope, 0) == 0 ? kScope.size() : 0;
+  const std::size_t start = at;
+  bool segment = take_segment(text, at);
+  while (segment && text.substr(at, kScope.size()) == kScope) {
+    at += kScope.size();
+    segment = take_segment(text, at);
   }
   if (!segment) return std::nullopt;
-  return std::string(text.substr(0, taken));
+  taken = at;
+  return std::string(text.substr(start, at - start));
 }
 
-// The name one line of a script defines ("class OrcBrain < Behaviour", "module Game::Items"),
-// or nothing: `class << self`, a comment and a name made another way define none here.
+std::optional<std::string> constant_path(std::string_view text) {
+  std::size_t taken = 0;
+  return take_constant_path(text, taken);
+}
+
 std::string_view skip_blanks(std::string_view text) {
   while (!text.empty() && blank(text.front())) text.remove_prefix(1);
   return text;
 }
 
-std::optional<std::string> defined_on_line(std::string_view line) {
+// What follows a maker of classes at the start of `text` ("Class", "::Struct", "Module"),
+// or nothing when none starts there.
+std::optional<std::string_view> after_maker(std::string_view text) {
+  constexpr std::string_view kMakers[] = {"Class", "Struct", "Module"};
+  constexpr std::string_view kScope = "::";
+  text = skip_blanks(text);
+  if (text.rfind(kScope, 0) == 0) text.remove_prefix(kScope.size());
+  for (const std::string_view maker : kMakers) {
+    if (text.rfind(maker, 0) == 0) return skip_blanks(text.substr(maker.size()));
+  }
+  return std::nullopt;
+}
+
+// Whether `rest`, what followed a maker, calls its `new` (".new", "::new(...)"): `Class.newer`
+// and `Class.new?` are other calls; what follows `new` here is its arguments, a block, a chain
+// (`.freeze`), a comment, or the line's end.
+bool calls_new(std::string_view rest) {
+  constexpr std::string_view kScope = "::";
+  constexpr std::string_view kNew = "new";
+  if (!rest.empty() && rest.front() == '.') {
+    rest.remove_prefix(1);
+  } else if (rest.rfind(kScope, 0) == 0) {
+    rest.remove_prefix(kScope.size());
+  } else {
+    return false;
+  }
+  rest = skip_blanks(rest);
+  if (rest.rfind(kNew, 0) != 0) return false;
+  rest.remove_prefix(kNew.size());
+  return rest.empty() || (!name_letter(rest.front()) && rest.front() != '?' && rest.front() != '!');
+}
+
+// Whether `text` starts by making a class, struct or module: `Class.new`, `Struct.new(:x)`,
+// `::Module.new` and the like. Another constant's `new` (`Foo::Class.new`, `Behaviour.new`)
+// makes an instance for all this reader knows, so it is not one.
+bool makes_a_class(std::string_view text) {
+  const std::optional<std::string_view> rest = after_maker(text);
+  return rest && calls_new(*rest);
+}
+
+// Takes an assignment's `=` (or `||=`) off the front of `rest`: false when what is there only
+// compares (`==`, `=~`) or matches (`=>`), which defines nothing.
+bool take_assignment(std::string_view& rest) {
+  constexpr std::string_view kOrAssign = "||=";
+  rest = skip_blanks(rest);
+  if (rest.rfind(kOrAssign, 0) == 0) {
+    rest.remove_prefix(kOrAssign.size());
+    return true;
+  }
+  const bool plain = !rest.empty() && rest.front() == '=' &&
+                     (rest.size() == 1 || (rest[1] != '=' && rest[1] != '~' && rest[1] != '>'));
+  if (plain) rest.remove_prefix(1);
+  return plain;
+}
+
+// The names one line assigns from a maker above ("Helper = Class.new(Super) do",
+// "Game::Point = Struct.new(:x, :y)", "Lazy ||= Module.new"), a chain of them included
+// ("Twin = Pair = Class.new"): empty when the line assigns a constant anything else.
+std::vector<std::string> assigned_on_line(std::string_view line) {
+  std::vector<std::string> names;
+  std::string_view rest = skip_blanks(line);
+  while (true) {
+    std::size_t taken = 0;
+    const std::optional<std::string> name = take_constant_path(rest, taken);
+    if (!name) return {};
+    rest = rest.substr(taken);
+    if (!take_assignment(rest)) return {};
+    names.push_back(*name);
+    if (makes_a_class(rest)) return names;
+    rest = skip_blanks(rest);  // a chain's next constant, or nothing this reader knows
+  }
+}
+
+// The names one line of a script defines ("class OrcBrain < Behaviour", "module Game::Items",
+// "Helper = Class.new"), or none: `class << self`, a comment and a name made another way
+// define none here.
+std::vector<std::string> defined_on_line(std::string_view line) {
   constexpr std::string_view kWords[] = {"class", "module"};
   line = skip_blanks(line);
   for (const std::string_view word : kWords) {
     if (line.rfind(word, 0) != 0) continue;
     const std::string_view rest = line.substr(word.size());
-    if (rest.empty() || !blank(rest.front())) return std::nullopt;
-    return constant_path(skip_blanks(rest));
+    if (rest.empty() || !blank(rest.front())) return {};
+    const std::optional<std::string> name = constant_path(skip_blanks(rest));
+    return name ? std::vector<std::string>{*name} : std::vector<std::string>{};
   }
-  return std::nullopt;
+  return assigned_on_line(line);
 }
 
 // Whether a line is a Ruby block comment's edge ("=begin", "=end") at the start of the line.
@@ -207,10 +290,12 @@ std::string_view take_line(std::string_view& text) {
   return line;
 }
 
-// Keeps the name a line defines, once, while there is room for it.
+// Keeps the names a line defines, each once, while there is room for them.
 void keep_defined(std::vector<std::string>& names, std::string_view line) {
-  const std::optional<std::string> name = defined_on_line(line);
-  if (name && std::find(names.begin(), names.end(), *name) == names.end()) names.push_back(*name);
+  for (const std::string& name : defined_on_line(line)) {
+    if (names.size() < kMostDefinedNames && std::find(names.begin(), names.end(), name) == names.end())
+      names.push_back(name);
+  }
 }
 
 // Reads one line of a script for the name it defines: false at `__END__`, where Ruby stops.

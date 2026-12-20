@@ -40,6 +40,15 @@ inline constexpr const char* kSuspensionDamping = "suspension_damping";
 // How hard its tires hold the road, times the usual car's: 0 is ice, 1 the usual, more a
 // racing slick.
 inline constexpr const char* kTireGrip = "tire_grip";
+// Its gears (how many forward ones, and the first and top ratios, the ones between spaced
+// evenly) and its engine's torque curve (the share of `engine_torque` at low revs and at the
+// redline, and where between them it peaks).
+inline constexpr const char* kGearCount = "gear_count";
+inline constexpr const char* kFirstGearRatio = "first_gear_ratio";
+inline constexpr const char* kTopGearRatio = "top_gear_ratio";
+inline constexpr const char* kLowRpmTorque = "low_rpm_torque";
+inline constexpr const char* kTorquePeakAt = "torque_peak_at";
+inline constexpr const char* kHighRpmTorque = "high_rpm_torque";
 // A terrain: a square grid mesh made in the editor, whose ground can be sculpted there.
 inline constexpr const char* kTerrain = "terrain";
 inline constexpr const char* kTerrainSize = "terrain_size";    // meters across

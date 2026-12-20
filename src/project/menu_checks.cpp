@@ -33,7 +33,7 @@ constexpr mrb_int kFolder = 0;
 constexpr mrb_int kName = 1;
 // How each folder's files may be named, after their names (as the engine looks for them).
 constexpr const char* kFontExtensions[] = {"", ".ttf", ".otf"};
-constexpr const char* kPictureExtensions[] = {"", ".png", ".jpg", ".jpeg", ".webp"};
+constexpr const char* kPictureExtensions[] = {"", ".png", ".jpg", ".jpeg", ".webp", ".ktx2"};
 constexpr const char* kSoundExtensions[] = {".wav", ".ogg", ".mp3", ".flac"};
 
 // A file the section names: its folder of the game ("fonts") and its name.

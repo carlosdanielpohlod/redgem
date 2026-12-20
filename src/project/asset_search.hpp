@@ -7,7 +7,8 @@
 // prefabs/), and its tags are the names of the folders under that one it sits in
 // (models/enemies/orc.glb is a model tagged "enemies"): a game has no other place to keep tags.
 // A script is also known by the class and module names it defines, read from its `class` and
-// `module` lines without running it, so a search for a class finds the script that defines it.
+// `module` lines and its `Class.new`/`Struct.new`/`Module.new` assignments without running it,
+// so a search for a class finds the script that defines it.
 // Every word of a search must match; the best matches come first: a name that is the word, then
 // one that starts with it, a defined name that is it, a name that holds it, a defined name that
 // starts with it, a tag that is the word, a defined name that holds it, and last the rest of the
@@ -76,7 +77,8 @@ struct GameAssets {
 // Every asset of a game, at most `most_of_a_kind` of each kind (the rest of a kind's folder is
 // left unread, and the kind is in `cut_short`). Links and hidden files (".name") are left out.
 // A kept script (a `.rb` file under scripts/) is read, up to `kMostScriptBytesRead` bytes, for
-// the class and module names it defines; it is never run.
+// the class and module names it defines (a `class`/`module` line, or a constant assigned from
+// `Class.new`, `Struct.new` or `Module.new` on one line); it is never run.
 GameAssets game_assets(const std::filesystem::path& game_dir, std::size_t most_of_a_kind = kMostAssetsOfAKind);
 
 SearchResult<AssetEntry> search_assets(const std::vector<AssetEntry>& assets, const AssetQuery& query);

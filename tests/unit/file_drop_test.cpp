@@ -41,7 +41,7 @@ TEST_CASE("a dropped file is a model or a sound by its extension, whatever its c
   for (const char* sound : {"jump.wav", "theme.ogg", "hit.MP3", "wind.flac"}) {
     CHECK(kind_of_dropped(sound) == DroppedKind::Sound);
   }
-  for (const char* picture : {"wood.png", "bark.JPG", "leaf.jpeg", "moss.webp"}) {
+  for (const char* picture : {"wood.png", "bark.JPG", "leaf.jpeg", "moss.webp", "stone.KTX2"}) {
     CHECK(kind_of_dropped(picture) == DroppedKind::Image);
   }
   CHECK_FALSE(kind_of_dropped("tree.fbx").has_value());
@@ -65,14 +65,18 @@ TEST_CASE("dropped pictures are copied into the game's images folder, what only 
   Desk desk;
   std::filesystem::copy_file(redgem::test::fixture("images/sniff.png"), desk.root / "wood.png");
   std::filesystem::copy_file(redgem::test::fixture("images/lossy.webp"), desk.root / "bark.webp");
-  const DropReport report = add_dropped_files(
-      desk.game, {desk.root / "wood.png", desk.root / "bark.webp", desk.file("fake.png", "not a picture"),
-                  redgem::test::fixture("images/animated.webp")});
-  CHECK(report.images == std::vector<std::string>{"wood.png", "bark.webp"});
-  REQUIRE(report.refused.size() == 2);
+  std::filesystem::copy_file(redgem::test::fixture("images/etc1s_opaque.ktx2"), desk.root / "stone.ktx2");
+  const DropReport report =
+      add_dropped_files(desk.game, {desk.root / "wood.png", desk.root / "bark.webp", desk.root / "stone.ktx2",
+                                    desk.file("fake.png", "not a picture"), desk.file("fake.ktx2", "not a picture"),
+                                    redgem::test::fixture("images/animated.webp")});
+  CHECK(report.images == std::vector<std::string>{"wood.png", "bark.webp", "stone.ktx2"});
+  REQUIRE(report.refused.size() == 3);
   CHECK(report.refused[0].find("fake.png") == 0);
-  CHECK(report.refused[1].find("animated.webp") == 0);  // a moving picture is not shown either
+  CHECK(report.refused[1].find("fake.ktx2") == 0);
+  CHECK(report.refused[2].find("animated.webp") == 0);  // a moving picture is not shown either
   CHECK(std::filesystem::exists(desk.game / config::kImagesDirName / "wood.png"));
+  CHECK(std::filesystem::exists(desk.game / config::kImagesDirName / "stone.ktx2"));
   CHECK_FALSE(std::filesystem::exists(desk.game / config::kImagesDirName / "fake.png"));
 }
 

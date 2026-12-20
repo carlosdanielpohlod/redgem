@@ -25,6 +25,18 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- MCP's `game_net` takes `guest_links`: a list in guest order, an entry a guest at most, each
+  entry any of `latency_ms`, `jitter_ms` and `drop_percent` in place of the run's settings (a
+  field left out, and a guest past the list, keep the run's), so a far, lossy guest can play
+  beside a near, clean one. A guest's own `drop_percent` drops the datagrams that guest sends;
+  the host's or the server's keep the run's. The answer says what each guest's link did.
+- `redgem assets` (and MCP `asset_search`) finds a script by a constant it assigns from
+  `Class.new`, `Struct.new` or `Module.new` (`Point = Struct.new(:x, :y)`), as it already did
+  by its `class` and `module` lines, still without running the script.
+- A KTX2 (Basis Universal) picture in the game's `images/` folder can be picked in a material's
+  texture slot in the Inspector (or dropped on the editor, then picked), as a PNG, JPEG or WebP
+  one can: the scene carries it as it is, through `KHR_texture_basisu` with no plain fallback.
+  One bigger than its import settings' `max_size` is refused, since it cannot be scaled down.
 - A dialogue's `{placeholders}` can show the game's own values besides `GameVariables`:
   `Dialogue.placeholder_source` is a Hash by name or something callable with a placeholder's name,
   asked only for a name `GameVariables` has no value for (the hero's name, an inventory count, the
@@ -39,6 +51,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   bracket moves to the line it opens.
 - A vehicle's tires hold the road as hard as its `tire_grip` property says, times the usual
   car's (0 is ice, 1 the usual, up to 4 a racing slick), along and across the wheel alike.
+- A vehicle's gears and torque curve come from its properties: `gear_count` (1 to 10, 5 by
+  default), `first_gear_ratio` and `top_gear_ratio` (2.66 and 0.74 by default, the gears
+  between spaced evenly, reverse following first), and `low_rpm_torque`, `torque_peak_at` and
+  `high_rpm_torque` (the share of `engine_torque` at low revs and at the redline, and where
+  between them it peaks).
 - A relay's STUN answers are limited per address (a burst of 32, then 8 a second): a probe asks
   a few times over five seconds, so an honest address never meets the limit, and a flood from
   one address, forged or not, is answered at that rate while other addresses are answered as

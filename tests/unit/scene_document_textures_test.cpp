@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <variant>
 
 #include "core/safe_path.hpp"
@@ -208,4 +209,53 @@ TEST_CASE("a WebP picture makes the file require its extension, until no texture
   CHECK_FALSE(lists_webp("extensionsUsed"));
   CHECK_FALSE(lists_webp("extensionsRequired"));
   std::filesystem::remove(out);
+}
+
+TEST_CASE("a KTX2 picture is carried as it is, shown through its extension, and read back") {
+  SceneDocument doc = open_hierarchy();
+  const int ktx2 = add(doc, "images/etc1s_opaque.ktx2");
+  CHECK(doc.image_name(ktx2) == "etc1s_opaque.ktx2");
+  CHECK(doc.desc().images[ktx2].encoded == bytes_of("images/etc1s_opaque.ktx2"));
+  CHECK(doc.desc().images[ktx2].file_extension == ".ktx2");
+  edit_material(doc, [&](MaterialDesc& material) { material.base_color_image = ktx2; });
+  const std::filesystem::path out = redgem::test::temp_root() / "redgem_textures_ktx2.glb";
+  std::string error;
+  REQUIRE_MESSAGE(doc.save_as(out, error), error);
+  const auto lists_basisu = [&out, &error](const char* list) {
+    const nlohmann::json names = read_glb(out, error)->json.value(list, nlohmann::json::array());
+    return std::find(names.begin(), names.end(), "KHR_texture_basisu") != names.end();
+  };
+  CHECK(lists_basisu("extensionsUsed"));
+  CHECK(lists_basisu("extensionsRequired"));  // no plain picture another reader could show
+  const LoadResult loaded = load_gltf_scene(out.string());
+  REQUIRE_MESSAGE(loaded.ok, loaded.error);
+  const MaterialDesc& material = child_material(loaded.scene);
+  REQUIRE(material.base_color_image != kNoIndex);
+  CHECK(loaded.scene.images[material.base_color_image].encoded == bytes_of("images/etc1s_opaque.ktx2"));
+  CHECK(loaded.scene.images[material.base_color_image].file_extension == ".ktx2");
+  edit_material(doc, [](MaterialDesc& edited) { edited.base_color_image = kNoIndex; });
+  REQUIRE_MESSAGE(doc.save_as(out, error), error);
+  CHECK_FALSE(lists_basisu("extensionsUsed"));
+  CHECK_FALSE(lists_basisu("extensionsRequired"));
+  std::filesystem::remove(out);
+}
+
+TEST_CASE("a KTX2 picture the engine cannot show, or bigger than its max_size, is refused") {
+  SceneDocument doc = open_hierarchy();
+  const std::filesystem::path folder = redgem::test::temp_root() / "redgem_textures_ktx2_refused";
+  std::filesystem::remove_all(folder);
+  std::filesystem::create_directories(folder);
+  const std::vector<std::uint8_t> whole = bytes_of("images/etc1s_opaque.ktx2");  // 16 x 8
+  const std::filesystem::path cut = folder / "cut.ktx2";
+  std::ofstream(cut, std::ios::binary).write(reinterpret_cast<const char*>(whole.data()),
+                                             static_cast<std::streamsize>(whole.size() / 2));
+  std::string error;
+  CHECK(doc.add_image(cut, error) == kNoIndex);
+  CHECK(error.find("cut.ktx2") != std::string::npos);
+  const std::filesystem::path capped = folder / "capped.ktx2";
+  std::filesystem::copy_file(fixture("images/etc1s_opaque.ktx2"), capped);
+  std::ofstream(capped.string() + ".import.json") << R"({"max_size": 8})";
+  CHECK(doc.add_image(capped, error) == kNoIndex);  // it cannot be scaled down
+  CHECK(error.find("max_size") != std::string::npos);
+  std::filesystem::remove_all(folder);
 }

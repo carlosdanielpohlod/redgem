@@ -29,12 +29,18 @@ constexpr double kMostLodLevels = 16.0;      // the levels of detail the editor 
 constexpr double kFastestMotor = 1.0e5;      // degrees per second
 constexpr double kStrongest = 1.0e12;        // newtons or newton meters
 constexpr double kStiffestSpring = 1000.0;   // hertz
+using config::kLeastGearRatio;
+using config::kLeastTorquePeakAt;
 using config::kLeastVehicleTuning;
 using config::kMostEngineTorque;
+using config::kMostGearCount;
+using config::kMostGearRatio;
 using config::kMostSuspensionDamping;
 using config::kMostSuspensionFrequency;
 using config::kMostSuspensionTravel;
 using config::kMostTireGrip;
+using config::kMostTorquePeakAt;
+using config::kMostTorqueShare;
 constexpr int kDecimals = 3;
 
 struct Word {
@@ -65,6 +71,12 @@ constexpr Word kWords[] = {
     number(props::kSuspensionFrequency, kLeastVehicleTuning, kMostSuspensionFrequency),
     number(props::kSuspensionDamping, 0.0, kMostSuspensionDamping),
     number(props::kTireGrip, 0.0, kMostTireGrip),
+    {props::kGearCount, Kind::Whole, 1.0, static_cast<double>(kMostGearCount)},
+    number(props::kFirstGearRatio, kLeastGearRatio, kMostGearRatio),
+    number(props::kTopGearRatio, kLeastGearRatio, kMostGearRatio),
+    number(props::kLowRpmTorque, 0.0, kMostTorqueShare),
+    number(props::kTorquePeakAt, kLeastTorquePeakAt, kMostTorquePeakAt),
+    number(props::kHighRpmTorque, 0.0, kMostTorqueShare),
     number(props::kMass, kLightest, kHeaviest),
     number(props::kDensity, kLightest, kDensest),
     text(props::kLayer),
