@@ -21,7 +21,8 @@ void update_scene_water(WaterInteractions& water, const Scene& scene, const Scen
 void apply_scene_buoyancy(const WaterInteractions& water, const Scene& scene, const SceneDesc& desc,
                           PhysicsWorld& physics, double seconds);
 
-// Where an eye is against the water: what the renderer's underwater look follows.
-UnderwaterView underwater_view(const std::vector<WaterSurface>& surfaces, Vec3 eye);
+// Where an eye is against the water, its waves `seconds` into their clock: what the renderer's
+// underwater look follows.
+UnderwaterView underwater_view(const std::vector<WaterSurface>& surfaces, Vec3 eye, double seconds);
 
 }  // namespace redgem

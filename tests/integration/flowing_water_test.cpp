@@ -57,10 +57,12 @@ constexpr float kPondX = 50.0f;  // meters east of the river and the falls: a st
 constexpr std::size_t kPositionChannels = 3;
 
 // A meter-wide still pond at height 0, far off: the scene has water before any script adds some.
+// A calm pond (its waves would move the heights asked of it).
 SceneDesc pond_scene() {
   SceneDesc desc = dry_scene();
   MaterialDesc water;
   water.water.enabled = true;
+  water.water.wave_height = 0.0f;
   desc.materials = {water};
   MeshDesc plane;
   plane.primitives = {make_primitive(PrimitiveShape::Plane)};

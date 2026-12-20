@@ -156,6 +156,18 @@ TEST_CASE("waves wake a floating body a script put to sleep; water without any l
   CHECK_FALSE(sleeps(kWaterWaveHeight));
 }
 
+TEST_CASE("scripts ask where the water is with its waves on, as the bodies float on them") {
+  SceneDesc desc = pond_with("dynamic", std::nullopt);
+  desc.materials[0].water = swell();
+  auto engine = engine_for(desc);
+  for (int i = 0; i < kSettleFrames; ++i) engine->frame(config::kDefaultFixedDeltaSeconds);
+  const double seconds = std::stod(ruby(*engine, "Time.elapsed"));
+  const float surface = std::stof(ruby(*engine, "Water.height_at(0.0, 0.0)"));
+  const float calm = engine->scene().world_transform(engine->scene().find("Pond")).position.y;
+  CHECK(surface == doctest::Approx(calm + water_heave(swell(), 0.0f, 0.0f, seconds).height).epsilon(1e-4));
+  CHECK(std::stof(ruby(*engine, "Water.depth_at(Vector3.new(0, -1, 0))")) == doctest::Approx(surface + 1.0f));
+}
+
 TEST_CASE("a script changes a body's density and it floats or sinks at the new one") {
   auto engine = engine_for(pond_with("dynamic", kLightDensity));
   const auto height = [&] { return engine->scene().world_transform(engine->scene().find("Body")).position.y; };
@@ -183,7 +195,9 @@ TEST_CASE("kinematic bodies are left where scripts put them") {
 }
 
 TEST_CASE("scripts ask where the water is: its height, how deep a point is, and whether it is under") {
-  auto engine = engine_for(pond_with("kinematic", std::nullopt));
+  SceneDesc calm = pond_with("kinematic", std::nullopt);
+  calm.materials[0].water.wave_height = 0.0f;
+  auto engine = engine_for(calm);
   engine->frame(config::kDefaultFixedDeltaSeconds);
   CHECK(ruby(*engine, "Water.height_at(1, -2)") == "0.0");
   CHECK(ruby(*engine, "Water.height_at(20, 0).inspect") == "nil");
@@ -196,7 +210,8 @@ TEST_CASE("scripts ask where the water is: its height, how deep a point is, and 
 
 TEST_CASE("a world just made has its water before its first step, for its scripts' first calls") {
   auto engine = engine_for(pond_with("kinematic", std::nullopt));
-  // No frame yet: a script's start, or a game that starts paused, asks now.
-  CHECK(ruby(*engine, "Water.height_at(1, -2)") == "0.0");
+  // No frame yet: a script's start, or a game that starts paused, asks now (the waves at 0 seconds).
+  const float waves = water_heave(engine->scene_desc().materials[0].water, 1.0f, -2.0f, 0.0).height;
+  CHECK(std::stof(ruby(*engine, "Water.height_at(1, -2)")) == doctest::Approx(waves));
   CHECK(ruby(*engine, "Water.under?(Vector3.new(0, -1, 0))") == "true");
 }

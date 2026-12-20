@@ -69,7 +69,7 @@ void FramePainter::paint_world(const FrameView& view, const RenderTexture2D* out
 
 UnderwaterView FramePainter::underwater_of(const FrameView& view, const Camera3D& camera) {
   if (view.water_surfaces == nullptr) return {};
-  return underwater_view(*view.water_surfaces, render_math::to_vec3(camera.position));
+  return underwater_view(*view.water_surfaces, render_math::to_vec3(camera.position), view.seconds);
 }
 
 // What is flat goes over the finished picture: the game's interface, then a touch screen's controls.

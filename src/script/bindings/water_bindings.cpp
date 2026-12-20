@@ -1,5 +1,5 @@
 // The Water module: where the scene's water is, for scripts (a swimmer, a splash, a fish that
-// stays under). Heights are the undisplaced surface; waves are not counted.
+// stays under). Heights are the surface with its waves, as the last physics step floated bodies on.
 
 #include <mruby.h>
 
@@ -22,6 +22,9 @@ const std::vector<WaterSurface>& surfaces(mrb_state* mrb) {
   return water != nullptr ? *water : kNone;
 }
 
+// The waves' moment: the one the bodies were last floated at.
+double wave_seconds(mrb_state* mrb) { return context(mrb).time.elapsed; }
+
 mrb_value float_or_nil(mrb_state* mrb, const std::optional<float>& value) {
   return value ? mrb_float_value(mrb, *value) : mrb_nil_value();
 }
@@ -31,19 +34,19 @@ mrb_value water_height_at(mrb_state* mrb, mrb_value) {
   mrb_float x = 0.0;
   mrb_float z = 0.0;
   mrb_get_args(mrb, "ff", &x, &z);
-  const auto column =
-      water_column_at(surfaces(mrb), static_cast<float>(finite(mrb, x)), static_cast<float>(finite(mrb, z)));
+  const auto column = waved_column_at(surfaces(mrb), static_cast<float>(finite(mrb, x)),
+                                      static_cast<float>(finite(mrb, z)), wave_seconds(mrb));
   return column ? mrb_float_value(mrb, column->height) : mrb_nil_value();
 }
 
 // depth_at(point): how far under the surface of its column a point is (negative above), or nil.
 mrb_value water_depth_at(mrb_state* mrb, mrb_value) {
-  return float_or_nil(mrb, water_depth(surfaces(mrb), to_vec3(mrb, single_arg(mrb))));
+  return float_or_nil(mrb, waved_depth(surfaces(mrb), to_vec3(mrb, single_arg(mrb)), wave_seconds(mrb)));
 }
 
 // under?(point): whether a point is below the water surface.
 mrb_value water_under_p(mrb_state* mrb, mrb_value) {
-  return mrb_bool_value(water_under(surfaces(mrb), to_vec3(mrb, single_arg(mrb))));
+  return mrb_bool_value(waved_under(surfaces(mrb), to_vec3(mrb, single_arg(mrb)), wave_seconds(mrb)));
 }
 
 }  // namespace
