@@ -164,6 +164,17 @@ FetchContent_Declare(sheenbidi
   URL https://codeload.github.com/Tehreer/SheenBidi/tar.gz/${REDGEM_SHEENBIDI_COMMIT}
   URL_HASH SHA256=${REDGEM_SHEENBIDI_SHA256})
 
+# --- HarfBuzz (complex-script shaping for the games' UI text; Old MIT) ---------------------------
+# Only its single-file (unity) C++ source is built, with no backend of its own (no FreeType,
+# Graphite, Cairo or platform shaper): its OpenType shaper reads the faces' tables directly, and
+# FreeType rasterizes the glyphs it asks for. The release archive also carries the fonts the
+# shaping tests shape with (perf/fonts, test/subset/data/fonts).
+set(REDGEM_HARFBUZZ_VERSION "15.2.0")
+set(REDGEM_HARFBUZZ_SHA256 "e2ec49090744383cdbe7df808c1cedaafba06a97be8dc4211fe546ba585f12cb")
+FetchContent_Declare(harfbuzz
+  URL https://github.com/harfbuzz/harfbuzz/releases/download/${REDGEM_HARFBUZZ_VERSION}/harfbuzz-${REDGEM_HARFBUZZ_VERSION}.tar.xz
+  URL_HASH SHA256=${REDGEM_HARFBUZZ_SHA256})
+
 # --- WebP (static image decoding; no conversion tools or encoder linked) ----------
 set(REDGEM_WEBP_COMMIT "4fa21912338357f89e4fd51cf2368325b59e9bd9") # 1.6.0
 set(REDGEM_WEBP_SHA256 "923f3382a47a2af185c3240c954cf004428b237bd7317413a95146d01eb4b94b")
@@ -279,7 +290,7 @@ if(WIN32)
   target_compile_options(Jolt PUBLIC "SHELL:-include type_traits")
 endif()
 # These ship no (usable) CMake project: only fetch their sources.
-foreach(dep imgui rlimgui imguizmo zlib sheenbidi basis_universal)
+foreach(dep imgui rlimgui imguizmo zlib sheenbidi harfbuzz basis_universal)
   FetchContent_GetProperties(${dep})
   if(NOT ${dep}_POPULATED)
     FetchContent_Populate(${dep})
@@ -320,6 +331,10 @@ add_library(redgem_sheenbidi STATIC ${sheenbidi_SOURCE_DIR}/Source/SheenBidi.c)
 target_include_directories(redgem_sheenbidi SYSTEM PUBLIC ${sheenbidi_SOURCE_DIR}/Headers)
 target_include_directories(redgem_sheenbidi PRIVATE ${sheenbidi_SOURCE_DIR}/Source)
 target_compile_definitions(redgem_sheenbidi PRIVATE SB_CONFIG_UNITY)
+
+# Complex-script shaping, as one C++ file (its backends stay out: no HAVE_* is defined for them).
+add_library(redgem_harfbuzz STATIC ${harfbuzz_SOURCE_DIR}/src/harfbuzz.cc)
+target_include_directories(redgem_harfbuzz SYSTEM PUBLIC ${harfbuzz_SOURCE_DIR}/src)
 
 # What turns a KTX2 picture's Basis data into what the graphics card takes (see
 # core/ktx2_image.hpp), with the Zstandard decoder its UASTC files are compressed with.

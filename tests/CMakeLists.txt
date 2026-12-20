@@ -182,6 +182,7 @@ unit/temp_dirs_test.cpp
   unit/atmosphere_test.cpp
   unit/font_chain_test.cpp
   unit/bidi_text_test.cpp
+  unit/text_shaping_test.cpp
   unit/material_alpha_test.cpp
   unit/srgb_mipmaps_test.cpp
   unit/material_specular_test.cpp
@@ -445,6 +446,7 @@ add_dependencies(redgem_tests redgem_player redgem redgem_crash_helper redgem_sc
 target_compile_definitions(redgem_tests PRIVATE
   REDGEM_FIXTURES_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures"
   REDGEM_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+  REDGEM_HARFBUZZ_DIR="${harfbuzz_SOURCE_DIR}"
   REDGEM_TEMPLATES_DIR="${CMAKE_SOURCE_DIR}/templates"
   REDGEM_PLATFORMER_DIR="${CMAKE_SOURCE_DIR}/games/platformer"
   REDGEM_PLAYER_FILE="$<TARGET_FILE:redgem_player>"

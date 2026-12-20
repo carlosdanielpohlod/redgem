@@ -213,6 +213,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   long on a dedicated server, or sent away by the game, in a room on a relay as hosted directly.
   Its `Network.on_disconnect` handlers get the reason and its log says it too. One gone silent
   is not told: its place may be held for it to come back to.
+- `UI` text is shaped by each face's own OpenType rules (HarfBuzz): Arabic letters join,
+  Indic scripts form their conjuncts and put their vowels where they are drawn, and ligatures
+  and kerning apply in every script, with right-to-left runs ordered as before. A mark is
+  shaped with its letter, by its letter's face, and `UI.text_width` measures the shaped text.
 - Host migration and reconnecting in rooms on a relay. `Network.reconnect_window` now holds a
   dropped player's place there too (the relay holds it, the host's included, with the token its
   welcome gave it), and when a room's host leaves, or drops and does not come back within the

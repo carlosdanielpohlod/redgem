@@ -146,6 +146,65 @@ SBUInteger append_paragraph(std::string& out, const std::string& text, SBAlgorit
   return length;
 }
 
+// A run's letters as written, mirrored where they have a mirror image: shaping puts them in
+// drawing order, so the run itself is not reversed here.
+std::string run_text(const std::string& text, const SBRun& run) {
+  if (!right_to_left(run)) return text.substr(run.offset, run.length);
+  std::string out;
+  SBUInteger index = run.offset;
+  while (index < run.offset + run.length) {
+    const SBUInteger start = index;
+    const SBCodepoint mirror = SBCodepointGetMirror(next_codepoint(text, index));
+    if (mirror == kNoMirror)
+      out.append(text, start, index - start);
+    else
+      append_utf8(out, mirror);
+  }
+  return out;
+}
+
+// One line's runs, in drawing order.
+void append_line_runs(std::vector<VisualRun>& runs, const std::string& text, SBParagraphRef paragraph,
+                      SBUInteger length) {
+  if (length == 0) return;
+  const SBUInteger offset = SBParagraphGetOffset(paragraph);
+  const Line line(SBParagraphCreateLine(paragraph, offset, length));
+  if (!line) {
+    runs.push_back({text.substr(offset, length), false});
+    return;
+  }
+  const SBRun* line_runs = SBLineGetRunsPtr(line.get());
+  for (SBUInteger i = 0; i < SBLineGetRunCount(line.get()); ++i)
+    runs.push_back({run_text(text, line_runs[i]), right_to_left(line_runs[i])});
+}
+
+// The runs of the paragraph starting at `offset`; returns how many bytes it took, 0 when it could not.
+SBUInteger append_paragraph_runs(std::vector<VisualRun>& runs, const std::string& text, SBAlgorithmRef algorithm,
+                                 SBUInteger offset) {
+  SBUInteger length = 0;
+  SBUInteger separator = 0;
+  SBAlgorithmGetParagraphBoundary(algorithm, offset, text.size() - offset, &length, &separator);
+  const Paragraph paragraph(SBAlgorithmCreateParagraph(algorithm, offset, length, SBLevelDefaultLTR));
+  if (empty_paragraph(paragraph)) return 0;
+  append_line_runs(runs, text, paragraph.get(), length - separator);
+  if (separator != 0) runs.push_back({text.substr(offset + length - separator, separator), false});
+  return length;
+}
+
+// A text that needs no ordering (plain ASCII, or too long to order), cut at its line breaks.
+std::vector<VisualRun> plain_runs(const std::string& text) {
+  std::vector<VisualRun> runs;
+  std::size_t start = 0;
+  for (std::size_t i = 0; i < text.size(); ++i) {
+    if (text[i] != '\n') continue;
+    if (i > start) runs.push_back({text.substr(start, i - start), false});
+    runs.push_back({"\n", false});
+    start = i + 1;
+  }
+  if (start < text.size()) runs.push_back({text.substr(start), false});
+  return runs;
+}
+
 }  // namespace
 
 std::string visual_order(const std::string& text) {
@@ -160,6 +219,20 @@ std::string visual_order(const std::string& text) {
     offset += taken;
   }
   return out;
+}
+
+std::vector<VisualRun> visual_runs(const std::string& text) {
+  if (unordered(text)) return plain_runs(text);
+  const SBCodepointSequence sequence{SBStringEncodingUTF8, text.data(), text.size()};
+  const Algorithm algorithm(SBAlgorithmCreate(&sequence));
+  if (!algorithm) return plain_runs(text);
+  std::vector<VisualRun> runs;
+  for (SBUInteger offset = 0; offset < text.size();) {
+    const SBUInteger taken = append_paragraph_runs(runs, text, algorithm.get(), offset);
+    if (taken == 0) return plain_runs(text);
+    offset += taken;
+  }
+  return runs;
 }
 
 }  // namespace redgem

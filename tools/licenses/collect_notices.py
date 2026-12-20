@@ -66,6 +66,8 @@ PROJECTS = [
      os.path.join(DEPS, "freetype-src", "docs", "FTL.TXT")),
     ("SheenBidi", "Ordering right-to-left text (the Unicode Bidirectional Algorithm)",
      "https://github.com/Tehreer/SheenBidi", os.path.join(DEPS, "sheenbidi-src", "LICENSE")),
+    ("HarfBuzz", "Shaping complex-script text (joining, conjuncts, ligatures, kerning)",
+     "https://github.com/harfbuzz/harfbuzz", os.path.join(DEPS, "harfbuzz-src", "COPYING")),
     ("Basis Universal", "Transcoding KTX2 textures (only its transcoder is built in)",
      "https://github.com/BinomialLLC/basis_universal", os.path.join(DEPS, "basis_universal-src", "LICENSE")),
     ("Basis Universal notice", "The notice Basis Universal's Apache 2.0 license asks to pass along",

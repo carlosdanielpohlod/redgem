@@ -4,17 +4,18 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
 #include <cstddef>
 #include <iterator>
+#include <optional>
+#include <set>
 #include <utility>
 
 #include "core/log.hpp"
 #include "core/safe_path.hpp"
 #include "render/bidi_text.hpp"
 #include "render/font_chain.hpp"
-#include "render/ui_font.hpp"
 #include "render/font_rasterizer.hpp"
+#include "render/ui_font.hpp"
 
 namespace redgem {
 namespace {
@@ -25,13 +26,15 @@ namespace {
 constexpr int kRasterSizes[] = {16, 24, 36, 54, GameFonts::kDefaultPixels, 108, 144};
 constexpr int kFirstLetter = 32;
 constexpr int kLastInitialLetter = 255;
+constexpr int kFallbackLetter = 63;  // '?', shown for a letter no face of the chain has
+constexpr std::uint32_t kNotdefGlyph = 0;
 constexpr std::size_t kMaxFontFaces = 5;     // built-in face and four game fonts (each at any raster size)
 constexpr std::size_t kMaxFontAtlases = 16;  // past it, a face is drawn from the nearest atlas it has
-constexpr std::size_t kMaxFontLetters = 2048;
+constexpr std::size_t kMaxFontGlyphs = 2048;
 constexpr std::size_t kMaxFontBytes = 32u * 1024u * 1024u;
 constexpr const char* kFontExtensions[] = {"", ".ttf", ".otf"};
-constexpr const char* kFontType = ".ttf";  // raylib reads both TrueType and OpenType through this decoder
-constexpr float kLineGap = 2.0f;           // raylib's own space between the lines of one text
+constexpr float kLineGap = 2.0f;  // the space between the lines of one text
+
 std::vector<std::uint8_t> read_font(const std::filesystem::path& folder, const std::string& name) {
   const auto file = find_asset_file(folder, name, kFontExtensions);
   if (!file) return {};
@@ -41,36 +44,12 @@ std::vector<std::uint8_t> read_font(const std::filesystem::path& folder, const s
 }
 bool owns_font(const Font& font) { return font.glyphs != nullptr && font.glyphs != GetFontDefault().glyphs; }
 bool usable_font(const Font& font) { return IsFontValid(font) && owns_font(font); }
-bool visible_fallback(const Font& font) {
-  constexpr int kFallbackLetter = 63;
-  if (!IsFontValid(font)) return false;
-  const auto glyph = GetGlyphInfo(font, kFallbackLetter);
-  const auto rect = GetGlyphAtlasRec(font, kFallbackLetter);
-  return glyph.value == kFallbackLetter && rect.width > 0 && rect.height > 0;
-}
-// A game face only draws letters it has (render/font_chain.hpp): the built-in face, tried last,
-// draws the question mark for the rest.
-bool healthy_face(const std::vector<std::uint8_t>& bytes, const Font& font) {
-  return usable_font(font) && (!bytes.empty() || visible_fallback(font));
-}
-bool empty_glyph(const GlyphInfo& glyph) { return glyph.image.width == 0 && glyph.advanceX == 0; }
 void prepare_atlas(Font& font) {
-  constexpr int kNoBreakSpace = 0xa0;
-  // Absent glyphs otherwise have a codepoint but no pixels or advance: the letter disappears.
-  for (int i = 0; i < font.glyphCount; ++i) {
-    auto& glyph = font.glyphs[i];
-    if (glyph.value == kNoBreakSpace) glyph.advanceX = GetGlyphInfo(font, kFirstLetter).advanceX;
-    if (empty_glyph(glyph)) glyph.value = 0;
-  }
   GenTextureMipmaps(&font.texture);
   SetTextureFilter(font.texture, TEXTURE_FILTER_TRILINEAR);
 }
-Font rasterize_face(const std::vector<std::uint8_t>& bytes, const std::set<int>& codes, int pixels) {
-  if (!bytes.empty()) return rasterize_game_font(bytes, codes, pixels);
-  const EmbeddedFile embedded = embedded_ui_font();
-  std::vector<int> letters(codes.begin(), codes.end());
-  return LoadFontFromMemory(kFontType, embedded.data, embedded.size, pixels, letters.data(),
-                            static_cast<int>(letters.size()));
+bool has_letter(const std::vector<int>& coverage, int codepoint) {
+  return std::binary_search(coverage.begin(), coverage.end(), codepoint);
 }
 
 // Whether a raster size suits text `pixels` tall better than the best one found yet (any does,
@@ -94,61 +73,23 @@ void place_pieces(std::vector<FontPiece>& pieces, float size, float spacing) {
   Vector2 pen{};
   for (FontPiece& piece : pieces) {
     piece.at = pen;
-    if (piece.font == nullptr) {
+    if (is_line_break(piece.text)) {
       pen = {0.0f, pen.y + size + kLineGap};
       continue;
     }
-    piece.width = MeasureTextEx(*piece.font, piece.text.c_str(), size, spacing).x;
     pen.x += piece.width + spacing;
   }
-}
-// The letters of a run its face can draw. A letter no face of the chain has goes to the built-in
-// face, which shows its question mark for it: it is not added to that face's atlas.
-std::string drawable_letters(const FaceRun& run, const HasGlyph& has_glyph) {
-  std::string kept;
-  const char* at = run.text.c_str();
-  while (*at != '\0') {
-    int bytes = 0;
-    const int codepoint = GetCodepointNext(at, &bytes);
-    if (bytes <= 0) break;
-    if (has_glyph(run.face, codepoint)) kept.append(at, static_cast<std::size_t>(bytes));
-    at += bytes;
-  }
-  return kept;
-}
-// Each face's letters in one string, so its atlas grows once for the whole text.
-std::vector<std::string> letters_by_face(std::size_t faces, const std::vector<FaceRun>& runs,
-                                         const HasGlyph& has_glyph) {
-  std::vector<std::string> letters(faces);
-  for (const FaceRun& run : runs) {
-    if (!is_line_break(run.text)) letters[run.face] += drawable_letters(run, has_glyph);
-  }
-  return letters;
-}
-// Whether a piece of the text is drawn with the face (even one whose letters it lacks all).
-bool face_used(const std::vector<FaceRun>& runs, std::size_t face) {
-  return std::any_of(runs.begin(), runs.end(),
-                     [face](const FaceRun& run) { return run.face == face && !is_line_break(run.text); });
-}
-std::vector<FontPiece> runs_as_pieces(const std::vector<FaceRun>& runs, const std::vector<const Font*>& fonts) {
-  std::vector<FontPiece> laid;
-  laid.reserve(runs.size());
-  for (const FaceRun& run : runs)
-    laid.push_back({is_line_break(run.text) ? nullptr : fonts[run.face], run.text, Vector2{}, 0.0f});
-  return laid;
-}
-
-bool has_letter(const std::vector<int>& coverage, int codepoint) {
-  return std::binary_search(coverage.begin(), coverage.end(), codepoint);
 }
 
 }  // namespace
 
 bool GameFonts::has_room_for(const Face& face, int codepoint) {
-  return face.letters.count(codepoint) != 0 || face.letters.size() < kMaxFontLetters;
+  const ShapingFace* shaping = face.file->shaping.get();
+  if (shaping == nullptr || !shaping->usable()) return false;
+  return face.glyphs.count(shaping->glyph_for(codepoint)) != 0 || face.glyphs.size() < kMaxFontGlyphs;
 }
-// Whether a face has a letter and can still add it to its atlas: a face that could not be decoded
-// has none (its letters go to the next face of a chain).
+// Whether a face has a letter and can still add its glyph to its atlas: a face that could not be
+// decoded has none (its letters go to the next face of a chain).
 bool GameFonts::can_draw(const Face& face, int codepoint) {
   return !face.failed && has_letter(face.file->coverage, codepoint) && has_room_for(face, codepoint);
 }
@@ -156,18 +97,14 @@ bool GameFonts::can_draw(const Face& face, int codepoint) {
 float laid_out_width(const std::vector<FontPiece>& pieces) {
   float width = 0.0f;
   for (const FontPiece& piece : pieces) {
-    if (piece.font != nullptr) width = std::max(width, piece.at.x + piece.width);  // (not a line break)
+    if (!is_line_break(piece.text)) width = std::max(width, piece.at.x + piece.width);
   }
   return width;
 }
 
 void GameFonts::read_coverage(File& file) {
-  if (!file.bytes.empty()) {
-    file.coverage = font_coverage(file.bytes.data(), file.bytes.size());
-    return;
-  }
-  const EmbeddedFile embedded = embedded_ui_font();
-  file.coverage = font_coverage(embedded.data, static_cast<std::size_t>(embedded.size));
+  file.coverage = font_coverage(file.bytes.data(), file.bytes.size());
+  file.em_share = font_em_share(file.bytes.data(), file.bytes.size());
 }
 
 int GameFonts::raster_pixels(int pixels) {
@@ -177,7 +114,11 @@ int GameFonts::raster_pixels(int pixels) {
   return std::end(kRasterSizes)[-1];
 }
 void GameFonts::read_file(File& file, const std::string& name) const {
-  if (name.empty()) return;
+  if (name.empty()) {
+    const EmbeddedFile embedded = embedded_ui_font();
+    file.bytes.assign(embedded.data, embedded.data + embedded.size);
+    return;
+  }
   file.bytes = read_font(directory_, name);
   file.failed = file.bytes.empty();
   if (file.failed) log::warning("font '" + printable(name) + "' is missing or unreadable; using the built-in font");
@@ -187,7 +128,13 @@ GameFonts::File& GameFonts::file(const std::string& name) {
   if (found != files_.end()) return found->second;
   File& added = files_[name];
   read_file(added, name);
-  if (!added.failed) read_coverage(added);
+  if (!added.failed) {
+    read_coverage(added);
+    added.shaping = std::make_unique<ShapingFace>(added.bytes.data(), added.bytes.size());
+    added.failed = added.coverage.empty() || !added.shaping->usable();
+    if (added.failed && !name.empty())
+      log::warning("font '" + printable(name) + "' could not be decoded; using the built-in font");
+  }
   return added;
 }
 GameFonts::Face& GameFonts::add_face(const std::string& name, int pixels) {
@@ -195,7 +142,13 @@ GameFonts::Face& GameFonts::add_face(const std::string& name, int pixels) {
   added.file = &file(name);
   added.pixels = pixels;
   added.failed = added.file->failed;
-  for (int code = kFirstLetter; code <= kLastInitialLetter; ++code) added.letters.insert(code);
+  added.glyphs.insert(kNotdefGlyph);
+  if (added.file->shaping != nullptr) {
+    for (int code = kFirstLetter; code <= kLastInitialLetter; ++code) {
+      const std::uint32_t glyph = added.file->shaping->glyph_for(code);
+      if (glyph != kNotdefGlyph) added.glyphs.insert(glyph);
+    }
+  }
   return added;
 }
 bool GameFonts::no_room_for_file(const std::string& name) const {
@@ -228,26 +181,18 @@ GameFonts::Face& GameFonts::face(const std::string& name, int pixels) {
   }
   return faces_.size() >= kMaxFontAtlases ? kept_atlas(name, pixels) : add_face(name, pixels);
 }
-bool GameFonts::add_letter(Face& face, int codepoint) {
-  if (codepoint < kFirstLetter) return false;
-  if (face.letters.count(codepoint) != 0) return false;
-  if (face.letters.size() >= kMaxFontLetters) {
+bool GameFonts::add_glyph(Face& face, std::uint32_t glyph) {
+  if (face.glyphs.count(glyph) != 0) return false;
+  if (face.glyphs.size() >= kMaxFontGlyphs) {
     if (!face.full) log::warning("UI font glyph limit reached; unsupported letters use the font's fallback");
     face.full = true;
     return false;
   }
-  return face.letters.insert(codepoint).second;
+  return face.glyphs.insert(glyph).second;
 }
-bool GameFonts::add_letters(Face& face, const std::string& text) {
+bool GameFonts::add_shaped(Face& face, const std::vector<ShapedGlyph>& glyphs) {
   bool changed = false;
-  const char* at = text.c_str();
-  while (*at != '\0') {
-    int bytes = 0;
-    const int codepoint = GetCodepointNext(at, &bytes);
-    if (bytes <= 0) break;
-    changed = add_letter(face, codepoint) || changed;
-    at += bytes;
-  }
+  for (const ShapedGlyph& glyph : glyphs) changed = add_glyph(face, glyph.glyph) || changed;
   return changed;
 }
 void GameFonts::release_face(Face& face) {
@@ -257,18 +202,29 @@ void GameFonts::release_face(Face& face) {
   }
   face.font = {};
   face.owned = false;
+  face.in_atlas.clear();
 }
 void GameFonts::rebuild(Face& face) {
-  Font font = rasterize_face(face.file->bytes, face.letters, face.pixels);
+  Font font = rasterize_game_font(face.file->bytes, face.glyphs, face.pixels);
   if (usable_font(font)) prepare_atlas(font);
   release_face(face);
   face.font = font;
   face.owned = owns_font(font);
-  face.failed = !healthy_face(face.file->bytes, font);
+  face.failed = !usable_font(font);
   if (face.failed) {
     release_face(face);
     face.font = GetFontDefault();
+    return;
   }
+  index_atlas(face);
+}
+void GameFonts::index_atlas(Face& face) {
+  for (int i = 0; i < face.font.glyphCount; ++i) {
+    if (face.font.glyphs[i].value >= 0) face.in_atlas[static_cast<std::uint32_t>(face.font.glyphs[i].value)] = i;
+  }
+}
+void GameFonts::ensure_atlas(Face& face) {
+  if (!face.failed && face.font.texture.id == 0) rebuild(face);
 }
 const Font& GameFonts::fallback(const std::string& name, const std::string& text, int pixels) {
   return name.empty() ? face(name, raster_pixels(pixels)).font : get("", text, pixels);
@@ -276,7 +232,8 @@ const Font& GameFonts::fallback(const std::string& name, const std::string& text
 const Font& GameFonts::get(const std::string& name, const std::string& text, int pixels) {
   Face& selected = face(name, raster_pixels(pixels));
   if (selected.failed) return fallback(name, text, pixels);
-  const bool changed = add_letters(selected, text);
+  const ShapingFace* shaping = selected.file->shaping.get();
+  const bool changed = shaping != nullptr && add_shaped(selected, shaping->shape(text, false, 0));
   if (changed || selected.font.texture.id == 0) rebuild(selected);
   if (selected.failed && !name.empty()) {
     log::warning("font '" + printable(name) + "' could not be decoded; using the built-in font");
@@ -287,26 +244,127 @@ const Font& GameFonts::get(const std::string& name, const std::string& text, int
 bool GameFonts::covers(const std::string& name, int codepoint, int pixels) {
   return can_draw(face(name, raster_pixels(pixels)), codepoint);
 }
-std::vector<FontPiece> GameFonts::pieces(const std::vector<std::string>& names, const std::vector<FaceRun>& runs,
-                                         const HasGlyph& has_glyph, int pixels) {
-  const std::vector<std::string> letters = letters_by_face(names.size(), runs, has_glyph);
-  std::vector<const Font*> fonts(names.size());
-  for (std::size_t i = 0; i < names.size(); ++i) {
-    if (face_used(runs, i)) fonts[i] = &get(names[i], letters[i], pixels);
+
+// The run's letters as its face shapes them: a letter the face has no glyph for (one no face of
+// the chain had, gone to the built-in face) becomes its '?'; a mark stays, to shape with its
+// letter even when the face has no glyph for the mark itself.
+std::string GameFonts::drawable_text(const TextRun& run, const Face& face) {
+  std::string kept;
+  const char* at = run.text.c_str();
+  while (*at != '\0') {
+    int bytes = 0;
+    const int codepoint = GetCodepointNext(at, &bytes);
+    if (bytes <= 0) break;
+    if (has_letter(face.file->coverage, codepoint) || attaches_to_letter(codepoint) || codepoint < kFirstLetter)
+      kept.append(at, static_cast<std::size_t>(bytes));
+    else
+      kept += '?';
+    at += bytes;
   }
-  return runs_as_pieces(runs, fonts);
+  return kept;
 }
+
+std::vector<GameFonts::ShapedRun> GameFonts::shape_runs(const std::vector<TextRun>& runs,
+                                                        const std::vector<Face*>& faces) {
+  std::vector<ShapedRun> shaped;
+  shaped.reserve(runs.size());
+  for (const TextRun& run : runs) {
+    ShapedRun piece{&run, {}};
+    Face& face = *faces[run.face];
+    const ShapingFace* shaping = face.file->shaping.get();
+    if (!is_line_break(run.text) && shaping != nullptr && shaping->usable())
+      piece.glyphs = shaping->shape(drawable_text(run, face), run.right_to_left, run.script);
+    shaped.push_back(std::move(piece));
+  }
+  return shaped;
+}
+
+// Every face's atlas made to hold the glyphs its pieces draw, rebuilt once for the whole text.
+void GameFonts::hold_glyphs(const std::vector<ShapedRun>& shaped, const std::vector<Face*>& faces) {
+  std::set<Face*> changed;
+  for (const ShapedRun& piece : shaped) {
+    Face& face = *faces[piece.run->face];
+    if (add_shaped(face, piece.glyphs)) changed.insert(&face);
+  }
+  for (const ShapedRun& piece : shaped) {
+    Face& face = *faces[piece.run->face];
+    if (changed.count(&face) != 0)
+      rebuild(face);
+    else
+      ensure_atlas(face);
+  }
+}
+
+// A glyph drawn with the clear margin around it in its atlas: cut at its own edge, a letter drawn
+// smaller than its atlas, or between two pixels, would lose the soft side of its strokes.
+PlacedGlyph GameFonts::with_margin(const PlacedGlyph& glyph, float margin, float scale) {
+  const float drawn = margin * scale;
+  PlacedGlyph wider = glyph;
+  wider.source = {glyph.source.x - margin, glyph.source.y - margin, glyph.source.width + 2.0f * margin,
+                  glyph.source.height + 2.0f * margin};
+  wider.at = {glyph.at.x - drawn, glyph.at.y - drawn};
+  wider.size = {glyph.size.x + 2.0f * drawn, glyph.size.y + 2.0f * drawn};
+  return wider;
+}
+
+std::optional<PlacedGlyph> GameFonts::placed_glyph(const Face& face, const ShapedGlyph& glyph, float pen, float size) {
+  if (face.failed) return std::nullopt;
+  const std::optional<int> place = atlas_place(face, glyph.glyph);
+  if (!place.has_value()) return std::nullopt;
+  const Rectangle source = face.font.recs[*place];
+  if (source.width <= 0.0f || source.height <= 0.0f) return std::nullopt;
+  const GlyphInfo& info = face.font.glyphs[*place];
+  const float scale = size / static_cast<float>(face.pixels);
+  const float em = size * face.file->em_share;
+  PlacedGlyph placed;
+  placed.source = source;
+  placed.at = {pen + glyph.x_offset * em + static_cast<float>(info.offsetX) * scale,
+               -glyph.y_offset * em + static_cast<float>(info.offsetY) * scale};
+  placed.size = {source.width * scale, source.height * scale};
+  return with_margin(placed, static_cast<float>(face.font.glyphPadding), scale);
+}
+
+void GameFonts::place_glyphs(FontPiece& piece, const ShapedRun& shaped, Face& face, float size, float between) {
+  float pen = 0.0f;
+  bool first = true;
+  for (const ShapedGlyph& glyph : shaped.glyphs) {
+    if (!first) pen += between;
+    first = false;
+    if (const std::optional<PlacedGlyph> placed = placed_glyph(face, glyph, pen, size)) piece.glyphs.push_back(*placed);
+    pen += glyph.x_advance * size * face.file->em_share;
+  }
+  piece.width = pen;
+}
+
+FontPiece GameFonts::piece_of(const ShapedRun& shaped, Face& face, float size, float spacing) {
+  FontPiece piece;
+  piece.text = shaped.run->text;
+  const float between = script_takes_letter_spacing(shaped.run->script) ? spacing : 0.0f;
+  place_glyphs(piece, shaped, face, size, between);
+  if (!face.failed && !piece.glyphs.empty()) piece.texture = &face.font.texture;
+  return piece;
+}
+
 std::vector<FontPiece> GameFonts::layout(const std::string& chain, const std::string& text, float size, float spacing) {
   const int pixels = static_cast<int>(std::lround(size));
   const std::vector<std::string> names = chain_faces(chain);
-  std::vector<const Face*> faces;
+  std::vector<Face*> faces;
   faces.reserve(names.size());
   for (const std::string& name : names) faces.push_back(&face(name, raster_pixels(pixels)));
   const auto has_glyph = [&faces](std::size_t index, int codepoint) { return can_draw(*faces[index], codepoint); };
-  std::vector<FontPiece> laid =
-      pieces(names, face_runs(visual_order(text), names.size(), has_glyph), has_glyph, pixels);
-  place_pieces(laid, size, spacing);
-  return laid;
+  const std::vector<TextRun> runs = text_runs(visual_runs(text), names.size(), has_glyph);
+  const std::vector<ShapedRun> shaped = shape_runs(runs, faces);
+  hold_glyphs(shaped, faces);
+  std::vector<FontPiece> pieces = pieces_of(shaped, faces, size, spacing);
+  place_pieces(pieces, size, spacing);
+  return pieces;
+}
+std::vector<FontPiece> GameFonts::pieces_of(const std::vector<ShapedRun>& shaped, const std::vector<Face*>& faces,
+                                            float size, float spacing) {
+  std::vector<FontPiece> pieces;
+  pieces.reserve(shaped.size());
+  for (const ShapedRun& piece : shaped) pieces.push_back(piece_of(piece, *faces[piece.run->face], size, spacing));
+  return pieces;
 }
 void GameFonts::set_directory(const std::filesystem::path& directory) {
   if (directory == directory_) return;
@@ -319,6 +377,16 @@ void GameFonts::clear() {
   faces_.clear();
   files_.clear();
   full_ = false;
+}
+
+std::optional<int> GameFonts::atlas_place(const Face& face, std::uint32_t glyph) {
+  const auto found = face.in_atlas.find(glyph);
+  if (found != face.in_atlas.end()) return found->second;
+  const ShapingFace* shaping = face.file->shaping.get();
+  if (shaping == nullptr) return std::nullopt;
+  const auto fallback = face.in_atlas.find(shaping->glyph_for(kFallbackLetter));
+  if (fallback == face.in_atlas.end()) return std::nullopt;
+  return fallback->second;
 }
 
 }  // namespace redgem
