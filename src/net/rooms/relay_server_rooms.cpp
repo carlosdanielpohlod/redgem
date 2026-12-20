@@ -46,30 +46,25 @@ const RelayServer::Room* RelayServer::room_of(const std::string& code) const {
 }
 
 void RelayServer::hear_newcomer(Member& member, const nlohmann::json& message) {
-  // Anything else than which room, and it is not let in.
-  if (!asks_for_a_room(message)) {
-    member.connection.close();
-    return;
-  }
+  if (!asks_for_a_room(message)) return member.connection.close();  // anything else is not let in
   const std::string wanted = message[kRoom];
   const std::string token = message.value(kResume, std::string());
   if (!token.empty() && wanted != kNewRoom) return resume_room(member, wanted, token);
-  if (wanted == kNewRoom) {
-    // What the game of a room it opens asks of the relay: from the start, before anyone joins.
-    return open_room(member, message.value(kGuards, false),
-                     usable_room_size(message.value(kRoomSize, kDefaultRoomSize)), hold_window_in(message, kWindow));
+  if (wanted != kNewRoom) {
+    if (rooms_.count(wanted) == 0) return note_wrong_code(member);
+    return join_room(member, wanted, message.value(kAuth, nlohmann::json()));
   }
-  if (rooms_.count(wanted) == 0) return note_wrong_code(member);
-  join_room(member, wanted, message.value(kAuth, nlohmann::json()));
+  // What the game of a room it opens asks of the relay: from the start, before anyone joins.
+  open_room(member, message.value(kGuards, false), usable_room_size(message.value(kRoomSize, kDefaultRoomSize)),
+            hold_window_in(message, kWindow));
 }
 
 int RelayServer::rooms_opened_by(const std::string& address) const {
   int opened = 0;
   for (const auto& room : rooms_) {
-    opened += static_cast<int>(std::count_if(room.second.inside.begin(), room.second.inside.end(),
-                                             [&address](const Member* member) {
-                                               return member->holds_room() && member->connected_from(address);
-                                             }));
+    opened += static_cast<int>(std::count_if(
+        room.second.inside.begin(), room.second.inside.end(),
+        [&address](const Member* member) { return member->holds_room() && member->connected_from(address); }));
   }
   return opened;
 }
@@ -78,14 +73,8 @@ void RelayServer::open_room(Member& member, bool guarded, int room_size, float h
   const bool room_to_give =
       rooms_.size() < kMaxRelayRooms && rooms_opened_by(member.connection.address()) < limits_.rooms_per_address;
   const std::string code = room_to_give ? new_room_code() : std::string();
-  if (code.empty()) {
-    member.connection.close();
-    return;
-  }
-  Room& room = rooms_[code];
-  room.guarded = guarded;
-  room.room_size = usable_room_size(room_size);
-  room.hold_window = hold_window;
+  if (code.empty()) return member.connection.close();
+  rooms_[code] = Room{{}, {}, guarded, usable_room_size(room_size), hold_window, kNoPeerId};
   place_in(member, code);
   member.peer = kHostId;
   issue_token(member, false);
@@ -112,39 +101,54 @@ void RelayServer::join_room(Member& member, const std::string& room, const nlohm
 void RelayServer::resume_room(Member& member, const std::string& room, const std::string& token) {
   Room* wanted = room_of(room);
   if (wanted == nullptr) return member.connection.refuse(kResumeRefused);
+  if (resume_open(member, room, token)) return;
+  if (!resume_held(member, *wanted, room, token)) member.connection.refuse(kResumeRefused);
+}
+
+bool RelayServer::resume_open(Member& member, const std::string& room, const std::string& token) {
   // Its old connection may still be open here (this side has not noticed the drop yet): the
   // place goes on through the new one, and the room hears nothing of the old.
   for (Member* other : entered(room)) {
-    if (other->in_room() && same_resume_token(token, other->token)) {
-      const int id = other->peer;
-      other->superseded = true;
-      other->token.clear();
-      other->connection.close();
-      place_in(member, room);
-      return let_in(member, id, true);
-    }
+    if (!other->in_room() || !same_resume_token(token, other->token)) continue;
+    const int id = other->peer;
+    other->superseded = true;
+    other->token.clear();
+    other->connection.close();
+    place_in(member, room);
+    let_in(member, id, true);
+    return true;
   }
-  const auto held = std::find_if(wanted->held.begin(), wanted->held.end(),
+  return false;
+}
+
+bool RelayServer::resume_held(Member& member, Room& room, const std::string& code, const std::string& token) {
+  const auto held = std::find_if(room.held.begin(), room.held.end(),
                                  [&token](const HeldPlace& place) { return same_resume_token(token, place.token); });
-  if (held == wanted->held.end()) return member.connection.refuse(kResumeRefused);
+  if (held == room.held.end()) return false;
   const int id = held->peer;
-  wanted->held.erase(held);
-  place_in(member, room);
+  room.held.erase(held);
+  place_in(member, code);
   // A room whose host is gone for good and that nobody is in: whoever comes back hosts it.
-  if (id != kHostId && opener_of(room) == nullptr && !wanted->host_held() && members_of(room).empty()) {
-    member.peer = kHostId;
-    wanted->host_was = id;
-    issue_token(member, false);
-    nlohmann::json welcome = welcome_for(member);
-    welcome[kHostMoved] = id;  // it was that machine, and is the host now
-    welcome[kGuards] = wanted->guarded;
-    welcome[kRoomSize] = wanted->room_size;
-    welcome[kWindow] = wanted->hold_window;
-    member.connection.send(welcome);
-    offer_datagrams(member);
-    return;
+  const bool hostless = id != kHostId && opener_of(code) == nullptr && !room.host_held() && members_of(code).empty();
+  if (hostless) {
+    host_held_room(member, room, id);
+  } else {
+    let_in(member, id, true);
   }
-  let_in(member, id, true);
+  return true;
+}
+
+void RelayServer::host_held_room(Member& member, Room& room, int was) {
+  member.peer = kHostId;
+  room.host_was = was;
+  issue_token(member, false);
+  nlohmann::json welcome = welcome_for(member);
+  welcome[kHostMoved] = was;  // it was that machine, and is the host now
+  welcome[kGuards] = room.guarded;
+  welcome[kRoomSize] = room.room_size;
+  welcome[kWindow] = room.hold_window;
+  member.connection.send(welcome);
+  offer_datagrams(member);
 }
 
 void RelayServer::let_in(Member& member, int id, bool back) {
@@ -152,23 +156,27 @@ void RelayServer::let_in(Member& member, int id, bool back) {
   member.asking_as = kNoPeerId;
   member.auth = nullptr;
   issue_token(member, false);  // a token gets a place back once: a new one from here
-  nlohmann::json welcome = welcome_for(member);
-  // One that was away while a new host was elected is told who it was, to set its ids right.
-  if (back && id != kHostId) {
-    if (const Room* room = room_of(member.room); room != nullptr && room->host_was != kNoPeerId) {
-      welcome[kHostMoved] = room->host_was;
-    }
-  }
-  member.connection.send(welcome);
+  member.connection.send(welcome_back(member, back));
   offer_datagrams(member);
   tell_room(member.room, id, {{kKind, back ? kBack : kArrived}, {kFrom, id}});
-  // The host is back: newcomers nobody decided on while it was away are asked of it.
-  if (id == kHostId) {
-    if (const Room* room = room_of(member.room); room != nullptr && room->guarded) {
-      for (Member* other : entered(member.room)) {
-        if (other->asking() && !other->connection.closed()) ask(*other, other->asking_as, other->auth);
-      }
-    }
+  if (id == kHostId) ask_waiting_newcomers(member.room);  // the host is back: asked of it now
+}
+
+nlohmann::json RelayServer::welcome_back(const Member& member, bool back) const {
+  nlohmann::json welcome = welcome_for(member);
+  const Room* room = room_of(member.room);
+  // One that was away while a new host was elected is told who it was, to set its ids right.
+  if (back && member.peer != kHostId && room != nullptr && room->host_was != kNoPeerId) {
+    welcome[kHostMoved] = room->host_was;
+  }
+  return welcome;
+}
+
+void RelayServer::ask_waiting_newcomers(const std::string& room) {
+  const Room* wanted = room_of(room);
+  if (wanted == nullptr || !wanted->guarded || opener_of(room) == nullptr) return;
+  for (Member* member : entered(room)) {
+    if (member->asking() && !member->connection.closed()) ask(*member, member->asking_as, member->auth);
   }
 }
 
@@ -185,7 +193,7 @@ void RelayServer::issue_token(Member& member, bool grant) {
 std::vector<int> RelayServer::others_in(const std::string& room, int except) const {
   std::vector<int> others;
   for (const Member* other : entered(room)) {
-    if (other->in_room() && !other->connection.closed() && other->peer != except) others.push_back(other->peer);
+    if (other->inside(room) && other->peer != except) others.push_back(other->peer);
   }
   if (const Room* wanted = room_of(room)) {
     for (const HeldPlace& place : wanted->held) {
@@ -223,76 +231,81 @@ bool RelayServer::settle_rooms() {
 
 void RelayServer::settle_departure(Member& member) {
   Room* room = room_of(member.room);
-  if (room == nullptr || member.superseded) return;
-  if (member.asking()) {
-    // A newcomer that gave up waiting to be let in: the host hears it is gone, as before.
-    tell_room(member.room, member.asking_as, {{kKind, kGone}, {kFrom, member.asking_as}});
-    return;
+  if (room == nullptr || member.superseded || !member.in_room() && !member.asking()) return;
+  if (member.asking()) {  // gave up waiting to be let in: the host hears it is gone
+    return tell_room(member.room, member.asking_as, {{kKind, kGone}, {kFrom, member.asking_as}});
   }
-  if (!member.in_room()) return;
   if (member.place_held()) {
     room->held.push_back({member.peer, member.token, member.window, 0.0f});
-    tell_room(member.room, member.peer, {{kKind, kDropped}, {kFrom, member.peer}});
-    return;
+    return tell_room(member.room, member.peer, {{kKind, kDropped}, {kFrom, member.peer}});
   }
   if (member.peer == kHostId) return elect_host(member.room);
   tell_room(member.room, member.peer, {{kKind, kGone}, {kFrom, member.peer}});
 }
 
 void RelayServer::elect_host(const std::string& room) {
-  Room* wanted = room_of(room);
-  if (wanted == nullptr) return;
-  std::vector<Member*> inside = members_of(room);
-  inside.erase(std::remove_if(inside.begin(), inside.end(),
-                              [](const Member* member) { return member->peer == kHostId; }),
-               inside.end());
-  if (inside.empty()) return;  // nobody to elect: the room waits for a held place, or closes
-  Member* elected = *std::min_element(inside.begin(), inside.end(),
-                                      [](const Member* a, const Member* b) { return a->peer < b->peer; });
+  Member* elected = elected_member(room);
+  if (elected == nullptr) return;  // nobody to elect: the room waits for a held place, or closes
   const int was = elected->peer;
   elected->peer = kHostId;
-  wanted->host_was = was;
+  room_of(room)->host_was = was;
   issue_token(*elected, false);  // its old token named a guest's place: a host's from here
+  tell_room_host_moved(room, *elected, was);
+  ask_waiting_newcomers(room);  // newcomers the old host had not decided on, asked of the new one
+}
+
+RelayServer::Member* RelayServer::elected_member(const std::string& room) {
+  std::vector<Member*> inside = members_of(room);
+  inside.erase(
+      std::remove_if(inside.begin(), inside.end(), [](const Member* member) { return member->peer == kHostId; }),
+      inside.end());
+  if (inside.empty()) return nullptr;
+  return *std::min_element(inside.begin(), inside.end(),
+                           [](const Member* a, const Member* b) { return a->peer < b->peer; });
+}
+
+void RelayServer::tell_room_host_moved(const std::string& room, Member& elected, int was) {
+  const Room* wanted = room_of(room);
   for (Member* member : members_of(room)) {
     nlohmann::json moved = {{kKind, kHostMoved}, {kFrom, was}};
-    if (member == elected) {
+    if (member == &elected) {
       moved[kGuards] = wanted->guarded;
       moved[kRoomSize] = wanted->room_size;
       moved[kWindow] = wanted->hold_window;
-      if (!elected->token.empty()) moved[kResume] = elected->token;
+      if (!elected.token.empty()) moved[kResume] = elected.token;
     }
     member->connection.send(moved);
-  }
-  // Newcomers the old host had not decided on are asked of the new one.
-  if (wanted->guarded) {
-    for (Member* member : entered(room)) {
-      if (member->asking() && !member->connection.closed()) ask(*member, member->asking_as, member->auth);
-    }
   }
 }
 
 void RelayServer::expire_held_places(float seconds) {
   std::vector<std::string> hostless;
   for (auto& [code, room] : rooms_) {
-    for (HeldPlace& place : room.held) place.held_for += seconds;
-    std::vector<HeldPlace> gone;
-    room.held.erase(std::remove_if(room.held.begin(), room.held.end(),
-                                   [&gone](const HeldPlace& place) {
-                                     if (place.held_for <= place.window) return false;
-                                     gone.push_back(place);
-                                     return true;
-                                   }),
-                    room.held.end());
-    for (const HeldPlace& place : gone) {
-      if (place.peer == kHostId) {
-        hostless.push_back(code);
-      } else {
-        tell_room(code, place.peer, {{kKind, kGone}, {kFrom, place.peer}});
-      }
-    }
+    if (expire_room(code, room, seconds)) hostless.push_back(code);
   }
   for (const std::string& code : hostless) elect_host(code);
   close_empty_rooms();
+}
+
+bool RelayServer::expire_room(const std::string& code, Room& room, float seconds) {
+  bool host_gone = false;
+  std::vector<HeldPlace> gone;
+  for (HeldPlace& place : room.held) place.held_for += seconds;
+  room.held.erase(std::remove_if(room.held.begin(), room.held.end(),
+                                 [&gone](const HeldPlace& place) {
+                                   if (place.held_for <= place.window) return false;
+                                   gone.push_back(place);
+                                   return true;
+                                 }),
+                  room.held.end());
+  for (const HeldPlace& place : gone) {
+    if (place.peer == kHostId) {
+      host_gone = true;
+    } else {
+      tell_room(code, place.peer, {{kKind, kGone}, {kFrom, place.peer}});
+    }
+  }
+  return host_gone;
 }
 
 void RelayServer::close_empty_rooms() {

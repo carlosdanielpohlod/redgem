@@ -122,14 +122,14 @@ class RelayServer {
     std::string room;
     int peer = 0;
     ByteAllowance allowance{kRelayBytesPerSecond, kRelayBurstBytes};
-    bool farewelled = false;  // the room was told it is gone, or its place is held: nothing more to say
-    bool said_bye = false;    // it left by choice: no place is held, and a host is replaced at once
-    bool superseded = false;  // its place was taken over by its own return: the room hears nothing
+    bool farewelled = false;    // the room was told it is gone, or its place is held: nothing more to say
+    bool said_bye = false;      // it left by choice: no place is held, and a host is replaced at once
+    bool superseded = false;    // its place was taken over by its own return: the room hears nothing
     int asking_as = kNoPeerId;  // the id it would have, while the game of its room decides on it
     float asking_for = 0.0f;
-    nlohmann::json auth;        // what its join carried, while the game decides (asked again of a new host)
-    std::string token;          // what gets its place back should it drop (empty: none is held for it)
-    float window = 0.0f;        // ... and for how long, as its welcome (or its grant) said
+    nlohmann::json auth;  // what its join carried, while the game decides (asked again of a new host)
+    std::string token;    // what gets its place back should it drop (empty: none is held for it)
+    float window = 0.0f;  // ... and for how long, as its welcome (or its grant) said
     std::optional<DatagramChannel> datagrams{};  // its unreliable channel, once in a room
     InputWindow inputs;                          // ... and the input commands that came over it
 
@@ -152,9 +152,7 @@ class RelayServer {
     bool holds_room() const { return peer == kHostId && !connection.closed(); }
     // Whether its place is held should it drop: it was in the game, with a token, and was lost
     // (not one that left, nor one let go).
-    bool place_held() const {
-      return in_room() && !token.empty() && !said_bye && !superseded && connection.lost();
-    }
+    bool place_held() const { return in_room() && !token.empty() && !said_bye && !superseded && connection.lost(); }
     bool inside(const std::string& code) const { return in_room() && !connection.closed() && room == code; }
     // In room `code` as `id`, which is not its opener's.
     bool guest_of(const std::string& code, int id) const { return inside(code) && peer == id && id != kHostId; }
@@ -211,9 +209,19 @@ class RelayServer {
   // A newcomer that asks for a place held for it in `room`, with its token: it gets the place
   // back (or, in a room left with only held places, becomes its host), or is turned away.
   void resume_room(Member& member, const std::string& room, const std::string& token);
+  // A place taken over from a connection still open here, or held for one that dropped; false
+  // when the token names no place in the room.
+  bool resume_open(Member& member, const std::string& room, const std::string& token);
+  bool resume_held(Member& member, Room& room, const std::string& code, const std::string& token);
+  // Whoever comes back to a room left with only held places hosts it, as the machine it was.
+  void host_held_room(Member& member, Room& room, int was);
   // Lets a member into its room as `id`, telling it (and the room) so. `back`: it held the place
   // already, and the room hears it reconnected instead of arrived.
   void let_in(Member& member, int id, bool back = false);
+  // The welcome let_in sends, saying who was elected host while a returning machine was away.
+  nlohmann::json welcome_back(const Member& member, bool back) const;
+  // Newcomers nobody decided on are asked of the room's host, when it has one and decides.
+  void ask_waiting_newcomers(const std::string& room);
   // Gives a member in a room the token that gets its place back, when places are held there
   // (none otherwise), and tells it so when `grant` (its welcome tells it otherwise).
   void issue_token(Member& member, bool grant);
@@ -225,6 +233,8 @@ class RelayServer {
   // Connection approval (relay_server_approval.cpp).
   void ask(Member& member, int id, const nlohmann::json& auth);
   void hear_opener(Member& opener, const nlohmann::json& message);
+  // The host says how long a dropped machine's place is held: everyone there gets a token for it.
+  void set_hold_window(Member& opener, Room& room, const nlohmann::json& message);
   void settle(const std::string& room, const nlohmann::json& verdict);
   // The opener's game lets one of its room's guests go.
   void dismiss(const std::string& room, int peer);
@@ -260,8 +270,13 @@ class RelayServer {
   // becomes the host, with the host's id, and the room is told. Nobody there to elect: the room
   // waits for a held place to come back to it, or closes when none is left.
   void elect_host(const std::string& room);
+  // The guest an election picks, or nobody when none is there.
+  Member* elected_member(const std::string& room);
+  void tell_room_host_moved(const std::string& room, Member& elected, int was);
   // Places held for too long are let go: a guest's room hears it left, a host's elects a new one.
   void expire_held_places(float seconds);
+  // One room's held places run out; true when its host's did.
+  bool expire_room(const std::string& code, Room& room, float seconds);
   // A room with nobody in it and no place held is closed.
   void close_empty_rooms();
   // Whether a member that left held a place in a room that is still open: someone is there to tell.

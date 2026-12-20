@@ -67,14 +67,19 @@ class NetworkReconnectTest < RedGemTest::Case
   def test_a_new_host_is_heard_and_takes_over_what_the_elected_machine_owned
     heard = []
     Network.on_host_change { |was| heard << was }
-    synced = NetworkSync.new
-    synced.__configure({ owner: DROPPED })
-    Network.instance_variable_set(:@synced, { "hero" => synced })
+    synced = synced_owned_by_dropped
     Network.__event(:host_changed, DROPPED, "", nil)
     assert_equal [DROPPED], heard
     assert_equal Network::HOST, synced.owner
   ensure
     Network.instance_variable_set(:@synced, {})
+  end
+
+  def synced_owned_by_dropped
+    synced = NetworkSync.new
+    synced.__configure({ owner: DROPPED })
+    Network.instance_variable_set(:@synced, { "hero" => synced })
+    synced
   end
 
   def test_a_machine_that_could_not_get_back_hears_why

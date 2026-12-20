@@ -971,8 +971,8 @@ struct HeldRoom {
     REQUIRE_MESSAGE(second.join_room(kLocalhost, port_of[1], opener.room(), error), error);
     REQUIRE(meeting.until([this] { return second.state() == NetworkSession::State::Online; }));
     REQUIRE_MESSAGE(third.join_room(kLocalhost, port_of[2], opener.room(), error), error);
-    REQUIRE(meeting.until(
-        [this] { return third.state() == NetworkSession::State::Online && opener.peers().size() == 2; }));
+    REQUIRE(
+        meeting.until([this] { return third.state() == NetworkSession::State::Online && opener.peers().size() == 2; }));
   }
 
   // The middleman's connection fails, and stays out of reach until let through again.
@@ -1043,8 +1043,7 @@ TEST_CASE("a guest whose connection drops in a room gets its place and id back w
   CHECK(room.second.peers() == std::vector<int>{kHostId, kFirstGuestId + 1});
   CHECK(room.count(HeldRoom::kOpenerSeat, NetworkEvent::Kind::PeerLeft) == 0);
   CHECK(room.second.send("again", 1));
-  REQUIRE(room.meeting.until(
-      [&room] { return room.count(HeldRoom::kThirdSeat, NetworkEvent::Kind::Message) == 1; }));
+  REQUIRE(room.meeting.until([&room] { return room.count(HeldRoom::kThirdSeat, NetworkEvent::Kind::Message) == 1; }));
   CHECK(room.meeting.last(HeldRoom::kThirdSeat, NetworkEvent::Kind::Message)->peer == kFirstGuestId);
 }
 
@@ -1109,8 +1108,7 @@ TEST_CASE("a room's host that does not get back within the window is replaced, a
   CHECK(room.third.peers() == std::vector<int>{kHostId});
   // The old host calling again finds no place held for it.
   room.let_through();
-  REQUIRE(room.meeting.until(
-      [&room] { return room.count(HeldRoom::kOpenerSeat, NetworkEvent::Kind::Lost) == 1; }));
+  REQUIRE(room.meeting.until([&room] { return room.count(HeldRoom::kOpenerSeat, NetworkEvent::Kind::Lost) == 1; }));
   CHECK(room.opener.state() == NetworkSession::State::Offline);
   CHECK(room.second.state() == NetworkSession::State::Online);
 }

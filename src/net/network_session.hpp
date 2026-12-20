@@ -523,6 +523,12 @@ class NetworkSession {
   // a room left with only held places): ids, the others and what this machine knew of their
   // objects are set right, and the game hears HostChanged.
   void hear_host_moved(int was, const nlohmann::json& message, std::vector<NetworkEvent>& events);
+  // Someone dropped and its place is held, or is back in it.
+  void hear_drop_or_return(const std::string& kind, const nlohmann::json& message, std::vector<NetworkEvent>& events);
+  // This machine is the room's host now, with what its game asked of the relay.
+  void become_host(const nlohmann::json& message);
+  // What was known of the old host's objects, and the new host's under its old id, starts over.
+  void forget_old_host(int was);
   // Whether a welcome can be believed: an id this machine can have, which the list of the others lacks.
   bool believable_welcome(int given, const std::vector<int>& others) const;
   // Whether a host's word that `peer` arrived can be believed: nobody arrives twice, as this

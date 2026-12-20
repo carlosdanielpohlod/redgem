@@ -39,18 +39,20 @@ void RelayServer::hear_opener(Member& opener, const nlohmann::json& message) {
   Room* room = room_of(opener.room);
   if (room == nullptr) return;
   if (kind == kGuarded) room->guarded = says_yes(message);
-  if (kind == kHoldWindow) {
-    const nlohmann::json said = message.value(kData, nlohmann::json());
-    const double seconds = said.is_number() ? said.get<double>() : 0.0;
-    room->hold_window = std::isfinite(seconds) && seconds > 0.0
-                            ? static_cast<float>(std::min(seconds, double(kMostReconnectWindowSeconds)))
-                            : 0.0f;
-    // Everyone there gets the token (or the word there is none) for the window as it now is; a
-    // place already held keeps the window it was told.
-    for (Member* member : members_of(opener.room)) issue_token(*member, true);
-  }
+  if (kind == kHoldWindow) set_hold_window(opener, *room, message);
   if (kind == kVerdict) settle(opener.room, message);
   if (kind == kDismiss) dismiss(opener.room, message.value(kTo, 0));
+}
+
+void RelayServer::set_hold_window(Member& opener, Room& room, const nlohmann::json& message) {
+  const nlohmann::json said = message.value(kData, nlohmann::json());
+  const double seconds = said.is_number() ? said.get<double>() : 0.0;
+  room.hold_window = std::isfinite(seconds) && seconds > 0.0
+                         ? static_cast<float>(std::min(seconds, double(kMostReconnectWindowSeconds)))
+                         : 0.0f;
+  // Everyone there gets the token (or the word there is none) for the window as it now is; a
+  // place already held keeps the window it was told.
+  for (Member* member : members_of(opener.room)) issue_token(*member, true);
 }
 
 void RelayServer::dismiss(const std::string& room, int peer) {

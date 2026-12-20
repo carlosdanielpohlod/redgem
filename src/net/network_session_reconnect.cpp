@@ -69,8 +69,7 @@ void NetworkSession::accept_welcome_back(const nlohmann::json& message, std::vec
     return;
   }
   keep_resume(message);
-  // A new host was elected while this machine was away (or it is the new host): ids first, so
-  // catching up does not hear of the elected machine leaving under its old id.
+  // A new host elected while away (or this machine): ids first, before catching up.
   if (message.contains(kHostMoved)) hear_host_moved(message.value(kHostMoved, kNoPeerId), message, events);
   catch_up_with(others, events);
   state_ = State::Online;
