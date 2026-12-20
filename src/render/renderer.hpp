@@ -124,6 +124,9 @@ class Renderer {
   // The clock what moves with time (wind, film grain) follows, in seconds; nothing for the real
   // one. A recording sets it to the game's, which advances a fixed step every frame.
   void set_clock(std::optional<double> seconds);
+  // The clock the water's waves follow: a running game's, so that they are drawn where its bodies
+  // float on them, and stand still while it is paused; nothing for the one above.
+  void set_water_clock(std::optional<double> seconds);
   // Where UI.image looks for pictures (the game's images/ folder).
   void set_images_dir(const std::filesystem::path& dir);
   // Width in pixels of a text drawn by draw_hud at that size.

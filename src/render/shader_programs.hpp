@@ -18,6 +18,7 @@ struct WaterRippleUniforms {
 struct WaterUniforms {
   int enabled = kNoLocation;
   int waves = kNoLocation;
+  int clock = kNoLocation;
   WaterRippleUniforms ripples;
   WaterRippleUniforms previous_ripples;
 };

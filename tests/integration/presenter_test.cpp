@@ -36,6 +36,7 @@ struct SeenFrame {
   std::size_t meshes = 0;
   std::size_t objects = 0;
   std::filesystem::path images_dir;
+  double seconds = 0.0;
 };
 
 // Shows nothing and remembers everything it was asked and handed.
@@ -47,7 +48,7 @@ class RecordingPresenter final : public Presenter {
   void present(const FrameView& view) override {
     frames.push_back({view.hud, static_cast<int>(view.particles.particles().size()), view.motion_blur,
                       view.auto_exposure, view.controls, view.scene_generation, view.scene_desc.meshes.size(),
-                      view.scene.alive_ids().size(), view.images_dir});
+                      view.scene.alive_ids().size(), view.images_dir, view.seconds});
   }
   bool open() const override {
     return frames_until_closed < 0 || static_cast<int>(frames.size()) < frames_until_closed;
@@ -134,6 +135,18 @@ TEST_CASE("the presenter is handed each frame of the game: what scripts drew, pa
   CHECK(seen.objects == engine->scene().alive_ids().size());
   CHECK(seen.meshes > 0);
   CHECK(seen.images_dir == std::filesystem::path(fixture("games/sandbox")) / config::kImagesDirName);
+}
+
+TEST_CASE("a frame says how long the game has run, which stands still while the game is paused") {
+  constexpr int kSteps = 4;
+  RecordingPresenter presenter;
+  auto engine = sandbox(presenter);
+  for (int i = 0; i < kSteps; ++i) frame(*engine);
+  const double ran = presenter.frames.back().seconds;
+  CHECK(ran == doctest::Approx(kSteps * config::kDefaultFixedDeltaSeconds));
+  ruby(*engine, "Time.scale = 0");
+  for (int i = 0; i < kSteps; ++i) frame(*engine);
+  CHECK(presenter.frames.back().seconds == doctest::Approx(ran));
 }
 
 TEST_CASE("the game is as big as the presenter's surface, and texts as wide as it measures them") {

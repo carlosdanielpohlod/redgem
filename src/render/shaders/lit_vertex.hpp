@@ -169,7 +169,7 @@ vec4 placedBy(mat4 toWorld, vec3 position, float ground, sampler2D texels, int r
   vec4 world = toWorld * vec4(position, 1.0);
   float wind = windAmount * texelOf(texels, record + NORMAL_TEXEL).w;  // (the record's own, not its skeleton's)
   if (wind > 0.0) world = swayed(world, ground, wind, clock);
-  if (waterEnabled > SWITCH_ON) world.y += waterDeformation(world.xz, clock, previous).x;
+  if (waterEnabled > SWITCH_ON) world.y += waterDeformation(world.xz, previous).x;
   return world;
 }
 

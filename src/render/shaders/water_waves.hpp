@@ -5,11 +5,12 @@ namespace redgem::shaders {
 inline constexpr const char* kWaterWaves = R"GLSL(
 uniform float waterEnabled;
 uniform vec3 waterWaves;  // maximum height, dominant wavelength, clock multiplier
+uniform vec2 waterClock;  // the water's seconds, this frame and the last (Renderer::set_water_clock)
 const float WATER_TAU = 6.28318531;
 const float WATER_GRAVITY = 9.81;
 const float WATER_MIN_LENGTH = 0.05;
 // Each wave's direction XZ, relative wavelength and amplitude weight, and its phases (WATER_COMPONENTS
-// and WATER_PHASES): see shader_tables.hpp.
+// and WATER_PHASES): see scene/water_waves.hpp, where the simulation computes these same waves.
 const int WATER_WAVE_COUNT = 7;
 REDGEM_TABLE(WATER_COMPONENTS)
 REDGEM_TABLE(WATER_PHASES)
@@ -112,8 +113,8 @@ vec3 waterPreviousRipples(vec2 p) {
   }
   return shape;
 }
-vec3 waterDeformation(vec2 p, float clock, bool previous) {
-  vec3 shape = waterShape(p, clock);
+vec3 waterDeformation(vec2 p, bool previous) {
+  vec3 shape = waterShape(p, previous ? waterClock.y : waterClock.x);
   int count = previous ? previousWaterRippleCount : waterRippleCount;
   if (count == 0) return shape;
   return shape + (previous ? waterPreviousRipples(p) : waterCurrentRipples(p));

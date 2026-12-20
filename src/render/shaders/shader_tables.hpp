@@ -7,6 +7,8 @@
 // such uniforms, gets each written in as a constant. A shader names a table where it would declare
 // it with a line `REDGEM_TABLE(NAME)` (shader_source.hpp's with_tables).
 
+#include "scene/water_waves.hpp"
+
 namespace redgem::shaders {
 
 struct ShaderTable {
@@ -23,15 +25,10 @@ inline constexpr float kSoftDisc[] = {-0.942f, -0.399f, 0.946f,  -0.769f, -0.094
                                       0.443f,  -0.975f, 0.537f,  -0.474f, -0.265f, -0.419f, 0.792f, 0.191f,
                                       -0.242f, 0.997f,  -0.814f, 0.914f,  0.200f,  0.786f,  0.144f, -0.141f};
 
-// Direction XZ, relative wavelength, amplitude weight; positive weights sum to one.
-inline constexpr int kWaterWaveCount = 7;  // the shaders' WATER_WAVE_COUNT
-inline constexpr float kWaterComponents[] = {
-    0.96651104f, 0.25662504f, 1.000f,      0.300f,      0.91446668f, 0.40466120f, 0.790f,
-    0.230f,      0.84924920f, 0.52799222f, 0.610f,      0.170f,      0.76750205f, 0.64104649f,
-    0.430f,      0.120f,      0.67081635f, 0.74162351f, 0.310f,      0.085f,      0.56107397f,
-    0.82776567f, 0.227f,      0.055f,      0.47147527f, 0.88187928f, 0.163f,      0.040f};
-inline constexpr float kWaterPhases[] = {0.35f, 1.20f, 1.90f, 3.40f, 4.10f, 5.10f, 5.35f,
-                                         0.45f, 2.75f, 2.60f, 0.95f, 4.30f, 4.85f, 5.90f};
+// The waves' own are the simulation's too, which floats bodies on them: scene/water_waves.hpp.
+using redgem::kWaterComponents;
+using redgem::kWaterPhases;
+using redgem::kWaterWaveCount;
 
 // The ripples' finite log-band of heights: equal L2 weights.
 inline constexpr int kWaterDetailCount = 12;  // the shaders' WATER_DETAIL_COUNT

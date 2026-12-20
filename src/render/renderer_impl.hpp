@@ -390,6 +390,8 @@ struct TemporalState {
   std::optional<Matrix> previous_view_model;
   float time = 0.0f;  // the wind's clock, this frame and the last
   float previous_time = 0.0f;
+  float water_time = 0.0f;  // the water's clock, likewise
+  float previous_water_time = 0.0f;
 };
 
 // The last frame's records and bones, kept on the graphics card for the motion pass, and the
@@ -603,6 +605,8 @@ struct Renderer::Impl {
   std::optional<double> clock;               // seconds (Renderer::set_clock); nothing: the real time
   double seconds() const { return clock ? *clock : GetTime(); }
   float now() const { return static_cast<float>(seconds()); }
+  std::optional<double> water_clock;  // seconds (Renderer::set_water_clock); nothing: the clock above
+  float water_now() const { return water_clock ? static_cast<float>(*water_clock) : now(); }
   // The frame being drawn.
   std::vector<Transform> worlds;                            // every object's world transform (see prepare_frame)
   std::vector<std::uint8_t> shown;                          // whether each object is shown (Scene::shown), likewise
@@ -1375,6 +1379,7 @@ struct Renderer::Impl {
   // Whether the environment asks for it, and whether the frames before can be used (see
   // temporal.hpp); the shift of this frame's fine patterns.
   void begin_temporal(const Environment& env, const Camera3D& camera);
+  void stamp_clocks();
   void move_view(const render_math::TemporalView& view);
   render_math::TemporalView temporal_view(const Camera3D& camera) const;
   // Moves the view of the lit pass (between BeginMode3D and EndMode3D) by this frame's jitter,

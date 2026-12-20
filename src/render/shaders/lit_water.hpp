@@ -10,7 +10,6 @@ uniform float waterReady;
 uniform vec3 waterAbsorption;
 uniform vec2 waterSurface;  // local horizontal shore width in meters, refraction strength
 uniform vec2 waterPlanes;
-uniform float time;
 uniform mat4 matView;
 uniform mat4 matProjection;
 const float WATER_IOR = 1.333;
@@ -41,8 +40,8 @@ float waterFlowShoreFoam(float distance, vec2 away, float footprint);
 WaterNormal waterNormal() {
   vec2 p = fragPosition.xz;
   float wind = clamp(waterWaves.x / max(waterWaves.y, WATER_MIN_LENGTH) * WATER_WIND_SCALE, 0.0, WATER_MAX_RIPPLE_SLOPE);
-  WaterWaveNormal detail = waterFilteredDetailShape(p, time);
-  WaterWaveNormal macro = waterFilteredShape(p, time);
+  WaterWaveNormal detail = waterFilteredDetailShape(p, waterClock.x);
+  WaterWaveNormal macro = waterFilteredShape(p, waterClock.x);
   vec2 slope = macro.slope + waterCurrentRipples(p).yz + detail.slope * wind;
   vec3 normal = normalize(vec3(-slope.x, 1.0, -slope.y));
   return WaterNormal(gl_FrontFacing ? normal : -normal, macro.variance + detail.variance * wind * wind);

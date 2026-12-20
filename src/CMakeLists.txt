@@ -426,6 +426,7 @@ redgem_add_library(redgem_runtime
   scene/water_geometry.cpp
   scene/water_interactions.cpp
   scene/water_volume.cpp
+  scene/water_waves.cpp
   scene/shapes/terrain.cpp
   scene/ground/splat_map.cpp
   scene/ground/terrain_layers_file.cpp

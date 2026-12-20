@@ -6,6 +6,8 @@
 #include <mruby.h>
 #include <mruby/string.h>
 
+#include <algorithm>
+#include <cmath>
 #include <optional>
 #include <string>
 
@@ -13,6 +15,7 @@
 #include "core/config.hpp"
 #include "physics/buoyancy.hpp"
 #include "scene/shapes/primitives.hpp"
+#include "scene/water_waves.hpp"
 #include "test_support.hpp"
 
 using namespace redgem;
@@ -88,6 +91,69 @@ TEST_CASE("a dropped body floats at the depth its density says, a dense one sink
   const float under = floating_fraction(static_cast<float>(kLightDensity)) * kCubeHalf * kTwo;
   CHECK(light - kCubeHalf == doctest::Approx(-under).epsilon(kDepthTolerance));
   CHECK(settled_height(pond_with("dynamic", kStoneDensity)) < kSunkBelow);
+}
+
+namespace {
+
+constexpr int kWatchedFrames = 600;  // ten seconds
+constexpr float kSwellHeight = 0.8f;
+constexpr float kSwellLength = 14.0f;
+
+WaterDesc swell() {
+  WaterDesc water;
+  water.enabled = true;
+  water.wave_height = kSwellHeight;
+  water.wavelength = kSwellLength;
+  return water;
+}
+
+struct Ride {
+  float lowest = kSwellHeight;
+  float highest = -kSwellHeight;
+  float farthest = 0.0f;  // from the waves' surface over its middle
+};
+
+// How the body of a pond goes once it has settled.
+Ride ridden(Engine& engine, const WaterDesc& water) {
+  Ride ride;
+  for (int i = 0; i < kSettleFrames + kWatchedFrames; ++i) {
+    engine.frame(config::kDefaultFixedDeltaSeconds);
+    if (i < kSettleFrames) continue;
+    const Vec3 at = engine.scene().world_transform(engine.scene().find("Body")).position;
+    const double seconds = std::stod(ruby(engine, "Time.elapsed"));
+    ride.lowest = std::min(ride.lowest, at.y);
+    ride.highest = std::max(ride.highest, at.y);
+    ride.farthest = std::max(ride.farthest, std::fabs(at.y - water_heave(water, at.x, at.z, seconds).height));
+  }
+  return ride;
+}
+
+}  // namespace
+
+TEST_CASE("a floating body rides the waves: up and down with the surface drawn round it") {
+  SceneDesc desc = pond_with("dynamic", std::nullopt);
+  desc.materials[0].water = swell();
+  const Ride ride = ridden(*engine_for(desc), swell());
+  CHECK(ride.highest - ride.lowest > kSwellHeight * kHalf);
+  CHECK(ride.farthest < kSwellHeight * 0.25f);  // half under: its middle stays by the surface
+}
+
+TEST_CASE("waves wake a floating body a script put to sleep; water without any leaves it asleep") {
+  constexpr int kLaterFrames = 120;  // two seconds
+  const auto sleeps = [](float wave_height, float speed = 1.0f) {
+    SceneDesc desc = pond_with("dynamic", std::nullopt);
+    desc.materials[0].water.wave_height = wave_height;
+    desc.materials[0].water.speed = speed;
+    auto engine = engine_for(desc);
+    for (int i = 0; i < kSettleFrames; ++i) engine->frame(config::kDefaultFixedDeltaSeconds);
+    const ObjectId body = engine->scene().find("Body");
+    engine->physics().set_sleeping(body, true);
+    for (int i = 0; i < kLaterFrames; ++i) engine->frame(config::kDefaultFixedDeltaSeconds);
+    return engine->physics().sleeping(body);
+  };
+  CHECK(sleeps(0.0f));
+  CHECK(sleeps(kWaterWaveHeight, 0.0f));  // (waves that stand still)
+  CHECK_FALSE(sleeps(kWaterWaveHeight));
 }
 
 TEST_CASE("a script changes a body's density and it floats or sinks at the new one") {

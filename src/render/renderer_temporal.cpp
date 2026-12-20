@@ -67,7 +67,13 @@ void Renderer::Impl::begin_temporal(const Environment& env, const Camera3D& came
   temporal.history_valid = temporal.seen_before && render_math::keeps_history(temporal.view, view);
   move_view(view);
   temporal.seen_before = true;
+  stamp_clocks();
+}
+
+// This frame's moment on the clocks what moves with time follows (Renderer::set_clock, set_water_clock).
+void Renderer::Impl::stamp_clocks() {
   temporal.time = now();
+  temporal.water_time = water_now();
 }
 
 // The camera's view this frame, the last one's position kept (this one's, when there is no history).
@@ -93,6 +99,7 @@ void Renderer::Impl::jitter_view() {
     temporal.previous_view_projection = temporal.view_projection;
     temporal.previous_jitter = temporal.current_jitter;
     temporal.previous_time = temporal.time;
+    temporal.previous_water_time = temporal.water_time;
   }
   rlSetMatrixProjection(render_math::jittered(projection, offset, hdr.texture.width, hdr.texture.height));
 }
@@ -336,6 +343,7 @@ void Renderer::Impl::end_temporal() {
   if (!temporal.on) return;
   temporal.previous_view_projection = temporal.view_projection;
   temporal.previous_time = temporal.time;
+  temporal.previous_water_time = temporal.water_time;
   temporal.previous_jitter = temporal.current_jitter;
   ++temporal.frame;
 }

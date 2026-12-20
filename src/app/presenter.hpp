@@ -59,6 +59,7 @@ struct FrameView {
   const EmissionOverrides* material_emission = nullptr;
   float backdrop_blur = 0.0f;           // Camera.backdrop_blur: 0 (none) to 1
   const DecalSystem* decals = nullptr;  // marks laid on the scene's surfaces (Decals)
+  double seconds = 0.0;                 // of the game, as drawn: its waves are where its bodies float on them
 };
 
 // Who shows a game: a window of its own, a view inside another program, or nobody. The engine

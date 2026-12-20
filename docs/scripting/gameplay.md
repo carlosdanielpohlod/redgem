@@ -562,7 +562,8 @@ custom property, in kilograms per cubic meter: water is 1000, so a crate of `den
 body that does not say gets) floats half under, one of 250 a quarter under, and a stone of 2500
 sinks. Its mass only says how hard it is to push. A script reads and changes it while the game
 runs with `rigidbody.density` and `rigidbody.density =` (more than 0): a crate made denser than
-water sinks, and one made lighter floats back up.
+water sinks, and one made lighter floats back up. The water's waves lift and tip what floats; to
+keep something on a flat surface, give its water a `wave_height` of 0.
 
 When the camera goes under the surface the picture fades into the water's color with distance and
 wobbles a little; it fades in as the camera goes under the waves, so crossing the surface never

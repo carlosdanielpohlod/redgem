@@ -1,12 +1,14 @@
 #include "app/scene_water.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <optional>
 
 #include "physics/buoyancy.hpp"
 #include "physics/physics_config.hpp"
 #include "scene/water_volume.hpp"
+#include "scene/water_waves.hpp"
 #include "script/script_context.hpp"
 
 namespace redgem {
@@ -91,10 +93,10 @@ std::vector<WaterBodySample> water_bodies(const Scene& scene, const SceneDesc& d
   return bodies;
 }
 
-// A body water holds up: a dynamic one or a vehicle, awake, and a live object of the scene.
+// A body water can hold up: a dynamic one or a vehicle, and a live object of the scene.
 bool floats(const Scene& scene, const PhysicsWorld& physics, ObjectId id) {
   if (!live_object(scene, id) || physics.is_trigger(id)) return false;
-  return is_dynamic(physics.body_type(id)) && !physics.sleeping(id);
+  return is_dynamic(physics.body_type(id));
 }
 
 BuoyancyBody buoyancy_body(const Scene& scene, const SceneDesc& desc, const PhysicsWorld& physics, ObjectId id) {
@@ -111,33 +113,69 @@ BuoyancyBody buoyancy_body(const Scene& scene, const SceneDesc& desc, const Phys
   return body;
 }
 
-// The water over each column: the surface nearest above its lower end (a pool on a roof does not
-// count for a lake under it).
-ColumnWater column_water(const std::vector<WaterSurface>& surfaces, const BuoyancyColumns& columns) {
+using ColumnSurfaces = std::array<std::optional<WaterColumn>, kBuoyancyColumns>;
+
+// The calm water over each column: the surface nearest above its lower end (a pool on a roof does
+// not count for a lake under it).
+ColumnSurfaces surfaces_over(const std::vector<WaterSurface>& surfaces, const BuoyancyColumns& columns) {
+  ColumnSurfaces over;
+  for (std::size_t i = 0; i < kBuoyancyColumns; ++i) over[i] = water_column_over(surfaces, columns[i].low);
+  return over;
+}
+
+// The water over a column with its waves on. One all under moves with the water round its upper end.
+WaterLevel level_over(const WaterColumn& calm, const BuoyancyColumn& column, double seconds) {
+  const float below = calm.height - column.high.y;
+  const WaterDesc& water = calm.surface->water;
+  const WaterHeave surface = water_heave(water, column.low.x, column.low.z, seconds);
+  if (below <= 0.0f) return {calm.height + surface.height, surface.rate};
+  return {calm.height + surface.height, water_heave(water, column.low.x, column.low.z, seconds, below).rate};
+}
+
+ColumnWater column_water(const ColumnSurfaces& calm, const BuoyancyColumns& columns, double seconds) {
   ColumnWater water{};
   for (std::size_t i = 0; i < kBuoyancyColumns; ++i) {
-    const auto column = water_column_over(surfaces, columns[i].low);
-    if (column) water[i] = column->height;
+    const std::optional<WaterColumn>& over = calm[i];
+    if (over.has_value()) water[i] = level_over(over.value(), columns[i], seconds);
   }
   return water;
 }
 
+// Whether a water's waves move its surface: they have height, and their clock runs.
+bool waves_move(const WaterDesc& water) { return water_heave_limit(water) > 0.0f && water.speed != 0.0f; }
+
+// Whether moving waves' surface can be somewhere along a column.
+bool waves_reach(const WaterColumn& calm, const BuoyancyColumn& column) {
+  const float heave = water_heave_limit(calm.surface->water);
+  return waves_move(calm.surface->water) && column.low.y < calm.height + heave && column.high.y > calm.height - heave;
+}
+
+bool rocked(const ColumnSurfaces& calm, const BuoyancyColumns& columns) {
+  for (std::size_t i = 0; i < kBuoyancyColumns; ++i) {
+    const std::optional<WaterColumn>& over = calm[i];
+    if (over.has_value() && waves_reach(over.value(), columns[i])) return true;
+  }
+  return false;
+}
+
 void float_body(const std::vector<WaterSurface>& surfaces, const Scene& scene, const SceneDesc& desc,
-                PhysicsWorld& physics, ObjectId id) {
+                PhysicsWorld& physics, ObjectId id, double seconds) {
   const BuoyancyBody body = buoyancy_body(scene, desc, physics, id);
   const BuoyancyColumns columns = buoyancy_columns(body);
-  for (const BuoyancyPush& push : buoyancy_pushes(body, columns, column_water(surfaces, columns)))
+  const ColumnSurfaces calm = surfaces_over(surfaces, columns);
+  if (physics.sleeping(id) && !rocked(calm, columns)) return;
+  for (const BuoyancyPush& push : buoyancy_pushes(body, columns, column_water(calm, columns, seconds)))
     physics.add_force_at(id, push.force, push.point);
 }
 
 bool has_water(const WaterInteractions& water) { return water.enabled() && !water.surfaces().empty(); }
 
-// The box around every water surface.
+// The box around every water surface, its waves at their highest.
 Bounds all_water(const std::vector<WaterSurface>& surfaces) {
   Bounds all;
   for (const WaterSurface& surface : surfaces) {
     all.include(surface.bounds.min);
-    all.include(surface.bounds.max);
+    all.include(surface.bounds.max + Vec3::up() * water_heave_limit(surface.water));
   }
   return all;
 }
@@ -145,12 +183,12 @@ Bounds all_water(const std::vector<WaterSurface>& surfaces) {
 }  // namespace
 
 void apply_scene_buoyancy(const WaterInteractions& water, const Scene& scene, const SceneDesc& desc,
-                          PhysicsWorld& physics) {
+                          PhysicsWorld& physics, double seconds) {
   if (!has_water(water)) return;
   const Bounds everywhere = all_water(water.surfaces());
   for (const ObjectId id : scene.alive_ids()) {
     if (!floats(scene, physics, id)) continue;
-    if (near_water(scene, desc, id, everywhere)) float_body(water.surfaces(), scene, desc, physics, id);
+    if (near_water(scene, desc, id, everywhere)) float_body(water.surfaces(), scene, desc, physics, id, seconds);
   }
 }
 

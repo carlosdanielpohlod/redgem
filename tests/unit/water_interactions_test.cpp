@@ -1,9 +1,11 @@
 #include <doctest/doctest.h>
 
 #include <cmath>
+#include <functional>
 #include <limits>
 
 #include "scene/water_interactions.hpp"
+#include "scene/water_waves.hpp"
 
 using namespace redgem;
 
@@ -26,10 +28,12 @@ PrimitiveDesc flat_quad(float left, float right, int material) {
   return primitive;
 }
 
+// A calm pond: its waves would move where bodies meet it (a test below gives it some).
 SceneDesc pond_scene() {
   SceneDesc desc;
   MaterialDesc water;
   water.water.enabled = true;
+  water.water.wave_height = 0.0f;
   desc.materials = {water, MaterialDesc{}};
   desc.meshes = {MeshDesc{"Pond", {flat_quad(-5.0f, 5.0f, 0)}, {}, {}, {}}};
   NodeDesc pond;
@@ -296,4 +300,43 @@ TEST_CASE("water rising exits follow the final contact along a diagonal path") {
   REQUIRE(pond.water.snapshot().count == 1);
   CHECK(pond.water.snapshot().ripples[0].origin.x == doctest::Approx(contact_x));
   CHECK(pond.water.snapshot().ripples[0].origin.z == doctest::Approx(contact_z));
+}
+
+namespace {
+
+constexpr float kSwellHeight = 0.8f;
+constexpr float kSwellLength = 14.0f;
+constexpr float kRideStep = 0.05f;  // seconds
+constexpr int kRideSteps = 200;     // ten seconds: several waves
+
+// A pond with a swell, and a body sampled every kRideStep as `place` says, at a moment of the waves.
+std::size_t ripples_made(const std::function<Vec3(double)>& place) {
+  Pond pond;
+  pond.desc.materials[0].water.wave_height = kSwellHeight;
+  pond.desc.materials[0].water.wavelength = kSwellLength;
+  pond.water.reset(pond.desc);
+  pond.water.set_wave_clock(0.0);
+  pond.at(place(0.0), 0.0f);
+  for (int i = 1; i <= kRideSteps; ++i) {
+    const double now = i * static_cast<double>(kRideStep);
+    pond.water.set_wave_clock(now);
+    pond.at(place(now), kRideStep);
+  }
+  return pond.water.snapshot().count;
+}
+
+WaterDesc swell() {
+  WaterDesc water;
+  water.enabled = true;
+  water.wave_height = kSwellHeight;
+  water.wavelength = kSwellLength;
+  return water;
+}
+
+}  // namespace
+
+TEST_CASE("a body riding the waves stirs no ripples, and the waves passing one held still do") {
+  const auto riding = [](double now) { return Vec3{0.0f, water_heave(swell(), 0.0f, 0.0f, now).height, 0.0f}; };
+  CHECK(ripples_made(riding) == 0);
+  CHECK(ripples_made([](double) { return Vec3::zero(); }) > 0);
 }

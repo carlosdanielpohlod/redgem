@@ -204,6 +204,7 @@ unit/temp_dirs_test.cpp
   unit/temporal_test.cpp
   unit/water_interactions_test.cpp
   unit/water_volume_test.cpp
+  unit/water_waves_test.cpp
   unit/flowing_water_test.cpp
   unit/river_field_test.cpp
   unit/buoyancy_test.cpp

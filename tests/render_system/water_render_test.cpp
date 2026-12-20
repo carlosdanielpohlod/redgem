@@ -21,6 +21,7 @@
 #include "render/water_ripple_packet.hpp"
 #include "render_system/render_stage.hpp"
 #include "scene/shapes/primitives.hpp"
+#include "scene/water_waves.hpp"
 #include "temp_dirs.hpp"
 
 using namespace redgem;
@@ -1334,6 +1335,63 @@ TEST_CASE("water spectrum stays bounded and its rendered normals follow the enve
   CHECK(static_cast<std::size_t>(std::count_if(probe.pixels.begin(), probe.pixels.end(), [](const ::Color& pixel) {
           return pixel.b == kPassedChannel;
         })) > kMinimumVisibleSamples);
+}
+
+namespace {
+
+constexpr double kWaveProbeClock = 0.7;
+constexpr float kWaveProbeExtent = 24.0f;  // meters across
+// The waves' height, 0 to 1 over their whole span, in red and what red leaves of it in green.
+constexpr const char* kWaveHeightMain = R"GLSL(
+out vec4 finalColor;
+void main() {
+  vec2 p = (gl_FragCoord.xy / 96.0 - 0.5) * 24.0;
+  float share = waterShape(p, 0.7).x / waterWaves.x * 0.5 + 0.5;
+  float steps = share * 255.0;
+  finalColor = vec4(floor(steps) / 255.0, fract(steps), 0.0, 1.0);
+}
+)GLSL";
+
+float drawn_wave_height(const ::Color& pixel) {
+  constexpr float kMost = 255.0f;
+  const float share = (static_cast<float>(pixel.r) + static_cast<float>(pixel.g) / kMost) / kMost;
+  return (share - kHalf) * kTwo * kWaveProbeHeight;
+}
+
+float wave_probe_place(int texel) {
+  return ((static_cast<float>(texel) + kHalf) / static_cast<float>(kWaveProbeSide) - kHalf) * kWaveProbeExtent;
+}
+
+}  // namespace
+
+TEST_CASE("the waves bodies float on are the waves drawn") {
+  RenderStage stage;
+  const Picture probe = water_wave_probe(kWaveHeightMain);
+  WaterDesc water;
+  water.wave_height = kWaveProbeHeight;
+  water.wavelength = kWaveProbeLength;
+  constexpr float kTolerance = 0.001f;  // meters
+  float apart = 0.0f;
+  for (int row = 0; row < kWaveProbeSide; ++row) {
+    for (int column = 0; column < kWaveProbeSide; ++column) {
+      const ::Color& pixel = probe.pixels[static_cast<std::size_t>(row * kWaveProbeSide + column)];
+      const WaterHeave heave = water_heave(water, wave_probe_place(column), wave_probe_place(row), kWaveProbeClock);
+      apart = std::max(apart, std::fabs(drawn_wave_height(pixel) - heave.height));
+    }
+  }
+  CHECK(apart < kTolerance);
+}
+
+TEST_CASE("the water follows its own clock: a game's, which stops while it is paused") {
+  RenderStage stage;
+  SceneDesc desc = pond();
+  desc.nodes[kEnvironmentNode].props["grain"] = 0.0;
+  stage.set_water_clock(1.0);
+  const Picture paused = draw(stage, desc, "water_clock_paused");
+  const Picture still = draw(stage, desc, "water_clock_still", kLater);
+  CHECK(changed(paused, still) == 0);
+  stage.set_water_clock(2.0);
+  CHECK(changed(paused, draw(stage, desc, "water_clock_later")) > kMinimumChangingPixels);
 }
 
 TEST_CASE("water waves are deterministic when stopped and a zero height remains clock independent") {
