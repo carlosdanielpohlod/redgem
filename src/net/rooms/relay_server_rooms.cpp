@@ -36,6 +36,7 @@ void RelayServer::hear_newcomer(Member& member, const nlohmann::json& message) {
   // (Whether the game of a room it opens decides who comes in: from the start, before anyone joins.)
   member.guarded = message.value(kGuards, false);
   member.room_size = usable_room_size(message.value(kRoomSize, kDefaultRoomSize));
+  member.interest_radius = message.value(kInterestRadius, 0.0f);
   enter_room(member, message[kRoom], message.value(kAuth, nlohmann::json()));
 }
 
@@ -68,6 +69,7 @@ void RelayServer::open_room(Member& member) {
     return;
   }
   place_in(member, code);
+  room_poses_[code].interest.set_radius(member.interest_radius);
   member.peer = kHostId;
   member.connection.send(welcome(member.peer, {}, code));
   offer_datagrams(member);
@@ -109,6 +111,7 @@ void RelayServer::close_rooms_without_opener() {
       continue;
     }
     empty_room(room->first);
+    room_poses_.erase(room->first);
     room = rooms_.erase(room);
   }
 }
@@ -128,6 +131,11 @@ bool RelayServer::tell_rooms_who_left() {
   for (const auto& member : members_) {
     if (!member->left_untold()) continue;
     member->farewelled = true;
+    // Its objects are gone with it, and its id may be someone else's next.
+    if (const auto room = room_poses_.find(member->room); room != room_poses_.end()) {
+      room->second.interest.forget(member->seat());
+      room->second.heard.forget(member->seat());
+    }
     if (!missed_by_a_room(*member)) continue;
     tell_room(member->room, member->seat(), {{kKind, kGone}, {kFrom, member->seat()}});
     told = true;

@@ -32,6 +32,13 @@ void RelayServer::ask(Member& member, Member& opener, int id, const nlohmann::js
 void RelayServer::hear_opener(Member& opener, const nlohmann::json& message) {
   const std::string kind = message[kKind];
   if (kind == kGuarded) opener.guarded = says_yes(message);
+  if (kind == kInterest) {
+    const nlohmann::json said = message.value(kData, nlohmann::json());
+    if (said.is_number() && said >= 0 && said <= kMostInterestRadius) {
+      opener.interest_radius = said.get<float>();
+      room_poses_[opener.room].interest.set_radius(opener.interest_radius);
+    }
+  }
   if (kind == kVerdict) settle(opener.room, message);
   if (kind == kDismiss) dismiss(opener.room, message.value(kTo, 0));
 }

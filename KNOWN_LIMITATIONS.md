@@ -78,8 +78,13 @@ the same pull request.
   water, they show.
 - The `"textures"` section of `game.json` applies to the game (its window and `redgem shot`), not to
   the editor, which shows every texture at full size. It does not shrink `.ktx2` pictures, which go
-  to the card as they are. Compression by the driver is BC1 and BC3 only: no BC5 for normal maps nor BC7,
-  and none on OpenGL ES (Android, the web).
+  to the card as they are. Compression is BC1 and BC3 on desktop cards and ETC2 on OpenGL ES
+  (Android, the web) when a game asks for `"auto"`: no BC5 for normal maps, no BC7 and no ASTC
+  encoding (a card taking only ASTC, with neither BC nor ETC2, keeps textures as they are), and
+  the engine's own ETC2 encoder makes only the ETC1 modes, not ETC2's T, H and planar ones, so
+  its quality is below a KTX2 file made offline. Encoding happens as textures load, on the
+  loading thread, so a scene of many large textures loads slower with it on. Gray and
+  gray-and-alpha pictures are not compressed.
 - The air's haze (`atmosphere`) lies over particles as worked out at their corners, so a very big
   one fades evenly across rather than pixel by pixel. Its clouds are one flat layer, drawn in the sky only (not over the scene between the camera and them) and
   seen from under it only: a camera above `cloud_height` sees none, though their shadows still
@@ -106,8 +111,9 @@ the same pull request.
 - Graphics memory is told only by NVIDIA's drivers (used and total) and AMD's (what is free); Intel's,
   Apple's and Android's drivers tell nothing. Running out of it is noticed only when the driver
   reports GL_OUT_OF_MEMORY: some drivers move textures to the computer's memory instead, and get
-  slow without an error. Textures are kept uncompressed unless imported as KTX2, so a scene of many
-  4K textures can fill a 6 GB card.
+  slow without an error. Textures are kept uncompressed unless a game asks for compression
+  (`game.json`'s `"textures"` section) or they are imported as KTX2, so a scene of many 4K
+  textures can still fill a 6 GB card.
 - A kinematic body a script moves less than 5 meters in one `fixed_update` is drawn sliding there
   over the step, even when the script meant it as a jump (further is drawn where it lands). An
   object a script places each `update` from a body's `transform.position` follows the step pose
@@ -315,7 +321,9 @@ the same pull request.
   scene memory budget counts a KTX2 picture that goes up compressed at the largest compressed
   format's size over its levels (an opaque one on BC1 or ETC1 takes half that on the card), and
   one on a card that takes no compressed format still counts compressed though it goes up as
-  RGBA8. The KTX2 transcoder is opened once per KTX2 texture as the scene is
+  RGBA8. A PNG, JPEG or WebP picture a game compresses automatically still counts at its decoded
+  RGBA8 size in that budget: it is decoded on the CPU before it is encoded, so the budget counts
+  the memory loading it takes, not what it keeps on the card. The KTX2 transcoder is opened once per KTX2 texture as the scene is
   read (to fall back when it refuses the data), and again when it is uploaded.
 - Point and spot lights cast shadows only when their object sets `cast_shadow = true`, at most
   four a frame (fewer under lower quality presets) and at most two of them point lights, each in
@@ -564,7 +572,10 @@ the same pull request.
   placement of the baked prefab follows it, a scene that imported it does not. Importing again
   replaces everything under the model's object, objects you added there and scripts on its parts
   included; it is imported again in the open scene only. Extracted pictures are copies: the imported model keeps its own. Texture
-  compression is `"none"` only (the engine has no KTX2 encoder), and a texture's color space and
+  compression `"auto"` applies only when the game loads the picture by name (`UI.image`,
+  particles): a picture put on a material is carried in the scene as it is, and scene textures
+  follow `game.json`'s `"textures"` section; the engine has no KTX2 encoder, so nothing is
+  written compressed to disk. A texture's color space and
   normal map flag only bring warnings in the Inspector: the material slot still decides how a
   picture is read. A sound's settings are read once per name while a game runs; the editor's
   Project panel preview plays sounds as recorded. `mipmaps` needs a picture whose sides are powers
@@ -979,8 +990,10 @@ promise of how it will be closed.
 - The profiler's Physics phase counts only the time a frame waits for its overlapped step, not the
   step itself on the physics thread. Every scene gets a new thread pool, made when it loads.
   A dedicated server's rooms ignore `physics.threads`.
-- Textures are kept uncompressed on the graphics card unless a scene gives them as KTX2 (see
-  Rendering and animation): PNG, JPEG and WebP are never compressed for the card, which costs most on phones.
+- Textures are kept uncompressed on the graphics card unless a game asks for compression
+  (`game.json`'s `"textures"` section, a texture's import settings) or a scene gives them as
+  KTX2 (see Rendering and animation): nothing compresses them by default, and the compressed
+  formats made are BC1, BC3 and ETC2 only, with no ASTC, BC5 or BC7 encoding.
 - The continuous integration has no real graphics card. The sanitizers (ASan, UBSan, TSan) run the tests
   that open no window, not the system tests; the coverage report is of those tests too, and no
   share of it is required. The load test and the benchmarks print numbers but fail on none.
@@ -1072,8 +1085,12 @@ promise of how it will be closed.
   held across a change: one sent as it starts reaches handlers of whichever level the receiver has
   by then.
 - A room holds at most 64 machines (a game's `network.max_players` and a dedicated server's
-  `--max-players` stop at 63). Every pose still goes to every other machine: there is no
-  interest management, so traffic grows with the square of the room.
+  `--max-players` stop at 63). Without interest management (`network.interest_radius`) every
+  pose goes to every other machine, so traffic grows with the square of the room; with it, a
+  machine with no synced object of its own is still told of everything, and the host hears
+  every pose itself. Reach is judged from a machine's own synced objects only: a game whose
+  players watch from somewhere their objects are not (a free camera far from the character)
+  hears of what is near the character, not the camera.
 - A dedicated server's status (`--status-port`) carries the totals and peaks since the server
   started (rooms opened, players joined, newcomers turned away) as one JSON document, and the
   same as Prometheus metrics at `/metrics`; it keeps no history over time of its own (a

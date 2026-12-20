@@ -1,6 +1,7 @@
 #include "render/texture_limits.hpp"
 
 #include <algorithm>
+#include <optional>
 
 #include <nlohmann/json.hpp>
 
@@ -28,16 +29,24 @@ void read_max_size(const nlohmann::json& textures, TextureLimitsReading& reading
                              "; textures keep their sizes");
 }
 
+// The compression a name asks for; nothing for a name that asks for none of them.
+std::optional<TextureCompression> compression_named(const std::string& name) {
+  if (name == kAutoCompression) return TextureCompression::Auto;
+  if (name == kDriverCompression) return TextureCompression::Driver;
+  if (name == kNoCompression) return TextureCompression::None;
+  return std::nullopt;
+}
+
 void read_compression(const nlohmann::json& textures, TextureLimitsReading& reading) {
   if (!textures.contains(kTextureCompressionKey)) return;
   const nlohmann::json& value = textures[kTextureCompressionKey];
   const std::string name = value.is_string() ? value.get<std::string>() : std::string();
-  if (name == kNoCompression || name == kDriverCompression) {
-    reading.limits.driver_compression = name == kDriverCompression;
+  if (const auto compression = compression_named(name)) {
+    reading.limits.compression = *compression;
     return;
   }
-  reading.warnings.push_back(std::string(kWhere) + kTextureCompressionKey + " must be \"" + kNoCompression +
-                             "\" or \"" + kDriverCompression + "\"; textures are not compressed");
+  reading.warnings.push_back(std::string(kWhere) + kTextureCompressionKey + " must be \"" + kNoCompression + "\", \"" +
+                             kDriverCompression + "\" or \"" + kAutoCompression + "\"; textures are not compressed");
 }
 
 }  // namespace
