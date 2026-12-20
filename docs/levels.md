@@ -922,6 +922,10 @@ regenerates a whole level from code; `tools/blender/scene_kit.py` has helpers to
 | `suspension_frequency` | number, bounces a second (default 1.5) | On a `vehicle`: how stiff its springs are |
 | `suspension_damping` | 0 to 1 (default 0.5)                 | On a `vehicle`: how much of a bounce its springs damp (1 stops it at once) |
 | `tire_grip` | 0 to 4 (default 1)                          | On a `vehicle`: how hard its tires hold the road, times the usual car's (0 is ice, more than 1 a racing slick) |
+| `gear_count` | whole number, 1 to 10 (default 5)          | On a `vehicle`: its forward gears |
+| `first_gear_ratio`, `top_gear_ratio` | 0.1 to 10 (defaults 2.66 and 0.74) | On a `vehicle`: the first and top gear ratios (engine turns per gearbox turn), the gears between spaced evenly, each the same share smaller than the one before; reverse follows first. First must be at least top |
+| `low_rpm_torque`, `high_rpm_torque` | 0 to 1 (default 0.8) | On a `vehicle`: the share of `engine_torque` its engine makes at low revs and at the redline |
+| `torque_peak_at` | 0.01 to 0.99 (default 0.66)            | On a `vehicle`: the share of the redline where its engine's torque peaks, at the whole of `engine_torque` |
 | `collider` | `box`, `sphere`, `capsule`, `mesh`             | Shape, sized from the mesh bounds × object scale (a script that changes the scale gets colliders of the new size). `collider` alone = static body |
 | `trigger`  | `true`                                         | Trigger volume: fires `on_trigger_enter/exit`, does not collide |
 | `mass`     | number                                         | Mass of dynamic bodies (and of kinematic ones, should a script make them dynamic) |
@@ -977,8 +981,10 @@ object's copy; otherwise it is held to the same object as the original.
 
 **Vehicles.** Give the chassis `body = "vehicle"` and parent the wheel meshes to it with `wheel = true`.
 Wheels in front of the center (Blender `+Y`) steer, the rear ones get the hand brake, and every axle
-is driven unless `drive` says `front` or `rear`; `engine_torque`, the `suspension_*` properties
-and `tire_grip` tune the rest. Wheel radius and width come from the wheel mesh. See `tools/blender/build_driving.py`.
+is driven unless `drive` says `front` or `rear`; `engine_torque`, the `suspension_*` properties,
+`tire_grip`, the `gear_*` properties and the torque curve's (`low_rpm_torque`, `torque_peak_at`,
+`high_rpm_torque`) tune the rest. Wheel radius and width come from the wheel mesh. See
+`tools/blender/build_driving.py`.
 Blender is Z-up; the engine is Y-up like glTF: Blender `(x, y, z)` is engine `(x, z, -y)`
 (`Vector3.blender(x, y, z)` does the conversion). Forward is `-Z` (Blender `+Y`).
 

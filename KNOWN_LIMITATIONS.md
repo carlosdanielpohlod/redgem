@@ -837,8 +837,11 @@ promise of how it will be closed.
   while editing (`Navigation.draw` shows the grid while playing). A bake runs on the main thread as
   the scene loads.
 - A vehicle steers its front wheels and takes the hand brake on its rear ones, whatever its
-  `drive`; its gears and its engine's torque curve cannot be set from properties. Its tires'
-  grip is one number for the whole car (`tire_grip`), the same along and across the wheel.
+  `drive`. Its gears are spaced evenly between `first_gear_ratio` and `top_gear_ratio`, so one
+  gear's ratio cannot be set on its own, and reverse follows first; its engine's torque curve
+  is three points (`low_rpm_torque`, the peak at `torque_peak_at`, `high_rpm_torque`), and the
+  redline and the revs it shifts at cannot be set. Its tires' grip is one number for the whole
+  car (`tire_grip`), the same along and across the wheel.
 - `Save` supports named slots, per-object pose/appearance checkpoints, save versions with
   migration hooks, and checkpoints of spawned objects whose behaviours `persist` fields. There is
   no whole-world snapshot: objects of the scene file, a behaviour's other fields, velocities,
@@ -1103,12 +1106,13 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   holds its frame for that long.
 - The asset search (`redgem assets`, MCP `asset_search`) knows an asset's kind by its folder and
   its tags by the subfolders it sits in: a game has no tag files or other metadata. A script is
-  also found by the class and module names it defines with `class`/`module` lines, read from the
-  first 256 KiB of each `.rb` file under `scripts/` without running it; a name made another way
-  (`Class.new`, `Struct.new`) and what is inside any other file (a model's mesh names) are not
-  searched. It reads at most 10,000 files of each kind (and says which folder had more). `api`
-  covers the engine's classes only, not the game's own behaviours: read the game's scripts for
-  those.
+  also found by the class and module names it defines with `class`/`module` lines or assigns
+  from `Class.new`, `Struct.new` or `Module.new` on one line, read from the first 256 KiB of
+  each `.rb` file under `scripts/` without running it; a name made another way (`const_set`,
+  `Helper = Other`, an assignment split over lines) and what is inside any other file (a
+  model's mesh names) are not searched. It reads at most 10,000 files of each kind (and says
+  which folder had more). `api` covers the engine's classes only, not the game's own
+  behaviours: read the game's scripts for those.
 - The opt-in MCP editor bridge ([docs/mcp.md](docs/mcp.md)) supports live inspection, atomic node
   edits (set, add of the GameObject menu's kinds, copies, groups and removals of several objects),
   selection of several objects and framing, undo/redo, save, play controls, single stepping,
@@ -1131,11 +1135,12 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   other scenes keep their old import until they are opened and applied too. It finds only the
   objects the editor imported (they carry `model_file`).
 - MCP's `game_net` plays in real time, so 600 frames take ten seconds. Its lag and jitter are
-  the same settings on every guest, though the variation differs guest by guest, and in whole
-  frames (a 100 ms link at 60 Hz holds what it carries six frames, give or take the jitter);
-  and they hold only what goes over TCP: poses and input commands sent as datagrams go straight
-  between the machines, undelayed, though `drop_percent` drops a share of them. What goes over
-  TCP is never dropped, as a retransmission would deliver it in the end. While it plays, the
+  in whole frames (a 100 ms link at 60 Hz holds what it carries six frames, give or take the
+  jitter), and they hold only what goes over TCP: poses and input commands sent as datagrams go
+  straight between the machines, undelayed, though `drop_percent` drops a share of them. A
+  guest's own `guest_links` drop drops what that guest sends; what the host or the server sends
+  drops at the run's `drop_percent`, the same to every guest. What goes over TCP is never
+  dropped, as a retransmission would deliver it in the end. While it plays, the
   host's or the server's port listens on every network of the computer, as a hosted game's does.
   Its dedicated server opens one room, so `players` past the game's `network.max_players` are
   turned away, not given a room of their own.

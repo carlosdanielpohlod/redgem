@@ -538,8 +538,11 @@ game played with one holds 4096.
 
 Give the chassis a **vehicle** body and mark its wheel children with `wheel = true`. Its props
 `drive` (`all`, `front` or `rear`), `engine_torque`, `suspension_travel`, `suspension_frequency`,
-`suspension_damping` and `tire_grip` (how hard its tires hold the road, times the usual car's:
-0 is ice) tune how it drives (see the custom properties in [Levels](../levels.md)).
+`suspension_damping`, `tire_grip` (how hard its tires hold the road, times the usual car's:
+0 is ice), its gears (`gear_count`, `first_gear_ratio` and `top_gear_ratio`, the ones between
+spaced evenly) and its engine's torque curve (`low_rpm_torque`, `torque_peak_at` and
+`high_rpm_torque`: the share of `engine_torque` at low revs and at the redline, and where
+between them it peaks) tune how it drives (see the custom properties in [Levels](../levels.md)).
 
 ```ruby
 def fixed_update(_dt)

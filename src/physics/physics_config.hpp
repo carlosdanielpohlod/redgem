@@ -91,6 +91,26 @@ inline constexpr float kMostSuspensionFrequency = 20.0f;  // bounces a second: s
 inline constexpr float kMostSuspensionDamping = 1.0f;
 inline constexpr float kVehicleTireGrip = 1.0f;  // the usual car's, unless `tire_grip` says
 inline constexpr float kMostTireGrip = 4.0f;     // times the usual: past any real tire
+// The gears (unless `gear_count`, `first_gear_ratio` and `top_gear_ratio` say): five, from 2.66
+// down to 0.74, the ones between spaced evenly, each the same share smaller than the one before.
+// Reverse is the same share bigger than first as the usual car's (2.90 against 2.66), so it
+// follows `first_gear_ratio`.
+inline constexpr int kVehicleGearCount = 5;
+inline constexpr int kMostGearCount = 10;  // forward gears: more is a truck's splitter box
+inline constexpr float kVehicleFirstGearRatio = 2.66f;
+inline constexpr float kVehicleTopGearRatio = 0.74f;
+inline constexpr float kVehicleReverseGearRatio = 2.90f;
+inline constexpr float kLeastGearRatio = 0.1f;  // taller than any real top gear
+inline constexpr float kMostGearRatio = 10.0f;  // shorter than any real first gear
+// The engine's torque curve (unless `low_rpm_torque`, `torque_peak_at` and `high_rpm_torque`
+// say): the share of `engine_torque` it makes at low revs and at the redline, peaking at the
+// whole of it `torque_peak_at` of the way to the redline.
+inline constexpr float kVehicleLowRpmTorque = 0.8f;
+inline constexpr float kVehicleTorquePeakAt = 0.66f;
+inline constexpr float kVehicleHighRpmTorque = 0.8f;
+inline constexpr float kMostTorqueShare = 1.0f;  // a share of `engine_torque`: the peak itself
+inline constexpr float kLeastTorquePeakAt = 0.01f;
+inline constexpr float kMostTorquePeakAt = 0.99f;
 // Lowers the chassis center of mass by this fraction of its half height (keeps cars upright).
 inline constexpr float kVehicleCenterOfMassDrop = 0.6f;
 inline constexpr float kVehicleWheelConvexRadiusFraction = 0.1f;
