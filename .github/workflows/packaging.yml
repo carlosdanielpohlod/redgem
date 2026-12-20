@@ -37,8 +37,12 @@ jobs:
       - name: Install the packaging tools
         run: |
           sudo apt-get update
+          # (librsvg2-common: flatpak-builder's appstream step rasterises the SVG icon
+          # through gdk-pixbuf's SVG loader, which --no-install-recommends leaves out;
+          # without it the build fails with file-read-error.)
           sudo apt-get install -y --no-install-recommends \
-            shellcheck nsis flatpak flatpak-builder dbus osslsigncode gcc-mingw-w64-x86-64
+            shellcheck nsis flatpak flatpak-builder librsvg2-common dbus osslsigncode \
+            gcc-mingw-w64-x86-64
 
       - name: Shellcheck the release scripts
         run: shellcheck tools/release/*.sh tools/release/flatpak/*.sh

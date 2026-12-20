@@ -487,10 +487,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
+      # (librsvg2-common: flatpak-builder's appstream step rasterises the SVG icon through
+      # gdk-pixbuf's SVG loader, which --no-install-recommends leaves out; without it the
+      # build fails with file-read-error.)
       - name: Install Flatpak
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder dbus
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder librsvg2-common dbus
 
       - uses: actions/checkout@v4
         with:
