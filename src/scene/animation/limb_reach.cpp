@@ -14,6 +14,7 @@ constexpr float kNoWeight = 0.0f;
 // The share of its whole length a limb stretches to: a hair under all of it, so that it keeps a
 // side to bend to and does not snap straight.
 constexpr float kMostStretch = 0.9995f;
+constexpr float kLeastHinge = 1e-3f;  // the sine of the angle between two bones under which they are one line
 constexpr float kLeastBend = 1e-4f;   // meters off the straight line under which a limb has no bend
 constexpr float kMostlyAlong = 0.9f;  // the cosine over which a direction is too near an axis to cross it
 
@@ -59,6 +60,29 @@ float reachable(float upper, float lower, float distance) {
 }
 
 bool has_no_length(float upper, float lower) { return upper <= kEpsilon || lower <= kEpsilon; }
+
+// The way the limb's hinge (its elbow, its knee) lies: across both bones. None for a straight limb.
+std::optional<Vec3> hinge_of(const LimbJoints& limb) {
+  const Vec3 across = cross(normalize(limb.middle - limb.root), normalize(limb.end - limb.middle));
+  if (length(across) <= kLeastHinge) return std::nullopt;
+  return normalize(across);
+}
+
+// The rotation of a frame whose x lies along the limb's first bone and whose y is its hinge.
+Quat hinge_frame(const LimbJoints& limb, Vec3 hinge) {
+  const Vec3 along = normalize(limb.middle - limb.root);
+  return quat_from_basis(along, hinge, cross(along, hinge));
+}
+
+// What turns the first bone from one placing of the limb to the other, rolled so that its hinge
+// comes along: the second bone then bends the way its mesh does.
+Quat root_turn(const LimbJoints& pose, const LimbJoints& goal) {
+  const std::optional<Vec3> from = hinge_of(pose);
+  const std::optional<Vec3> to = hinge_of(goal);
+  const bool hinged = from && to;
+  if (!hinged) return arc(pose.middle - pose.root, goal.middle - goal.root);
+  return normalize(hinge_frame(goal, *to) * conjugate(hinge_frame(pose, *from)));
+}
 
 Vec3 position_of(const Scene& scene, ObjectId bone) { return scene.world_transform(bone).position; }
 
@@ -226,7 +250,7 @@ void LimbReaches::bend(Scene& scene, const Bones& bones, const Reach& reach) {
                         position_of(scene, bones[kEnd])};
   const LimbJoints goal = reached_joints(pose, reach.goal.point, reach.goal.pole);
   const Quat end_rotation = reach.goal.rotation.value_or(scene.world_transform(bones[kEnd]).rotation);
-  turn_by(scene, bones[kRoot], arc(pose.middle - pose.root, goal.middle - goal.root));
+  turn_by(scene, bones[kRoot], root_turn(pose, goal));
   const Vec3 lower = position_of(scene, bones[kEnd]) - position_of(scene, bones[kMiddle]);
   turn_by(scene, bones[kMiddle], arc(lower, goal.end - goal.middle));
   scene.set_world_rotation(bones[kEnd], end_rotation);

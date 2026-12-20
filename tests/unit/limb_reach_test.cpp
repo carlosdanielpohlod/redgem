@@ -23,6 +23,7 @@ constexpr float kSlowTurn = 0.1f;  // degrees a frame
 constexpr int kSlowFrames = 300;
 constexpr float kSlowTolerance = 0.01f;
 constexpr float kRounding = 1e-5f;
+constexpr float kHingeTolerance = 0.01f;
 constexpr ObjectId kBody = 0;
 constexpr ObjectId kShoulder = 1;
 constexpr ObjectId kElbow = 2;
@@ -319,4 +320,24 @@ TEST_CASE("a hand hung elsewhere while it reaches keeps the turn it has in the w
   character.scene.set_parent(kHand, kGrip, true);
   character.frames(1);
   CHECK(approx_equal(rotate(character.turned(kHand), Vec3::one()), rotate(*goal.rotation, Vec3::one()), kTolerance));
+}
+
+TEST_CASE("an elbow bends about its own hinge, whichever side its pole is on") {
+  // The hinge (across both bones of the arm), as the upper arm's mesh has it.
+  const auto hinge = [](const Character& character) {
+    const LimbJoints arm = character.joints();
+    const Vec3 across = normalize(cross(arm.middle - arm.root, arm.end - arm.middle));
+    return rotate(conjugate(character.turned(kShoulder)), across);
+  };
+  for (const Vec3 side : {Vec3::right(), -Vec3::right(), Vec3::up(), Vec3::forward()}) {
+    Character character;
+    const Vec3 pose = hinge(character);
+    ReachGoal goal;
+    goal.point = kInReach;
+    goal.pole = character.at(kShoulder) + side;
+    character.reaches.reach(character.scene, kHand, goal);
+    character.frames(kEaseFrames);
+    CHECK(approx_equal(hinge(character), pose, kHingeTolerance));
+    CHECK(approx_equal(character.at(kHand), kInReach, kTolerance));
+  }
 }

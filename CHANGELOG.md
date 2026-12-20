@@ -270,6 +270,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- A bone that `look_at` turns keeps what a script does to it from `fixed_update` or a callback on top
+  of the turn, as it already did from `update`: before, the turned rotation became its new pose.
+  Call `look_away` before setting such a bone to a rotation of the script's own.
 - MCP's `material` puts only a picture of the game's `images/` folder in a texture slot, as
   the Inspector offers: one kept elsewhere in the game is refused, with nothing set, instead of
   going into the scene's file. Move the picture into `images/` and name it from there.
