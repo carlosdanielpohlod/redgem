@@ -41,9 +41,14 @@ struct BuoyancyColumn {
 };
 using BuoyancyColumns = std::array<BuoyancyColumn, kBuoyancyColumns>;
 
-// The water surface over each column (in buoyancy_columns' order); nothing where a column is out of
-// any water.
-using ColumnWater = std::array<std::optional<float>, kBuoyancyColumns>;
+// The water over a column: how high its surface is, and how fast it rises there (waves).
+struct WaterLevel {
+  float height = 0.0f;
+  float rise = 0.0f;  // meters per second
+};
+
+// The water over each column (in buoyancy_columns' order); nothing where a column is out of any.
+using ColumnWater = std::array<std::optional<WaterLevel>, kBuoyancyColumns>;
 
 // A force (newtons) and where it pushes (world space).
 struct BuoyancyPush {
@@ -55,7 +60,7 @@ struct BuoyancyPush {
 float submerged_fraction(float bottom, float top, float surface);
 // Water's push up on `mass` kilograms of a body that dense, with that fraction of it under.
 Vec3 buoyant_force(float mass, float density, float gravity, float fraction);
-// Water slowing `mass` kilograms moving at `velocity`, with that fraction of it under.
+// Water slowing `mass` kilograms moving through it at `velocity`, with that fraction of it under.
 Vec3 water_drag(Vec3 velocity, float mass, float fraction);
 // Whether a body can be held up at all: a box with height, a finite pose, mass and density.
 bool buoyant(const BuoyancyBody& body);

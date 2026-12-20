@@ -351,6 +351,7 @@ void Engine::finish_fixed_step(float dt) {
   bodies::pull_poses(scene_, *physics_);
   take_driven_bones();
   render_poses_.end_step(scene_);
+  water_.set_wave_clock(context_.time.elapsed + static_cast<double>(dt));  // (where the step left the bodies)
   update_scene_water(water_, scene_, scene_desc_, *physics_, dt);
   for (const ContactEvent& event : physics_->drain_events()) {
     if (both_alive(event)) scripts_->dispatch(event);
@@ -362,7 +363,7 @@ void Engine::finish_fixed_step(float dt) {
 void Engine::push_poses_and_float() {
   find_water();  // primes newly spawned or teleported bodies
   bodies::push_poses(scene_, *physics_);
-  apply_scene_buoyancy(water_, scene_, scene_desc_, *physics_);
+  apply_scene_buoyancy(water_, scene_, scene_desc_, *physics_, context_.time.elapsed);
 }
 
 void Engine::find_water() { update_scene_water(water_, scene_, scene_desc_, *physics_, 0.0f); }
@@ -386,7 +387,12 @@ void Engine::hand_to_presenter() {
   presenter_->present({scene_, scene_desc_, scene_generation_, context_.hud, particles_, context_.motion_blur,
                        context_.auto_exposure, controls_, images_dir_, context_.stop_recording_requested,
                        &water_.snapshot(), shows_profile_stats(context_), &debug_draw_, &water_.surfaces(),
-                       &context_.material_emission, context_.backdrop_blur, &decals_});
+                       &context_.material_emission, context_.backdrop_blur, &decals_, drawn_seconds()});
+}
+
+// The moment a frame shows: between the last two steps, as its bodies are.
+double Engine::drawn_seconds() const {
+  return context_.time.elapsed - static_cast<double>((1.0f - drawn_share()) * fixed_delta());
 }
 
 // A frame that took a whole step, or whose step is waiting for or on the physics thread (as its

@@ -21,7 +21,7 @@ constexpr float kHeavyDensity = 2000.0f;
 
 ColumnWater calm(float height) {
   ColumnWater water{};
-  for (auto& column : water) column = height;
+  for (auto& column : water) column = WaterLevel{height};
   return water;
 }
 
@@ -91,6 +91,17 @@ TEST_CASE("water drag opposes motion, harder vertically, and grows with how much
   CHECK(water_drag(rising, kMass, kHalf).y == doctest::Approx(water_drag(rising, kMass, 1.0f).y * kHalf));
 }
 
+TEST_CASE("rising water carries a body up, and does not drag on one that rises with it") {
+  constexpr float kRise = 0.5f;
+  BuoyancyBody body = body_at(Vec3::zero(), kDefaultBodyDensity);
+  ColumnWater rising{};
+  for (auto& column : rising) column = WaterLevel{0.0f, kRise};
+  const float still = total_force(pushes_in(body, calm(0.0f))).y;
+  CHECK(total_force(pushes_in(body, rising)).y > still);
+  body.velocity.y = kRise;
+  CHECK(total_force(pushes_in(body, rising)).y == doctest::Approx(still));
+}
+
 TEST_CASE("an upright body is sampled as a grid of vertical columns, pushed where each is wet") {
   const BuoyancyBody body = body_at(Vec3::zero(), kDefaultBodyDensity);
   const auto columns = buoyancy_columns(body);
@@ -124,8 +135,8 @@ TEST_CASE("a tipped flat body is turned back upright: its lower side is deeper a
 
 TEST_CASE("only wet columns push, so a body half over the shore tips toward the dry side") {
   ColumnWater half{};
-  half[0] = 0.0f;
-  half[1] = 0.0f;
+  half[0] = WaterLevel{};
+  half[1] = WaterLevel{};
   const auto pushes = pushes_in(body_at(Vec3::zero(), kDefaultBodyDensity), half);
   REQUIRE(pushes.size() == 2);
   for (const auto& push : pushes) CHECK(push.point.x < 0.0f);

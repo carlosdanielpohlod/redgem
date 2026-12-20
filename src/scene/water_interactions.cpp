@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "scene/water_waves.hpp"
+
 namespace redgem {
 namespace {
 
@@ -89,6 +91,17 @@ Vec3 boundary_origin(const WaterSurface& surface, const Bounds& before, const Bo
   // Reversing the sweep finds the last point where this body touched the surface as it left.
   const auto exit = water_swept_contact(surface, current, before);
   return exit ? exit->point : sweep.point;
+}
+
+// A body's sample as seen from the waves' surface over it: as high over the calm plane as it is over
+// them, moving up only as much faster than they rise.
+WaterBodySample on_calm_water(const WaterSurface& surface, WaterBodySample body, double seconds) {
+  const Vec3 middle = body.bounds.center();
+  const WaterHeave heave = water_heave(surface.water, middle.x, middle.z, seconds);
+  body.bounds.min.y -= heave.height;
+  body.bounds.max.y -= heave.height;
+  body.velocity.y -= heave.rate;
+  return body;
 }
 
 float ripple_radius(const Bounds& body) {
@@ -229,8 +242,10 @@ void WaterInteractions::respond(Contact& contact, const WaterSurface& surface, c
     wake(contact, surface, body, speed);
 }
 
-void WaterInteractions::interact(const WaterSurface& surface, const WaterBodySample& before,
-                                 const WaterBodySample& body, float delta) {
+void WaterInteractions::interact(const WaterSurface& surface, const WaterBodySample& before_waves,
+                                 const WaterBodySample& body_waves, float delta) {
+  const WaterBodySample before = on_calm_water(surface, before_waves, wave_seconds_ - static_cast<double>(delta));
+  const WaterBodySample body = on_calm_water(surface, body_waves, wave_seconds_);
   const auto sweep = water_swept_contact(surface, before.bounds, body.bounds);
   if (!sweep) return;
   Contact* contact = contact_for(surface, before);
@@ -238,7 +253,7 @@ void WaterInteractions::interact(const WaterSurface& surface, const WaterBodySam
 }
 
 bool WaterInteractions::active_contact(const Contact& contact, const std::vector<WaterSurface>& surfaces,
-                                       const std::vector<WaterBodySample>& bodies) const {
+                                       const std::vector<WaterBodySample>& bodies, float delta) const {
   const auto* before = previous(contact.body);
   if (before == nullptr) return false;
   const auto body =
@@ -246,16 +261,18 @@ bool WaterInteractions::active_contact(const Contact& contact, const std::vector
   if (body == bodies.end()) return false;
   for (const auto& surface : surfaces) {
     if (same_contact(surface, contact.body, contact.surface, contact.primitive, body->object))
-      return retains_contact(surface, before->bounds, body->bounds);
+      return retains_contact(surface,
+                             on_calm_water(surface, *before, wave_seconds_ - static_cast<double>(delta)).bounds,
+                             on_calm_water(surface, *body, wave_seconds_).bounds);
   }
   return false;
 }
 
 void WaterInteractions::prune_contacts(const std::vector<WaterSurface>& surfaces,
-                                       const std::vector<WaterBodySample>& bodies) {
+                                       const std::vector<WaterBodySample>& bodies, float delta) {
   contacts_.erase(std::remove_if(contacts_.begin(), contacts_.end(),
-                                 [this, &surfaces, &bodies](const auto& contact) {
-                                   return !active_contact(contact, surfaces, bodies);
+                                 [this, &surfaces, &bodies, delta](const auto& contact) {
+                                   return !active_contact(contact, surfaces, bodies, delta);
                                  }),
                   contacts_.end());
 }
@@ -272,7 +289,7 @@ void WaterInteractions::simulate(const Scene& scene, const SceneDesc& desc, cons
                                  float delta) {
   age(delta);
   const auto& surfaces = find_surfaces(scene, desc);
-  prune_contacts(surfaces, bodies);
+  prune_contacts(surfaces, bodies, delta);
   const std::size_t count = std::min(bodies.size(), kMaxWaterBodies);
   for (std::size_t i = 0; i < count; ++i) interact_body(scene, surfaces, bodies[i], delta);
   keep_bodies(scene, bodies);

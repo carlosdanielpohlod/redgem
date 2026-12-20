@@ -117,6 +117,7 @@ inline constexpr const char* kFirstShadowCascade = "firstShadowCascade";
 inline constexpr const char* kSunSize = "sunSize";
 inline constexpr const char* kWaterEnabled = "waterEnabled";
 inline constexpr const char* kWaterWaveParameters = "waterWaves";
+inline constexpr const char* kWaterClock = "waterClock";
 inline constexpr const char* kWaterReady = "waterReady";
 inline constexpr const char* kWaterAbsorption = "waterAbsorption";
 inline constexpr const char* kWaterSurface = "waterSurface";

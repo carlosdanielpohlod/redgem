@@ -65,14 +65,15 @@ Vec3 point_velocity(const BuoyancyBody& body, Vec3 point) {
 }
 
 std::optional<BuoyancyPush> column_push(const BuoyancyBody& body, const BuoyancyColumn& column,
-                                        std::optional<float> surface) {
-  if (!surface) return std::nullopt;
-  const float fraction = submerged_fraction(column.low.y, column.high.y, *surface);
+                                        std::optional<WaterLevel> water) {
+  if (!water) return std::nullopt;
+  const float fraction = submerged_fraction(column.low.y, column.high.y, water->height);
   if (fraction <= 0.0f) return std::nullopt;
   const Vec3 point = mix(column.low, column.high, fraction * kHalf);  // the middle of its wet part
   const float mass = body.mass * kColumnShare;
   const Vec3 lift = buoyant_force(mass, body.density, body.gravity, fraction);
-  return BuoyancyPush{lift + water_drag(point_velocity(body, point), mass, fraction), point};
+  const Vec3 through = point_velocity(body, point) - Vec3::up() * water->rise;
+  return BuoyancyPush{lift + water_drag(through, mass, fraction), point};
 }
 
 }  // namespace

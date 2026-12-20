@@ -396,6 +396,7 @@ class Engine {
   // a body's pose before the last step to its pose after it that it is drawn at. A run that takes
   // a whole step a frame, or whose step is still on the physics thread, draws the step's pose (1).
   float drawn_share() const;
+  double drawn_seconds() const;
   bool draws_last_step() const;
   // Whether the fixed clock decides how many steps a frame takes: on real time, or in a fixed-step
   // run told how long its frames are (ScriptContext::fixed_frame_seconds).

@@ -295,6 +295,7 @@ WaterUniforms find_water_uniforms(const Shader& program) {
   WaterUniforms found;
   found.enabled = GetShaderLocation(program, shaders::kWaterEnabled);
   found.waves = GetShaderLocation(program, shaders::kWaterWaveParameters);
+  found.clock = GetShaderLocation(program, shaders::kWaterClock);
   found.ripples = {GetShaderLocation(program, shaders::kWaterRippleCount),
                    GetShaderLocation(program, shaders::kWaterRipples),
                    GetShaderLocation(program, shaders::kWaterRadii)};

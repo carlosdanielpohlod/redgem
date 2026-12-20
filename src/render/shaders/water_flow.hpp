@@ -198,7 +198,7 @@ vec2 waterFlowVelocity() {
 float waterFlowPace() { return length(waterFlowVelocity()); }
 WaterFlowPhases waterFlowPhases() {
   vec2 velocity = waterFlowVelocity();
-  float phase = fract(time / WATER_FLOW_PERIOD);
+  float phase = fract(waterClock.x / WATER_FLOW_PERIOD);
   float other = fract(phase + HALF);
   float weight = 1.0 - abs(1.0 - 2.0 * phase);  // none as a phase starts again, all half way
   return WaterFlowPhases(velocity * phase * WATER_FLOW_PERIOD,
@@ -264,9 +264,9 @@ float waterFlowRoughness() {
 // before they are stretched along the flow, its slope turned back.
 WaterWaveNormal waterFlowRipples(WaterFlowPhases phases) {
   vec2 scale = waterFlowScale();
-  WaterWaveNormal first = waterFilteredDetailHalf((fragTexCoord - phases.first) * scale, time, 0);
+  WaterWaveNormal first = waterFilteredDetailHalf((fragTexCoord - phases.first) * scale, waterClock.x, 0);
   vec2 turned = WATER_FLOW_RIPPLE_TURN * (fragTexCoord - phases.second);
-  WaterWaveNormal second = waterFilteredDetailHalf(turned * scale, time, 1);
+  WaterWaveNormal second = waterFilteredDetailHalf(turned * scale, waterClock.x, 1);
   vec2 secondSlope = transpose(WATER_FLOW_RIPPLE_TURN) * (second.slope * scale);
   float w = phases.weight;
   float rough = waterFlowRoughness();
@@ -535,9 +535,9 @@ const float WATER_POOL_BOIL_START = 0.15;     // boils per pixel: all of their r
 const float WATER_POOL_BOIL_END = 0.5;        // none from here on
 // How high the boils stand at `p` (level world meters), 0 to 1.
 float waterPoolBoil(vec2 p) {
-  float broad = waterFoamNoise(p * WATER_POOL_BOIL_FREQUENCY + time * WATER_POOL_BOIL_DRIFT);
+  float broad = waterFoamNoise(p * WATER_POOL_BOIL_FREQUENCY + waterClock.x * WATER_POOL_BOIL_DRIFT);
   vec2 turned = WATER_FLOW_TURN * p * WATER_POOL_BOIL_FREQUENCY * WATER_POOL_BOIL_FINER;
-  float fine = waterFoamNoise(turned - time * WATER_POOL_BOIL_DRIFT.yx + WATER_POOL_BOIL_SHIFT);
+  float fine = waterFoamNoise(turned - waterClock.x * WATER_POOL_BOIL_DRIFT.yx + WATER_POOL_BOIL_SHIFT);
   return smoothstep(WATER_POOL_BOIL_LOW, WATER_POOL_BOIL_TOP, mix(fine, broad, WATER_POOL_BROAD_SHARE));
 }
 // The pool's face (`level`, facing the eye) tilted by its boils where they stand `boil` high (level

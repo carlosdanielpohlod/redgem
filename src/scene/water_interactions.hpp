@@ -36,6 +36,9 @@ class WaterInteractions {
   void forget(ObjectHandle body);
   // A zero delta primes new bodies without aging or emitting. Only positive finite steps simulate.
   void step(const Scene& scene, const SceneDesc& desc, const std::vector<WaterBodySample>& bodies, float delta);
+  // Where the waves are when the next step's bodies were sampled (scene/water_waves.hpp's clock):
+  // bodies are met by the surface the waves make, so one that rides them stirs nothing.
+  void set_wave_clock(double seconds) { wave_seconds_ = seconds; }
   const WaterRippleSnapshot& snapshot() const { return snapshot_; }
   // The scene's water surfaces as the last step found them (a priming step looks only while none
   // were found or new water materials came, so a world just loaded, or water just added, has them
@@ -55,10 +58,12 @@ class WaterInteractions {
   bool needs_finding() const;
   const std::vector<WaterSurface>& find_surfaces(const Scene& scene, const SceneDesc& desc);
   void discard_dead(const Scene& scene);
-  void interact(const WaterSurface& surface, const WaterBodySample& before, const WaterBodySample& body, float delta);
-  void prune_contacts(const std::vector<WaterSurface>& surfaces, const std::vector<WaterBodySample>& bodies);
+  void interact(const WaterSurface& surface, const WaterBodySample& before_waves, const WaterBodySample& body_waves,
+                float delta);
+  void prune_contacts(const std::vector<WaterSurface>& surfaces, const std::vector<WaterBodySample>& bodies,
+                      float delta);
   bool active_contact(const Contact& contact, const std::vector<WaterSurface>& surfaces,
-                      const std::vector<WaterBodySample>& bodies) const;
+                      const std::vector<WaterBodySample>& bodies, float delta) const;
   void respond(Contact& contact, const WaterSurface& surface, const WaterBodySample& before,
                const WaterBodySample& body, const WaterSweep& sweep, float speed);
   void wake(Contact& contact, const WaterSurface& surface, const WaterBodySample& body, float speed);
@@ -76,6 +81,7 @@ class WaterInteractions {
   std::size_t materials_seen_ = 0;  // how many materials notice_water last looked through
   std::uint64_t next_serial_ = 1;
   WaterRippleSnapshot snapshot_;
+  double wave_seconds_ = 0.0;
   WaterGeometryCache geometry_;
   std::vector<WaterBodySample> previous_;
   std::vector<Contact> contacts_;

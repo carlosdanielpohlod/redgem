@@ -1,5 +1,7 @@
 #include "app/frame_painter.hpp"
 
+#include <optional>
+
 #include "app/scene_water.hpp"
 #include "render/frame_hitches.hpp"
 #include "render/render_math.hpp"
@@ -59,7 +61,9 @@ void FramePainter::paint_world(const FrameView& view, const RenderTexture2D* out
   const Camera3D camera = renderer_.scene_camera(view.scene);
   renderer_.set_underwater(underwater_of(view, camera));
   renderer_.set_decals(view.decals);  // (only while it draws: the frame view points into the engine)
+  renderer_.set_water_clock(view.seconds);
   renderer_.draw_world(view.scene, camera, output, &view.particles, view.water_ripples, view.debug_draw);
+  renderer_.set_water_clock(std::nullopt);
   renderer_.set_decals(nullptr);
 }
 

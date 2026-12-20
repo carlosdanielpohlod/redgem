@@ -9,6 +9,7 @@
 #include "scene/flowing_water.hpp"
 #include "scene/river_field.hpp"
 #include "scene/water_geometry.hpp"
+#include "scene/water_waves.hpp"
 
 namespace redgem {
 namespace {
@@ -30,10 +31,7 @@ bool motion_pass(render_math::AlphaPass pass) {
 }
 
 // Flowing water does not heave: its waves are only its ripples' normals (see flow_of).
-Vector3 heave_of(const WaterDesc& water) {
-  const float height = water.flow == WaterFlow::Still ? water.wave_height : 0.0f;
-  return Vector3{height, water.wavelength, water.speed};
-}
+Vector3 heave_of(const WaterDesc& water) { return Vector3{water_heave_limit(water), water.wavelength, water.speed}; }
 
 // What the lit shader's water reads of how it flows: its kind (WaterFlow's order), its ripples'
 // height and length, and a falling sheet's aeration.
@@ -105,6 +103,7 @@ void Renderer::Impl::send_water(const WaterDesc& water, render_math::AlphaPass p
   const WaterUniforms& uniforms = for_pass(pass, lit_water, motion_water, caster().water);
   send(program, uniforms.enabled, water.enabled ? render_math::kOn : render_math::kOff);
   send(program, uniforms.waves, heave_of(water));
+  send(program, uniforms.clock, Vector2{water_now(), temporal.previous_water_time});
   if (program.id != shader.id) return;
   send(shader, lit_uniforms.water_flow, flow_of(water));
   send(shader, lit_uniforms.water_ropes, ropes_of(water));

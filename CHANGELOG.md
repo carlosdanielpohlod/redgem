@@ -273,6 +273,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- Waves lift what floats: dynamic bodies and vehicles ride up and down on the waves drawn under them
+  and tip along their slope, where they sat in a flat surface the waves passed through. Waves do not
+  carry them along, and they wake a body a script put to sleep. A `wave_height` of 0 keeps the old
+  flat surface. Water's waves now run on the game's clock, so they stop while it is paused.
 - An open sea (water whose `wavelength` is over about 4 meters) looks like one: its fine ripples grow
   with its waves and ride on each other, where they were half a meter long at most and wove a regular
   grid in the sun, and they blur the sky it mirrors, whose clouds cut it into flat patches. The ripples
