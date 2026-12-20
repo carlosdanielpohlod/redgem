@@ -265,16 +265,18 @@ TEST_CASE("with an interest radius, a far guest is sent none of an object's pose
   }));
   game.table.rounds(kSettleRounds);
   const std::size_t far_heard = heard(Game::kOtherSeat, "hero-2").size();
-  // A rough network for everyone: poses lost, doubled, held back, and jittered.
-  const DatagramImpairment rough{kSomeLoss, kSomeDoubled, kSomeHeld, false, kDelayTurns, kDelayTurns};
+  // A rough network for everyone: poses lost, doubled, held back, delayed and jittered. (A
+  // delay of a few turns: far more, and most poses arrive after a newer one and are dropped
+  // as stale, which is the network's doing, not the radius's.)
+  const DatagramImpairment rough{kSomeLoss, kSomeDoubled, kSomeHeld, false, 3, 1};
   for (NetworkSession* session : {&game.host, &game.guest, &game.other}) session->impair_datagrams(rough);
   for (int i = 1; i <= kManyPoses; ++i) {
     REQUIRE(game.guest.send_pose("hero-2", {static_cast<float>(i) * kPoseStepMeters * 0.01f, 0.0f, 0.0f},
                                  redgem::Quat::identity()));
     game.table.round();
   }
-  game.table.rounds(kSettleRounds + kDelayTurns);
-  // The host heard most of them; the far guest was sent none of them at all.
-  CHECK(heard(Game::kHostSeat, "hero-2").size() > static_cast<std::size_t>(kLeastPosesHeard));
+  game.table.rounds(kSettleRounds + kDelayTurns);  // longer than any pose was held
+  // The host heard a good share of them; the far guest was sent none of them at all.
+  CHECK(heard(Game::kHostSeat, "hero-2").size() > static_cast<std::size_t>(kManyPoses / 2));
   CHECK(heard(Game::kOtherSeat, "hero-2").size() == far_heard);
 }
