@@ -1104,12 +1104,13 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   holds its frame for that long.
 - The asset search (`redgem assets`, MCP `asset_search`) knows an asset's kind by its folder and
   its tags by the subfolders it sits in: a game has no tag files or other metadata. A script is
-  also found by the class and module names it defines with `class`/`module` lines, read from the
-  first 256 KiB of each `.rb` file under `scripts/` without running it; a name made another way
-  (`Class.new`, `Struct.new`) and what is inside any other file (a model's mesh names) are not
-  searched. It reads at most 10,000 files of each kind (and says which folder had more). `api`
-  covers the engine's classes only, not the game's own behaviours: read the game's scripts for
-  those.
+  also found by the class and module names it defines with `class`/`module` lines or assigns
+  from `Class.new`, `Struct.new` or `Module.new` on one line, read from the first 256 KiB of
+  each `.rb` file under `scripts/` without running it; a name made another way (`const_set`,
+  `Helper = Other`, an assignment split over lines) and what is inside any other file (a
+  model's mesh names) are not searched. It reads at most 10,000 files of each kind (and says
+  which folder had more). `api` covers the engine's classes only, not the game's own
+  behaviours: read the game's scripts for those.
 - The opt-in MCP editor bridge ([docs/mcp.md](docs/mcp.md)) supports live inspection, atomic node
   edits (set, add of the GameObject menu's kinds, copies, groups and removals of several objects),
   selection of several objects and framing, undo/redo, save, play controls, single stepping,
