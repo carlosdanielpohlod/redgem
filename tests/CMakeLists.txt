@@ -4,6 +4,7 @@ add_executable(redgem_tests
   unit/secret_text_test.cpp
   unit/string_helpers_test.cpp
   unit/input_window_test.cpp
+  unit/interest_test.cpp
   unit/collision_layers_test.cpp
   unit/body_limit_test.cpp
   unit/nav_settings_test.cpp

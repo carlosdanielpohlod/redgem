@@ -1082,8 +1082,11 @@ promise of how it will be closed.
   held across a change: one sent as it starts reaches handlers of whichever level the receiver has
   by then.
 - A room holds at most 64 machines (a game's `network.max_players` and a dedicated server's
-  `--max-players` stop at 63). Every pose still goes to every other machine: there is no
-  interest management, so traffic grows with the square of the room.
+  `--max-players` stop at 63). Interest management (`network.interest_radius`) keeps a pose to
+  the machines with an object of their own near it where a player hosts directly or a dedicated
+  server hosts, but in a room on a relay every pose still goes to every other machine, so
+  there traffic grows with the square of the room. A machine with no synced object of its own
+  is told of everything, and the host hears every pose itself.
 - A dedicated server's status (`--status-port`) carries the totals and peaks since the server
   started (rooms opened, players joined, newcomers turned away) as one JSON document, and the
   same as Prometheus metrics at `/metrics`; it keeps no history over time of its own (a
