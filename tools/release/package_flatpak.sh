@@ -19,10 +19,10 @@ main() {
   local payload="${1:?usage: package_flatpak.sh <unpacked redgem folder> <bundle.flatpak>}"
   local bundle="${2:?usage: package_flatpak.sh <unpacked redgem folder> <bundle.flatpak>}"
   local program stage
-  command -v flatpak > /dev/null && command -v flatpak-builder > /dev/null || {
+  if ! command -v flatpak > /dev/null || ! command -v flatpak-builder > /dev/null; then
     echo "making the Flatpak bundle needs flatpak and flatpak-builder" >&2
     exit 1
-  }
+  fi
   for program in "${PROGRAMS[@]}"; do need "${payload}/bin/${program}"; done
   # (A global: the trap runs after main has returned.)
   WORK_DIR="$(mktemp -d)"
