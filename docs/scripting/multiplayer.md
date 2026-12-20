@@ -610,7 +610,10 @@ told and puts it back there (`Network::CORRECT`), and the violation is counted a
 machine, which is let go after `kick_after` of them. The host writes a warning to its log when it
 lets a machine go (for this, for a flood, a message that is not the game's, silence, or a place
 held for it that ran out), and the host's `on_leave` handlers get why as a second argument (the
-others' get nil). A machine let go for its moves is told why before its connection closes: its
+others' get nil). A machine let go is told why before its connection closes, when it can still be
+told (one gone silent, whose place may be held for it to come back to, is not): for its moves, a
+flood, a message that is not the game's, saying nothing to the game for too long on a dedicated
+server, or sent away by the game, on a relay as hosted directly. Its
 `on_disconnect` handlers get the reason, and its log says it too. It is off unless the game turns
 it on, in
 game.json:

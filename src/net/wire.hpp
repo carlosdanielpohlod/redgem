@@ -213,7 +213,7 @@ bool well_formed(const nlohmann::json& message);
 // Whether what a hello carries for the game to decide on can be handed to it: nothing, or a hash
 // within the limits of a message's data and kMaxAuthBytes.
 bool acceptable_auth(const nlohmann::json& auth);
-// What turns a newcomer away, or tells a machine let go for its moves, saying why (cut to
+// What turns a newcomer away, or tells a machine let go from its game, saying why (cut to
 // kMaxReasonBytes).
 nlohmann::json refusal(const std::string& reason);
 // What the first words of a machine of protocol `theirs` are to this one: being turned away by it.

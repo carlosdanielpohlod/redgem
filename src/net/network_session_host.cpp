@@ -172,12 +172,14 @@ std::string NetworkSession::let_go_for(const Link& link) {
 
 void NetworkSession::kick(Link& link, const std::string& why) {
   if (link.connection.closed()) return;
-  // (A newcomer that never got in is let go quietly: anyone may knock.)
-  if (link.let_in()) log::warning("let go of machine " + std::to_string(link.peer) + ": " + why);
   link.let_go_for = why;
   link.token.clear();
-  link.connection.flush();
-  link.connection.close();
+  // (A newcomer that never got in is let go quietly: anyone may knock. One that was in is told
+  // why first, as a newcomer turned away is: its on_disconnect handlers get the reason, and
+  // its log says it too.)
+  if (!link.let_in()) return link.connection.close();
+  log::warning("let go of machine " + std::to_string(link.peer) + ": " + why);
+  link.connection.refuse(why);
 }
 
 std::vector<NetworkSession::Link> NetworkSession::take_closed_links() {

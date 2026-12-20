@@ -197,6 +197,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - `redgem assets` (and MCP `asset_search`) finds a script by the class and module names it
   defines: searching `OrcBrain` finds the script with `class OrcBrain`, read from its
   `class`/`module` lines without running it.
+- A machine let go from a game is told why before its connection closes, for every reason, not
+  only its moves: a flood, a message that is not the game's, saying nothing to the game for too
+  long on a dedicated server, or sent away by the game, in a room on a relay as hosted directly.
+  Its `Network.on_disconnect` handlers get the reason and its log says it too. One gone silent
+  is not told: its place may be held for it to come back to.
 
 ### Changed
 
