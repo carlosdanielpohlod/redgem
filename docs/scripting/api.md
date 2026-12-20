@@ -593,6 +593,9 @@ game_object.animation (animation in a behaviour): an object's own clips. See [an
 - `look_at(Vector3 | GameObject target, bone: String | Symbol | GameObject = "Head", max_angle: Numeric = 60.0) -> void`: turns a bone (the head unless said) toward a point or an object's eyes, at most max_angle degrees off its clips' pose, easing in, until look_away *Experimental.*
 - `look_away(bone: String | Symbol | GameObject = "Head") -> void`: the bone goes back to its clips' pose, easing out *Experimental.*
 - `looking?(bone: String | Symbol | GameObject = "Head") -> bool`: whether a bone is turned toward something, or on its way back *Experimental.*
+- `reach(Vector3 | GameObject target, bone: String | Symbol | GameObject, pole: Vector3 | nil = nil, rotation: Vector3 | nil = nil, weight: Numeric = 1.0) -> void`: puts a hand or a foot on a point, or on an object it then follows, by bending the two bones over it, easing in, until let_go; pole is a point the elbow or knee bends toward, rotation the hand's in the world (degrees), weight how far it goes (0 to 1) *Experimental.*
+- `let_go(bone: String | Symbol | GameObject) -> void`: the limb goes back to its clips' pose, easing out *Experimental.*
+- `reaching?(bone: String | Symbol | GameObject) -> bool`: whether a hand or a foot reaches for something, or is on its way back *Experimental.*
 - `bone(String | Symbol name) -> GameObject | nil`: the object under the character with that name (or that name after a rig's prefix:), or nil *Experimental.*
 - `bone!(String | Symbol name) -> GameObject`: bone that raises when the character has none of that name *Experimental.*
 - `Animator.bone_named?(String part, String name) -> bool`: whether a part's name is that bone's: the name, or the name after a prefix: *Experimental.*

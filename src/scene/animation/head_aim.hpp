@@ -7,6 +7,7 @@
 #include <map>
 
 #include "core/math.hpp"
+#include "scene/animation/held_rotation.hpp"
 #include "scene/scene.hpp"
 
 namespace redgem {
@@ -44,17 +45,12 @@ class HeadAims {
     Vec3 axis = Vec3::forward();  // the bone's forward, in its own space
     float weight = 0.0f;          // how far turned toward the point: eases toward 1, or 0 once released
     bool held = true;
-    bool turned = false;  // whether `written` is what this left on the bone last frame
-    Quat written;         // the bone's local rotation as this left it
-    Quat pose;            // the bone's local rotation before it was turned
+    HeldRotation rotation;
   };
 
   void apply_all(Scene& scene, float dt, bool after_scripts);
   // Turns one bone; false once it is eased all the way out.
   static bool turn(Scene& scene, ObjectId bone, Aim& aim, float dt, bool after_scripts);
-  // The bone's pose this frame: what the clips or a script set, or what it had before this turned
-  // it; after the scripts, that pose with what a script added to the turn.
-  static Quat pose_of(const GameObject& bone, const Aim& aim, bool after_scripts);
   static float eased(const Aim& aim, float dt);
 
   std::map<ObjectHandle, Aim> aims_;  // by bone

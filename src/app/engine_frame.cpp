@@ -214,8 +214,9 @@ void Engine::update_frame(float delta) {
   hand_on_animation_events();
   scripts_->update(delta);
   process_destroyed();
-  head_aims_.apply(scene_, delta);  // heads turn on top of the clips' pose and the scripts'
-  snap_hitboxes();                  // (the steps until the next frame meet the heads turned)
+  head_aims_.apply(scene_, delta);     // heads turn on top of the clips' pose and the scripts'
+  limb_reaches_.apply(scene_, delta);  // and hands and feet go where they reach, from a body so turned
+  snap_hitboxes();                     // (the steps until the next frame meet them so posed)
   if (context_.renders_particles) particle_emitters_.advance(delta, scene_, particles_);
   record_lag();  // (where the frame shows them, all moved)
 }
@@ -227,6 +228,7 @@ void Engine::pose_by_clips(float delta) {
   // Heads turned as the scripts last asked, on the clips' new pose (nothing eases): what the
   // scripts read, and their rays meet, is the pose the frame shows.
   head_aims_.apply_on_clips(scene_);
+  limb_reaches_.apply_on_clips(scene_);
   apply_root_motion();
   snap_hitboxes();
 }

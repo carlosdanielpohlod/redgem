@@ -163,6 +163,22 @@ class Animator
   # Whether a bone is turned toward something (or on its way back).
   def looking?(bone: HEAD) = @game_object.__looking(bone_of(bone))
 
+  # Puts a hand or a foot (a name, or the object) on a point, or on an object it then follows as
+  # that moves (a grip on a rifle, a steering wheel's rim), by bending the two bones over it, on top
+  # of the pose its clips give them. It eases in, and holds until let_go.
+  #   pole:     a point its elbow or knee bends toward; without one, it bends the way its pose does
+  #   rotation: the hand's own, in the world (degrees); without one, it keeps its pose's
+  #   weight:   how far from its pose (0) to the target (1) it goes
+  def reach(target, bone:, pole: nil, rotation: nil, weight: WHOLE)
+    @game_object.__reach(bone_of(bone), target, pole, rotation, Float(weight))
+  end
+
+  # The limb goes back to its pose, easing out.
+  def let_go(bone:) = @game_object.__let_go(bone_of(bone))
+
+  # Whether a hand or a foot reaches for something (or is on its way back).
+  def reaching?(bone:) = @game_object.__reaching(bone_of(bone))
+
   # The object under the character with that name (or that name after a rig's "prefix:"), or nil.
   def bone(name)
     name = name.to_s

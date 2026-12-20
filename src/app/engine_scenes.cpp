@@ -158,6 +158,7 @@ void Engine::switch_to(SceneActivation& incoming) {
 void Engine::start_effects_over() {
   animations_.reset(scene_desc_.animations, scene_);
   head_aims_.clear();
+  limb_reaches_.clear();
   ears_.reset();                            // (a new scene's camera is not the old one moved)
   context_.listener_follows_camera = true;  // (the ears are the new scene's, as its camera is)
   particles_.clear();

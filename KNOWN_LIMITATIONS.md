@@ -861,7 +861,10 @@ promise of how it will be closed.
 - A scene's joints (the editor's Joint card) find the object at their other end by its stable id:
   one whose other end is in another scene, or was deleted, is not made (the log says so). The
   editor's Joint card has no drag handles in the Scene view: its anchor and axis are typed in.
-- Animation clips have no IK.
+- Inverse kinematics (`Animator#reach`) puts a hand or a foot on a point by the two bones right over
+  it: a rig with twist bones between them is not bent rightly, joints have no limits to their
+  angles, and neither the spine nor the hips lean to help a limb reach. Feet do not find the ground
+  by themselves: a script says where each one stands.
 - Navigation (`Navigation.path`) walks a 2.5D grid baked from the scene's static bodies, at most
   262,144 columns (a larger level gets larger cells), and a search looks at no more than 16,384
   cells (a longer way gives `nil`). Moving bodies, characters and triggers are not in the grid: a

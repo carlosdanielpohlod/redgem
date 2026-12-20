@@ -34,6 +34,7 @@ class HttpClient;
 }  // namespace net
 class AnimationPlayer;
 class HeadAims;
+class LimbReaches;
 class ParticleSystem;
 class DecalSystem;
 class ParticleEmitters;
@@ -156,7 +157,8 @@ struct ScriptContext {
   std::function<std::vector<std::string>()> list_save_slots;
   // The scene's animation clips (Animation) and the particles flying around (Particles).
   AnimationPlayer* animations = nullptr;
-  HeadAims* head_aims = nullptr;  // bones turned toward points (Animator#look_at)
+  HeadAims* head_aims = nullptr;        // bones turned toward points (Animator#look_at)
+  LimbReaches* limb_reaches = nullptr;  // hands and feet put on points (Animator#reach)
   ParticleSystem* particles = nullptr;
   ParticleEmitters* particle_emitters = nullptr;
   // The marks laid on the scene's surfaces (Decals), cut from `scene_desc`. Null outside a running

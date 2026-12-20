@@ -3563,6 +3563,37 @@
           "about": "whether a bone is turned toward something, or on its way back"
         },
         {
+          "name": "reach",
+          "stability": "experimental",
+          "params": [
+            {"name": "target", "type": "Vector3 | GameObject"},
+            {"name": "bone", "type": "String | Symbol | GameObject", "keyword": true},
+            {"name": "pole", "type": "Vector3 | nil", "keyword": true, "optional": true, "default": "nil"},
+            {"name": "rotation", "type": "Vector3 | nil", "keyword": true, "optional": true, "default": "nil"},
+            {"name": "weight", "type": "Numeric", "keyword": true, "optional": true, "default": "1.0"}
+          ],
+          "returns": {"type": "void"},
+          "about": "puts a hand or a foot on a point, or on an object it then follows, by bending the two bones over it, easing in, until let_go; pole is a point the elbow or knee bends toward, rotation the hand's in the world (degrees), weight how far it goes (0 to 1)"
+        },
+        {
+          "name": "let_go",
+          "stability": "experimental",
+          "params": [
+            {"name": "bone", "type": "String | Symbol | GameObject", "keyword": true}
+          ],
+          "returns": {"type": "void"},
+          "about": "the limb goes back to its clips' pose, easing out"
+        },
+        {
+          "name": "reaching?",
+          "stability": "experimental",
+          "params": [
+            {"name": "bone", "type": "String | Symbol | GameObject", "keyword": true}
+          ],
+          "returns": {"type": "bool"},
+          "about": "whether a hand or a foot reaches for something, or is on its way back"
+        },
+        {
           "name": "bone",
           "stability": "experimental",
           "params": [

@@ -1,0 +1,89 @@
+#pragma once
+
+// Inverse kinematics of a limb: a hand on a rail or on the second grip of a rifle, a foot on a
+// step. The two bones over the hand (or foot) turn so that it lies on a point, on top of the pose
+// its clips gave it, easing in as it starts and out as it is let go.
+
+#include <array>
+#include <cstddef>
+#include <optional>
+#include <vector>
+
+#include "core/math.hpp"
+#include "scene/animation/held_rotation.hpp"
+#include "scene/scene.hpp"
+
+namespace redgem {
+
+// A limb's three joints in the world: shoulder, elbow and hand, or hip, knee and foot.
+struct LimbJoints {
+  Vec3 root;
+  Vec3 middle;
+  Vec3 end;
+};
+
+// Where the joints lie once the end is on `target`, or as near as the two bones (whose lengths
+// stay) let it. The limb bends toward `pole` (a point in the world) when there is one, and
+// otherwise the way it is bent already.
+LimbJoints reached_joints(const LimbJoints& limb, Vec3 target, const std::optional<Vec3>& pole);
+
+// What a limb reaches for.
+struct ReachGoal {
+  ObjectHandle object = kNoHandle;  // followed as it moves, when there is one
+  Vec3 point;                       // and otherwise a point in the world
+  std::optional<Vec3> pole;
+  std::optional<Quat> rotation;  // the end bone's, in the world; its pose's when there is none
+  float weight = 1.0f;           // how much of the way from its pose (0) to the goal (1)
+};
+
+class LimbReaches {
+ public:
+  static constexpr float kEaseSeconds = 0.25f;  // to reach all the way from the pose, or back
+
+  // The end bone, with the two over it, reaches for `goal`. Both must be there (see limb_root).
+  void reach(const Scene& scene, ObjectId end, const ReachGoal& goal);
+  // Lets the limb go back to its pose, easing out.
+  void release(const Scene& scene, ObjectId end);
+  // Whether the limb reaches for something, or is on its way back.
+  bool reaching(const Scene& scene, ObjectId end) const;
+  // On the clips' new pose, before the scripts run (nothing eases): what they read is the limb the
+  // frame shows.
+  void apply_on_clips(Scene& scene) { apply_all(scene, 0.0f, false); }
+  // After the scripts, `dt` seconds on (0 while paused). Limbs are placed in the order they first
+  // reached: one that holds what another carries starts after it.
+  void apply(Scene& scene, float dt) { apply_all(scene, dt, true); }
+  // A new scene: nothing reaches.
+  void clear() { reaches_.clear(); }
+
+ private:
+  static constexpr std::size_t kBones = 3;
+  using Bones = std::array<ObjectId, kBones>;  // root, middle, end
+
+  struct Reach {
+    ObjectHandle end;
+    ReachGoal goal;
+    float weight = 0.0f;  // eases toward the goal's, or 0 once released
+    bool held = true;
+    std::array<HeldRotation, kBones> rotations;
+
+    bool let_go() const { return !held && weight <= 0.0f; }  // all the way back in its pose
+  };
+
+  static std::optional<Bones> bones_of(const Scene& scene, const Reach& reach);
+  void apply_all(Scene& scene, float dt, bool after_scripts);
+  // Places one limb; false once it is eased all the way out, or its bones are gone.
+  static bool place(Scene& scene, Reach& reach, float dt, bool after_scripts);
+  static void restore(Scene& scene, const Bones& bones, Reach& reach, bool after_scripts);
+  static void keep(const Scene& scene, const Bones& bones, Reach& reach);
+  static void follow_object(const Scene& scene, Reach& reach);
+  static void bend(Scene& scene, const Bones& bones, const Reach& reach);
+  static void ease(Reach& reach, float dt);
+  Reach* find(ObjectHandle end);
+
+  std::vector<Reach> reaches_;
+};
+
+// The bone two over `end` (the shoulder of a hand), or kNoObject.
+ObjectId limb_root(const Scene& scene, ObjectId end);
+
+}  // namespace redgem

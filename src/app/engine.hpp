@@ -28,6 +28,7 @@
 #include "render/hud.hpp"
 #include "scene/animation/animation_player.hpp"
 #include "scene/animation/head_aim.hpp"
+#include "scene/animation/limb_reach.hpp"
 #include "scene/decals.hpp"
 #include "scene/particles.hpp"
 #include "scene/particle_emitters.hpp"
@@ -441,6 +442,7 @@ class Engine {
   int last_generation_ = kFirstSceneGeneration;  // the last one reserved
   AnimationPlayer animations_;
   HeadAims head_aims_;
+  LimbReaches limb_reaches_;
   // Where move_ears_with_camera put the listener last frame, on which camera.
   struct EarsWere {
     ObjectId camera = kNoObject;
