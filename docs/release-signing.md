@@ -92,7 +92,7 @@ base64 (`base64 -w0 cert.pfx`), `WINDOWS_SIGNING_STOREPASS` = its password, and
 certificate proves the pipeline (the packaging workflow signs with one on every change) but
 Windows trusts it no more than no signature.
 
-Two optional secrets apply to every choice: `WINDOWS_SIGNING_TSAURL` overrides the timestamp
+One optional secret applies to every choice: `WINDOWS_SIGNING_TSAURL` overrides the timestamp
 server (DigiCert's by default; `none` signs with no timestamp, which shortens the signature's
 life to the certificate's).
 

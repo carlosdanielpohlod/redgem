@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# tools/release/check_downloads.sh on downloads made up here: five complete ones (with the
-# AppImage's .zsync and the players' symbols) pass, and a release with a download missing, a
-# download missing a program, or an AppImage that cannot be updated, fails and names what is wrong.
+# tools/release/check_downloads.sh on downloads made up here: complete ones (with the AppImage's
+# .zsync and the players' symbols) pass, and a release with a download missing, a download missing
+# a program, an installer that is no program, or an AppImage that cannot be updated, fails and
+# names what is wrong.
 #   release_downloads_test.sh <tools/release folder>
 set -euo pipefail
 
@@ -82,6 +83,16 @@ common_files() {
   for notice in "${NOTICES[@]}" README.txt; do echo "${notice}"; done
 }
 
+# Stand-ins for the downloads that are one file no archive tool opens: the Windows installer (a
+# program, so it starts with MZ), the Flatpak bundle and the Mac's disk images.
+make_single_files() {
+  local name
+  printf 'MZ installer' > "${work}/downloads/${WINDOWS_INSTALLER}"
+  for name in "${FLATPAK_DOWNLOAD}" "${MAC_ARM_DMG}" "${MAC_INTEL_DMG}"; do
+    echo "${name}" > "${work}/downloads/${name}"
+  done
+}
+
 make_all() {
   local common linux=() windows=() mac=() program runtime
   mapfile -t common < <(common_files)
@@ -98,6 +109,7 @@ make_all() {
   make_download "${WINDOWS_DOWNLOAD}" windows "${windows[@]}" "${common[@]}"
   make_download "${MAC_ARM_DOWNLOAD}" mac-arm "${mac[@]}" "${common[@]}"
   make_download "${MAC_INTEL_DOWNLOAD}" mac-intel "${mac[@]}" "${common[@]}"
+  make_single_files
   make_update_file
   make_symbols
   LINUX_FILES=("${linux[@]}" "${common[@]}")
@@ -128,6 +140,15 @@ expect fails "${MAC_INTEL_DOWNLOAD}: missing"
 expect fails "2 problem(s)"
 # (Checking only the ones there passes.)
 expect passes "complete" "${LINUX_DOWNLOAD}" "${WINDOWS_DOWNLOAD}"
+
+# So is one without the Flatpak bundle or a disk image, and an installer that is no Windows program.
+make_all
+rm "${work}/downloads/${FLATPAK_DOWNLOAD}" "${work}/downloads/${MAC_ARM_DMG}"
+expect fails "${FLATPAK_DOWNLOAD}: missing"
+expect fails "${MAC_ARM_DMG}: missing"
+make_all
+echo "not a program" > "${work}/downloads/${WINDOWS_INSTALLER}"
+expect fails "${WINDOWS_INSTALLER}: not a Windows program (no MZ header)"
 
 # A Linux download without the Android players is refused.
 make_all

@@ -326,6 +326,7 @@ jobs:
           WINDOWS_SIGNING_STOREPASS: ${{ secrets.WINDOWS_SIGNING_STOREPASS }}
           WINDOWS_SIGNING_KEYPASS: ${{ secrets.WINDOWS_SIGNING_KEYPASS }}
           WINDOWS_SIGNING_ALIAS: ${{ secrets.WINDOWS_SIGNING_ALIAS }}
+          WINDOWS_SIGNING_TSAURL: ${{ secrets.WINDOWS_SIGNING_TSAURL }}
         run: tools/release/package.sh
 
       # The newest glibc version the Linux programs take a symbol of, against what the docs say.

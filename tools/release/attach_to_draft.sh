@@ -8,7 +8,7 @@
 # its own.)
 #
 # It never publishes, and never changes a published release. The draft never holds fewer than
-# downloads because of it: the new ones go up under other names first (incoming.<name>),
+# all the downloads because of it: the new ones go up under other names first (incoming.<name>),
 # are checked (all of them, at the sizes packed), and only then, the release checked again to still
 # be a draft, take the place of the old ones. A run that fails on the way leaves the old ones.
 set -euo pipefail
