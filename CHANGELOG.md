@@ -273,6 +273,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- An open sea (water whose `wavelength` is over about 4 meters) looks like one: its fine ripples grow
+  with its waves and ride on each other, where they were half a meter long at most and wove a regular
+  grid in the sun, and they blur the sky it mirrors, whose clouds cut it into flat patches.
+- Steep waves seen from low down mirror the sky, not the color of the ground under the horizon, which
+  showed as bands along their crests.
 - A bone that `look_at` turns keeps what a script does to it from `fixed_update` or a callback on top
   of the turn, as it already did from `update`: before, the turned rotation became its new pose.
   Call `look_away` before setting such a bone to a rotation of the script's own.

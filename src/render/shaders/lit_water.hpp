@@ -66,6 +66,20 @@ float waterSunRoughness(float rough) {
   float far = min(waterFootprint * WATER_FOOTPRINT_VARIANCE, WATER_FOOTPRINT_MOST_VARIANCE);
   return min(sqrt(rough * rough + far + WATER_SUN_SPREAD * WATER_SUN_SPREAD), 1.0);
 }
+// The normal the water mirrors the sky with: a steep wave seen low would mirror what is under the
+// horizon, which there is more water, itself mirroring the sky above it.
+vec3 waterSkyNormal(vec3 n, vec3 v) {
+  vec3 mirror = reflect(-v, n);
+  bool mirrorsSky = n.y < 0.0 || mirror.y >= 0.0;
+  return mirrorsSky ? n : normalize(vec3(mirror.x, -mirror.y, mirror.z) + v);
+}
+// How rough the water is to the sky it mirrors: an open sea's drawn ripples are longer than a pond's
+// (waterDetailStretch), and the finer ones it has too, not drawn, blur what it mirrors. Without it the
+// edges of the clouds cut its waves into flat, hard-edged patches. The sun's glint stays as it is.
+const float WATER_SEA_BLUR = 0.38;
+float waterSkyRoughness(float rough) {
+  return min(rough + WATER_SEA_BLUR * (1.0 - 1.0 / waterDetailStretch()), 1.0);
+}
 // Bounded secant iterations intersect the refracted ray with the visible depth field.
 // A miss keeps the undistorted opaque sample: hidden and off-screen surfaces are unavailable.
 const int WATER_REFRACTION_STEPS = 8;
@@ -398,7 +412,10 @@ float waterSkyOpen(float sunlit) {
 // The sky and surroundings the water mirrors, where what is on the screen does not show instead.
 vec3 waterAmbientReflection(vec3 n, vec3 v, float rough, float sunlit) {
   vec3 f0 = vec3(WATER_F0);
-  vec3 fallback = ambientLight(n, v, vec3(0.0), f0, rough, 1.0) * ambientStrength * waterSkyOpen(sunlit);
+  // (Flowing water has its own ripples, and a fall's steep face does mirror what is below.)
+  vec3 facing = waterFlows() ? n : waterSkyNormal(n, v);
+  float blurred = waterFlows() ? rough : waterSkyRoughness(rough);
+  vec3 fallback = ambientLight(facing, v, vec3(0.0), f0, blurred, 1.0) * ambientStrength * waterSkyOpen(sunlit);
   vec3 reflected = fresnel(max(dot(n, v), 0.0), f0);
   float shown = waterFlows() ? smoothstep(WATER_FLOW_REFLECTION_FAINT, WATER_FLOW_REFLECTION_SHOWN, reflected.g) : 1.0;
   float sharp = pow(1.0 - rough, SPECULAR_DIVISOR) * shown;
