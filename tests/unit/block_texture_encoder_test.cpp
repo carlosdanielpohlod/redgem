@@ -151,11 +151,21 @@ std::array<Texel, kPixels> decode_etc(const std::uint8_t* block) {
 }
 
 constexpr std::array<std::array<int, 8>, 16> kEacModifiers{{
-    {-3, -6, -9, -15, 2, 5, 8, 14}, {-3, -7, -10, -13, 2, 6, 9, 12}, {-2, -5, -8, -13, 1, 4, 7, 12},
-    {-2, -4, -6, -13, 1, 3, 5, 12}, {-3, -6, -8, -12, 2, 5, 7, 11},  {-3, -7, -9, -11, 2, 6, 8, 10},
-    {-4, -7, -8, -11, 3, 6, 7, 10}, {-3, -5, -8, -11, 2, 4, 7, 10},  {-2, -6, -8, -10, 1, 5, 7, 9},
-    {-2, -5, -8, -10, 1, 4, 7, 9},  {-2, -4, -8, -10, 1, 3, 7, 9},   {-2, -5, -7, -10, 1, 4, 6, 9},
-    {-3, -4, -7, -10, 2, 3, 6, 9},  {-1, -2, -3, -10, 0, 1, 2, 9},   {-4, -6, -8, -9, 3, 5, 7, 8},
+    {-3, -6, -9, -15, 2, 5, 8, 14},
+    {-3, -7, -10, -13, 2, 6, 9, 12},
+    {-2, -5, -8, -13, 1, 4, 7, 12},
+    {-2, -4, -6, -13, 1, 3, 5, 12},
+    {-3, -6, -8, -12, 2, 5, 7, 11},
+    {-3, -7, -9, -11, 2, 6, 8, 10},
+    {-4, -7, -8, -11, 3, 6, 7, 10},
+    {-3, -5, -8, -11, 2, 4, 7, 10},
+    {-2, -6, -8, -10, 1, 5, 7, 9},
+    {-2, -5, -8, -10, 1, 4, 7, 9},
+    {-2, -4, -8, -10, 1, 3, 7, 9},
+    {-2, -5, -7, -10, 1, 4, 6, 9},
+    {-3, -4, -7, -10, 2, 3, 6, 9},
+    {-1, -2, -3, -10, 0, 1, 2, 9},
+    {-4, -6, -8, -9, 3, 5, 7, 8},
     {-3, -5, -7, -9, 2, 4, 6, 8},
 }};
 
@@ -194,12 +204,12 @@ Picture smooth_picture(int side) {
   Picture picture;
   for (int y = 0; y < side; ++y)
     for (int x = 0; x < side; ++x) {
-      picture.push_back(static_cast<std::uint8_t>(clamped(static_cast<int>(std::lround(
-          128.0 + 100.0 * std::sin(x * 0.11) + 40.0 * std::cos(y * 0.07))))));
+      picture.push_back(static_cast<std::uint8_t>(
+          clamped(static_cast<int>(std::lround(128.0 + 100.0 * std::sin(x * 0.11) + 40.0 * std::cos(y * 0.07))))));
       picture.push_back(static_cast<std::uint8_t>(
           clamped(static_cast<int>(std::lround(120.0 + 90.0 * std::sin(y * 0.09 + x * 0.03))))));
-      picture.push_back(static_cast<std::uint8_t>(
-          clamped(static_cast<int>(std::lround(80.0 + 60.0 * std::cos((x + y) * 0.05))))));
+      picture.push_back(
+          static_cast<std::uint8_t>(clamped(static_cast<int>(std::lround(80.0 + 60.0 * std::cos((x + y) * 0.05))))));
       picture.push_back(static_cast<std::uint8_t>(kOpaque));
     }
   return picture;
@@ -208,8 +218,8 @@ Picture smooth_picture(int side) {
 double mean_error(GpuBlockFormat format, const Picture& picture, int side) {
   const std::vector<std::uint8_t> blocks = encoded(format, picture, side, side);
   double total = 0.0;
-  const int block_bytes = format == GpuBlockFormat::Bc3Rgba || format == GpuBlockFormat::Etc2Rgba ? kAlphaBlockBytes
-                                                                                                  : kBlockBytes;
+  const int block_bytes =
+      format == GpuBlockFormat::Bc3Rgba || format == GpuBlockFormat::Etc2Rgba ? kAlphaBlockBytes : kBlockBytes;
   for (int top = 0; top < side; top += kSide)
     for (int left = 0; left < side; left += kSide) {
       const std::size_t at = static_cast<std::size_t>((top / kSide) * (side / kSide) + left / kSide) * block_bytes;
@@ -307,8 +317,7 @@ TEST_CASE("alpha survives BC3 and ETC2 with alpha, flat exactly and graded nearl
 TEST_CASE("what is see-through does not bleed its color into what is seen") {
   std::array<Texel, kPixels> wanted{};
   for (int y = 0; y < kSide; ++y)
-    for (int x = 0; x < kSide; ++x)
-      wanted[y * kSide + x] = x < 2 ? Texel{255, 0, 0, kOpaque} : Texel{0, 0, 0, 0};
+    for (int x = 0; x < kSide; ++x) wanted[y * kSide + x] = x < 2 ? Texel{255, 0, 0, kOpaque} : Texel{0, 0, 0, 0};
   const Picture picture = picture_of(wanted);
   for (const GpuBlockFormat format : {GpuBlockFormat::Bc3Rgba, GpuBlockFormat::Etc2Rgba}) {
     const auto got = decoded(format, encoded(format, picture));

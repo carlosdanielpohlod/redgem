@@ -10,19 +10,19 @@
 namespace redgem {
 namespace {
 
-constexpr int kBlockSide = 4;                 // the side of a compressed block, in texels
-constexpr int kBlockPixels = 16;              // texels in a block
-constexpr int kColorChannels = 3;             // red, green and blue
+constexpr int kBlockSide = 4;      // the side of a compressed block, in texels
+constexpr int kBlockPixels = 16;   // texels in a block
+constexpr int kColorChannels = 3;  // red, green and blue
 constexpr int kBlueChannel = 2;
-constexpr int kAlphaChannel = 3;              // alpha's place in a four-channel texel
+constexpr int kAlphaChannel = 3;  // alpha's place in a four-channel texel
 constexpr int kRgbChannels = 3;
 constexpr int kRgbaChannels = 4;
-constexpr int kOpaque = 255;                  // a channel's largest value, and full alpha
+constexpr int kOpaque = 255;  // a channel's largest value, and full alpha
 constexpr int kBitsPerByte = 8;
-constexpr int kWordBytes = 4;                 // half of a color block
-constexpr float kLeastWeight = 0.01f;         // what a fully clear texel's color still counts for
-constexpr std::size_t kColorBlockBytes = 8;   // BC1, or the color half of BC3 and ETC2 with alpha
-constexpr std::size_t kAlphaBlockBytes = 8;   // BC3's or EAC's alpha half
+constexpr int kWordBytes = 4;                // half of a color block
+constexpr float kLeastWeight = 0.01f;        // what a fully clear texel's color still counts for
+constexpr std::size_t kColorBlockBytes = 8;  // BC1, or the color half of BC3 and ETC2 with alpha
+constexpr std::size_t kAlphaBlockBytes = 8;  // BC3's or EAC's alpha half
 constexpr float kNoError = std::numeric_limits<float>::max();
 
 using Color = std::array<float, kColorChannels>;
@@ -90,8 +90,7 @@ void gather_texel(const BlockPictureView& picture, GpuBlockFormat format, int x,
 Block gather(const BlockPictureView& picture, GpuBlockFormat format, int left, int top) {
   Block block;
   for (int y = 0; y < kBlockSide; ++y)
-    for (int x = 0; x < kBlockSide; ++x)
-      gather_texel(picture, format, left + x, top + y, y * kBlockSide + x, block);
+    for (int x = 0; x < kBlockSide; ++x) gather_texel(picture, format, left + x, top + y, y * kBlockSide + x, block);
   return block;
 }
 
@@ -244,8 +243,7 @@ Color main_axis(const Block& block, const Color& mean) {
 
 float along(const Color& color, const Color& mean, const Color& axis) {
   float place = 0.0f;
-  for (int channel = 0; channel < kColorChannels; ++channel)
-    place += (color[channel] - mean[channel]) * axis[channel];
+  for (int channel = 0; channel < kColorChannels; ++channel) place += (color[channel] - mean[channel]) * axis[channel];
   return place;
 }
 
@@ -299,12 +297,10 @@ FitSums fit_sums(const Block& block, const std::array<int, kBlockPixels>& choice
 
 // One channel of the least-squares end colors for these sums.
 std::pair<float, float> fitted_channel(const FitSums& sums, int channel, float determinant) {
-  const float first = (sums.first_wanted[channel] * sums.second_second -
-                       sums.second_wanted[channel] * sums.first_second) /
-                      determinant;
-  const float second = (sums.second_wanted[channel] * sums.first_first -
-                        sums.first_wanted[channel] * sums.first_second) /
-                       determinant;
+  const float first =
+      (sums.first_wanted[channel] * sums.second_second - sums.second_wanted[channel] * sums.first_second) / determinant;
+  const float second =
+      (sums.second_wanted[channel] * sums.first_first - sums.first_wanted[channel] * sums.first_second) / determinant;
   return {clamped(first), clamped(second)};
 }
 
@@ -415,10 +411,10 @@ constexpr int kFirstTableShift = 5;
 constexpr int kSecondTableShift = 2;
 constexpr std::uint32_t kDifferentialBit = 2;
 constexpr std::uint32_t kStackedBit = 1;
-constexpr int kIndividualTopShift = 28;    // the first half's red, in the block's first word
+constexpr int kIndividualTopShift = 28;  // the first half's red, in the block's first word
 constexpr int kDifferentialTopShift = 27;
-constexpr int kOffsetSteps = 3;            // a searched base moves a step either way, or stays
-constexpr int kSearchedBases = 27;         // those steps, channel by channel
+constexpr int kOffsetSteps = 3;     // a searched base moves a step either way, or stays
+constexpr int kSearchedBases = 27;  // those steps, channel by channel
 // Each table's two steps: a texel takes +small, +large, -small or -large, as its two bits say.
 constexpr std::array<std::array<int, kEtcHalves>, kEtcTables> kEtcModifiers{
     {{2, 8}, {5, 17}, {9, 29}, {13, 42}, {18, 60}, {24, 80}, {33, 106}, {47, 183}}};
@@ -446,9 +442,10 @@ struct EtcCandidate {
 std::array<int, kEtcHalfPixels> half_texels(bool stacked, int half) {
   std::array<int, kEtcHalfPixels> texels{};
   int place = 0;
-  for (int y = 0; y < kBlockSide; ++y)
-    for (int x = 0; x < kBlockSide; ++x)
-      if ((stacked ? y : x) / kEtcHalves == half) texels[place++] = y * kBlockSide + x;
+  for (int texel = 0; texel < kBlockPixels; ++texel) {
+    const int across = stacked ? texel / kBlockSide : texel % kBlockSide;
+    if (across / kEtcHalves == half) texels[place++] = texel;
+  }
   return texels;
 }
 
@@ -629,8 +626,7 @@ std::array<EtcHalf, kEtcHalves> differential_halves(const Block& block, bool sta
                                                     const std::array<EtcBase, kEtcHalves>& packed) {
   std::array<EtcHalf, kEtcHalves> halves{};
   for (int half = 0; half < kEtcHalves; ++half)
-    halves[half] =
-        best_etc_half(block, half_texels(stacked, half), expand_etc_base(packed[half], kDifferentialBits));
+    halves[half] = best_etc_half(block, half_texels(stacked, half), expand_etc_base(packed[half], kDifferentialBits));
   return halves;
 }
 
@@ -639,8 +635,8 @@ EtcCandidate differential_candidate(const Block& block, bool stacked) {
   const EtcBase second = quantized_etc_base(half_mean(block, half_texels(stacked, 1)), kDifferentialBits);
   const EtcBase difference = etc_difference(first, second);
   const std::array<EtcBase, kEtcHalves> packed{first, shifted_base(first, difference)};
-  return finished_candidate(stacked, differential_halves(block, stacked, packed),
-                            differential_high(first, difference), true);
+  return finished_candidate(stacked, differential_halves(block, stacked, packed), differential_high(first, difference),
+                            true);
 }
 
 // One half's choices into the block's second word: each texel's two bits split, the high bits in
@@ -689,17 +685,27 @@ constexpr int kMostMultiplier = 15;
 constexpr int kMultiplierReach = 28;  // a table's steps span about this, times the multiplier
 constexpr int kMultiplierSearch = 2;  // multipliers tried either side of the one the range asks for
 constexpr int kMultiplierTried = 5;
-constexpr int kSolidTable = 13;       // the table holding a step of nothing, for a flat alpha
+constexpr int kSolidTable = 13;  // the table holding a step of nothing, for a flat alpha
 constexpr int kSolidChoice = 4;
 constexpr int kEacBaseShift = 56;
 constexpr int kEacMultiplierShift = 52;
 constexpr int kEacTableShift = 48;
 constexpr std::array<std::array<int, kEacChoices>, kEacTables> kEacModifiers{{
-    {-3, -6, -9, -15, 2, 5, 8, 14}, {-3, -7, -10, -13, 2, 6, 9, 12}, {-2, -5, -8, -13, 1, 4, 7, 12},
-    {-2, -4, -6, -13, 1, 3, 5, 12}, {-3, -6, -8, -12, 2, 5, 7, 11},  {-3, -7, -9, -11, 2, 6, 8, 10},
-    {-4, -7, -8, -11, 3, 6, 7, 10}, {-3, -5, -8, -11, 2, 4, 7, 10},  {-2, -6, -8, -10, 1, 5, 7, 9},
-    {-2, -5, -8, -10, 1, 4, 7, 9},  {-2, -4, -8, -10, 1, 3, 7, 9},   {-2, -5, -7, -10, 1, 4, 6, 9},
-    {-3, -4, -7, -10, 2, 3, 6, 9},  {-1, -2, -3, -10, 0, 1, 2, 9},   {-4, -6, -8, -9, 3, 5, 7, 8},
+    {-3, -6, -9, -15, 2, 5, 8, 14},
+    {-3, -7, -10, -13, 2, 6, 9, 12},
+    {-2, -5, -8, -13, 1, 4, 7, 12},
+    {-2, -4, -6, -13, 1, 3, 5, 12},
+    {-3, -6, -8, -12, 2, 5, 7, 11},
+    {-3, -7, -9, -11, 2, 6, 8, 10},
+    {-4, -7, -8, -11, 3, 6, 7, 10},
+    {-3, -5, -8, -11, 2, 4, 7, 10},
+    {-2, -6, -8, -10, 1, 5, 7, 9},
+    {-2, -5, -8, -10, 1, 4, 7, 9},
+    {-2, -4, -8, -10, 1, 3, 7, 9},
+    {-2, -5, -7, -10, 1, 4, 6, 9},
+    {-3, -4, -7, -10, 2, 3, 6, 9},
+    {-1, -2, -3, -10, 0, 1, 2, 9},
+    {-4, -6, -8, -9, 3, 5, 7, 8},
     {-3, -5, -7, -9, 2, 4, 6, 8},
 }};
 
@@ -741,8 +747,8 @@ int eac_base(const Block& block, int multiplier, int table, const std::array<int
 float eac_error(const Block& block, const EacCandidate& candidate) {
   float error = 0.0f;
   for (int texel = 0; texel < kBlockPixels; ++texel) {
-    const int apart = eac_value(candidate.base, candidate.multiplier, candidate.table, candidate.choices[texel]) -
-                      block.alpha[texel];
+    const int apart =
+        eac_value(candidate.base, candidate.multiplier, candidate.table, candidate.choices[texel]) - block.alpha[texel];
     error += static_cast<float>(apart * apart);
   }
   return error;

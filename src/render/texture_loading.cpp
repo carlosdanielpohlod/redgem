@@ -173,8 +173,8 @@ std::atomic<TextureCompression>& scene_compression() {
 Texture2D card_texture(const Image& picture) {
   const TextureCompression compression = scene_compression().load();
   if (compression != TextureCompression::None) {
-    const Texture2D compressed = compression == TextureCompression::Auto ? upload_auto_compressed(picture)
-                                                                          : upload_driver_compressed(picture);
+    const Texture2D compressed =
+        compression == TextureCompression::Auto ? upload_auto_compressed(picture) : upload_driver_compressed(picture);
     if (compressed.id != 0) return filtered(compressed);
   }
   return plain_texture(picture);

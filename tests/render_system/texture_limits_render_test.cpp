@@ -100,7 +100,8 @@ TEST_CASE("a game that asks for automatic compression gets it where the card tak
 
 TEST_CASE("a picture with no alpha channel is compressed by the driver to BC1, whatever its width") {
   RenderStage stage;
-  const Texture2D texture = loaded_under({kUncappedTextureSize, TextureCompression::Driver}, green_picture(kOddWide, false));
+  const Texture2D texture =
+      loaded_under({kUncappedTextureSize, TextureCompression::Driver}, green_picture(kOddWide, false));
   CHECK(texture.id != 0);
   CHECK(texture.width == kOddWide);
   if (render_detail::gpu_texture_support().bc) CHECK(texture.format == PIXELFORMAT_COMPRESSED_DXT1_RGB);

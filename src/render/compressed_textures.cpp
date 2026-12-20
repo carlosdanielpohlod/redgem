@@ -284,9 +284,10 @@ Texture2D upload_driver_compressed(const Image& picture, bool make_mipmaps) {
   const std::optional<DriverFormat> format = driver_format(chain.format);
   const unsigned int id = format ? driver_compressed_texture(chain, *format) : 0;
   const int levels = chain.mipmaps;
+  const int compressed_format = format ? format->compressed : 0;
   UnloadImage(chain);
   if (id == 0) return Texture2D{};
-  return Texture2D{id, picture.width, picture.height, levels, format->compressed};
+  return Texture2D{id, picture.width, picture.height, levels, compressed_format};
 }
 
 Texture2D upload_auto_compressed(const Image& picture, bool make_mipmaps) {
