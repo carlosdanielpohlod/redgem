@@ -1114,8 +1114,11 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   also found by the class and module names it defines with `class`/`module` lines or assigns
   from `Class.new`, `Struct.new` or `Module.new` on one line, read from the first 256 KiB of
   each `.rb` file under `scripts/` without running it; a name made another way (`const_set`,
-  `Helper = Other`, an assignment split over lines) and what is inside any other file (a
-  model's mesh names) are not searched. It reads at most 10,000 files of each kind (and says
+  `Helper = Other`, an assignment split over lines) is not searched. A model (a prefab too) is
+  also found by the names of its meshes, read from its glTF (a `.gltf` file whole, or a `.glb`
+  file's JSON chunk, at most 8 MiB of it) without loading it; what else is inside it (its
+  materials, its nodes, its animations) is not searched, and a model whose glTF is past that
+  size is known by its file name alone. It reads at most 10,000 files of each kind (and says
   which folder had more). `api` covers the engine's classes only, not the game's own
   behaviours: read the game's scripts for those.
 - The opt-in MCP editor bridge ([docs/mcp.md](docs/mcp.md)) supports live inspection, atomic node
