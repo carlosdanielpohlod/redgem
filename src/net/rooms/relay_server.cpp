@@ -93,15 +93,18 @@ void RelayServer::wait_on(Member& member, float seconds) {
   }
 }
 
-bool RelayServer::charge(Member& member, std::size_t bytes) {
-  if (member.allowance.charge(bytes)) return true;
-  // No game talks this much: a flood. One in a room is told why first; a newcomer is let go
-  // quietly, as anyone may knock.
+void RelayServer::let_go(Member& member, const char* why) {
   if (member.in_room()) {
-    member.connection.refuse("it sent more bytes than a game does (a flood)");
+    member.connection.refuse(why);
   } else {
     member.connection.close();
   }
+}
+
+bool RelayServer::charge(Member& member, std::size_t bytes) {
+  if (member.allowance.charge(bytes)) return true;
+  // No game talks this much: a flood.
+  let_go(member, "it sent more bytes than a game does (a flood)");
   return false;
 }
 
@@ -115,12 +118,7 @@ void RelayServer::shed_load() {
     if (held <= max_buffered_bytes_) return;
     const std::size_t holding = (*member)->connection.held();
     if (holding <= share) continue;
-    // One in a room is told why first, as for a flood; a newcomer is let go quietly.
-    if ((*member)->in_room()) {
-      (*member)->connection.refuse("the relay let it go to shed load");
-    } else {
-      (*member)->connection.close();
-    }
+    let_go(**member, "the relay let it go to shed load");
     held -= holding;
   }
 }

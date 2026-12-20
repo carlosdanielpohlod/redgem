@@ -397,7 +397,7 @@ std::optional<std::string> model_json(const fs::path& file) {
 // A mesh's name in its glTF, or nothing when it has none worth listing.
 std::optional<std::string> mesh_name(const nlohmann::json& mesh) {
   if (!mesh.is_object() || !mesh.contains("name") || !mesh["name"].is_string()) return std::nullopt;
-  const std::string name = mesh["name"].get<std::string>();
+  std::string name = mesh["name"].get<std::string>();
   if (name.empty()) return std::nullopt;
   return name;
 }
