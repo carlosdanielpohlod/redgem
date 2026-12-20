@@ -1008,7 +1008,7 @@ TEST_CASE("when a room's host leaves, the longest-standing guest hosts and the g
   CHECK(room.third.send("report", 7, kHostId));
   REQUIRE(room.meeting.until([&room] {
     return room.meeting.count(RoomOfThree::kThirdSeat, NetworkEvent::Kind::Message) == 2 &&
-           room.meeting.count(RoomOfThree::kSecondSeat, NetworkEvent::Kind::Message) == 1;
+           room.meeting.count(RoomOfThree::kSecondSeat, NetworkEvent::Kind::Message) == 2;
   }));
   CHECK(room.meeting.last(RoomOfThree::kThirdSeat, NetworkEvent::Kind::Message)->peer == kHostId);
   CHECK(room.meeting.last(RoomOfThree::kThirdSeat, NetworkEvent::Kind::Message)->data == 4);
