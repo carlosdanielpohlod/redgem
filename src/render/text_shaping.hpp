@@ -9,9 +9,9 @@
 namespace redgem {
 
 // One glyph of shaped text, in the order it is drawn (left to right on screen). Advances and
-// offsets are in ems, as shares of the text's size: a glyph is drawn at the pen plus its offset
-// (y up), and the pen then moves by its advance. The cluster is the byte offset in the shaped
-// text of the letters the glyph stands for.
+// offsets are in ems (font_em_share says how much of a text's size an em is): a glyph is drawn at
+// the pen plus its offset (y up), and the pen then moves by its advance. The cluster is the byte
+// offset in the shaped text of the letters the glyph stands for.
 struct ShapedGlyph {
   std::uint32_t glyph = 0;  // the glyph's index in its face
   float x_advance = 0.0f;

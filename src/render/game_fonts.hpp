@@ -69,6 +69,7 @@ class GameFonts {
   struct File {
     std::vector<std::uint8_t> bytes;  // the built-in face's too, copied from where it is embedded
     std::vector<int> coverage;        // the letters the file has, in increasing order
+    float em_share = 1.0f;            // how much of a text's size its em is (font_em_share)
     bool failed = false;
     // Shapes with the bytes above, which it reads where they lie: let go before them.
     std::unique_ptr<ShapingFace> shaping;

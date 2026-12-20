@@ -163,4 +163,12 @@ std::vector<int> font_coverage(const std::uint8_t* data, std::size_t size) {
   return codes;
 }
 
+float font_em_share(const std::uint8_t* data, std::size_t size) {
+  constexpr float kWholeSize = 1.0f;
+  const FontFace decoder(data, size, kCoveragePixels);
+  if (!decoder.ready) return kWholeSize;
+  const int height = decoder.face->ascender - decoder.face->descender;  // what request_pixel_height sizes by
+  return height > 0 ? static_cast<float>(decoder.face->units_per_EM) / static_cast<float>(height) : kWholeSize;
+}
+
 }  // namespace redgem

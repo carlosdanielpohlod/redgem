@@ -102,7 +102,10 @@ float laid_out_width(const std::vector<FontPiece>& pieces) {
   return width;
 }
 
-void GameFonts::read_coverage(File& file) { file.coverage = font_coverage(file.bytes.data(), file.bytes.size()); }
+void GameFonts::read_coverage(File& file) {
+  file.coverage = font_coverage(file.bytes.data(), file.bytes.size());
+  file.em_share = font_em_share(file.bytes.data(), file.bytes.size());
+}
 
 int GameFonts::raster_pixels(int pixels) {
   for (const int size : kRasterSizes) {
@@ -300,10 +303,11 @@ std::optional<PlacedGlyph> GameFonts::placed_glyph(const Face& face, const Shape
   if (source.width <= 0.0f || source.height <= 0.0f) return std::nullopt;
   const GlyphInfo& info = face.font.glyphs[*place];
   const float scale = size / static_cast<float>(face.pixels);
+  const float em = size * face.file->em_share;
   PlacedGlyph placed;
   placed.source = source;
-  placed.at = {pen + glyph.x_offset * size + static_cast<float>(info.offsetX) * scale,
-               -glyph.y_offset * size + static_cast<float>(info.offsetY) * scale};
+  placed.at = {pen + glyph.x_offset * em + static_cast<float>(info.offsetX) * scale,
+               -glyph.y_offset * em + static_cast<float>(info.offsetY) * scale};
   placed.size = {source.width * scale, source.height * scale};
   return placed;
 }
@@ -315,7 +319,7 @@ void GameFonts::place_glyphs(FontPiece& piece, const ShapedRun& shaped, Face& fa
     if (!first) pen += between;
     first = false;
     if (const std::optional<PlacedGlyph> placed = placed_glyph(face, glyph, pen, size)) piece.glyphs.push_back(*placed);
-    pen += glyph.x_advance * size;
+    pen += glyph.x_advance * size * face.file->em_share;
   }
   piece.width = pen;
 }

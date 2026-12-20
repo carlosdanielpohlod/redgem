@@ -224,6 +224,21 @@ TEST_CASE("a font chain draws each letter with the first face that has it") {
   CHECK(fallback[0].glyphs[0].source.width > 0.0f);
 }
 
+TEST_CASE("letters are as far apart as the face says at the size they are drawn") {
+  constexpr double kRoundedToPixels = 0.06;  // the glyphs' own sizes are whole pixels of their atlas
+  RenderStage stage;
+  ChainFiles files;
+  GameFonts fonts;
+  fonts.set_directory(files.folder);
+  // A full block is as wide as the room it takes: two of them touch, with no gap nor overlap.
+  const auto blocks = fonts.layout("mono", std::string(kFullBlock) + kFullBlock, kChainTextPixels, 0.0f);
+  REQUIRE(blocks.size() == 1);
+  REQUIRE(blocks[0].glyphs.size() == 2);
+  const float apart = blocks[0].glyphs[1].at.x - blocks[0].glyphs[0].at.x;
+  CHECK(apart == doctest::Approx(blocks[0].glyphs[0].size.x).epsilon(kRoundedToPixels));
+  CHECK(blocks[0].width == doctest::Approx(2.0f * apart));
+}
+
 TEST_CASE("a font chain draws into the HUD and lays lines out below each other") {
   RenderStage stage;
   ChainFiles files;
