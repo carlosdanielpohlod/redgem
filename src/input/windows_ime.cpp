@@ -3,8 +3,8 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOGDI  // nothing here draws with GDI
-#include <imm.h>
 #include <windows.h>
+#include <imm.h>  // after windows.h, which it builds on
 
 #include <cstddef>
 #include <vector>
