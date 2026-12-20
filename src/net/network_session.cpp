@@ -104,6 +104,7 @@ bool NetworkSession::host_room(const std::string& address, std::uint16_t port, s
   said[kRoom] = kNewRoom;
   said[kGuards] = approving_;
   said[kRoomSize] = room_size_;
+  said[kWindow] = reconnect_window_;
   said[kInterestRadius] = interest_.radius();
   if (!connect_out(address, port, said, trust, error)) return false;
   through_relay_ = true;
@@ -173,8 +174,12 @@ void NetworkSession::forget_objects() {
 }
 
 void NetworkSession::say_bye() {
-  // (A relay hears no goodbye: it tells the others itself.)
-  if (on_relay()) return;
+  // (A relay is told too: leaving by choice holds no place, and a host that leaves is replaced
+  // at once instead of being waited for.)
+  if (on_relay()) {
+    if (!links_.empty()) links_.front().connection.send(word(kBye));
+    return;
+  }
   if (relaying()) {
     queue_for_everyone_but(id_, word(kBye));
   } else if (!links_.empty()) {

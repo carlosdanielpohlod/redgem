@@ -217,6 +217,27 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   Indic scripts form their conjuncts and put their vowels where they are drawn, and ligatures
   and kerning apply in every script, with right-to-left runs ordered as before. A mark is
   shaped with its letter, by its letter's face, and `UI.text_width` measures the shaped text.
+- Host migration and reconnecting in rooms on a relay. `Network.reconnect_window` now holds a
+  dropped player's place there too (the relay holds it, the host's included, with the token its
+  welcome gave it), and when a room's host leaves, or drops and does not come back within the
+  window, the relay elects the guest that has been there longest as the new host, with the
+  host's id: the room keeps its code, size, approval, reconnect window and interest radius, what
+  the old host owned is the new host's to move, and the game goes on from the state every machine already
+  holds. `Network.on_host_change { |was| ... }` says who was elected (its id before). What only
+  the old host knew does not move, as KNOWN_LIMITATIONS.md says. The network protocol is version
+  6: every machine, the relay and the dedicated server must run this version to play together.
+- A release carries installers beside the plain downloads: a Windows installer (Program
+  Files, a Start Menu entry, an uninstaller), a Flatpak bundle beside the Linux tarball and
+  AppImage, and a disk image beside each Mac zip. The release pipeline also signs and
+  notarizes once the accounts and secrets in `docs/release-signing.md` exist — the Windows
+  programs, installer and shipped Windows player, and the Mac app under a Developer ID with
+  its notarization ticket stapled to the disk image — and until then ships unsigned, saying
+  so on the run.
+- A text field shows what an input method is composing (its pre-edit text, underlined, also
+  `Input.composition`) until it is committed and joins the field's text, so languages typed
+  through a composition window can be entered. On Windows the composition is read from the
+  window while a field is drawn, with the candidate window by the field's caret; on Linux and
+  macOS the committed text arrives as typed letters and the pre-edit text is not shown.
 - Interest management: `"network": {"interest_radius": 60}` in game.json, or
   `Network.interest_radius = 60` on the host, sends a pose only to the machines with a synced
   object of their own within that many meters of the object posed, instead of to every machine
@@ -297,6 +318,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A game archive (`game.rgpak`) damaged so that a file's data goes on after its deflate stream
+  ended is refused, naming the file. The player hung on it instead, reading the same bytes
+  forever as the archive opened.
 - A script that scales an object with a body no longer stops it or puts back what a script set
   on it: the body made anew at its new size keeps its mass, its gravity scale, a dynamic body's
   velocity and turn, and whether it slept, on the layer and of the type it had.

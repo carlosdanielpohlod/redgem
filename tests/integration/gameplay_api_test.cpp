@@ -620,6 +620,27 @@ TEST_CASE("scripts read what is typed, and a text field keeps it") {
   CHECK(ruby(*engine, field) == "Antoni");
 }
 
+TEST_CASE("a text field shows what an input method is composing, apart from its text") {
+  const TempSave temp;
+  const SceneDesc scene = small_scene();
+  auto engine = engine_for(scene, temp.file);
+  ScriptedInputSource& input = engine->scripted_input();
+  const std::string field = "$name = UI.text_field($name, x: 10, y: 10, width: 300, height: 40)";
+  ruby(*engine, "$name = ''");
+  input.set_composition({"かな", 6});
+  frames(*engine, 1);
+  CHECK(ruby(*engine, "Input.composition") == "かな");
+  CHECK(ruby(*engine, field) == "");  // not yet the field's text
+  bool shown = false;
+  for (const auto& item : engine->script_context().hud) shown = shown || item.text == "かな_";
+  CHECK(shown);
+  input.set_composition({});
+  input.type_text("仮名");  // the commit, as typed text
+  frames(*engine, 1);
+  CHECK(ruby(*engine, "Input.composition") == "");
+  CHECK(ruby(*engine, field) == "仮名");
+}
+
 TEST_CASE("a text field asks a touch screen for its keyboard while it is drawn, and a tap says so") {
   const TempSave temp;
   const SceneDesc scene = small_scene();

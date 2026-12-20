@@ -100,7 +100,7 @@ namespace wire {
 // turned away, told why, and both sides log it: nothing of one version is understood by another.
 // What says so never changes, so that every version understands it: a frame (length, then
 // MessagePack) holding a map with kKind, kVersion and, in a refusal, kReason.
-inline constexpr int kProtocolVersion = 5;
+inline constexpr int kProtocolVersion = 6;
 // The largest a version that arrives can be (a number past it is not one).
 inline constexpr int kLargestProtocolVersion = 65535;
 
@@ -120,7 +120,8 @@ inline constexpr const char* kServer = "s";
 inline constexpr const char* kAuth = "a";
 inline constexpr const char* kReason = "y";
 // In a hello that opens a room on a relay: whether the opener's game decides who comes in, so that
-// the room is guarded from the start (later changes come as kGuarded).
+// the room is guarded from the start (later changes come as kGuarded), and how long a dropped
+// machine's place is held (kWindow, later changes as kHoldWindow).
 inline constexpr const char* kGuards = "g";
 // ... and how many machines its game takes, the opener included (kMinRoomSize to kMaxPeers; the
 // relay takes kDefaultRoomSize from a hello without it).
@@ -148,7 +149,7 @@ inline constexpr const char* kVerdict = "v";  // opener to relay: newcomer kTo i
 inline constexpr const char* kDismiss = "u";
 // Opener to relay: the room's interest radius is now kData meters (kInterestRadius in its
 // hello said it when the room opened). A relay that does not know of it lets it go by.
-inline constexpr const char* kInterest = "R";
+inline constexpr const char* kInterest = "I";
 // Reconnecting. In a welcome: the token that gets this machine's place back should its connection
 // drop, and for how many seconds the game holds it (kWindow). In a hello: the token of the place
 // to get back, instead of a new one.
@@ -157,6 +158,18 @@ inline constexpr const char* kWindow = "z";
 inline constexpr const char* kBye =
     "e";  // a guest to its host: I leave (no place to hold); the host to all: the game is over
 inline constexpr const char* kBack = "b";  // to the others: kFrom reconnected (it missed what was said meanwhile)
+// Host migration and reconnecting in a room on a relay, which holds the places and elects the
+// next host (see RelayServer). The opener tells the relay how long places are held (kHoldWindow,
+// kData in seconds, as in its hello's kWindow); the relay gives each machine the token that gets
+// its place back (kResumeGrant, with kResume and kWindow, as a welcome does), tells the others a
+// machine dropped and its place is held (kDropped, kFrom), and, when the host is gone for good,
+// that the machine that was kFrom is the host now, with the host's id (kHostMoved; to that machine
+// it also carries the room's kGuards, kRoomSize, kWindow and kInterestRadius, and its new kResume
+// token).
+inline constexpr const char* kHoldWindow = "R";   // opener to relay: hold a dropped place this long (kData)
+inline constexpr const char* kResumeGrant = "T";  // relay to a machine: the token that gets its place back
+inline constexpr const char* kDropped = "D";      // relay to the others: kFrom dropped, its place is held
+inline constexpr const char* kHostMoved = "H";    // relay to the room: kFrom is the host now, as kHostId
 // Lag compensation. On a pose the host passes on (and one it sends): its clock when it did, in
 // seconds (NetworkSession::clock). On a guest's game message: the host time the guest showed the
 // others at as it sent it (Network.view_time).

@@ -52,29 +52,27 @@ void RelayServer::send_to(Member& member, const std::vector<std::uint8_t>& bytes
 }
 
 bool RelayServer::pass_pose_on(Member& sender, const nlohmann::json& passed, bool unreliable) {
-  const auto room = room_poses_.find(sender.room);
-  if (room == room_poses_.end() || !room->second.interest.enabled()) return false;
-  RoomPoses& poses = room->second;
+  Room* room = room_of(sender.room);
+  if (room == nullptr || !room->interest.enabled()) return false;
   const auto update = decoded(passed[kData].get_binary());
   if (!update) return false;  // not a pose: nobody makes anything of it, as without a radius
   const std::int64_t number = pose_number_in(passed).value_or(0);
-  if (poses.heard.stale(sender.peer, update->key, number)) return true;  // a newer one went on already
-  const auto claimed = poses.heard.take(sender.peer, *update, number);
+  if (room->heard.stale(sender.peer, update->key, number)) return true;  // a newer one went on already
+  const auto claimed = room->heard.take(sender.peer, *update, number);
   if (!claimed) return false;  // where it is is not known yet: everyone hears it
-  poses.interest.track(sender.peer, update->key, claimed->position);
-  send_pose_on(sender, passed, *update, *claimed, unreliable);
+  room->interest.track(sender.peer, update->key, claimed->position);
+  send_pose_on(sender, *room, passed, *update, *claimed, unreliable);
   return true;
 }
 
-void RelayServer::send_pose_on(Member& sender, const nlohmann::json& passed, const PoseUpdate& update,
+void RelayServer::send_pose_on(const Member& sender, Room& room, const nlohmann::json& passed, const PoseUpdate& update,
                                const Pose& claimed, bool unreliable) {
-  InterestFilter& interest = room_poses_[sender.room].interest;
   const nlohmann::json whole = whole_message(passed, update, claimed);
   std::optional<std::vector<std::uint8_t>> sent_bytes;
   std::optional<std::vector<std::uint8_t>> whole_bytes;
   for (Member* other : members_of(sender.room)) {
     if (other->peer == sender.peer) continue;
-    const PoseReach reach = reach_of(interest, other->peer, sender.peer, update.key, claimed.position);
+    const PoseReach reach = reach_of(room.interest, other->peer, sender.peer, update.key, claimed.position);
     if (reach == PoseReach::Skip) continue;
     send_to(*other, pose_bytes(reach, passed, whole, sent_bytes, whole_bytes), unreliable);
   }

@@ -2,6 +2,8 @@
 
 #include <raylib.h>
 
+#include "input/windows_ime.hpp"
+
 namespace redgem {
 
 namespace {
@@ -54,7 +56,8 @@ MouseSample RaylibInputSource::mouse() const {
 }
 
 std::string RaylibInputSource::typed_text() const {
-  std::string text;
+  // What an input method committed reads as typed, ahead of the characters raylib queued.
+  std::string text = windows_ime::take_committed();
   // raylib queues the characters typed; 0 means the queue is empty.
   for (int codepoint = GetCharPressed(); codepoint != 0; codepoint = GetCharPressed()) {
     int bytes = 0;
@@ -62,6 +65,12 @@ std::string RaylibInputSource::typed_text() const {
     text.append(encoded, static_cast<std::size_t>(bytes));
   }
   return text;
+}
+
+TextComposition RaylibInputSource::composition() const { return windows_ime::composition(); }
+
+void RaylibInputSource::request_text_input(const TextInputRequest& request) {
+  windows_ime::field_shown(request.field_shown, request.has_caret, request.caret_x, request.caret_y, GetWindowHandle());
 }
 
 GamepadSample RaylibInputSource::gamepad(std::size_t pad) const {

@@ -17,6 +17,7 @@ using namespace wire;
 void NetworkSession::allow_reconnect(float seconds) {
   // (Not a number, or nothing: off.)
   reconnect_window_ = seconds > 0.0f ? std::min(seconds, kMostReconnectWindowSeconds) : 0.0f;
+  if (guards_a_room()) tell_relay_hold_window();
 }
 
 void NetworkSession::issue_token(Link& link) const {

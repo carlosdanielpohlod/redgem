@@ -1,0 +1,183 @@
+# The release packaging, checked on every change to it with stub programs in place of the
+# engine's: the Windows installer is built, Windows signing is skipped cleanly with no secrets
+# and really signs with a self-signed certificate, the Flatpak bundle is built, installed and
+# run, and on a Mac the zip and disk image are packed, verified and mounted. The release
+# workflow itself only runs for a release, so without this a packaging change would first be
+# tried by a release. What needs a paid account (a real certificate, notarization) cannot be
+# tried here: those paths are checked to skip cleanly and to refuse a half setup
+# (docs/release-signing.md).
+name: Packaging
+
+on:
+  pull_request:
+    paths:
+      - "tools/release/**"
+      - "branding/**"
+      - ".github/workflows/release.yml"
+      - ".github/workflows/packaging.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Installer, signing and Flatpak (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install the packaging tools
+        run: |
+          sudo apt-get update
+          # (librsvg2-common: flatpak-builder's appstream step rasterises the SVG icon
+          # through gdk-pixbuf's SVG loader, which --no-install-recommends leaves out;
+          # without it the build fails with file-read-error.)
+          sudo apt-get install -y --no-install-recommends \
+            shellcheck nsis flatpak flatpak-builder librsvg2-common dbus osslsigncode \
+            gcc-mingw-w64-x86-64
+
+      - name: Shellcheck the release scripts
+        run: shellcheck tools/release/*.sh tools/release/flatpak/*.sh
+
+      - name: The workflows are valid YAML
+        run: |
+          python3 - <<'PY'
+          import glob, sys
+          try:
+              import yaml
+          except ImportError:
+              sys.exit("PyYAML is not on this runner")
+          for path in sorted(glob.glob(".github/workflows/*.yml")):
+              with open(path) as f:
+                  yaml.safe_load(f)
+              print(path, "ok")
+          PY
+
+      # A stub Windows program, copied to the five names the installer packs, with the demos
+      # and licenses the download holds.
+      - name: Build the Windows installer from stub programs
+        run: |
+          stub="${RUNNER_TEMP}/windows-stub"
+          mkdir -p "${stub}/games/platformer"
+          printf 'int main(void) { return 0; }\n' > "${RUNNER_TEMP}/stub.c"
+          x86_64-w64-mingw32-gcc -o "${stub}/redgem.exe" "${RUNNER_TEMP}/stub.c"
+          for program in redgem-player redgem-relay redgem-server redgem-test; do
+            cp "${stub}/redgem.exe" "${stub}/${program}.exe"
+          done
+          echo stub > "${stub}/games/platformer/scene.glb"
+          cp LICENSE THIRD_PARTY_LICENSES.md "${stub}/"
+          cp tools/release/README-windows.txt "${stub}/README.txt"
+          mkdir -p dist/release
+          bash tools/release/package_windows_installer.sh "${stub}" \
+            dist/release/redgem-windows-x86_64-installer.exe
+          tools/release/check_downloads.sh dist/release redgem-windows-x86_64-installer.exe
+
+      # With no signing set up, signing skips and succeeds: the unsigned path a release
+      # without secrets takes. The same for notarization, whose script is tried here even
+      # though it signs nothing on Linux: no secrets skips, half of them fails.
+      - name: Signing and notarization skip cleanly without secrets
+        run: |
+          bash tools/release/sign_windows.sh dist/release/redgem-windows-x86_64-installer.exe
+          bash tools/release/notarize_macos.sh dist/release/redgem-macos-arm64.dmg
+          if MACOS_NOTARY_KEY_ID=only-this-one \
+              bash tools/release/notarize_macos.sh dist/release/redgem-macos-arm64.dmg; then
+            echo "half a notarization setup was accepted" >&2
+            exit 1
+          fi
+
+      # A self-signed certificate proves the signing path end to end (jsign fetched pinned,
+      # the signature timestamped, the result verified against the certificate): what a real
+      # certificate changes is only who vouches for it.
+      - name: Sign a stub program with a self-signed certificate
+        run: |
+          work="${RUNNER_TEMP}/signing"
+          mkdir -p "${work}"
+          openssl req -x509 -newkey rsa:2048 -keyout "${work}/key.pem" -out "${work}/cert.pem" \
+            -days 2 -nodes -subj "/CN=RedGem packaging test" \
+            -addext "extendedKeyUsage=codeSigning"
+          openssl pkcs12 -export -out "${work}/cert.pfx" -inkey "${work}/key.pem" \
+            -in "${work}/cert.pem" -passout pass:packaging-test
+          cp dist/release/redgem-windows-x86_64-installer.exe "${work}/signed.exe"
+          WINDOWS_SIGNING_STORETYPE=PKCS12 \
+          WINDOWS_SIGNING_KEYSTORE_BASE64="$(base64 -w0 "${work}/cert.pfx")" \
+          WINDOWS_SIGNING_STOREPASS=packaging-test \
+            bash tools/release/sign_windows.sh "${work}/signed.exe"
+          osslsigncode verify -CAfile "${work}/cert.pem" -in "${work}/signed.exe"
+
+      # The Flatpak bundle from a stub tarball folder: built, installed as a user installs
+      # it (the runtime comes from Flathub), and its editor and server run inside the sandbox.
+      - name: Build, install and run the Flatpak bundle
+        run: |
+          stub="${RUNNER_TEMP}/linux-stub"
+          mkdir -p "${stub}/bin/runtimes/windows" "${stub}/bin/runtimes/android/arm64-v8a" \
+            "${stub}/bin/runtimes/android/x86_64" "${stub}/games/platformer"
+          for program in redgem redgem-player redgem-relay redgem-server redgem-test; do
+            printf '#!/bin/sh\necho "RedGem stub %s $*"\n' "${program}" > "${stub}/bin/${program}"
+            chmod +x "${stub}/bin/${program}"
+          done
+          echo stub > "${stub}/bin/runtimes/windows/redgem-player.exe"
+          echo stub > "${stub}/bin/runtimes/android/arm64-v8a/libredgem.so"
+          echo stub > "${stub}/bin/runtimes/android/x86_64/libredgem.so"
+          echo stub > "${stub}/games/platformer/scene.glb"
+          cp LICENSE THIRD_PARTY_LICENSES.md "${stub}/"
+          cp tools/release/README-linux.txt "${stub}/README.txt"
+          bash tools/release/package_flatpak.sh "${stub}" \
+            dist/release/redgem-linux-x86_64.flatpak
+          tools/release/check_downloads.sh dist/release redgem-linux-x86_64.flatpak
+          flatpak install --user -y dist/release/redgem-linux-x86_64.flatpak
+          dbus-run-session -- flatpak run io.github.carlosdanielpohlod.redgem --version | \
+            grep -F "RedGem stub redgem --version"
+          dbus-run-session -- flatpak run io.github.carlosdanielpohlod.redgem \
+            redgem-server --help | grep -F "RedGem stub redgem-server --help"
+
+  macos:
+    name: Zip and disk image (macOS)
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # Stub programs where the build leaves the real ones; package_macos.sh packs them as it
+      # packs a release's, ad hoc signed (no Developer ID secret here, as in a release
+      # without one).
+      - name: Pack the zip and disk image from stub programs
+        run: |
+          mkdir -p build/src
+          printf '#include <stdio.h>\nint main(void) { puts("RedGem stub"); return 0; }\n' \
+            > "${RUNNER_TEMP}/stub.c"
+          cc -o build/src/redgem "${RUNNER_TEMP}/stub.c"
+          for program in redgem-player redgem-relay redgem-server redgem-test; do
+            cp build/src/redgem "build/src/${program}"
+          done
+          tools/release/package.sh
+          ls -l dist/release
+          tools/release/check_downloads.sh dist/release \
+            redgem-macos-arm64.zip redgem-macos-arm64.dmg
+
+      - name: The disk image mounts and holds the signed app
+        run: |
+          hdiutil verify dist/release/redgem-macos-arm64.dmg
+          mount="${RUNNER_TEMP}/dmg"
+          mkdir -p "${mount}"
+          hdiutil attach dist/release/redgem-macos-arm64.dmg \
+            -mountpoint "${mount}" -nobrowse -readonly
+          test -d "${mount}/RedGem.app"
+          test -L "${mount}/Applications"
+          codesign --verify --strict --verbose "${mount}/RedGem.app"
+          "${mount}/RedGem.app/Contents/MacOS/redgem"
+          hdiutil detach "${mount}"
+
+      - name: Notarization skips cleanly without secrets
+        run: |
+          bash tools/release/notarize_macos.sh \
+            dist/release/redgem-macos-arm64.dmg dist/release/redgem-macos-arm64.zip

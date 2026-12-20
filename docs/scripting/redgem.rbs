@@ -590,6 +590,9 @@ module Input
   # what was typed this frame
   %a{redgem:stable}
   def self.text: () -> String
+  # what an input method is composing now (its pre-edit text), shown in a text field until it is committed and joins what was typed; empty when nothing is being composed
+  %a{redgem:experimental}
+  def self.composition: () -> String
   # shows the on-screen stick and buttons of a phone
   %a{redgem:stable}
   def self.touch_controls=: (bool on) -> bool
@@ -2237,6 +2240,9 @@ module Network
   # this machine could not get back in time: |reason|
   %a{redgem:experimental}
   def self.on_lost: () { (String | nil) -> void } -> void
+  # a new host was elected in a room on a relay: |was|, its id before it became the host
+  %a{redgem:experimental}
+  def self.on_host_change: () { (Integer) -> void } -> void
   # decides who gets in: |peer, auth, decide|
   %a{redgem:stable}
   def self.authenticate: () { (Integer, untyped, Network::Decision) -> void } -> void

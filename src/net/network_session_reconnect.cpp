@@ -60,11 +60,13 @@ void NetworkSession::hear_while_reconnecting(const nlohmann::json& message, std:
 
 void NetworkSession::accept_welcome_back(const nlohmann::json& message, std::vector<NetworkEvent>& events) {
   const std::vector<int> others = message.value(kPeers, std::vector<int>{});
-  if (!believable_welcome_back(message.value(kTo, 0), others)) {
-    links_.front().connection.close();
-    return;
-  }
+  const int given = message.value(kTo, 0);
+  // A room of only held places elects whoever returns: the host's id, saying who it was.
+  const bool elected_away = given == kHostId && message.value(kHostMoved, kNoPeerId) == id_;
+  if (!elected_away && !believable_welcome_back(given, others)) return links_.front().connection.close();
   keep_resume(message);
+  // A new host elected while away (or this machine): ids first, before catching up.
+  if (message.contains(kHostMoved)) hear_host_moved(message.value(kHostMoved, kNoPeerId), message, events);
   catch_up_with(others, events);
   state_ = State::Online;
   events.push_back(NetworkEvent::of(NetworkEvent::Kind::Reconnected, id_));

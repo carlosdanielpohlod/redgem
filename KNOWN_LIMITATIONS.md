@@ -454,9 +454,10 @@ the same pull request.
   game hosted directly lets 4 of them be joining at once. Whoever runs the relay, the server or
   the game has to raise these (`--per-address`, `--rooms-per-address`,
   `Network.host(waiting_per_address:)`).
-- Reconnecting (`Network.reconnect_window`) works in games hosted directly and on a dedicated
-  server, not in rooms on a relay (the relay holds no place: a player whose connection drops
-  there leaves the game). Messages sent to a player while it was away are lost, not replayed,
+- Reconnecting (`Network.reconnect_window`) works in games hosted directly, on a dedicated
+  server and in rooms on a relay (there the relay holds the places, the host's included, and a
+  new host is elected only once the host's window is over). Messages sent to a player while it
+  was away are lost, not replayed,
   and objects spawned and removed meanwhile are set right only for `Network.spawn`'s own: other
   state the game keeps has to be sent again by the game. A drop that neither side hears (no
   reset arrives, the other side just goes silent) is noticed only after 45 seconds of silence,
@@ -467,8 +468,20 @@ the same pull request.
   goodbye (between two calls nobody hears it, and a call on its way is not a goodbye): its place
   stays held until the window is over. There is no
   transport resumption below TCP: each return is a new connection and a new TLS handshake.
-- There is no host migration: when the player hosting a game leaves or drops, the game ends for
-  everyone. Hosting on a dedicated server avoids it.
+- Host migration works only in rooms on a relay: when the host leaves, or drops and does not
+  come back within the reconnect window, the relay elects the guest that has been there longest
+  as the new host, with the host's id, and the game goes on from the state every machine already
+  holds (the level, spawned objects where they are, the variables and quest state the old host
+  had told everyone; `Network.on_host_change` says who it was). What only the old host knew does
+  not move: its scripts' own state, who it had let in, a conversation it was deciding, a level
+  change half done, and the input commands it had applied but not acked. A spawned copy the new
+  host only watched has no physics body of its own there until the level changes, so it moves as
+  its scripts move it. In a game hosted directly there is no migration: when the player hosting
+  leaves or drops, the game ends for everyone (the others cannot reach each other, and nobody
+  is left to elect). Hosting on a dedicated server, or in a room on a relay, avoids it. None of
+  this has been tried over a real network: the tests cut connections on one machine, so NAT,
+  a relay far away and a host whose network dies silently (noticed only after 45 seconds of
+  silence, as above) are unproven.
 
 ## Web requests (HTTP)
 
@@ -738,9 +751,13 @@ promise of how it will be closed.
   `Input.rumble?` is false. A capture catches keys, mouse buttons, the
   wheel and gamepad buttons, not sticks, triggers or mouse movement. Keys are named for their place
   on a US keyboard, and the page shows them by those names whatever the layout types.
-- Text fields take single key presses: there is no input-method composition (pre-edit text), so
-  languages typed through a composition window cannot be entered even with a game font that draws
-  them. raylib 5.5 and the GLFW 3.4 inside it expose no pre-edit text to build it on.
+- A text field shows an input method's composition (its pre-edit text, underlined) while a word
+  is being composed, and the committed text joins the field's. On Windows the composition is read
+  from the window through IMM32 while a field is drawn, with the candidate window by the field's
+  caret. On Linux and macOS only the committed text arrives, as typed letters through GLFW's own
+  input method handling: the pre-edit text is not shown, since raylib 5.5 and the GLFW 3.4 inside
+  it expose none, so a composition there is invisible until it commits. The editor's own fields
+  show no composition.
 - `UI` lays texts out a line at a time: word wrap breaks at spaces, after a hyphen or a slash,
   and between the letters of a script written without spaces, with closing punctuation hanging
   rather than starting a line (no hyphenation of a word at a syllable, and none of the finer
@@ -957,9 +974,14 @@ promise of how it will be closed.
   raylib streams music only from a file on the disk. On Android the archive is copied out of the
   APK into the app's storage on the first run (and after each update), so it takes its room twice
   on the phone.
-- No installers: no Windows installer or code signing, no Linux AppImage or Flatpak. A game's Mac
-  app (and the editor's) is signed ad hoc only, with no Developer ID nor notarization: a Mac that
-  downloads it warns that its developer cannot be verified.
+- The installers are built but not signed: a Windows installer beside the zip, a Flatpak bundle
+  beside the tarball and AppImage, and a disk image beside each Mac zip, all made and checked by
+  the CI on every release. There is no Windows code signing yet, and a game's Mac app (and the
+  editor's) is signed ad hoc only, with no Developer ID nor notarization: SmartScreen and a Mac
+  that downloads it warn that their developer cannot be verified. The pipeline signs and
+  notarizes once the accounts and secrets in `docs/release-signing.md` exist; until then it
+  packs unsigned and says so on the run. None of the installers has been tried on a real
+  desktop of its system.
 - An App Bundle (`--bundle`) needs Google's bundletool installed apart. Bundles have been checked
   with bundletool, never uploaded to Google Play. Whether an app asks for the network, when
   `game.json` does not say, is guessed from its scripts' text (`Network.` or `HTTP.`): a script
@@ -1022,8 +1044,8 @@ promise of how it will be closed.
 ### Multiplayer
 
 - A dropped player can reconnect only when the host holds places (`Network.reconnect_window`),
-  and when the host of a hosted game leaves or drops, the game ends for everyone (there is no
-  host migration; dedicated servers do not have this problem).
+  and when the host of a game hosted directly leaves or drops, the game ends for everyone (host
+  migration is a room on a relay electing a new host; dedicated servers do not have this problem).
 - Game connections are encrypted, but who answers is checked only when the game gives its
   fingerprint (`fingerprint:`, or `"servers"` in `game.json`): without one, someone who can
   redirect the players' traffic can stand in for the host, the relay or the server. Nothing
