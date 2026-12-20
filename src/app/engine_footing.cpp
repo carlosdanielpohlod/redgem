@@ -2,6 +2,7 @@
 
 #include "app/engine.hpp"
 
+#include <algorithm>
 #include <optional>
 #include <vector>
 
@@ -28,17 +29,19 @@ void add_bodies(const Scene& scene, const PhysicsWorld& physics, ObjectId id, st
   for (const ObjectId child : scene.at(id).children) add_bodies(scene, physics, child, bodies);
 }
 
-std::optional<GroundSpot> spot_of(const std::optional<RaycastHit>& hit) {
-  const bool stands = hit && hit->distance > kLeastRay && hit->normal.y >= kLeastFacingUp;
-  if (!stands) return std::nullopt;
-  return GroundSpot{hit->point, hit->normal};
+bool can_stand_on(const RaycastHit& hit) { return hit.distance > kLeastRay && hit.normal.y >= kLeastFacingUp; }
+
+// The nearest thing straight down that can be stood on, past any body the ray starts inside.
+std::optional<GroundSpot> ground_below(const PhysicsWorld& physics, Vec3 from, float reach, const QueryFilter& filter) {
+  const std::vector<RaycastHit> hits = physics.raycast_all(from, Vec3::up() * -1.0f, reach, filter);
+  const auto hit = std::find_if(hits.begin(), hits.end(), can_stand_on);
+  if (hit == hits.end()) return std::nullopt;
+  return GroundSpot{hit->point, hit->normal, physics.velocity(hit->object).y};
 }
 
 }  // namespace
 
-bool Engine::stands(ObjectId body, ObjectId hips) const {
-  const bool ragdoll = physics_->simulated_pose(hips).has_value();
-  if (ragdoll) return false;
+bool Engine::stands(ObjectId body) const {
   const bool walks = body != kNoObject && physics_->body_type(body) == BodyType::Character;
   return !walks || physics_->character_grounded(body);
 }
@@ -48,23 +51,28 @@ float Engine::sole_height(ObjectId character, ObjectId body, const PlantOptions&
   const float origin = scene_.world_transform(character).position.y;
   if (options.sole) return origin + *options.sole;
   const std::optional<Bounds> bounds = body != kNoObject ? physics_->body_bounds(body) : std::nullopt;
-  if (!bounds) return origin;
+  const std::optional<Vec3> placed = body != kNoObject ? physics_->body_position(body) : std::nullopt;
+  const bool has_collider = bounds && placed;
+  if (!has_collider) return origin;
+  // (From where the object is now: a kinematic body gets there with the next step.)
+  const float bottom = scene_.world_transform(body).position.y + bounds->min.y - placed->y;
   // (The physics holds a character's capsule this far over what it stands on.)
   const bool hovers = physics_->body_type(body) == BodyType::Character;
-  return bounds->min.y - (hovers ? config::kCharacterPadding : 0.0f);
+  return bottom - (hovers ? config::kCharacterPadding : 0.0f);
 }
 
 Footing Engine::footing_of(ObjectId character, ObjectId hips, const PlantOptions& options) const {
   const ObjectId body = body_of(scene_, *physics_, character);
   const Vec3 stepped = scene_.world_transform(character).position;
   Footing footing;
-  footing.standing = stands(body, hips);
+  footing.driven = physics_->simulated_pose(hips).has_value();
+  footing.standing = !footing.driven && stands(body);
   footing.shift = render_poses_.drawn(scene_, character, drawn_share()).position - stepped;
   footing.base = Vec3{stepped.x, sole_height(character, body, options), stepped.z} + footing.shift;
   QueryFilter filter{options.layers, {}};
   add_bodies(scene_, *physics_, body != kNoObject ? body : character, filter.ignore);
   footing.ground_under = [this, filter](Vec3 from, float reach) {
-    return spot_of(physics_->raycast(from, Vec3::up() * -1.0f, reach, filter));
+    return ground_below(*physics_, from, reach, filter);
   };
   return footing;
 }

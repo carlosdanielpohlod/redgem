@@ -168,6 +168,9 @@ class PhysicsWorld {
   // The box around an object's body (a character's too), in world space as its collider is now;
   // none for an object without one.
   virtual std::optional<Bounds> body_bounds(ObjectId object) const = 0;
+  // Where its body is now: for a kinematic one, where the last step left it (its object may have been
+  // moved since); none for an object without one.
+  virtual std::optional<Vec3> body_position(ObjectId object) const = 0;
 
   // Rigid bodies.
   virtual Vec3 velocity(ObjectId object) const = 0;

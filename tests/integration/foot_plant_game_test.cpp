@@ -34,13 +34,14 @@ void add_leg(SceneDesc& scene, int hips, const std::string& side, float x) {
   hang(scene, static_cast<int>(scene.nodes.size()) - 1, node(side + "Foot", {0, -0.35f, 0.03f}, Vec3::one(), {}));
 }
 
-// A capsule 1.8 m tall with legs under it, its origin in its middle, over `ground`.
-SceneDesc legs_scene(const NodeDesc& ground) {
-  SceneDesc scene = scene_with({ground, node("Body", {0, 1.6f, 0}, {0.6f, 1.8f, 0.6f}, moving("character"))});
+// A body 1.8 m tall, its origin in its middle, over `ground`, with a model under it that has legs.
+SceneDesc legs_scene(const NodeDesc& ground, const std::string& type, Vec3 at) {
+  SceneDesc scene = scene_with({ground, node("Body", at, {0.6f, 1.8f, 0.6f}, moving(type))});
   const int body = static_cast<int>(scene.nodes.size()) - 1;
-  // (The capsule is a scaled cube: its legs are not.)
-  hang(scene, body, node("Hips", {0, 0, 0}, {1 / 0.6f, 1 / 1.8f, 1 / 0.6f}, {}));
-  const int hips = body + 1;
+  // (The body is a scaled cube: its model is not.)
+  hang(scene, body, node("Model", {0, 0, 0}, {1 / 0.6f, 1 / 1.8f, 1 / 0.6f}, {}));
+  hang(scene, body + 1, node("Hips", {0, 0, 0}, Vec3::one(), {}));
+  const int hips = body + 2;
   add_leg(scene, hips, "Left", -0.12f);
   add_leg(scene, hips, "Right", 0.12f);
   for (NodeDesc& each : scene.nodes) each.stable_id = each.name;
@@ -60,7 +61,8 @@ struct LegsGame {
   SceneDesc scene;
   std::unique_ptr<Engine> engine;
 
-  explicit LegsGame(const NodeDesc& ground) : scene(legs_scene(ground)), engine(engine_for(game, scene)) {
+  explicit LegsGame(const NodeDesc& ground, const std::string& type = "character", Vec3 at = {0, 1.6f, 0})
+      : scene(legs_scene(ground, type, at)), engine(engine_for(game, scene)) {
     frames(*engine, kTwoSeconds);
   }
   std::string run(const std::string& code) { return ruby(*engine, code); }
@@ -126,6 +128,38 @@ TEST_CASE("a hand-made reach of a planted foot wins") {
   game.run("Scene.find('Body').animation.reach($to, bone: 'LeftFoot')");
   frames(*game.engine, kOneSecond);
   CHECK(game.run("(Scene.find('LeftFoot').transform.position - $to).length < 0.01") == "true");
+}
+
+TEST_CASE("feet stay on the ramp a script moves a kinematic body up") {
+  // (Its soles are on the ramp, whose top is 0.2 / cos 20 high at its middle.)
+  const float slope = std::tan(degrees_to_radians(kRampDegrees));
+  const float top = 0.2f / std::cos(degrees_to_radians(kRampDegrees));
+  LegsGame game(ramp(), "kinematic", {0, 0.9f + top, 0});
+  game.run(kPlant);
+  frames(*game.engine, kOneSecond);
+  REQUIRE(game.worst() < 0.015f);
+  game.run("$up = Vector3.new(4, 4 * " + std::to_string(slope) + ", 0); Climber = Class.new(Behaviour) do\n" +
+           "  def update(dt)\n    transform.position += $up * dt\n  end\nend\n" +
+           "Scene.find('Body').add_component(Climber)");
+  frames(*game.engine, 30);
+  CHECK(game.worst() < 0.015f);
+}
+
+TEST_CASE("a foot inside another body stands on the ground under that") {
+  LegsGame game(step(), "kinematic", {0, 0.9f, 0});
+  game.run("Scene.spawn('Ground', name: 'Post', position: Vector3.new(0, 0.8, 0))");
+  game.run(kPlant);
+  frames(*game.engine, kOneSecond);
+  CHECK(std::stof(game.run("Scene.find('RightFoot').transform.position.y")) ==
+        doctest::Approx(kRiser + 0.1).epsilon(0.05));
+}
+
+TEST_CASE("feet planted from two objects of one character are planted once") {
+  LegsGame game(ramp());
+  game.run(kPlant);
+  game.run("Scene.find('Model').animation.plant_feet");
+  frames(*game.engine, kOneSecond);
+  CHECK(game.worst() < 0.015f);
 }
 
 TEST_CASE("planting feet refuses what it cannot plant") {

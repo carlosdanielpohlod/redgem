@@ -20,9 +20,12 @@ constexpr float kAnkle = 0.1f;           // meters of an ankle over its sole
 constexpr float kSide = 0.1f;            // meters from the middle of the body to a foot
 constexpr float kRiser = 0.2f;           // meters: one step of stairs
 constexpr float kRampDegrees = 20.0f;
-constexpr float kLifted = 0.25f;    // meters a stride lifts a foot
-constexpr float kLiftSpeed = 2.0f;  // meters a second
-constexpr float kLittle = 0.05f;    // meters: what no eye takes for a jump in one frame
+constexpr float kLifted = 0.25f;       // meters a stride lifts a foot
+constexpr float kLiftSpeed = 2.0f;     // meters a second
+constexpr float kStride = 0.25f;       // meters a fast run covers in a slow frame
+constexpr float kQuarterTurn = 90.0f;  // degrees
+constexpr float kKneeOut = 0.05f;      // meters
+constexpr float kLittle = 0.05f;       // meters: what no eye takes for a jump in one frame
 
 enum Bone : ObjectId { kBody, kHips, kLeftThigh, kLeftShin, kLeftFoot, kRightThigh, kRightShin, kRightFoot, kLeftToe };
 
@@ -69,6 +72,7 @@ struct Walker {
   FootPlants plants;
   Ground ground = flat;
   bool standing = true;
+  bool driven = false;
 
   Walker() { plants.plant(scene, kBody, {kLeftFoot, kRightFoot}, options()); }
 
@@ -83,7 +87,12 @@ struct Walker {
     for (int i = 0; i < count; ++i) {
       plants.undo(scene);
       plants.find_ground(scene, kFrame, [this](ObjectId body, ObjectId, const PlantOptions&) {
-        return Footing{standing, at(body), Vec3::zero(), [this](Vec3 from, float) { return ground(from); }};
+        Footing footing;
+        footing.driven = driven;
+        footing.standing = standing;
+        footing.base = at(body);
+        footing.ground_under = [this](Vec3 from, float) { return ground(from); };
+        return footing;
       });
       plants.apply(scene);
     }
@@ -189,7 +198,7 @@ TEST_CASE("a body that goes up a step at once does not take its feet and hips al
     CHECK(walker.at(kHips).y - hips < kLittle);
   }
   SUBCASE("a lift: the ground goes up with it") {
-    walker.ground = [](Vec3 from) { return GroundSpot{{from.x, kRiser, from.z}}; };
+    walker.ground = [](Vec3 from) { return GroundSpot{{from.x, kRiser, from.z}, Vec3::up(), kRiser / kFrame}; };
     walker.frame();
     CHECK(std::fabs(walker.at(kLeftFoot).y - (left.y + kRiser)) < kTolerance);
   }
@@ -199,7 +208,7 @@ TEST_CASE("feet stay on a lift that goes up") {
   Walker walker;
   walker.frame(kSettled);
   float height = 0.0f;
-  walker.ground = [&height](Vec3 from) { return GroundSpot{{from.x, height, from.z}}; };
+  walker.ground = [&height](Vec3 from) { return GroundSpot{{from.x, height, from.z}, Vec3::up(), kLiftSpeed}; };
   for (int i = 0; i < kSettled; ++i) {
     walker.plants.undo(walker.scene);
     height += kLiftSpeed * kFrame;
@@ -232,6 +241,58 @@ TEST_CASE("lifted feet ease back to their pose, and then nothing is planted") {
   walker.frame(kSettled);
   CHECK_FALSE(walker.plants.planted(walker.scene, kBody));
   CHECK(walker.at(kRightFoot).y == legs_scene().world_transform(kRightFoot).position.y);
+}
+
+TEST_CASE("a knee with no bend of its own folds the way the character faces") {
+  Walker walker;
+  for (const ObjectId bone : {kLeftShin, kLeftFoot, kRightShin, kRightFoot}) {
+    walker.scene.at(bone).local.position.z = 0.0f;
+  }
+  walker.scene.at(kBody).local.rotation = quat_from_euler_degrees({0.0f, kQuarterTurn, 0.0f});
+  walker.ground = [](Vec3 from) { return GroundSpot{{from.x, kRiser, from.z}}; };
+  walker.frame(kSettled);
+  const Vec3 ahead = rotate(walker.scene.at(kBody).local.rotation, Vec3::forward());
+  const Vec3 straight = mix(walker.at(kLeftThigh), walker.at(kLeftFoot), kHalf);
+  CHECK(dot(walker.at(kLeftShin) - straight, ahead) > kKneeOut);
+}
+
+TEST_CASE("running up a step of stairs lifts neither the feet nor the hips at once") {
+  Walker walker;
+  walker.ground = [](Vec3 from) { return GroundSpot{{from.x, from.z < -kStride / 2 ? kRiser : 0.0f, from.z}}; };
+  walker.frame(kSettled);
+  const float foot = walker.at(kLeftFoot).y;
+  const float hips = walker.at(kHips).y;
+  walker.plants.undo(walker.scene);
+  walker.scene.at(kBody).local.position = {0.0f, kRiser, -kStride};  // (the feet are over the step too)
+  walker.frame();
+  CHECK(walker.at(kLeftFoot).y - foot < kRiser / 2);
+  CHECK(walker.at(kHips).y - hips < kRiser / 2);
+  walker.frame(kSettled);
+  CHECK(std::fabs(walker.at(kLeftFoot).y - (kRiser + kAnkle)) < kTolerance);
+}
+
+TEST_CASE("bones the physics drives are left alone at once") {
+  Walker walker;
+  walker.ground = step_at_right;
+  walker.frame(kSettled);
+  walker.driven = true;
+  walker.standing = false;
+  walker.frame();
+  const Scene posed = legs_scene();
+  for (const ObjectId bone : {kHips, kRightThigh, kRightShin, kRightFoot}) {
+    CHECK(same(walker.scene.at(bone).local, posed.at(bone).local));
+  }
+}
+
+TEST_CASE("the same feet planted again, in any order, stay where they are") {
+  Walker walker;
+  walker.ground = [](Vec3 from) { return GroundSpot{{from.x, from.x > 0.0f ? 0.0f : -kRiser, from.z}}; };
+  walker.frame(kSettled);
+  const float hips = walker.at(kHips).y;
+  walker.plants.plant(walker.scene, kBody, {kRightFoot, kLeftFoot}, Walker::options());
+  walker.frame();
+  CHECK(std::fabs(walker.at(kHips).y - hips) < kTolerance);
+  CHECK(std::fabs(walker.at(kLeftFoot).y - (kAnkle - kRiser)) < kTolerance);
 }
 
 TEST_CASE("feet planted anew under other hips leave the first hips in their pose") {

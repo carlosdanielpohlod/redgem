@@ -28,11 +28,13 @@ struct PlantOptions {
 struct GroundSpot {
   Vec3 point;
   Vec3 normal = Vec3::up();
+  float speed = 0.0f;  // meters a second the ground itself goes up (a lift)
 };
 
 // What a character stands on this frame.
 struct Footing {
-  bool standing = false;  // not in the air, nor driven by the physics bone by bone
+  bool driven = false;    // its bones are the physics' (a ragdoll): left alone at once
+  bool standing = false;  // not in the air
   Vec3 base;              // where it is drawn, at the height of its soles
   Vec3 shift;             // from where the scene has it to where it is drawn
   // The ground within `reach` meters straight down from a point, if there is any.
@@ -72,9 +74,8 @@ class FootPlants {
  private:
   struct Foot {
     ObjectHandle bone = kNoHandle;
-    float offset = 0.0f;          // meters up from its pose, eased
-    Vec3 normal = Vec3::up();     // of the ground under it, eased
-    std::optional<float> ground;  // the height of the ground found last
+    float offset = 0.0f;       // meters up from its pose, eased
+    Vec3 normal = Vec3::up();  // of the ground under it, eased
   };
 
   // The hips' local position, as HeldRotation is for a rotation.
@@ -100,13 +101,15 @@ class FootPlants {
     HeldPosition hips_position;
   };
 
+  Plant* with_hips(ObjectHandle hips);
   static bool over(const Scene& scene, const Plant& plant);
   static bool whole(const Scene& scene, const Plant& plant);
-  static bool has_feet(const Scene& scene, const Plant& plant, const std::vector<ObjectId>& feet);
-  static void ease_weight(Plant& plant, bool standing, float dt);
+  static std::vector<Foot> feet_of(const Scene& scene, const Plant& plant, const std::vector<ObjectId>& feet);
+  static void ease_weight(Plant& plant, const Footing& footing, float dt);
   static void find_under(const Scene& scene, Plant& plant, const Footing& footing, float dt);
-  static bool ease_foot(Foot& foot, const std::optional<GroundSpot>& spot, float base, float rise, float share);
+  static void ease_foot(Foot& foot, const std::optional<GroundSpot>& spot, float base, float rise, float share);
   void place(Scene& scene, Plant& plant);
+  static ReachGoal goal_of(const Scene& scene, const Plant& plant, const Foot& foot);
   static void move_hips(Scene& scene, Plant& plant);
   void release(const Scene& scene, const Plant& plant);
   Plant* find(const Scene& scene, ObjectId character);

@@ -16,6 +16,7 @@ constexpr float kWholeWay = 1.0f;  // from a pose to the goal, in one go
 // side to bend to and does not snap straight.
 constexpr float kMostStretch = 0.9995f;
 constexpr float kLeastHinge = 1e-3f;  // the sine of the angle between two bones under which they are one line
+constexpr float kHintOfBend = 1e-3f;  // meters a joint is taken to stand toward the side it bends to
 constexpr float kLeastBend = 1e-4f;   // meters off the straight line under which a limb has no bend
 constexpr float kMostlyAlong = 0.9f;  // the cosine over which a direction is too near an axis to cross it
 
@@ -249,7 +250,9 @@ void LimbReaches::follow_object(const Scene& scene, Reach& reach, ObjectId root)
 void LimbReaches::bend(Scene& scene, const Bones& bones, const Reach& reach) {
   const LimbJoints pose{position_of(scene, bones[kRoot]), position_of(scene, bones[kMiddle]),
                         position_of(scene, bones[kEnd])};
-  const LimbJoints goal = reached_joints(pose, reach.goal.point, reach.goal.pole);
+  // (A hint too small to see in a limb that is bent already.)
+  const LimbJoints hinted{pose.root, pose.middle + reach.goal.ahead * kHintOfBend, pose.end};
+  const LimbJoints goal = reached_joints(hinted, reach.goal.point, reach.goal.pole);
   const Quat end_rotation = reach.goal.rotation.value_or(scene.world_transform(bones[kEnd]).rotation);
   turn_by(scene, bones[kRoot], root_turn(pose, goal));
   const Vec3 lower = position_of(scene, bones[kEnd]) - position_of(scene, bones[kMiddle]);

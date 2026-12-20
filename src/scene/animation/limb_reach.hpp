@@ -34,6 +34,7 @@ struct ReachGoal {
   ObjectHandle object = kNoHandle;  // followed as it moves, when there is one
   Vec3 point;                       // and otherwise a point in the world
   std::optional<Vec3> pole;
+  Vec3 ahead;                    // the side a limb its pose holds straight bends to, if it has one
   std::optional<Quat> rotation;  // the end bone's, in the world; its pose's when there is none
   float weight = 1.0f;           // how much of the way from its pose (0) to the goal (1)
   bool eased = true;             // whether it goes there and back little by little, or at once

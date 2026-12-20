@@ -292,6 +292,9 @@ not at its feet: `plant_feet(sole: -0.9)` for one with its origin at the waist. 
 a `character` body is always taken to stand on something: call `lift_feet` when it jumps. `reach` for
 a planted foot wins over the ground.
 
+While the feet are planted, what a script does to the hips or to a leg is added to where they are:
+move them by an amount, and call `lift_feet` before setting them to a place of the script's own.
+
 The ground is what the physics has: a mesh without a collider is not found.
 
 ## Over the network
