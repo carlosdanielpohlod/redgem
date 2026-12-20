@@ -42,6 +42,7 @@ constexpr int kPictureFrames = 3;
 // for each step (a bound for an agent that never answers, never a measure).
 constexpr float kFrameLook = 0.005f;
 constexpr int kMostFrames = 4000;
+constexpr std::chrono::seconds kMostWait{180};
 
 std::filesystem::path copy_game() {
   const std::filesystem::path dir = redgem::test::temp_root() / "redgem_editor_agent";
@@ -62,13 +63,36 @@ void run(EditorApp& app, int frames) {
   for (int i = 0; i < frames; ++i) app.frame();
 }
 
-// Frames until `done`, as the editor runs while the agent works (false when it never was).
+// Says where the agent got to, and what it wrote to its error stream: why a wait for it failed.
+void tell_agent(EditorApp& app) {
+  const agent::AgentConnection* connection = app.agent_panel().connection();
+  if (connection == nullptr) {
+    MESSAGE("no agent was started");
+    return;
+  }
+  std::ostringstream lines;
+  for (const std::string& line : connection->error_lines()) lines << "\n  " << line;
+  MESSAGE("agent state ", static_cast<int>(connection->client().state()), ", error: '", connection->client().error(),
+          "', its error stream:", lines.str());
+}
+
+bool agent_failed(EditorApp& app) {
+  const agent::AgentConnection* connection = app.agent_panel().connection();
+  return connection != nullptr && connection->client().state() == agent::AgentState::Failed;
+}
+
+// Frames until `done`, as the editor runs while the agent works (false when it never was). It gives
+// up when the agent fails, or after kMostWait of real time: a software renderer takes a long time
+// over each frame, and an agent that answers does so in a few.
 bool run_until(EditorApp& app, const std::function<bool()>& done) {
-  for (int frame = 0; frame < kMostFrames; ++frame) {
+  const auto deadline = std::chrono::steady_clock::now() + kMostWait;
+  for (int frame = 0; frame < kMostFrames && std::chrono::steady_clock::now() < deadline; ++frame) {
     app.frame();
     if (done()) return true;
+    if (agent_failed(app)) break;
     if (agent::AgentConnection* connection = app.agent_panel().connection()) connection->wait(kFrameLook);
   }
+  tell_agent(app);
   return false;
 }
 
