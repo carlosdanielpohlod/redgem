@@ -165,7 +165,8 @@ TEST_CASE("game_net's guest_links give each guest a lag, a jitter and a drop of 
   CHECK(has(result, "guest 2's link holds nothing back"));
   CHECK(has(result, "about 25% of the datagrams guest 1 sends"));
   CHECK(has(result, "about 5% of the datagrams guest 2 sends"));
-  CHECK(has(result, "about 5% of the datagrams the host sends"));
+  CHECK(has(result, "the host's datagrams (poses and input commands) are held 3 frames (50 ms) on the way to "
+                    "every guest, and about 5% of them are dropped"));
   CHECK(!has(result, "each guest's link"));
   CHECK(!has(result, "each machine sends"));
   // A guest past the list keeps the run's settings, said of that guest alone; a server keeps
@@ -180,7 +181,8 @@ TEST_CASE("game_net's guest_links give each guest a lag, a jitter and a drop of 
   CHECK(has(shorter, "server: status: 1/1 rooms, 2 players"));
   CHECK(has(shorter, "guest 1's link holds nothing back"));
   CHECK(has(shorter, "guest 2's link holds what it carries 3 frames (50 ms) each way"));
-  CHECK(has(shorter, "about 5% of the datagrams the server sends"));
+  CHECK(has(shorter, "the server's datagrams (poses and input commands) are held 3 frames (50 ms) on the way to "
+                     "every guest, and about 5% of them are dropped"));
   // Past their limits, or more entries than guests, the call is refused before anything plays.
   CHECK_THROWS_AS(game.call({{"players", 1}, {"guest_links", Json::parse("[{}, {}]")}}), std::invalid_argument);
   CHECK_THROWS_AS(game.call({{"guest_links", Json::parse(R"([{"latency_ms": 501}])")}}), std::invalid_argument);

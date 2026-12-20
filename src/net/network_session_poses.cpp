@@ -153,11 +153,8 @@ void NetworkSession::correct(Link& link, const std::string& key, Vec3 position, 
   link.connection.send(
       game_message(kCorrectionMessageName, nlohmann::json::array({key, numbers_of(position)}), kHostId, link.peer));
   if (!struck_out) return;
-  // Past kick_after it is let go, told why first, as a newcomer turned away is (wire::refusal):
-  // its game hears why in on_disconnect, and its log says it too.
-  const std::string why = "too many moves the host did not believe (movement validation, kick_after)";
-  link.connection.send(refusal(why));
-  kick(link, why);
+  // Past kick_after it is let go, and kick tells it why first.
+  kick(link, "too many moves the host did not believe (movement validation, kick_after)");
 }
 
 void NetworkSession::place_object(int owner, const std::string& key, Vec3 position) {

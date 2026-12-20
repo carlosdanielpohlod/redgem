@@ -130,10 +130,11 @@ the same pull request.
   `NetworkSync` sends where the owner's character went, and on the other machines a character
   following a graph received from the owner is not pinned (its root moves in the pose).
 - A script that scales an object with a body makes its body (and those under it) anew, on the
-  layer and of the type it had: a dynamic body stops, its contacts and a trigger's overlaps start
-  over (their enter events come again), a mass or gravity scale a script set goes back to its
-  properties, and a joint a script added to it goes. One a joint of the scene holds keeps its
-  colliders' size instead (said once). A scale animated every frame remakes the body every frame.
+  layer and of the type it had, keeping its mass, its gravity scale, a dynamic body's velocity
+  and turn, and whether it slept: its contacts and a trigger's overlaps start over (their enter
+  events come again), and a joint a script added to it goes. One a joint of the scene holds
+  keeps its colliders' size instead (said once). A scale animated every frame remakes the body
+  every frame.
 - A placed object's impostor (the `impostor_from` property) that starts farther than asked, where
   it is sharp, leaves the object's own last level drawn over the gap; a scattered set's moves out.
 - Hit boxes (`Hitboxes.build`) are made at run time only (the editor does not show or place them).
@@ -1113,8 +1114,11 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   also found by the class and module names it defines with `class`/`module` lines or assigns
   from `Class.new`, `Struct.new` or `Module.new` on one line, read from the first 256 KiB of
   each `.rb` file under `scripts/` without running it; a name made another way (`const_set`,
-  `Helper = Other`, an assignment split over lines) and what is inside any other file (a
-  model's mesh names) are not searched. It reads at most 10,000 files of each kind (and says
+  `Helper = Other`, an assignment split over lines) is not searched. A model (a prefab too) is
+  also found by the names of its meshes, read from its glTF (a `.gltf` file whole, or a `.glb`
+  file's JSON chunk, at most 8 MiB of it) without loading it; what else is inside it (its
+  materials, its nodes, its animations) is not searched, and a model whose glTF is past that
+  size is known by its file name alone. It reads at most 10,000 files of each kind (and says
   which folder had more). `api` covers the engine's classes only, not the game's own
   behaviours: read the game's scripts for those.
 - The opt-in MCP editor bridge ([docs/mcp.md](docs/mcp.md)) supports live inspection, atomic node
@@ -1140,16 +1144,16 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   objects the editor imported (they carry `model_file`).
 - MCP's `game_net` plays in real time, so 600 frames take ten seconds. Its lag and jitter are
   in whole frames (a 100 ms link at 60 Hz holds what it carries six frames, give or take the
-  jitter), and they hold only what goes over TCP: poses and input commands sent as datagrams go
-  straight between the machines, undelayed, though `drop_percent` drops a share of them. A
-  guest's own `guest_links` drop drops what that guest sends; what the host or the server sends
-  drops at the run's `drop_percent`, the same to every guest. What goes over TCP is never
-  dropped, as a retransmission would deliver it in the end. While it plays, the
+  jitter), and they hold the datagrams too: a guest's poses and input commands are held its
+  link's lag, varying by its jitter from datagram to datagram. A guest's own `guest_links` drop
+  drops what that guest sends; what the host or the server sends is held the run's lag and
+  jitter and drops at the run's `drop_percent`, the same to every guest. What goes over TCP is
+  never dropped, as a retransmission would deliver it in the end. While it plays, the
   host's or the server's port listens on every network of the computer, as a hosted game's does.
   Its dedicated server opens one room, so `players` past the game's `network.max_players` are
   turned away, not given a room of their own.
-- Why a game turned a guest away is in the language of the machine that turned it away (the
-  host, the relay or the dedicated server), not in the guest's.
+- Why a game turned a guest away, or let one go, is in the language of the machine that did it
+  (the host, the relay or the dedicated server), not in the guest's.
 - MCP's `game_query` `path` finds the way the grid has: bodies that move are not in it, as for
   `Navigation.path`. `animation` tells one character's clip at a time, not the layers mixed over
   it.

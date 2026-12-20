@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
@@ -81,6 +82,22 @@ void write(const SmallGame& game, const std::string& file, const std::string& te
   std::ofstream(game.dir() / file) << text;
 }
 
+// A `.glb` file holding `json` as its JSON chunk (padded with spaces, as glTF pads it), and
+// nothing after it: the meshes it names are all a search reads of it.
+void write_glb(const SmallGame& game, const std::string& file, std::string json) {
+  while (json.size() % 4 != 0) json += ' ';
+  const auto word = [](std::uint32_t value) {
+    std::string bytes;
+    for (int byte = 0; byte < 4; ++byte) bytes += static_cast<char>((value >> (byte * 8)) & 0xff);
+    return bytes;
+  };
+  constexpr std::uint32_t kVersion = 2;
+  constexpr std::size_t kHeaderBytes = 20;
+  write(game, file,
+        "glTF" + word(kVersion) + word(static_cast<std::uint32_t>(kHeaderBytes + json.size())) +
+            word(static_cast<std::uint32_t>(json.size())) + "JSON" + json);
+}
+
 }  // namespace
 
 TEST_CASE("a word scores best as the whole name, then its start, inside it, a tag, and the rest") {
@@ -152,10 +169,10 @@ TEST_CASE("a script is found by the class and module names it defines") {
         "class AfterEnd\n");
   write(game, "scripts/items.rb", "module Game::Items\nend\nclass Game::Items::Sword\nend\n");
   const std::vector<AssetEntry> assets = game_assets(game.dir()).entries;
-  CHECK(asset_at(assets, "scripts/enemies/brain.rb").defined ==
+  CHECK(asset_at(assets, "scripts/enemies/brain.rb").inside ==
         std::vector<std::string>{"Enemies", "OrcBrain", "Helper"});
-  CHECK(asset_at(assets, "scripts/items.rb").defined == std::vector<std::string>{"Game::Items", "Game::Items::Sword"});
-  CHECK(asset_at(assets, "models/enemies/orc.glb").defined.empty());
+  CHECK(asset_at(assets, "scripts/items.rb").inside == std::vector<std::string>{"Game::Items", "Game::Items::Sword"});
+  CHECK(asset_at(assets, "models/enemies/orc.glb").inside.empty());
   const auto by_class = search_assets(assets, {"OrcBrain", std::nullopt, std::nullopt, kNoSearchLimit});
   CHECK(paths(by_class) == std::vector<std::string>{"scripts/enemies/brain.rb"});
   const auto by_words = search_assets(assets, {"enemies orcbrain", AssetKind::Script, std::nullopt, kNoSearchLimit});
@@ -198,7 +215,7 @@ TEST_CASE("a script is found by constants it assigns from Class.new, Struct.new 
         "__END__\n"
         "AfterEnd = Class.new\n");
   const std::vector<AssetEntry> assets = game_assets(game.dir()).entries;
-  CHECK(asset_at(assets, "scripts/made.rb").defined ==
+  CHECK(asset_at(assets, "scripts/made.rb").inside ==
         std::vector<std::string>{"Game", "OrcBrain", "Point", "Items", "Game::Sword", "TopHelper", "Lazy", "Twin",
                                  "Pair", "Frozen"});
   for (const char* assigned : {"OrcBrain", "Point", "Items", "TopHelper", "Lazy", "Pair"}) {
@@ -213,27 +230,54 @@ TEST_CASE("a script is found by constants it assigns from Class.new, Struct.new 
   CHECK(found.out == "script scripts/made.rb\n");
 }
 
-TEST_CASE("a defined name scores below a file name and above a tag") {
+TEST_CASE("a model is found by the names of the meshes inside it") {
+  const SmallGame game("meshes");
+  write_glb(game, "models/enemies/orc.glb",
+            R"({"meshes":[{"name":"OrcBody"},{"name":"OrcAxe"},{"name":"OrcBody"},{}],)"
+            R"("materials":[{"name":"OrcSkin"}],"nodes":[{"name":"OrcRoot"}]})");
+  write(game, "models/tower.gltf", R"({"meshes":[{"name":"TowerTop"}]})");
+  write_glb(game, "prefabs/door.glb", R"({"meshes":[{"name":"DoorLeaf"}]})");
+  write(game, "models/broken.glb", "not a model at all");
+  const std::vector<AssetEntry> assets = game_assets(game.dir()).entries;
+  CHECK(asset_at(assets, "models/enemies/orc.glb").inside == std::vector<std::string>{"OrcBody", "OrcAxe"});
+  CHECK(asset_at(assets, "models/tower.gltf").inside == std::vector<std::string>{"TowerTop"});
+  CHECK(asset_at(assets, "prefabs/door.glb").inside == std::vector<std::string>{"DoorLeaf"});
+  CHECK(asset_at(assets, "models/broken.glb").inside.empty());
+  CHECK(paths(search_assets(assets, {"OrcAxe", std::nullopt, std::nullopt, kNoSearchLimit})) ==
+        std::vector<std::string>{"models/enemies/orc.glb"});
+  CHECK(paths(search_assets(assets, {"tower top", std::nullopt, std::nullopt, kNoSearchLimit})) ==
+        std::vector<std::string>{"models/tower.gltf"});
+  CHECK(paths(search_assets(assets, {"TowerTop", AssetKind::Model, std::nullopt, kNoSearchLimit})) ==
+        std::vector<std::string>{"models/tower.gltf"});
+  // What else is inside a model is not searched: its materials and its nodes.
+  for (const char* not_inside : {"OrcSkin", "OrcRoot"}) {
+    CHECK(search_assets(assets, {not_inside, std::nullopt, std::nullopt, kNoSearchLimit}).found.empty());
+  }
+  const ToolResult found = tool({kAssetsCommand, game.dir().string(), "DoorLeaf"});
+  CHECK(found.out == "prefab prefabs/door.glb\n");
+}
+
+TEST_CASE("a name inside scores below a file name and above a tag") {
   const SearchFields starts{"orc_boss", {}, "models/orc_boss.glb"};
-  const SearchFields defined{"brain", {}, "scripts/brain.rb", {"Orc"}};
+  const SearchFields inside{"brain", {}, "scripts/brain.rb", {"Orc"}};
   const SearchFields holds{"brute_orc", {}, "models/brute_orc.glb"};
-  const SearchFields defined_starts{"brain", {}, "scripts/brain.rb", {"OrcBrain"}};
+  const SearchFields inside_starts{"brain", {}, "scripts/brain.rb", {"OrcBrain"}};
   const SearchFields tagged{"grunt", {"Orc"}, "models/orc/grunt.glb"};
-  const SearchFields defined_holds{"brain", {}, "scripts/brain.rb", {"BruteOrc"}};
+  const SearchFields inside_holds{"brain", {}, "scripts/brain.rb", {"BruteOrc"}};
   const SearchFields pathed{"grunt", {}, "models/orcish/grunt.glb"};
-  CHECK(match_score(starts, "orc") > match_score(defined, "orc"));
-  CHECK(match_score(defined, "orc") > match_score(holds, "orc"));
-  CHECK(match_score(holds, "orc") > match_score(defined_starts, "orc"));
-  CHECK(match_score(defined_starts, "orc") > match_score(tagged, "orc"));
-  CHECK(match_score(tagged, "orc") > match_score(defined_holds, "orc"));
-  CHECK(match_score(defined_holds, "orc") > match_score(pathed, "orc"));
+  CHECK(match_score(starts, "orc") > match_score(inside, "orc"));
+  CHECK(match_score(inside, "orc") > match_score(holds, "orc"));
+  CHECK(match_score(holds, "orc") > match_score(inside_starts, "orc"));
+  CHECK(match_score(inside_starts, "orc") > match_score(tagged, "orc"));
+  CHECK(match_score(tagged, "orc") > match_score(inside_holds, "orc"));
+  CHECK(match_score(inside_holds, "orc") > match_score(pathed, "orc"));
 }
 
 TEST_CASE("only the first part of a long script is read for the names it defines") {
   const SmallGame game("long-script");
   write(game, "scripts/big.rb", "class EarlyBird\n" + std::string(kMostScriptBytesRead, '#') + "\nclass LateBird\n");
   const std::vector<AssetEntry> assets = game_assets(game.dir()).entries;
-  CHECK(asset_at(assets, "scripts/big.rb").defined == std::vector<std::string>{"EarlyBird"});
+  CHECK(asset_at(assets, "scripts/big.rb").inside == std::vector<std::string>{"EarlyBird"});
   CHECK(paths(search_assets(assets, {"EarlyBird", std::nullopt, std::nullopt, kNoSearchLimit})) ==
         std::vector<std::string>{"scripts/big.rb"});
   CHECK(search_assets(assets, {"LateBird", std::nullopt, std::nullopt, kNoSearchLimit}).found.empty());

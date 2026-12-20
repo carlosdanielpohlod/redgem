@@ -30,7 +30,7 @@ Legacy clients send `initialize`, then `notifications/initialized`, before using
 | `scene_edit` | Changes objects (see [Editing objects](#editing-objects)): `action` `set`, `add`, `duplicate`, `group` or `remove`, on `object` or several `objects`, with `assignments` (`key=value` strings) and `object_assignments` (words of their own per object, for `set` and `duplicate`), `kind`, `from`, `parent`, `scene`. Removal requires `confirm: true`. Saves the scene file. |
 | `scene_prefab` | A [prefab placement](prefabs.md#overrides)'s overrides (see [Prefab placements](#prefab-placements)): `action` `overrides`, `override`, `revert`, `apply` or `unpack`, on `object`. |
 | `scene_diff` | Compares with an earlier scene file named by `against` (a `.glb` inside the game), or with the scene as a Git `revision` saved it (`HEAD`, `HEAD~1`, `main`, a commit hash). Takes one of the two. A scene kept in Git LFS is a pointer file at a revision (and an `against` file can be one too): that fails saying the scene is in Git LFS, instead of reading the pointer as a scene. |
-| `asset_search` | Finds the game's assets by the words of `query` in their name or folder (a script also by the class and module names it defines), best match first: a line each with the kind and the path. `kind` keeps one kind (`model`, `texture`, `sound`, `script`, `prefab`: the folders `models/`, `images/`, `sounds/`, `scripts/`, `prefabs/`), `tag` the assets inside a subfolder of that name; `limit` defaults to 20 (`0` for all). It searches at most 10,000 files of each kind and says which folder held more. |
+| `asset_search` | Finds the game's assets by the words of `query` in their name or folder (a script also by the class and module names it defines, a model by the names of its meshes), best match first: a line each with the kind and the path. `kind` keeps one kind (`model`, `texture`, `sound`, `script`, `prefab`: the folders `models/`, `images/`, `sounds/`, `scripts/`, `prefabs/`), `tag` the assets inside a subfolder of that name; `limit` defaults to 20 (`0` for all). It searches at most 10,000 files of each kind and says which folder held more. |
 | `template_search` | Finds the templates new games start from by the words of `query` in their name or description. |
 | `game_run` | Plays headlessly with `frames` (default 60, maximum 600), `seed`, `input`, `assert`, `until`, `print`, `every`, `scene`. `input` replays keys, the mouse, gamepads and touch (see [Repeating a headless session](assistants.md#repeating-a-headless-session)). `profile: true` adds where the frames' time went and the script methods that took it, as `redgem run --profile` does. |
 | `game_check` | Checks scripts, scenes and assets. `run_tests: true` then runs the game's own tests (`tests/*_test.rb`) once the check finds no error, as `redgem check --run-tests` does, with a `FAIL` line per failing file. The tests are stopped after `tests_timeout` seconds (default 120, at most 600) and the result says so, keeping the results already said, so a test that never ends cannot hold the server. |
@@ -442,8 +442,9 @@ run's setting, so a far, lossy guest can play beside a near, clean one
 (`"guest_links": [{"latency_ms": 150, "jitter_ms": 40, "drop_percent": 10}, {"latency_ms": 10}]`).
 A guest's own `drop_percent` drops the datagrams that guest sends; what the host or the server
 sends keeps the run's `drop_percent`, the same to every guest. The lag
-and jitter hold only what goes over TCP: datagrams go straight between the machines, undelayed,
-though the drop takes its share of them. The run plays `frames` frames (default 180, at most
+and jitter hold the datagrams too: a guest's poses and input commands are held its link's lag,
+varying by its jitter from datagram to datagram, and the host's or the server's are held the
+run's lag and jitter, the same to every guest, as their drop is. The run plays `frames` frames (default 180, at most
 600) in real time, because the network's timers keep to the real clock: 180 frames take three
 seconds at the default tick.
 
@@ -461,7 +462,7 @@ read on every machine at the end, the server's game too, and `assert` must be tr
 or the call fails and names those where it is not. The answer then says what the game's
 `game.json` makes of a match: `network.max_players` and `network.max_rewind_ms`, and what the
 links did: the lag, how far it varied, and the share of datagrams dropped — with `guest_links`,
-a guest at a time, and the host's or the server's own drop after them. When a guest's lag, at its
+a guest at a time, and what the host's or the server's datagrams met after them. When a guest's lag, at its
 worst with the jitter, takes a guest past what [`Physics.rewind`](scripting/multiplayer.md) goes
 back, it says so: that guest's shots are judged at the limit. A server plays the game's first scene, so `scene` is
 refused with `host: "server"`. Each machine saves into a folder of its own that goes with the

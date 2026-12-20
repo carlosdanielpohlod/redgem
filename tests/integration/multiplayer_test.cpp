@@ -1200,6 +1200,41 @@ TEST_CASE("a guest let go for its moves hears why in on_disconnect") {
   REQUIRE(lan.until([host] { return ruby(*host, "Network.peers.inspect") == "[]"; }));
 }
 
+TEST_CASE("a guest the game sends away hears why in on_disconnect") {
+  Lan lan;
+  Engine* host = nullptr;
+  Engine* guest = nullptr;
+  std::tie(host, guest) = lan.host_and_guest();
+  ruby(*guest, "$why = :not_told; Network.on_disconnect { |reason| $why = reason }");
+  ruby(*host, "Network.__dismiss(2)");
+  REQUIRE(lan.until([guest] { return ruby(*guest, "$why.to_s.include?('sent it away')") == "true"; }));
+  CHECK(ruby(*guest, "Network.online?") == "false");
+  REQUIRE(lan.until([host] { return ruby(*host, "Network.peers.inspect") == "[]"; }));
+}
+
+TEST_CASE("in a room on a relay, a guest the game sends away hears why in on_disconnect") {
+  Lan lan;
+  lan.relay = std::make_unique<net::RelayServer>();
+  std::string error;
+  const auto identity = net::TlsIdentity::generate(error);
+  REQUIRE_MESSAGE(lan.relay->start(0, error, identity), error);
+  Engine& opener = lan.add_machine();
+  Engine& guest = lan.add_machine();
+  for (Engine* machine : {&opener, &guest}) {
+    ruby(*machine, "Network.relay = '127.0.0.1:" + std::to_string(lan.relay->port()) + "'");
+  }
+  REQUIRE(ruby(opener, "Network.host(room: true)") == "true");
+  REQUIRE(lan.until([&] { return ruby(opener, "Network.online?") == "true"; }));
+  REQUIRE(ruby(guest, "Network.join(room: '" + ruby(opener, "Network.room") + "')") == "true");
+  REQUIRE(lan.until([&] { return ruby(guest, "Network.online?") == "true"; }));
+  lan.round();
+  ruby(guest, "$why = :not_told; Network.on_disconnect { |reason| $why = reason }");
+  ruby(opener, "Network.__dismiss(2)");
+  REQUIRE(lan.until([&] { return ruby(guest, "$why.to_s.include?('sent it away')") == "true"; }));
+  CHECK(ruby(guest, "Network.online?") == "false");
+  REQUIRE(lan.until([&] { return ruby(opener, "Network.peers.inspect") == "[]"; }));
+}
+
 TEST_CASE("a guest's input commands reach the host in order, and the host's acks come back") {
   constexpr int kCommands = 3;
   Lan lan;
