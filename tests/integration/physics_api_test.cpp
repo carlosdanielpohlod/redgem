@@ -103,6 +103,26 @@ TEST_CASE("a script that scales a solid object gives it colliders of its new siz
   CHECK(ruby(*engine, "Physics.raycast(Vector3.new(12, 10, 0), Vector3.down)[:object].name") == "Pebble");
 }
 
+TEST_CASE("a scaled dynamic body keeps its mass, gravity scale and motion") {
+  const TempGame game(kShooterGame);
+  PropertyMap crate = moving("dynamic");
+  crate["mass"] = 2.0;
+  const SceneDesc scene = scene_with({node("Crate", {0, 3, 0}, {1, 1, 1}, crate)});
+  auto engine = engine_for(game, scene);
+  ruby(*engine, R"(
+    $crate = Scene.find('Crate')
+    $crate.rigidbody.mass = 7
+    $crate.rigidbody.gravity_scale = 0
+    $crate.rigidbody.velocity = Vector3.new(3, 0, 0)
+    $crate.rigidbody.angular_velocity = Vector3.new(0, 90, 0)
+    $crate.transform.scale = Vector3.new(2, 2, 2)
+  )");
+  CHECK(number(*engine, "$crate.rigidbody.mass") == doctest::Approx(7.0f));
+  CHECK(number(*engine, "$crate.rigidbody.gravity_scale") == doctest::Approx(0.0f));
+  CHECK(number(*engine, "$crate.rigidbody.velocity.x") == doctest::Approx(3.0f).epsilon(0.01));
+  CHECK(number(*engine, "$crate.rigidbody.angular_velocity.y") == doctest::Approx(90.0f).epsilon(0.01));
+}
+
 TEST_CASE("raycast_all and casts answer nearest first") {
   const TempGame game(kShooterGame);
   const SceneDesc scene = scene_with({node("Pickup", {0, 4, 0}, {1, 1, 1}, solid("pickup")),

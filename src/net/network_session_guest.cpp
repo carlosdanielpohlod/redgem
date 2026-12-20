@@ -34,7 +34,7 @@ void NetworkSession::handle_as_guest(const nlohmann::json& message, std::vector<
 
 void NetworkSession::hear_of_the_game(const nlohmann::json& message, std::vector<NetworkEvent>& events) {
   const std::string kind = message[kKind];
-  if (kind == kRefused) turned_away(message);  // let go by the host, told why (its moves, say)
+  if (kind == kRefused) turned_away(message);  // let go by the host, told why
   hear_of_presence(kind, message, events);
   if (kind == kDatagramOffer) accept_offer(message);
   hear_of_reconnects(kind, message);

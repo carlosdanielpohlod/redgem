@@ -130,10 +130,11 @@ the same pull request.
   `NetworkSync` sends where the owner's character went, and on the other machines a character
   following a graph received from the owner is not pinned (its root moves in the pose).
 - A script that scales an object with a body makes its body (and those under it) anew, on the
-  layer and of the type it had: a dynamic body stops, its contacts and a trigger's overlaps start
-  over (their enter events come again), a mass or gravity scale a script set goes back to its
-  properties, and a joint a script added to it goes. One a joint of the scene holds keeps its
-  colliders' size instead (said once). A scale animated every frame remakes the body every frame.
+  layer and of the type it had, keeping its mass, its gravity scale, a dynamic body's velocity
+  and turn, and whether it slept: its contacts and a trigger's overlaps start over (their enter
+  events come again), and a joint a script added to it goes. One a joint of the scene holds
+  keeps its colliders' size instead (said once). A scale animated every frame remakes the body
+  every frame.
 - A placed object's impostor (the `impostor_from` property) that starts farther than asked, where
   it is sharp, leaves the object's own last level drawn over the gap; a scattered set's moves out.
 - Hit boxes (`Hitboxes.build`) are made at run time only (the editor does not show or place them).
@@ -1151,8 +1152,8 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   host's or the server's port listens on every network of the computer, as a hosted game's does.
   Its dedicated server opens one room, so `players` past the game's `network.max_players` are
   turned away, not given a room of their own.
-- Why a game turned a guest away is in the language of the machine that turned it away (the
-  host, the relay or the dedicated server), not in the guest's.
+- Why a game turned a guest away, or let one go, is in the language of the machine that did it
+  (the host, the relay or the dedicated server), not in the guest's.
 - MCP's `game_query` `path` finds the way the grid has: bodies that move are not in it, as for
   `Navigation.path`. `animation` tells one character's clip at a time, not the layers mixed over
   it, and `physics` counts the joints of the scene's objects and their spawned copies, not the ones

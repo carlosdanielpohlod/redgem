@@ -200,6 +200,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - `redgem assets` (and MCP `asset_search`) finds a model (a prefab too) by the names of the
   meshes inside it, read from its glTF (a `.gltf` file, or a `.glb` file's JSON chunk) without
   loading it, as it already found a script by the classes it defines.
+- A machine let go from a game is told why before its connection closes, for every reason, not
+  only its moves: a flood, a message that is not the game's, saying nothing to the game for too
+  long on a dedicated server, or sent away by the game, in a room on a relay as hosted directly.
+  Its `Network.on_disconnect` handlers get the reason and its log says it too. One gone silent
+  is not told: its place may be held for it to come back to.
 
 ### Changed
 
@@ -256,6 +261,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A script that scales an object with a body no longer stops it or puts back what a script set
+  on it: the body made anew at its new size keeps its mass, its gravity scale, a dynamic body's
+  velocity and turn, and whether it slept, on the layer and of the type it had.
 - A socket read now takes at most the bytes its caller asked for (the rest waits for the next
   read), instead of up to a whole chunk past that limit; a plain web-request stream likewise
   no longer reports an arrival when nothing arrived.

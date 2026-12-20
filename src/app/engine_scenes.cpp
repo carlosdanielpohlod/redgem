@@ -224,14 +224,29 @@ bool Engine::jointed(ObjectId id) const {
 }
 
 // A collider's size is baked into its body: a new one is made at the new size, on the layer and of
-// the type scripts left the old one (a corpse's hit boxes stay off the bullets' layer).
+// the type scripts left the old one (a corpse's hit boxes stay off the bullets' layer), keeping
+// what scripts set on it and how it was moving: its mass, its gravity scale, a dynamic body's
+// velocity and turn, and whether it slept. (A kinematic body's velocity is its scripts' to give
+// again, as they move it.)
 void Engine::rebuild_body(ObjectId id) {
   const std::size_t layer = physics_->layer(id);
   const BodyType type = physics_->body_type(id);
+  const float mass = physics_->mass(id);
+  const float gravity_scale = physics_->gravity_scale(id);
+  const Vec3 velocity = physics_->velocity(id);
+  const Vec3 angular_velocity = physics_->angular_velocity(id);
+  const bool sleeping = physics_->sleeping(id);
   physics_->remove_object(id);
   bodies::create({scene_, scene_desc_}, *physics_, id);
   physics_->set_layer(id, layer);
   if (physics_->body_type(id) != type) physics_->set_body_type(id, type);
+  if (mass > 0.0f) physics_->set_mass(id, mass);
+  physics_->set_gravity_scale(id, gravity_scale);
+  if (is_dynamic(type)) {
+    physics_->set_velocity(id, velocity);
+    physics_->set_angular_velocity(id, angular_velocity);
+  }
+  if (sleeping) physics_->set_sleeping(id, true);
 }
 
 ObjectId Engine::finish_spawn(const std::vector<std::pair<ObjectId, ObjectId>>& copies, const SpawnRequest& request) {
