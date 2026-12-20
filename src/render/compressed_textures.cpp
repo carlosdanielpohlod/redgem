@@ -6,6 +6,7 @@
 #include <iterator>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #if defined(GRAPHICS_API_OPENGL_ES3)
@@ -14,6 +15,7 @@
 #include "external/glad.h"  // raylib's loader: its functions are loaded once raylib opens a window
 #endif
 
+#include "core/block_texture_encoder.hpp"
 #include "render/gl_extras.hpp"
 
 namespace redgem::render_detail {
@@ -88,6 +90,8 @@ unsigned int uploaded_texture(const TranscodedPicture& picture, GLenum format) {
 
 // Each mip level is half as wide and half as tall as the one before.
 constexpr int kMipShrink = 2;
+constexpr int kRgbChannels = 3;
+constexpr int kRgbaChannels = 4;
 
 // The block format the driver compresses a decoded picture into: BC1 for RGB8, BC3 for RGBA8.
 // Anything else stays as it is.
@@ -159,6 +163,103 @@ bool uploadable(const TranscodedPicture& picture) {
   return is_block_compressed(picture.format) && !picture.levels.empty();
 }
 
+// The channels of an RGB8 or RGBA8 picture; 0 for any other format.
+int picture_channels(int pixel_format) {
+  if (pixel_format == PIXELFORMAT_UNCOMPRESSED_R8G8B8) return kRgbChannels;
+  if (pixel_format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) return kRgbaChannels;
+  return 0;
+}
+
+BlockPictureView picture_view(const Image& picture, const std::uint8_t* pixels, int width, int height) {
+  return {pixels, width, height, picture_channels(picture.format)};
+}
+
+bool picture_has_alpha(const Image& picture) {
+  const auto* pixels = static_cast<const std::uint8_t*>(picture.data);
+  return picture_channels(picture.format) == kRgbaChannels &&
+         redgem::picture_has_alpha(picture_view(picture, pixels, picture.width, picture.height));
+}
+
+// The levels of a picture's mip chain: each level's size and where its pixels start.
+struct ChainLevel {
+  int width = 0;
+  int height = 0;
+  std::size_t offset = 0;
+};
+
+std::vector<ChainLevel> chain_levels(const Image& chain) {
+  std::vector<ChainLevel> levels;
+  int width = chain.width;
+  int height = chain.height;
+  std::size_t offset = 0;
+  for (int level = 0; level < chain.mipmaps; ++level) {
+    levels.push_back({width, height, offset});
+    offset += static_cast<std::size_t>(GetPixelDataSize(width, height, chain.format));
+    width = std::max(1, width / kMipShrink);
+    height = std::max(1, height / kMipShrink);
+  }
+  return levels;
+}
+
+void copy_without_alpha(const Image& chain, std::uint8_t* pixels) {
+  const auto* source = static_cast<const std::uint8_t*>(chain.data);
+  std::size_t written = 0;
+  for (const ChainLevel& level : chain_levels(chain)) {
+    const auto texels = static_cast<std::size_t>(level.width) * level.height;
+    for (std::size_t texel = 0; texel < texels; ++texel)
+      for (int channel = 0; channel < kRgbChannels; ++channel)
+        pixels[written++] = source[level.offset + texel * kRgbaChannels + channel];
+  }
+}
+
+// The same chain with its alpha left out, level by level; empty when there is no memory for it.
+// Caller releases it.
+Image without_alpha(const Image& chain) {
+  std::size_t bytes = 0;
+  for (const ChainLevel& level : chain_levels(chain))
+    bytes += static_cast<std::size_t>(level.width) * level.height * kRgbChannels;
+  auto* pixels = static_cast<std::uint8_t*>(MemAlloc(static_cast<unsigned int>(bytes)));
+  if (pixels == nullptr) return Image{};
+  copy_without_alpha(chain, pixels);
+  return {pixels, chain.width, chain.height, chain.mipmaps, PIXELFORMAT_UNCOMPRESSED_R8G8B8};
+}
+
+// The picture as a chain ready to compress: a copy, its alpha left out when it has none in it (so
+// it takes the smaller opaque format), smaller copies made when asked and it brought none.
+// Caller releases it; empty when there is no memory for it.
+Image chain_to_compress(const Image& picture, bool make_mipmaps) {
+  Image chain = ImageCopy(picture);
+  if (!IsImageValid(chain)) return chain;
+  if (picture_channels(picture.format) == kRgbaChannels && !picture_has_alpha(picture)) {
+    const Image opaque = without_alpha(chain);
+    if (IsImageValid(opaque)) {
+      UnloadImage(chain);
+      chain = opaque;
+    }
+  }
+  if (make_mipmaps && chain.mipmaps <= 1) ImageMipmaps(&chain);
+  return chain;
+}
+
+// The chain encoded by the engine's own encoder in the best format it makes for this card;
+// an empty picture when it makes nothing the card takes.
+TranscodedPicture encoded_chain(const Image& chain, bool has_alpha) {
+  TranscodedPicture encoded;
+  encoded.format = encodable_block_format(gpu_texture_support(), has_alpha);
+  encoded.has_alpha = has_alpha;
+  if (!is_block_compressed(encoded.format)) return encoded;
+  const auto* pixels = static_cast<const std::uint8_t*>(chain.data);
+  for (const ChainLevel& level : chain_levels(chain)) {
+    std::vector<std::uint8_t> bytes =
+        encode_block_picture(encoded.format, picture_view(chain, pixels + level.offset, level.width, level.height));
+    if (bytes.empty()) return TranscodedPicture{};
+    encoded.levels.push_back(
+        {ImageSize{static_cast<std::uint32_t>(level.width), static_cast<std::uint32_t>(level.height)},
+         std::move(bytes)});
+  }
+  return encoded;
+}
+
 }  // namespace
 
 const GpuTextureSupport& gpu_texture_support() {
@@ -176,16 +277,28 @@ Texture2D upload_compressed(const TranscodedPicture& picture) {
                    static_cast<int>(picture.levels.size()), format.pixel_format};
 }
 
-Texture2D upload_driver_compressed(const Image& picture) {
-  const std::optional<DriverFormat> format = driver_format(picture.format);
-  if (!format || !driver_compresses()) return Texture2D{};
-  Image chain = ImageCopy(picture);
-  if (chain.mipmaps <= 1) ImageMipmaps(&chain);  // (a color picture brings its own: render/srgb_mipmaps.hpp)
-  const unsigned int id = driver_compressed_texture(chain, *format);
+Texture2D upload_driver_compressed(const Image& picture, bool make_mipmaps) {
+  if (!driver_format(picture.format) || !driver_compresses()) return Texture2D{};
+  Image chain = chain_to_compress(picture, make_mipmaps);
+  if (!IsImageValid(chain)) return Texture2D{};
+  const std::optional<DriverFormat> format = driver_format(chain.format);
+  const unsigned int id = format ? driver_compressed_texture(chain, *format) : 0;
   const int levels = chain.mipmaps;
+  const int compressed_format = format ? format->compressed : 0;
   UnloadImage(chain);
   if (id == 0) return Texture2D{};
-  return Texture2D{id, picture.width, picture.height, levels, format->compressed};
+  return Texture2D{id, picture.width, picture.height, levels, compressed_format};
+}
+
+Texture2D upload_auto_compressed(const Image& picture, bool make_mipmaps) {
+  if (!IsImageValid(picture) || picture_channels(picture.format) == 0) return Texture2D{};
+  const Texture2D by_driver = upload_driver_compressed(picture, make_mipmaps);
+  if (by_driver.id != 0) return by_driver;
+  Image chain = chain_to_compress(picture, make_mipmaps);
+  if (!IsImageValid(chain)) return Texture2D{};
+  const TranscodedPicture encoded = encoded_chain(chain, picture_has_alpha(picture));
+  UnloadImage(chain);
+  return upload_compressed(encoded);
 }
 
 }  // namespace redgem::render_detail

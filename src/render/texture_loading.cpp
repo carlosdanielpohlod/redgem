@@ -163,16 +163,18 @@ std::atomic<int>& texture_cap() {
   static std::atomic<int> cap{kUncappedTextureSize};
   return cap;
 }
-std::atomic<bool>& compressed_by_driver() {
-  static std::atomic<bool> compressed{false};
-  return compressed;
+std::atomic<TextureCompression>& scene_compression() {
+  static std::atomic<TextureCompression> compression{TextureCompression::None};
+  return compression;
 }
 
-// A decoded picture on the card with its smaller copies: compressed by the driver when the game
-// asks for it and the card can, as it is otherwise.
+// A decoded picture on the card with its smaller copies: compressed as the game asks (by the
+// driver, or however the card can), as it is when it cannot be or the game does not ask.
 Texture2D card_texture(const Image& picture) {
-  if (compressed_by_driver().load()) {
-    const Texture2D compressed = upload_driver_compressed(picture);
+  const TextureCompression compression = scene_compression().load();
+  if (compression != TextureCompression::None) {
+    const Texture2D compressed =
+        compression == TextureCompression::Auto ? upload_auto_compressed(picture) : upload_driver_compressed(picture);
     if (compressed.id != 0) return filtered(compressed);
   }
   return plain_texture(picture);
@@ -291,14 +293,18 @@ Texture2D load_picture_file(const std::filesystem::path& folder, const std::stri
   if (!IsImageValid(decoded)) {
     log::warning("picture '" + printable(name) + "' is missing or unreadable; using a checkerboard");
   }
-  const Texture2D texture = texture_or_placeholder(decoded);
+  Texture2D texture{};
+  if (file && IsImageValid(decoded) &&
+      import_settings::texture_settings(*file).compression == import_settings::Compression::Auto)
+    texture = upload_auto_compressed(decoded, decoded.mipmaps > 1);
+  if (texture.id == 0) texture = texture_or_placeholder(decoded);
   UnloadImage(decoded);
   return texture;
 }
 
 void set_scene_texture_limits(const TextureLimits& limits) {
   texture_cap().store(limits.max_size);
-  compressed_by_driver().store(limits.driver_compression);
+  scene_compression().store(limits.compression);
 }
 
 }  // namespace redgem::render_detail
