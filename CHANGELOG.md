@@ -37,6 +37,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   texture slot in the Inspector (or dropped on the editor, then picked), as a PNG, JPEG or WebP
   one can: the scene carries it as it is, through `KHR_texture_basisu` with no plain fallback.
   One bigger than its import settings' `max_size` is refused, since it cannot be scaled down.
+- A dialogue's `{placeholders}` can show the game's own values besides `GameVariables`:
+  `Dialogue.placeholder_source` is a Hash by name or something callable with a placeholder's name,
+  asked only for a name `GameVariables` has no value for (the hero's name, an inventory count, the
+  time of day). It is each machine's own over the network, and lasts until the next level is
+  loaded.
 - `redirects:` in `HTTP.get` and its kin says how many redirects to follow, a whole number up to
   50 (`redirects: 20` for a longer chain than the usual 10, `redirects: 2` to stop sooner);
   `true` and `false` say what they said, and anything else is refused at once.

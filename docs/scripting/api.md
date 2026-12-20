@@ -1165,8 +1165,10 @@ Conversations written in dialogue files (dialogues/<name>.json): lines, choices,
 - `Dialogue.start(String | Symbol | Dialogue::Script name, actor: GameObject, speaker: GameObject | nil = nil) -> Dialogue::Conversation | bool`: starts a conversation of the actor (a player's hero) with the speaker, on that player's machine (true when it went to another); raises on a client *Experimental.*
 - `Dialogue.current -> Dialogue::Conversation | nil`: the conversation this machine's player is in, or nil *Experimental.*
 - `Dialogue.busy? -> bool`: whether this machine's player is in a conversation, or left one this frame *Experimental.*
-- `Dialogue.placeholders -> Hash[Symbol, untyped]`: what a line's, a speaker's and a choice's {placeholders} are filled from: every GameVariable, by its name *Experimental.*
-- `Dialogue.shown(String | Symbol key) -> String`: the text of a dialogue's I18n key with its {placeholders} filled from GameVariables *Experimental.*
+- `Dialogue.placeholders -> Hash[Symbol, untyped]`: what a line's, a speaker's and a choice's {placeholders} can be filled from, by name: every GameVariable, and a Hash placeholder source's values for the names GameVariables has none for (a callable source is asked by name as a text is shown, so its values are not here) *Experimental.*
+- `Dialogue.placeholder_source -> Hash[String | Symbol, untyped] | Proc | nil`: the game's own source of {placeholder} values for the names GameVariables has no value for, or nil *Experimental.*
+- `Dialogue.placeholder_source = Hash[String | Symbol, untyped] | Proc | nil source`: sets the game's own source of {placeholder} values: a Hash by name (read as a text is shown), something callable with a placeholder's name (a String) answering its value (nil: no value), or nil for none; it is this machine's own and lasts until the next level is loaded *Experimental.*
+- `Dialogue.shown(String | Symbol key) -> String`: the text of a dialogue's I18n key with its {placeholders} filled from GameVariables and the placeholder source *Experimental.*
 - `Dialogue.stop -> bool | nil`: ends the conversation this machine's player is in *Experimental.*
 - `Dialogue.on(Symbol event) { (untyped, untyped, untyped) -> void } -> void`: :start, :line and :end |conversation| of this machine's player; :event |name, data, conversation| where effects happen *Experimental.*
 - `Dialogue.load(String | Symbol name) -> Dialogue::Script`: the dialogue of that name, read from its file once (raises for one that is not there or not well made) *Experimental.*

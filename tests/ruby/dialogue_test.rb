@@ -234,6 +234,79 @@ class DialogueTest < RedGemTest::Case
   end
 end
 
+# The game's own source of placeholder values (Dialogue.placeholder_source in dialogue.rb).
+class DialoguePlaceholderTest < RedGemTest::Case
+  PRICE = 5
+  RICH = 12
+
+  def setup
+    Dialogue.__scene_reset
+    GameVariables.replace({})
+    GameVariables.__scene_reset
+    @hero = Talker.new("Hero")
+  end
+
+  # A conversation of one node, as given.
+  def asking(node)
+    Dialogue.start(Dialogue::Script.new("ask", { "start" => "ask", "nodes" => { "ask" => node } }), actor: @hero)
+  end
+
+  def test_a_line_shows_a_hash_placeholder_source_for_what_game_variables_lack
+    long_name = "x" * (GameVariables::MAX_NAME_SIZE + 1)
+    Dialogue.placeholder_source = { "hero" => "Ana", town: "Milltown", price: RICH, long_name => "long" }
+    GameVariables[:price] = PRICE
+    ask = { "speaker" => "{hero} of {town}", "text" => "Costs {price}, {hero} ({missing}) {#{long_name}}",
+            "choices" => [{ "text" => "Pay {price}", "end" => true }] }
+    talk = asking(ask)
+    assert_equal ["Ana of Milltown", "Costs #{PRICE}, Ana ({missing}) long", ["Pay #{PRICE}"]],
+                 [talk.speaker_name, talk.text, talk.choices.map(&:text)],
+                 "GameVariables answer first, and a name nothing has shows as written"
+    assert_equal({ hero: "Ana", town: "Milltown", price: PRICE, long_name.to_sym => "long" }, Dialogue.placeholders)
+  end
+
+  def test_a_hash_placeholder_source_is_read_as_the_line_is_shown
+    values = { hero: "Ana", free: false, none: 0, gone: nil }
+    Dialogue.placeholder_source = values
+    talk = asking({ "text" => "{hero}: free={free} none={none} gone={gone}", "end" => true })
+    assert_equal "Ana: free=false none=0 gone={gone}", talk.text, "false and 0 are values, nil is none"
+    values[:hero] = "Bia"
+    assert_equal "Bia: free=false none=0 gone={gone}", talk.text
+    Dialogue.placeholder_source = nil
+    assert_equal "{hero}: free={free} none={none} gone={gone}", talk.text
+  end
+
+  def test_a_callable_placeholder_source_is_asked_by_name_only_for_what_is_missing
+    asked = []
+    Dialogue.placeholder_source = lambda do |name|
+      asked << name
+      name == "gold" ? RICH : nil
+    end
+    GameVariables.replace(price: PRICE, free: false)
+    talk = asking({ "text" => "Costs {price}; free={free}; you have {gold} of {gold} ({missing})", "end" => true })
+    assert_equal "Costs #{PRICE}; free=false; you have #{RICH} of #{RICH} ({missing})", talk.text
+    assert_equal %w[gold missing], asked, "GameVariables answer first, and a name is asked once"
+  end
+
+  def test_a_callable_placeholder_source_is_asked_again_as_the_line_is_shown
+    gold = RICH
+    Dialogue.placeholder_source = ->(name) { name == "gold" ? gold : nil }
+    talk = asking({ "text" => "You have {gold}", "end" => true })
+    assert_equal "You have #{RICH}", talk.text
+    gold = 1
+    assert_equal "You have 1", talk.text
+  end
+
+  def test_a_placeholder_source_is_a_hash_a_callable_or_nil
+    error = assert_raises(ArgumentError) { Dialogue.placeholder_source = "Ana" }
+    assert error.message.include?("Dialogue.placeholder_source")
+    assert_raises(ArgumentError) { Dialogue.placeholder_source = PRICE }
+    Dialogue.placeholder_source = ->(_name) { "Ana" }
+    assert_equal({}, Dialogue.placeholders, "a callable source is not listed")
+    Dialogue.__scene_reset
+    assert_nil Dialogue.placeholder_source, "it lasts until the next level, as Dialogue.on does"
+  end
+end
+
 # The values every player shares (game_variables.rb).
 class GameVariablesTest < RedGemTest::Case
   def setup

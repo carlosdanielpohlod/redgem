@@ -1,7 +1,8 @@
 # Conversations with the people of a game, written in dialogue files: dialogues/<name>.json, each a
 # set of lines (nodes) that lead to one another, some with choices for the player. Their texts are
-# I18n keys, whose {placeholders} show GameVariables (see Dialogue.placeholders); conditions and
-# effects read and change GameVariables and quest stages:
+# I18n keys, whose {placeholders} show GameVariables or the game's own placeholder source (see
+# Dialogue.placeholder_source); conditions and effects read and change GameVariables and quest
+# stages:
 #
 #   {
 #     "start": "hello",
@@ -34,9 +35,11 @@
 module Dialogue
   EVENTS = %i[start line end event].freeze
   PLACEHOLDER_START = "{".freeze
+  PLACEHOLDER_END = "}".freeze
   @handlers = {}
   @scripts = {}
   @mirrors = {}   # on the host: the conversations of the other players, by their machine's id
+  @placeholder_source = nil
 
   class << self
     # What reads and changes quest stages: an object with stage(name) and set_stage(name, stage,
@@ -84,15 +87,47 @@ module Dialogue
       (@handlers[event] ||= []) << block
     end
 
-    # What a line's {placeholders} are filled from: every GameVariable, by its name ("Bread costs
-    # {price}" with GameVariables[:price] = 5 shows "Bread costs 5").
-    def placeholders = GameVariables.to_h.transform_keys(&:to_sym)
+    # The game's own source of {placeholder} values, for the names GameVariables has no value for:
+    # a Hash by name (String or Symbol keys, read as the text is shown, so changing it changes
+    # what shows), something callable with a placeholder's name (a String) answering its value, or
+    # nil for none:
+    #
+    #   Dialogue.placeholder_source = { hero: "Ana" }   # "Hello, {hero}" shows "Hello, Ana"
+    #
+    # A nil value is no value: the placeholder shows as written. The source is this machine's own
+    # (over the network each machine fills from its source, where GameVariables are the shared
+    # ones), and it lasts until the next level is loaded, as what Dialogue.on registers.
+    attr_reader :placeholder_source
 
-    # The text of a line's, a speaker's or a choice's I18n key, its {placeholders} filled (the
-    # GameVariables are gathered only for a text that has a placeholder: a box reads it every frame).
+    def placeholder_source=(source)
+      unless source.nil? || source.is_a?(Hash) || source.respond_to?(:call)
+        raise ArgumentError, "Dialogue.placeholder_source is a Hash, something callable with a " \
+                             "placeholder's name, or nil, not #{source.inspect}"
+      end
+
+      @placeholder_source = source
+    end
+
+    # What a line's {placeholders} can be filled from, by name ("Bread costs {price}" with
+    # GameVariables[:price] = 5 shows "Bread costs 5"): every GameVariable, and a Hash placeholder
+    # source's values for the names GameVariables has none for. (A callable source is asked by
+    # name as a text is shown, so its values are not here.)
+    def placeholders
+      values = {}
+      source_placeholders(values) if @placeholder_source.is_a?(Hash)
+      GameVariables.to_h.each { |name, value| values[name.to_sym] = value }
+      values
+    end
+
+    # The text of a line's, a speaker's or a choice's I18n key, its {placeholders} filled: from
+    # GameVariables, and for a name they have no value for, from the placeholder source. (Only the
+    # names the text asks for are looked up: a box reads it every frame.)
     def shown(key)
       text = I18n.t(key)
-      text.include?(PLACEHOLDER_START) ? I18n.t(key, **placeholders) : text
+      return text unless text.include?(PLACEHOLDER_START)
+
+      values = placeholder_values(text)
+      values.empty? ? text : I18n.t(key, **values)
     end
 
     # This machine's player's last conversation, or nil.
@@ -148,9 +183,68 @@ module Dialogue
       @handlers = {}
       @scripts = {}
       @mirrors = {}
+      @placeholder_source = nil
     end
 
     private
+
+    # A Hash placeholder source's values into `values`, by name, for the names it has one for.
+    def source_placeholders(values)
+      @placeholder_source.each_key { |name| source_placeholder(values, name) }
+    end
+
+    def source_placeholder(values, name)
+      return unless name.is_a?(String) || name.is_a?(Symbol)
+
+      value = source_value(name.to_s)
+      values[name.to_sym] = value unless value.nil? || name.to_s.empty?
+    end
+
+    # The values of the {placeholders} a text asks for, by name: the ones that have a value.
+    def placeholder_values(text)
+      values = {}
+      placeholder_names(text).each do |name|
+        value = placeholder_value(name)
+        values[name.to_sym] = value unless value.nil?
+      end
+      values
+    end
+
+    # A placeholder's value: its GameVariable, else the placeholder source's, else nil.
+    def placeholder_value(name)
+      value = GameVariables[name] if GameVariables.name?(name)
+      value.nil? ? source_value(name) : value
+    end
+
+    # The placeholder source's value for a name, or nil when it has none (or there is none).
+    def source_value(name)
+      case @placeholder_source
+      when Hash then hash_value(name)
+      when nil then nil
+      else @placeholder_source.call(name)
+      end
+    end
+
+    # A Hash placeholder source's value for a name: its String key, else its Symbol key.
+    def hash_value(name)
+      return @placeholder_source[name] if @placeholder_source.key?(name)
+
+      symbol = name.to_sym
+      @placeholder_source[symbol] if @placeholder_source.key?(symbol)
+    end
+
+    # The names a text's {placeholders} ask for, each once, read as they are filled (see
+    # fill_placeholders in src/core/text_placeholders.cpp): from a "{" to the next "}".
+    def placeholder_names(text)
+      names = []
+      from = 0
+      while (start = text.index(PLACEHOLDER_START, from)) && (finish = text.index(PLACEHOLDER_END, start))
+        name = text[(start + 1)...finish]
+        names << name unless name.empty? || names.include?(name)
+        from = finish + 1
+      end
+      names
+    end
 
     def ended(conversation)
       @current = nil
