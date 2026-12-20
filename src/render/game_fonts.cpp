@@ -308,11 +308,7 @@ std::optional<PlacedGlyph> GameFonts::placed_glyph(const Face& face, const Shape
   return placed;
 }
 
-FontPiece GameFonts::piece_of(const ShapedRun& shaped, Face& face, float size, float spacing) {
-  FontPiece piece;
-  piece.text = shaped.run->text;
-  if (!face.failed) piece.texture = &face.font.texture;
-  const float between = script_takes_letter_spacing(shaped.run->script) ? spacing : 0.0f;
+void GameFonts::place_glyphs(FontPiece& piece, const ShapedRun& shaped, Face& face, float size, float between) {
   float pen = 0.0f;
   bool first = true;
   for (const ShapedGlyph& glyph : shaped.glyphs) {
@@ -322,6 +318,14 @@ FontPiece GameFonts::piece_of(const ShapedRun& shaped, Face& face, float size, f
     pen += glyph.x_advance * size;
   }
   piece.width = pen;
+}
+
+FontPiece GameFonts::piece_of(const ShapedRun& shaped, Face& face, float size, float spacing) {
+  FontPiece piece;
+  piece.text = shaped.run->text;
+  const float between = script_takes_letter_spacing(shaped.run->script) ? spacing : 0.0f;
+  place_glyphs(piece, shaped, face, size, between);
+  if (!face.failed && !piece.glyphs.empty()) piece.texture = &face.font.texture;
   return piece;
 }
 

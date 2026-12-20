@@ -110,15 +110,15 @@ TEST_CASE("queued text remains visible when a later line grows the font atlas") 
 }
 
 TEST_CASE("font glyph growth is bounded and changing games resets the glyph budget") {
-  constexpr int kRequestedLetters = 4096;
-  constexpr int kFirstRequested = 0x0100;
+  constexpr int kFirstRequested = 0x20;
+  constexpr int kPastLastRequested = 0x3000;  // more distinct glyphs than an atlas holds
   constexpr int kLargestAtlas = 2048;
   RenderStage stage;
   GameFonts fonts;
   std::string many;
-  for (int i = 0; i < kRequestedLetters; ++i) {
+  for (int i = kFirstRequested; i < kPastLastRequested; ++i) {
     int bytes = 0;
-    const char* encoded = CodepointToUTF8(kFirstRequested + i, &bytes);
+    const char* encoded = CodepointToUTF8(i, &bytes);
     many.append(encoded, static_cast<std::size_t>(bytes));
   }
   const Font& bounded = fonts.get("", many);

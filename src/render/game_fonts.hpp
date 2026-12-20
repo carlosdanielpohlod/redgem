@@ -103,6 +103,7 @@ class GameFonts {
   std::vector<ShapedRun> shape_runs(const std::vector<TextRun>& runs, const std::vector<Face*>& faces);
   void hold_glyphs(const std::vector<ShapedRun>& shaped, const std::vector<Face*>& faces);
   FontPiece piece_of(const ShapedRun& shaped, Face& face, float size, float spacing);
+  static void place_glyphs(FontPiece& piece, const ShapedRun& shaped, Face& face, float size, float between);
   std::vector<FontPiece> pieces_of(const std::vector<ShapedRun>& shaped, const std::vector<Face*>& faces, float size,
                                    float spacing);
   // Where a glyph is in its face's atlas; the face's '?' when the glyph has no room there.
