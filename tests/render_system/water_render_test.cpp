@@ -8,6 +8,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <limits>
 
@@ -19,6 +21,7 @@
 #include "render/water_ripple_packet.hpp"
 #include "render_system/render_stage.hpp"
 #include "scene/shapes/primitives.hpp"
+#include "temp_dirs.hpp"
 
 using namespace redgem;
 using redgem::test::Picture;
@@ -1448,7 +1451,8 @@ std::string water_probe_source(const char* main) {
   const char* inputs =
       "\n#define WATER\nconst float MIN_ROUGHNESS = 0.045;\n"
       "const float EPSILON = 0.0001;\nvec3 "
-      "fragPosition;\nfloat roughness = 0.07;\n";
+      "fragPosition;\nfloat roughness = 0.07;\nconst float REFLECTION_MAX_LOD = 6.0;\nbool waterFlows() { return "
+      "false; }\nvec3 fresnel(float c, vec3 f0) { return f0 + (1.0 - f0) * pow(1.0 - c, 5.0); }\n";
   return std::string(shaders::kDesktopVersionLine) + "\n" + shaders::kWaterWaves + shaders::kWaterFilter + inputs +
          water.substr(0, end) + "\n#endif\n" + main;
 }
@@ -2384,6 +2388,60 @@ void main() {
 }
 )GLSL";
 
+// The groups the ripples come in: none on a pond; on a sea each ripple is strong here and weak there,
+// with as much slope in all as it had.
+constexpr const char* kRippleGroupProbeMain = R"GLSL(
+out vec4 finalColor;
+const float PROBE_SPACING = 0.7;  // meters between samples
+const int PROBE_PLACES = 64;      // along a line, for the mean of the strengths' squares
+const float PROBE_STRONG = 1.2;
+const float PROBE_WEAK = 0.6;
+const float PROBE_ENERGY_TOLERANCE = 0.3;
+const vec3 PROBE_POND = vec3(0.08, 3.0, 1.0);
+const vec3 PROBE_SEA = vec3(1.7, 30.0, 1.0);
+void main() {
+  vec4 ripple = WATER_DETAIL_COMPONENTS[int(gl_FragCoord.y) % WATER_DETAIL_COUNT];
+  vec2 from = gl_FragCoord.xy * PROBE_SPACING;
+  waterWaves = PROBE_POND;
+  WaterGroup still = waterGroup(from, ripple, 1.0);
+  waterWaves = PROBE_SEA;
+  ripple.z *= waterDetailStretch();
+  float strongest = 0.0;
+  float weakest = 1.0;
+  float energy = 0.0;
+  for (int i = 0; i < PROBE_PLACES; ++i) {
+    vec2 p = from + vec2(3.1, 7.3) * ripple.z * float(i);
+    float strength = waterGroup(p, ripple, 1.0).strength;
+    strongest = max(strongest, strength);
+    weakest = min(weakest, strength);
+    energy += strength * strength / float(PROBE_PLACES);
+  }
+  bool pondEven = still.strength == 1.0 && still.shift == 0.0;
+  bool seaGrouped = strongest > PROBE_STRONG && weakest < PROBE_WEAK;
+  finalColor = vec4(pondEven ? 1.0 : 0.0, seaGrouped ? 1.0 : 0.0, abs(energy - 1.0) < PROBE_ENERGY_TOLERANCE ? 1.0 : 0.0, 1.0);
+}
+)GLSL";
+
+// Slopes all round, those that face away from the eye too: what is mirrored comes from over the
+// horizon, off a slope the eye sees, and one that does so already is left alone.
+constexpr const char* kMirrorNormalProbeMain = R"GLSL(
+out vec4 finalColor;
+const float PROBE_SIDE = 96.0;
+const float PROBE_STEEPEST = 4.0;
+const float PROBE_TOLERANCE = 0.0001;
+void main() {
+  vec2 at = gl_FragCoord.xy / PROBE_SIDE;
+  vec3 v = normalize(vec3(1.0, at.x + 0.01, 0.2));
+  vec3 n = normalize(vec3((at.y * 2.0 - 1.0) * PROBE_STEEPEST, 1.0, 0.1));
+  vec3 mirror = waterMirrorNormal(n, v);
+  bool seen = dot(mirror, v) > 0.0;
+  bool overHorizon = reflect(-v, mirror).y >= -PROBE_TOLERANCE;
+  bool turned = dot(n, v) < WATER_LEAST_FACING || reflect(-v, n).y < 0.0;
+  bool shared = abs(waterMirrorShare(n, v) - fresnel(dot(mirror, v), vec3(WATER_F0)).x) < PROBE_TOLERANCE;
+  finalColor = vec4(seen && shared ? 1.0 : 0.0, overHorizon ? 1.0 : 0.0, turned || length(mirror - n) < PROBE_TOLERANCE ? 1.0 : 0.0, 1.0);
+}
+)GLSL";
+
 std::string with_own_waves(std::string source) {
   const std::string told = "uniform vec3 waterWaves;";
   const auto at = source.find(told);
@@ -2405,6 +2463,134 @@ TEST_CASE("an open sea's ripples reach its shortest waves and do not weave a gri
   CHECK(whole(probe, &::Color::r) == probe.pixels.size());
   CHECK(whole(probe, &::Color::g) == probe.pixels.size());
   CHECK(whole(probe, &::Color::b) > probe.pixels.size() / 2);
+}
+
+TEST_CASE("an open sea's ripples come in groups, and a pond's are even") {
+  RenderStage stage;
+  const Picture probe = own_waves_probe(with_own_waves(water_probe_source(kRippleGroupProbeMain)));
+  CHECK(std::all_of(probe.pixels.begin(), probe.pixels.end(), detail_probe_passed));
+}
+
+TEST_CASE("a wave that faces away from the eye mirrors the sky too") {
+  RenderStage stage;
+  const Picture probe = own_waves_probe(water_probe_source(kMirrorNormalProbeMain));
+  CHECK(std::all_of(probe.pixels.begin(), probe.pixels.end(), detail_probe_passed));
+}
+
+namespace {
+
+constexpr int kCloudySkyWide = 512;
+constexpr int kCloudySkyHigh = 256;
+constexpr int kCloudWide = 12;                 // texels: each cloud, and each gap
+constexpr unsigned char kCloud = 200;          // of a radiance's 256 steps
+constexpr unsigned char kGap = 30;             // the blue between them
+constexpr unsigned char kCloudExponent = 128;  // Radiance's exponent for values under 1
+constexpr float kSeaWide = 600.0f;
+constexpr Vec3 kOverTheSea{0.0f, 14.0f, 40.0f};
+constexpr float kSeaWaveHeight = 1.7f;
+constexpr float kSeaWavelength = 30.0f;
+constexpr int kAllRound = 7;        // frames: the surroundings are captured one cube face a frame
+constexpr int kHardStep = 14;       // of 255, from a pixel to the one under it
+constexpr float kSeaRegion = 0.7f;  // down the picture, from where the sea is near
+
+struct SkyTexel {
+  int x = 0;
+  int y = 0;  // down from the zenith
+};
+
+// A sky picture, its texels' red and green as `bright` says.
+std::filesystem::path sky_picture(const std::function<unsigned char(SkyTexel)>& bright) {
+  const std::filesystem::path images = redgem::test::temp_root() / "redgem_sea_sky";
+  std::filesystem::create_directories(images);
+  std::ofstream out(images / "sea_sky.hdr", std::ios::binary);
+  out << "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y " << kCloudySkyHigh << " +X " << kCloudySkyWide << "\n";
+  for (int texel = 0; texel < kCloudySkyWide * kCloudySkyHigh; ++texel) {
+    const unsigned char level = bright({texel % kCloudySkyWide, texel / kCloudySkyWide});
+    const unsigned char pixel[] = {level, level, kCloud, kCloudExponent};
+    out.write(reinterpret_cast<const char*>(pixel), sizeof(pixel));
+  }
+  return images;
+}
+
+// Clouds with hard edges, all round.
+unsigned char cloudy(SkyTexel at) { return (at.x / kCloudWide + at.y / kCloudWide) % 2 == 0 ? kCloud : kGap; }
+
+SceneDesc open_sea() {
+  SceneDesc desc = pond();
+  desc.materials[0].water.wave_height = kSeaWaveHeight;
+  desc.materials[0].water.wavelength = kSeaWavelength;
+  desc.nodes[0].local.scale = {kSeaWide, 1.0f, kSeaWide};
+  desc.nodes[1].local.position.y = -kSeaWide;
+  desc.nodes[2] = redgem::test::camera_at(kOverTheSea);
+  desc.nodes[kEnvironmentNode].props["sky_image"] = std::string("sea_sky");
+  desc.nodes[kEnvironmentNode].props["ambient"] = 1.0;
+  desc.nodes[kEnvironmentNode].props["grain"] = 0.0;
+  return desc;
+}
+
+// The share of the near sea's pixels that are plainly lighter or darker than the one under them.
+float hard_steps(const Picture& picture) {
+  std::size_t hard = 0;
+  std::size_t all = 0;
+  for (int y = static_cast<int>(picture.height * kSeaRegion); y + 1 < picture.height; ++y) {
+    for (int x = 0; x < picture.width; ++x, ++all) {
+      const auto at = static_cast<std::size_t>(y * picture.width + x);
+      const int step = picture.pixels[at].g - picture.pixels[at + static_cast<std::size_t>(picture.width)].g;
+      if (std::abs(step) > kHardStep) ++hard;
+    }
+  }
+  return static_cast<float>(hard) / static_cast<float>(all);
+}
+
+}  // namespace
+
+TEST_CASE("the clouds an open sea mirrors do not cut it into hard-edged patches") {
+  constexpr float kMostHard = 0.003f;
+  RenderStage stage;
+  stage.set_images_dir(sky_picture(cloudy));
+  stage.set_clock(0.0);
+  const SceneDesc desc = open_sea();
+  stage.upload(desc);
+  const Scene scene = Scene::from_desc(desc);
+  for (int frame = 1; frame < kAllRound; ++frame) stage.draw(scene, "water_sea_clouds");
+  const float hard = hard_steps(stage.draw(scene, "water_sea_clouds"));
+  INFO("Share of hard steps: ", hard);
+  CHECK(hard < kMostHard);
+}
+
+namespace {
+
+constexpr float kFarSeaTop = 0.14f;  // of the picture, down from its top: under the horizon
+constexpr float kFarSeaBottom = 0.2f;
+
+// The far sea under a bright sky whose lower half, under the horizon, is as bright as `ground`.
+double far_sea_over(unsigned char ground) {
+  RenderStage stage;
+  stage.set_images_dir(sky_picture([ground](SkyTexel at) { return at.y < kCloudySkyHigh / 2 ? kCloud : ground; }));
+  stage.set_clock(0.0);
+  const SceneDesc desc = open_sea();
+  stage.upload(desc);
+  const Scene scene = Scene::from_desc(desc);
+  const std::string name = "water_sea_ground_" + std::to_string(ground);
+  for (int frame = 1; frame < kAllRound; ++frame) stage.draw(scene, name.c_str());
+  const Picture picture = stage.draw(scene, name.c_str());
+  double sum = 0.0;
+  int count = 0;
+  for (int y = static_cast<int>(picture.height * kFarSeaTop); y < picture.height * kFarSeaBottom; ++y) {
+    for (int x = 0; x < picture.width; ++x, ++count)
+      sum += picture.pixels[static_cast<std::size_t>(y * picture.width + x)].g;
+  }
+  return sum / count;
+}
+
+}  // namespace
+
+TEST_CASE("a far open sea does not mirror what is under the horizon") {
+  constexpr double kMostTint = 6.0;  // of 255
+  const double over_dark = far_sea_over(0);
+  const double over_bright = far_sea_over(kCloud);
+  INFO("Far sea over dark ground: ", over_dark, "; over bright ground: ", over_bright);
+  CHECK(std::abs(over_bright - over_dark) < kMostTint);
 }
 
 TEST_CASE("water mirrors the sky over the horizon, blurred on an open sea") {

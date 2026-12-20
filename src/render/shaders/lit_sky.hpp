@@ -43,9 +43,8 @@ vec2 panoramaUv(vec3 d) {
   return vec2(fastAtan2(d.x, -d.z) / TWO_PI + HALF, fastAsin(clamp(d.y, -1.0, 1.0)) / PI + HALF);
 }
 
-vec3 surroundings(vec3 direction, float lod) {
-  return min(textureLod(reflectionMap, panoramaUv(direction), lod).rgb, vec3(MAX_REFLECTION));
-}
+vec3 surroundingsAt(vec2 uv, float lod) { return min(textureLod(reflectionMap, uv, lod).rgb, vec3(MAX_REFLECTION)); }
+vec3 surroundings(vec3 direction, float lod) { return surroundingsAt(panoramaUv(direction), lod); }
 
 // The sky as surfaces see it: ground color below the horizon, horizon color turning into the
 // zenith color above. `blur` widens the seam for rough surfaces.
@@ -95,8 +94,9 @@ vec3 lightAround(vec3 n, vec3 skyShare, float aroundShare) {
 
 vec3 lightAround(vec3 n) { return lightAround(n, vec3(skyOpen), skyOpen); }
 
-// What a surface reflects of the light around it, besides the sun and the lamps.
-vec3 ambientLight(vec3 n, vec3 v, vec3 albedo, vec3 f0, float rough, float metal) {
+// What a surface reflects of the light around it, besides the sun and the lamps: `around` is what it
+// mirrors of the captured surroundings (only read once they have been: reflectionStrength).
+vec3 ambientLight(vec3 n, vec3 v, vec3 albedo, vec3 f0, float rough, float metal, vec3 around) {
   float share = specularShare(metal);
   vec3 f = share * fresnel(max(dot(n, v), 0.0), f0);
   vec3 mirror = reflect(-v, n);
@@ -108,7 +108,7 @@ vec3 ambientLight(vec3 n, vec3 v, vec3 albedo, vec3 f0, float rough, float metal
   vec3 reflected = sky(mirror, rough * ROUGH_SKY_BLUR);
 #endif
   if (reflectionStrength > 0.0) {
-    reflected = mix(reflected, surroundings(mirror, rough * REFLECTION_MAX_LOD), reflectionStrength);
+    reflected = mix(reflected, around, reflectionStrength);
   }
   reflected *= skyOpen;
   vec3 diffuseAmbient = (1.0 - f) * (1.0 - metal) * albedo * fromAround;
@@ -119,6 +119,10 @@ vec3 ambientLight(vec3 n, vec3 v, vec3 albedo, vec3 f0, float rough, float metal
 #else
   return diffuseAmbient + f * reflected * (1.0 - rough * ROUGH_SPECULAR_DAMPING);
 #endif
+}
+vec3 ambientLight(vec3 n, vec3 v, vec3 albedo, vec3 f0, float rough, float metal) {
+  vec3 around = reflectionStrength > 0.0 ? surroundings(reflect(-v, n), rough * REFLECTION_MAX_LOD) : vec3(0.0);
+  return ambientLight(n, v, albedo, f0, rough, metal, around);
 }
 )GLSL";
 

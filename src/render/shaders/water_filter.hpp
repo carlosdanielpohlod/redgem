@@ -50,6 +50,28 @@ float waterDetailStretch() {
 // each unit of slope: straight waves that cross unmoved weave a regular grid, which a wide sunlit sea
 // shows. None on a pond, whose ripples are a few centimeters long.
 const float WATER_DETAIL_DRAG = 1.1;
+// How much of an open sea a water is: 0 a pond, toward 1 the longer its waves are.
+float waterOpenness() { return 1.0 - 1.0 / waterDetailStretch(); }
+// An open sea's ripples come in groups, as a real one's do: each strong here and weak a few crests on,
+// in places of its own, its crests wandering. Even trains of them weave a regular grid over the sea.
+const float WATER_GROUP_DEPTH = 1.5;
+const float WATER_GROUP_MEAN_SQUARE = 0.25;  // of the product of two sines
+const vec2 WATER_GROUP_FREQUENCY = vec2(0.17, 0.113);  // along and across the ripple, of its own
+const float WATER_GROUP_WANDER = 1.3;  // radians
+const float WATER_WANDER_FREQUENCY = 0.19;
+struct WaterGroup {
+  float strength;  // times the ripple's height
+  float shift;     // radians its phase is moved
+};
+WaterGroup waterGroup(vec2 p, vec4 component, float offset) {
+  float k = WATER_TAU / component.z;
+  vec2 at = vec2(dot(p, component.xy), dot(p, vec2(-component.y, component.x))) * k;
+  vec2 group = sin(at * WATER_GROUP_FREQUENCY + vec2(offset, offset * 2.0));
+  float depth = WATER_GROUP_DEPTH * waterOpenness();
+  float strength = (1.0 + depth * group.x * group.y) / sqrt(1.0 + depth * depth * WATER_GROUP_MEAN_SQUARE);
+  float wander = sin(at.y * WATER_WANDER_FREQUENCY + offset * 3.0 + group.x);
+  return WaterGroup(strength, WATER_GROUP_WANDER * waterOpenness() * wander);
+}
 WaterWaveNormal waterFilteredDetailShape(vec2 p, float clock) {
   float longer = waterDetailStretch();
   WaterWaveNormal detail = WaterWaveNormal(vec2(0.0), 0.0);
@@ -58,7 +80,9 @@ WaterWaveNormal waterFilteredDetailShape(vec2 p, float clock) {
     vec4 component = WATER_DETAIL_COMPONENTS[index];
     component.z *= longer;
     vec2 carried = p + detail.slope * (drag * component.z);
-    detail = waterAddNormals(detail, waterFilteredDetailWave(carried, clock, component, WATER_DETAIL_PHASES[index]));
+    WaterGroup group = waterGroup(p, component, WATER_DETAIL_PHASES[index]);
+    component.w *= group.strength;
+    detail = waterAddNormals(detail, waterFilteredDetailWave(carried, clock, component, WATER_DETAIL_PHASES[index] + group.shift));
   }
   return detail;
 }
