@@ -352,54 +352,82 @@ std::optional<std::string> read_bytes(std::ifstream& file, std::size_t bytes) {
 
 // A little-endian word of a `.glb` header, at `at` in it.
 std::uint32_t glb_word(const std::string& header, std::size_t at) {
+  constexpr std::size_t kBitsPerByte = 8;
   std::uint32_t word = 0;
   for (std::size_t byte = 0; byte < sizeof(word); ++byte)
-    word |= static_cast<std::uint32_t>(static_cast<unsigned char>(header[at + byte])) << (byte * 8);
+    word |= static_cast<std::uint32_t>(static_cast<unsigned char>(header[at + byte])) << (byte * kBitsPerByte);
   return word;
 }
 
-// The glTF JSON of a model file, or nothing when it is not one this reader takes: a `.gltf`
-// file whole, or a `.glb` file's first chunk when that chunk is its JSON. Past
-// `kMostModelBytesRead` bytes it is left unread, as a search does not load a model.
-std::optional<std::string> model_json(const fs::path& file) {
-  const std::string extension = lowered(file.extension().string());
-  if (extension != ".glb" && extension != ".gltf") return std::nullopt;
-  std::ifstream model(file, std::ios::binary);
-  if (!model) return std::nullopt;
-  if (extension == ".gltf") {
-    model.seekg(0, std::ios::end);
-    const std::streamoff size = model.tellg();
-    if (size < 0 || static_cast<std::size_t>(size) > kMostModelBytesRead) return std::nullopt;
-    model.seekg(0);
-    return read_bytes(model, static_cast<std::size_t>(size));
-  }
-  // A `.glb` file: magic, version and length, then its first chunk's length and kind.
+// A `.gltf` file whole, or nothing when it is past `kMostModelBytesRead` bytes: a search does
+// not load a model.
+std::optional<std::string> gltf_json(std::ifstream& model) {
+  model.seekg(0, std::ios::end);
+  const std::streamoff size = model.tellg();
+  if (size < 0 || static_cast<std::size_t>(size) > kMostModelBytesRead) return std::nullopt;
+  model.seekg(0);
+  return read_bytes(model, static_cast<std::size_t>(size));
+}
+
+// A `.glb` file's first chunk when that chunk is its JSON, or nothing when it is not, or is
+// past `kMostModelBytesRead` bytes.
+std::optional<std::string> glb_json(std::ifstream& model) {
+  // Magic, version and length, then its first chunk's length and kind.
   constexpr std::size_t kHeaderBytes = 20;
   constexpr std::size_t kChunkLengthAt = 12;
   constexpr std::size_t kChunkKindAt = 16;
+  constexpr std::size_t kWordBytes = 4;
   const std::optional<std::string> header = read_bytes(model, kHeaderBytes);
-  if (!header || header->compare(0, 4, "glTF") != 0 || header->compare(kChunkKindAt, 4, "JSON") != 0)
+  if (!header || header->compare(0, kWordBytes, "glTF") != 0 || header->compare(kChunkKindAt, kWordBytes, "JSON") != 0)
     return std::nullopt;
   const std::uint32_t chunk = glb_word(*header, kChunkLengthAt);
   if (chunk > kMostModelBytesRead) return std::nullopt;
   return read_bytes(model, chunk);
 }
 
-// The names of the meshes inside a model file, each once in the order its glTF holds them: a
-// mesh with no name, or a file that is no glTF this reader takes, gives none.
+// The glTF JSON of a model file, or nothing when it is not one this reader takes.
+std::optional<std::string> model_json(const fs::path& file) {
+  const std::string extension = lowered(file.extension().string());
+  if (extension != ".glb" && extension != ".gltf") return std::nullopt;
+  std::ifstream model(file, std::ios::binary);
+  if (!model) return std::nullopt;
+  return extension == ".gltf" ? gltf_json(model) : glb_json(model);
+}
+
+// A mesh's name in its glTF, or nothing when it has none worth listing.
+std::optional<std::string> mesh_name(const nlohmann::json& mesh) {
+  if (!mesh.is_object() || !mesh.contains("name") || !mesh["name"].is_string()) return std::nullopt;
+  std::string name = mesh["name"].get<std::string>();
+  if (name.empty()) return std::nullopt;
+  return name;
+}
+
+// The names of a glTF's meshes, each once in the order it holds them.
+std::vector<std::string> mesh_names_of(const nlohmann::json& gltf) {
+  std::vector<std::string> names;
+  for (const nlohmann::json& mesh : gltf["meshes"]) {
+    if (names.size() >= kMostInsideNames) break;
+    const std::optional<std::string> name = mesh_name(mesh);
+    if (name && std::find(names.begin(), names.end(), *name) == names.end()) names.push_back(*name);
+  }
+  return names;
+}
+
+// The names of the meshes inside a model file: a file that is no glTF this reader takes
+// gives none.
 std::vector<std::string> model_mesh_names(const fs::path& file) {
   const std::optional<std::string> text = model_json(file);
   if (!text) return {};
   const nlohmann::json gltf = nlohmann::json::parse(*text, nullptr, false);
   if (!gltf.is_object() || !gltf.contains("meshes") || !gltf["meshes"].is_array()) return {};
-  std::vector<std::string> names;
-  for (const nlohmann::json& mesh : gltf["meshes"]) {
-    if (names.size() >= kMostInsideNames) break;
-    if (!mesh.is_object() || !mesh.contains("name") || !mesh["name"].is_string()) continue;
-    const std::string name = mesh["name"].get<std::string>();
-    if (!name.empty() && std::find(names.begin(), names.end(), name) == names.end()) names.push_back(name);
-  }
-  return names;
+  return mesh_names_of(gltf);
+}
+
+// The names inside an asset that has them: a script's definitions, a model's meshes.
+void fill_inside_names(const fs::path& game_dir, AssetEntry& asset) {
+  if (asset.kind == AssetKind::Script) asset.inside = script_defined_names(game_dir / asset.path);
+  if (asset.kind == AssetKind::Model || asset.kind == AssetKind::Prefab)
+    asset.inside = model_mesh_names(game_dir / asset.path);
 }
 
 SearchFields asset_fields(const AssetEntry& asset) {
@@ -494,11 +522,7 @@ GameAssets game_assets(const fs::path& game_dir, std::size_t most_of_a_kind) {
   for (const KindFolder& kind : kKindFolders) {
     if (add_kind(game_dir, kind, most_of_a_kind, assets.entries)) assets.cut_short.push_back(kind.kind);
   }
-  for (AssetEntry& asset : assets.entries) {
-    if (asset.kind == AssetKind::Script) asset.inside = script_defined_names(game_dir / asset.path);
-    if (asset.kind == AssetKind::Model || asset.kind == AssetKind::Prefab)
-      asset.inside = model_mesh_names(game_dir / asset.path);
-  }
+  for (AssetEntry& asset : assets.entries) fill_inside_names(game_dir, asset);
   std::sort(assets.entries.begin(), assets.entries.end(),
             [](const AssetEntry& a, const AssetEntry& b) { return a.path < b.path; });
   return assets;

@@ -160,6 +160,9 @@ class RelayServer {
   void wait_on(Member& member, float seconds);
   // Takes what arrived out of what the member may send; over it, the member is let go (false).
   bool charge(Member& member, std::size_t bytes);
+  // Lets a member go: one in a room is told why first; a newcomer is let go quietly, as
+  // anyone may knock.
+  void let_go(Member& member, const char* why);
   // Lets go of the newest machines with much waiting, while the relay holds more than it may.
   void shed_load();
   void handle(Member& member, const nlohmann::json& message);

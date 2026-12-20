@@ -215,15 +215,15 @@ TEST_CASE("a script is found by constants it assigns from Class.new, Struct.new 
         "__END__\n"
         "AfterEnd = Class.new\n");
   const std::vector<AssetEntry> assets = game_assets(game.dir()).entries;
-  CHECK(asset_at(assets, "scripts/made.rb").inside ==
-        std::vector<std::string>{"Game", "OrcBrain", "Point", "Items", "Game::Sword", "TopHelper", "Lazy", "Twin",
-                                 "Pair", "Frozen"});
+  CHECK(asset_at(assets, "scripts/made.rb").inside == std::vector<std::string>{"Game", "OrcBrain", "Point", "Items",
+                                                                               "Game::Sword", "TopHelper", "Lazy",
+                                                                               "Twin", "Pair", "Frozen"});
   for (const char* assigned : {"OrcBrain", "Point", "Items", "TopHelper", "Lazy", "Pair"}) {
     CHECK(paths(search_assets(assets, {assigned, AssetKind::Script, std::nullopt, kNoSearchLimit})) ==
           std::vector<std::string>{"scripts/made.rb"});
   }
-  for (const char* not_defined : {"Ghost", "Instance", "Compared", "Namespaced", "Newer", "Quoted", "Buried",
-                                  "AfterEnd"}) {
+  for (const char* not_defined :
+       {"Ghost", "Instance", "Compared", "Namespaced", "Newer", "Quoted", "Buried", "AfterEnd"}) {
     CHECK(search_assets(assets, {not_defined, std::nullopt, std::nullopt, kNoSearchLimit}).found.empty());
   }
   const ToolResult found = tool({kAssetsCommand, game.dir().string(), "Point"});
