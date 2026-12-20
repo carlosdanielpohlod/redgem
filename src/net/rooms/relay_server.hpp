@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -60,7 +61,13 @@ struct RelayLimits {
 // the machines talk to it exactly as guests talk to a host. The redgem-relay program runs one
 // (net/rooms/relay_program.hpp).
 // It faces the internet, so it trusts nobody: what one address may open, try and pile up is
-// limited, silent machines are let go, and a room ends with whoever opened it.
+// limited, and silent machines are let go. A room does not end with whoever opened it: when the
+// host leaves or drops for good, the relay elects the guest that has been there longest (the
+// lowest id) as the new host, with the host's id, and the game goes on from the state every
+// machine already holds (host migration). When the game's host asked it to, the relay also holds
+// a dropped machine's place and id for a while, the host's included: it gets them back with the
+// token its welcome gave it, and the others hear it left (or, for the host, that a new one was
+// elected) only once that time is over (reconnecting, as a game hosted directly holds places).
 // When the game of a room decides who comes in (Network.authenticate), the relay decides
 // nothing: it passes what a newcomer's join carries to the room's opener, and the opener's
 // decision back (relay_server_approval.cpp).
@@ -120,12 +127,14 @@ class RelayServer {
     std::string room;
     int peer = 0;
     ByteAllowance allowance{kRelayBytesPerSecond, kRelayBurstBytes};
-    bool farewelled = false;           // the others in its room were told it is gone
-    bool guarded = false;              // it opened its room, whose game decides who comes in
-    int room_size = kDefaultRoomSize;  // it opened its room: how many machines its game takes
-    float interest_radius = 0.0f;      // ... and how far a machine in it is told of the others' objects
-    int asking_as = kNoPeerId;         // the id it would have, while the game of its room decides on it
+    bool farewelled = false;    // the room was told it is gone, or its place is held: nothing more to say
+    bool said_bye = false;      // it left by choice: no place is held, and a host is replaced at once
+    bool superseded = false;    // its place was taken over by its own return: the room hears nothing
+    int asking_as = kNoPeerId;  // the id it would have, while the game of its room decides on it
     float asking_for = 0.0f;
+    nlohmann::json auth;  // what its join carried, while the game decides (asked again of a new host)
+    std::string token;    // what gets its place back should it drop (empty: none is held for it)
+    float window = 0.0f;  // ... and for how long, as its welcome (or its grant) said
     std::optional<DatagramChannel> datagrams{};  // its unreliable channel, once in a room
     InputWindow inputs;                          // ... and the input commands that came over it
 
@@ -144,13 +153,50 @@ class RelayServer {
     bool connected_from(const std::string& address) const {
       return !connection.closed() && connection.address() == address;
     }
-    // Whether it opened a room and still holds it: a room ends with whoever opened it.
+    // Whether it is its room's host, and still there.
     bool holds_room() const { return peer == kHostId && !connection.closed(); }
-    bool inside(const std::string& code) const { return in_room() && !connection.closed() && room == code; }
+    // Whether its place is held should it drop: it was in the game, with a token, and was lost
+    // (not one that left, nor one let go).
+    bool place_held() const { return in_room() && !token.empty() && !said_bye && !superseded && connection.lost(); }
+    bool inside(const std::string& code) const {
+      return in_room() && !superseded && !connection.closed() && room == code;
+    }
     // In room `code` as `id`, which is not its opener's.
     bool guest_of(const std::string& code, int id) const { return inside(code) && peer == id && id != kHostId; }
     // Gone, with the others in its room not told yet.
     bool left_untold() const { return connection.closed() && !farewelled; }
+  };
+  // A place held for a machine whose connection dropped (see Member::place_held).
+  struct HeldPlace {
+    int peer = 0;
+    std::string token;
+    float window = 0.0f;    // how long it is held, as the machine was told
+    float held_for = 0.0f;  // ... and how long it has been
+  };
+  // A room: whoever entered it, the places held in it, and what its game asked of the relay
+  // (which outlives its host: a new host inherits it). A room with nobody in it and no place
+  // held is closed; one whose host is held, or gone with only held places left, waits.
+  struct Room {
+    std::vector<Member*> inside;  // whoever entered, gone or not, until dropped
+    std::vector<HeldPlace> held;
+    bool guarded = false;              // its game decides who comes in
+    int room_size = kDefaultRoomSize;  // how many machines its game takes, the host included
+    float hold_window = 0.0f;          // seconds a dropped machine's place is held (0: none)
+    int host_was = kNoPeerId;          // who was elected host last, for one that was away then
+    // What its poses are judged by: how far a machine is told of the others' objects, and where
+    // those are (relay_server_poses.cpp). With no interest radius nothing here is worth reading.
+    InterestFilter interest;
+    PoseReceiver heard;
+
+    bool host_held() const {
+      return std::any_of(held.begin(), held.end(), [](const HeldPlace& place) { return place.peer == kHostId; });
+    }
+    // The objects of machine `peer` are gone with it, or start over: its id is another machine's
+    // now, or it is back and knows none of the others' objects.
+    void forget_poses_of(int peer) {
+      interest.forget(peer);
+      heard.forget(peer);
+    }
   };
   void accept_newcomers();
   // Whether it rests from newcomers now (see kAcceptRestSeconds).
@@ -174,16 +220,43 @@ class RelayServer {
   void handle(Member& member, const nlohmann::json& message);
   void act_on(Member& member, const nlohmann::json& message);
   void hear_newcomer(Member& member, const nlohmann::json& message);
-  void enter_room(Member& member, const std::string& wanted, const nlohmann::json& auth);
-  void open_room(Member& member);
+  // The room a newcomer's hello asks for, with what its game asks of the relay.
+  static Room asked_room(const nlohmann::json& hello);
+  void open_room(Member& member, Room room);
   void note_wrong_code(Member& member);
   void join_room(Member& member, const std::string& room, const nlohmann::json& auth);
-  // Whether a room can take a newcomer: it has a place left (`free_id`), and is not ending (its
-  // opener just left: the room closes at the end of this poll).
-  void let_in(Member& member, int id);
+  // A newcomer that asks for a place held for it in `room`, with its token: it gets the place
+  // back (or, in a room left with only held places, becomes its host), or is turned away.
+  void resume_room(Member& member, const std::string& room, const std::string& token);
+  // A place taken over from a connection still open here, or held for one that dropped; false
+  // when the token names no place in the room.
+  bool resume_open(Member& member, const std::string& room, const std::string& token);
+  bool resume_held(Member& member, Room& room, const std::string& code, const std::string& token);
+  // Whoever comes back to a room left with only held places hosts it, as the machine it was.
+  void host_held_room(Member& member, Room& room, int was);
+  // Lets a member into its room as `id`, telling it (and the room) so. `back`: it held the place
+  // already, and the room hears it reconnected instead of arrived.
+  void let_in(Member& member, int id, bool back = false);
+  // The welcome let_in sends, saying who was elected host while a returning machine was away.
+  nlohmann::json welcome_back(const Member& member, bool back) const;
+  // Newcomers nobody decided on are asked of the room's host, when it has one and decides.
+  void ask_waiting_newcomers(const std::string& room);
+  // Gives a member in a room the token that gets its place back, when places are held there
+  // (none otherwise), and tells it so when `grant` (its welcome tells it otherwise).
+  void issue_token(Member& member, bool grant);
+  // The welcome of a member let into its room: its id, who else is there (held places included:
+  // they are in the game still), the room's code, and its token when places are held.
+  nlohmann::json welcome_for(const Member& member) const;
+  // Everyone else in a room, there or held: the ids a welcome lists.
+  std::vector<int> others_in(const std::string& room, int except) const;
+  void held_others_in(const std::string& room, int except, std::vector<int>& others) const;
   // Connection approval (relay_server_approval.cpp).
-  void ask(Member& member, Member& opener, int id, const nlohmann::json& auth);
+  void ask(Member& member, int id, const nlohmann::json& auth);
   void hear_opener(Member& opener, const nlohmann::json& message);
+  // The host says how far a machine in its room is told of the others' objects.
+  static void set_interest(Room& room, const nlohmann::json& message);
+  // The host says how long a dropped machine's place is held: everyone there gets a token for it.
+  void set_hold_window(Member& opener, Room& room, const nlohmann::json& message);
   void settle(const std::string& room, const nlohmann::json& verdict);
   // The opener's game lets one of its room's guests go.
   void dismiss(const std::string& room, int peer);
@@ -200,8 +273,8 @@ class RelayServer {
   // sends it to everyone, as it always did.
   bool pass_pose_on(Member& sender, const nlohmann::json& passed, bool unreliable);
   // That pose, where the object is claimed to be, to the machines of the room in reach of it.
-  void send_pose_on(Member& sender, const nlohmann::json& passed, const PoseUpdate& update, const Pose& claimed,
-                    bool unreliable);
+  void send_pose_on(const Member& sender, Room& room, const nlohmann::json& passed, const PoseUpdate& update,
+                    const Pose& claimed, bool unreliable);
   // One message to one member: over its datagrams when `unreliable` and they take it.
   static void send_to(Member& member, const std::vector<std::uint8_t>& bytes, bool unreliable);
   // Datagrams (relay_server_datagrams.cpp).
@@ -220,19 +293,37 @@ class RelayServer {
   void forget_channel(const Member& member);
   void drop_closed_members();
   void flush_members();  // writes what each member was told this poll
-  void close_rooms_without_opener();
-  // Lets go of everyone holding a place in a room whose opener left.
-  void empty_room(const std::string& room);
-  static bool has_opener(const std::vector<Member*>& inside);
-  // Tells each room which of its members just went; true when some room was told.
-  bool tell_rooms_who_left();
-  // Whether a member that left held a guest's place in a room that is still open: someone is
-  // there to tell.
+  // What a poll does about who went: a dropped place is held, a guest that is gone is told to
+  // its room, and a room whose host is gone for good elects a new one. True when a room was told.
+  bool settle_rooms();
+  // One member that went, settled with its room (see settle_rooms).
+  void settle_departure(Member& member);
+  // The host of `room` is gone for good: the guest that has been there longest (the lowest id)
+  // becomes the host, with the host's id, and the room is told. Nobody there to elect: the room
+  // waits for a held place to come back to it, or closes when none is left.
+  void elect_host(const std::string& room);
+  // The guest an election picks, or nobody when none is there.
+  Member* elected_member(const std::string& room);
+  // What a new host is told of its room: everything the game asked of the relay for it.
+  static void add_settings(nlohmann::json& message, const Room& room);
+  void tell_room_host_moved(const std::string& room, Member& elected, int was);
+  // Places held for too long are let go: a guest's room hears it left, a host's elects a new one.
+  void expire_held_places(float seconds);
+  // One room's held places run out; true when its host's did.
+  bool expire_room(const std::string& code, Room& room, float seconds);
+  // The held places of a room whose time is over, taken out of it.
+  static std::vector<HeldPlace> take_expired(Room& room, float seconds);
+  // A room with nobody in it and no place held is closed.
+  void close_empty_rooms();
+  // Whether a member that left held a place in a room that is still open: someone is there to tell.
   bool missed_by_a_room(const Member& member) const;
   void tell_room(const std::string& room, int except, const nlohmann::json& message);
   std::vector<Member*> members_of(const std::string& room);
   // Whoever entered a room and was not dropped yet (gone or not); nobody for a room not open.
   const std::vector<Member*>& entered(const std::string& room) const;
+  // The room of that code, or nothing when no room has it.
+  Room* room_of(const std::string& code);
+  const Room* room_of(const std::string& code) const;
   // Puts a member in room `code`, and in its room's list.
   void place_in(Member& member, const std::string& code);
   // Takes a member that is being dropped out of its room's list.
@@ -244,16 +335,9 @@ class RelayServer {
   std::uint16_t port_ = 0;
   std::shared_ptr<const TlsIdentity> identity_;  // null: plaintext
   std::vector<std::unique_ptr<Member>> members_;
-  // The open rooms by code, each with whoever entered it: what a message passed on looks through,
-  // instead of every machine on the relay. (Those who went are taken out as they are dropped.)
-  std::map<std::string, std::vector<Member*>> rooms_;
-  // What each room's poses are judged by, while it is open: where its objects are, and who is
-  // in reach of them. A room with no interest radius keeps nothing here worth reading.
-  struct RoomPoses {
-    InterestFilter interest;
-    PoseReceiver heard;
-  };
-  std::map<std::string, RoomPoses> room_poses_;
+  // The open rooms by code: what a message passed on looks through, instead of every machine on
+  // the relay. (Those who went are taken out as they are dropped.)
+  std::map<std::string, Room> rooms_;
   CodeGuessers guessers_;
   std::size_t max_buffered_bytes_ = kMaxRelayBufferedBytes;
   RelayLimits limits_;

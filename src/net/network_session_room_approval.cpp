@@ -19,6 +19,10 @@ void NetworkSession::tell_relay_who_decides() {
   links_.front().connection.send({{kKind, kGuarded}, {kData, approving_}});
 }
 
+void NetworkSession::tell_relay_hold_window() {
+  links_.front().connection.send({{kKind, kHoldWindow}, {kData, reconnect_window_}});
+}
+
 void NetworkSession::hear_asking(const nlohmann::json& message, std::vector<NetworkEvent>& events) {
   if (!opening_room_) return;  // only the machine that opened a room is asked
   const int peer = message.value(kFrom, 0);

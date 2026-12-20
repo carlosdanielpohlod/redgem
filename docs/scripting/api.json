@@ -7100,6 +7100,16 @@
           "about": "this machine could not get back in time: |reason|"
         },
         {
+          "name": "on_host_change",
+          "stability": "experimental",
+          "static": true,
+          "params": [
+            {"name": "block", "type": "^(Integer) -> void", "block": true}
+          ],
+          "returns": {"type": "void"},
+          "about": "a new host was elected in a room on a relay: |was|, its id before it became the host"
+        },
+        {
           "name": "authenticate",
           "stability": "stable",
           "static": true,
