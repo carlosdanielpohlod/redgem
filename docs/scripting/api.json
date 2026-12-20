@@ -3594,6 +3594,33 @@
           "about": "whether a hand or a foot reaches for something, or is on its way back"
         },
         {
+          "name": "plant_feet",
+          "stability": "experimental",
+          "params": [
+            {"name": "bones", "type": "Array[String | Symbol | GameObject]", "keyword": true, "optional": true, "default": "[\"LeftFoot\", \"RightFoot\"]"},
+            {"name": "step", "type": "Numeric", "keyword": true, "optional": true, "default": "0.45"},
+            {"name": "tilt", "type": "Numeric", "keyword": true, "optional": true, "default": "35.0"},
+            {"name": "sole", "type": "Numeric | nil", "keyword": true, "optional": true, "default": "nil"},
+            {"name": "layers", "type": "Array[Symbol] | Symbol | nil", "keyword": true, "optional": true, "default": "nil"}
+          ],
+          "returns": {"type": "void"},
+          "about": "from now on each foot finds the ground under it by itself, at most step meters up or down, leaning to a slope by at most tilt degrees, and the hips sink to let the lower one there; sole is the height of the soles over the object's origin (its body's bottom unless told), layers what is ground"
+        },
+        {
+          "name": "lift_feet",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "void"},
+          "about": "the feet go back to their clips' pose, easing out"
+        },
+        {
+          "name": "feet_planted?",
+          "stability": "experimental",
+          "params": [],
+          "returns": {"type": "bool"},
+          "about": "whether the feet find the ground by themselves, or are on their way back"
+        },
+        {
           "name": "bone",
           "stability": "experimental",
           "params": [

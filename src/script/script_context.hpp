@@ -34,6 +34,7 @@ class HttpClient;
 }  // namespace net
 class AnimationPlayer;
 class HeadAims;
+class FootPlants;
 class LimbReaches;
 class ParticleSystem;
 class DecalSystem;
@@ -159,6 +160,7 @@ struct ScriptContext {
   AnimationPlayer* animations = nullptr;
   HeadAims* head_aims = nullptr;        // bones turned toward points (Animator#look_at)
   LimbReaches* limb_reaches = nullptr;  // hands and feet put on points (Animator#reach)
+  FootPlants* foot_plants = nullptr;    // feet that find the ground (Animator#plant_feet)
   ParticleSystem* particles = nullptr;
   ParticleEmitters* particle_emitters = nullptr;
   // The marks laid on the scene's surfaces (Decals), cut from `scene_desc`. Null outside a running

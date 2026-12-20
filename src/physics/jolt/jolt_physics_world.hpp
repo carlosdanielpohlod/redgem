@@ -109,6 +109,7 @@ class World final : public PhysicsWorld, JPH::ContactListener, JPH::CharacterCon
   std::optional<Transform> simulated_pose(ObjectId object) const override;
   std::vector<ContactEvent> drain_events() override;
   std::optional<Bounds> body_bounds(ObjectId object) const override;
+  std::optional<Transform> body_pose(ObjectId object) const override;
   Vec3 velocity(ObjectId object) const override;
   void set_velocity(ObjectId object, Vec3 velocity) override;
   void add_impulse(ObjectId object, Vec3 impulse) override;

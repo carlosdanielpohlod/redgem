@@ -43,6 +43,7 @@ void install_animation_bindings(mrb_state* mrb);
 void install_animation_graph_bindings(mrb_state* mrb);
 void install_head_aim_bindings(mrb_state* mrb);
 void install_limb_reach_bindings(mrb_state* mrb);
+void install_foot_plant_bindings(mrb_state* mrb);
 void install_particles_bindings(mrb_state* mrb);
 void install_hitboxes_bindings(mrb_state* mrb);
 void install_decals_bindings(mrb_state* mrb);

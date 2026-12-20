@@ -596,6 +596,9 @@ game_object.animation (animation in a behaviour): an object's own clips. See [an
 - `reach(Vector3 | GameObject target, bone: String | Symbol | GameObject, pole: Vector3 | nil = nil, rotation: Vector3 | nil = nil, weight: Numeric = 1.0) -> void`: puts a hand or a foot on a point, or on an object it then follows, by bending the two bones over it, easing in, until let_go; pole is a point the elbow or knee bends toward, rotation the hand's in the world (degrees), weight how far it goes (0 to 1) *Experimental.*
 - `let_go(bone: String | Symbol | GameObject) -> void`: the limb goes back to its clips' pose, easing out *Experimental.*
 - `reaching?(bone: String | Symbol | GameObject) -> bool`: whether a hand or a foot reaches for something, or is on its way back *Experimental.*
+- `plant_feet(bones: Array[String | Symbol | GameObject] = ["LeftFoot", "RightFoot"], step: Numeric = 0.45, tilt: Numeric = 35.0, sole: Numeric | nil = nil, layers: Array[Symbol] | Symbol | nil = nil) -> void`: from now on each foot finds the ground under it by itself, at most step meters up or down, leaning to a slope by at most tilt degrees, and the hips sink to let the lower one there; sole is the height of the soles over the object's origin (its body's bottom unless told), layers what is ground *Experimental.*
+- `lift_feet -> void`: the feet go back to their clips' pose, easing out *Experimental.*
+- `feet_planted? -> bool`: whether the feet find the ground by themselves, or are on their way back *Experimental.*
 - `bone(String | Symbol name) -> GameObject | nil`: the object under the character with that name (or that name after a rig's prefix:), or nil *Experimental.*
 - `bone!(String | Symbol name) -> GameObject`: bone that raises when the character has none of that name *Experimental.*
 - `Animator.bone_named?(String part, String name) -> bool`: whether a part's name is that bone's: the name, or the name after a prefix: *Experimental.*

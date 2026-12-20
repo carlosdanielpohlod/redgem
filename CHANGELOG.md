@@ -25,6 +25,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- Feet that find the ground by themselves: `animation.plant_feet` puts each foot of a character on
+  the ramp, the stairs or the rock under it, leaning to the slope, and lowers the hips so that both
+  get there ([npcs.md](docs/scripting/npcs.md#feet-on-uneven-ground)).
 - Inverse kinematics of a limb: `animation.reach(target, bone: "LeftHand")` puts a hand or a foot on
   a point, or on an object it then follows (a rifle's grip, a steering wheel), by bending the two
   bones over it on top of the clips' pose. `pole:` says where the elbow or knee points, `rotation:`

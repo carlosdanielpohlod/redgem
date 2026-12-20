@@ -152,8 +152,7 @@ void Engine::build_world(const GameSettings& settings) {
   navigation_.configure(settings.navigation);
   scene_ = Scene::from_desc(scene_desc_);
   animations_.reset(scene_desc_.animations, scene_);
-  head_aims_.clear();
-  limb_reaches_.clear();
+  forget_bone_turns();
   particles_.set_gravity(gravity());
   if (options_.random_seed) particles_.set_seed(*options_.random_seed);
   water_.reset(scene_desc_);
@@ -281,6 +280,7 @@ void Engine::connect_effects() {
   context_.animations = &animations_;
   context_.head_aims = &head_aims_;
   context_.limb_reaches = &limb_reaches_;
+  context_.foot_plants = &foot_plants_;
   context_.particles = &particles_;
   context_.particle_emitters = &particle_emitters_;
   context_.decals = &decals_;

@@ -27,6 +27,7 @@
 #include "physics/physics_world.hpp"
 #include "render/hud.hpp"
 #include "scene/animation/animation_player.hpp"
+#include "scene/animation/foot_plant.hpp"
 #include "scene/animation/head_aim.hpp"
 #include "scene/animation/limb_reach.hpp"
 #include "scene/decals.hpp"
@@ -327,11 +328,19 @@ class Engine {
   // moved there.
   void apply_root_motion();
   void undo_bone_turns();
+  void forget_bone_turns();  // (for a new scene)
   void turn_bones(float delta);
   void place_as_drawn();
   void put_back_as_stepped();
   void take_driven_bones();
-  Quat rotation_in_pose(ObjectId bone) const;
+  Transform local_in_pose(ObjectId bone) const;
+  // Looks for what is under the feet of each character that plants them (Animator#plant_feet).
+  void find_ground_for_feet(float delta);
+  Footing footing_of(ObjectId character, ObjectId hips, const PlantOptions& options) const;
+  std::optional<GroundSpot> ground_below(Vec3 from, float reach, const QueryFilter& filter) const;
+  std::optional<Transform> drawn_place(ObjectHandle object) const;
+  bool stands(ObjectId body) const;
+  float sole_height(ObjectId character, ObjectId body, const PlantOptions& options) const;
   // Where a frame draws an object (see RenderPoses::drawn), on a limb that reaches too.
   Transform drawn_transform(ObjectId id);
   // The frame's pose before the scripts run: the clips moved on, heads turned, root motion taken
@@ -453,6 +462,7 @@ class Engine {
   AnimationPlayer animations_;
   HeadAims head_aims_;
   LimbReaches limb_reaches_;
+  FootPlants foot_plants_;
   // While the scene is as a frame draws it (place_as_drawn): what to put back.
   LimbReaches kept_reaches_;
   std::vector<std::pair<ObjectId, Quat>> kept_rotations_;

@@ -22,15 +22,6 @@ LimbReaches& limb_reaches(mrb_state* mrb) {
   return required(mrb, context(mrb).limb_reaches, "Animator#reach is only available while a game runs");
 }
 
-// The hand or foot given, whose limb (the two bones over it) must be under the character.
-ObjectId limb_end_arg(mrb_state* mrb, ObjectId character, mrb_value bone) {
-  const ObjectId end = character_part(mrb, character, bone);
-  const ObjectId root = limb_root(scene(mrb), end);
-  const bool whole_limb = root != character && is_part_of(scene(mrb), root, character);
-  if (!whole_limb) mrb_raise(mrb, E_ARGUMENT_ERROR, "the bone that reaches needs two bones of the character over it");
-  return end;
-}
-
 std::optional<Vec3> optional_vec3(mrb_state* mrb, mrb_value value) {
   if (mrb_nil_p(value)) return std::nullopt;
   return to_vec3(mrb, value);

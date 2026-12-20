@@ -90,6 +90,20 @@ void World::set_body_rotation(ObjectId object, Quat rotation) {
   system_.GetBodyInterface().SetRotation(record->body, to_jolt(rotation), JPH::EActivation::Activate);
 }
 
+std::optional<Transform> World::body_pose(ObjectId object) const {
+  const Record* record = find(object);
+  Transform pose;
+  if (is_character(record)) {
+    pose.position = from_jolt(JPH::Vec3(record->character->GetPosition()));
+    return pose;
+  }
+  if (!has_body(record)) return std::nullopt;
+  const JPH::BodyInterface& bodies = system_.GetBodyInterface();
+  pose.position = from_jolt(JPH::Vec3(bodies.GetPosition(record->body)));
+  pose.rotation = from_jolt(bodies.GetRotation(record->body));
+  return pose;
+}
+
 Vec3 World::velocity(ObjectId object) const {
   const Record* record = find(object);
   if (is_character(record)) return from_jolt(record->character->GetLinearVelocity());
