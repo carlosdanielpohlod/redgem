@@ -253,6 +253,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A script that scales an object with a body no longer stops it or puts back what a script set
+  on it: the body made anew at its new size keeps its mass, its gravity scale, a dynamic body's
+  velocity and turn, and whether it slept, on the layer and of the type it had.
 - A socket read now takes at most the bytes its caller asked for (the rest waits for the next
   read), instead of up to a whole chunk past that limit; a plain web-request stream likewise
   no longer reports an arrival when nothing arrived.
