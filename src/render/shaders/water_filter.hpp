@@ -39,10 +39,27 @@ WaterWaveNormal waterFilteredDetailWave(vec2 p, float clock, vec4 component, flo
   float energy = WATER_SLOPE_MEAN_SQUARE * component.w * component.w * dot(gradient, gradient);
   return WaterWaveNormal(slope, energy * (1.0 - resolved * resolved));
 }
+// How many times longer the ripples are than in the table, as steep: 1 on a pond or a lake, more where
+// the traveling waves are so long that nothing would lie between the shortest of them and the
+// longest ripple (an open sea would be smooth swells with one regular grain on them).
+const float WATER_DETAIL_SHARE = 0.24;  // times longer, for each meter of the dominant wavelength
+float waterDetailStretch() {
+  return max(waterWaves.y * WATER_DETAIL_SHARE, 1.0);
+}
+// How far the longer ripples carry the shorter ones that ride on them, in the shorter one's lengths for
+// each unit of slope: straight waves that cross unmoved weave a regular grid, which a wide sunlit sea
+// shows. None on a pond, whose ripples are a few centimeters long.
+const float WATER_DETAIL_DRAG = 1.1;
 WaterWaveNormal waterFilteredDetailShape(vec2 p, float clock) {
+  float longer = waterDetailStretch();
   WaterWaveNormal detail = WaterWaveNormal(vec2(0.0), 0.0);
-  for (int index = 0; index < WATER_DETAIL_COUNT; ++index)
-    detail = waterAddNormals(detail, waterFilteredDetailWave(p, clock, WATER_DETAIL_COMPONENTS[index], WATER_DETAIL_PHASES[index]));
+  float drag = WATER_DETAIL_DRAG * (1.0 - 1.0 / longer);
+  for (int index = 0; index < WATER_DETAIL_COUNT; ++index) {
+    vec4 component = WATER_DETAIL_COMPONENTS[index];
+    component.z *= longer;
+    vec2 carried = p + detail.slope * (drag * component.z);
+    detail = waterAddNormals(detail, waterFilteredDetailWave(carried, clock, component, WATER_DETAIL_PHASES[index]));
+  }
   return detail;
 }
 // Every other one of the eight longest detail waves from `first` (0 or 1): half of them, their

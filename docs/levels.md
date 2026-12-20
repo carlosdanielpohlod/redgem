@@ -1015,6 +1015,11 @@ creates the material and its custom properties. Optional keyword arguments overr
 above. The material preview has water's IOR and transmission; runtime waves and depth-based
 color are applied by the engine after export.
 
+For an open sea, make the waves long: `wavelength` from 20 to 60 meters, `wave_height` about a
+twentieth of it. The fine ripples, half a meter long and less on a pond, grow with a `wavelength` of
+more than about 4 meters, so there are ripples of every size up to the waves themselves; the finer
+ones, not drawn, blur the sky the water mirrors.
+
 Use a subdivided mesh: vertex spacing at most one tenth of the smallest visible geometric
 wavelength avoids angular silhouettes. Three traveling waves displace geometry; finer ripples
 change normals. Smooth spatial phase variation curves the crests without changing the maximum height.

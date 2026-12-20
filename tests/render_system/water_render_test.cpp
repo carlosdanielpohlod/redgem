@@ -2,6 +2,7 @@
 #include <doctest/doctest.h>
 #include <raylib.h>
 #include <raymath.h>
+#include <rlgl.h>
 
 #include <algorithm>
 #include <cmath>
@@ -1287,18 +1288,30 @@ Picture wave_probe_picture(const RenderTexture2D& target) {
   return picture;
 }
 
-Picture shader_wave_probe(const std::string& source) {
-  const Shader shader = LoadShaderFromMemory(nullptr, shaders::for_this_gpu(source.c_str()).c_str());
-  render_detail::send_shader_tables(shader);
-  REQUIRE(GetShaderLocation(shader, "waterWaves") >= 0);
-  const float parameters[] = {kWaveProbeHeight, kWaveProbeLength, 1.0f};
-  SetShaderValue(shader, GetShaderLocation(shader, "waterWaves"), parameters, SHADER_UNIFORM_VEC3);
+Picture drawn_wave_probe(const Shader& shader) {
   const RenderTexture2D target = LoadRenderTexture(kWaveProbeSide, kWaveProbeSide);
   draw_wave_probe(shader, target);
   const Picture picture = wave_probe_picture(target);
   UnloadRenderTexture(target);
   UnloadShader(shader);
   return picture;
+}
+
+Picture shader_wave_probe(const std::string& source) {
+  const Shader shader = LoadShaderFromMemory(nullptr, shaders::for_this_gpu(source.c_str()).c_str());
+  render_detail::send_shader_tables(shader);
+  REQUIRE(GetShaderLocation(shader, "waterWaves") >= 0);
+  const float parameters[] = {kWaveProbeHeight, kWaveProbeLength, 1.0f};
+  SetShaderValue(shader, GetShaderLocation(shader, "waterWaves"), parameters, SHADER_UNIFORM_VEC3);
+  return drawn_wave_probe(shader);
+}
+
+// A probe that sets `waterWaves` itself, to compare two waters.
+Picture own_waves_probe(const std::string& source) {
+  const Shader shader = LoadShaderFromMemory(nullptr, shaders::for_this_gpu(source.c_str()).c_str());
+  REQUIRE(shader.id != rlGetShaderIdDefault());
+  render_detail::send_shader_tables(shader);
+  return drawn_wave_probe(shader);
 }
 
 Picture water_wave_probe(const char* main = kWaveProbeMain) {
@@ -1427,7 +1440,8 @@ void main() {
 }
 )GLSL";
 
-std::string micro_energy_probe_source() {
+// The water shader up to its refraction, then `main`.
+std::string water_probe_source(const char* main) {
   const std::string water = shaders::kLitWater;
   const auto end = water.find("// Bounded secant");
   REQUIRE(end != std::string::npos);
@@ -1436,14 +1450,14 @@ std::string micro_energy_probe_source() {
       "const float EPSILON = 0.0001;\nvec3 "
       "fragPosition;\nfloat roughness = 0.07;\n";
   return std::string(shaders::kDesktopVersionLine) + "\n" + shaders::kWaterWaves + shaders::kWaterFilter + inputs +
-         water.substr(0, end) + "\n#endif\n" + kMicroEnergyProbeMain;
+         water.substr(0, end) + "\n#endif\n" + main;
 }
 
 }  // namespace
 
 TEST_CASE("water micro normals preserve resolved detail and conserve the energy of filtered distant waves") {
   RenderStage stage;
-  const Picture probe = shader_wave_probe(micro_energy_probe_source());
+  const Picture probe = shader_wave_probe(water_probe_source(kMicroEnergyProbeMain));
   const auto bad_direction = std::count_if(probe.pixels.begin(), probe.pixels.end(),
                                            [](const ::Color& pixel) { return pixel.r != kWaveProbeWhite.r; });
   const auto bad_energy = std::count_if(probe.pixels.begin(), probe.pixels.end(),
@@ -2311,6 +2325,91 @@ TEST_CASE("water micro slopes integrate a height field and distribute energy acr
   const auto bad_gradient = std::count_if(probe.pixels.begin(), probe.pixels.end(),
                                           [](const ::Color& pixel) { return pixel.r != kWaveProbeWhite.r; });
   INFO("Invalid finite-difference gradient pixels: ", bad_gradient);
+  CHECK(std::all_of(probe.pixels.begin(), probe.pixels.end(), detail_probe_passed));
+}
+
+namespace {
+
+// (The waves are the probe's own here, not the uniform the material sets: two waters are compared.)
+constexpr const char* kSeaRippleProbeMain = R"GLSL(
+out vec4 finalColor;
+const float PROBE_SPACING = 0.013;     // meters between samples on the pond
+const float PROBE_QUAD = 0.5;          // a 2x2 block of pixels shares a sample: no phase change across it
+const float PROBE_TOLERANCE = 0.001;
+const float PROBE_CARRIED = 0.05;      // of slope: plainly not the straight ripples' sum
+const vec3 PROBE_POND = vec3(0.08, 3.0, 1.0);
+const vec3 PROBE_SEA = vec3(1.7, 30.0, 1.0);
+vec2 straightRipples(vec2 p) {
+  vec2 slope = vec2(0.0);
+  for (int index = 0; index < WATER_DETAIL_COUNT; ++index)
+    slope += waterFilteredDetailWave(p, 0.0, WATER_DETAIL_COMPONENTS[index], WATER_DETAIL_PHASES[index]).slope;
+  return slope;
+}
+float longestRipple() { return WATER_DETAIL_COMPONENTS[0].z * waterDetailStretch(); }
+float shortestWave() { return WATER_COMPONENTS[WATER_WAVE_COUNT - 1].z * waterWaves.y; }
+void main() {
+  vec2 p = floor(gl_FragCoord.xy * PROBE_QUAD) * PROBE_SPACING;
+  waterWaves = PROBE_POND;
+  vec2 straight = straightRipples(p);
+  bool pondAsTold = length(waterFilteredDetailShape(p, 0.0).slope - straight) <= PROBE_TOLERANCE;
+  waterWaves = PROBE_SEA;
+  bool noGap = longestRipple() < shortestWave() && longestRipple() > 0.5 * shortestWave();
+  bool carried = length(waterFilteredDetailShape(p * waterDetailStretch(), 0.0).slope - straight) > PROBE_CARRIED;
+  finalColor = vec4(pondAsTold ? 1.0 : 0.0, noGap ? 1.0 : 0.0, carried ? 1.0 : 0.0, 1.0);
+}
+)GLSL";
+
+// Eyes and slopes all around: what is mirrored is never under the horizon, and a slope that mirrors the
+// sky is left alone. An open sea mirrors it more blurred than its own roughness; a pond does not.
+constexpr const char* kSkyMirrorProbeMain = R"GLSL(
+out vec4 finalColor;
+const float PROBE_SIDE = 96.0;
+const float PROBE_STEEPEST = 1.5;
+const float PROBE_TOLERANCE = 0.0001;
+const float PROBE_ROUGH = 0.1;
+const vec3 PROBE_POND = vec3(0.08, 3.0, 1.0);
+const vec3 PROBE_SEA = vec3(1.7, 30.0, 1.0);
+void main() {
+  vec2 at = gl_FragCoord.xy / PROBE_SIDE;
+  vec3 v = normalize(vec3(1.0, at.x, 0.2));
+  vec3 n = normalize(vec3((at.y * 2.0 - 1.0) * PROBE_STEEPEST, 1.0, 0.1));
+  vec3 seen = waterSkyNormal(n, v);
+  bool overHorizon = reflect(-v, seen).y >= -PROBE_TOLERANCE;
+  bool kept = reflect(-v, n).y < 0.0 || length(seen - n) < PROBE_TOLERANCE;
+  waterWaves = PROBE_POND;
+  bool pondSharp = waterSkyRoughness(PROBE_ROUGH) == PROBE_ROUGH;
+  waterWaves = PROBE_SEA;
+  bool seaBlurred = waterSkyRoughness(PROBE_ROUGH) > 2.0 * PROBE_ROUGH && waterSkyRoughness(1.0) == 1.0;
+  finalColor = vec4(overHorizon ? 1.0 : 0.0, kept ? 1.0 : 0.0, pondSharp && seaBlurred ? 1.0 : 0.0, 1.0);
+}
+)GLSL";
+
+std::string with_own_waves(std::string source) {
+  const std::string told = "uniform vec3 waterWaves;";
+  const auto at = source.find(told);
+  REQUIRE(at != std::string::npos);
+  return source.replace(at, told.size(), "vec3 waterWaves;");
+}
+
+std::size_t whole(const Picture& probe, unsigned char ::Color::* channel) {
+  return static_cast<std::size_t>(
+      std::count_if(probe.pixels.begin(), probe.pixels.end(),
+                    [channel](const ::Color& pixel) { return pixel.*channel == kWaveProbeWhite.r; }));
+}
+
+}  // namespace
+
+TEST_CASE("an open sea's ripples reach its shortest waves and do not weave a grid, and a pond's stay") {
+  RenderStage stage;
+  const Picture probe = own_waves_probe(with_own_waves(water_probe_source(kSeaRippleProbeMain)));
+  CHECK(whole(probe, &::Color::r) == probe.pixels.size());
+  CHECK(whole(probe, &::Color::g) == probe.pixels.size());
+  CHECK(whole(probe, &::Color::b) > probe.pixels.size() / 2);
+}
+
+TEST_CASE("water mirrors the sky over the horizon, blurred on an open sea") {
+  RenderStage stage;
+  const Picture probe = own_waves_probe(with_own_waves(water_probe_source(kSkyMirrorProbeMain)));
   CHECK(std::all_of(probe.pixels.begin(), probe.pixels.end(), detail_probe_passed));
 }
 
