@@ -158,31 +158,32 @@ std::string bodies_text(const BodyCount& count) {
   return text + "(" + std::to_string(count.sleeping) + " sleeping)\n";
 }
 
-// The joints made for the scene's objects, its spawned copies' too: those there, broken, removed.
-struct JointCount {
+// The joints made for the scene's objects, its spawned copies' too: those still there, and
+// those scripts removed (one that broke is neither: the world's count says it broke).
+struct SceneJoints {
   int there = 0;
-  int broken = 0;
   int removed = 0;
 };
 
-JointCount joints_of(Engine& engine) {
-  JointCount count;
+SceneJoints scene_joints_of(Engine& engine) {
+  SceneJoints count;
   const PhysicsWorld& physics = engine.physics();
   for (const auto& [object, joint] : engine.script_context().scene_joints) {
-    if (!physics.has_joint(joint.id)) {
+    if (physics.has_joint(joint.id)) {
+      ++count.there;
+    } else if (!physics.joint_broken(joint.id)) {
       ++count.removed;
-      continue;
     }
-    ++count.there;
-    count.broken += physics.joint_broken(joint.id) ? 1 : 0;
   }
   return count;
 }
 
 std::string joints_text(Engine& engine) {
-  const JointCount count = joints_of(engine);
-  return "joints of the scene's objects: " + std::to_string(count.there) + " (" + std::to_string(count.broken) +
-         " broken), " + std::to_string(count.removed) + " removed by scripts\n";
+  const JointCounts all = engine.physics().joint_counts();
+  const SceneJoints scene = scene_joints_of(engine);
+  return "joints: " + std::to_string(all.there) + " (" + std::to_string(all.broken) + " broken), " +
+         std::to_string(scene.there) + " of them the scene's objects (" + std::to_string(scene.removed) +
+         " removed by scripts)\n";
 }
 
 std::string physics(Engine& engine) { return bodies_text(bodies_of(engine)) + joints_text(engine); }

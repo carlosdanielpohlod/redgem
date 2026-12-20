@@ -115,6 +115,12 @@ struct JointDesc {
   float break_force = 0.0f;
 };
 
+// How many joints a world holds, and how many have broken since it was made.
+struct JointCounts {
+  int there = 0;
+  int broken = 0;
+};
+
 // What a character is doing: where it is, how fast it goes, and whether it stands on something.
 struct CharacterState {
   Vec3 position;
@@ -271,6 +277,9 @@ class PhysicsWorld {
   virtual void remove_joint(JointId joint) = 0;
   virtual bool has_joint(JointId joint) const = 0;
   virtual bool joint_broken(JointId joint) const = 0;
+  // Every joint the world holds, whoever made it (the scene's objects, a script), and every
+  // one that broke.
+  virtual JointCounts joint_counts() const = 0;
   virtual void set_joint_enabled(JointId joint, bool enabled) = 0;
   virtual bool joint_enabled(JointId joint) const = 0;
   virtual void set_joint_break_force(JointId joint, float force) = 0;

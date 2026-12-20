@@ -1152,8 +1152,7 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   host, the relay or the dedicated server), not in the guest's.
 - MCP's `game_query` `path` finds the way the grid has: bodies that move are not in it, as for
   `Navigation.path`. `animation` tells one character's clip at a time, not the layers mixed over
-  it, and `physics` counts the joints of the scene's objects and their spawned copies, not the ones
-  scripts made with `Joint`.
+  it.
 - A script that makes a camera of its own while the game plays can still take a `game_shot`
   picture over, lens and all.
 - MCP's `project` tool checks a write as `redgem check` does: what `game.json` says that cannot

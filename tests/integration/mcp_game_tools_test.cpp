@@ -106,7 +106,12 @@ TEST_CASE("game_query tells the navigation grid, the animation and the physics o
   CHECK(has(world, "bodies: "));
   CHECK(has(world, " character"));
   CHECK(has(world, " sleeping)\n"));
-  CHECK(has(world, "joints of the scene's objects: "));
+  CHECK(has(world, "joints: "));
+  CHECK(has(world, " of them the scene's objects ("));
+  // A joint a script makes is counted too, and is none of the scene's objects'.
+  const ScriptedGame jointed("@joint ||= Physics.joint(:fixed, Scene.find('Crate1'), Scene.find('Crate2'))");
+  const std::string held = answer_in(jointed, {{"action", "physics"}, {"frames", 10}});
+  CHECK(has(held, "joints: 1 (0 broken), 0 of them the scene's objects (0 removed by scripts)"));
   CHECK_THROWS_WITH_AS(mcp::game_query(kPlatformer, {{"action", "animation"}, {"object", "Nope"}}),
                        doctest::Contains("Nope"), std::invalid_argument);
 }

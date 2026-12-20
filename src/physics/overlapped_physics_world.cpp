@@ -137,6 +137,7 @@ std::variant<JointId, std::string> OverlappedPhysicsWorld::add_joint(const Joint
 void OverlappedPhysicsWorld::remove_joint(JointId joint) { settled().remove_joint(joint); }
 bool OverlappedPhysicsWorld::has_joint(JointId joint) const { return settled().has_joint(joint); }
 bool OverlappedPhysicsWorld::joint_broken(JointId joint) const { return settled().joint_broken(joint); }
+JointCounts OverlappedPhysicsWorld::joint_counts() const { return settled().joint_counts(); }
 void OverlappedPhysicsWorld::set_joint_enabled(JointId joint, bool enabled) {
   settled().set_joint_enabled(joint, enabled);
 }

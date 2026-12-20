@@ -197,6 +197,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - `redgem assets` (and MCP `asset_search`) finds a script by the class and module names it
   defines: searching `OrcBrain` finds the script with `class OrcBrain`, read from its
   `class`/`module` lines without running it.
+- MCP's `game_query` `physics` counts every joint, whoever made it: the scene's objects' and
+  the ones scripts made with `Physics.joint`, how many broke, and how many of the scene's
+  objects' scripts removed.
 
 ### Changed
 

@@ -90,6 +90,7 @@ class OverlappedPhysicsWorld final : public PhysicsWorld {
   void remove_joint(JointId joint) override;
   bool has_joint(JointId joint) const override;
   bool joint_broken(JointId joint) const override;
+  JointCounts joint_counts() const override;
   void set_joint_enabled(JointId joint, bool enabled) override;
   bool joint_enabled(JointId joint) const override;
   void set_joint_break_force(JointId joint, float force) override;
