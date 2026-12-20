@@ -75,12 +75,9 @@ main() {
   fi
   echo "Signing $* (${WINDOWS_SIGNING_STORETYPE})..."
   java -jar "${jar}" "${args[@]}" "$@"
-  # What was signed must verify as signed: a signature Windows would refuse is worse than
-  # none, because it looks like signing worked.
-  local program
-  for program in "$@"; do
-    java -jar "${jar}" verify "${program}"
-  done
+  # jsign has no verify command yet: what was signed is verified where Windows itself reads
+  # it (the release workflow's Windows check, when signing is set up) and in the packaging
+  # workflow, with osslsigncode against the test certificate.
 }
 
 main "$@"

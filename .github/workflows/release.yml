@@ -555,6 +555,20 @@ jobs:
       - name: Run the Windows download's programs
         run: tools/release/smoke_test.sh dist/release/redgem-windows-x86_64.zip
 
+      # What signing made of the installer, as Windows reads it. Unsigned is fine when no
+      # signing is set up; set up and not valid is a failed release, not a warning.
+      - name: Check the installer's signature, when signing is set up
+        shell: powershell
+        env:
+          WINDOWS_SIGNING_STORETYPE: ${{ secrets.WINDOWS_SIGNING_STORETYPE }}
+        run: |
+          $signature = Get-AuthenticodeSignature `
+            "dist\release\redgem-windows-x86_64-installer.exe"
+          Write-Host "Installer signature: $($signature.Status)"
+          if ($env:WINDOWS_SIGNING_STORETYPE -and $signature.Status -ne "Valid") {
+            throw "signing is set up but the installer signature is $($signature.Status)"
+          }
+
       # As a user installs it, silently: into Program Files, run from there, then uninstalled
       # and gone. (The runner's user is an administrator, as the installer asks.)
       - name: Install the installer silently, run it, uninstall it
