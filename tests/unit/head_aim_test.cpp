@@ -46,7 +46,7 @@ struct Character {
 
   Vec3 head_forward() const { return rotate(scene.world_transform(kHead).rotation, Vec3::forward()); }
   void turn(float seconds) {
-    aims.undo(scene, BoneChange::Added);
+    aims.undo(scene);
     aims.apply(scene, seconds);
   }
   void frames(int count) {
@@ -114,7 +114,7 @@ TEST_CASE("a pose a clip or a script sets is what the head turns from") {
   character.look_right(kSmallTurn);
   character.frames(kEaseFrames);
   // A clip turns the head to the right by itself; the aim's turn comes on top of that.
-  character.aims.undo(character.scene, BoneChange::Added);
+  character.aims.undo(character.scene);
   character.scene.at(kHead).local.rotation = quat_from_axis_angle(Vec3::up(), degrees_to_radians(-kClipTurn));
   character.aims.apply(character.scene, kFrame);
   CHECK(degrees_off_forward(character.head_forward()) == doctest::Approx(kClipTurn + kSmallTurn).epsilon(kTolerance));

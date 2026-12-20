@@ -124,14 +124,53 @@ bool LimbReaches::whole(const Scene& scene, const Chain& chain) {
   return scene.resolve(chain[kRoot]) != kNoObject && chain_of(scene, scene.resolve(chain[kEnd])) == chain;
 }
 
-void LimbReaches::undo(Scene& scene, BoneChange change) {
+void LimbReaches::undo(Scene& scene) {
   for (auto reach = reaches_.rbegin(); reach != reaches_.rend(); ++reach) {
     // (Bone by bone: those a limb has left go back to their pose, whatever became of the others.)
     for (std::size_t i = 0; i < kBones; ++i) {
       const ObjectId bone = scene.resolve(reach->chain[i]);
-      if (bone != kNoObject) reach->rotations[i].undo(scene.at(bone), change);
+      if (bone != kNoObject) reach->rotations[i].undo(scene.at(bone));
     }
   }
+}
+
+Quat LimbReaches::pose_behind(const Scene& scene, ObjectId bone, Quat found) const {
+  const ObjectHandle handle = scene.handle(bone);
+  for (auto reach = reaches_.rbegin(); reach != reaches_.rend(); ++reach) {
+    for (std::size_t i = 0; i < kBones; ++i) {
+      if (reach->chain[i] == handle) found = reach->rotations[i].pose_behind(scene.at(bone), found);
+    }
+  }
+  return found;
+}
+
+void LimbReaches::forget(const Scene& scene, ObjectId bone) {
+  const ObjectHandle handle = scene.handle(bone);
+  for (Reach& reach : reaches_) {
+    for (std::size_t i = 0; i < kBones; ++i) {
+      if (reach.chain[i] == handle) reach.rotations[i].forget();
+    }
+  }
+}
+
+void LimbReaches::forget_driven(const Scene& scene, const std::function<bool(ObjectId)>& driven) {
+  for (Reach& reach : reaches_) {
+    for (std::size_t i = 0; i < kBones; ++i) {
+      const ObjectId bone = scene.resolve(reach.chain[i]);
+      if (bone != kNoObject && reach.rotations[i].changed(scene.at(bone)) && driven(bone)) reach.rotations[i].forget();
+    }
+  }
+}
+
+std::vector<std::pair<ObjectId, Quat>> LimbReaches::rotations(const Scene& scene) const {
+  std::vector<std::pair<ObjectId, Quat>> rotations;
+  for (const Reach& reach : reaches_) {
+    for (const ObjectHandle handle : reach.chain) {
+      const ObjectId bone = scene.resolve(handle);
+      if (bone != kNoObject) rotations.emplace_back(bone, scene.at(bone).local.rotation);
+    }
+  }
+  return rotations;
 }
 
 bool LimbReaches::carries(const Scene& scene, ObjectId object) const {

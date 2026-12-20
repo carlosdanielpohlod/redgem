@@ -44,10 +44,27 @@ void HeadAims::release(const Scene& scene, ObjectId bone) {
 
 bool HeadAims::aiming(const Scene& scene, ObjectId bone) const { return aims_.count(scene.handle(bone)) != 0; }
 
-void HeadAims::undo(Scene& scene, BoneChange change) {
+void HeadAims::undo(Scene& scene) {
   for (auto& [handle, aim] : aims_) {
     const ObjectId bone = scene.resolve(handle);
-    if (bone != kNoObject) aim.rotation.undo(scene.at(bone), change);
+    if (bone != kNoObject) aim.rotation.undo(scene.at(bone));
+  }
+}
+
+Quat HeadAims::pose_behind(const Scene& scene, ObjectId bone, Quat found) const {
+  const auto aim = aims_.find(scene.handle(bone));
+  return aim != aims_.end() ? aim->second.rotation.pose_behind(scene.at(bone), found) : found;
+}
+
+void HeadAims::forget(const Scene& scene, ObjectId bone) {
+  const auto aim = aims_.find(scene.handle(bone));
+  if (aim != aims_.end()) aim->second.rotation.forget();
+}
+
+void HeadAims::forget_driven(const Scene& scene, const std::function<bool(ObjectId)>& driven) {
+  for (auto& [handle, aim] : aims_) {
+    const ObjectId bone = scene.resolve(handle);
+    if (bone != kNoObject && aim.rotation.changed(scene.at(bone)) && driven(bone)) aim.rotation.forget();
   }
 }
 

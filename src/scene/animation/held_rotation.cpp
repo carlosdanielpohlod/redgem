@@ -20,17 +20,21 @@ void HeldRotation::keep(const GameObject& bone) {
   turned_ = true;
 }
 
-void HeldRotation::undo(GameObject& bone, BoneChange change) {
-  if (turned_) bone.local.rotation = pose_behind(bone, change);
+void HeldRotation::undo(GameObject& bone) {
+  bone.local.rotation = pose_behind(bone, bone.local.rotation);
   turned_ = false;
 }
 
-Quat HeldRotation::pose_behind(const GameObject& bone, BoneChange change) const {
-  const Quat found = bone.local.rotation;
-  if (bone.parent != parent_) return found;
+Quat HeldRotation::pose_behind(const GameObject& bone, Quat found) const {
+  const bool of_the_turn = turned_ && bone.parent == parent_;
+  if (!of_the_turn) return found;
   if (untouched(found, written_)) return pose_;
   // (What was added to the turned bone, in its own space, goes on its pose instead.)
-  return change == BoneChange::Added ? normalize(pose_ * conjugate(written_) * found) : found;
+  return normalize(pose_ * conjugate(written_) * found);
+}
+
+bool HeldRotation::changed(const GameObject& bone) const {
+  return turned_ && !untouched(bone.local.rotation, written_);
 }
 
 }  // namespace redgem

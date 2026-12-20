@@ -4,6 +4,7 @@
 // look-at of NPCs. Each frame, after the clips and the scripts, every aimed bone turns toward its
 // point, no further than its largest angle, and eases in as it starts and out as it stops.
 
+#include <functional>
 #include <map>
 
 #include "core/math.hpp"
@@ -30,7 +31,14 @@ class HeadAims {
   bool aiming(const Scene& scene, ObjectId bone) const;
   // Puts every aimed bone back in its pose: before the clips pose it anew, and before it is turned
   // again.
-  void undo(Scene& scene, BoneChange change);
+  void undo(Scene& scene);
+  // The pose behind `found`, a rotation of a bone this may have turned.
+  Quat pose_behind(const Scene& scene, ObjectId bone, Quat found) const;
+  // A bone's rotation of now was set as its pose: nothing of this is on it.
+  void forget(const Scene& scene, ObjectId bone);
+  // The same of every bone that is not as this left it, of those `driven` by something else (the
+  // physics, which says where they are).
+  void forget_driven(const Scene& scene, const std::function<bool(ObjectId)>& driven);
   // Turns every aimed bone from its pose, `dt` seconds on (0: nothing eases).
   void apply(Scene& scene, float dt);
   // A new scene: no bone is aimed.

@@ -59,8 +59,8 @@ struct Character {
   Quat turned(ObjectId bone) const { return scene.world_transform(bone).rotation; }
   LimbJoints joints() const { return {at(kShoulder), at(kElbow), at(kHand)}; }
   void turn(float seconds) {
-    reaches.undo(scene, BoneChange::Added);
-    aims.undo(scene, BoneChange::Added);
+    reaches.undo(scene);
+    aims.undo(scene);
     aims.apply(scene, seconds);
     reaches.apply(scene, seconds);
   }
@@ -291,20 +291,20 @@ TEST_CASE("a limb keeps its bones' places and scales through a character scaled 
   CHECK(approx_equal(character.at(kHand), kInReach, kTolerance));
 }
 
-TEST_CASE("a rotation found on a turned bone is added to its pose, or is its new pose") {
-  GameObject bone;
-  HeldRotation held;
-  const Quat turn = quat_from_axis_angle(Vec3::up(), degrees_to_radians(kQuarterTurn));
-  const Quat nod = quat_from_axis_angle(Vec3::right(), degrees_to_radians(kSlowTurn));
-  for (const BoneChange change : {BoneChange::Added, BoneChange::Replaced}) {
-    bone.local.rotation = Quat::identity();
-    held.take_pose(bone);
-    bone.local.rotation = turn;
-    held.keep(bone);
-    bone.local.rotation = turn * nod;
-    held.undo(bone, change);
-    const Quat expected = change == BoneChange::Added ? nod : turn * nod;
-    CHECK(approx_equal(rotate(bone.local.rotation, Vec3::one()), rotate(expected, Vec3::one()), kRounding));
+TEST_CASE("what is added to a turned bone goes on its pose, and what drives it sets its pose") {
+  Character character;
+  const Quat recoil = quat_from_axis_angle(Vec3::right(), degrees_to_radians(kSlowTurn));
+  for (const bool driven : {false, true}) {
+    character.reach(kInReach);
+    character.frames(kEaseFrames);
+    Quat& local = character.scene.at(kShoulder).local.rotation;
+    const Quat pose = character.reaches.pose_behind(character.scene, kShoulder, local);
+    local = driven ? recoil : local * recoil;
+    character.reaches.forget_driven(character.scene, [driven](ObjectId) { return driven; });
+    character.reaches.undo(character.scene);
+    const Quat expected = driven ? recoil : pose * recoil;
+    CHECK(approx_equal(rotate(local, Vec3::one()), rotate(expected, Vec3::one()), kRounding));
+    character.reaches.apply(character.scene, kFrame);
   }
 }
 

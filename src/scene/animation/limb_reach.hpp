@@ -6,7 +6,9 @@
 
 #include <array>
 #include <cstddef>
+#include <functional>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "core/math.hpp"
@@ -48,7 +50,16 @@ class LimbReaches {
   bool reaching(const Scene& scene, ObjectId end) const;
   // Puts every limb back in its pose: before the clips pose it anew, and before it is placed again.
   // The last placed goes first, as limbs may share bones.
-  void undo(Scene& scene, BoneChange change);
+  void undo(Scene& scene);
+  // The pose behind `found`, a rotation of a bone this may have turned.
+  Quat pose_behind(const Scene& scene, ObjectId bone, Quat found) const;
+  // A bone's rotation of now was set as its pose: nothing of this is on it.
+  void forget(const Scene& scene, ObjectId bone);
+  // The same of every bone that is not as this left it, of those `driven` by something else (the
+  // physics, which says where they are).
+  void forget_driven(const Scene& scene, const std::function<bool(ObjectId)>& driven);
+  // The rotations of every bone of its limbs.
+  std::vector<std::pair<ObjectId, Quat>> rotations(const Scene& scene) const;
   // Places every limb from its pose, `dt` seconds on (0: nothing eases), in the order they first
   // reached: one that holds what another carries starts after it.
   void apply(Scene& scene, float dt);

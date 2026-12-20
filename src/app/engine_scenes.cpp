@@ -196,10 +196,12 @@ void Engine::shape_spawned(ObjectId id, const SpawnRequest& request) {
 
 ObjectId Engine::spawn(const SpawnRequest& request) {
   if (!scene_.is_alive(request.source)) return kNoObject;
-  // (A copy of a character that looks or reaches does neither: it starts in the character's pose.)
-  undo_bone_turns(BoneChange::Added);
   const auto copies = scene_.clone_pairs(request.source);
-  turn_bones(0.0f);
+  // A copy of a character that looks or reaches does neither: its bones start in their pose. What
+  // was asked for itself (a hand, or what one holds) is copied as it is seen.
+  for (std::size_t i = 1; i < copies.size(); ++i) {
+    scene_.at(copies[i].second).local.rotation = rotation_in_pose(copies[i].first);
+  }
   return finish_spawn(copies, request);
 }
 

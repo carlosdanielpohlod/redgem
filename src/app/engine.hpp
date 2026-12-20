@@ -275,7 +275,7 @@ class Engine {
   void connect_profiling();
   void connect_object_checkpoints();
   nlohmann::json capture_object_checkpoint(ObjectHandle object);
-  void put_back_in_pose(ObjectId id, const ObjectState& state);
+  void put_back_state(ObjectId id, const ObjectState& state);
   void restore_object_checkpoint(ObjectHandle object, const nlohmann::json& data);
   // (With the time each call into them may take: game.json's script_budget_ms.)
   void start_scripts(std::chrono::milliseconds script_budget);
@@ -325,12 +325,15 @@ class Engine {
   // Moves each character by how far its clips moved their root (Animator root motion): a
   // character controller goes there through the physics, sliding along walls; anything else is
   // moved there.
-  void undo_bone_turns(BoneChange change);
+  void apply_root_motion();
+  void undo_bone_turns();
   void turn_bones(float delta);
-  void place_limbs_again();
+  void place_as_drawn();
+  void put_back_as_stepped();
+  void take_driven_bones();
+  Quat rotation_in_pose(ObjectId bone) const;
   // Where a frame draws an object (see RenderPoses::drawn), on a limb that reaches too.
   Transform drawn_transform(ObjectId id);
-  void apply_root_motion();
   // The frame's pose before the scripts run: the clips moved on, heads turned, root motion taken
   // and the hit boxes where their bones are.
   void pose_by_clips(float delta);
@@ -450,6 +453,9 @@ class Engine {
   AnimationPlayer animations_;
   HeadAims head_aims_;
   LimbReaches limb_reaches_;
+  // While the scene is as a frame draws it (place_as_drawn): what to put back.
+  LimbReaches kept_reaches_;
+  std::vector<std::pair<ObjectId, Quat>> kept_rotations_;
   // Where move_ears_with_camera put the listener last frame, on which camera.
   struct EarsWere {
     ObjectId camera = kNoObject;
