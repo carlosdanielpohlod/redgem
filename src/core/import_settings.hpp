@@ -10,7 +10,7 @@
 //     editor imports it);
 //   - a texture (.png, .jpg, .jpeg, .webp, .ktx2): its color space and whether it is a normal map
 //     (the Inspector warns when it goes into a material slot that reads it otherwise), its largest
-//     side (applied when it is loaded or put on a material) and its mipmaps;
+//     side (applied when it is loaded or put on a material), its mipmaps and its compression;
 //   - a sound (.wav, .ogg, .mp3, .flac): streamed or loaded, looping, its volume, and whether a
 //     positional play of it is mixed down to mono.
 
@@ -28,8 +28,12 @@ enum class Colliders { None, Box, Mesh };
 enum class Materials { Keep, Extract };
 // Auto: the material slot decides (color slots sRGB, the others linear).
 enum class ColorSpace { Auto, Srgb, Linear };
-// Only None: the engine has no KTX2 encoder yet (a .ktx2 file is used as it is).
-enum class Compression { None };
+// None keeps the picture as it is. Auto compresses it for the graphics card when the game loads
+// it by name (UI.image, particles), however the card can: BC1 or BC3 on a desktop card, ETC2 on
+// OpenGL ES. A picture put on a material is carried in the scene as it is; a game's scene
+// textures are compressed as game.json's "textures" section says instead. A .ktx2 file is used
+// as it is either way.
+enum class Compression { None, Auto };
 
 inline constexpr const char* kSidecarSuffix = ".import.json";
 inline constexpr float kDefaultScale = 1.0f;

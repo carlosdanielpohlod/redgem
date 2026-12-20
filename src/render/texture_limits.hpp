@@ -2,12 +2,16 @@
 
 // How much of the graphics card's memory a game's scene textures may take, as game.json's
 // "textures" section says (experimental):
-//   "textures": {"max_size": 2048, "compression": "driver"}
+//   "textures": {"max_size": 2048, "compression": "auto"}
 // max_size caps the longest side of every texture of a scene, those inside .glb models included:
 // a bigger one is scaled down, in proportion, as it is loaded (0, the default, keeps every size).
-// "compression": "driver" asks the graphics driver to compress them as they go to the card (BC1
-// without alpha, BC3 with it: an eighth to a quarter of the memory), where it can; "none", the
-// default, keeps them as they are.
+// "compression" says how they are compressed for the card, at a quarter to an eighth of the
+// memory: "none", the default, keeps them as they are; "driver" asks the graphics driver to
+// compress them as they go up (BC1 without alpha, BC3 with it), where it can, which is desktop
+// cards taking BC formats; "auto" does that and, where the driver cannot (OpenGL ES, Android and
+// the web), compresses them with the engine's own encoder instead (ETC2 there), so a game gets
+// compressed textures on every platform that takes them. A picture with no alpha in it takes the
+// smaller opaque format either way.
 
 #include <string>
 #include <vector>
@@ -21,17 +25,21 @@ inline constexpr const char* kTextureMaxSizeKey = "max_size";
 inline constexpr const char* kTextureCompressionKey = "compression";
 inline constexpr const char* kNoCompression = "none";
 inline constexpr const char* kDriverCompression = "driver";
+inline constexpr const char* kAutoCompression = "auto";
 inline constexpr int kUncappedTextureSize = 0;
 // The smallest cap a game may set (smaller would blur any texture) and the largest (what the
 // biggest picture a game may carry is).
 inline constexpr int kSmallestTextureCap = 64;
 inline constexpr int kLargestTextureCap = 16384;
 
+// How a game's scene textures are compressed for the graphics card (see above).
+enum class TextureCompression { None, Driver, Auto };
+
 struct TextureLimits {
   int max_size = kUncappedTextureSize;
-  bool driver_compression = false;
+  TextureCompression compression = TextureCompression::None;
   bool operator==(const TextureLimits& other) const {
-    return max_size == other.max_size && driver_compression == other.driver_compression;
+    return max_size == other.max_size && compression == other.compression;
   }
 };
 

@@ -106,6 +106,7 @@ void NetworkSession::hear_back(int peer) {
   if (!knows(peer)) return;
   poses_.sent.start_over();
   poses_.heard.forget(peer);
+  interest_.forget(peer);  // it knows none of the objects: the next poses in reach go whole
 }
 
 }  // namespace redgem::net

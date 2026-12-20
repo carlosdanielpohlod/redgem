@@ -4,6 +4,7 @@ add_executable(redgem_tests
   unit/secret_text_test.cpp
   unit/string_helpers_test.cpp
   unit/input_window_test.cpp
+  unit/interest_test.cpp
   unit/collision_layers_test.cpp
   unit/body_limit_test.cpp
   unit/nav_settings_test.cpp
@@ -92,6 +93,7 @@ unit/temp_dirs_test.cpp
   unit/image_header_test.cpp
   unit/webp_image_test.cpp
   unit/ktx2_image_test.cpp
+  unit/block_texture_encoder_test.cpp
   unit/radiance_image_test.cpp
   unit/body_config_test.cpp
   unit/joint_config_test.cpp

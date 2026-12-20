@@ -46,6 +46,16 @@
 #   Network.on_reconnecting { |peer| ... }  # its connection dropped (on the host: someone's did)
 #   Network.on_reconnected { |peer| ... }   # it is back in its place
 #   Network.on_lost { |reason| ... }        # it could not get back in time: the game is gone
+#
+# In a big room every pose to every machine grows with the square of the room. The game hosting
+# it (directly, in a room on a relay, or on a dedicated server) can say how far a machine is
+# told of the others' objects, in meters from its own objects (game.json's
+# network.interest_radius says it too):
+#
+#   Network.interest_radius = 60           # 0, the default: every pose to every machine
+#
+# A machine with no synced object of its own hears of everything, the host hears every pose
+# itself, and Network.emit messages are never filtered.
 module Network
   # (DEFAULT_PORT, DEFAULT_RELAY_PORT and DISCOVERY_PORT, the ports machines meet on; EVERYONE and
   # HOST, whom a message goes to; and MAX_PEERS, the machines one game holds, are the engine's:

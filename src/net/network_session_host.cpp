@@ -81,11 +81,18 @@ void NetworkSession::take_from_game(Link& link, const nlohmann::json& given, std
   }
   // A pose goes on stamped with when the host passed it on: the time the others show it at.
   const nlohmann::json passed = given[kKind] == kPose ? stamped(given, clock_) : given;
+  if (relay_pose_from(link, passed, events)) return;
+  if (pass_on(link.peer, passed.value(kTo, kEveryone), passed)) hear_from_game(passed, events);
+}
+
+bool NetworkSession::relay_pose_from(Link& link, const nlohmann::json& passed, std::vector<NetworkEvent>& events) {
   if (checks_movement(passed)) {
     relay_checked_pose(link, passed, events);
-    return;
+    return true;
   }
-  if (pass_on(link.peer, passed.value(kTo, kEveryone), passed)) hear_from_game(passed, events);
+  if (passed[kKind] != kPose || !interest_.enabled() || passed.value(kTo, kEveryone) != kEveryone) return false;
+  relay_interest_pose(link, passed, events);
+  return true;
 }
 
 void NetworkSession::hear_newcomer(Link& link, const nlohmann::json& message, std::vector<NetworkEvent>& events) {
