@@ -30,20 +30,18 @@ void InterestFilter::track(int peer, const std::string& key, Vec3 position) {
 PoseReach InterestFilter::reach(int receiver, int sender, const std::string& key, Vec3 position) {
   if (!enabled()) return PoseReach::AsSent;
   Reach& reach = reach_of(receiver, sender, key);
-  const auto anchors = places_.find(receiver);
-  if (anchors == places_.end() || anchors->second.empty()) {
-    // Nothing of its own is known to be anywhere: it hears of everything, and what changed
-    // keeps adding up for it while it does.
-    reach.inside = true;
-    reach.whole_owed = 0;
-    return PoseReach::AsSent;
-  }
+  if (!anchored(receiver)) return hears_everything(reach);
   const float limit = reach.inside ? radius_ * kInterestLeaveShare : radius_;
-  if (!near(receiver, position, limit)) {
-    reach.inside = false;
-    reach.whole_owed = 0;
-    return PoseReach::Skip;
-  }
+  return near(receiver, position, limit) ? in_reach(reach) : out_of_reach(reach);
+}
+
+PoseReach InterestFilter::hears_everything(Reach& reach) {
+  reach.inside = true;
+  reach.whole_owed = 0;
+  return PoseReach::AsSent;
+}
+
+PoseReach InterestFilter::in_reach(Reach& reach) {
   if (!reach.inside) {
     reach.inside = true;
     reach.whole_owed = kWholePosesOnEntry;
@@ -51,6 +49,17 @@ PoseReach InterestFilter::reach(int receiver, int sender, const std::string& key
   if (reach.whole_owed == 0) return PoseReach::AsSent;
   --reach.whole_owed;
   return PoseReach::Whole;
+}
+
+PoseReach InterestFilter::out_of_reach(Reach& reach) {
+  reach.inside = false;
+  reach.whole_owed = 0;
+  return PoseReach::Skip;
+}
+
+bool InterestFilter::anchored(int receiver) const {
+  const auto anchors = places_.find(receiver);
+  return anchors != places_.end() && !anchors->second.empty();
 }
 
 bool InterestFilter::near(int receiver, Vec3 position, float limit) const {

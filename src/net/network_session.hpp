@@ -421,10 +421,13 @@ class NetworkSession {
   // an input command or its ack.
   bool goes_unreliably(const nlohmann::json& message) const;
   // A pose of this machine: `message` (what changed) for links on TCP, `whole` for those on datagrams.
-  bool deliver_pose(const nlohmann::json& message, const nlohmann::json& whole, const std::string& key,
-                    Vec3 position);
+  bool deliver_pose(const nlohmann::json& message, const nlohmann::json& whole, const std::string& key, Vec3 position);
   bool deliver_pose_as_host(const nlohmann::json& message, const nlohmann::json& whole, const std::string& key,
                             Vec3 position);
+  // This machine's pose of `key` at `position` to one link, hosting: nothing out of reach of
+  // it, whole to a machine it just came in reach of or one on datagrams, what changed else.
+  void deliver_pose_to(Link& link, const std::string& key, Vec3 position,
+                       const std::vector<std::uint8_t>& changed, const std::vector<std::uint8_t>& whole);
   // The whole pose of an object that goes over datagrams, with its animation when that is news or
   // was not long ago (kRepeatedAnimationPoses).
   PoseUpdate datagram_pose(const std::string& key, Vec3 position, Quat rotation, const PoseUpdate& update);
@@ -508,6 +511,10 @@ class NetworkSession {
   // What a machine in the game said, as the host passes it on (`passed`): to whom it is for, the
   // host included, and a pose checked first when movement is validated.
   void take_from_game(Link& link, const nlohmann::json& passed, std::vector<NetworkEvent>& events);
+  // A pose a machine sent, passed on as the host believes it (movement validation) or to the
+  // machines in reach of it (interest management); false when it is neither, and goes on as
+  // any message does.
+  bool relay_pose_from(Link& link, const nlohmann::json& passed, std::vector<NetworkEvent>& events);
   // Sends a peer's message on to whom it is for; true when that includes this machine.
   bool pass_on(int from, int to, const nlohmann::json& message);
   void handle_as_guest(const nlohmann::json& message, std::vector<NetworkEvent>& events);

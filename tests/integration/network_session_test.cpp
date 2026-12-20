@@ -758,18 +758,16 @@ TEST_CASE("with an interest radius, a pose goes only to machines with an object 
   // Each guest's hero, far apart: the host hears both, and knows where each machine is.
   REQUIRE(party.first.send_pose("hero-2", {0.0f, 0.0f, 0.0f}, facing));
   REQUIRE(party.second.send_pose("hero-3", {100.0f, 0.0f, 0.0f}, facing));
-  REQUIRE(party.table.until([&] {
-    return heard(Party::kHostSeat, "hero-2").size() == 1 && heard(Party::kHostSeat, "hero-3").size() == 1;
-  }));
+  REQUIRE(party.table.until(
+      [&] { return heard(Party::kHostSeat, "hero-2").size() == 1 && heard(Party::kHostSeat, "hero-3").size() == 1; }));
   settle();
   const std::size_t second_heard = heard(Party::kSecondSeat, "hero-2").size();
   const std::size_t first_heard = heard(Party::kFirstSeat, "hero-3").size();
   // Both heroes move a little. The host hears both moves; neither guest hears of the other's.
   REQUIRE(party.first.send_pose("hero-2", {1.0f, 0.0f, 0.0f}, facing));
   REQUIRE(party.second.send_pose("hero-3", {101.0f, 0.0f, 0.0f}, facing));
-  REQUIRE(party.table.until([&] {
-    return heard(Party::kHostSeat, "hero-2").size() == 2 && heard(Party::kHostSeat, "hero-3").size() == 2;
-  }));
+  REQUIRE(party.table.until(
+      [&] { return heard(Party::kHostSeat, "hero-2").size() == 2 && heard(Party::kHostSeat, "hero-3").size() == 2; }));
   settle();
   CHECK(heard(Party::kSecondSeat, "hero-2").size() == second_heard);
   CHECK(heard(Party::kFirstSeat, "hero-3").size() == first_heard);

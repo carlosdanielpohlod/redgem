@@ -177,16 +177,19 @@ bool NetworkSession::deliver_pose_as_host(const nlohmann::json& message, const n
   const std::vector<std::uint8_t> changed = packed(stamped(message, clock_));
   const std::vector<std::uint8_t> all_of_it = packed(stamped(whole, clock_));
   for (Link& link : links_) {
-    if (!link.is_another_than(id_)) continue;
-    // Out of reach of this object, a machine is told nothing of it; one it just came in reach
-    // of is sent it whole even over TCP, whose poses otherwise say only what changed.
-    const PoseReach reach = interest_.reach(link.peer, id_, key, position);
-    if (reach == PoseReach::Skip) continue;
-    if (!link.datagrams || !link.datagrams->add(all_of_it)) {
-      link.connection.send_packed(reach == PoseReach::Whole ? all_of_it : changed);
-    }
+    if (link.is_another_than(id_)) deliver_pose_to(link, key, position, changed, all_of_it);
   }
   return true;
+}
+
+void NetworkSession::deliver_pose_to(Link& link, const std::string& key, Vec3 position,
+                                     const std::vector<std::uint8_t>& changed,
+                                     const std::vector<std::uint8_t>& whole) {
+  const PoseReach reach = interest_.reach(link.peer, id_, key, position);
+  if (reach == PoseReach::Skip) return;
+  if (!link.datagrams || !link.datagrams->add(whole)) {
+    link.connection.send_packed(reach == PoseReach::Whole ? whole : changed);
+  }
 }
 
 PoseUpdate NetworkSession::datagram_pose(const std::string& key, Vec3 position, Quat rotation,

@@ -73,9 +73,17 @@ class InterestFilter {
   // A machine told, a machine posing, and the posing machine's object.
   using Told = std::tuple<int, int, std::string>;
 
+  // Whether any object of `receiver`'s is known to be anywhere.
+  bool anchored(int receiver) const;
   // Whether `position` is within `limit` of any object of `receiver`'s.
   bool near(int receiver, Vec3 position, float limit) const;
   Reach& reach_of(int receiver, int sender, const std::string& key);
+  // A machine with nothing of its own known hears of everything, as sent: what changed keeps
+  // adding up for it while it does.
+  static PoseReach hears_everything(Reach& reach);
+  // In reach: whole for the first poses after coming in, as sent from then on.
+  static PoseReach in_reach(Reach& reach);
+  static PoseReach out_of_reach(Reach& reach);
 
   float radius_ = 0.0f;
   std::map<int, std::unordered_map<std::string, Vec3>> places_;  // by machine, then object key
