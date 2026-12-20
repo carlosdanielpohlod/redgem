@@ -1129,11 +1129,12 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   other scenes keep their old import until they are opened and applied too. It finds only the
   objects the editor imported (they carry `model_file`).
 - MCP's `game_net` plays in real time, so 600 frames take ten seconds. Its lag and jitter are
-  the same settings on every guest, though the variation differs guest by guest, and in whole
-  frames (a 100 ms link at 60 Hz holds what it carries six frames, give or take the jitter);
-  and they hold only what goes over TCP: poses and input commands sent as datagrams go straight
-  between the machines, undelayed, though `drop_percent` drops a share of them. What goes over
-  TCP is never dropped, as a retransmission would deliver it in the end. While it plays, the
+  in whole frames (a 100 ms link at 60 Hz holds what it carries six frames, give or take the
+  jitter), and they hold only what goes over TCP: poses and input commands sent as datagrams go
+  straight between the machines, undelayed, though `drop_percent` drops a share of them. A
+  guest's own `guest_links` drop drops what that guest sends; what the host or the server sends
+  drops at the run's `drop_percent`, the same to every guest. What goes over TCP is never
+  dropped, as a retransmission would deliver it in the end. While it plays, the
   host's or the server's port listens on every network of the computer, as a hosted game's does.
   Its dedicated server opens one room, so `players` past the game's `network.max_players` are
   turned away, not given a room of their own.

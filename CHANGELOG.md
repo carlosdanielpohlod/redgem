@@ -25,6 +25,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- MCP's `game_net` takes `guest_links`: a list in guest order, an entry a guest at most, each
+  entry any of `latency_ms`, `jitter_ms` and `drop_percent` in place of the run's settings (a
+  field left out, and a guest past the list, keep the run's), so a far, lossy guest can play
+  beside a near, clean one. A guest's own `drop_percent` drops the datagrams that guest sends;
+  the host's or the server's keep the run's. The answer says what each guest's link did.
 - `redirects:` in `HTTP.get` and its kin says how many redirects to follow, a whole number up to
   50 (`redirects: 20` for a longer chain than the usual 10, `redirects: 2` to stop sooner);
   `true` and `false` say what they said, and anything else is refused at once.
