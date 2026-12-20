@@ -1,0 +1,50 @@
+# The Flatpak of the Linux download (package_flatpak.sh builds the bundle from the tarball's
+# files): the editor and its tools in /app/redgem, as the tarball holds them, started by the
+# redgem.sh wrapper in /app/bin. Nothing is compiled here: the programs are the release's own,
+# built on Ubuntu 22.04, and the freedesktop runtime gives them their system libraries.
+app-id: io.github.carlosdanielpohlod.redgem
+runtime: org.freedesktop.Platform
+runtime-version: "25.08"
+sdk: org.freedesktop.Sdk
+command: redgem
+finish-args:
+  # A window on X11 (the engine opens X11 windows; on Wayland desktops XWayland serves it),
+  # with the graphics card for OpenGL.
+  - --share=ipc
+  - --socket=x11
+  - --device=dri
+  # Sound, through PulseAudio (the runtime's ALSA speaks to it).
+  - --socket=pulseaudio
+  # Multiplayer games, the relay, and the editor's own downloads.
+  - --share=network
+  # Projects live in the home folder: the editor opens, saves and builds them there, as the
+  # tarball's editor does. (A tighter sandbox would need portals for every project folder.)
+  - --filesystem=home
+modules:
+  - name: redgem
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/redgem /app/bin
+      - cp -a payload/. /app/redgem/
+      - install -m 755 redgem.sh /app/bin/redgem
+      - >-
+        install -Dm644 io.github.carlosdanielpohlod.redgem.desktop
+        /app/share/applications/io.github.carlosdanielpohlod.redgem.desktop
+      - >-
+        install -Dm644 io.github.carlosdanielpohlod.redgem.svg
+        /app/share/icons/hicolor/scalable/apps/io.github.carlosdanielpohlod.redgem.svg
+      - >-
+        install -Dm644 io.github.carlosdanielpohlod.redgem.metainfo.xml
+        /app/share/metainfo/io.github.carlosdanielpohlod.redgem.metainfo.xml
+    sources:
+      # The tarball's folder, put beside this manifest by package_flatpak.sh.
+      - type: dir
+        path: payload
+      - type: file
+        path: redgem.sh
+      - type: file
+        path: io.github.carlosdanielpohlod.redgem.desktop
+      - type: file
+        path: io.github.carlosdanielpohlod.redgem.svg
+      - type: file
+        path: io.github.carlosdanielpohlod.redgem.metainfo.xml

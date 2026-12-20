@@ -1,16 +1,24 @@
-# The downloads of a release, built and packed here rather than by hand: the two Linux ones (a
-# tarball and an AppImage of the same files, with the players for Windows and Android in
-# bin/runtimes/) and the Windows one on Linux, with the pinned llvm-mingw and Android NDK, and the
-# two Mac ones on Macs of each kind. The Linux programs are built on Ubuntu 22.04 with libstdc++
+# The downloads of a release, built and packed here rather than by hand: the Linux ones (a
+# tarball, an AppImage and a Flatpak bundle of the same files, with the players for Windows and
+# Android in bin/runtimes/) and the Windows ones (a zip and an installer) on Linux, with the
+# pinned llvm-mingw and Android NDK, and the Mac ones (a zip and a disk image for each kind of
+# processor) on Macs of each kind. The Linux programs are built on Ubuntu 22.04 with libstdc++
 # linked in, so that they run on glibc 2.35 and later systems (LINUX_GLIBC_FLOOR in
 # tools/release/release_files.sh), and are run again on a bare Ubuntu 22.04 (that glibc). Each download
-# is checked before it is kept (its list of files, and its programs run on its own system). The
-# Linux and Windows ones then open their windows (tools/release/smoke.sh): a game played, a system
-# test, the editor. Then all five are checked together, and a release never gets fewer than five,
-# nor any download when one of these checks failed. The players' symbols (each as it was linked,
+# is checked before it is kept (its list of files, and its programs run on its own system: the
+# Flatpak installed and run, the installer installed silently and uninstalled, the disk image
+# verified and mounted). The Linux tarball, the AppImage and the Windows zip then open their
+# windows (tools/release/smoke.sh): a game played, a system test, the editor. Then all the
+# downloads are checked together, and a release never gets fewer than all of them, nor any
+# download when one of these checks failed. The players' symbols (each as it was linked,
 # before it was stripped: the Linux one is the very player the container built) go beside them as
 # redgem-symbols-<system>.zip, for `redgem symbolize`, and so does the AppImage's .zsync, which
 # AppImageUpdate updates it from (the AppImage names this repository's latest release).
+#
+# Signing is gated by secrets (docs/release-signing.md): with none set, the Windows programs
+# and installer go out unsigned and the Mac app ad hoc signed and unnotarized, each step
+# warning so on the run; with them set, the same jobs sign, notarize and staple, and a half
+# set-up signing fails the run instead of quietly shipping unsigned.
 #
 # What starts it, and what it does with the downloads (tools/release/plan_release.sh decides):
 # * a pushed tag v<version>: attached to that tag's draft release, which is made when missing.
@@ -225,12 +233,14 @@ jobs:
           ref: ${{ needs.plan.outputs.commit }}
           persist-credentials: false
 
-      # The engine's own list (docs/install.md), ccache, and zip for the Windows download.
+      # The engine's own list (docs/install.md), ccache, zip for the Windows download, and
+      # NSIS for its installer.
       - name: Install the build tools and libraries
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake ninja-build git ca-certificates xz-utils bison ccache zip unzip \
+            nsis \
             libgl1-mesa-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
             libxext-dev libxfixes-dev libxrender-dev libasound2-dev
           echo "/usr/lib/ccache" >> "${GITHUB_PATH}"
@@ -304,8 +314,18 @@ jobs:
         run: tools/android/build_runtime.sh arm64-v8a x86_64
 
       # (With the AppImage: appimagetool and its runtime, pinned by tools/release/fetch_appimage_tools.sh.
-      # With the players' symbols, as they were linked: release assets of their own.)
+      # With the players' symbols, as they were linked: release assets of their own. The Windows
+      # programs, their installer and the Windows player in the Linux download are signed here
+      # when the signing secrets are set, and go out unsigned with a warning when they are not:
+      # tools/release/sign_windows.sh, docs/release-signing.md.)
       - name: Pack the downloads
+        env:
+          WINDOWS_SIGNING_STORETYPE: ${{ secrets.WINDOWS_SIGNING_STORETYPE }}
+          WINDOWS_SIGNING_KEYSTORE: ${{ secrets.WINDOWS_SIGNING_KEYSTORE }}
+          WINDOWS_SIGNING_KEYSTORE_BASE64: ${{ secrets.WINDOWS_SIGNING_KEYSTORE_BASE64 }}
+          WINDOWS_SIGNING_STOREPASS: ${{ secrets.WINDOWS_SIGNING_STOREPASS }}
+          WINDOWS_SIGNING_KEYPASS: ${{ secrets.WINDOWS_SIGNING_KEYPASS }}
+          WINDOWS_SIGNING_ALIAS: ${{ secrets.WINDOWS_SIGNING_ALIAS }}
         run: tools/release/package.sh
 
       # The newest glibc version the Linux programs take a symbol of, against what the docs say.
@@ -327,7 +347,8 @@ jobs:
         run: |
           tools/release/check_downloads.sh dist/release \
             redgem-linux-x86_64.tar.gz RedGem-x86_64.AppImage RedGem-x86_64.AppImage.zsync \
-            redgem-windows-x86_64.zip redgem-symbols-linux.zip redgem-symbols-windows.zip redgem-symbols-android.zip
+            redgem-windows-x86_64.zip redgem-windows-x86_64-installer.exe \
+            redgem-symbols-linux.zip redgem-symbols-windows.zip redgem-symbols-android.zip
 
       # The symbols a crash report of each player is read with (`redgem symbolize`): never in a download.
       - name: Keep the players' symbols
@@ -365,6 +386,13 @@ jobs:
         with:
           name: redgem-windows-x86_64
           path: dist/release/redgem-windows-x86_64.zip
+          if-no-files-found: error
+
+      - name: Keep the Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: redgem-windows-x86_64-installer
+          path: dist/release/redgem-windows-x86_64-installer.exe
           if-no-files-found: error
 
   # The Linux downloads on a bare system with the oldest glibc they are for (2.35): Ubuntu 22.04
@@ -450,6 +478,52 @@ jobs:
           xvfb-run -a -s "-screen 0 1600x900x24 -noreset" \
             tools/release/smoke.sh dist/release/RedGem-x86_64.AppImage
 
+  # The Flatpak bundle, packed from the Linux tarball's files (tools/release/package_flatpak.sh):
+  # the freedesktop runtime and SDK come from Flathub. The bundle is then installed as a user
+  # installs it, runtime and all, and its editor run: a bundle that does not install is not kept.
+  linux-flatpak:
+    name: Linux Flatpak bundle
+    needs: [plan, linux-windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Install Flatpak
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder dbus
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: redgem-linux-x86_64
+          path: dist/release
+
+      - name: Pack the Flatpak bundle
+        run: |
+          mkdir -p "${RUNNER_TEMP}/unpacked" dist/release
+          tar -xzf dist/release/redgem-linux-x86_64.tar.gz -C "${RUNNER_TEMP}/unpacked"
+          bash tools/release/package_flatpak.sh "${RUNNER_TEMP}/unpacked/redgem" \
+            dist/release/redgem-linux-x86_64.flatpak
+          tools/release/check_downloads.sh dist/release redgem-linux-x86_64.flatpak
+
+      - name: Install the bundle and run its editor
+        run: |
+          flatpak install --user -y dist/release/redgem-linux-x86_64.flatpak
+          dbus-run-session -- flatpak run io.github.carlosdanielpohlod.redgem --version
+          dbus-run-session -- flatpak run io.github.carlosdanielpohlod.redgem redgem-server --help
+
+      - name: Keep the Flatpak bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: redgem-linux-x86_64-flatpak
+          path: dist/release/redgem-linux-x86_64.flatpak
+          if-no-files-found: error
+          compression-level: 0
+
   # The Windows download is packed on Linux: its programs are run here, on Windows, and its windows
   # opened as on Linux (tools/release/smoke.sh), drawn by Mesa's software renderer (llvmpipe), whose
   # opengl32.dll is put beside the programs: the runner has no graphics card, and Windows' own
@@ -473,8 +547,31 @@ jobs:
           name: redgem-windows-x86_64
           path: dist/release
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: redgem-windows-x86_64-installer
+          path: dist/release
+
       - name: Run the Windows download's programs
         run: tools/release/smoke_test.sh dist/release/redgem-windows-x86_64.zip
+
+      # As a user installs it, silently: into Program Files, run from there, then uninstalled
+      # and gone. (The runner's user is an administrator, as the installer asks.)
+      - name: Install the installer silently, run it, uninstall it
+        shell: powershell
+        run: |
+          $installer = Join-Path $PWD "dist\release\redgem-windows-x86_64-installer.exe"
+          Start-Process -Wait $installer -ArgumentList "/S"
+          $version = & "C:\Program Files\RedGem\redgem.exe" --version
+          Write-Host $version
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch "RedGem") {
+            throw "the installed editor did not say its version"
+          }
+          Start-Process -Wait "C:\Program Files\RedGem\Uninstall.exe" `
+            -ArgumentList "/S", "_?=C:\Program Files\RedGem"
+          if (Test-Path "C:\Program Files\RedGem\redgem.exe") {
+            throw "the uninstaller left the editor installed"
+          }
 
       - name: Fetch Mesa
         run: |
@@ -531,14 +628,76 @@ jobs:
           tests/ships_no_ruby_eval.sh build/src/redgem build/src/redgem-player build/src/redgem-relay
           build/src/redgem-server
 
-      - name: Pack the download
+      # The Developer ID certificate, when its secrets are set (docs/release-signing.md): into a
+      # keychain of this run's own, which package_macos.sh then signs with. Without them the app
+      # is signed ad hoc and the run says so; with only some of them, it fails here.
+      - name: Import the Developer ID certificate, when there is one
+        env:
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+        run: |
+          if [[ -z "${MACOS_CERTIFICATE_P12_BASE64}" && -z "${MACOS_SIGNING_IDENTITY}" ]]; then
+            echo "::warning::No MACOS_CERTIFICATE_P12_BASE64 or MACOS_SIGNING_IDENTITY secret: the app is signed ad hoc (docs/release-signing.md)."
+            exit 0
+          fi
+          if [[ -z "${MACOS_CERTIFICATE_P12_BASE64}" || -z "${MACOS_SIGNING_IDENTITY}" ]]; then
+            echo "::error::MACOS_CERTIFICATE_P12_BASE64 and MACOS_SIGNING_IDENTITY must both be set, or neither (docs/release-signing.md)."
+            exit 1
+          fi
+          keychain="${RUNNER_TEMP}/signing.keychain-db"
+          keychain_password="$(openssl rand -base64 24)"
+          echo "${MACOS_CERTIFICATE_P12_BASE64}" | base64 --decode > "${RUNNER_TEMP}/certificate.p12"
+          security create-keychain -p "${keychain_password}" "${keychain}"
+          security set-keychain-settings -lut 21600 "${keychain}"
+          security unlock-keychain -p "${keychain_password}" "${keychain}"
+          security import "${RUNNER_TEMP}/certificate.p12" -P "${MACOS_CERTIFICATE_PASSWORD}" \
+            -A -t cert -f pkcs12 -k "${keychain}"
+          security list-keychains -d user -s "${keychain}" \
+            $(security list-keychains -d user | tr -d '"')
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s \
+            -k "${keychain_password}" "${keychain}" > /dev/null
+          rm "${RUNNER_TEMP}/certificate.p12"
+          security find-identity -v -p codesigning "${keychain}"
+
+      - name: Pack the downloads
+        env:
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
         run: tools/release/package.sh
 
-      - name: Check what the download holds
-        run: tools/release/check_downloads.sh dist/release redgem-macos-${{ matrix.arch }}.zip
+      # Apple's notary service scans the signed app and issues its ticket; the ticket is
+      # stapled to the disk image. Without the MACOS_NOTARY_* secrets this warns and passes.
+      - name: Notarize the downloads, when the notary secrets are set
+        env:
+          MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+          MACOS_NOTARY_KEY_P8_BASE64: ${{ secrets.MACOS_NOTARY_KEY_P8_BASE64 }}
+        run: |
+          bash tools/release/notarize_macos.sh \
+            dist/release/redgem-macos-${{ matrix.arch }}.dmg \
+            dist/release/redgem-macos-${{ matrix.arch }}.zip
+
+      - name: Check what the downloads hold
+        run: |
+          tools/release/check_downloads.sh dist/release \
+            redgem-macos-${{ matrix.arch }}.zip redgem-macos-${{ matrix.arch }}.dmg
 
       - name: Run the download's programs
         run: tools/release/smoke_test.sh dist/release/redgem-macos-${{ matrix.arch }}.zip
+
+      # The disk image mounts and holds the app beside the Applications shortcut, as a user
+      # opening it sees.
+      - name: Mount the disk image
+        run: |
+          hdiutil verify "dist/release/redgem-macos-${{ matrix.arch }}.dmg"
+          mount="${RUNNER_TEMP}/dmg"
+          mkdir -p "${mount}"
+          hdiutil attach "dist/release/redgem-macos-${{ matrix.arch }}.dmg" \
+            -mountpoint "${mount}" -nobrowse -readonly
+          test -d "${mount}/RedGem.app"
+          test -L "${mount}/Applications"
+          codesign --verify --strict --verbose "${mount}/RedGem.app"
+          hdiutil detach "${mount}"
 
       - name: Keep the download
         uses: actions/upload-artifact@v4
@@ -546,6 +705,14 @@ jobs:
           name: redgem-macos-${{ matrix.arch }}
           path: dist/release/redgem-macos-${{ matrix.arch }}.zip
           if-no-files-found: error
+
+      - name: Keep the disk image
+        uses: actions/upload-artifact@v4
+        with:
+          name: redgem-macos-${{ matrix.arch }}-dmg
+          path: dist/release/redgem-macos-${{ matrix.arch }}.dmg
+          if-no-files-found: error
+          compression-level: 0
 
       # As a double click does: through the system's launcher, with no game named (the project hub).
       # A picture for a person to look at, not a check: a screen capture that fails on the
@@ -570,8 +737,8 @@ jobs:
 
   # Runs even when a job above failed, to say which download is missing.
   gather:
-    name: All five downloads
-    needs: [plan, linux-build, linux-windows, linux-old-system, linux-open, windows-check, macos]
+    name: All the downloads
+    needs: [plan, linux-build, linux-windows, linux-old-system, linux-open, linux-flatpak, windows-check, macos]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -588,7 +755,7 @@ jobs:
           path: dist/release
           merge-multiple: true
 
-      - name: Check that all five, the AppImage's .zsync and the symbols are there and hold what they must
+      - name: Check that every download, the AppImage's .zsync and the symbols are there and hold what they must
         env:
           TAG: ${{ needs.plan.outputs.tag }}
         run: |
@@ -616,7 +783,7 @@ jobs:
     name: Attach to the draft release
     needs: [plan, gather]
     # (Only a pushed tag's run: nothing else writes its draft. No concurrency group, which would
-    # cancel a pending attach: attach_to_draft.sh swaps the downloads in only once all five are
+    # cancel a pending attach: attach_to_draft.sh swaps the downloads in only once all of them are
     # up, and checks the result.)
     if: ${{ needs.plan.outputs.attach == 'true' }}
     runs-on: ubuntu-24.04

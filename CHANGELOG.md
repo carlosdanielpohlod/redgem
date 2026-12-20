@@ -213,6 +213,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   long on a dedicated server, or sent away by the game, in a room on a relay as hosted directly.
   Its `Network.on_disconnect` handlers get the reason and its log says it too. One gone silent
   is not told: its place may be held for it to come back to.
+- A release carries installers beside the plain downloads: a Windows installer (Program
+  Files, a Start Menu entry, an uninstaller), a Flatpak bundle beside the Linux tarball and
+  AppImage, and a disk image beside each Mac zip. The release pipeline also signs and
+  notarizes once the accounts and secrets in `docs/release-signing.md` exist — the Windows
+  programs, installer and shipped Windows player, and the Mac app under a Developer ID with
+  its notarization ticket stapled to the disk image — and until then ships unsigned, saying
+  so on the run.
 
 ### Changed
 

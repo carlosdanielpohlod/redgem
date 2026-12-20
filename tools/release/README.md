@@ -1,15 +1,19 @@
 # Release downloads
 
-A release carries five downloads, under these names (the README's
+A release carries these downloads, under these names (the README's
 `releases/latest/download/<name>` links depend on them):
 
 | Download | What it holds | Built on |
 | --- | --- | --- |
 | `redgem-linux-x86_64.tar.gz` | the editor and its tools in `bin/`, with the players for Windows and Android games in `bin/runtimes/windows` and `bin/runtimes/android` | Ubuntu 22.04 (GCC 12, libstdc++ linked in): runs on glibc 2.35 and later |
 | `RedGem-x86_64.AppImage` | the tarball's files, with `AppRun` (`AppRun.sh` here: the editor, or the program named first), the menu entry and the icon from `branding/` | packed from the tarball's files with appimagetool and its runtime (pinned by `fetch_appimage_tools.sh`) |
+| `redgem-linux-x86_64.flatpak` | the tarball's files as a Flatpak bundle (`package_flatpak.sh`, the manifest in `flatpak/`): `flatpak install --user` it, the runtime comes from Flathub | packed from the tarball's files with flatpak-builder |
 | `redgem-windows-x86_64.zip` | the editor, the player, the relay, the game server and the test tool | Ubuntu 24.04, with llvm-mingw |
+| `redgem-windows-x86_64-installer.exe` | the zip's files in an installer (`windows-installer.nsi`): Program Files, a Start Menu entry, an uninstaller | packed on Ubuntu 24.04 with NSIS |
 | `redgem-macos-arm64.zip` | `RedGem.app` for Apple Silicon | macOS 15 (arm64) |
+| `redgem-macos-arm64.dmg` | the same app in a disk image, to drag into Applications | macOS 15 (arm64) |
 | `redgem-macos-x86_64.zip` | `RedGem.app` for Intel Macs | macOS 15 (Intel) |
+| `redgem-macos-x86_64.dmg` | the same app in a disk image | macOS 15 (Intel) |
 
 Each one also has the demos (platformer, driving, city), `LICENSE`, `THIRD_PARTY_LICENSES.md` and
 its `README.txt` (`README-<system>.txt` here).
@@ -22,6 +26,13 @@ file goes up beside the AppImage. So [AppImageUpdate](https://github.com/AppImag
 (or `appimageupdatetool RedGem-x86_64.AppImage`) updates an AppImage to the latest release,
 downloading only the parts that changed. `check_downloads.sh` checks that the AppImage says this
 update information, and that the `.zsync` was made of that very AppImage (by its SHA-1).
+
+Signing is gated by secrets (docs/release-signing.md): with none set, the Windows programs
+and installer go out unsigned and the Mac app ad hoc signed and unnotarized, each step
+warning on the run; with them set, the packing signs the Windows programs, the installer and
+the Windows player in the Linux download (sign_windows.sh, jsign pinned by fetch_jsign.sh),
+package_macos.sh signs the app and disk image with a Developer ID under the hardened runtime,
+and notarize_macos.sh notarizes both Mac downloads and staples the ticket to the disk image.
 
 Beside them, the players' symbols: each player as it was linked, before it was stripped for the
 downloads, which `redgem symbolize` reads a crash report of a game built with it with (it finds
@@ -53,7 +64,7 @@ compilers are pinned: llvm-mingw by `tools/windows/fetch_toolchain.sh`, the Andr
 1. Bump the version in `CMakeLists.txt` and move the `[Unreleased]` part of `CHANGELOG.md` under
    it, with its **Migrating** section (what a game made with the release before must change, or
    that it needs nothing; see `docs/scripting/stability.md`), on a branch named
-   `release-<version>`, and open its pull request. Its run builds the five downloads from the
+   `release-<version>`, and open its pull request. Its run builds the downloads from the
    branch's head and keeps them as the run's artifacts (`redgem-<system>`): try them. It touches no release. It fails at once when the branch does not name the version
    in `CMakeLists.txt`, or when that version's release is published already.
 2. Merge it, and push the tag: `git tag v<version> <merge commit> && git push origin v<version>`.
@@ -80,7 +91,7 @@ What a run checks, and what it does not:
   Mesa's llvmpipe under Xvfb; on Windows by Mesa's `opengl32.dll` (llvmpipe, pinned by
   `tools/windows/fetch_mesa.sh`), put beside the programs. The Mac's are not opened (the Mac's app
   is opened for a picture, which is not a check).
-- Then the five together, and the players' symbols: if one is missing, or any job failed, nothing
+- Then all of them together, and the players' symbols: if one is missing, or any job failed, nothing
   is attached.
 - Attaching (`tools/release/attach_to_draft.sh`): the new downloads go up under other names
   (`incoming.<name>`), are checked to be all there at the sizes packed, and only then, the release
@@ -101,8 +112,12 @@ tools/windows/build_runtime.sh
 cmake --build build-windows --target redgem redgem_relay redgem_server redgem_test_tool
 tools/android/build_runtime.sh
 tools/release/package.sh                 # dist/release: the Linux and Windows downloads, and the symbols
+                                         # (the installer needs makensis: the nsis package)
+mkdir -p /tmp/unpacked && tar -xzf dist/release/redgem-linux-x86_64.tar.gz -C /tmp/unpacked
+bash tools/release/package_flatpak.sh /tmp/unpacked/redgem dist/release/redgem-linux-x86_64.flatpak
 tools/release/check_downloads.sh dist/release redgem-linux-x86_64.tar.gz \
-  RedGem-x86_64.AppImage RedGem-x86_64.AppImage.zsync redgem-windows-x86_64.zip \
+  RedGem-x86_64.AppImage RedGem-x86_64.AppImage.zsync redgem-linux-x86_64.flatpak \
+  redgem-windows-x86_64.zip redgem-windows-x86_64-installer.exe \
   redgem-symbols-linux.zip redgem-symbols-windows.zip redgem-symbols-android.zip
 tools/release/smoke_test.sh dist/release/redgem-linux-x86_64.tar.gz
 tools/release/smoke_test.sh dist/release/RedGem-x86_64.AppImage
@@ -119,4 +134,4 @@ Built so on a recent system, the Linux programs need that system's glibc and lib
 `smoke_test.sh` (through `glibc_floor.sh`) refuses them: the release's are built as the
 workflow's `linux-build` job does.
 
-On a Mac, `tools/release/package.sh` packs that Mac's download instead.
+On a Mac, `tools/release/package.sh` packs that Mac's zip and disk image instead.

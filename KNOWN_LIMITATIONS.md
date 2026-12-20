@@ -943,9 +943,14 @@ promise of how it will be closed.
   raylib streams music only from a file on the disk. On Android the archive is copied out of the
   APK into the app's storage on the first run (and after each update), so it takes its room twice
   on the phone.
-- No installers: no Windows installer or code signing, no Linux AppImage or Flatpak. A game's Mac
-  app (and the editor's) is signed ad hoc only, with no Developer ID nor notarization: a Mac that
-  downloads it warns that its developer cannot be verified.
+- The installers are built but not signed: a Windows installer beside the zip, a Flatpak bundle
+  beside the tarball and AppImage, and a disk image beside each Mac zip, all made and checked by
+  the CI on every release. There is no Windows code signing yet, and a game's Mac app (and the
+  editor's) is signed ad hoc only, with no Developer ID nor notarization: SmartScreen and a Mac
+  that downloads it warn that their developer cannot be verified. The pipeline signs and
+  notarizes once the accounts and secrets in `docs/release-signing.md` exist; until then it
+  packs unsigned and says so on the run. None of the installers has been tried on a real
+  desktop of its system.
 - An App Bundle (`--bundle`) needs Google's bundletool installed apart. Bundles have been checked
   with bundletool, never uploaded to Google Play. Whether an app asks for the network, when
   `game.json` does not say, is guessed from its scripts' text (`Network.` or `HTTP.`): a script

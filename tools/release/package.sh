@@ -5,11 +5,17 @@
 #                                       # dist/release/RedGem-x86_64.AppImage (the same files)
 #                                       # dist/release/RedGem-x86_64.AppImage.zsync (its updates)
 #                                       # dist/release/redgem-windows-x86_64.zip
+#                                       # dist/release/redgem-windows-x86_64-installer.exe
 #                                       # dist/release/redgem-symbols-{linux,windows,android}.zip
+# (The Flatpak bundle is made from the tarball's files apart, by package_flatpak.sh: it needs
+# flatpak-builder and the freedesktop runtime, which packing the rest does not.)
+# The Windows programs, the installer and the Windows player in the Linux download are signed
+# when signing is set up (sign_windows.sh; docs/release-signing.md), and go out unsigned, with
+# a warning, until then. The installer needs makensis (the nsis package).
 # Build first: cmake --build build, tools/windows/build_runtime.sh, tools/android/build_runtime.sh
 # and, for the Windows download, cmake --build build-windows --target redgem redgem_relay redgem_server
 # redgem_test_tool.
-# On a Mac it makes the Mac's download instead (package_macos.sh).
+# On a Mac it makes the Mac's downloads instead (package_macos.sh).
 set -euo pipefail
 
 # shellcheck source=tools/release/release_files.sh
@@ -35,6 +41,8 @@ package_linux() {
   for runtime in "${WINDOWS_RUNTIME}" "${ANDROID_RUNTIMES[@]}"; do need "${LINUX_BUILD}/${runtime}"; done
   cp -r "${LINUX_BUILD}/runtimes/windows" "${LINUX_BUILD}/runtimes/android" "${root}/bin/runtimes/"
   "${WINDOWS_STRIP}" "${root}/bin/${WINDOWS_RUNTIME}"
+  # The player a Windows game is built from: signed, the game a user ships is signed too.
+  bash "${REPO_ROOT}/tools/release/sign_windows.sh" "${root}/bin/${WINDOWS_RUNTIME}"
   copy_demos "${root}"
   copy_notices "${root}" README-linux.txt
   tar -czf "${OUT_DIR}/${LINUX_DOWNLOAD}" -C "$1" "${PACKAGE_NAME}"
@@ -60,16 +68,21 @@ package_appimage() {
 }
 
 package_windows() {
-  local root="$1/${PACKAGE_NAME}" program
+  local root="$1/${PACKAGE_NAME}" program programs=()
   mkdir -p "${root}"
   for program in "${WINDOWS_PROGRAMS[@]}"; do
     need "${WINDOWS_BUILD}/${program}"
     cp "${WINDOWS_BUILD}/${program}" "${root}/"
     "${WINDOWS_STRIP}" "${root}/${program}"
+    programs+=("${root}/${program}")
   done
+  bash "${REPO_ROOT}/tools/release/sign_windows.sh" "${programs[@]}"
   copy_demos "${root}"
   copy_notices "${root}" README-windows.txt
   (cd "$1" && zip -qr "${OUT_DIR}/${WINDOWS_DOWNLOAD}" "${PACKAGE_NAME}")
+  # The same folder in an installer, signed as its programs were.
+  bash "${REPO_ROOT}/tools/release/package_windows_installer.sh" \
+    "${root}" "${OUT_DIR}/${WINDOWS_INSTALLER}"
 }
 
 # Copies built file $1 to $2 in the symbols' folder $3, making the folders on the way.

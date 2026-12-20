@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.carlosdanielpohlod.redgem</id>
+  <name>RedGem</name>
+  <summary>Make 3D games scripted in Ruby</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>
+      RedGem is a 3D game engine and editor. Games are scripted in Ruby, built for Linux,
+      Windows, macOS and Android, and played with the players the editor carries. The
+      download holds the editor, its tools, the players for other systems and three demo
+      games.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.carlosdanielpohlod.redgem.desktop</launchable>
+  <url type="homepage">https://github.com/carlosdanielpohlod/redgem</url>
+  <developer id="io.github.carlosdanielpohlod">
+    <name>Carlos Daniel Pohlod</name>
+  </developer>
+  <categories>
+    <category>Development</category>
+  </categories>
+  <provides>
+    <binary>redgem</binary>
+  </provides>
+</component>
