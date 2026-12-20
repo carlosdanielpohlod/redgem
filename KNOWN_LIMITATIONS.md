@@ -1148,8 +1148,8 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   host's or the server's port listens on every network of the computer, as a hosted game's does.
   Its dedicated server opens one room, so `players` past the game's `network.max_players` are
   turned away, not given a room of their own.
-- Why a game turned a guest away is in the language of the machine that turned it away (the
-  host, the relay or the dedicated server), not in the guest's.
+- Why a game turned a guest away, or let one go, is in the language of the machine that did it
+  (the host, the relay or the dedicated server), not in the guest's.
 - MCP's `game_query` `path` finds the way the grid has: bodies that move are not in it, as for
   `Navigation.path`. `animation` tells one character's clip at a time, not the layers mixed over
   it, and `physics` counts the joints of the scene's objects and their spawned copies, not the ones

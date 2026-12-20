@@ -38,7 +38,8 @@ void RelayServer::hear_opener(Member& opener, const nlohmann::json& message) {
 
 void RelayServer::dismiss(const std::string& room, int peer) {
   for (Member* member : entered(room)) {
-    if (member->guest_of(room, peer)) member->connection.close();  // (the room hears it is gone)
+    // Told why first, as a host letting it go itself would tell it (the room hears it is gone).
+    if (member->guest_of(room, peer)) member->connection.refuse("the game sent it away (Network.dismiss)");
   }
 }
 

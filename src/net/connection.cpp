@@ -148,8 +148,8 @@ void Connection::send_packed(const std::vector<std::uint8_t>& message) {
   outgoing_.insert(outgoing_.end(), message.begin(), message.end());
   since_said_ = 0.0f;
   if (outgoing_.size() > pending_limit_) {
-    close_for("it stopped taking what it was sent");  // messages are not piled up for it forever
     lost_ = true;  // (its network stalled, most likely: what reconnecting is for too)
+    close_for("it stopped taking what it was sent");  // messages are not piled up for it forever
     return;
   }
   if (sends_at_once()) flush();
@@ -169,8 +169,8 @@ void Connection::keep_in_touch(float seconds) {
   quiet_for_ += seconds;
   since_said_ += seconds;
   if (quiet_for_ > kSilenceTimeoutSeconds) {
-    close_for("it said nothing for too long");  // gone without a goodbye
-    lost_ = true;
+    lost_ = true;  // gone without a goodbye: its place may be held for it to come back to
+    close_for("it said nothing for too long");
   } else if (since_said_ >= kPingEverySeconds) {
     send({{wire::kKind, wire::kPing}});
   }
@@ -195,6 +195,11 @@ void Connection::refuse(const std::string& reason) {
 
 void Connection::close_for(const std::string& why) {
   closed_for_ = why;
+  // Told why first, when it is let go for something it did and can still be told: a lost one
+  // (silent, or stopped taking what it was sent) is not told, as its place may be held for it
+  // to come back to, and the word would end its game instead.
+  const std::vector<std::uint8_t> word = wire::packed(wire::refusal(why));
+  if (!lost_ && !hung_up() && outgoing_.size() + word.size() <= pending_limit_) send_packed(word);
   close();
 }
 
