@@ -247,8 +247,8 @@ TEST_CASE("a KTX2 picture the engine cannot show, or bigger than its max_size, i
   std::filesystem::create_directories(folder);
   const std::vector<std::uint8_t> whole = bytes_of("images/etc1s_opaque.ktx2");  // 16 x 8
   const std::filesystem::path cut = folder / "cut.ktx2";
-  std::ofstream(cut, std::ios::binary).write(reinterpret_cast<const char*>(whole.data()),
-                                             static_cast<std::streamsize>(whole.size() / 2));
+  std::ofstream(cut, std::ios::binary)
+      .write(reinterpret_cast<const char*>(whole.data()), static_cast<std::streamsize>(whole.size() / 2));
   std::string error;
   CHECK(doc.add_image(cut, error) == kNoIndex);
   CHECK(error.find("cut.ktx2") != std::string::npos);

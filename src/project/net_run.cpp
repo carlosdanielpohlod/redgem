@@ -219,6 +219,19 @@ std::string drop_text(const std::string& who, int drop_percent) {
          "through, as it would once sent again\n";
 }
 
+// How long the host's or the server's datagrams are held, said as the frames and the
+// milliseconds they are, and how far the hold varies.
+std::string held_datagrams_text(int frames, int jitter_frames, int tick_hz) {
+  if (frames == 0)
+    return "up to " + std::to_string(jitter_frames) + " frames (" + std::to_string(frames_ms(jitter_frames, tick_hz)) +
+           " ms), varying from datagram to datagram";
+  std::string text = std::to_string(frames) + " frames (" + std::to_string(frames_ms(frames, tick_hz)) + " ms)";
+  if (jitter_frames != 0)
+    text += ", varying by up to " + std::to_string(jitter_frames) + " frames (" +
+            std::to_string(frames_ms(jitter_frames, tick_hz)) + " ms) either way from datagram to datagram";
+  return text;
+}
+
 // What the host's or the server's datagrams meet on the way, when the guests have settings of
 // their own: the run's lag, its variation and its drop, the same to every guest, as what it
 // sends over TCP goes by each guest's own link. Nothing when the run holds and drops nothing.
@@ -226,19 +239,9 @@ std::string host_datagrams_text(const std::string& who, const LinkSettings& link
   const int frames = frames_of(link.latency_ms, tick_hz);
   const int jitter_frames = frames_of(link.jitter_ms, tick_hz);
   if (frames == 0 && jitter_frames == 0) return drop_text(who, link.drop_percent);
-  std::string text = who + "'s datagrams (poses and input commands) are held ";
-  if (frames == 0) {
-    text += "up to " + std::to_string(jitter_frames) + " frames (" +
-            std::to_string(frames_ms(jitter_frames, tick_hz)) + " ms), varying from datagram to datagram";
-  } else {
-    text += std::to_string(frames) + " frames (" + std::to_string(frames_ms(frames, tick_hz)) + " ms)";
-    if (jitter_frames != 0)
-      text += ", varying by up to " + std::to_string(jitter_frames) + " frames (" +
-              std::to_string(frames_ms(jitter_frames, tick_hz)) + " ms) either way from datagram to datagram";
-  }
-  text += " on the way to every guest";
-  if (link.drop_percent != 0)
-    text += ", and about " + std::to_string(link.drop_percent) + "% of them are dropped";
+  std::string text = who + "'s datagrams (poses and input commands) are held " +
+                     held_datagrams_text(frames, jitter_frames, tick_hz) + " on the way to every guest";
+  if (link.drop_percent != 0) text += ", and about " + std::to_string(link.drop_percent) + "% of them are dropped";
   return text + "; what it sends over TCP goes by each guest's own link\n";
 }
 
@@ -291,7 +294,11 @@ class NetPlay {
   // jitter, and the share dropped on the way. The host and the server keep the run's settings,
   // the same to every guest; a guest may have its own.
   net::DatagramImpairment impairment(const LinkSettings& link) const {
-    return {static_cast<float>(link.drop_percent / kPercent), 0.0f, 0.0f, false, turns_of(link.latency_ms),
+    return {static_cast<float>(link.drop_percent / kPercent),
+            0.0f,
+            0.0f,
+            false,
+            turns_of(link.latency_ms),
             turns_of(link.jitter_ms)};
   }
 

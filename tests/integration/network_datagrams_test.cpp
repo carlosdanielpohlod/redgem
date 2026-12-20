@@ -163,8 +163,7 @@ TEST_CASE("a datagram a far network holds arrives turns later, not at once") {
   REQUIRE(game.guest.send_pose("hero", {1.0f, 2.0f, 3.0f}, redgem::Quat::identity()));
   game.table.rounds(kDelayTurns / 2);
   CHECK(game.table.heard(Game::kHostSeat, kPoseMessageName).empty());
-  REQUIRE(game.table.until(
-      [&game] { return !game.table.heard(Game::kHostSeat, kPoseMessageName).empty(); }));
+  REQUIRE(game.table.until([&game] { return !game.table.heard(Game::kHostSeat, kPoseMessageName).empty(); }));
   CHECK(x_of(game.table.heard(Game::kHostSeat, kPoseMessageName).back()) == doctest::Approx(1.0f));
 }
 
