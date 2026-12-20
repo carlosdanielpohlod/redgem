@@ -231,7 +231,7 @@ bool RelayServer::settle_rooms() {
 
 void RelayServer::settle_departure(Member& member) {
   Room* room = room_of(member.room);
-  if (room == nullptr || member.superseded || !member.in_room() && !member.asking()) return;
+  if (room == nullptr || member.superseded || (!member.in_room() && !member.asking())) return;
   if (member.asking()) {  // gave up waiting to be let in: the host hears it is gone
     return tell_room(member.room, member.asking_as, {{kKind, kGone}, {kFrom, member.asking_as}});
   }
