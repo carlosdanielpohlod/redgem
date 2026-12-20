@@ -1258,8 +1258,10 @@ TEST_CASE("an interest radius set in an open room leaves the held places be, and
   settle_down(room.meeting);
   CHECK(room.count(HeldRoom::kSecondSeat, NetworkEvent::Kind::PeerLeft) == 0);
   room.let_through();
-  REQUIRE(
-      room.meeting.until([&room] { return room.count(HeldRoom::kSecondSeat, NetworkEvent::Kind::Reconnected) == 1; }));
+  REQUIRE(room.meeting.until([&room] {
+    return room.third.state() == NetworkSession::State::Online &&
+           room.count(HeldRoom::kSecondSeat, NetworkEvent::Kind::Reconnected) == 1;
+  }));
   REQUIRE(room.third.send_pose("hero-3", {1.0f, 0.0f, 0.0f}, facing));
   REQUIRE(room.meeting.until([&] { return heard(HeldRoom::kSecondSeat, "hero-3").size() == 2; }));
   REQUIRE(room.second.send_pose("hero-2", {6.0f, 0.0f, 0.0f}, facing));
