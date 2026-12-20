@@ -162,6 +162,49 @@ TEST_CASE("feet planted from two objects of one character are planted once") {
   CHECK(game.worst() < 0.015f);
 }
 
+TEST_CASE("feet stay on a board that turns under them") {
+  LegsGame game(node("Board", {0, 1, 0}, {8, 0.2f, 4}, moving("kinematic")), "character", {2, 2.2f, 0});
+  game.run(kPlant);
+  frames(*game.engine, kOneSecond);
+  game.run(
+      "Turner = Class.new(Behaviour) do\n  def fixed_update(dt)\n"
+      "    transform.rotation = Vector3.new(0, 0, @angle = (@angle || 0) + 30 * dt)\n  end\nend\n"
+      "Scene.find('Board').add_component(Turner)");
+  frames(*game.engine, kOneSecond / 2);
+  CHECK(game.worst() < 0.025f);
+}
+
+TEST_CASE("a body put somewhere else, a little higher, has its feet and hips there at once") {
+  LegsGame game(node("FarStep", {20, 0.15f, 0}, {4, 0.3f, 4}, solid()), "kinematic", {0, 0.9f, 0});
+  game.run(kPlant);
+  frames(*game.engine, kOneSecond);
+  game.run("Scene.find('Body').transform.position = Vector3.new(20, 1.2, 0)");
+  frames(*game.engine, 2);
+  CHECK(game.run("(Scene.find('Hips').transform.position - Scene.find('Body').transform.position).length < 0.02") ==
+        "true");
+}
+
+TEST_CASE("a foot over a face too steep to stand on is not put on what is under that") {
+  // A ledge under the left foot, and under the right one a steep slab over a lower floor.
+  LegsGame game(node("Ledge", {-1.95f, 0.15f, 0}, {4, 0.3f, 4}, solid()), "kinematic", {0, 1.2f, 0});
+  game.run("Scene.spawn('Ledge', name: 'Slab', position: Vector3.new(0.12, 0.05, 0), rotation: Vector3.new(0, 0, 75))");
+  game.run(kPlant);
+  frames(*game.engine, kOneSecond);
+  CHECK(std::stof(game.run("Scene.find('RightFoot').transform.position.y")) == doctest::Approx(0.4).epsilon(0.05));
+}
+
+TEST_CASE("any object over the legs lifts the feet, whichever planted them") {
+  LegsGame game(ramp());
+  game.run(kPlant);
+  game.run("Scene.find('Model').animation.plant_feet");
+  frames(*game.engine, kOneSecond);
+  CHECK(game.run("Scene.find('Body').animation.feet_planted?") == "true");
+  game.run(kLift);
+  frames(*game.engine, kOneSecond);
+  CHECK(game.run("Scene.find('Model').animation.feet_planted?") == "false");
+  CHECK(game.worst() > 0.03f);
+}
+
 TEST_CASE("planting feet refuses what it cannot plant") {
   LegsGame game(step());
   const auto refused = [&](const std::string& with) { return error_of(*game.engine, std::string(kPlant) + with); };

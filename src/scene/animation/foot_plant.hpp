@@ -28,7 +28,7 @@ struct PlantOptions {
 struct GroundSpot {
   Vec3 point;
   Vec3 normal = Vec3::up();
-  float speed = 0.0f;  // meters a second the ground itself goes up (a lift)
+  ObjectHandle object = kNoHandle;  // what it is a place on, which may move; none for still ground
 };
 
 // What a character stands on this frame.
@@ -39,6 +39,8 @@ struct Footing {
   Vec3 shift;             // from where the scene has it to where it is drawn
   // The ground within `reach` meters straight down from a point, if there is any.
   std::function<std::optional<GroundSpot>(Vec3 from, float reach)> ground_under;
+  // Where an object of the ground is drawn, if it is still there.
+  std::function<std::optional<Transform>(ObjectHandle object)> where_is;
 };
 
 class FootPlants {
@@ -89,25 +91,42 @@ class FootPlants {
     bool changed(const GameObject& bone) const;
   };
 
+  // How the feet and the hips go after the ground in a frame.
+  struct Follow {
+    float rise = 0.0f;   // meters the body was lifted at once, where they stay behind
+    float share = 0.0f;  // of the way left to the ground they go
+  };
+
+  // The place of the ground a character stood on, to tell where that place went since.
+  struct Contact {
+    GroundSpot spot;
+    Vec3 local;  // the place in the object's own space (its scale left out)
+  };
+
   struct Plant {
     ObjectHandle character = kNoHandle;
     ObjectHandle hips = kNoHandle;
     std::vector<Foot> feet;
     PlantOptions options;
     bool held = true;
-    float weight = 0.0f;       // of the ground (1) against the clips' pose (0)
-    float drop = 0.0f;         // meters the hips go down, eased (below 0 just after a step down)
-    std::optional<Vec3> base;  // where the character stood last
+    float weight = 0.0f;             // of the ground (1) against the clips' pose (0)
+    float drop = 0.0f;               // meters the hips go down, eased (below 0 just after a step down)
+    std::optional<Vec3> base;        // where the character stood last
+    std::optional<Contact> contact;  // and on what
     HeldPosition hips_position;
   };
 
   Plant* with_hips(ObjectHandle hips);
+  const Plant* under(const Scene& scene, ObjectId object) const;
+  static float lifted_at_once(const Plant& plant, const Footing& footing);
+  static std::optional<Vec3> carried(const Contact& contact, const Footing& footing);
+  static std::optional<Contact> contact_at(const std::optional<GroundSpot>& spot, const Footing& footing);
   static bool over(const Scene& scene, const Plant& plant);
   static bool whole(const Scene& scene, const Plant& plant);
   static std::vector<Foot> feet_of(const Scene& scene, const Plant& plant, const std::vector<ObjectId>& feet);
   static void ease_weight(Plant& plant, const Footing& footing, float dt);
   static void find_under(const Scene& scene, Plant& plant, const Footing& footing, float dt);
-  static void ease_foot(Foot& foot, const std::optional<GroundSpot>& spot, float base, float rise, float share);
+  static void ease_foot(Foot& foot, const std::optional<GroundSpot>& spot, float base, const Follow& follow);
   void place(Scene& scene, Plant& plant);
   static ReachGoal goal_of(const Scene& scene, const Plant& plant, const Foot& foot);
   static void move_hips(Scene& scene, Plant& plant);

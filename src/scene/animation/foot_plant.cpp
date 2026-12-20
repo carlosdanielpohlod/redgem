@@ -10,20 +10,34 @@ namespace {
 // e to the minus this.
 constexpr float kFollowRate = 18.0f;
 constexpr float kPositionTolerance = 1e-6f;
+constexpr float kMostStride = 1.0f;  // meters a character goes in a frame; farther, it was put there
+constexpr float kLeastToes = 0.01f;  // meters from an ankle to what may be toes
 
 bool untouched(Vec3 found, Vec3 written) {
   return approx_equal(found.x, written.x, kPositionTolerance) && approx_equal(found.y, written.y, kPositionTolerance) &&
          approx_equal(found.z, written.z, kPositionTolerance);
 }
 
-// How far a character that went `moved` was lifted (or let down) at once, as by a step of stairs:
-// what neither the slope of the ground under it nor that ground's own speed tells of. A jump of more
-// than `most` is a teleport, and no such lift.
-float lifted_at_once(Vec3 moved, const std::optional<GroundSpot>& ground, float most, float dt) {
-  const GroundSpot under = ground.value_or(GroundSpot{});
-  const float slope = -(under.normal.x * moved.x + under.normal.z * moved.z) / under.normal.y;
-  const float rise = moved.y - slope - under.speed * dt;
-  return std::fabs(rise) <= most ? rise : 0.0f;
+// Whichever of two places of the ground is nearer the height a character stands at.
+std::optional<GroundSpot> nearer(const std::optional<GroundSpot>& a, const std::optional<GroundSpot>& b, float height) {
+  const bool only_one = !a || !b;
+  if (only_one) return a ? a : b;
+  return std::fabs(b->point.y - height) < std::fabs(a->point.y - height) ? b : a;
+}
+
+Vec3 ankle_of(const Scene& scene, ObjectHandle foot) { return scene.world_transform(scene.resolve(foot)).position; }
+
+// Which way the toes of a foot point, level; none for a foot with nothing under it.
+std::optional<Vec3> toes_ahead(const Scene& scene, ObjectId foot) {
+  const Vec3 ankle = scene.world_transform(foot).position;
+  Vec3 ahead = Vec3::zero();
+  for (const ObjectId child : scene.at(foot).children) {
+    Vec3 out = scene.world_transform(child).position - ankle;
+    out.y = 0.0f;
+    if (length(out) > length(ahead)) ahead = out;
+  }
+  if (length(ahead) <= kLeastToes) return std::nullopt;
+  return normalize(ahead);
 }
 
 // The ground at most `step` meters over or under where the character stands, below an ankle.
@@ -95,12 +109,22 @@ FootPlants::Plant* FootPlants::with_hips(ObjectHandle hips) {
 }
 
 void FootPlants::lift(const Scene& scene, ObjectId character) {
-  if (Plant* plant = find(scene, character)) plant->held = false;
+  const Plant* lifted = under(scene, character);
+  for (Plant& plant : plants_) {
+    if (&plant == lifted) plant.held = false;
+  }
 }
 
-bool FootPlants::planted(const Scene& scene, ObjectId character) const {
-  const ObjectHandle handle = scene.handle(character);
-  return std::any_of(plants_.begin(), plants_.end(), [&](const Plant& plant) { return plant.character == handle; });
+bool FootPlants::planted(const Scene& scene, ObjectId character) const { return under(scene, character) != nullptr; }
+
+// The plant of the legs an object carries, whichever object of the character they were planted from.
+const FootPlants::Plant* FootPlants::under(const Scene& scene, ObjectId object) const {
+  const auto found = std::find_if(plants_.begin(), plants_.end(), [&](const Plant& plant) {
+    const ObjectId hips = scene.resolve(plant.hips);
+    const bool kept = plant.character != kNoHandle && hips != kNoObject;
+    return kept && scene.would_cycle(object, hips);  // (the hips are under it)
+  });
+  return found != plants_.end() ? &*found : nullptr;
 }
 
 FootPlants::Plant* FootPlants::find(const Scene& scene, ObjectId character) {
@@ -135,8 +159,13 @@ void FootPlants::find_ground(const Scene& scene, float dt, const FootingOf& foot
     if (!whole(scene, plant)) continue;
     const Footing footing = footing_of(scene.resolve(plant.character), scene.resolve(plant.hips), plant.options);
     ease_weight(plant, footing, dt);
-    if (footing.standing) find_under(scene, plant, footing, dt);
-    if (!footing.standing) plant.base.reset();
+    const bool follows = plant.held && footing.standing;
+    if (follows) {
+      find_under(scene, plant, footing, dt);
+    } else {
+      plant.base.reset();
+      plant.contact.reset();
+    }
   }
 }
 
@@ -148,27 +177,57 @@ void FootPlants::ease_weight(Plant& plant, const Footing& footing, float dt) {
 }
 
 void FootPlants::find_under(const Scene& scene, Plant& plant, const Footing& footing, float dt) {
-  const float share = 1.0f - std::exp(-dt * kFollowRate);
-  const float step = plant.options.step;
-  const Vec3 moved = footing.base - plant.base.value_or(footing.base);
-  const float rise = lifted_at_once(moved, spot_under(footing.base - footing.shift, footing, step), step, dt);
-  float lowest = footing.base.y;
+  const Follow follow{lifted_at_once(plant, footing), 1.0f - std::exp(-dt * kFollowRate)};
+  const float base = footing.base.y;
+  std::optional<GroundSpot> nearest = spot_under(footing.base - footing.shift, footing, plant.options.step);
+  float lowest = base;
   for (Foot& foot : plant.feet) {
-    const Vec3 ankle = scene.world_transform(scene.resolve(foot.bone)).position;
-    const std::optional<GroundSpot> spot = spot_under(ankle, footing, step);
-    ease_foot(foot, spot, footing.base.y, rise, share);
-    if (spot) lowest = std::min(lowest, spot->point.y);
+    const std::optional<GroundSpot> spot = spot_under(ankle_of(scene, foot.bone), footing, plant.options.step);
+    ease_foot(foot, spot, base, follow);
+    lowest = std::min(lowest, spot ? spot->point.y : base);
+    nearest = nearer(nearest, spot, base);
   }
   // (The body goes up a step of stairs at once: the hips and the feet stay behind, and follow.)
-  plant.drop += rise + (footing.base.y - lowest - plant.drop - rise) * share;
+  plant.drop += follow.rise + (base - lowest - plant.drop - follow.rise) * follow.share;
   plant.base = footing.base;
+  plant.contact = contact_at(nearest, footing);
 }
 
-void FootPlants::ease_foot(Foot& foot, const std::optional<GroundSpot>& spot, float base, float rise, float share) {
+std::optional<FootPlants::Contact> FootPlants::contact_at(const std::optional<GroundSpot>& spot,
+                                                          const Footing& footing) {
+  if (!spot) return std::nullopt;
+  const std::optional<Transform> placed =
+      spot->object != kNoHandle ? footing.where_is(spot->object) : std::optional<Transform>(Transform{});
+  if (!placed) return std::nullopt;
+  return Contact{*spot, rotate(conjugate(placed->rotation), spot->point - placed->position)};
+}
+
+// How far the ground took the place a character stood on since; none when that ground is gone.
+std::optional<Vec3> FootPlants::carried(const Contact& contact, const Footing& footing) {
+  if (contact.spot.object == kNoHandle) return Vec3::zero();
+  const std::optional<Transform> placed = footing.where_is(contact.spot.object);
+  if (!placed) return std::nullopt;
+  return placed->position + rotate(placed->rotation, contact.local) - contact.spot.point;
+}
+
+// How far a character was lifted (or let down) at once since the last frame, as by a step of
+// stairs: what neither the slope it walks on nor the ground's own move tells of. One that went
+// farther than it can was put there, and is not lifted.
+float FootPlants::lifted_at_once(const Plant& plant, const Footing& footing) {
+  const std::optional<Vec3> ground = plant.contact ? carried(*plant.contact, footing) : std::nullopt;
+  if (!ground) return 0.0f;
+  const Vec3 own = footing.base - plant.base.value_or(footing.base) - *ground;
+  const Vec3 normal = plant.contact->spot.normal;
+  const float rise = own.y + (normal.x * own.x + normal.z * own.z) / normal.y;
+  const bool walked = std::hypot(own.x, own.z) <= kMostStride && std::fabs(rise) <= plant.options.step;
+  return walked ? rise : 0.0f;
+}
+
+void FootPlants::ease_foot(Foot& foot, const std::optional<GroundSpot>& spot, float base, const Follow& follow) {
   const GroundSpot under = spot.value_or(GroundSpot{{0.0f, base, 0.0f}});
-  foot.offset -= rise;
-  foot.offset += (under.point.y - base - foot.offset) * share;
-  foot.normal = normalize(mix(foot.normal, under.normal, share));
+  foot.offset -= follow.rise;
+  foot.offset += (under.point.y - base - foot.offset) * follow.share;
+  foot.normal = normalize(mix(foot.normal, under.normal, follow.share));
 }
 
 // Whether a character's feet are back in the clips' pose for good, or it lost a bone of them.
@@ -201,11 +260,12 @@ void FootPlants::place(Scene& scene, Plant& plant) {
 
 // Where a foot goes from its pose.
 ReachGoal FootPlants::goal_of(const Scene& scene, const Plant& plant, const Foot& foot) {
-  const Transform pose = scene.world_transform(scene.resolve(foot.bone));
+  const ObjectId bone = scene.resolve(foot.bone);
+  const Transform pose = scene.world_transform(bone);
   const Quat facing = scene.world_transform(scene.resolve(plant.character)).rotation;
   ReachGoal goal;
   goal.eased = false;
-  goal.ahead = rotate(facing, Vec3::forward());
+  goal.ahead = toes_ahead(scene, bone).value_or(rotate(facing, Vec3::forward()));
   goal.point = pose.position + Vec3::up() * (foot.offset * plant.weight);
   goal.rotation = normalize(lean(foot.normal, plant.options.tilt * plant.weight) * pose.rotation);
   return goal;

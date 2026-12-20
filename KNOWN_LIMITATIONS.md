@@ -867,8 +867,6 @@ promise of how it will be closed.
 - Feet that find the ground (`Animator#plant_feet`) each take one ray under the ankle: a foot half
   over an edge stands as if all of it were on what is under the ankle. A foot is not held in place
   while its clip moves it, so a walk that slides on flat ground slides on a ramp too.
-  Ground a script moves without a kinematic body has no speed the feet know of: they lag behind it
-  as it rises.
 - Navigation (`Navigation.path`) walks a 2.5D grid baked from the scene's static bodies, at most
   262,144 columns (a larger level gets larger cells), and a search looks at no more than 16,384
   cells (a longer way gives `nil`). Moving bodies, characters and triggers are not in the grid: a

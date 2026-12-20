@@ -29,16 +29,6 @@ void add_bodies(const Scene& scene, const PhysicsWorld& physics, ObjectId id, st
   for (const ObjectId child : scene.at(id).children) add_bodies(scene, physics, child, bodies);
 }
 
-bool can_stand_on(const RaycastHit& hit) { return hit.distance > kLeastRay && hit.normal.y >= kLeastFacingUp; }
-
-// The nearest thing straight down that can be stood on, past any body the ray starts inside.
-std::optional<GroundSpot> ground_below(const PhysicsWorld& physics, Vec3 from, float reach, const QueryFilter& filter) {
-  const std::vector<RaycastHit> hits = physics.raycast_all(from, Vec3::up() * -1.0f, reach, filter);
-  const auto hit = std::find_if(hits.begin(), hits.end(), can_stand_on);
-  if (hit == hits.end()) return std::nullopt;
-  return GroundSpot{hit->point, hit->normal, physics.velocity(hit->object).y};
-}
-
 }  // namespace
 
 bool Engine::stands(ObjectId body) const {
@@ -61,6 +51,24 @@ float Engine::sole_height(ObjectId character, ObjectId body, const PlantOptions&
   return bottom - (hovers ? config::kCharacterPadding : 0.0f);
 }
 
+// The ground straight down, where it is drawn, past any body the ray starts inside; none under a wall.
+std::optional<GroundSpot> Engine::ground_below(Vec3 from, float reach, const QueryFilter& filter) const {
+  const std::vector<RaycastHit> hits = physics_->raycast_all(from, Vec3::up() * -1.0f, reach, filter);
+  const auto hit =
+      std::find_if(hits.begin(), hits.end(), [](const RaycastHit& each) { return each.distance > kLeastRay; });
+  const bool stands_there = hit != hits.end() && hit->normal.y >= kLeastFacingUp;
+  if (!stands_there) return std::nullopt;
+  const Vec3 drawn = render_poses_.drawn(scene_, hit->object, drawn_share()).position;
+  const Vec3 ahead = drawn - physics_->body_position(hit->object).value_or(drawn);
+  return GroundSpot{hit->point + ahead, hit->normal, scene_.handle(hit->object)};
+}
+
+std::optional<Transform> Engine::drawn_place(ObjectHandle object) const {
+  const ObjectId id = scene_.resolve(object);
+  if (id == kNoObject) return std::nullopt;
+  return render_poses_.drawn(scene_, id, drawn_share());
+}
+
 Footing Engine::footing_of(ObjectId character, ObjectId hips, const PlantOptions& options) const {
   const ObjectId body = body_of(scene_, *physics_, character);
   const Vec3 stepped = scene_.world_transform(character).position;
@@ -71,9 +79,8 @@ Footing Engine::footing_of(ObjectId character, ObjectId hips, const PlantOptions
   footing.base = Vec3{stepped.x, sole_height(character, body, options), stepped.z} + footing.shift;
   QueryFilter filter{options.layers, {}};
   add_bodies(scene_, *physics_, body != kNoObject ? body : character, filter.ignore);
-  footing.ground_under = [this, filter](Vec3 from, float reach) {
-    return ground_below(*physics_, from, reach, filter);
-  };
+  footing.ground_under = [this, filter](Vec3 from, float reach) { return ground_below(from, reach, filter); };
+  footing.where_is = [this](ObjectHandle object) { return drawn_place(object); };
   return footing;
 }
 

@@ -337,6 +337,8 @@ class Engine {
   // Looks for what is under the feet of each character that plants them (Animator#plant_feet).
   void find_ground_for_feet(float delta);
   Footing footing_of(ObjectId character, ObjectId hips, const PlantOptions& options) const;
+  std::optional<GroundSpot> ground_below(Vec3 from, float reach, const QueryFilter& filter) const;
+  std::optional<Transform> drawn_place(ObjectHandle object) const;
   bool stands(ObjectId body) const;
   float sole_height(ObjectId character, ObjectId body, const PlantOptions& options) const;
   // Where a frame draws an object (see RenderPoses::drawn), on a limb that reaches too.
