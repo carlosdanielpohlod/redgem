@@ -1194,6 +1194,15 @@ class Animator
   # whether a bone is turned toward something, or on its way back
   %a{redgem:experimental}
   def looking?: (?bone: String | Symbol | GameObject) -> bool
+  # puts a hand or a foot on a point, or on an object it then follows, by bending the two bones over it, easing in, until let_go; pole is a point the elbow or knee bends toward, rotation the hand's in the world (degrees), weight how far it goes (0 to 1)
+  %a{redgem:experimental}
+  def reach: (Vector3 | GameObject target, bone: String | Symbol | GameObject, ?pole: Vector3 | nil, ?rotation: Vector3 | nil, ?weight: Numeric) -> void
+  # the limb goes back to its clips' pose, easing out
+  %a{redgem:experimental}
+  def let_go: (bone: String | Symbol | GameObject) -> void
+  # whether a hand or a foot reaches for something, or is on its way back
+  %a{redgem:experimental}
+  def reaching?: (bone: String | Symbol | GameObject) -> bool
   # the object under the character with that name (or that name after a rig's prefix:), or nil
   %a{redgem:experimental}
   def bone: (String | Symbol name) -> (GameObject | nil)

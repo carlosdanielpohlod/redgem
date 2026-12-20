@@ -221,6 +221,47 @@ range and in front of it, or at its `target` (an object or a point) when the gam
 Look-at is what each machine sees: a HeadLook runs on every machine, each toward the heroes it
 sees.
 
+## Hands and feet on a point
+
+A hand can hold a rail, a steering wheel or the second grip of a rifle, and a foot can stand on a
+step, whatever the clip does. The two bones over it (upper arm and forearm, thigh and shin) bend so
+that it lies there, after the clips and the scripts each frame, easing in and out over a quarter of
+a second:
+
+```ruby
+animation.reach(rifle_grip, bone: "LeftHand")            # an object: followed as it moves
+animation.reach(Vector3.new(0, 1.2, -0.4), bone: "RightHand")   # or a point in the world
+animation.reach(step, bone: "LeftFoot", pole: knee_point, rotation: Vector3.zero, weight: 0.8)
+animation.let_go(bone: "LeftHand")                       # back to the clips' pose
+animation.reaching?(bone: "LeftHand")                    # still held, or on its way back
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `bone` | the hand or foot: its name, or the object | (needed) |
+| `pole` | a point in the world the elbow or knee bends toward | the way the pose bends it |
+| `rotation` | the hand's own turn in the world, in degrees | its pose's |
+| `weight` | how far from its pose (0) to the target (1) it goes | 1 |
+
+An object is followed in the frame it moves, with no need to call `reach` again; when it is
+destroyed, the hand lets go. A point, a `pole` and a `rotation` are taken as they are when `reach`
+is called: call it every frame for ones that move. They are places in the world, and the hand is
+drawn right there: for something that rides on the character itself, or on another moving body, give
+an object under it (an empty will do) rather than a point worked out from `transform.position`,
+which is where the last physics step left the body, not where it is drawn.
+
+A target out of reach stretches the limb toward it. Give a `pole` to a limb its clip holds perfectly
+straight, which has no side of its own to bend to. When one hand holds what the other carries, call
+`reach` for the carrying hand first.
+
+A hand that picks up what it reached for (the object put under it) eases back to its pose with it.
+
+While a limb reaches (as while a head looks), what a script does to its bones is added to the turned
+bone, as a recoil is: turn them by an amount, and call `let_go` before setting them to a rotation of
+the script's own.
+
+Like look-at, it is what each machine sees: a networked game calls it on every machine.
+
 ## Over the network
 
 Only the host thinks and perceives: on a client, a `Brain` and a `Perception` do nothing, and a

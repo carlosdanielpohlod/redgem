@@ -92,9 +92,16 @@ void stop_checkpoint_kinematic(PhysicsWorld& physics, ObjectId id) {
 
 nlohmann::json Engine::capture_object_checkpoint(ObjectHandle handle) {
   const auto id = checkpoint_target(scene_, handle);
-  auto result = object_state_json(capture_object_state(scene_.at(id)));
+  GameObject posed = scene_.at(id);
+  posed.local.rotation = rotation_in_pose(id);  // (not as it looks or reaches now)
+  auto result = object_state_json(capture_object_state(posed));
   result.update(checkpoint_header(scene_, *physics_, context_.scene_name, id));
   return result;
+}
+void Engine::put_back_state(ObjectId id, const ObjectState& state) {
+  apply_object_state(scene_.at(id), state);
+  limb_reaches_.forget(scene_, id);  // (what it kept is the bone's pose)
+  head_aims_.forget(scene_, id);
 }
 void Engine::restore_object_checkpoint(ObjectHandle handle, const nlohmann::json& data) {
   const auto id = checkpoint_target(scene_, handle);
@@ -105,7 +112,7 @@ void Engine::restore_object_checkpoint(ObjectHandle handle, const nlohmann::json
   const auto placements = plan_object_restore(scene_, id, state, parent);
   require_collider_scales(scene_, *physics_, placements);
   if (parent != scene_.at(id).parent) scene_.set_parent(id, parent, false);
-  apply_object_state(scene_.at(id), state);
+  put_back_state(id, state);
   for (const auto& placement : placements) {
     physics_->teleport(placement.id, placement.world);
     stop_checkpoint_kinematic(*physics_, placement.id);

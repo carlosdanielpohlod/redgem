@@ -158,6 +158,7 @@ void Engine::switch_to(SceneActivation& incoming) {
 void Engine::start_effects_over() {
   animations_.reset(scene_desc_.animations, scene_);
   head_aims_.clear();
+  limb_reaches_.clear();
   ears_.reset();                            // (a new scene's camera is not the old one moved)
   context_.listener_follows_camera = true;  // (the ears are the new scene's, as its camera is)
   particles_.clear();
@@ -195,7 +196,13 @@ void Engine::shape_spawned(ObjectId id, const SpawnRequest& request) {
 
 ObjectId Engine::spawn(const SpawnRequest& request) {
   if (!scene_.is_alive(request.source)) return kNoObject;
-  return finish_spawn(scene_.clone_pairs(request.source), request);
+  const auto copies = scene_.clone_pairs(request.source);
+  // A copy of a character that looks or reaches does neither: its bones start in their pose. What
+  // was asked for itself (a hand, or what one holds) is copied as it is seen.
+  for (std::size_t i = 1; i < copies.size(); ++i) {
+    scene_.at(copies[i].second).local.rotation = rotation_in_pose(copies[i].first);
+  }
+  return finish_spawn(copies, request);
 }
 
 ObjectId Engine::make_object(const NodeDesc& node, const SpawnRequest& request) {

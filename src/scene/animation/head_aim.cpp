@@ -7,7 +7,6 @@
 namespace redgem {
 namespace {
 
-constexpr float kRotationTolerance = 1e-5f;  // a local rotation this close to what was written is it
 constexpr float kFullWeight = 1.0f;
 constexpr float kNoWeight = 0.0f;
 
@@ -28,7 +27,7 @@ Quat aimed_rotation(Quat world, Vec3 axis, Vec3 toward, float most_radians, floa
 
 void HeadAims::aim(const Scene& scene, ObjectId character, ObjectId bone, Vec3 target, float most_degrees) {
   Aim& aim = aims_[scene.handle(bone)];
-  const bool fresh = !aim.turned && aim.weight <= kNoWeight;
+  const bool fresh = !aim.rotation.turned() && aim.weight <= kNoWeight;
   if (fresh) {
     const Quat bone_world = scene.world_transform(bone).rotation;
     aim.axis = normalize(rotate(conjugate(bone_world), scene.world_transform(character).forward()));
@@ -45,37 +44,47 @@ void HeadAims::release(const Scene& scene, ObjectId bone) {
 
 bool HeadAims::aiming(const Scene& scene, ObjectId bone) const { return aims_.count(scene.handle(bone)) != 0; }
 
-void HeadAims::apply_on_clips(Scene& scene) { apply_all(scene, 0.0f, false); }
+void HeadAims::undo(Scene& scene) {
+  for (auto& [handle, aim] : aims_) {
+    const ObjectId bone = scene.resolve(handle);
+    if (bone != kNoObject) aim.rotation.undo(scene.at(bone));
+  }
+}
 
-void HeadAims::apply(Scene& scene, float dt) { apply_all(scene, dt, true); }
+Quat HeadAims::pose_behind(const Scene& scene, ObjectId bone, Quat found) const {
+  const auto aim = aims_.find(scene.handle(bone));
+  return aim != aims_.end() ? aim->second.rotation.pose_behind(scene.at(bone), found) : found;
+}
 
-void HeadAims::apply_all(Scene& scene, float dt, bool after_scripts) {
+void HeadAims::forget(const Scene& scene, ObjectId bone) {
+  const auto aim = aims_.find(scene.handle(bone));
+  if (aim != aims_.end()) aim->second.rotation.forget();
+}
+
+void HeadAims::forget_driven(const Scene& scene, const std::function<bool(ObjectId)>& driven) {
+  for (auto& [handle, aim] : aims_) {
+    const ObjectId bone = scene.resolve(handle);
+    if (bone != kNoObject && aim.rotation.changed(scene.at(bone)) && driven(bone)) aim.rotation.forget();
+  }
+}
+
+void HeadAims::apply(Scene& scene, float dt) {
   for (auto entry = aims_.begin(); entry != aims_.end();) {
     const ObjectId bone = scene.resolve(entry->first);
-    const bool kept = bone != kNoObject && turn(scene, bone, entry->second, dt, after_scripts);
+    const bool kept = bone != kNoObject && turn(scene, bone, entry->second, dt);
     entry = kept ? std::next(entry) : aims_.erase(entry);
   }
 }
 
-bool HeadAims::turn(Scene& scene, ObjectId bone, Aim& aim, float dt, bool after_scripts) {
-  aim.pose = pose_of(scene.at(bone), aim, after_scripts);
-  scene.at(bone).local.rotation = aim.pose;
+bool HeadAims::turn(Scene& scene, ObjectId bone, Aim& aim, float dt) {
+  aim.rotation.take_pose(scene.at(bone));
   aim.weight = eased(aim, dt);
   if (!aim.held && aim.weight <= kNoWeight) return false;
   const Transform world = scene.world_transform(bone);
   const Vec3 toward = aim.target - world.position;
   scene.set_world_rotation(bone, aimed_rotation(world.rotation, aim.axis, toward, aim.most_radians, aim.weight));
-  aim.written = scene.at(bone).local.rotation;
-  aim.turned = true;
+  aim.rotation.keep(scene.at(bone));
   return true;
-}
-
-Quat HeadAims::pose_of(const GameObject& bone, const Aim& aim, bool after_scripts) {
-  if (!aim.turned) return bone.local.rotation;
-  if (approx_equal(bone.local.rotation, aim.written, kRotationTolerance)) return aim.pose;
-  // (What the scripts added to the turned bone, in its own space, goes on its pose instead.)
-  const Quat added = conjugate(aim.written) * bone.local.rotation;
-  return after_scripts ? normalize(aim.pose * added) : bone.local.rotation;
 }
 
 float HeadAims::eased(const Aim& aim, float dt) {

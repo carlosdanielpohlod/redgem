@@ -25,6 +25,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- Inverse kinematics of a limb: `animation.reach(target, bone: "LeftHand")` puts a hand or a foot on
+  a point, or on an object it then follows (a rifle's grip, a steering wheel), by bending the two
+  bones over it on top of the clips' pose. `pole:` says where the elbow or knee points, `rotation:`
+  how the hand is turned and `weight:` how far it goes; `let_go` eases it back and `reaching?` tells.
+  See [Hands and feet on a point](docs/scripting/npcs.md#hands-and-feet-on-a-point).
 - MCP's `game_net` takes `guest_links`: a list in guest order, an entry a guest at most, each
   entry any of `latency_ms`, `jitter_ms` and `drop_percent` in place of the run's settings (a
   field left out, and a guest past the list, keep the run's), so a far, lossy guest can play
@@ -265,6 +270,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- A bone that `look_at` turns keeps what a script does to it from `fixed_update` or a callback on top
+  of the turn, as it already did from `update`: before, the turned rotation became its new pose.
+  Call `look_away` before setting such a bone to a rotation of the script's own.
 - MCP's `material` puts only a picture of the game's `images/` folder in a texture slot, as
   the Inspector offers: one kept elsewhere in the game is refused, with nothing set, instead of
   going into the scene's file. Move the picture into `images/` and name it from there.

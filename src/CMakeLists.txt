@@ -401,6 +401,8 @@ redgem_add_library(redgem_runtime
   scene/animation/character_parts.cpp
   scene/animation/animation_player.cpp
   scene/animation/head_aim.cpp
+  scene/animation/held_rotation.cpp
+  scene/animation/limb_reach.cpp
   scene/animation/animation_player_characters.cpp
   scene/animation/animation_player_sync.cpp
   scene/animation/animation_player_posing.cpp
@@ -562,6 +564,7 @@ redgem_add_library(redgem_runtime
   script/bindings/input_action_bindings.cpp
   script/bindings/animation_bindings.cpp
   script/bindings/head_aim_bindings.cpp
+  script/bindings/limb_reach_bindings.cpp
   script/bindings/animation_graph_bindings.cpp
   script/bindings/animation_graph_sync.cpp
   script/bindings/animation_sync_bindings.cpp

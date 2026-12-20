@@ -4,9 +4,11 @@
 // look-at of NPCs. Each frame, after the clips and the scripts, every aimed bone turns toward its
 // point, no further than its largest angle, and eases in as it starts and out as it stops.
 
+#include <functional>
 #include <map>
 
 #include "core/math.hpp"
+#include "scene/animation/held_rotation.hpp"
 #include "scene/scene.hpp"
 
 namespace redgem {
@@ -27,12 +29,17 @@ class HeadAims {
   void release(const Scene& scene, ObjectId bone);
   // Whether the bone is turned, or on its way back.
   bool aiming(const Scene& scene, ObjectId bone) const;
-  // Turns every aimed bone on the clips' new pose, before the scripts run (nothing eases): what
-  // they read, and their rays meet, is the head the frame shows.
-  void apply_on_clips(Scene& scene);
-  // After the scripts: turns every aimed bone `dt` seconds on (0 while paused: nothing eases). A
-  // script's change to a bone turned before it ran is taken as on top of the turn (a nod, a
-  // recoil), not as a new pose to turn again.
+  // Puts every aimed bone back in its pose: before the clips pose it anew, and before it is turned
+  // again.
+  void undo(Scene& scene);
+  // The pose behind `found`, a rotation of a bone this may have turned.
+  Quat pose_behind(const Scene& scene, ObjectId bone, Quat found) const;
+  // A bone's rotation of now was set as its pose: nothing of this is on it.
+  void forget(const Scene& scene, ObjectId bone);
+  // The same of every bone that is not as this left it, of those `driven` by something else (the
+  // physics, which says where they are).
+  void forget_driven(const Scene& scene, const std::function<bool(ObjectId)>& driven);
+  // Turns every aimed bone from its pose, `dt` seconds on (0: nothing eases).
   void apply(Scene& scene, float dt);
   // A new scene: no bone is aimed.
   void clear() { aims_.clear(); }
@@ -44,17 +51,11 @@ class HeadAims {
     Vec3 axis = Vec3::forward();  // the bone's forward, in its own space
     float weight = 0.0f;          // how far turned toward the point: eases toward 1, or 0 once released
     bool held = true;
-    bool turned = false;  // whether `written` is what this left on the bone last frame
-    Quat written;         // the bone's local rotation as this left it
-    Quat pose;            // the bone's local rotation before it was turned
+    HeldRotation rotation;
   };
 
-  void apply_all(Scene& scene, float dt, bool after_scripts);
   // Turns one bone; false once it is eased all the way out.
-  static bool turn(Scene& scene, ObjectId bone, Aim& aim, float dt, bool after_scripts);
-  // The bone's pose this frame: what the clips or a script set, or what it had before this turned
-  // it; after the scripts, that pose with what a script added to the turn.
-  static Quat pose_of(const GameObject& bone, const Aim& aim, bool after_scripts);
+  static bool turn(Scene& scene, ObjectId bone, Aim& aim, float dt);
   static float eased(const Aim& aim, float dt);
 
   std::map<ObjectHandle, Aim> aims_;  // by bone

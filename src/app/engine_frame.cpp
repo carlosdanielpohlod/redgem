@@ -58,7 +58,7 @@ void Engine::move_ears_with_camera(float frame_seconds) {
     ears_.reset();
     return;
   }
-  const Transform world = render_poses_.drawn(scene_, camera, drawn_share());
+  const Transform world = drawn_transform(camera);
   // The ears are where the picture is taken from, its shake on it; how fast they go is the
   // camera's own travel, so a shake is not heard as a rush toward and away from every sound.
   const Transform seen = viewed_from(world, scene_.at(camera).camera_shake);
@@ -214,8 +214,9 @@ void Engine::update_frame(float delta) {
   hand_on_animation_events();
   scripts_->update(delta);
   process_destroyed();
-  head_aims_.apply(scene_, delta);  // heads turn on top of the clips' pose and the scripts'
-  snap_hitboxes();                  // (the steps until the next frame meet the heads turned)
+  undo_bone_turns();
+  turn_bones(delta);  // heads and limbs, on top of the clips' pose and the scripts'
+  snap_hitboxes();    // (the steps until the next frame meet them so posed)
   if (context_.renders_particles) particle_emitters_.advance(delta, scene_, particles_);
   record_lag();  // (where the frame shows them, all moved)
 }
@@ -223,12 +224,63 @@ void Engine::update_frame(float delta) {
 void Engine::pose_by_clips(float delta) {
   // Every animation of the scene plays in a loop unless a script said otherwise (Animation);
   // scripts run after and may override poses.
+  undo_bone_turns();
   animations_.advance(delta, scene_);
-  // Heads turned as the scripts last asked, on the clips' new pose (nothing eases): what the
-  // scripts read, and their rays meet, is the pose the frame shows.
-  head_aims_.apply_on_clips(scene_);
+  // Heads and limbs turned as the scripts last asked, on the clips' new pose (nothing eases): what
+  // the scripts read, and their rays meet, is the pose the frame shows.
+  turn_bones(0.0f);
   apply_root_motion();
   snap_hitboxes();
+}
+
+// A limb may share bones with a head's aim, which turned first: the last turned is undone first.
+void Engine::undo_bone_turns() {
+  limb_reaches_.undo(scene_);
+  head_aims_.undo(scene_);
+}
+
+void Engine::turn_bones(float delta) {
+  head_aims_.apply(scene_, delta);
+  limb_reaches_.apply(scene_, delta);  // (hands and feet go where they reach, from a body so turned)
+}
+
+// Puts the scene as the frame draws it: bodies between their last two steps, and the limbs they
+// carry placed again from there, so that a hand on a rail stays on it.
+void Engine::place_as_drawn() {
+  render_poses_.place(scene_, drawn_share());
+  kept_rotations_ = limb_reaches_.rotations(scene_);
+  kept_reaches_ = limb_reaches_;
+  limb_reaches_.undo(scene_);
+  limb_reaches_.apply(scene_, 0.0f);
+}
+
+// And back, to the bit: a script may be running, or the world be rewound.
+void Engine::put_back_as_stepped() {
+  for (const auto& [bone, rotation] : kept_rotations_) scene_.at(bone).local.rotation = rotation;
+  limb_reaches_ = std::move(kept_reaches_);
+  render_poses_.restore(scene_);
+}
+
+Transform Engine::drawn_transform(ObjectId id) {
+  if (!limb_reaches_.carries(scene_, id)) return render_poses_.drawn(scene_, id, drawn_share());
+  place_as_drawn();
+  const Transform drawn = scene_.world_transform(id);
+  put_back_as_stepped();
+  return drawn;
+}
+
+// A bone's rotation as its clips and scripts have it, without its look or its reach.
+Quat Engine::rotation_in_pose(ObjectId bone) const {
+  const Quat unreached = limb_reaches_.pose_behind(scene_, bone, scene_.at(bone).local.rotation);
+  return head_aims_.pose_behind(scene_, bone, unreached);
+}
+
+// Bones the physics turned in its step (a ragdoll's, a crate that looks at something): where it
+// left them is their pose.
+void Engine::take_driven_bones() {
+  const auto driven = [this](ObjectId id) { return physics_->simulated_pose(id).has_value(); };
+  head_aims_.forget_driven(scene_, driven);
+  limb_reaches_.forget_driven(scene_, driven);
 }
 
 void Engine::apply_root_motion() {
@@ -284,6 +336,7 @@ void Engine::finish_fixed_step(float dt) {
   context_.time.delta = dt;  // (the contacts' callbacks read the step's)
   render_poses_.begin_step(scene_, *physics_);
   bodies::pull_poses(scene_, *physics_);
+  take_driven_bones();
   render_poses_.end_step(scene_);
   update_scene_water(water_, scene_, scene_desc_, *physics_, dt);
   for (const ContactEvent& event : physics_->drain_events()) {
@@ -305,14 +358,14 @@ void Engine::present() {
   const FrameProfileScope phase(profiler_, ProfilePhase::Presentation);
   // Drawn between their last two steps (labels and all), the bodies are back where the steps left
   // them before any script runs again.
-  render_poses_.place(scene_, drawn_share());
+  place_as_drawn();
   append_debug_labels(context_, debug_draw_);
   const std::string card_memory = shows_profile_stats(context_) ? presenter_->card_memory() : std::string();
   append_profile_overlay(context_, {presenter_->gpu_timings(), &scripts_->vm().sampler().profile(), card_memory});
   const TouchLayout* touch = input_source().touch_layout();
   controls_ = touch != nullptr ? control_circles(*touch) : std::vector<ControlCircle>();
   hand_to_presenter();
-  render_poses_.restore(scene_);
+  put_back_as_stepped();
   forget_pictures_on_card();
 }
 
