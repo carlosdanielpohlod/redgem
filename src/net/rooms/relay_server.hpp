@@ -230,6 +230,7 @@ class RelayServer {
   nlohmann::json welcome_for(const Member& member) const;
   // Everyone else in a room, there or held: the ids a welcome lists.
   std::vector<int> others_in(const std::string& room, int except) const;
+  void held_others_in(const std::string& room, int except, std::vector<int>& others) const;
   // Connection approval (relay_server_approval.cpp).
   void ask(Member& member, int id, const nlohmann::json& auth);
   void hear_opener(Member& opener, const nlohmann::json& message);
@@ -277,6 +278,8 @@ class RelayServer {
   void expire_held_places(float seconds);
   // One room's held places run out; true when its host's did.
   bool expire_room(const std::string& code, Room& room, float seconds);
+  // The held places of a room whose time is over, taken out of it.
+  static std::vector<HeldPlace> take_expired(Room& room, float seconds);
   // A room with nobody in it and no place held is closed.
   void close_empty_rooms();
   // Whether a member that left held a place in a room that is still open: someone is there to tell.

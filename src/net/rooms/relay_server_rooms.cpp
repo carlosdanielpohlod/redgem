@@ -195,13 +195,17 @@ std::vector<int> RelayServer::others_in(const std::string& room, int except) con
   for (const Member* other : entered(room)) {
     if (other->inside(room) && other->peer != except) others.push_back(other->peer);
   }
-  if (const Room* wanted = room_of(room)) {
-    for (const HeldPlace& place : wanted->held) {
-      if (place.peer != except) others.push_back(place.peer);
-    }
-  }
+  held_others_in(room, except, others);
   std::sort(others.begin(), others.end());
   return others;
+}
+
+void RelayServer::held_others_in(const std::string& room, int except, std::vector<int>& others) const {
+  const Room* wanted = room_of(room);
+  if (wanted == nullptr) return;
+  for (const HeldPlace& place : wanted->held) {
+    if (place.peer != except) others.push_back(place.peer);
+  }
 }
 
 nlohmann::json RelayServer::welcome_for(const Member& member) const {
@@ -289,6 +293,17 @@ void RelayServer::expire_held_places(float seconds) {
 
 bool RelayServer::expire_room(const std::string& code, Room& room, float seconds) {
   bool host_gone = false;
+  for (const HeldPlace& place : take_expired(room, seconds)) {
+    if (place.peer == kHostId) {
+      host_gone = true;
+    } else {
+      tell_room(code, place.peer, {{kKind, kGone}, {kFrom, place.peer}});
+    }
+  }
+  return host_gone;
+}
+
+std::vector<RelayServer::HeldPlace> RelayServer::take_expired(Room& room, float seconds) {
   std::vector<HeldPlace> gone;
   for (HeldPlace& place : room.held) place.held_for += seconds;
   room.held.erase(std::remove_if(room.held.begin(), room.held.end(),
@@ -298,14 +313,7 @@ bool RelayServer::expire_room(const std::string& code, Room& room, float seconds
                                    return true;
                                  }),
                   room.held.end());
-  for (const HeldPlace& place : gone) {
-    if (place.peer == kHostId) {
-      host_gone = true;
-    } else {
-      tell_room(code, place.peer, {{kKind, kGone}, {kFrom, place.peer}});
-    }
-  }
-  return host_gone;
+  return gone;
 }
 
 void RelayServer::close_empty_rooms() {
