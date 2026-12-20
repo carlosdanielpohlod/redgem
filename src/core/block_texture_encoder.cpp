@@ -409,6 +409,7 @@ constexpr int kIndividualBits = 4;
 constexpr int kDifferentialBits = 5;
 constexpr int kLeastDifference = -4;  // a differential half's base may move this far, in five-bit steps
 constexpr int kMostDifference = 3;
+constexpr int kDifferenceBits = 3;
 constexpr int kDifferenceMask = 7;
 constexpr int kFirstTableShift = 5;
 constexpr int kSecondTableShift = 2;
@@ -619,7 +620,7 @@ std::uint32_t differential_high(const EtcBase& first, const EtcBase& difference)
   for (int channel = 0; channel < kColorChannels; ++channel) {
     const int shift = kDifferentialTopShift - channel * kBitsPerByte;
     high |= static_cast<std::uint32_t>(first[channel]) << shift;
-    high |= static_cast<std::uint32_t>(difference[channel] & kDifferenceMask) << (shift - kDifferentialBits);
+    high |= static_cast<std::uint32_t>(difference[channel] & kDifferenceMask) << (shift - kDifferenceBits);
   }
   return high;
 }
