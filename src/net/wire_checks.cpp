@@ -4,6 +4,7 @@
 #include <cmath>
 #include <limits>
 
+#include "net/interest.hpp"
 #include "net/pose_codec.hpp"
 #include "net/wire.hpp"
 
@@ -64,6 +65,13 @@ bool is_id(const nlohmann::json& message, const char* key) {
 // How many machines the game of a room takes (kRoomSize), when it says.
 bool is_room_size(const nlohmann::json& message) {
   return !message.contains(wire::kRoomSize) || is_number_between(message[wire::kRoomSize], kMinRoomSize, kMaxPeers);
+}
+
+// How far a machine in a room is told of the others' objects (kInterestRadius), when it says.
+bool is_interest_radius(const nlohmann::json& message) {
+  if (!message.contains(wire::kInterestRadius)) return true;
+  const nlohmann::json& radius = message[wire::kInterestRadius];
+  return radius.is_number() && radius >= 0 && radius <= kMostInterestRadius;
 }
 
 bool is_version(const nlohmann::json& message) {
@@ -162,7 +170,8 @@ bool well_formed(const nlohmann::json& message) {
   return has_kind(message) && is_id(message, kFrom) && is_id(message, kTo) && is_short_text(message, kName) &&
          is_list_of_peers(message, kPeers) && is_short_text(message, kRoom) && is_flag(message, kServer) &&
          is_flag(message, kGuards) && is_text_up_to(message, kReason, kMaxReasonBytes) && is_version(message) &&
-         is_room_size(message) && resumes_well(message) && is_acked_input(message) && is_pose_number(message) &&
+         is_room_size(message) && is_interest_radius(message) && resumes_well(message) && is_acked_input(message) &&
+         is_pose_number(message) &&
          offers_well(message) && carries_what_it_may(message);
 }
 

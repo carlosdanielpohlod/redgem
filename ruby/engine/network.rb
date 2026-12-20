@@ -48,8 +48,9 @@
 #   Network.on_lost { |reason| ... }        # it could not get back in time: the game is gone
 #
 # In a big room every pose to every machine grows with the square of the room. The game hosting
-# it (directly, or on a dedicated server) can say how far a machine is told of the others'
-# objects, in meters from its own objects (game.json's network.interest_radius says it too):
+# it (directly, in a room on a relay, or on a dedicated server) can say how far a machine is
+# told of the others' objects, in meters from its own objects (game.json's
+# network.interest_radius says it too):
 #
 #   Network.interest_radius = 60           # 0, the default: every pose to every machine
 #

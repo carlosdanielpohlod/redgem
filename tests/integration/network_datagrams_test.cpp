@@ -244,3 +244,37 @@ TEST_CASE("a game told not to use datagrams sends everything over TCP") {
   CHECK_FALSE(guest.on_datagrams(kHostId));
   CHECK(guest.datagram_counts().sent == 0);
 }
+
+TEST_CASE("with an interest radius, a far guest is sent none of an object's poses, however rough the network") {
+  Game game(true);
+  game.host.set_interest_radius(10.0f);
+  REQUIRE(game.table.until([&game] { return game.all_on_datagrams(); }));
+  const auto heard = [&game](std::size_t seat, const char* key) {
+    std::vector<NetworkEvent> poses;
+    for (const NetworkEvent& event : game.table.heard(seat, kPoseMessageName)) {
+      if (event.data[0] == key) poses.push_back(event);
+    }
+    return poses;
+  };
+  // Where each guest is, told until the host has both: one near the origin, one far from it.
+  REQUIRE(game.table.until([&] {
+    game.guest.send_pose("hero-2", {0.0f, 0.0f, 0.0f}, redgem::Quat::identity());
+    game.other.send_pose("hero-3", {100.0f, 0.0f, 0.0f}, redgem::Quat::identity());
+    game.table.round();
+    return !heard(Game::kHostSeat, "hero-2").empty() && !heard(Game::kHostSeat, "hero-3").empty();
+  }));
+  game.table.rounds(kSettleRounds);
+  const std::size_t far_heard = heard(Game::kOtherSeat, "hero-2").size();
+  // A rough network for everyone: poses lost, doubled, held back, and jittered.
+  const DatagramImpairment rough{kSomeLoss, kSomeDoubled, kSomeHeld, false, kDelayTurns, kDelayTurns};
+  for (NetworkSession* session : {&game.host, &game.guest, &game.other}) session->impair_datagrams(rough);
+  for (int i = 1; i <= kManyPoses; ++i) {
+    REQUIRE(game.guest.send_pose("hero-2", {static_cast<float>(i) * kPoseStepMeters * 0.01f, 0.0f, 0.0f},
+                                 redgem::Quat::identity()));
+    game.table.round();
+  }
+  game.table.rounds(kSettleRounds + kDelayTurns);
+  // The host heard most of them; the far guest was sent none of them at all.
+  CHECK(heard(Game::kHostSeat, "hero-2").size() > static_cast<std::size_t>(kLeastPosesHeard));
+  CHECK(heard(Game::kOtherSeat, "hero-2").size() == far_heard);
+}

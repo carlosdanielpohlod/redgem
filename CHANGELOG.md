@@ -213,14 +213,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   long on a dedicated server, or sent away by the game, in a room on a relay as hosted directly.
   Its `Network.on_disconnect` handlers get the reason and its log says it too. One gone silent
   is not told: its place may be held for it to come back to.
-- Interest management for a game a player hosts directly or a dedicated server hosts:
-  `"network": {"interest_radius": 60}` in game.json, or `Network.interest_radius = 60` on the
-  host, sends a pose only to the machines with a synced object of their own within that many
-  meters of the object posed, instead of to every machine in the room. Leaving takes a quarter
-  more room than entering, and an object coming back in reach is sent whole for its first
-  poses. A machine with no synced object of its own hears of everything, the host hears every
-  pose itself, and `Network.emit` messages are never filtered. 0, the default, changes
-  nothing. In a room on a relay every pose still goes to every machine.
+- Interest management: `"network": {"interest_radius": 60}` in game.json, or
+  `Network.interest_radius = 60` on the host, sends a pose only to the machines with a synced
+  object of their own within that many meters of the object posed, instead of to every machine
+  in the room — where a player hosts directly, on a dedicated server, and in a room on a relay,
+  whose opener tells the relay the radius (a relay too old to know of it passes every pose to
+  everyone, as before). Leaving takes a quarter more room than entering, and an object coming
+  back in reach is sent whole for its first poses. A machine with no synced object of its own
+  hears of everything, the host hears every pose itself, and `Network.emit` messages are never
+  filtered. 0, the default, changes nothing.
 
 ### Changed
 
