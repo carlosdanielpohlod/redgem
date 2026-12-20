@@ -50,6 +50,7 @@ class ShapingFace {
 
  private:
   struct Impl;
+  static std::unique_ptr<Impl> make_impl(const std::uint8_t* data, std::size_t size);
   std::unique_ptr<Impl> impl_;
 };
 

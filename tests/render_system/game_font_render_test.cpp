@@ -15,16 +15,10 @@ using redgem::test::RenderStage;
 
 namespace {
 constexpr const char* kUnicodeText = "€ Żółć ş Ω Ж";
-constexpr int kEuro = 0x20ac;
-constexpr int kPolish = 0x017b;
-constexpr int kTurkish = 0x015f;
-constexpr int kGreek = 0x03a9;
-constexpr int kCyrillic = 0x0416;
-constexpr int kUnsupported = 0x10ffff;
-constexpr int kQuestion = 63;
 constexpr std::size_t kEnoughPixels = 100;
 constexpr unsigned char kDark = 100;
 constexpr int kFirstLineRows = 50;
+constexpr float kLayoutPixels = 28.0f;  // the size laid-out texts are measured at
 
 class FontFiles {
  public:
@@ -59,15 +53,21 @@ TEST_CASE("game fonts add non Latin-1 glyphs on demand and retain a visible fall
   const auto initial_count = fonts.get("", "ASCII").glyphCount;
   const Font& unicode = fonts.get("", kUnicodeText);
   CHECK(unicode.glyphCount > initial_count);
-  for (const int code : {kEuro, kPolish, kTurkish, kGreek, kCyrillic}) {
-    const auto glyph = GetGlyphInfo(unicode, code);
-    CHECK(glyph.value == code);
-    CHECK(glyph.image.width > 0);
+  for (const char* letter : {"€", "Ż", "ş", "Ω", "Ж"}) {
+    const auto pieces = fonts.layout("", letter, kLayoutPixels, 0.0f);
+    REQUIRE(pieces.size() == 1);
+    REQUIRE(pieces[0].glyphs.size() == 1);
+    CHECK(pieces[0].glyphs[0].source.width > 0.0f);
   }
   const auto cached = unicode.texture.id;
   CHECK(fonts.get("", kUnicodeText).texture.id == cached);
-  const Font& fallback = fonts.get("", "\xf4\x8f\xbf\xbf");
-  CHECK(GetGlyphInfo(fallback, kUnsupported).value == kQuestion);
+  const auto fallback = fonts.layout("", "\xf4\x8f\xbf\xbf", kLayoutPixels, 0.0f);
+  const auto question = fonts.layout("", "?", kLayoutPixels, 0.0f);
+  REQUIRE(fallback.size() == 1);
+  REQUIRE(question.size() == 1);
+  REQUIRE(fallback[0].glyphs.size() == 1);
+  REQUIRE(question[0].glyphs.size() == 1);
+  CHECK(fallback[0].glyphs[0].source.x == question[0].glyphs[0].source.x);
 }
 
 TEST_CASE("game-provided fonts load independently and missing or unsafe names use the built-in face") {
@@ -127,7 +127,10 @@ TEST_CASE("font glyph growth is bounded and changing games resets the glyph budg
   const auto saturated = bounded.texture.id;
   CHECK(fonts.get("", "€").texture.id == saturated);
   fonts.set_directory(redgem::test::temp_root() / "redgem-next-font-game");
-  CHECK(GetGlyphInfo(fonts.get("", "€"), kEuro).value == kEuro);
+  const auto euro = fonts.layout("", "€", kLayoutPixels, 0.0f);
+  REQUIRE(euro.size() == 1);
+  REQUIRE(euro[0].glyphs.size() == 1);
+  CHECK(euro[0].glyphs[0].source.width > 0.0f);
 }
 
 TEST_CASE("named font cache is bounded and refuses oversized or invalid table directories") {
@@ -170,8 +173,8 @@ TEST_CASE("selecting the same font from disk retains the built-in text scale") {
   FontFiles files;
   GameFonts fonts;
   fonts.set_directory(files.folder);
-  const auto builtin = MeasureTextEx(fonts.get("", "Sample"), "Sample", kTextPixels, 0).x;
-  const auto custom = MeasureTextEx(fonts.get("custom", "Sample"), "Sample", kTextPixels, 0).x;
+  const auto builtin = laid_out_width(fonts.layout("", "Sample", kTextPixels, 0.0f));
+  const auto custom = laid_out_width(fonts.layout("custom", "Sample", kTextPixels, 0.0f));
   CHECK(custom == doctest::Approx(builtin).epsilon(kRoundingTolerance));
 }
 
@@ -207,16 +210,18 @@ TEST_CASE("a font chain draws each letter with the first face that has it") {
   CHECK_FALSE(fonts.covers("mono", kTurnedECode));
   const auto pieces = fonts.layout("latin:mono", std::string("A") + kFullBlock + "B", kChainTextPixels, 0.0f);
   REQUIRE(pieces.size() == 3);
-  CHECK(pieces[0].font->texture.id == atlas_of(fonts, "latin", "A"));
-  CHECK(pieces[1].font->texture.id == atlas_of(fonts, "mono", kFullBlock));
-  CHECK(GetGlyphInfo(*pieces[1].font, kFullBlockCode).value == kFullBlockCode);
+  CHECK(pieces[0].texture->id == atlas_of(fonts, "latin", "A"));
+  CHECK(pieces[1].texture->id == atlas_of(fonts, "mono", kFullBlock));
+  REQUIRE(pieces[1].glyphs.size() == 1);
+  CHECK(pieces[1].glyphs[0].source.width > 0.0f);
   CHECK(pieces[1].at.x == doctest::Approx(pieces[0].width));
   CHECK(laid_out_width(pieces) == doctest::Approx(pieces[2].at.x + pieces[2].width));
   // A letter the whole chain lacks comes from the built-in face, tried after the chain.
   const auto fallback = fonts.layout("mono", kTurnedE, kChainTextPixels, 0.0f);
   REQUIRE(fallback.size() == 1);
-  CHECK(fallback[0].font->texture.id == atlas_of(fonts, "", kTurnedE));
-  CHECK(GetGlyphInfo(*fallback[0].font, kTurnedECode).value == kTurnedECode);
+  CHECK(fallback[0].texture->id == atlas_of(fonts, "", kTurnedE));
+  REQUIRE(fallback[0].glyphs.size() == 1);
+  CHECK(fallback[0].glyphs[0].source.width > 0.0f);
 }
 
 TEST_CASE("a font chain draws into the HUD and lays lines out below each other") {
@@ -232,7 +237,7 @@ TEST_CASE("a font chain draws into the HUD and lays lines out below each other")
   GameFonts fonts;
   const auto lines = fonts.layout("", "one\ntwo", kChainTextPixels, 0.0f);
   REQUIRE(lines.size() == 3);
-  CHECK(lines[1].font == nullptr);
+  CHECK(lines[1].texture == nullptr);
   CHECK(lines[2].at.x == doctest::Approx(0.0f));
   CHECK(lines[2].at.y > kChainTextPixels);
 }
@@ -251,9 +256,9 @@ TEST_CASE("every face of a chain keeps its glyph cache bounded") {
     const char* encoded = CodepointToUTF8(kFirstRequested + i, &bytes);
     many.append(encoded, static_cast<std::size_t>(bytes));
   }
-  for (const FontPiece& piece : fonts.layout("latin:mono", many, kChainTextPixels, 0.0f)) {
-    if (piece.font != nullptr) CHECK(piece.font->glyphCount <= kLargestAtlas);
-  }
+  fonts.layout("latin:mono", many, kChainTextPixels, 0.0f);
+  CHECK(fonts.get("latin", "", kChainPixels).glyphCount <= kLargestAtlas);
+  CHECK(fonts.get("mono", "", kChainPixels).glyphCount <= kLargestAtlas);
   CHECK(atlas_of(fonts, "mono", kFullBlock) != 0);
 }
 
@@ -265,9 +270,13 @@ TEST_CASE("a letter no face of a chain has shows the built-in question mark with
   const int letters_before = fonts.get("", "A", kChainPixels).glyphCount;
   const auto pieces = fonts.layout("latin:mono", "\xf4\x8f\xbf\xbf", kChainTextPixels, 0.0f);
   REQUIRE(pieces.size() == 1);
-  REQUIRE(pieces[0].font != nullptr);  // drawn, not taken for a line break
-  CHECK(pieces[0].font->glyphCount == letters_before);
-  CHECK(GetGlyphInfo(*pieces[0].font, kUnsupported).value == kQuestion);
+  REQUIRE(pieces[0].texture != nullptr);  // drawn, not taken for a line break
+  CHECK(fonts.get("", "A", kChainPixels).glyphCount == letters_before);
+  const auto question = fonts.layout("", "?", kChainTextPixels, 0.0f);
+  REQUIRE(pieces[0].glyphs.size() == 1);
+  REQUIRE(question.size() == 1);
+  REQUIRE(question[0].glyphs.size() == 1);
+  CHECK(pieces[0].glyphs[0].source.x == question[0].glyphs[0].source.x);
 }
 
 TEST_CASE("a text is drawn from an atlas made at least as tall as it is, never stretched up to the largest") {

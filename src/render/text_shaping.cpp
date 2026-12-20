@@ -53,7 +53,7 @@ struct ShapingFace::Impl {
 namespace {
 
 // A face and a font reading its tables directly (no FreeType: glyphs are rasterized apart).
-std::unique_ptr<ShapingFace::Impl> make_impl(const std::uint8_t* data, std::size_t size) {
+std::unique_ptr<ShapingFace::Impl> ShapingFace::make_impl(const std::uint8_t* data, std::size_t size) {
   if (data == nullptr || size == 0) return nullptr;
   auto impl = std::make_unique<ShapingFace::Impl>();
   impl->blob.reset(hb_blob_create(reinterpret_cast<const char*>(data), static_cast<unsigned>(size),
