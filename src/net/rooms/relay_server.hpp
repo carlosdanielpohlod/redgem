@@ -253,6 +253,8 @@ class RelayServer {
   // Connection approval (relay_server_approval.cpp).
   void ask(Member& member, int id, const nlohmann::json& auth);
   void hear_opener(Member& opener, const nlohmann::json& message);
+  // What the host's game now asks of the relay for its room (see Room).
+  void hear_room_settings(Member& opener, Room& room, const nlohmann::json& message);
   // The host says how far a machine in its room is told of the others' objects.
   static void set_interest(Room& room, const nlohmann::json& message);
   // The host says how long a dropped machine's place is held: everyone there gets a token for it.
