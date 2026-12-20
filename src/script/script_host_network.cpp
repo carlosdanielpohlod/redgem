@@ -39,6 +39,7 @@ constexpr EventName kEventNames[] = {
     {net::NetworkEvent::Kind::Reconnecting, "reconnecting"},
     {net::NetworkEvent::Kind::Reconnected, "reconnected"},
     {net::NetworkEvent::Kind::Lost, "lost"},
+    {net::NetworkEvent::Kind::HostChanged, "host_changed"},
 };
 
 const char* network_event_name(net::NetworkEvent::Kind kind) {

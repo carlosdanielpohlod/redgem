@@ -15,6 +15,7 @@
 
 #include "core/platform.hpp"
 #include "fake_clock.hpp"
+#include "integration/middleman.hpp"
 #include "integration/wire_text.hpp"
 #include "net/discovery/lan_discovery.hpp"
 #include "net/network_session.hpp"
@@ -24,6 +25,7 @@
 #include "test_support.hpp"
 
 using namespace redgem::net;
+using redgem::test::Middleman;
 using redgem::test::wire_frame;
 
 namespace {
@@ -71,6 +73,7 @@ struct Meeting {
   RelayServer relay;
   std::vector<NetworkSession*> sessions;
   std::vector<std::vector<NetworkEvent>> events;
+  std::vector<Middleman*> middlemen;  // networks that fail, between a session and the relay
 
   explicit Meeting(std::size_t buffered_bytes = kMaxRelayBufferedBytes) : relay(buffered_bytes) { start(); }
   explicit Meeting(const RelayLimits& limits) : relay(limits) { start(); }
@@ -87,6 +90,7 @@ struct Meeting {
 
   bool until(const std::function<bool()>& done) {
     for (int round = 0; round < kMaxRounds; ++round) {
+      for (Middleman* middleman : middlemen) middleman->pump();
       relay.poll(kRoundSeconds);
       for (std::size_t i = 0; i < sessions.size(); ++i) {
         for (NetworkEvent& event : sessions[i]->poll(kRoundSeconds)) events[i].push_back(std::move(event));
@@ -99,6 +103,14 @@ struct Meeting {
 
   // Until one of the sockets of the relay or of the sessions is ready (see socket_rounds.hpp).
   void wait_for_sockets() const { redgem::test::wait_for_sessions(sessions, relay.watched()); }
+
+  // Time passes for the relay alone (a held place runs out), the sessions barely noticing.
+  void advance_relay(float seconds) {
+    relay.poll(seconds);
+    for (std::size_t i = 0; i < sessions.size(); ++i) {
+      for (NetworkEvent& event : sessions[i]->poll(kRoundSeconds)) events[i].push_back(std::move(event));
+    }
+  }
 
   int count(std::size_t seat_index, NetworkEvent::Kind kind) const {
     int total = 0;
@@ -491,7 +503,7 @@ TEST_CASE("rooms are apart from each other") {
   CHECK(elsewhere.peers().empty());
 }
 
-TEST_CASE("a guest leaving a room is told to the others; the opener leaving ends it") {
+TEST_CASE("a guest leaving a room is told to the others; the opener leaving elects a new host") {
   RoomOfThree room;
   room.third.leave();
   REQUIRE(room.meeting.until([&room] {
@@ -501,8 +513,15 @@ TEST_CASE("a guest leaving a room is told to the others; the opener leaving ends
   CHECK(room.opener.peers() == std::vector<int>{kFirstGuestId});
   room.opener.leave();
   REQUIRE(room.meeting.until(
-      [&room] { return room.meeting.count(RoomOfThree::kSecondSeat, NetworkEvent::Kind::Disconnected) == 1; }));
-  CHECK(room.second.state() == NetworkSession::State::Offline);
+      [&room] { return room.meeting.count(RoomOfThree::kSecondSeat, NetworkEvent::Kind::HostChanged) == 1; }));
+  CHECK(room.second.state() == NetworkSession::State::Online);
+  CHECK(room.second.hosting());
+  CHECK(room.second.id() == kHostId);
+  CHECK(room.second.peers().empty());
+  CHECK(room.meeting.last(RoomOfThree::kSecondSeat, NetworkEvent::Kind::HostChanged)->peer == kFirstGuestId);
+  CHECK(room.meeting.count(RoomOfThree::kSecondSeat, NetworkEvent::Kind::Disconnected) == 0);
+  CHECK(room.meeting.relay.room_count() == 1);
+  room.second.leave();
   REQUIRE(room.meeting.until([&room] { return room.meeting.relay.room_count() == 0; }));
   CHECK(room.meeting.relay.connection_count() == 0);
 }
@@ -695,7 +714,7 @@ TEST_CASE("a relay told how many machines and rooms one address may hold keeps t
   CHECK(one_too_many.state() == NetworkSession::State::Offline);
 }
 
-TEST_CASE("a room whose opener goes silent is closed, and its guests are told the game is over") {
+TEST_CASE("a room whose opener goes silent elects its guest as the host") {
   Meeting meeting;
   NetworkSession guest;
   meeting.seat(guest);
@@ -718,8 +737,14 @@ TEST_CASE("a room whose opener goes silent is closed, and its guests are told th
     for (NetworkEvent& event : guest.poll(kQuietStep)) meeting.events[0].push_back(std::move(event));
     meeting.wait_for_sockets();
   }
-  REQUIRE(meeting.until([&meeting] { return meeting.count(0, NetworkEvent::Kind::Disconnected) == 1; }));
-  CHECK(meeting.relay.room_count() == 0);
+  REQUIRE(meeting.until([&meeting] { return meeting.count(0, NetworkEvent::Kind::HostChanged) == 1; }));
+  CHECK(guest.state() == NetworkSession::State::Online);
+  CHECK(guest.hosting());
+  CHECK(guest.id() == kHostId);
+  CHECK(meeting.count(0, NetworkEvent::Kind::Disconnected) == 0);
+  CHECK(meeting.relay.room_count() == 1);
+  guest.leave();
+  REQUIRE(meeting.until([&meeting] { return meeting.relay.room_count() == 0; }));
   CHECK(meeting.relay.connection_count() == 0);
 }
 
@@ -915,4 +940,210 @@ TEST_CASE("a relay turns away a machine of another version of the protocol, sayi
   std::string error;
   REQUIRE(opener.host_room(kLocalhost, meeting.relay.port(), error));
   REQUIRE(meeting.until([&opener] { return opener.state() == NetworkSession::State::Online; }));
+}
+
+namespace {
+
+// A room whose host holds dropped places for `window` seconds, with two guests; the machine
+// named by `through_network` (0 the host, 1 the second, 2 the third) reaches the relay through
+// a middleman, so its connection can fail for real.
+struct HeldRoom {
+  Meeting meeting;
+  NetworkSession opener, second, third;
+  std::unique_ptr<Middleman> network;
+  static constexpr std::size_t kOpenerSeat = 0, kSecondSeat = 1, kThirdSeat = 2;
+  static constexpr float kWindow = 20.0f;
+
+  HeldRoom(int through_network, float window = kWindow) {
+    std::string error;
+    meeting.seat(opener);
+    meeting.seat(second);
+    meeting.seat(third);
+    network = std::make_unique<Middleman>(meeting.relay.port());
+    REQUIRE(network->valid());
+    meeting.middlemen.push_back(network.get());
+    const std::uint16_t ports[3] = {meeting.relay.port(), meeting.relay.port(), meeting.relay.port()};
+    std::uint16_t port_of[3] = {ports[0], ports[1], ports[2]};
+    port_of[through_network] = network->port();
+    opener.allow_reconnect(window);
+    REQUIRE_MESSAGE(opener.host_room(kLocalhost, port_of[0], error), error);
+    REQUIRE(meeting.until([this] { return opener.state() == NetworkSession::State::Online; }));
+    REQUIRE_MESSAGE(second.join_room(kLocalhost, port_of[1], opener.room(), error), error);
+    REQUIRE(meeting.until([this] { return second.state() == NetworkSession::State::Online; }));
+    REQUIRE_MESSAGE(third.join_room(kLocalhost, port_of[2], opener.room(), error), error);
+    REQUIRE(meeting.until(
+        [this] { return third.state() == NetworkSession::State::Online && opener.peers().size() == 2; }));
+  }
+
+  // The middleman's connection fails, and stays out of reach until let through again.
+  void drop() {
+    network->block(true);
+    network->cut();
+  }
+  void let_through() { network->block(false); }
+  int count(std::size_t seat, NetworkEvent::Kind kind) const { return meeting.count(seat, kind); }
+};
+
+}  // namespace
+
+TEST_CASE("when a room's host leaves, the longest-standing guest hosts and the game goes on") {
+  RoomOfThree room;
+  CHECK(room.opener.send("score", 3));
+  REQUIRE(room.meeting.until(
+      [&room] { return room.meeting.count(RoomOfThree::kThirdSeat, NetworkEvent::Kind::Message) == 1; }));
+  room.opener.leave();
+  REQUIRE(room.meeting.until([&room] {
+    return room.meeting.count(RoomOfThree::kSecondSeat, NetworkEvent::Kind::HostChanged) == 1 &&
+           room.meeting.count(RoomOfThree::kThirdSeat, NetworkEvent::Kind::HostChanged) == 1;
+  }));
+  CHECK(room.second.hosting());
+  CHECK(room.second.id() == kHostId);
+  CHECK(room.second.peers() == std::vector<int>{kFirstGuestId + 1});
+  CHECK(room.third.peers() == std::vector<int>{kHostId});
+  CHECK(room.meeting.last(RoomOfThree::kThirdSeat, NetworkEvent::Kind::HostChanged)->peer == kFirstGuestId);
+  CHECK(room.meeting.count(RoomOfThree::kThirdSeat, NetworkEvent::Kind::PeerLeft) == 0);
+  CHECK(room.meeting.relay.room_count() == 1);
+  // The new host speaks as the host, and is spoken to as the host.
+  CHECK(room.second.send("score", 4));
+  CHECK(room.third.send("report", 7, kHostId));
+  REQUIRE(room.meeting.until([&room] {
+    return room.meeting.count(RoomOfThree::kThirdSeat, NetworkEvent::Kind::Message) == 2 &&
+           room.meeting.count(RoomOfThree::kSecondSeat, NetworkEvent::Kind::Message) == 1;
+  }));
+  CHECK(room.meeting.last(RoomOfThree::kThirdSeat, NetworkEvent::Kind::Message)->peer == kHostId);
+  CHECK(room.meeting.last(RoomOfThree::kThirdSeat, NetworkEvent::Kind::Message)->data == 4);
+  // And the room still takes newcomers, under the code it always had.
+  NetworkSession newcomer;
+  room.meeting.seat(newcomer);
+  std::string error;
+  REQUIRE_MESSAGE(newcomer.join_room(kLocalhost, room.meeting.relay.port(), room.second.room(), error), error);
+  REQUIRE(room.meeting.until([&newcomer] { return newcomer.state() == NetworkSession::State::Online; }));
+  CHECK(newcomer.id() == kFirstGuestId);
+  CHECK(newcomer.peers() == std::vector<int>{kHostId, kFirstGuestId + 1});
+}
+
+TEST_CASE("a guest whose connection drops in a room gets its place and id back within the window") {
+  HeldRoom room(1);
+  room.drop();
+  REQUIRE(room.meeting.until([&room] {
+    return room.second.state() == NetworkSession::State::Reconnecting &&
+           room.count(HeldRoom::kOpenerSeat, NetworkEvent::Kind::Reconnecting) == 1 &&
+           room.count(HeldRoom::kThirdSeat, NetworkEvent::Kind::Reconnecting) == 1;
+  }));
+  CHECK(room.meeting.last(HeldRoom::kOpenerSeat, NetworkEvent::Kind::Reconnecting)->peer == kFirstGuestId);
+  CHECK(room.opener.peers() == std::vector<int>{kFirstGuestId, kFirstGuestId + 1});
+  CHECK(room.count(HeldRoom::kOpenerSeat, NetworkEvent::Kind::PeerLeft) == 0);
+  room.let_through();
+  REQUIRE(room.meeting.until([&room] { return room.second.state() == NetworkSession::State::Online; }));
+  REQUIRE(room.meeting.until([&room] {
+    return room.count(HeldRoom::kOpenerSeat, NetworkEvent::Kind::Reconnected) == 1 &&
+           room.count(HeldRoom::kThirdSeat, NetworkEvent::Kind::Reconnected) == 1;
+  }));
+  CHECK(room.second.id() == kFirstGuestId);
+  CHECK(room.second.peers() == std::vector<int>{kHostId, kFirstGuestId + 1});
+  CHECK(room.count(HeldRoom::kOpenerSeat, NetworkEvent::Kind::PeerLeft) == 0);
+  CHECK(room.second.send("again", 1));
+  REQUIRE(room.meeting.until(
+      [&room] { return room.count(HeldRoom::kThirdSeat, NetworkEvent::Kind::Message) == 1; }));
+  CHECK(room.meeting.last(HeldRoom::kThirdSeat, NetworkEvent::Kind::Message)->peer == kFirstGuestId);
+}
+
+TEST_CASE("a guest that does not get back into a room within the window is heard to leave") {
+  HeldRoom room(1, 2.0f);
+  room.drop();
+  REQUIRE(room.meeting.until([&room] {
+    return room.second.state() == NetworkSession::State::Reconnecting &&
+           room.count(HeldRoom::kOpenerSeat, NetworkEvent::Kind::Reconnecting) == 1;
+  }));
+  room.meeting.advance_relay(3.0f);
+  REQUIRE(room.meeting.until([&room] {
+    return room.count(HeldRoom::kOpenerSeat, NetworkEvent::Kind::PeerLeft) == 1 &&
+           room.count(HeldRoom::kThirdSeat, NetworkEvent::Kind::PeerLeft) == 1;
+  }));
+  CHECK(room.opener.peers() == std::vector<int>{kFirstGuestId + 1});
+  // Its place is free again: a newcomer takes the id.
+  NetworkSession newcomer;
+  room.meeting.seat(newcomer);
+  std::string error;
+  REQUIRE_MESSAGE(newcomer.join_room(kLocalhost, room.meeting.relay.port(), room.opener.room(), error), error);
+  REQUIRE(room.meeting.until([&newcomer] { return newcomer.state() == NetworkSession::State::Online; }));
+  CHECK(newcomer.id() == kFirstGuestId);
+}
+
+TEST_CASE("a room's host that drops is waited for, and hosts again when it gets back in time") {
+  HeldRoom room(0);
+  room.drop();
+  REQUIRE(room.meeting.until([&room] {
+    return room.opener.state() == NetworkSession::State::Reconnecting &&
+           room.count(HeldRoom::kSecondSeat, NetworkEvent::Kind::Reconnecting) == 1 &&
+           room.count(HeldRoom::kThirdSeat, NetworkEvent::Kind::Reconnecting) == 1;
+  }));
+  CHECK(room.meeting.last(HeldRoom::kSecondSeat, NetworkEvent::Kind::Reconnecting)->peer == kHostId);
+  CHECK(room.second.peers() == std::vector<int>{kHostId, kFirstGuestId + 1});
+  CHECK(room.count(HeldRoom::kSecondSeat, NetworkEvent::Kind::HostChanged) == 0);
+  room.let_through();
+  REQUIRE(room.meeting.until([&room] { return room.opener.state() == NetworkSession::State::Online; }));
+  REQUIRE(room.meeting.until([&room] {
+    return room.count(HeldRoom::kSecondSeat, NetworkEvent::Kind::Reconnected) == 1 &&
+           room.count(HeldRoom::kThirdSeat, NetworkEvent::Kind::Reconnected) == 1;
+  }));
+  CHECK(room.opener.hosting());
+  CHECK(room.opener.id() == kHostId);
+  CHECK(room.count(HeldRoom::kSecondSeat, NetworkEvent::Kind::HostChanged) == 0);
+}
+
+TEST_CASE("a room's host that does not get back within the window is replaced, and cannot return") {
+  HeldRoom room(0, 2.0f);
+  room.drop();
+  REQUIRE(room.meeting.until([&room] {
+    return room.opener.state() == NetworkSession::State::Reconnecting &&
+           room.count(HeldRoom::kSecondSeat, NetworkEvent::Kind::Reconnecting) == 1;
+  }));
+  room.meeting.advance_relay(3.0f);
+  REQUIRE(room.meeting.until([&room] {
+    return room.count(HeldRoom::kSecondSeat, NetworkEvent::Kind::HostChanged) == 1 &&
+           room.count(HeldRoom::kThirdSeat, NetworkEvent::Kind::HostChanged) == 1;
+  }));
+  CHECK(room.second.hosting());
+  CHECK(room.second.id() == kHostId);
+  CHECK(room.third.peers() == std::vector<int>{kHostId});
+  // The old host calling again finds no place held for it.
+  room.let_through();
+  REQUIRE(room.meeting.until(
+      [&room] { return room.count(HeldRoom::kOpenerSeat, NetworkEvent::Kind::Lost) == 1; }));
+  CHECK(room.opener.state() == NetworkSession::State::Offline);
+  CHECK(room.second.state() == NetworkSession::State::Online);
+}
+
+TEST_CASE("a guarded room stays guarded under its new host, who decides on newcomers") {
+  Meeting meeting;
+  NetworkSession opener, second, third, newcomer;
+  meeting.seat(opener);
+  meeting.seat(second);
+  meeting.seat(third);
+  meeting.seat(newcomer);
+  std::string error;
+  opener.require_approval(true);
+  REQUIRE_MESSAGE(opener.host_room(kLocalhost, meeting.relay.port(), error), error);
+  REQUIRE(meeting.until([&opener] { return opener.state() == NetworkSession::State::Online; }));
+  int expected = kFirstGuestId;
+  for (NetworkSession* guest : {&second, &third}) {
+    REQUIRE_MESSAGE(guest->join_room(kLocalhost, meeting.relay.port(), opener.room(), error), error);
+    REQUIRE(meeting.until([&] {
+      const NetworkEvent* asking = meeting.last(0, NetworkEvent::Kind::Approval);
+      return asking != nullptr && asking->peer == expected;
+    }));
+    ++expected;
+    REQUIRE(opener.decide(meeting.last(0, NetworkEvent::Kind::Approval)->ticket, true));
+    REQUIRE(meeting.until([guest] { return guest->state() == NetworkSession::State::Online; }));
+  }
+  opener.leave();
+  REQUIRE(meeting.until([&] { return meeting.count(1, NetworkEvent::Kind::HostChanged) == 1; }));
+  CHECK(second.hosting());
+  REQUIRE_MESSAGE(newcomer.join_room(kLocalhost, meeting.relay.port(), second.room(), error), error);
+  REQUIRE(meeting.until([&] { return meeting.count(1, NetworkEvent::Kind::Approval) == 1; }));
+  CHECK(newcomer.state() == NetworkSession::State::Connecting);
+  REQUIRE(second.decide(meeting.last(1, NetworkEvent::Kind::Approval)->ticket, true));
+  REQUIRE(meeting.until([&newcomer] { return newcomer.state() == NetworkSession::State::Online; }));
+  CHECK(newcomer.peers() == std::vector<int>{kHostId, kFirstGuestId + 1});
 }

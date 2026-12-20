@@ -37,7 +37,7 @@ void NetworkSession::hear_of_the_game(const nlohmann::json& message, std::vector
   if (kind == kRefused) turned_away(message);  // let go by the host, told why
   hear_of_presence(kind, message, events);
   if (kind == kDatagramOffer) accept_offer(message);
-  hear_of_reconnects(kind, message);
+  hear_of_reconnects(kind, message, events);
   if (is_game_message(message) && !refused_from_relay(message)) hear_from_game(message, events);
 }
 
@@ -48,9 +48,51 @@ void NetworkSession::hear_of_presence(const std::string& kind, const nlohmann::j
   if (kind == kAsking) hear_asking(message, events);
 }
 
-void NetworkSession::hear_of_reconnects(const std::string& kind, const nlohmann::json& message) {
-  if (kind == kBack) hear_back(message.value(kFrom, 0));
+void NetworkSession::hear_of_reconnects(const std::string& kind, const nlohmann::json& message,
+                                        std::vector<NetworkEvent>& events) {
+  if (kind == kDropped) {
+    const int peer = message.value(kFrom, 0);
+    if (knows(peer)) events.push_back(NetworkEvent::of(NetworkEvent::Kind::Reconnecting, peer));
+  }
+  if (kind == kBack) {
+    const int peer = message.value(kFrom, 0);
+    hear_back(peer);
+    if (knows(peer)) events.push_back(NetworkEvent::of(NetworkEvent::Kind::Reconnected, peer));
+  }
+  if (kind == kHostMoved) hear_host_moved(message.value(kFrom, 0), message, events);
+  if (kind == kResumeGrant) keep_resume(message);  // a token for the window as it now is
   if (kind == kBye) links_.front().connection.close();  // the game is over: nothing to call back
+}
+
+void NetworkSession::hear_host_moved(int was, const nlohmann::json& message, std::vector<NetworkEvent>& events) {
+  // Only a room on a relay elects a host, and only a guest that was there can be elected.
+  const bool in_game = state_ == State::Online || state_ == State::Reconnecting;
+  if (!on_relay() || !in_game || was < kFirstGuestId || (was != id_ && !knows(was))) return;
+  const bool elected = was == id_;
+  // The old host is gone and `was` is the host now, with its id: the others keep the host in
+  // their list and lose `was`; the elected machine loses the old host and is the host itself.
+  peers_.erase(std::remove(peers_.begin(), peers_.end(), elected ? kHostId : was), peers_.end());
+  if (elected) {
+    id_ = kHostId;
+    opening_room_ = true;
+    // What the room's game asked of the relay goes on with the new host.
+    approving_ = message.value(kGuards, approving_);
+    room_size_ = wire::usable_room_size(message.value(kRoomSize, room_size_));
+    reconnect_window_ = message.value(kWindow, reconnect_window_);
+    keep_resume(message);  // a host's token, for the place it holds now
+    room_asking_.clear();
+  }
+  // What was known of the old host's objects, and of the new host's under its old id, starts
+  // over: poses come whole from the host now, and its clock is the game's.
+  poses_.sent.start_over();
+  poses_.heard.forget(kHostId);
+  poses_.heard.forget(was);
+  arrived_inputs_.erase(kHostId);
+  arrived_inputs_.erase(was);
+  view_time_.reset();
+  forget_movement_of(kHostId);
+  forget_movement_of(was);
+  events.push_back(NetworkEvent::of(NetworkEvent::Kind::HostChanged, was));
 }
 
 void NetworkSession::hear_while_joining(const nlohmann::json& message, std::vector<NetworkEvent>& events) {

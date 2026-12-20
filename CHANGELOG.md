@@ -213,6 +213,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   long on a dedicated server, or sent away by the game, in a room on a relay as hosted directly.
   Its `Network.on_disconnect` handlers get the reason and its log says it too. One gone silent
   is not told: its place may be held for it to come back to.
+- Host migration and reconnecting in rooms on a relay. `Network.reconnect_window` now holds a
+  dropped player's place there too (the relay holds it, the host's included, with the token its
+  welcome gave it), and when a room's host leaves, or drops and does not come back within the
+  window, the relay elects the guest that has been there longest as the new host, with the
+  host's id: the room keeps its code, size, approval and reconnect window, what the old host
+  owned is the new host's to move, and the game goes on from the state every machine already
+  holds. `Network.on_host_change { |was| ... }` says who was elected (its id before). What only
+  the old host knew does not move, as KNOWN_LIMITATIONS.md says. The network protocol is version
+  6: every machine, the relay and the dedicated server must run this version to play together.
 
 ### Changed
 

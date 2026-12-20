@@ -41,7 +41,8 @@ Network.on_disconnect { |reason| ... } # the game is gone (reason: why, when the
 `Network.online?`, `Network.host?`, `Network.id` and `Network.peers` (everyone else's ids) tell
 where things stand. A join that hears nothing back for 5 seconds gives up, and `on_fail` gets
 `"the game did not answer in time"`. That time, like every wait of the network, is real time: a game
-run with no window (a headless test) plays its frames faster than that, and they do not count. `Network.leave` leaves the game; when the host leaves, it ends for everyone.
+run with no window (a headless test) plays its frames faster than that, and they do not count. `Network.leave` leaves the game; when the host leaves a game hosted directly it ends for
+everyone, and in a room on a relay a new host is elected (see [Host migration](#host-migration)).
 
 Every machine in a game runs the same version of the engine's network protocol, and so do the relay
 and the dedicated server it meets on. A machine of another version is turned away: `on_fail` gets
@@ -258,8 +259,9 @@ until the next level is loaded, so register them in a behaviour's `start` or a s
 ## Reconnecting after a drop
 
 A phone switching from Wi-Fi to mobile data, or a router restarting, drops a player's connection
-for a moment. The game hosting (directly, or on a dedicated server) can hold that player's place
-and id for a while, so that it gets back in as if nothing happened:
+for a moment. The game hosting (directly, on a dedicated server, or in a room on a relay, where
+the relay holds the places) can hold that player's place and id for a while, so that it gets
+back in as if nothing happened:
 
 ```ruby
 # on the host (on a dedicated server: in a manager's start)
@@ -276,16 +278,43 @@ The machine whose connection dropped stays in the game (`Network.reconnecting?` 
 host again every second. Its welcome gave it a secret token, which is what gets the place back:
 a machine that does not have it is turned away, a token gets a place back once (each return
 gives a new one), and once the window is over the place is gone. The window is the one the
-player's welcome told: setting another one later counts for those let in afterwards. The others hear the player left
-(`on_leave`) only when the window is over; if it gets back first they hear nothing. A player
-who leaves (`Network.leave`) says so and holds no place; a host that leaves ends the game at once
-for everyone, as before.
+player's welcome told: setting another one later counts for those let in afterwards (in a room
+on a relay, everyone there is given a token for the window as it then is). The others hear the
+player left (`on_leave`) only when the window is over; if it gets back first they hear it
+reconnected. A player who leaves (`Network.leave`) says so and holds no place. In a room on a
+relay the host's own place is held the same way: the others hear it reconnecting, and a new host
+is elected only when the window is over (or at once, when the host leaves by choice).
 
 What was said while it was away is not replayed. When it is back, the host tells it the spawned
 objects as they are now (`Network.spawn`), it starts what it knows of the others' objects over,
 and the peers that came and went meanwhile arrive and leave (`on_join`, `on_leave`) on its
 machine. Messages of the game (`Network.emit`) sent meanwhile to it are lost, so keep what
 matters in state the host can send again (in an `on_reconnected` handler on the host).
+
+## Host migration
+
+In a room on a relay, the game does not end with its host. When the host leaves, or drops and
+does not come back within the reconnect window, the relay elects the guest that has been there
+longest (the lowest id) as the new host. It takes the host's id, so `Network.host?` is true
+there, messages to `:host` reach it, and what the old host owned (its spawned objects, the
+level's `NetworkSync` objects) is the new host's to move, as is what the elected machine owned
+under its old id. The room keeps its code, its size, whether its game decides who comes in
+(newcomers nobody had decided on are asked of the new host) and its reconnect window. Everyone
+hears it:
+
+```ruby
+Network.on_host_change { |was| show_banner("player #{was} hosts now") } # was: its id before
+```
+
+The game goes on from the state every machine already holds: the level, the spawned objects
+where they are, the `GameVariables` and quest state the old host had told everyone. What only
+the old host knew does not move: its scripts' own state, who it had let in (`Network.identity`),
+a conversation it was deciding, a level change half done. A game that keeps such state sends it
+to everyone as it changes, or rebuilds it in an `on_host_change` handler on the new host. A
+spawned copy the new host only watched has no physics body of its own there, so it moves as its
+scripts move it until the level changes. Messages sent to the old host while it was dropping are
+lost, as messages to a machine that is away are. A game hosted directly still ends with its
+host: there is no relay to elect a new one, and the others cannot reach each other.
 
 ## Objects in the same place everywhere
 

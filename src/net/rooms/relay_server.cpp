@@ -41,6 +41,7 @@ void RelayServer::poll(float seconds) {
   flush_datagrams();
   flush_members();
   shed_load();
+  expire_held_places(seconds);
   drop_closed_members();
   flush_members();
 }
@@ -135,6 +136,9 @@ void RelayServer::act_on(Member& member, const nlohmann::json& message) {
   if (member.asking()) return;  // nothing it says counts while the game of its room decides on it
   if (!member.in_room()) {
     hear_newcomer(member, message);
+  } else if (message[kKind] == kBye) {
+    member.said_bye = true;  // it leaves by choice: no place is held for it
+    member.connection.close();
   } else if (is_game_message(message)) {
     pass_on(member, message);
   } else if (member.holds_room()) {
@@ -158,11 +162,9 @@ void RelayServer::pass_on(Member& sender, const nlohmann::json& message, bool un
 
 void RelayServer::drop_closed_members() {
   // Telling a room that someone left can itself find another member gone (and that one may have
-  // been the room's opener): go round until nothing more changes.
-  for (bool changed = true; changed;) {
-    close_rooms_without_opener();
-    changed = tell_rooms_who_left();
-  }
+  // been the room's host): go round until nothing more changes.
+  for (bool changed = true; changed;) changed = settle_rooms();
+  close_empty_rooms();
   for (const auto& member : members_) {
     if (!member->connection.closed()) continue;
     take_out_of_room(*member);

@@ -1081,6 +1081,7 @@ Games played together: on a local network, through a relay or on a dedicated ser
 - `Network.on_reconnecting { (Integer) -> void } -> void`: a connection dropped and its place is held: |peer| *Experimental.*
 - `Network.on_reconnected { (Integer) -> void } -> void`: a dropped machine is back in its place: |peer| *Experimental.*
 - `Network.on_lost { (String | nil) -> void } -> void`: this machine could not get back in time: |reason| *Experimental.*
+- `Network.on_host_change { (Integer) -> void } -> void`: a new host was elected in a room on a relay: |was|, its id before it became the host *Experimental.*
 - `Network.authenticate { (Integer, untyped, Network::Decision) -> void } -> void`: decides who gets in: |peer, auth, decide|
 - `Network.identity(Integer peer) -> untyped`: who a peer was accepted as
 - `Network.player_name(Integer peer) -> String | nil`: a peer's name

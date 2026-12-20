@@ -113,6 +113,27 @@ module Network
       keys_spawned_by(peer).each { |key| remove(key) }
     end
 
+    # A new host was elected in a room on a relay (was: its id before): what it owned is the
+    # host's now, and what the old host owned stays the host's, so the new host moves both and
+    # the others follow it. (A spawned copy the new host only watched has no physics body of its
+    # own here: it moves as its scripts move it, and its poses go out from where it is.)
+    def take_over_objects(was)
+      @spawned.each_value do |entry|
+        next unless entry[:owner] == was
+
+        entry[:owner] = HOST
+        entry[:object].get_component(NetworkSync).owner = HOST
+      end
+      @synced.each_value { |sync| sync.owner = HOST if sync.owner == was }
+      return unless host?
+
+      @my_id = id
+      # Keys this machine gives end with its count, under the host's id now: past every key the
+      # old host gave, so a new object is nobody else's.
+      taken = @spawned.keys.filter_map { |key| key[/#\#{HOST}\.(\d+)\z/, 1]&.to_i }.max || 0
+      @spawn_count = [@spawn_count, taken].max
+    end
+
     def remove_objects(keys, owner)
       keys.each { |key| remove(key) if owns?(owner, key) }
     end

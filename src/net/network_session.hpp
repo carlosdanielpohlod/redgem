@@ -97,7 +97,11 @@ struct NetworkEvent {
     // the game's host, about the machine that dropped.
     Reconnecting,  // `peer`'s connection dropped: its place is held while it calls again
     Reconnected,   // `peer` is back in its place, with its id
-    Lost           // this machine could not get back in time (`name` says why): the game is gone for it
+    Lost,          // this machine could not get back in time (`name` says why): the game is gone for it
+    // Host migration, in a room on a relay: the host is gone for good and `peer`, the guest that
+    // had been there longest, is the host now, with the host's id (this machine, when peer was
+    // its own id). The game goes on from the state every machine already holds.
+    HostChanged
   };
   Kind kind = Kind::Message;
   int peer = 0;
@@ -191,11 +195,12 @@ class NetworkSession {
   // connection closes, and everyone hears that it left. In a room this machine opened on a relay,
   // the relay is asked to. False when this machine does not host, or for nobody in the game.
   bool dismiss(int peer);
-  // Reconnecting, on the machine hosting (directly, or a dedicated server's room): a machine whose
-  // connection drops keeps its place and id for `seconds` (at most kMostReconnectWindowSeconds; 0,
-  // the default, turns it off), and gets them back by calling again with the token its welcome
-  // gave it. The others hear it left only once that time is over. It lasts while hosting other
-  // games, until changed. (A room on a relay holds no place: see KNOWN_LIMITATIONS.md.)
+  // Reconnecting, on the machine hosting (directly, a dedicated server's room, or a room on a
+  // relay, where the relay holds the places): a machine whose connection drops keeps its place
+  // and id for `seconds` (at most kMostReconnectWindowSeconds; 0, the default, turns it off), and
+  // gets them back by calling again with the token its welcome gave it. The others hear it left
+  // only once that time is over; in a room on a relay the host's own place is held too, and a new
+  // host is elected only once it is over. It lasts while hosting other games, until changed.
   void allow_reconnect(float seconds);
   float reconnect_window() const { return reconnect_window_; }
   // Movement validation (see MovementValidator), on the machine hosting directly or a dedicated
@@ -467,6 +472,8 @@ class NetworkSession {
   // decisions back (network_session_room_approval.cpp).
   bool guards_a_room() const { return opening_room_ && state_ == State::Online; }
   void tell_relay_who_decides();
+  // The relay is told how long a dropped machine's place is held in this room (allow_reconnect).
+  void tell_relay_hold_window();
   void hear_asking(const nlohmann::json& message, std::vector<NetworkEvent>& events);
   // Whether the relay's word that `peer` asks to come in can be believed: someone who can arrive,
   // and is not asking already.
@@ -508,8 +515,14 @@ class NetworkSession {
   void hear_of_the_game(const nlohmann::json& message, std::vector<NetworkEvent>& events);
   // ... that someone arrived, went, or is asking after this machine.
   void hear_of_presence(const std::string& kind, const nlohmann::json& message, std::vector<NetworkEvent>& events);
-  // ... that someone reconnected (kBack), or that the game is over (kBye).
-  void hear_of_reconnects(const std::string& kind, const nlohmann::json& message);
+  // ... that someone dropped and its place is held (kDropped), reconnected (kBack), that a new
+  // host was elected (kHostMoved), that this machine was given a token (kResumeGrant), or that
+  // the game is over (kBye).
+  void hear_of_reconnects(const std::string& kind, const nlohmann::json& message, std::vector<NetworkEvent>& events);
+  // The relay elected the machine that was `was` as the host (kHostMoved, or a welcome back into
+  // a room left with only held places): ids, the others and what this machine knew of their
+  // objects are set right, and the game hears HostChanged.
+  void hear_host_moved(int was, const nlohmann::json& message, std::vector<NetworkEvent>& events);
   // Whether a welcome can be believed: an id this machine can have, which the list of the others lacks.
   bool believable_welcome(int given, const std::vector<int>& others) const;
   // Whether a host's word that `peer` arrived can be believed: nobody arrives twice, as this

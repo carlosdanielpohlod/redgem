@@ -1,9 +1,11 @@
-// RelayServer: connection approval in its rooms. The relay decides nothing: the opener says
+// RelayServer: connection approval in its rooms. The relay decides nothing: the host says
 // whether its game decides who comes in; when it does, a newcomer is held with the id it would
-// have, what its join carried goes to the opener, and the opener's decision comes back. A game that
-// never answers is not waited on for ever (kRelayApprovalSeconds).
+// have, what its join carried goes to the host, and the host's decision comes back. A game that
+// never answers is not waited on for ever (kRelayApprovalSeconds). The host also says here how
+// long a dropped machine's place is held; everyone in the room is given a token for it.
 
 #include <algorithm>
+#include <cmath>
 
 #include "net/rooms/relay_server.hpp"
 
@@ -21,17 +23,32 @@ bool says_yes(const nlohmann::json& message) {
 
 }  // namespace
 
-void RelayServer::ask(Member& member, Member& opener, int id, const nlohmann::json& auth) {
+void RelayServer::ask(Member& member, int id, const nlohmann::json& auth) {
   member.asking_as = id;
+  member.auth = auth;
   member.connection.send(considering());
+  Member* opener = opener_of(member.room);
+  if (opener == nullptr) return;  // the host is away: asked of it (or of a new one) when there is one
   nlohmann::json asked = {{kKind, kAsking}, {kFrom, id}};
   if (!auth.is_null()) asked[kAuth] = auth;
-  opener.connection.send(asked);
+  opener->connection.send(asked);
 }
 
 void RelayServer::hear_opener(Member& opener, const nlohmann::json& message) {
   const std::string kind = message[kKind];
-  if (kind == kGuarded) opener.guarded = says_yes(message);
+  Room* room = room_of(opener.room);
+  if (room == nullptr) return;
+  if (kind == kGuarded) room->guarded = says_yes(message);
+  if (kind == kHoldWindow) {
+    const nlohmann::json said = message.value(kData, nlohmann::json());
+    const double seconds = said.is_number() ? said.get<double>() : 0.0;
+    room->hold_window = std::isfinite(seconds) && seconds > 0.0
+                            ? static_cast<float>(std::min(seconds, double(kMostReconnectWindowSeconds)))
+                            : 0.0f;
+    // Everyone there gets the token (or the word there is none) for the window as it now is; a
+    // place already held keeps the window it was told.
+    for (Member* member : members_of(opener.room)) issue_token(*member, true);
+  }
   if (kind == kVerdict) settle(opener.room, message);
   if (kind == kDismiss) dismiss(opener.room, message.value(kTo, 0));
 }
@@ -40,6 +57,15 @@ void RelayServer::dismiss(const std::string& room, int peer) {
   for (Member* member : entered(room)) {
     // Told why first, as a host letting it go itself would tell it (the room hears it is gone).
     if (member->guest_of(room, peer)) member->connection.refuse("the game sent it away (Network.dismiss)");
+  }
+  // A place held for a machine that dropped is let go the same way: the room hears it left.
+  if (Room* wanted = room_of(room)) {
+    const auto held = std::find_if(wanted->held.begin(), wanted->held.end(),
+                                   [peer](const HeldPlace& place) { return place.peer == peer && peer != kHostId; });
+    if (held != wanted->held.end()) {
+      wanted->held.erase(held);
+      tell_room(room, peer, {{kKind, kGone}, {kFrom, peer}});
+    }
   }
 }
 
@@ -76,6 +102,9 @@ std::vector<int> RelayServer::seats_taken(const std::string& room) const {
   std::vector<int> taken;
   for (const Member* member : entered(room)) {
     if (member->holds_seat_in(room)) taken.push_back(member->seat());
+  }
+  if (const Room* wanted = room_of(room)) {
+    for (const HeldPlace& place : wanted->held) taken.push_back(place.peer);
   }
   return taken;
 }

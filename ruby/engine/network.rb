@@ -40,12 +40,22 @@
 # everyone (Game.load_scene, see network_levels.rb).
 #
 # A player whose connection drops for a moment can get back in, with the same id, when the game
-# hosting it says so (directly, or on a dedicated server; not in a room on a relay):
+# hosting it says so (directly, on a dedicated server, or in a room on a relay, where the relay
+# holds the places, the host's included):
 #
 #   Network.reconnect_window = 20           # on the host: seconds a dropped player's place is held
 #   Network.on_reconnecting { |peer| ... }  # its connection dropped (on the host: someone's did)
 #   Network.on_reconnected { |peer| ... }   # it is back in its place
 #   Network.on_lost { |reason| ... }        # it could not get back in time: the game is gone
+#
+# In a room on a relay the game does not end with its host either: when the host leaves, or drops
+# and does not come back within the window, the guest that has been there longest becomes the
+# host, with the host's id, and the game goes on from the state every machine already holds
+# (host migration). Network.host? says so on that machine; what only the old host knew (its
+# scripts' own state, who it had let in) does not move, so a game that keeps such state sends it
+# to everyone as it changes, or rebuilds it in the handler:
+#
+#   Network.on_host_change { |was| ... }    # was: the new host's id before it became the host
 module Network
   # (DEFAULT_PORT, DEFAULT_RELAY_PORT and DISCOVERY_PORT, the ports machines meet on; EVERYONE and
   # HOST, whom a message goes to; and MAX_PEERS, the machines one game holds, are the engine's:
@@ -93,6 +103,7 @@ module Network
   REACTIONS = {
     connected: %i[forget_view_time forget_inputs enter_game], joined: %i[greet tell_variables],
     left: %i[remove_objects_of], reconnected: %i[welcome_back tell_variables],
+    host_changed: %i[take_over_objects],
     disconnected: %i[forget_view_time forget_inputs keep_only_my_objects],
     lost: %i[forget_view_time forget_inputs keep_only_my_objects]
   }.freeze
@@ -203,6 +214,7 @@ module Network
     def on_reconnecting(&block) = listen(:reconnecting, block) # |peer| a connection dropped: the place is held
     def on_reconnected(&block) = listen(:reconnected, block)   # |peer| it is back in its place, with its id
     def on_lost(&block) = listen(:lost, block)                 # |reason| this machine could not get back in
+    def on_host_change(&block) = listen(:host_changed, block)  # |was| a new host was elected (was: its old id)
 
     # Called by the engine for everything that happens on the network. `detail`: a message's time
     # on the host's clock (see receive), or an approval's ticket.
