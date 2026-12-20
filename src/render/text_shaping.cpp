@@ -136,8 +136,9 @@ std::vector<ShapedGlyph> ShapingFace::shape(const std::string& text, bool right_
   Buffer buffer(hb_buffer_create());
   const int length = static_cast<int>(text.size());
   hb_buffer_add_utf8(buffer.get(), text.data(), length, 0, length);
-  // A cluster per letter, not per grapheme: a vowel sign keeps its own place in the text.
-  hb_buffer_set_cluster_level(buffer.get(), HB_BUFFER_CLUSTER_LEVEL_MONOTONE_CHARACTERS);
+  // A cluster per letter, not per grapheme: a vowel sign keeps its own place in the text, even
+  // when it is drawn before the letter it follows.
+  hb_buffer_set_cluster_level(buffer.get(), HB_BUFFER_CLUSTER_LEVEL_CHARACTERS);
   set_run(buffer, right_to_left, script);
   hb_shape(impl_->font.get(), buffer.get(), nullptr, 0);
   return glyphs_of(buffer, impl_->upem);
