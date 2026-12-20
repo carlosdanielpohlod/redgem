@@ -121,6 +121,7 @@ TEST_CASE("settings written as text read back the same") {
   texture.color_space = ColorSpace::Linear;
   texture.normal_map = true;
   texture.max_size = 512;
+  texture.compression = Compression::Auto;
   std::string error;
   const auto read = parse(Kind::Texture, text_of(texture), error);
   REQUIRE_MESSAGE(read.has_value(), error);
