@@ -71,6 +71,7 @@ TEST_CASE("a phone draws medium on OpenGL ES 3.2, low below") {
 TEST_CASE("a driver drawing on the processor draws low") {
   CHECK(device_quality(desktop("llvmpipe (LLVM 15.0.7, 256 bits)", 4, 5)) == QualityPreset::Low);
   CHECK(device_quality(desktop("Google SwiftShader", 3, 0)) == QualityPreset::Low);
+  CHECK(device_quality(desktop("Apple Software Renderer", 4, 1)) == QualityPreset::Low);        // a Mac's
   CHECK(device_quality(desktop("SVGA3D; build: RELEASE; LLVM;", 4, 1)) == QualityPreset::Low);  // a virtual machine
 }
 

@@ -152,7 +152,10 @@ constexpr int kLeafMaterial = 1;
 constexpr int kWaterMaterial = 2;
 constexpr float kCardOver = 1.5f;             // meters over the water: a leaf card hanging over it
 constexpr Vec3 kTallRock{1.0f, 12.0f, 1.0f};  // meters: far taller than it reaches over the water
-constexpr double kCoarseLevelTo = 0.2;        // of the view's height: a coarser level, drawn while smaller
+constexpr int kRocks = 40;
+constexpr float kRockApart = 0.0437f;  // meters: no round number, for its corners to be none
+constexpr int kSeamPoints = 64;
+constexpr double kCoarseLevelTo = 0.2;  // of the view's height: a coarser level, drawn while smaller
 
 MeshDesc shape_mesh(PrimitiveShape shape, int material) {
   MeshDesc mesh{"Shape", {make_primitive(shape)}, {}, {}, {}};
@@ -201,6 +204,24 @@ TEST_CASE("a river's solids are the rock standing out of it, not leaves or water
   CHECK_FALSE(solids.solid({0.0f, 0.0f, kRockAlong - kNear}));
   CHECK_FALSE(solids.solid({2.0f, 0.0f, kRockAlong}));          // (under the leaf card)
   CHECK_FALSE(solids.solid({0.0f, 0.0f, kRockAlong + kNear}));  // (under the falling water)
+}
+
+TEST_CASE("no water gets through a rock where two of its faces meet") {
+  // (A cube's top is two triangles: points along the line between them, for rocks here and there.)
+  int through = 0;
+  for (int rock = 0; rock < kRocks; ++rock) {
+    SceneDesc desc = rocky_river({kRockHalf * 2.0f, 2.0f, kRockHalf * 2.0f});
+    const Vec3 at{static_cast<float>(rock) * kRockApart - 1.0f, 0.0f,
+                  kRockAlong + static_cast<float>(rock) * kRockApart};
+    desc.nodes.front().local.position = at;
+    const Scene scene = Scene::from_desc(desc);
+    const RiverSolids solids(scene, desc, straight());
+    for (int i = 1; i < kSeamPoints; ++i) {
+      const float along = kRockHalf * (2.0f * static_cast<float>(i) / kSeamPoints - 1.0f);
+      for (const float side : {along, -along}) through += solids.solid(at + Vec3{along, 0.0f, side}) ? 0 : 1;
+    }
+  }
+  CHECK(through == 0);
 }
 
 TEST_CASE("a rock far taller than the water's reach over it still stands in it") {
