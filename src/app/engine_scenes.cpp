@@ -33,13 +33,13 @@ std::string frames_spread(int frames) {
 // What a body keeps when it is made anew at a new size: the layer and the type scripts left
 // it on, its mass, its gravity scale, how it was moving, and whether it slept.
 struct KeptBody {
-  std::size_t layer;
-  BodyType type;
-  float mass;
-  float gravity_scale;
+  std::size_t layer = 0;
+  BodyType type = BodyType::None;
+  float mass = 0.0f;
+  float gravity_scale = 1.0f;
   Vec3 velocity;
   Vec3 angular_velocity;
-  bool sleeping;
+  bool sleeping = false;
 };
 
 KeptBody kept_body(PhysicsWorld& physics, ObjectId id) {
