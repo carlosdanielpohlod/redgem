@@ -2,10 +2,13 @@
 # Checks that the downloads of a release are all there and hold what they must: the programs, the
 # players for other systems (in the Linux ones), the demos and the licenses; and that the players'
 # symbols (redgem-symbols-<system>.zip) hold each player as it was linked. The AppImage must say
-# where it is updated from, and its .zsync (what AppImageUpdate fetches) must be made of it. It
-# reads the archives' lists of files, so it checks the downloads of every system on any machine; the
-# AppImage lists its files by unpacking itself, which takes a Linux x86_64 machine.
-#   tools/release/check_downloads.sh dist/release                  # all five downloads, the .zsync and the symbols
+# where it is updated from, and its .zsync (what AppImageUpdate fetches) must be made of it. The
+# installer, the Flatpak bundle and the disk images list no files to read here: the installer
+# must at least be a Windows program, and the rest are checked where they are made (the Flatpak
+# is installed and run, the disk image verified and mounted, the installer installed silently).
+# It reads the archives' lists of files, so it checks the downloads of every system on any
+# machine; the AppImage lists its files by unpacking itself, which takes a Linux x86_64 machine.
+#   tools/release/check_downloads.sh dist/release                  # every download, the .zsync and the symbols
 #   tools/release/check_downloads.sh dist/release redgem-macos-arm64.zip   # only the ones named
 # Every problem is printed before it fails, so one missing download does not hide another.
 set -euo pipefail
@@ -99,6 +102,10 @@ required_files() {
       echo "${root}RedGem.app/Contents/Info.plist"
       for program in "${PROGRAMS[@]}"; do echo "${bin}/${program}"; done
       ;;
+    "${WINDOWS_INSTALLER}" | "${FLATPAK_DOWNLOAD}" | "${MAC_ARM_DMG}" | "${MAC_INTEL_DMG}")
+      # No list of files to read (see the top): checked where they are made.
+      return
+      ;;
   esac
   for demo in "${DEMOS[@]}"; do echo "${root}games/${demo}/${DEMO_FILE}"; done
   for notice in "${NOTICES[@]}" README.txt; do echo "${root}${notice}"; done
@@ -150,6 +157,16 @@ check_download() {
   if [[ "${name}" == "${APPIMAGE_UPDATE_FILE}" ]]; then
     check_update_file "${dir}"
     return
+  fi
+  if [[ "${name}" == "${WINDOWS_INSTALLER}" ]]; then
+    # A Windows program starts with MZ; anything else is not the installer.
+    [[ "$(head -c 2 "${dir}/${name}")" == "MZ" ]] ||
+      problem "${name}: not a Windows program (no MZ header)"
+    return
+  fi
+  if [[ "${name}" == "${FLATPAK_DOWNLOAD}" || "${name}" == "${MAC_ARM_DMG}" ||
+    "${name}" == "${MAC_INTEL_DMG}" ]]; then
+    return   # there and not empty, above; the rest is checked where they are made
   fi
   if ! listing="$(list_archive "${dir}/${name}")"; then
     problem "${name}: not a readable archive"

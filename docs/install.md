@@ -14,12 +14,19 @@ Pick one of the ways below.
 |--------|----------|
 | Linux (x86_64) | [redgem-linux-x86_64.tar.gz](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-linux-x86_64.tar.gz) |
 | Linux (x86_64), AppImage | [RedGem-x86_64.AppImage](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/RedGem-x86_64.AppImage) |
+| Linux (x86_64), Flatpak | [redgem-linux-x86_64.flatpak](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-linux-x86_64.flatpak) |
 | Windows (x86_64) | [redgem-windows-x86_64.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-windows-x86_64.zip) |
-| macOS (Apple Silicon) | [redgem-macos-arm64.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-macos-arm64.zip) |
-| macOS (Intel) | [redgem-macos-x86_64.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-macos-x86_64.zip) |
+| Windows (x86_64), installer | [redgem-windows-x86_64-installer.exe](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-windows-x86_64-installer.exe) |
+| macOS (Apple Silicon) | [redgem-macos-arm64.dmg](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-macos-arm64.dmg) (or the [.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-macos-arm64.zip)) |
+| macOS (Intel) | [redgem-macos-x86_64.dmg](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-macos-x86_64.dmg) (or the [.zip](https://github.com/carlosdanielpohlod/redgem/releases/latest/download/redgem-macos-x86_64.zip)) |
 
 Unpack it anywhere and run `bin/redgem` (Linux), `redgem.exe` (Windows) or open `RedGem.app`
 (macOS). Nothing is installed: delete the folder to remove it. The demos are in its `games/` folder.
+Or take an installer: the Windows one installs into Program Files with a Start Menu entry and
+an uninstaller, the Flatpak bundle installs with `flatpak install --user
+redgem-linux-x86_64.flatpak` (then `flatpak run io.github.carlosdanielpohlod.redgem`; the
+runtime comes from Flathub, and your home folder is shared so projects open where they are),
+and the Mac disk image holds `RedGem.app` to drag into Applications.
 
 - **Linux** needs a desktop with OpenGL 3.3 (with 4.3 or later the card is the compute tier), a
   processor with AVX2 and glibc 2.35 or newer
@@ -38,7 +45,10 @@ Unpack it anywhere and run `bin/redgem` (Linux), `redgem.exe` (Windows) or open 
   open it there, or run `appimageupdatetool RedGem-x86_64.AppImage`. It then downloads only what
   changed in the latest release.
 - **Windows** builds games for Windows. The engine's automated tests run on Windows, and the
-  release checks open the packaged editor and player under Wine.
+  release checks open the packaged editor and player under Wine. The programs are not code
+  signed yet, so SmartScreen warns on first run ("Windows protected your PC"): choose *More
+  info*, then *Run anyway*. Signing is ready in the pipeline and waits on a certificate (see
+  [Signing the downloads](release-signing.md)).
 - **macOS** needs macOS 11 or newer. It is built and tested on GitHub's Mac machines (macOS 14 on
   Apple Silicon, macOS 15 on Intel), which are virtual machines with no graphics card OpenGL can
   use: there the editor opens, edits, plays and saves a game drawn by Apple's software renderer.

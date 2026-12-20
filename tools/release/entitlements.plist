@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- What RedGem.app may do under the hardened runtime, signed in by package_macos.sh when a
+     Developer ID identity signs it (notarization requires the hardened runtime). Kept to
+     what the app asks for: the microphone, for the Agent panel's voice input (the usage
+     text is in Info.plist). Anything a future feature needs from the hardened runtime's
+     list is added here, with the reason. -->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.device.audio-input</key>
+  <true/>
+</dict>
+</plist>

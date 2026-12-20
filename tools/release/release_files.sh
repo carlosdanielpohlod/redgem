@@ -9,16 +9,29 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUT_DIR="${REPO_ROOT}/dist/release"
 PACKAGE_NAME="redgem"
 # The downloads a release carries. The README's links (releases/latest/download/<name>) depend on
-# these names: a release gets all five or none (check_downloads.sh).
+# these names: a release gets all of them or none (check_downloads.sh).
 LINUX_DOWNLOAD="${PACKAGE_NAME}-linux-x86_64.tar.gz"
 # The same programs, players and demos as the Linux tarball, in one file that runs as it is. (Named
 # as the AppImage catalog asks: the application's name, no "linux".)
 APPIMAGE_DOWNLOAD="RedGem-x86_64.AppImage"
+# The same files again, as a Flatpak bundle (package_flatpak.sh): installed with
+# `flatpak install --user redgem-linux-x86_64.flatpak`, it runs in the freedesktop runtime's
+# sandbox, with the home folder shared so projects open and save where they are.
+FLATPAK_DOWNLOAD="${PACKAGE_NAME}-linux-x86_64.flatpak"
+FLATPAK_APP_ID="io.github.carlosdanielpohlod.redgem"
 WINDOWS_DOWNLOAD="${PACKAGE_NAME}-windows-x86_64.zip"
+# The Windows zip's files in an installer (package_windows_installer.sh, NSIS): Program Files,
+# a Start Menu entry and an uninstaller.
+WINDOWS_INSTALLER="${PACKAGE_NAME}-windows-x86_64-installer.exe"
 MAC_ARM_DOWNLOAD="${PACKAGE_NAME}-macos-arm64.zip"
 MAC_INTEL_DOWNLOAD="${PACKAGE_NAME}-macos-x86_64.zip"
-DOWNLOADS=("${LINUX_DOWNLOAD}" "${APPIMAGE_DOWNLOAD}" "${WINDOWS_DOWNLOAD}" "${MAC_ARM_DOWNLOAD}"
-  "${MAC_INTEL_DOWNLOAD}")
+# Each Mac zip's app in a disk image beside it, to drag into Applications. (The disk image is
+# also what notarization staples its ticket to; a zip cannot hold one.)
+MAC_ARM_DMG="${PACKAGE_NAME}-macos-arm64.dmg"
+MAC_INTEL_DMG="${PACKAGE_NAME}-macos-x86_64.dmg"
+DOWNLOADS=("${LINUX_DOWNLOAD}" "${APPIMAGE_DOWNLOAD}" "${FLATPAK_DOWNLOAD}" "${WINDOWS_DOWNLOAD}"
+  "${WINDOWS_INSTALLER}" "${MAC_ARM_DOWNLOAD}" "${MAC_ARM_DMG}" "${MAC_INTEL_DOWNLOAD}"
+  "${MAC_INTEL_DMG}")
 # What the AppImage holds at its top besides the tarball's folder: what starts it, and the menu
 # entry and icon the system shows it by (from branding/).
 APPIMAGE_ENTRY="AppRun"

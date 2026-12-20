@@ -82,7 +82,7 @@ unpack() {
       bin="${ROOT}/RedGem.app/Contents/MacOS"
       ;;
     *)
-      echo "${name}: not a download of a release (they are: ${DOWNLOADS[*]})" >&2
+      echo "${name}: not a download the smoke tests unpack (they unpack the Linux tarball, the AppImage, the Windows zip and the Mac zips)" >&2
       exit 1
       ;;
   esac
