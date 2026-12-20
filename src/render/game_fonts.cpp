@@ -295,6 +295,18 @@ void GameFonts::hold_glyphs(const std::vector<ShapedRun>& shaped, const std::vec
   }
 }
 
+// A glyph drawn with the clear margin around it in its atlas: cut at its own edge, a letter drawn
+// smaller than its atlas, or between two pixels, would lose the soft side of its strokes.
+PlacedGlyph GameFonts::with_margin(const PlacedGlyph& glyph, float margin, float scale) {
+  const float drawn = margin * scale;
+  PlacedGlyph wider = glyph;
+  wider.source = {glyph.source.x - margin, glyph.source.y - margin, glyph.source.width + 2.0f * margin,
+                  glyph.source.height + 2.0f * margin};
+  wider.at = {glyph.at.x - drawn, glyph.at.y - drawn};
+  wider.size = {glyph.size.x + 2.0f * drawn, glyph.size.y + 2.0f * drawn};
+  return wider;
+}
+
 std::optional<PlacedGlyph> GameFonts::placed_glyph(const Face& face, const ShapedGlyph& glyph, float pen, float size) {
   if (face.failed) return std::nullopt;
   const std::optional<int> place = atlas_place(face, glyph.glyph);
@@ -309,7 +321,7 @@ std::optional<PlacedGlyph> GameFonts::placed_glyph(const Face& face, const Shape
   placed.at = {pen + glyph.x_offset * em + static_cast<float>(info.offsetX) * scale,
                -glyph.y_offset * em + static_cast<float>(info.offsetY) * scale};
   placed.size = {source.width * scale, source.height * scale};
-  return placed;
+  return with_margin(placed, static_cast<float>(face.font.glyphPadding), scale);
 }
 
 void GameFonts::place_glyphs(FontPiece& piece, const ShapedRun& shaped, Face& face, float size, float between) {

@@ -235,7 +235,11 @@ TEST_CASE("letters are as far apart as the face says at the size they are drawn"
   REQUIRE(blocks.size() == 1);
   REQUIRE(blocks[0].glyphs.size() == 2);
   const float apart = blocks[0].glyphs[1].at.x - blocks[0].glyphs[0].at.x;
-  CHECK(apart == doctest::Approx(blocks[0].glyphs[0].size.x).epsilon(kRoundedToPixels));
+  const PlacedGlyph& block = blocks[0].glyphs[0];
+  const float margins = 2.0f * static_cast<float>(fonts.get("mono", kFullBlock, kChainPixels).glyphPadding);
+  REQUIRE(margins > 0.0f);
+  const float inked = block.size.x * (block.source.width - margins) / block.source.width;
+  CHECK(apart == doctest::Approx(inked).epsilon(kRoundedToPixels));
   CHECK(blocks[0].width == doctest::Approx(2.0f * apart));
 }
 

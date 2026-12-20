@@ -20,7 +20,8 @@ namespace redgem {
 struct TextRun;
 
 // One glyph of a laid-out piece: where in its face's atlas it is, and where and how large it is
-// drawn, from the piece's top-left corner, in the text's pixels.
+// drawn, from the piece's top-left corner, in the text's pixels. Both hold the clear margin around
+// the glyph in its atlas, so its soft edges are drawn whole.
 struct PlacedGlyph {
   Rectangle source{};
   Vector2 at{};
@@ -112,6 +113,7 @@ class GameFonts {
   // A shaped glyph placed at the pen, in a text `size` pixels tall; none when it draws nothing
   // (a space, or a face that could not be decoded).
   static std::optional<PlacedGlyph> placed_glyph(const Face& face, const ShapedGlyph& glyph, float pen, float size);
+  static PlacedGlyph with_margin(const PlacedGlyph& glyph, float margin, float scale);
   static void index_atlas(Face& face);
   const Font& fallback(const std::string& name, const std::string& text, int pixels);
   bool add_glyph(Face& face, std::uint32_t glyph);
