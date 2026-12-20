@@ -245,9 +245,20 @@ animation.reaching?(bone: "LeftHand")                    # still held, or on its
 
 An object is followed in the frame it moves, with no need to call `reach` again; when it is
 destroyed, the hand lets go. A point, a `pole` and a `rotation` are taken as they are when `reach`
-is called: call it every frame for ones that move. A target out of reach stretches the limb toward
-it. Give a `pole` to a limb its clip holds perfectly straight, which has no side of its own to bend
-to. When one hand holds what the other carries, call `reach` for the carrying hand first.
+is called: call it every frame for ones that move. They are places in the world, and the hand is
+drawn right there: for something that rides on the character itself, or on another moving body, give
+an object under it (an empty will do) rather than a point worked out from `transform.position`,
+which is where the last physics step left the body, not where it is drawn.
+
+A target out of reach stretches the limb toward it. Give a `pole` to a limb its clip holds perfectly
+straight, which has no side of its own to bend to. When one hand holds what the other carries, call
+`reach` for the carrying hand first.
+
+A hand that picks up what it reached for (the object put under it) eases back to its pose with it.
+
+While a limb reaches (as while a head looks), what a script does to its bones is added to the turned
+bone, as a recoil is: turn them by an amount, and call `let_go` before setting them to a rotation of
+the script's own.
 
 Like look-at, it is what each machine sees: a networked game calls it on every machine.
 

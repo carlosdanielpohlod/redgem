@@ -131,9 +131,11 @@ void Scene::set_world_position(ObjectId id, Vec3 position) {
 }
 
 void Scene::set_world_rotation(ObjectId id, Quat rotation) {
-  Transform world = world_transform(id);
-  world.rotation = rotation;
-  set_world_transform(id, world);
+  // (Its place and scale do not change with it: worked out again, they would drift by a rounding
+  // each time, and be lost under a parent scaled to 0.)
+  GameObject& object = at(id);
+  const bool at_root = object.parent == kNoObject;
+  object.local.rotation = at_root ? rotation : normalize(conjugate(world_transform(object.parent).rotation) * rotation);
 }
 
 bool Scene::would_cycle(ObjectId id, ObjectId parent) const {

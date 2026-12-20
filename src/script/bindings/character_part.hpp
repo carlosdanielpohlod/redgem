@@ -7,12 +7,8 @@
 
 namespace redgem::binding {
 
-inline bool is_part_of(const Scene& scene, ObjectId part, ObjectId whole) {
-  for (; part != kNoObject; part = scene.at(part).parent) {
-    if (part == whole) return true;
-  }
-  return false;
-}
+// Whether an object is another one, or under it.
+inline bool is_part_of(const Scene& scene, ObjectId part, ObjectId whole) { return scene.would_cycle(whole, part); }
 
 // The bone given, which must be the character or under it.
 inline ObjectId character_part(mrb_state* mrb, ObjectId character, mrb_value bone) {

@@ -196,7 +196,11 @@ void Engine::shape_spawned(ObjectId id, const SpawnRequest& request) {
 
 ObjectId Engine::spawn(const SpawnRequest& request) {
   if (!scene_.is_alive(request.source)) return kNoObject;
-  return finish_spawn(scene_.clone_pairs(request.source), request);
+  // (A copy of a character that looks or reaches does neither: it starts in the character's pose.)
+  undo_bone_turns(BoneChange::Added);
+  const auto copies = scene_.clone_pairs(request.source);
+  turn_bones(0.0f);
+  return finish_spawn(copies, request);
 }
 
 ObjectId Engine::make_object(const NodeDesc& node, const SpawnRequest& request) {

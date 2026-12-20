@@ -46,21 +46,24 @@ class LimbReaches {
   void release(const Scene& scene, ObjectId end);
   // Whether the limb reaches for something, or is on its way back.
   bool reaching(const Scene& scene, ObjectId end) const;
-  // On the clips' new pose, before the scripts run (nothing eases): what they read is the limb the
-  // frame shows.
-  void apply_on_clips(Scene& scene) { apply_all(scene, 0.0f, false); }
-  // After the scripts, `dt` seconds on (0 while paused). Limbs are placed in the order they first
+  // Puts every limb back in its pose: before the clips pose it anew, and before it is placed again.
+  // The last placed goes first, as limbs may share bones.
+  void undo(Scene& scene, BoneChange change);
+  // Places every limb from its pose, `dt` seconds on (0: nothing eases), in the order they first
   // reached: one that holds what another carries starts after it.
-  void apply(Scene& scene, float dt) { apply_all(scene, dt, true); }
+  void apply(Scene& scene, float dt);
+  // Whether an object is a bone of a limb that reaches, or hangs from one.
+  bool carries(const Scene& scene, ObjectId object) const;
   // A new scene: nothing reaches.
   void clear() { reaches_.clear(); }
 
  private:
   static constexpr std::size_t kBones = 3;
-  using Bones = std::array<ObjectId, kBones>;  // root, middle, end
+  using Bones = std::array<ObjectId, kBones>;      // root, middle, end
+  using Chain = std::array<ObjectHandle, kBones>;  // the same, for as long as they live
 
   struct Reach {
-    ObjectHandle end;
+    Chain chain;
     ReachGoal goal;
     float weight = 0.0f;  // eases toward the goal's, or 0 once released
     bool held = true;
@@ -69,16 +72,18 @@ class LimbReaches {
     bool let_go() const { return !held && weight <= 0.0f; }  // all the way back in its pose
   };
 
-  static std::optional<Bones> bones_of(const Scene& scene, const Reach& reach);
-  void apply_all(Scene& scene, float dt, bool after_scripts);
-  // Places one limb; false once it is eased all the way out, or its bones are gone.
-  static bool place(Scene& scene, Reach& reach, float dt, bool after_scripts);
-  static void restore(Scene& scene, const Bones& bones, Reach& reach, bool after_scripts);
-  static void keep(const Scene& scene, const Bones& bones, Reach& reach);
-  static void follow_object(const Scene& scene, Reach& reach);
+  // The limb that ends in a bone as it hangs now; kNoHandle for bones there are not.
+  static Chain chain_of(const Scene& scene, ObjectId end);
+  // Whether the limb's bones are all there, hanging from each other as when it first reached.
+  static bool whole(const Scene& scene, const Chain& chain);
+  // The limb's bones, whose rotations of now are their pose.
+  static Bones take_poses(const Scene& scene, Reach& reach);
+  // Places one limb; false once it is eased all the way out, or not whole any more.
+  static bool place(Scene& scene, Reach& reach, float dt);
+  static void follow_object(const Scene& scene, Reach& reach, ObjectId root);
   static void bend(Scene& scene, const Bones& bones, const Reach& reach);
   static void ease(Reach& reach, float dt);
-  Reach* find(ObjectHandle end);
+  Reach* find(const Chain& chain);
 
   std::vector<Reach> reaches_;
 };

@@ -3,26 +3,34 @@
 namespace redgem {
 namespace {
 
-constexpr float kRotationTolerance = 1e-5f;  // a local rotation this close to what was written is it
+// How far each part of a quaternion may be from what was written and still be it: a float's
+// rounding, far less than the slowest turn of a clip or a script in a frame.
+constexpr float kRoundingTolerance = 1e-6f;
+
+bool untouched(Quat found, Quat written) {
+  return approx_equal(found.x, written.x, kRoundingTolerance) && approx_equal(found.y, written.y, kRoundingTolerance) &&
+         approx_equal(found.z, written.z, kRoundingTolerance) && approx_equal(found.w, written.w, kRoundingTolerance);
+}
 
 }  // namespace
 
-void HeldRotation::restore(GameObject& bone, bool after_scripts) {
-  pose_ = pose_of(bone, after_scripts);
-  bone.local.rotation = pose_;
-}
-
 void HeldRotation::keep(const GameObject& bone) {
   written_ = bone.local.rotation;
+  parent_ = bone.parent;
   turned_ = true;
 }
 
-Quat HeldRotation::pose_of(const GameObject& bone, bool after_scripts) const {
-  if (!turned_) return bone.local.rotation;
-  if (approx_equal(bone.local.rotation, written_, kRotationTolerance)) return pose_;
-  // (What the scripts added to the turned bone, in its own space, goes on its pose instead.)
-  const Quat added = conjugate(written_) * bone.local.rotation;
-  return after_scripts ? normalize(pose_ * added) : bone.local.rotation;
+void HeldRotation::undo(GameObject& bone, BoneChange change) {
+  if (turned_) bone.local.rotation = pose_behind(bone, change);
+  turned_ = false;
+}
+
+Quat HeldRotation::pose_behind(const GameObject& bone, BoneChange change) const {
+  const Quat found = bone.local.rotation;
+  if (bone.parent != parent_) return found;
+  if (untouched(found, written_)) return pose_;
+  // (What was added to the turned bone, in its own space, goes on its pose instead.)
+  return change == BoneChange::Added ? normalize(pose_ * conjugate(written_) * found) : found;
 }
 
 }  // namespace redgem

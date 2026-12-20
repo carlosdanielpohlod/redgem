@@ -33,6 +33,10 @@ constexpr float kAFewSteps = 1.0f;      // meters: more than the platform goes i
 constexpr int kOverlappingThreads = 2;  // physics threads: the frame's last step overlaps its drawing
 constexpr float kCarriedOffset = 2.0f;  // meters above the crate its rider sits
 constexpr float kNear = 1e-4f;
+constexpr float kArmBone = 3.0f;  // meters: each bone of an arm long enough to hold on while its crate slides by
+constexpr float kArmBend = 0.3f;  // meters its elbow stands off its line
+constexpr int kReachFrames = 72;  // frames: more than a reach's easing
+constexpr float kHeld = 2e-3f;    // meters a hand may be drawn off what it holds
 constexpr float kMillimetersPerMeter = 1000.0f;
 // Millimeters a frame's move may be off a whole number of steps: the body slows a little, as
 // Jolt damps every body's speed by default (0.05 a second).
@@ -76,9 +80,12 @@ class PosePresenter final : public Presenter {
   void present(const FrameView& view) override {
     crate.push_back(view.scene.world_transform(view.scene.find("Crate")).position);
     rider.push_back(view.scene.world_transform(view.scene.find("Rider")).position);
+    const ObjectId arm_end = view.scene.find("Hand");
+    if (arm_end != kNoObject) hand.push_back(view.scene.world_transform(arm_end).position);
   }
   std::vector<Vec3> crate;
   std::vector<Vec3> rider;
+  std::vector<Vec3> hand;  // of a crate with an arm
 };
 
 // How a sliding game runs.
@@ -87,6 +94,7 @@ struct Sliding {
   std::optional<int> physics_threads;  // more than one overlaps each frame's last step with its drawing
   bool rider_slides = false;           // the rider a sliding body of its own, listed before the crate
   bool kinematic = false;              // the crate a kinematic platform its script moves, not a dynamic body
+  bool arm = false;                    // the crate with an arm: Shoulder, Elbow and Hand
 };
 
 // A sliding body: the crate's own, or a rider's that slides with it.
@@ -103,6 +111,20 @@ PropertyMap platform() {
   return props;
 }
 
+// Hangs an arm from a node: two bones, bent a little, with a hand at their end.
+void give_arm(SceneDesc& scene, int from) {
+  const std::vector<NodeDesc> bones = {node("Shoulder", {0, 0, 0}, {1, 1, 1}, {}),
+                                       node("Elbow", {0, -kArmBone, kArmBend}, {1, 1, 1}, {}),
+                                       node("Hand", {0, -kArmBone, -kArmBend}, {1, 1, 1}, {})};
+  for (const NodeDesc& bone : bones) {
+    const int at = static_cast<int>(scene.nodes.size());
+    scene.nodes.push_back(bone);
+    scene.nodes[at].parent = from;
+    scene.nodes[from].children.push_back(at);
+    from = at;
+  }
+}
+
 // The crate, and the rider that hangs from it, in the order `how` lists them.
 SceneDesc sliding_scene(const Sliding& how) {
   NodeDesc crate = node("Crate", {kStart, 1, 0}, {1, 1, 1}, how.kinematic ? platform() : slider());
@@ -113,6 +135,7 @@ SceneDesc sliding_scene(const Sliding& how) {
   const int rider_at = how.rider_slides ? last - 1 : last;
   scene.nodes[crate_at].children.push_back(rider_at);
   scene.nodes[rider_at].parent = crate_at;
+  if (how.arm) give_arm(scene, crate_at);
   return scene;
 }
 
@@ -300,4 +323,29 @@ TEST_CASE("a game that takes a whole step a frame renders where the physics has 
   SlidingGame sliding(whole_steps);
   sliding.play(kWarmUpFrames);
   CHECK(ruby(*sliding.engine, "t = Scene.find('Crate').transform; t.render_position == t.position") == "true");
+}
+
+TEST_CASE("a hand that holds a point in the world is drawn on it while its body slides between steps") {
+  Sliding how;
+  how.arm = true;
+  SlidingGame game(how);
+  const Vec3 rail{1.5f, 1.0f, -3.0f};
+  ruby(*game.engine, "Scene.find('Crate').animation.reach(Vector3.new(1.5, 1, -3), bone: 'Hand')");
+  for (int i = 0; i < kMeasuredFrames; ++i) {
+    game.play(1);
+    std::istringstream told(
+        ruby(*game.engine, "p = Scene.find('Hand').transform.render_position; [p.x, p.y, p.z].join(' ')"));
+    Vec3 drawn;
+    told >> drawn.x >> drawn.y >> drawn.z;
+    CHECK(approx_equal(drawn, game.screen.hand.back(), kHeld));  // what scripts are told is what is drawn
+  }
+  REQUIRE(game.screen.hand.size() == static_cast<std::size_t>(kMeasuredFrames));
+  float farthest = 0.0f;
+  for (std::size_t i = kReachFrames; i < game.screen.hand.size(); ++i) {
+    farthest = std::max(farthest, length(game.screen.hand[i] - rail));
+  }
+  CHECK(farthest < kHeld);
+  // The scripts still see the hand where the step left it: on the point too.
+  CHECK(ruby(*game.engine, "(Scene.find('Hand').transform.position - Vector3.new(1.5, 1, -3)).length < 0.002") ==
+        "true");
 }

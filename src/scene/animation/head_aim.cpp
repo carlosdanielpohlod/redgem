@@ -44,20 +44,23 @@ void HeadAims::release(const Scene& scene, ObjectId bone) {
 
 bool HeadAims::aiming(const Scene& scene, ObjectId bone) const { return aims_.count(scene.handle(bone)) != 0; }
 
-void HeadAims::apply_on_clips(Scene& scene) { apply_all(scene, 0.0f, false); }
+void HeadAims::undo(Scene& scene, BoneChange change) {
+  for (auto& [handle, aim] : aims_) {
+    const ObjectId bone = scene.resolve(handle);
+    if (bone != kNoObject) aim.rotation.undo(scene.at(bone), change);
+  }
+}
 
-void HeadAims::apply(Scene& scene, float dt) { apply_all(scene, dt, true); }
-
-void HeadAims::apply_all(Scene& scene, float dt, bool after_scripts) {
+void HeadAims::apply(Scene& scene, float dt) {
   for (auto entry = aims_.begin(); entry != aims_.end();) {
     const ObjectId bone = scene.resolve(entry->first);
-    const bool kept = bone != kNoObject && turn(scene, bone, entry->second, dt, after_scripts);
+    const bool kept = bone != kNoObject && turn(scene, bone, entry->second, dt);
     entry = kept ? std::next(entry) : aims_.erase(entry);
   }
 }
 
-bool HeadAims::turn(Scene& scene, ObjectId bone, Aim& aim, float dt, bool after_scripts) {
-  aim.rotation.restore(scene.at(bone), after_scripts);
+bool HeadAims::turn(Scene& scene, ObjectId bone, Aim& aim, float dt) {
+  aim.rotation.take_pose(scene.at(bone));
   aim.weight = eased(aim, dt);
   if (!aim.held && aim.weight <= kNoWeight) return false;
   const Transform world = scene.world_transform(bone);

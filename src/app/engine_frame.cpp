@@ -58,7 +58,7 @@ void Engine::move_ears_with_camera(float frame_seconds) {
     ears_.reset();
     return;
   }
-  const Transform world = render_poses_.drawn(scene_, camera, drawn_share());
+  const Transform world = drawn_transform(camera);
   // The ears are where the picture is taken from, its shake on it; how fast they go is the
   // camera's own travel, so a shake is not heard as a rush toward and away from every sound.
   const Transform seen = viewed_from(world, scene_.at(camera).camera_shake);
@@ -214,9 +214,9 @@ void Engine::update_frame(float delta) {
   hand_on_animation_events();
   scripts_->update(delta);
   process_destroyed();
-  head_aims_.apply(scene_, delta);     // heads turn on top of the clips' pose and the scripts'
-  limb_reaches_.apply(scene_, delta);  // and hands and feet go where they reach, from a body so turned
-  snap_hitboxes();                     // (the steps until the next frame meet them so posed)
+  undo_bone_turns(BoneChange::Added);
+  turn_bones(delta);  // heads and limbs, on top of the clips' pose and the scripts'
+  snap_hitboxes();    // (the steps until the next frame meet them so posed)
   if (context_.renders_particles) particle_emitters_.advance(delta, scene_, particles_);
   record_lag();  // (where the frame shows them, all moved)
 }
@@ -224,13 +224,44 @@ void Engine::update_frame(float delta) {
 void Engine::pose_by_clips(float delta) {
   // Every animation of the scene plays in a loop unless a script said otherwise (Animation);
   // scripts run after and may override poses.
+  undo_bone_turns(BoneChange::Replaced);
   animations_.advance(delta, scene_);
-  // Heads turned as the scripts last asked, on the clips' new pose (nothing eases): what the
-  // scripts read, and their rays meet, is the pose the frame shows.
-  head_aims_.apply_on_clips(scene_);
-  limb_reaches_.apply_on_clips(scene_);
+  // Heads and limbs turned as the scripts last asked, on the clips' new pose (nothing eases): what
+  // the scripts read, and their rays meet, is the pose the frame shows.
+  turn_bones(0.0f);
   apply_root_motion();
   snap_hitboxes();
+}
+
+// A limb may share bones with a head's aim, which turned first: the last turned is undone first.
+void Engine::undo_bone_turns(BoneChange change) {
+  limb_reaches_.undo(scene_, change);
+  head_aims_.undo(scene_, change);
+}
+
+void Engine::turn_bones(float delta) {
+  head_aims_.apply(scene_, delta);
+  limb_reaches_.apply(scene_, delta);  // (hands and feet go where they reach, from a body so turned)
+}
+
+// A body drawn between its steps carries its limbs along: placed again from there, a hand on a rail
+// stays on it.
+void Engine::place_limbs_again() {
+  limb_reaches_.undo(scene_, BoneChange::Added);
+  limb_reaches_.apply(scene_, 0.0f);
+}
+
+Transform Engine::drawn_transform(ObjectId id) {
+  const float share = drawn_share();
+  const bool as_the_body_carries_it = share >= 1.0f || !limb_reaches_.carries(scene_, id);
+  if (as_the_body_carries_it) return render_poses_.drawn(scene_, id, share);
+  // A limb that reaches is drawn placed again: the scene is put as present() draws it, and back.
+  render_poses_.place(scene_, share);
+  place_limbs_again();
+  const Transform drawn = scene_.world_transform(id);
+  render_poses_.restore(scene_);
+  place_limbs_again();
+  return drawn;
 }
 
 void Engine::apply_root_motion() {
@@ -308,6 +339,7 @@ void Engine::present() {
   // Drawn between their last two steps (labels and all), the bodies are back where the steps left
   // them before any script runs again.
   render_poses_.place(scene_, drawn_share());
+  place_limbs_again();
   append_debug_labels(context_, debug_draw_);
   const std::string card_memory = shows_profile_stats(context_) ? presenter_->card_memory() : std::string();
   append_profile_overlay(context_, {presenter_->gpu_timings(), &scripts_->vm().sampler().profile(), card_memory});
@@ -315,6 +347,7 @@ void Engine::present() {
   controls_ = touch != nullptr ? control_circles(*touch) : std::vector<ControlCircle>();
   hand_to_presenter();
   render_poses_.restore(scene_);
+  place_limbs_again();
   forget_pictures_on_card();
 }
 

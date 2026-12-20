@@ -2,6 +2,9 @@
 
 #include <doctest/doctest.h>
 
+#include <cmath>
+
+#include "scene/animation/head_aim.hpp"
 #include "scene/scene_desc.hpp"
 
 using namespace redgem;
@@ -16,6 +19,10 @@ constexpr float kFrame = 1.0f / 60.0f;
 constexpr int kEaseFrames = 30;  // more frames than LimbReaches::kEaseSeconds takes
 constexpr float kQuarterTurn = 90.0f;
 constexpr float kHalfWeight = 0.5f;
+constexpr float kSlowTurn = 0.1f;  // degrees a frame
+constexpr int kSlowFrames = 300;
+constexpr float kSlowTolerance = 0.01f;
+constexpr float kRounding = 1e-5f;
 constexpr ObjectId kBody = 0;
 constexpr ObjectId kShoulder = 1;
 constexpr ObjectId kElbow = 2;
@@ -38,6 +45,7 @@ NodeDesc node(const char* name, int parent, Vec3 position) {
 struct Character {
   Scene scene;
   LimbReaches reaches;
+  HeadAims aims;
 
   Character() {
     SceneDesc desc;
@@ -50,10 +58,16 @@ struct Character {
   Vec3 at(ObjectId bone) const { return scene.world_transform(bone).position; }
   Quat turned(ObjectId bone) const { return scene.world_transform(bone).rotation; }
   LimbJoints joints() const { return {at(kShoulder), at(kElbow), at(kHand)}; }
+  void turn(float seconds) {
+    reaches.undo(scene, BoneChange::Added);
+    aims.undo(scene, BoneChange::Added);
+    aims.apply(scene, seconds);
+    reaches.apply(scene, seconds);
+  }
   void frames(int count) {
     for (int i = 0; i < count; ++i) {
-      reaches.apply_on_clips(scene);  // as a frame does: on the clips' pose, then after the scripts
-      reaches.apply(scene, kFrame);
+      turn(0.0f);  // as a frame does: on the clips' pose, then after the scripts
+      turn(kFrame);
     }
   }
   void reach(Vec3 point, float weight = 1.0f) {
@@ -171,9 +185,9 @@ TEST_CASE("a hand follows the object it holds, in the same frame, and lets go of
   character.frames(kEaseFrames);
   CHECK(approx_equal(character.at(kHand), kInReach, kTolerance));
   const Vec3 moved = kInReach + Vec3::up() * kBend;
-  character.reaches.apply_on_clips(character.scene);
+  character.turn(0.0f);
   character.scene.set_world_position(kGrip, moved);  // as a script moves it
-  character.reaches.apply(character.scene, kFrame);
+  character.turn(kFrame);
   CHECK(approx_equal(character.at(kHand), moved, kTolerance));
   character.scene.request_destroy(kGrip);
   character.scene.finalize_destroy(kGrip);
@@ -198,4 +212,111 @@ TEST_CASE("a bone without two over it has no limb") {
   CHECK(limb_root(character.scene, kHand) == kShoulder);
   CHECK(limb_root(character.scene, kShoulder) == kNoObject);
   CHECK(limb_root(character.scene, kBody) == kNoObject);
+}
+
+TEST_CASE("a hand both aimed and reaching goes back to its pose once both let go") {
+  Character character;
+  const LimbJoints pose = character.joints();
+  const Quat turned = character.turned(kHand);
+  character.reach(kInReach);
+  character.aims.aim(character.scene, kBody, kHand, Vec3::right() * kQuarterTurn, kQuarterTurn);
+  character.frames(kEaseFrames);
+  const Quat held = character.turned(kHand);
+  character.frames(kEaseFrames);  // neither takes what the other did for a new pose
+  CHECK(approx_equal(character.turned(kHand), held, kTolerance));
+  CHECK(approx_equal(character.at(kHand), kInReach, kTolerance));
+  character.reaches.release(character.scene, kHand);
+  character.aims.release(character.scene, kHand);
+  character.frames(kEaseFrames);
+  CHECK(approx_equal(character.at(kHand), pose.end, kTolerance));
+  CHECK(approx_equal(character.turned(kHand), turned, kTolerance));
+}
+
+TEST_CASE("a limb that reaches with no weight still follows the slowest turn of a script") {
+  Character character;
+  character.reach(kInReach, 0.0f);
+  const Quat step = quat_from_axis_angle(Vec3::right(), degrees_to_radians(kSlowTurn));
+  for (int frame = 0; frame < kSlowFrames; ++frame) {
+    Quat& local = character.scene.at(kShoulder).local.rotation;
+    local = local * step;
+    character.frames(1);
+  }
+  const Vec3 up = rotate(character.turned(kShoulder), Vec3::up());
+  CHECK(up.z == doctest::Approx(std::sin(degrees_to_radians(kSlowTurn * kSlowFrames))).epsilon(kSlowTolerance));
+}
+
+TEST_CASE("an arm goes back to its pose when its hand is gone, or hangs elsewhere") {
+  for (const bool destroyed : {true, false}) {
+    Character character;
+    const Vec3 elbow = character.at(kElbow);
+    character.reach(kInReach);
+    character.frames(kEaseFrames);
+    CHECK_FALSE(approx_equal(character.at(kElbow), elbow, kTolerance));
+    if (destroyed) {
+      character.scene.request_destroy(kHand);
+      character.scene.finalize_destroy(kHand);
+    } else {
+      character.scene.set_parent(kHand, kGrip, true);
+    }
+    character.frames(1);
+    CHECK(approx_equal(character.at(kElbow), elbow, kTolerance));
+  }
+}
+
+TEST_CASE("a hand that picks up what it reached for eases back with it") {
+  Character character;
+  const Vec3 pose = character.at(kHand);
+  ReachGoal goal;
+  goal.object = character.scene.handle(kGrip);
+  character.reaches.reach(character.scene, kHand, goal);
+  character.frames(kEaseFrames);
+  character.scene.set_parent(kGrip, kHand, true);
+  character.frames(1);
+  CHECK(length(character.at(kHand) - kInReach) < length(pose - kInReach) * kHalfWeight);  // no jump
+  character.frames(kEaseFrames);
+  CHECK(approx_equal(character.at(kHand), pose, kTolerance));
+  CHECK_FALSE(character.reaches.reaching(character.scene, kHand));
+}
+
+TEST_CASE("a limb keeps its bones' places and scales through a character scaled to nothing") {
+  Character character;
+  character.reach(kInReach);
+  character.frames(kEaseFrames);
+  character.scene.at(kBody).local.scale = Vec3::zero();
+  character.frames(1);
+  character.scene.at(kBody).local.scale = Vec3::one();
+  character.frames(1);
+  CHECK(approx_equal(character.scene.at(kElbow).local.position, kPoseElbow, 0.0f));
+  CHECK(approx_equal(character.scene.at(kHand).local.scale, Vec3::one(), 0.0f));
+  CHECK(approx_equal(character.at(kHand), kInReach, kTolerance));
+}
+
+TEST_CASE("a rotation found on a turned bone is added to its pose, or is its new pose") {
+  GameObject bone;
+  HeldRotation held;
+  const Quat turn = quat_from_axis_angle(Vec3::up(), degrees_to_radians(kQuarterTurn));
+  const Quat nod = quat_from_axis_angle(Vec3::right(), degrees_to_radians(kSlowTurn));
+  for (const BoneChange change : {BoneChange::Added, BoneChange::Replaced}) {
+    bone.local.rotation = Quat::identity();
+    held.take_pose(bone);
+    bone.local.rotation = turn;
+    held.keep(bone);
+    bone.local.rotation = turn * nod;
+    held.undo(bone, change);
+    const Quat expected = change == BoneChange::Added ? nod : turn * nod;
+    CHECK(approx_equal(rotate(bone.local.rotation, Vec3::one()), rotate(expected, Vec3::one()), kRounding));
+  }
+}
+
+TEST_CASE("a hand hung elsewhere while it reaches keeps the turn it has in the world") {
+  Character character;
+  ReachGoal goal;
+  goal.point = kInReach;
+  goal.rotation = quat_from_axis_angle(Vec3::up(), degrees_to_radians(kQuarterTurn));
+  character.reaches.reach(character.scene, kHand, goal);
+  character.frames(kEaseFrames);
+  character.scene.at(kGrip).local.rotation = quat_from_axis_angle(Vec3::right(), degrees_to_radians(kQuarterTurn));
+  character.scene.set_parent(kHand, kGrip, true);
+  character.frames(1);
+  CHECK(approx_equal(rotate(character.turned(kHand), Vec3::one()), rotate(*goal.rotation, Vec3::one()), kTolerance));
 }

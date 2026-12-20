@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace redgem {
 namespace {
@@ -86,72 +87,99 @@ LimbJoints reached_joints(const LimbJoints& limb, Vec3 target, const std::option
 ObjectId limb_root(const Scene& scene, ObjectId end) { return parent_of(scene, parent_of(scene, end)); }
 
 void LimbReaches::reach(const Scene& scene, ObjectId end, const ReachGoal& goal) {
-  const ObjectHandle handle = scene.handle(end);
-  Reach* known = find(handle);
+  const Chain chain = chain_of(scene, end);
+  Reach* known = find(chain);
   Reach& reach = known != nullptr ? *known : reaches_.emplace_back();
-  reach.end = handle;
+  reach.chain = chain;
   reach.goal = goal;
   reach.held = true;
 }
 
 void LimbReaches::release(const Scene& scene, ObjectId end) {
-  if (Reach* reach = find(scene.handle(end))) reach->held = false;
+  if (Reach* reach = find(chain_of(scene, end))) reach->held = false;
 }
 
 bool LimbReaches::reaching(const Scene& scene, ObjectId end) const {
-  const ObjectHandle handle = scene.handle(end);
-  return std::any_of(reaches_.begin(), reaches_.end(), [&](const Reach& reach) { return reach.end == handle; });
+  const Chain chain = chain_of(scene, end);
+  return std::any_of(reaches_.begin(), reaches_.end(), [&](const Reach& reach) { return reach.chain == chain; });
 }
 
-LimbReaches::Reach* LimbReaches::find(ObjectHandle end) {
+LimbReaches::Reach* LimbReaches::find(const Chain& chain) {
   const auto found =
-      std::find_if(reaches_.begin(), reaches_.end(), [&](const Reach& reach) { return reach.end == end; });
+      std::find_if(reaches_.begin(), reaches_.end(), [&](const Reach& reach) { return reach.chain == chain; });
   return found != reaches_.end() ? &*found : nullptr;
 }
 
-std::optional<LimbReaches::Bones> LimbReaches::bones_of(const Scene& scene, const Reach& reach) {
-  const ObjectId end = scene.resolve(reach.end);
-  const ObjectId root = limb_root(scene, end);
-  if (root == kNoObject) return std::nullopt;
-  return Bones{root, parent_of(scene, end), end};
+LimbReaches::Chain LimbReaches::chain_of(const Scene& scene, ObjectId end) {
+  Chain chain{};
+  ObjectId bone = end;
+  for (std::size_t i = kBones; i > 0 && bone != kNoObject; --i) {
+    chain[i - 1] = scene.handle(bone);
+    bone = parent_of(scene, bone);
+  }
+  return chain;
 }
 
-void LimbReaches::apply_all(Scene& scene, float dt, bool after_scripts) {
-  const auto done = [&](Reach& reach) { return !place(scene, reach, dt, after_scripts); };
-  // (One at a time and in order: a limb may reach for what the one before it carries.)
-  for (auto reach = reaches_.begin(); reach != reaches_.end();) {
-    reach = done(*reach) ? reaches_.erase(reach) : std::next(reach);
+bool LimbReaches::whole(const Scene& scene, const Chain& chain) {
+  return scene.resolve(chain[kRoot]) != kNoObject && chain_of(scene, scene.resolve(chain[kEnd])) == chain;
+}
+
+void LimbReaches::undo(Scene& scene, BoneChange change) {
+  for (auto reach = reaches_.rbegin(); reach != reaches_.rend(); ++reach) {
+    // (Bone by bone: those a limb has left go back to their pose, whatever became of the others.)
+    for (std::size_t i = 0; i < kBones; ++i) {
+      const ObjectId bone = scene.resolve(reach->chain[i]);
+      if (bone != kNoObject) reach->rotations[i].undo(scene.at(bone), change);
+    }
   }
 }
 
-bool LimbReaches::place(Scene& scene, Reach& reach, float dt, bool after_scripts) {
-  const std::optional<Bones> bones = bones_of(scene, reach);
-  if (!bones) return false;
-  restore(scene, *bones, reach, after_scripts);
-  follow_object(scene, reach);
+bool LimbReaches::carries(const Scene& scene, ObjectId object) const {
+  return std::any_of(reaches_.begin(), reaches_.end(), [&](const Reach& reach) {
+    const ObjectId root = scene.resolve(reach.chain[kRoot]);
+    return root != kNoObject && scene.would_cycle(root, object);  // (the root itself, or what is under it)
+  });
+}
+
+void LimbReaches::apply(Scene& scene, float dt) {
+  // (One at a time and in order: a limb may reach for what the one before it carries.)
+  for (auto reach = reaches_.begin(); reach != reaches_.end();) {
+    reach = place(scene, *reach, dt) ? std::next(reach) : reaches_.erase(reach);
+  }
+}
+
+LimbReaches::Bones LimbReaches::take_poses(const Scene& scene, Reach& reach) {
+  Bones bones{};
+  for (std::size_t i = 0; i < kBones; ++i) {
+    bones[i] = scene.resolve(reach.chain[i]);
+    reach.rotations[i].take_pose(scene.at(bones[i]));
+  }
+  return bones;
+}
+
+bool LimbReaches::place(Scene& scene, Reach& reach, float dt) {
+  if (!whole(scene, reach.chain)) return false;
+  const Bones bones = take_poses(scene, reach);
+  follow_object(scene, reach, bones[kRoot]);
   ease(reach, dt);
   if (reach.let_go()) return false;
-  bend(scene, *bones, reach);
-  keep(scene, *bones, reach);
+  bend(scene, bones, reach);
+  for (std::size_t i = 0; i < kBones; ++i) reach.rotations[i].keep(scene.at(bones[i]));
   return true;
 }
 
-void LimbReaches::restore(Scene& scene, const Bones& bones, Reach& reach, bool after_scripts) {
-  for (std::size_t i = 0; i < kBones; ++i) reach.rotations[i].restore(scene.at(bones[i]), after_scripts);
-}
-
-void LimbReaches::keep(const Scene& scene, const Bones& bones, Reach& reach) {
-  for (std::size_t i = 0; i < kBones; ++i) reach.rotations[i].keep(scene.at(bones[i]));
-}
-
-void LimbReaches::follow_object(const Scene& scene, Reach& reach) {
+void LimbReaches::follow_object(const Scene& scene, Reach& reach, ObjectId root) {
   if (reach.goal.object == kNoHandle) return;
   const ObjectId object = scene.resolve(reach.goal.object);
-  // (An object that is gone lets the limb go, from where it last was.)
-  if (object == kNoObject)
-    reach.held = false;
-  else
+  // (would_cycle: whether the object now hangs from the limb itself, as what a hand picked up does.)
+  const bool lost = object == kNoObject || scene.would_cycle(root, object);
+  if (!lost) {
     reach.goal.point = position_of(scene, object);
+    return;
+  }
+  // The limb goes back to its pose from where the object last was.
+  reach.goal.object = kNoHandle;
+  reach.held = false;
 }
 
 void LimbReaches::bend(Scene& scene, const Bones& bones, const Reach& reach) {
