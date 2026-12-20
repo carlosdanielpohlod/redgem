@@ -26,7 +26,7 @@ void CompositionTracker::update(std::string preedit, std::size_t cursor) {
   current_.preedit = std::move(preedit);
 }
 
-void CompositionTracker::commit(std::string text) {
+void CompositionTracker::commit(const std::string& text) {
   committed_ += text;
   end();
 }

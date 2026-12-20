@@ -23,7 +23,7 @@ class CompositionTracker {
   void update(std::string preedit, std::size_t cursor);
   // Finished text from the composition: it joins what was typed, and the pre-edit is gone
   // until the next update says what is being composed now.
-  void commit(std::string text);
+  void commit(const std::string& text);
   // The composition is over, committed or called off: no pre-edit text.
   void end();
   TextComposition current() const { return current_; }
