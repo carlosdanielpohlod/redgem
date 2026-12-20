@@ -1750,6 +1750,14 @@
           "about": "what was typed this frame"
         },
         {
+          "name": "composition",
+          "stability": "experimental",
+          "static": true,
+          "params": [],
+          "returns": {"type": "String"},
+          "about": "what an input method is composing now (its pre-edit text), shown in a text field until it is committed and joins what was typed; empty when nothing is being composed"
+        },
+        {
           "name": "touch_controls=",
           "stability": "stable",
           "static": true,

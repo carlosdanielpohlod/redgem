@@ -1057,7 +1057,9 @@ end
 the game's `images/` folder (`.png` or `.jpg`).
 
 A text field hands back what is in it after this frame's typing, so keep the value and pass it in
-again (`Input.text` is what was typed this frame, for anything else):
+again (`Input.text` is what was typed this frame, for anything else). What an input method is
+composing — a Japanese or Chinese word being built from its sounds, picked from candidates —
+shows in the field underlined (`Input.composition`) until it is committed and joins the text:
 
 ```ruby
 @name = UI.text_field(@name, x: 40, y: 200, width: 320, height: 48, max_length: 12)

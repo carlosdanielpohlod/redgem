@@ -97,6 +97,7 @@ unit/temp_dirs_test.cpp
   unit/joint_config_test.cpp
   unit/contact_events_test.cpp
   unit/input_test.cpp
+  unit/composition_test.cpp
   unit/input_bindings_test.cpp
   unit/input_bindings_store_test.cpp
   unit/mouse_bindings_test.cpp

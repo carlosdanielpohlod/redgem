@@ -213,6 +213,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   long on a dedicated server, or sent away by the game, in a room on a relay as hosted directly.
   Its `Network.on_disconnect` handlers get the reason and its log says it too. One gone silent
   is not told: its place may be held for it to come back to.
+- A text field shows what an input method is composing (its pre-edit text, underlined, also
+  `Input.composition`) until it is committed and joins the field's text, so languages typed
+  through a composition window can be entered. On Windows the composition is read from the
+  window while a field is drawn, with the candidate window by the field's caret; on Linux and
+  macOS the committed text arrives as typed letters and the pre-edit text is not shown.
 
 ### Changed
 

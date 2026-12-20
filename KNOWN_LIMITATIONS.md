@@ -727,9 +727,13 @@ promise of how it will be closed.
   `Input.rumble?` is false. A capture catches keys, mouse buttons, the
   wheel and gamepad buttons, not sticks, triggers or mouse movement. Keys are named for their place
   on a US keyboard, and the page shows them by those names whatever the layout types.
-- Text fields take single key presses: there is no input-method composition (pre-edit text), so
-  languages typed through a composition window cannot be entered even with a game font that draws
-  them. raylib 5.5 and the GLFW 3.4 inside it expose no pre-edit text to build it on.
+- A text field shows an input method's composition (its pre-edit text, underlined) while a word
+  is being composed, and the committed text joins the field's. On Windows the composition is read
+  from the window through IMM32 while a field is drawn, with the candidate window by the field's
+  caret. On Linux and macOS only the committed text arrives, as typed letters through GLFW's own
+  input method handling: the pre-edit text is not shown, since raylib 5.5 and the GLFW 3.4 inside
+  it expose none, so a composition there is invisible until it commits. The editor's own fields
+  show no composition.
 - `UI` lays texts out a line at a time: word wrap breaks at spaces, after a hyphen or a slash,
   and between the letters of a script written without spaces, with closing punctuation hanging
   rather than starting a line (no hyphenation of a word at a syllable, and none of the finer
