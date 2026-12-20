@@ -36,7 +36,8 @@ main() {
   cp "${REPO_ROOT}/branding/redgem-mark.svg" "${stage}/${FLATPAK_APP_ID}.svg"
   flatpak remote-add --user --if-not-exists flathub "${FLATHUB_REPO}"
   flatpak-builder --user --install-deps-from=flathub --force-clean \
-    --repo="${WORK_DIR}/repo" "${WORK_DIR}/build" "${stage}/${MANIFEST}"
+    --state-dir="${WORK_DIR}/state" --repo="${WORK_DIR}/repo" \
+    "${WORK_DIR}/build" "${stage}/${MANIFEST}"
   mkdir -p "$(dirname "${bundle}")"
   flatpak build-bundle --runtime-repo="${FLATHUB_REPO}" \
     "${WORK_DIR}/repo" "${bundle}" "${FLATPAK_APP_ID}"

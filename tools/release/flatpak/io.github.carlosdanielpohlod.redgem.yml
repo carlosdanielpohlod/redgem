@@ -37,9 +37,11 @@ modules:
         install -Dm644 io.github.carlosdanielpohlod.redgem.metainfo.xml
         /app/share/metainfo/io.github.carlosdanielpohlod.redgem.metainfo.xml
     sources:
-      # The tarball's folder, put beside this manifest by package_flatpak.sh.
+      # The tarball's folder, put beside this manifest by package_flatpak.sh. (dest keeps it
+      # a folder of its own in the build; without it its files land at the build's top.)
       - type: dir
         path: payload
+        dest: payload
       - type: file
         path: redgem.sh
       - type: file
