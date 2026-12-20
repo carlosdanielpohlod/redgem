@@ -1018,7 +1018,8 @@ color are applied by the engine after export.
 For an open sea, make the waves long: `wavelength` from 20 to 60 meters, `wave_height` about a
 twentieth of it. The fine ripples, half a meter long and less on a pond, grow with a `wavelength` of
 more than about 4 meters, so there are ripples of every size up to the waves themselves; the finer
-ones, not drawn, blur the sky the water mirrors.
+ones, not drawn, blur the sky the water mirrors. Those ripples come in groups, strong here and weak
+a few crests on, so a wide sea shows no regular weave.
 
 Use a subdivided mesh: vertex spacing at most one tenth of the smallest visible geometric
 wavelength avoids angular silhouettes. Three traveling waves displace geometry; finer ripples
@@ -1083,7 +1084,8 @@ fade each traveling component when its phase becomes too fine for a pixel; disca
 variance adds bounded reflection roughness. Roughness also grows smoothly with the ground a pixel
 covers, and the sun's glint is spread as a disc's would be, so it is a broad, soft path of light
 rather than single sharp pixels. Screen reflections follow a third of the ripples' slope, so
-neighboring ripples do not hit and miss what is on the screen at random. Geometry and motion retain the full wave shape. This is a
+neighboring ripples do not hit and miss what is on the screen at random. A slope that faces away from
+the eye, past a crest, mirrors the sky as if seen edge on. Geometry and motion retain the full wave shape. This is a
 procedural surface approximation, without wave interactions or a fluid spectrum simulation.
 Refraction traces the visible depth field. When the refracted surface is hidden or outside the screen,
 it keeps the undistorted opaque sample instead; this fallback cannot reveal geometry absent from the snapshot.

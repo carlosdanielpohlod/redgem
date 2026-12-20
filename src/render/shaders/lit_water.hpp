@@ -77,9 +77,21 @@ vec3 waterSkyNormal(vec3 n, vec3 v) {
 // (waterDetailStretch), and the finer ones it has too, not drawn, blur what it mirrors. Without it the
 // edges of the clouds cut its waves into flat, hard-edged patches. The sun's glint stays as it is.
 const float WATER_SEA_BLUR = 0.38;
-float waterSkyRoughness(float rough) {
-  return min(rough + WATER_SEA_BLUR * (1.0 - 1.0 / waterDetailStretch()), 1.0);
-}
+float waterSkyRoughness(float rough) { return min(rough + WATER_SEA_BLUR * waterOpenness(), 1.0); }
+// The capture of the surroundings keeps, at the level a roughness reads, far sharper clouds than the
+// sky's own picture blurred for that roughness: an open sea reads one as blurred as that.
+const float WATER_SEA_AROUND_LOD = 5.0;
+float waterAroundLod(float blurred) { return mix(blurred * REFLECTION_MAX_LOD, WATER_SEA_AROUND_LOD, waterOpenness()); }
+// A wave's slope can face away from an eye that sees it past its crest, where the light it mirrors
+// would come from under the water: it is turned until it is seen edge on.
+const float WATER_LEAST_FACING = 0.02;
+vec3 waterSeenNormal(vec3 n, vec3 v) { return normalize(n + v * max(WATER_LEAST_FACING - dot(n, v), 0.0)); }
+// The normal still water mirrors the light around it with, and shares it by with what is under it: one
+// for both, or a slope turned away would neither mirror the sky nor show the water. Flowing water has
+// its own ripples, and a fall's steep face does mirror what is below.
+vec3 waterMirrorNormal(vec3 n, vec3 v) { return waterFlows() ? n : waterSkyNormal(waterSeenNormal(n, v), v); }
+// The share of the light the water mirrors; the rest is what comes from under it.
+float waterMirrorShare(vec3 n, vec3 v) { return fresnel(max(dot(waterMirrorNormal(n, v), v), 0.0), vec3(WATER_F0)).x; }
 // Bounded secant iterations intersect the refracted ray with the visible depth field.
 // A miss keeps the undistorted opaque sample: hidden and off-screen surfaces are unavailable.
 const int WATER_REFRACTION_STEPS = 8;
@@ -409,15 +421,25 @@ vec4 waterScreenReflection(vec3 rippled, vec3 v) {
 float waterSkyOpen(float sunlit) {
   return skyUnderCover(length(viewPos - fragPosition), sunlit, normalize(-sunDirection).y);
 }
+// The captured surroundings still water mirrors toward `mirror`. A blurred level's rows are many degrees
+// tall: what is over the horizon is read from the rows over it, or a far sea takes the ground's color.
+vec3 waterSurroundings(vec3 mirror, float lod) {
+  if (reflectionStrength <= 0.0) return vec3(0.0);
+  vec2 uv = panoramaUv(mirror);
+  float rows = float(textureSize(reflectionMap, int(ceil(lod))).y);
+  if (mirror.y >= 0.0) uv.y = max(uv.y, HALF + HALF / rows);
+  return surroundingsAt(uv, lod);
+}
 // The sky and surroundings the water mirrors, where what is on the screen does not show instead.
 vec3 waterAmbientReflection(vec3 n, vec3 v, float rough, float sunlit) {
   vec3 f0 = vec3(WATER_F0);
-  // (Flowing water has its own ripples, and a fall's steep face does mirror what is below.)
-  vec3 facing = waterFlows() ? n : waterSkyNormal(n, v);
+  vec3 facing = waterMirrorNormal(n, v);
   float blurred = waterFlows() ? rough : waterSkyRoughness(rough);
-  vec3 fallback = ambientLight(facing, v, vec3(0.0), f0, blurred, 1.0) * ambientStrength * waterSkyOpen(sunlit);
-  vec3 reflected = fresnel(max(dot(n, v), 0.0), f0);
-  float shown = waterFlows() ? smoothstep(WATER_FLOW_REFLECTION_FAINT, WATER_FLOW_REFLECTION_SHOWN, reflected.g) : 1.0;
+  vec3 mirror = reflect(-v, facing);
+  vec3 around = waterFlows() ? surroundings(mirror, rough * REFLECTION_MAX_LOD) : waterSurroundings(mirror, waterAroundLod(blurred));
+  vec3 fallback = ambientLight(facing, v, vec3(0.0), f0, blurred, 1.0, around) * ambientStrength * waterSkyOpen(sunlit);
+  float reflected = waterMirrorShare(n, v);
+  float shown = waterFlows() ? smoothstep(WATER_FLOW_REFLECTION_FAINT, WATER_FLOW_REFLECTION_SHOWN, reflected) : 1.0;
   float sharp = pow(1.0 - rough, SPECULAR_DIVISOR) * shown;
   if (sharp < WATER_REFLECTION_LEAST_SHARE) return fallback;
   vec4 screen = waterScreenReflection(n, v);
@@ -497,7 +519,7 @@ WaterTransmission waterSampleTransmission(vec3 n, vec3 v, float edge) {
 }
 WaterSurfaceLight waterSurfaceLight(vec3 n, vec3 v, vec3 transmission, float rough, float sunlit) {
   vec3 scattered = colDiffuse.rgb * waterIrradiance(sunlit) * (1.0 - transmission);
-  float fresnelWeight = fresnel(max(dot(n, v), 0.0), vec3(WATER_F0)).x;
+  float fresnelWeight = waterMirrorShare(n, v);
   vec3 transmitted = transmission * (1.0 - fresnelWeight);
   vec3 surface = scattered * (1.0 - fresnelWeight) + waterReflection(n, v, rough, sunlit);
   return WaterSurfaceLight(transmitted, surface);

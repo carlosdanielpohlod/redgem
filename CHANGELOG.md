@@ -275,7 +275,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 - An open sea (water whose `wavelength` is over about 4 meters) looks like one: its fine ripples grow
   with its waves and ride on each other, where they were half a meter long at most and wove a regular
-  grid in the sun, and they blur the sky it mirrors, whose clouds cut it into flat patches.
+  grid in the sun, and they blur the sky it mirrors, whose clouds cut it into flat patches. The ripples
+  come in groups, as a real sea's do, and the captured surroundings it mirrors are blurred as the sky is.
+- A wave's slope that faces away from the eye mirrors the sky, where it showed the color under the water
+  as a brown spot past the crest.
+- A far open sea does not take the color of the ground under the horizon.
 - Steep waves seen from low down mirror the sky, not the color of the ground under the horizon, which
   showed as bands along their crests.
 - A bone that `look_at` turns keeps what a script does to it from `fixed_update` or a callback on top
