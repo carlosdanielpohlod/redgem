@@ -192,12 +192,13 @@ void apply_scene_buoyancy(const WaterInteractions& water, const Scene& scene, co
   }
 }
 
-UnderwaterView underwater_view(const std::vector<WaterSurface>& surfaces, Vec3 eye) {
+UnderwaterView underwater_view(const std::vector<WaterSurface>& surfaces, Vec3 eye, double seconds) {
   if (!finite_water_point(eye)) return {};
   const auto column = water_column_over(surfaces, eye);
   if (!column) return {};
   const WaterDesc& water = column->surface->water;
-  return {true, column->height - eye.y, underwater_band(water.wave_height), water.absorption};
+  const float surface = with_waves(*column, eye.x, eye.z, seconds).height;
+  return {true, surface - eye.y, kUnderwaterBand, water.absorption};
 }
 
 bool water_teleport_write(const PhysicsWorld& physics, ObjectId id, TransformWrite write) {

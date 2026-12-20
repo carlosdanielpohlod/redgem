@@ -5,12 +5,14 @@
 #include "app/scene_water.hpp"
 #include "render/underwater.hpp"
 #include "scene/water_volume.hpp"
+#include "scene/water_waves.hpp"
 
 using namespace redgem;
 
 namespace {
 
 constexpr float kPondHeight = 1.0f;
+constexpr double kStill = 0.0;  // seconds into the waves' clock
 constexpr float kPoolHeight = 3.0f;
 constexpr float kWaves = 0.2f;
 constexpr Vec3 kRedAbsorption{0.9f, 0.1f, 0.05f};
@@ -90,21 +92,20 @@ TEST_CASE("under a raised pool a point is in the pond below it, and above both i
 
 TEST_CASE("the camera's view of the water carries how deep it is and the surface's look") {
   Ponds ponds;
-  const UnderwaterView under = underwater_view(ponds.surfaces, {-2.0f, 0.0f, 0.0f});
+  const UnderwaterView under = underwater_view(ponds.surfaces, {-2.0f, 0.0f, 0.0f}, kStill);
   CHECK(under.water);
-  CHECK(under.depth == doctest::Approx(kPondHeight));
-  CHECK(under.band == doctest::Approx(kWaves));
+  CHECK(under.depth == doctest::Approx(kPondHeight + water_heave(ponds.surfaces[0].water, -2.0f, 0.0f, kStill).height));
+  CHECK(under.band == doctest::Approx(kUnderwaterBand));
   CHECK(under.absorption.x == doctest::Approx(kRedAbsorption.x));
   CHECK(underwater_amount(under) == 1.0f);
-  CHECK(underwater_amount(underwater_view(ponds.surfaces, {-2.0f, 5.0f, 0.0f})) == 0.0f);
-  CHECK_FALSE(underwater_view(ponds.surfaces, {15.0f, 0.0f, 0.0f}).water);
+  CHECK(underwater_amount(underwater_view(ponds.surfaces, {-2.0f, 5.0f, 0.0f}, kStill)) == 0.0f);
+  CHECK_FALSE(underwater_view(ponds.surfaces, {15.0f, 0.0f, 0.0f}, kStill).water);
   CHECK(underwater_amount(UnderwaterView{}) == 0.0f);
 }
 
 TEST_CASE("crossing the surface fades the underwater look in steadily, with no jump to flicker") {
   UnderwaterView view;
   view.water = true;
-  view.band = underwater_band(kWaves);
   float before = 0.0f;
   for (int i = 0; i <= kCrossingSamples; ++i) {
     view.depth = -kCrossingReach + kTwo * kCrossingReach * static_cast<float>(i) / kCrossingSamples;
@@ -114,13 +115,40 @@ TEST_CASE("crossing the surface fades the underwater look in steadily, with no j
     before = amount;
   }
   CHECK(before == 1.0f);
-  view.depth = -kUnderwaterMinBand;  // just above the calm surface: still clear
+  view.depth = -kUnderwaterMinBand;  // just above the surface: still clear
   CHECK(underwater_amount(view) == 0.0f);
   view.depth = 0.0f;
   CHECK(underwater_amount(view) > 0.0f);
   CHECK(underwater_amount(view) < kHalf);
-  view.depth = view.band;  // under the lowest trough
+  view.depth = view.band;
   CHECK(underwater_amount(view) == 1.0f);
-  CHECK(underwater_band(0.0f) == kUnderwaterMinBand);
-  CHECK(underwater_band(NAN) == kUnderwaterMinBand);
+}
+
+TEST_CASE("asked with the waves on, the water's surface and depths are the waves' at that moment") {
+  constexpr double kLater = 1.7;
+  Ponds ponds;
+  const WaterDesc& water = ponds.surfaces[0].water;
+  for (const double seconds : {kStill, kLater}) {
+    const float heave = water_heave(water, -2.0f, 0.0f, seconds).height;
+    CHECK(waved_column_at(ponds.surfaces, -2.0f, 0.0f, seconds)->height == doctest::Approx(kPondHeight + heave));
+    CHECK(*waved_depth(ponds.surfaces, {-2.0f, 0.0f, 0.0f}, seconds) == doctest::Approx(kPondHeight + heave));
+    CHECK(waved_under(ponds.surfaces, {-2.0f, kPondHeight + heave - kWaves * 0.01f, 0.0f}, seconds));
+    CHECK_FALSE(waved_under(ponds.surfaces, {-2.0f, kPondHeight + heave + kWaves * 0.01f, 0.0f}, seconds));
+  }
+  CHECK(water_heave(water, -2.0f, 0.0f, kStill).height != water_heave(water, -2.0f, 0.0f, kLater).height);
+  CHECK_FALSE(waved_column_at(ponds.surfaces, 15.0f, 0.0f, kLater));
+  CHECK_FALSE(waved_depth(ponds.surfaces, {NAN, 0.0f, 0.0f}, kLater));
+}
+
+TEST_CASE("a camera half a meter under the waves of a big sea has the whole underwater look, in a trough too") {
+  constexpr float kBigWaves = 1.5f;
+  constexpr float kUnder = 0.5f;
+  Ponds ponds;
+  ponds.surfaces[0].water.wave_height = kBigWaves;
+  for (const double seconds : {0.0, 0.9, 2.3}) {
+    const float surface = waved_column_at(ponds.surfaces, -2.0f, 0.0f, seconds)->height;
+    const UnderwaterView view = underwater_view(ponds.surfaces, {-2.0f, surface - kUnder, 0.0f}, seconds);
+    CHECK(view.depth == doctest::Approx(kUnder));
+    CHECK(underwater_amount(view) == 1.0f);
+  }
 }

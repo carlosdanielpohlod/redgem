@@ -261,7 +261,7 @@ the same pull request.
   clock, so a floating body the host moves rides waves another machine may draw elsewhere (as it sat on the calm
   surface before), and after many hours of play the waves' clock has too little precision for smooth waves. Characters do not swim,
   `density` is a custom property only, and `Water.height_at`, `Water.depth_at`, `Water.under?` and
-  the underwater look go by the calm surface. Water fills a column down to the next surface below or
+  the underwater look count the waves but not the ripples bodies make. Water fills a column down to the next surface below or
   forever: a dry tunnel under a lake counts as under water. The underwater look is
   one blend for the whole picture: a camera half through the surface sees no waterline across the
   screen, the surface itself is not drawn from below, and there are no caustics or light shafts. Shore foam estimates horizontal distance

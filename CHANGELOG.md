@@ -273,6 +273,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- `Water.height_at`, `Water.depth_at` and `Water.under?` answer with the waves on, as the bodies float on
+  them, where they gave the calm surface; the underwater look follows the waves too, so a camera in a
+  trough is under water, and it is whole 15 cm under the surface instead of as deep as the waves are tall.
 - Waves lift what floats: dynamic bodies and vehicles ride up and down on the waves drawn under them
   and tip along their slope, where they sat in a flat surface the waves passed through. Waves do not
   carry them along, and they wake a body a script put to sleep. A `wave_height` of 0 keeps the old

@@ -19,9 +19,4 @@ float underwater_amount(const UnderwaterView& view) {
   return t * t * (kSmoothStepSquare - kSmoothStepCube * t);
 }
 
-float underwater_band(float wave_height) {
-  if (!std::isfinite(wave_height)) return kUnderwaterMinBand;
-  return std::max(kUnderwaterMinBand, std::fabs(wave_height));
-}
-
 }  // namespace redgem

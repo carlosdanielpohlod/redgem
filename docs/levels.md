@@ -1116,10 +1116,10 @@ Kinematic bodies, triggers and characters are not pushed.
 
 **Under the surface.** When the camera is below the water its picture fades with distance into
 the water's own color (what its absorption leaves of the light) and wobbles slightly. The look
-fades in from 5 cm above the calm surface to as deep as the waves are tall, so crossing it never
-flickers and a camera above the calm surface stays clear.
+fades in from 5 cm above the surface, with its waves, to 15 cm under it, so crossing it never
+flickers.
 The editor's scene camera does not get it. Scripts ask where the water is with `Water.height_at`,
-`Water.depth_at` and `Water.under?`.
+`Water.depth_at` and `Water.under?`; these, and the underwater look, follow the surface with its waves.
 
 The [optical comparison](water-validation.md) records a fixed-camera Cycles reference and
 the remaining differences around refraction and incident lighting.
