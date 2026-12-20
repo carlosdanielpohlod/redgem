@@ -68,9 +68,16 @@ constexpr std::string_view kIntegratedNames[] = {"intel",
 // Intel's cards of their own: the Arc A and B series (an Arc with no such number is a chip).
 constexpr std::string_view kDiscreteIntelNames[] = {"arc(tm) a", "arc(tm) b", "arc a", "arc b"};
 // Drivers that draw on the processor, or in a virtual machine, with no graphics card of their own.
-constexpr std::string_view kWithoutCardNames[] = {
-    "llvmpipe", "softpipe", "swiftshader", "software rasterizer", "microsoft basic render", "virgl",
-    "svga3d",   "vmware",   "parallels"};
+constexpr std::string_view kWithoutCardNames[] = {"llvmpipe",
+                                                  "softpipe",
+                                                  "swiftshader",
+                                                  "software rasterizer",
+                                                  "apple software renderer",
+                                                  "microsoft basic render",
+                                                  "virgl",
+                                                  "svga3d",
+                                                  "vmware",
+                                                  "parallels"};
 
 template <std::size_t N>
 bool names_any(const std::string& renderer, const std::string_view (&names)[N]) {

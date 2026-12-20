@@ -25,6 +25,10 @@ constexpr int kBoxCorners = 8;
 // Faces seen this nearly edge on from above (their level area under this share of their area) are
 // walls: a ray down never meets them.
 constexpr float kLeastLevelShare = 1.0e-3f;
+// A face reaches this share of its size past its edges: a point on the line between two faces may be
+// a rounding outside both (which one it falls to differs from one processor to another), and the
+// rock would have a crack there.
+constexpr float kEdgeReach = 1.0e-4f;
 
 Vec3 world_point(Vec3 local, const Transform& world) {
   const Vec3 scaled{local.x * world.scale.x, local.y * world.scale.y, local.z * world.scale.z};
@@ -147,7 +151,8 @@ std::optional<float> height_under(const RiverSolids::Face& face, Vec3 point) {
   if (std::fabs(area) <= kLeastLevelShare * length(cross(edge_b, edge_c))) return std::nullopt;
   const float u = ((point.x - face.a.x) * edge_c.z - edge_c.x * (point.z - face.a.z)) / area;
   const float v = (edge_b.x * (point.z - face.a.z) - (point.x - face.a.x) * edge_b.z) / area;
-  if (u < 0.0f || v < 0.0f || u + v > 1.0f) return std::nullopt;
+  const bool off_it = u < -kEdgeReach || v < -kEdgeReach || u + v > 1.0f + kEdgeReach;
+  if (off_it) return std::nullopt;
   return face.a.y + edge_b.y * u + edge_c.y * v;
 }
 
