@@ -39,6 +39,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   bracket moves to the line it opens.
 - A vehicle's tires hold the road as hard as its `tire_grip` property says, times the usual
   car's (0 is ice, 1 the usual, up to 4 a racing slick), along and across the wheel alike.
+- A vehicle's gears and torque curve come from its properties: `gear_count` (1 to 10, 5 by
+  default), `first_gear_ratio` and `top_gear_ratio` (2.66 and 0.74 by default, the gears
+  between spaced evenly, reverse following first), and `low_rpm_torque`, `torque_peak_at` and
+  `high_rpm_torque` (the share of `engine_torque` at low revs and at the redline, and where
+  between them it peaks).
 - A relay's STUN answers are limited per address (a burst of 32, then 8 a second): a probe asks
   a few times over five seconds, so an honest address never meets the limit, and a flood from
   one address, forged or not, is answered at that rate while other addresses are answered as
