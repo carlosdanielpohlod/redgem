@@ -39,9 +39,15 @@ void RelayServer::hear_opener(Member& opener, const nlohmann::json& message) {
   Room* room = room_of(opener.room);
   if (room == nullptr) return;
   if (kind == kGuarded) room->guarded = says_yes(message);
+  if (kind == kInterest) set_interest(*room, message);
   if (kind == kHoldWindow) set_hold_window(opener, *room, message);
   if (kind == kVerdict) settle(opener.room, message);
   if (kind == kDismiss) dismiss(opener.room, message.value(kTo, 0));
+}
+
+void RelayServer::set_interest(Room& room, const nlohmann::json& message) {
+  const nlohmann::json said = message.value(kData, nlohmann::json());
+  if (said.is_number() && said >= 0 && said <= kMostInterestRadius) room.interest.set_radius(said.get<float>());
 }
 
 void RelayServer::set_hold_window(Member& opener, Room& room, const nlohmann::json& message) {

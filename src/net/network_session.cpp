@@ -105,6 +105,7 @@ bool NetworkSession::host_room(const std::string& address, std::uint16_t port, s
   said[kGuards] = approving_;
   said[kRoomSize] = room_size_;
   said[kWindow] = reconnect_window_;
+  said[kInterestRadius] = interest_.radius();
   if (!connect_out(address, port, said, trust, error)) return false;
   through_relay_ = true;
   opening_room_ = true;
@@ -169,6 +170,7 @@ void NetworkSession::forget_objects() {
   repeated_animations_.clear();
   movement_.clear();
   diverged_.clear();
+  interest_.clear();
 }
 
 void NetworkSession::say_bye() {
@@ -262,6 +264,7 @@ void NetworkSession::peer_left(int peer, std::vector<NetworkEvent>& events, cons
   peers_.erase(gone, peers_.end());
   poses_.heard.forget(peer);
   forget_movement_of(peer);
+  interest_.forget(peer);
   NetworkEvent left = NetworkEvent::of(NetworkEvent::Kind::PeerLeft, peer);
   left.name = why;
   events.push_back(std::move(left));

@@ -132,8 +132,12 @@ struct RoomOfThree {
   NetworkSession opener, second, third;
   static constexpr std::size_t kOpenerSeat = 0, kSecondSeat = 1, kThirdSeat = 2;
 
-  RoomOfThree() {
+  // With an interest radius the opener says so as it opens the room; over TCP alone when told
+  // no `datagrams`, so what changed is what travels, unless told whole.
+  explicit RoomOfThree(float interest_radius = 0.0f, bool datagrams = true) {
     std::string error;
+    for (NetworkSession* session : {&opener, &second, &third}) session->use_datagrams(datagrams);
+    opener.set_interest_radius(interest_radius);
     meeting.seat(opener);
     meeting.seat(second);
     meeting.seat(third);
@@ -984,6 +988,24 @@ struct HeldRoom {
   int count(std::size_t seat, NetworkEvent::Kind kind) const { return meeting.count(seat, kind); }
 };
 
+// The poses of object `key` a machine heard, in order.
+std::vector<NetworkEvent> poses_heard(const Meeting& meeting, std::size_t seat, const char* key) {
+  std::vector<NetworkEvent> poses;
+  for (const NetworkEvent& event : meeting.events[seat]) {
+    const bool is_pose = event.kind == NetworkEvent::Kind::Message && event.name == kPoseMessageName;
+    if (is_pose && event.data[0] == key) poses.push_back(event);
+  }
+  return poses;
+}
+
+float heard_at_x(const std::vector<NetworkEvent>& poses) { return poses.back().data[1][0].get<float>(); }
+
+// Rounds enough for anything on its way to arrive, when a test checks that nothing does.
+void settle_down(Meeting& meeting) {
+  int rounds = 0;
+  meeting.until([&rounds] { return ++rounds == kSettleRounds; });
+}
+
 }  // namespace
 
 TEST_CASE("when a room's host leaves, the longest-standing guest hosts and the game goes on") {
@@ -1144,4 +1166,103 @@ TEST_CASE("a guarded room stays guarded under its new host, who decides on newco
   REQUIRE(second.decide(meeting.last(1, NetworkEvent::Kind::Approval)->ticket, true));
   REQUIRE(meeting.until([&newcomer] { return newcomer.state() == NetworkSession::State::Online; }));
   CHECK(newcomer.peers() == std::vector<int>{kHostId, kFirstGuestId + 1});
+}
+
+TEST_CASE("in a room with an interest radius, the relay tells a machine only of the objects near its own") {
+  RoomOfThree room(10.0f, false);
+  const redgem::Quat facing = redgem::Quat::identity();
+  const auto heard = [&room](std::size_t seat, const char* key) { return poses_heard(room.meeting, seat, key); };
+  const auto settle = [&room] { settle_down(room.meeting); };
+  // The opener's hero and the second guest's are near each other, the third guest's far away.
+  REQUIRE(room.opener.send_pose("hero-1", {0.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(room.second.send_pose("hero-2", {5.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(room.third.send_pose("hero-3", {100.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(room.meeting.until([&] {
+    return heard(RoomOfThree::kOpenerSeat, "hero-2").size() == 1 &&
+           heard(RoomOfThree::kOpenerSeat, "hero-3").size() == 1 &&
+           heard(RoomOfThree::kSecondSeat, "hero-1").size() == 1;
+  }));
+  settle();
+  const std::size_t third_heard = heard(RoomOfThree::kThirdSeat, "hero-2").size();
+  // The second guest moves a little: the opener hears it, the far guest does not.
+  REQUIRE(room.second.send_pose("hero-2", {6.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(room.meeting.until([&] { return heard(RoomOfThree::kOpenerSeat, "hero-2").size() == 2; }));
+  settle();
+  CHECK(heard(RoomOfThree::kThirdSeat, "hero-2").size() == third_heard);
+  // The third guest comes near: the next pose of the second guest's hero reaches it whole,
+  // where the hero is, though the hero only said what changed.
+  REQUIRE(room.third.send_pose("hero-3", {8.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(room.meeting.until([&] { return heard(RoomOfThree::kOpenerSeat, "hero-3").size() == 2; }));
+  REQUIRE(room.second.send_pose("hero-2", {7.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(room.meeting.until([&] { return heard(RoomOfThree::kThirdSeat, "hero-2").size() == third_heard + 1; }));
+  CHECK(heard(RoomOfThree::kThirdSeat, "hero-2").back().data[1][0].get<float>() == doctest::Approx(7.0f));
+  // The opener turns the radius off: every pose goes to every machine again.
+  room.opener.set_interest_radius(0.0f);
+  settle();
+  REQUIRE(room.third.send_pose("hero-3", {100.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(room.meeting.until([&] { return heard(RoomOfThree::kOpenerSeat, "hero-3").size() == 3; }));
+  REQUIRE(room.second.send_pose("hero-2", {8.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(room.meeting.until([&] { return heard(RoomOfThree::kThirdSeat, "hero-2").size() == third_heard + 2; }));
+}
+
+TEST_CASE("a room keeps its interest radius under its new host, whose objects are the host's from there") {
+  constexpr float kRadius = 10.0f;
+  RoomOfThree room(kRadius, false);
+  const redgem::Quat facing = redgem::Quat::identity();
+  const auto heard = [&room](std::size_t seat, const char* key) { return poses_heard(room.meeting, seat, key); };
+  // The two guests are far apart, and the relay knows it before the host leaves.
+  REQUIRE(room.second.send_pose("hero-2", {0.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(room.third.send_pose("hero-3", {100.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(room.meeting.until([&] {
+    return heard(RoomOfThree::kOpenerSeat, "hero-2").size() == 1 &&
+           heard(RoomOfThree::kOpenerSeat, "hero-3").size() == 1;
+  }));
+  room.opener.leave();
+  REQUIRE(room.meeting.until([&room] {
+    return room.meeting.count(RoomOfThree::kSecondSeat, NetworkEvent::Kind::HostChanged) == 1 &&
+           room.meeting.count(RoomOfThree::kThirdSeat, NetworkEvent::Kind::HostChanged) == 1;
+  }));
+  CHECK(room.second.interest_radius() == doctest::Approx(kRadius));
+  // The new host hears the far guest, as a host does; the guest does not hear the host's object.
+  const std::size_t host_heard = heard(RoomOfThree::kSecondSeat, "hero-3").size();
+  REQUIRE(room.third.send_pose("hero-3", {101.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(room.meeting.until([&] { return heard(RoomOfThree::kSecondSeat, "hero-3").size() == host_heard + 1; }));
+  const std::size_t guest_heard = heard(RoomOfThree::kThirdSeat, "hero-2").size();
+  REQUIRE(room.second.send_pose("hero-2", {1.0f, 0.0f, 0.0f}, facing));
+  settle_down(room.meeting);
+  CHECK(heard(RoomOfThree::kThirdSeat, "hero-2").size() == guest_heard);
+  // It comes near: the host's object reaches it where it is, though it said only what changed.
+  REQUIRE(room.third.send_pose("hero-3", {5.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(room.meeting.until([&] { return heard(RoomOfThree::kSecondSeat, "hero-3").size() == host_heard + 2; }));
+  REQUIRE(room.second.send_pose("hero-2", {2.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(room.meeting.until([&] { return heard(RoomOfThree::kThirdSeat, "hero-2").size() == guest_heard + 1; }));
+  CHECK(heard_at_x(heard(RoomOfThree::kThirdSeat, "hero-2")) == doctest::Approx(2.0f));
+}
+
+TEST_CASE("an interest radius set in an open room leaves the held places be, and a guest back hears what is near") {
+  constexpr float kRadius = 10.0f;
+  constexpr float kWithinWindow = 15.0f;  // longer than the radius is far: neither number is the other
+  HeldRoom room(2);
+  const redgem::Quat facing = redgem::Quat::identity();
+  const auto heard = [&room](std::size_t seat, const char* key) { return poses_heard(room.meeting, seat, key); };
+  room.opener.set_interest_radius(kRadius);
+  REQUIRE(room.second.send_pose("hero-2", {5.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(room.third.send_pose("hero-3", {0.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(room.meeting.until([&] {
+    return heard(HeldRoom::kThirdSeat, "hero-2").size() == 1 && heard(HeldRoom::kSecondSeat, "hero-3").size() == 1;
+  }));
+  room.drop();
+  REQUIRE(
+      room.meeting.until([&room] { return room.count(HeldRoom::kSecondSeat, NetworkEvent::Kind::Reconnecting) == 1; }));
+  room.meeting.advance_relay(kWithinWindow);
+  settle_down(room.meeting);
+  CHECK(room.count(HeldRoom::kSecondSeat, NetworkEvent::Kind::PeerLeft) == 0);
+  room.let_through();
+  REQUIRE(
+      room.meeting.until([&room] { return room.count(HeldRoom::kSecondSeat, NetworkEvent::Kind::Reconnected) == 1; }));
+  REQUIRE(room.third.send_pose("hero-3", {1.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(room.meeting.until([&] { return heard(HeldRoom::kSecondSeat, "hero-3").size() == 2; }));
+  REQUIRE(room.second.send_pose("hero-2", {6.0f, 0.0f, 0.0f}, facing));
+  REQUIRE(room.meeting.until([&] { return heard(HeldRoom::kThirdSeat, "hero-2").size() == 2; }));
+  CHECK(heard_at_x(heard(HeldRoom::kThirdSeat, "hero-2")) == doctest::Approx(6.0f));
 }

@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "net/resume_token.hpp"
 #include "net/turn_away.hpp"
@@ -55,8 +56,16 @@ void RelayServer::hear_newcomer(Member& member, const nlohmann::json& message) {
     return join_room(member, wanted, message.value(kAuth, nlohmann::json()));
   }
   // What the game of a room it opens asks of the relay: from the start, before anyone joins.
-  open_room(member, message.value(kGuards, false), usable_room_size(message.value(kRoomSize, kDefaultRoomSize)),
-            hold_window_in(message, kWindow));
+  open_room(member, asked_room(message));
+}
+
+RelayServer::Room RelayServer::asked_room(const nlohmann::json& hello) {
+  Room room;
+  room.guarded = hello.value(kGuards, false);
+  room.room_size = usable_room_size(hello.value(kRoomSize, kDefaultRoomSize));
+  room.hold_window = hold_window_in(hello, kWindow);
+  room.interest.set_radius(hello.value(kInterestRadius, 0.0f));
+  return room;
 }
 
 int RelayServer::rooms_opened_by(const std::string& address) const {
@@ -69,12 +78,12 @@ int RelayServer::rooms_opened_by(const std::string& address) const {
   return opened;
 }
 
-void RelayServer::open_room(Member& member, bool guarded, int room_size, float hold_window) {
+void RelayServer::open_room(Member& member, Room room) {
   const bool room_to_give =
       rooms_.size() < kMaxRelayRooms && rooms_opened_by(member.connection.address()) < limits_.rooms_per_address;
   const std::string code = room_to_give ? new_room_code() : std::string();
   if (code.empty()) return member.connection.close();
-  rooms_[code] = Room{{}, {}, guarded, usable_room_size(room_size), hold_window, kNoPeerId};
+  rooms_[code] = std::move(room);
   place_in(member, code);
   member.peer = kHostId;
   issue_token(member, false);
@@ -114,6 +123,7 @@ bool RelayServer::resume_open(Member& member, const std::string& room, const std
     other->superseded = true;
     other->token.clear();
     other->connection.close();
+    room_of(room)->forget_poses_of(id);
     place_in(member, room);
     let_in(member, id, true);
     return true;
@@ -144,9 +154,7 @@ void RelayServer::host_held_room(Member& member, Room& room, int was) {
   issue_token(member, false);
   nlohmann::json welcome = welcome_for(member);
   welcome[kHostMoved] = was;  // it was that machine, and is the host now
-  welcome[kGuards] = room.guarded;
-  welcome[kRoomSize] = room.room_size;
-  welcome[kWindow] = room.hold_window;
+  add_settings(welcome, room);
   member.connection.send(welcome);
   offer_datagrams(member);
 }
@@ -236,6 +244,7 @@ bool RelayServer::settle_rooms() {
 void RelayServer::settle_departure(Member& member) {
   Room* room = room_of(member.room);
   if (room == nullptr || member.superseded || (!member.in_room() && !member.asking())) return;
+  room->forget_poses_of(member.seat());
   if (member.asking()) {  // gave up waiting to be let in: the host hears it is gone
     return tell_room(member.room, member.asking_as, {{kKind, kGone}, {kFrom, member.asking_as}});
   }
@@ -252,7 +261,10 @@ void RelayServer::elect_host(const std::string& room) {
   if (elected == nullptr) return;  // nobody to elect: the room waits for a held place, or closes
   const int was = elected->peer;
   elected->peer = kHostId;
-  room_of(room)->host_was = was;
+  Room& wanted = *room_of(room);
+  wanted.host_was = was;
+  wanted.forget_poses_of(was);  // its objects are the host's from here, and everyone sends whole again
+  wanted.forget_poses_of(kHostId);
   issue_token(*elected, false);  // its old token named a guest's place: a host's from here
   tell_room_host_moved(room, *elected, was);
   ask_waiting_newcomers(room);  // newcomers the old host had not decided on, asked of the new one
@@ -268,14 +280,19 @@ RelayServer::Member* RelayServer::elected_member(const std::string& room) {
                            [](const Member* a, const Member* b) { return a->peer < b->peer; });
 }
 
+void RelayServer::add_settings(nlohmann::json& message, const Room& room) {
+  message[kGuards] = room.guarded;
+  message[kRoomSize] = room.room_size;
+  message[kWindow] = room.hold_window;
+  message[kInterestRadius] = room.interest.radius();
+}
+
 void RelayServer::tell_room_host_moved(const std::string& room, Member& elected, int was) {
   const Room* wanted = room_of(room);
   for (Member* member : members_of(room)) {
     nlohmann::json moved = {{kKind, kHostMoved}, {kFrom, was}};
     if (member == &elected) {
-      moved[kGuards] = wanted->guarded;
-      moved[kRoomSize] = wanted->room_size;
-      moved[kWindow] = wanted->hold_window;
+      add_settings(moved, *wanted);
       if (!elected.token.empty()) moved[kResume] = elected.token;
     }
     member->connection.send(moved);

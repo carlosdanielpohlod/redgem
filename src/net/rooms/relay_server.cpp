@@ -150,13 +150,12 @@ void RelayServer::pass_on(Member& sender, const nlohmann::json& message, bool un
   // Who it is from is what the relay knows, not what the message claims.
   const nlohmann::json passed = passed_on(message, sender.peer);
   const int to = passed.value(kTo, kEveryone);
+  if (passed[kKind] == kPose && to == kEveryone && pass_pose_on(sender, passed, unreliable)) return;
   const std::vector<std::uint8_t> bytes = packed(passed);  // once, however many it goes to
   for (Member* other : members_of(sender.room)) {
     if (other->peer == sender.peer) continue;
     if (!is_for(to, other->peer)) continue;
-    // (What came over TCP goes on over TCP: a pose there may say only what changed.)
-    const bool went = unreliable && other->datagrams && other->datagrams->add(bytes);
-    if (!went) other->connection.send_packed(bytes);
+    send_to(*other, bytes, unreliable);
   }
 }
 

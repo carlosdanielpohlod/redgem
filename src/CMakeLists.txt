@@ -240,6 +240,7 @@ redgem_add_library(redgem_core
   core/ktx2_header.cpp
   core/ktx2_image.cpp
   core/gpu_texture_formats.cpp
+  core/block_texture_encoder.cpp
   core/float_image.cpp
   core/radiance_header.cpp
   core/radiance_pixels.cpp
@@ -278,6 +279,7 @@ redgem_add_library(redgem_net
   net/animation_codec.cpp
   net/graph_animation_codec.cpp
   net/pose_baselines.cpp
+  net/interest.cpp
   net/movement_validator.cpp
   net/placed_objects.cpp
   net/movement_rules.cpp
@@ -309,6 +311,7 @@ redgem_add_library(redgem_net
   net/rooms/relay_server_rooms.cpp
   net/rooms/relay_server_approval.cpp
   net/rooms/relay_server_datagrams.cpp
+  net/rooms/relay_server_poses.cpp
   net/rooms/relay_program.cpp
   net/rooms/relay_texts.cpp
   net/turn_away.cpp

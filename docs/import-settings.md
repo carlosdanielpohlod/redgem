@@ -89,7 +89,7 @@ Pictures in `images/` (`.png`, `.jpg`, `.jpeg`, `.webp`, `.ktx2`).
 | `normal_map` | `false` | Marks a normal map. |
 | `max_size` | `0` | The longest side, up to `16384`; `0` keeps the picture's own size. A bigger picture is scaled down, in proportion. |
 | `mipmaps` | `false` | Smaller copies of a picture drawn on screen (`UI.image`, particles), so it stays smooth when drawn smaller than it is. Textures of a scene always have them. |
-| `compression` | `"none"` | Only `"none"` today. A `.ktx2` file is used as it is. |
+| `compression` | `"none"` | `"auto"` compresses the picture for the graphics card when the game loads it by name (`UI.image`, particles), however the card can: BC1 or BC3 on a desktop card, ETC2 on OpenGL ES, the smaller opaque format when it has no alpha in it. A picture put on a material is carried in the scene as it is; scene textures follow `game.json`'s `"textures"` section instead (see [Shipping](shipping.md#notes)). A `.ktx2` file is used as it is either way. |
 
 The editor warns when you put a picture in a material slot its settings do not suit: a normal
 map outside the normal slot, or a picture whose color space is not the one the slot reads.

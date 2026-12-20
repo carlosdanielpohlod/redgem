@@ -84,6 +84,7 @@ void NetworkSession::become_host(const nlohmann::json& message) {
   approving_ = message.value(kGuards, approving_);
   room_size_ = wire::usable_room_size(message.value(kRoomSize, room_size_));
   reconnect_window_ = message.value(kWindow, reconnect_window_);
+  interest_.set_radius(message.value(kInterestRadius, interest_.radius()));
   keep_resume(message);  // a host's token, for the place it holds now
   room_asking_.clear();
 }

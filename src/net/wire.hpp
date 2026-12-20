@@ -126,6 +126,10 @@ inline constexpr const char* kGuards = "g";
 // ... and how many machines its game takes, the opener included (kMinRoomSize to kMaxPeers; the
 // relay takes kDefaultRoomSize from a hello without it).
 inline constexpr const char* kRoomSize = "M";
+// In a hello that opens a room on a relay: how far, in meters, a machine in it is told of the
+// others' objects (interest management, net/interest.hpp; 0 or absent: every pose to every
+// machine, as a relay that does not know of it does with any number here).
+inline constexpr const char* kInterestRadius = "R";
 inline constexpr const char* kVersion = "v";  // in every first message of a connection: kProtocolVersion
 inline constexpr const char* kGameMessage = "m";
 inline constexpr const char* kPose = "o";     // where an object is (NetworkSync): its pose in kData (pose_codec.hpp)
@@ -143,6 +147,9 @@ inline constexpr const char* kAsking = "q";   // relay to opener: newcomer kFrom
 inline constexpr const char* kVerdict = "v";  // opener to relay: newcomer kTo is let in (kData), or not and why
 // The opener's game lets machine kTo go (one late to load a level, see NetworkSession::dismiss).
 inline constexpr const char* kDismiss = "u";
+// Opener to relay: the room's interest radius is now kData meters (kInterestRadius in its
+// hello said it when the room opened). A relay that does not know of it lets it go by.
+inline constexpr const char* kInterest = "I";
 // Reconnecting. In a welcome: the token that gets this machine's place back should its connection
 // drop, and for how many seconds the game holds it (kWindow). In a hello: the token of the place
 // to get back, instead of a new one.
@@ -157,7 +164,8 @@ inline constexpr const char* kBack = "b";  // to the others: kFrom reconnected (
 // its place back (kResumeGrant, with kResume and kWindow, as a welcome does), tells the others a
 // machine dropped and its place is held (kDropped, kFrom), and, when the host is gone for good,
 // that the machine that was kFrom is the host now, with the host's id (kHostMoved; to that machine
-// it also carries the room's kGuards, kRoomSize and kWindow, and its new kResume token).
+// it also carries the room's kGuards, kRoomSize, kWindow and kInterestRadius, and its new kResume
+// token).
 inline constexpr const char* kHoldWindow = "R";   // opener to relay: hold a dropped place this long (kData)
 inline constexpr const char* kResumeGrant = "T";  // relay to a machine: the token that gets its place back
 inline constexpr const char* kDropped = "D";      // relay to the others: kFrom dropped, its place is held

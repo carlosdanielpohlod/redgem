@@ -56,6 +56,16 @@
 # to everyone as it changes, or rebuilds it in the handler:
 #
 #   Network.on_host_change { |was| ... }    # was: the new host's id before it became the host
+#
+# In a big room every pose to every machine grows with the square of the room. The game hosting
+# it (directly, in a room on a relay, or on a dedicated server) can say how far a machine is
+# told of the others' objects, in meters from its own objects (game.json's
+# network.interest_radius says it too):
+#
+#   Network.interest_radius = 60           # 0, the default: every pose to every machine
+#
+# A machine with no synced object of its own hears of everything, the host hears every pose
+# itself, and Network.emit messages are never filtered.
 module Network
   # (DEFAULT_PORT, DEFAULT_RELAY_PORT and DISCOVERY_PORT, the ports machines meet on; EVERYONE and
   # HOST, whom a message goes to; and MAX_PEERS, the machines one game holds, are the engine's:

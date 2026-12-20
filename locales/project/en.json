@@ -378,7 +378,7 @@
     "  given and writes them next to it (models/tree.glb.import.json). Fields:",
     "    model    scale (0.001 to 1000), up_axis (y|z), colliders (none|box|mesh), materials (keep|extract)",
     "             lod_levels (0 to 4), lod_ratio (0.05 to 0.95), lod_screen_size (0.01 to 1), lod_fade (0 to 1)",
-    "    texture  color_space (auto|srgb|linear), normal_map, max_size (0: no limit), mipmaps, compression (none)",
+    "    texture  color_space (auto|srgb|linear), normal_map, max_size (0: no limit), mipmaps, compression (none|auto)",
     "    sound    stream, loop, volume (0 to 1), mono_3d",
     "",
     "usage: redgem assets <game> --bake <model> [--out <file>] [--replace] [field=value...]",

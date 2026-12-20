@@ -13,6 +13,8 @@
 #include "net/connection.hpp"
 #include "net/datagram/datagram_channel.hpp"
 #include "net/input_window.hpp"
+#include "net/interest.hpp"
+#include "net/pose_baselines.hpp"
 #include "net/rooms/code_guessers.hpp"
 #include "net/rooms/room_codes.hpp"
 #include "net/socket/socket.hpp"
@@ -69,6 +71,9 @@ struct RelayLimits {
 // When the game of a room decides who comes in (Network.authenticate), the relay decides
 // nothing: it passes what a newcomer's join carries to the room's opener, and the opener's
 // decision back (relay_server_approval.cpp).
+// A room's opener may say an interest radius (in its hello, and changed with kInterest): a
+// pose then goes only to the machines with an object of their own within it, and to the
+// opener, which hears every pose as a host does (relay_server_poses.cpp).
 // On the same port number over UDP it offers each machine in a room a datagram channel, and
 // passes poses and input commands on over them as a host does (relay_server_datagrams.cpp); it
 // answers STUN there too. A datagram is ours by its first byte (kDatagramMagic), which no STUN
@@ -178,9 +183,19 @@ class RelayServer {
     int room_size = kDefaultRoomSize;  // how many machines its game takes, the host included
     float hold_window = 0.0f;          // seconds a dropped machine's place is held (0: none)
     int host_was = kNoPeerId;          // who was elected host last, for one that was away then
+    // What its poses are judged by: how far a machine is told of the others' objects, and where
+    // those are (relay_server_poses.cpp). With no interest radius nothing here is worth reading.
+    InterestFilter interest;
+    PoseReceiver heard;
 
     bool host_held() const {
       return std::any_of(held.begin(), held.end(), [](const HeldPlace& place) { return place.peer == kHostId; });
+    }
+    // The objects of machine `peer` are gone with it, or start over: its id is another machine's
+    // now, or it is back and knows none of the others' objects.
+    void forget_poses_of(int peer) {
+      interest.forget(peer);
+      heard.forget(peer);
     }
   };
   void accept_newcomers();
@@ -205,7 +220,9 @@ class RelayServer {
   void handle(Member& member, const nlohmann::json& message);
   void act_on(Member& member, const nlohmann::json& message);
   void hear_newcomer(Member& member, const nlohmann::json& message);
-  void open_room(Member& member, bool guarded, int room_size, float hold_window);
+  // The room a newcomer's hello asks for, with what its game asks of the relay.
+  static Room asked_room(const nlohmann::json& hello);
+  void open_room(Member& member, Room room);
   void note_wrong_code(Member& member);
   void join_room(Member& member, const std::string& room, const nlohmann::json& auth);
   // A newcomer that asks for a place held for it in `room`, with its token: it gets the place
@@ -236,6 +253,8 @@ class RelayServer {
   // Connection approval (relay_server_approval.cpp).
   void ask(Member& member, int id, const nlohmann::json& auth);
   void hear_opener(Member& opener, const nlohmann::json& message);
+  // The host says how far a machine in its room is told of the others' objects.
+  static void set_interest(Room& room, const nlohmann::json& message);
   // The host says how long a dropped machine's place is held: everyone there gets a token for it.
   void set_hold_window(Member& opener, Room& room, const nlohmann::json& message);
   void settle(const std::string& room, const nlohmann::json& verdict);
@@ -248,6 +267,16 @@ class RelayServer {
   std::vector<int> seats_taken(const std::string& room) const;
   // `unreliable`: it came over datagrams, and goes on over each one's datagrams when they take it.
   void pass_on(Member& sender, const nlohmann::json& message, bool unreliable = false);
+  // A pose passed on in a room with an interest radius (relay_server_poses.cpp): only to the
+  // machines in reach of it, whole to one it just came in reach of, and always to the opener.
+  // False when the room has no radius, or where the object is is not known yet: pass_on then
+  // sends it to everyone, as it always did.
+  bool pass_pose_on(Member& sender, const nlohmann::json& passed, bool unreliable);
+  // That pose, where the object is claimed to be, to the machines of the room in reach of it.
+  void send_pose_on(const Member& sender, Room& room, const nlohmann::json& passed, const PoseUpdate& update,
+                    const Pose& claimed, bool unreliable);
+  // One message to one member: over its datagrams when `unreliable` and they take it.
+  static void send_to(Member& member, const std::vector<std::uint8_t>& bytes, bool unreliable);
   // Datagrams (relay_server_datagrams.cpp).
   void open_datagrams();
   // Offers a member just in a room its channel, over its connection.
@@ -275,6 +304,8 @@ class RelayServer {
   void elect_host(const std::string& room);
   // The guest an election picks, or nobody when none is there.
   Member* elected_member(const std::string& room);
+  // What a new host is told of its room: everything the game asked of the relay for it.
+  static void add_settings(nlohmann::json& message, const Room& room);
   void tell_room_host_moved(const std::string& room, Member& elected, int was);
   // Places held for too long are let go: a guest's room hears it left, a host's elects a new one.
   void expire_held_places(float seconds);
