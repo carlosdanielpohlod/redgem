@@ -153,7 +153,9 @@ class RelayServer {
     // Whether its place is held should it drop: it was in the game, with a token, and was lost
     // (not one that left, nor one let go).
     bool place_held() const { return in_room() && !token.empty() && !said_bye && !superseded && connection.lost(); }
-    bool inside(const std::string& code) const { return in_room() && !superseded && !connection.closed() && room == code; }
+    bool inside(const std::string& code) const {
+      return in_room() && !superseded && !connection.closed() && room == code;
+    }
     // In room `code` as `id`, which is not its opener's.
     bool guest_of(const std::string& code, int id) const { return inside(code) && peer == id && id != kHostId; }
     // Gone, with the others in its room not told yet.
