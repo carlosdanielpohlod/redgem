@@ -84,11 +84,17 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ctest --test-dir build --output-on-failure -LE system
 
-      # Intel software rendering can still be drawing test scenes after 90 minutes.
+      # One case of the editor's system test: the window opens, draws and takes clicks. The Mac's
+      # software renderer spends some 20 minutes on each editor the test opens, so the whole program
+      # (dozens of editors) runs on Linux. The count first: a filter that matched nothing would pass.
       - name: Editor system test (opens the editor window)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: ${{ matrix.editor_minutes }}
-        run: ctest --test-dir build -R '^system\.editor\.window$' --verbose
+        working-directory: build/tests
+        run: |
+          editor_case='--test-case=the editor opens on the Agent tab*'
+          ../src/redgem_editor_system_tests "$editor_case" --count | grep -q 'passing the current filters: 1$'
+          ../src/redgem_editor_system_tests "$editor_case"
 
       - name: Open the editor on a demo and take a picture of the screen
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
