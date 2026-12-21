@@ -25,6 +25,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `blend_2d` takes clips at points laid out any way, not only on a rectangular grid: an idle in
+  the middle with walks round it, say. Off a grid, the three clips of the triangle round the
+  parameters mix (the triangles are worked out once, as the graph is installed), and outside
+  them the two ends of the nearest outer edge.
+
 - Feet that find the ground by themselves: `animation.plant_feet` puts each foot of a character on
   the ramp, the stairs or the rock under it, leaning to the slope, and lowers the hips so that both
   get there ([npcs.md](docs/scripting/npcs.md#feet-on-uneven-ground)).

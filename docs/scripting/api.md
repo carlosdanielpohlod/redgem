@@ -610,7 +610,7 @@ Named states and transitions for one character (animation.use(graph)). See [anim
 - `Animation::Graph.new(initial: Symbol, parameters: Hash[Symbol, untyped] = {}) -> Animation::Graph`: a graph starting at a state, with its parameters and their defaults
 - `clip(Symbol name, String | Symbol clip, loop: bool = true, speed: Numeric = 1.0) -> self`: a state that plays one clip
 - `blend_1d(Symbol name, parameter: Symbol, clips: Array[[Numeric, String | Symbol]], loop: bool = true, speed: Numeric = 1.0) -> self`: a state that blends clips by a number: clips: [[0.0, :Idle], [5.0, :Run]]
-- `blend_2d(Symbol name, parameters: [Symbol, Symbol], clips: Array[[[Numeric, Numeric], String | Symbol]], loop: bool = true, speed: Numeric = 1.0) -> self`: a rectangular two-dimensional grid: parameters: [:x, :y], clips: [[[x, y], :Clip], ...] *Experimental.*
+- `blend_2d(Symbol name, parameters: [Symbol, Symbol], clips: Array[[[Numeric, Numeric], String | Symbol]], loop: bool = true, speed: Numeric = 1.0) -> self`: a state that blends clips by two numbers, at points on a rectangular grid or anywhere: parameters: [:x, :y], clips: [[[x, y], :Clip], ...] *Experimental.*
 - `transition(Symbol from, Symbol to, parameter: Symbol, equals: untyped = nil, above: Numeric | nil = nil, below: Numeric | nil = nil, fade: Numeric = 0.0) -> self`: goes from one state to another when a parameter says so
 
 ## Animation::Event

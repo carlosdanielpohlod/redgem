@@ -52,7 +52,7 @@ std::vector<AnimationGraphSample> state_samples(const CompiledAnimationState& st
   if (state.parameter.empty()) return {sample(state.points.front(), phase, 1.0f, state.loop)};
   const float first = std::get<float>(parameters.at(state.parameter));
   if (state.second_parameter.empty()) return between(state, first, phase);
-  return grid_samples(state, first, std::get<float>(parameters.at(state.second_parameter)), phase);
+  return blend_2d_samples(state, first, std::get<float>(parameters.at(state.second_parameter)), phase);
 }
 
 double bounded_phase(double phase, bool loop) {

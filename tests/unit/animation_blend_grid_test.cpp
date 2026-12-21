@@ -62,10 +62,9 @@ TEST_CASE("two dimensional animation grids select corners edges and clamp outsid
   CHECK(inside[3].weight == doctest::Approx(kQuarter * (1 - kQuarter)));
 }
 
-TEST_CASE("two dimensional animation grids reject holes duplicates nonfinite coordinates and bad axes") {
+TEST_CASE("two dimensional animation blends reject duplicates nonfinite coordinates and bad axes") {
   GridStage stage;
   auto& state = stage.graph.states.front();
-  SUBCASE("hole") { state.points.pop_back(); }
   SUBCASE("duplicate") { state.points.back() = state.points.front(); }
   SUBCASE("nonfinite second coordinate") { state.points[0].second_threshold = std::numeric_limits<float>::infinity(); }
   SUBCASE("nonfinite first coordinate") { state.points[0].threshold = std::numeric_limits<float>::quiet_NaN(); }
