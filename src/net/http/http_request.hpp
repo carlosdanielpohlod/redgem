@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -29,6 +30,8 @@ inline constexpr std::size_t kMaxHttpHeaderValueBytes = 8 * 1024;
 // Names and values, in the order they were given (an answer's names are in lower case).
 using HttpHeaders = std::vector<std::pair<std::string, std::string>>;
 
+class CookieJar;  // http_cookies.hpp
+
 struct HttpRequest {
   std::string method;  // GET, POST, PUT, PATCH or DELETE
   std::string url;
@@ -38,6 +41,17 @@ struct HttpRequest {
   // How many redirects are followed (see http_redirect.hpp); 0 gives the redirect itself as
   // the answer, as redirects: false does in Ruby.
   int max_redirects = kDefaultHttpRedirects;
+  // Whether it goes with the client's cookie jar: the cookies it holds for where the request goes
+  // travel with it, and the cookies the answers set are kept in it (see HttpClient).
+  bool keep_cookies = false;
+  // The jar as it was when the request was sent (the client's copy: its thread reads this one).
+  std::shared_ptr<const CookieJar> jar{};
+};
+
+// A Set-Cookie header an answer carried, as it came, and the address of the answer.
+struct SetCookie {
+  std::string header;
+  std::string url;
 };
 
 struct HttpResponse {
@@ -52,7 +66,7 @@ struct HttpResponse {
   // redirect's own before the answer it led to. Apart from `headers`, which joins a repeated
   // header's values: joined, where one cookie ends and the next begins is lost (an Expires date
   // holds a comma of its own).
-  std::vector<std::string> set_cookies;
+  std::vector<SetCookie> set_cookies;
 
   static HttpResponse failure(std::string why) {
     HttpResponse response;

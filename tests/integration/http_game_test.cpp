@@ -104,6 +104,23 @@ TEST_CASE("a script sends cookies, and the answer's Set-Cookie headers reach it 
   remove_save(save_file());
 }
 
+TEST_CASE("a script's requests that keep cookies share the game's jar, until it forgets them") {
+  test::LogCapture quiet;
+  HttpTestServer server(HttpTestServer::Kind::Plain,
+                        http_answer("200 OK", "{}", "Set-Cookie: session=7; Path=/; HttpOnly\r\n"));
+  auto game = sandbox_game();
+  const std::string login = "'" + server.url("/login") + "'";
+  ruby(*game, "$got = nil; HTTP.post(" + login + ", json: {}, keep_cookies: true) { |r| $got = HTTP.cookies_for(" +
+                  login + ") }");
+  REQUIRE(frames_until(*game, [&game] { return ruby(*game, "$got.nil?") == "false"; }));
+  CHECK(ruby(*game, "$got.inspect") == "{\"session\" => \"7\"}");
+  ruby(*game, "$got = nil; HTTP.get(" + login + ", keep_cookies: true) { |r| $got = r.status }");
+  REQUIRE(frames_until(*game, [&game] { return ruby(*game, "$got.nil?") == "false"; }));
+  CHECK(server.last_request().find("\r\nCookie: session=7\r\n") != std::string::npos);
+  CHECK(ruby(*game, "HTTP.forget_cookies; HTTP.cookies_for(" + login + ").empty?") == "true");
+  remove_save(save_file());
+}
+
 TEST_CASE("a game that ends gives its requests up: no block of it is ever called") {
   test::LogCapture quiet;
   HttpTestServer server(HttpTestServer::Kind::Plain, "");

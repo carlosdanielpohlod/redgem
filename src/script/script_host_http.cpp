@@ -39,9 +39,9 @@ mrb_value headers_value(mrb_state* mrb, const net::HttpHeaders& headers) {
 }
 
 // The Set-Cookie headers as an Array of Strings, each as it came, in order.
-mrb_value set_cookies_value(mrb_state* mrb, const std::vector<std::string>& set_cookies) {
+mrb_value set_cookies_value(mrb_state* mrb, const std::vector<net::SetCookie>& set_cookies) {
   const mrb_value array = mrb_ary_new_capa(mrb, static_cast<mrb_int>(set_cookies.size()));
-  for (const std::string& cookie : set_cookies) mrb_ary_push(mrb, array, binding::text_value(mrb, cookie));
+  for (const net::SetCookie& cookie : set_cookies) mrb_ary_push(mrb, array, binding::text_value(mrb, cookie.header));
   return array;
 }
 

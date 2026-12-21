@@ -9,7 +9,9 @@
 #include <optional>
 #include <sstream>
 #include <thread>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "fake_clock.hpp"
 #include "http_compression.hpp"
@@ -373,14 +375,59 @@ TEST_CASE("the Set-Cookie headers of a redirect and of the answer it led to are 
   const net::HttpResponse response = answer(client, start(client, request("GET", server.url("/login"))));
   CHECK_MESSAGE(response.error.empty(), response.error);
   REQUIRE(response.set_cookies.size() == 3);
-  CHECK(response.set_cookies[0] == "session=7; Path=/");
-  CHECK(response.set_cookies[1] == "theme=dark; Expires=Wed, 21 Oct 2026 07:28:00 GMT");
-  CHECK(response.set_cookies[2] == "lang=en");
+  CHECK(response.set_cookies[0].header == "session=7; Path=/");
+  CHECK(response.set_cookies[0].url == server.url("/login"));
+  CHECK(response.set_cookies[1].header == "theme=dark; Expires=Wed, 21 Oct 2026 07:28:00 GMT");
+  CHECK(response.set_cookies[1].url == server.url("/next"));
+  CHECK(response.set_cookies[2].header == "lang=en");
   // The final answer's headers are as they were, apart from the redirect's.
   CHECK(net::header_value(response.headers, "set-cookie") == "theme=dark; Expires=Wed, 21 Oct 2026 07:28:00 GMT");
   // The redirect's own cookie went back out on the request it led to, as a browser sends it:
   // a login that answers with a redirect reaches the page it sends the game to signed in.
   CHECK(contains(server.last_request(), "\r\nCookie: session=7\r\n"));
+}
+
+namespace {
+
+net::HttpRequest keeping_cookies(const std::string& url) {
+  net::HttpRequest made = request("GET", url);
+  made.keep_cookies = true;
+  return made;
+}
+
+using CookiePairs = std::vector<std::pair<std::string, std::string>>;
+
+}  // namespace
+
+TEST_CASE("requests that keep cookies share the client's jar, a redirect's cookies included") {
+  HttpTestServer server(HttpTestServer::Kind::Plain, http_answer("200 OK", "{}"));
+  server.answer_in_turn({http_answer("302 Found", "", "Location: /home\r\nSet-Cookie: session=7; Path=/\r\n"),
+                         http_answer("200 OK", "{}", "Set-Cookie: theme=dark; Path=/\r\n")});
+  net::HttpClient client;
+  CHECK_MESSAGE(answer(client, start(client, keeping_cookies(server.url("/login")))).error.empty(), "login");
+  CHECK(client.cookies_for(server.url("/")) == CookiePairs{{"session", "7"}, {"theme", "dark"}});
+
+  net::HttpRequest later = keeping_cookies(server.url("/me"));
+  later.headers.emplace_back("Cookie", "session=old; lang=en");  // the jar's of a name wins
+  answer(client, start(client, later));
+  CHECK(contains(server.last_request(), "\r\nCookie: lang=en; session=7; theme=dark\r\n"));
+
+  client.forget_cookies();
+  CHECK(client.cookies_for(server.url("/")).empty());
+  answer(client, start(client, keeping_cookies(server.url("/me"))));
+  CHECK_FALSE(contains(server.last_request(), "Cookie:"));
+}
+
+TEST_CASE("a request that does not keep cookies neither sends the jar's nor fills it") {
+  HttpTestServer setter(HttpTestServer::Kind::Plain, http_answer("200 OK", "{}", "Set-Cookie: session=7; Path=/\r\n"));
+  net::HttpClient client;
+  answer(client, start(client, request("GET", setter.url("/login"))));
+  CHECK(client.cookies_for(setter.url("/")).empty());
+  answer(client, start(client, keeping_cookies(setter.url("/login"))));
+  CHECK(client.cookies_for(setter.url("/")) == CookiePairs{{"session", "7"}});
+  answer(client, start(client, request("GET", setter.url("/plain"))));
+  CHECK_FALSE(contains(setter.last_request(), "Cookie:"));
+  CHECK(client.cookies_for("not an address").empty());
 }
 
 TEST_CASE("a redirect from https to http is not followed: nothing goes out in plain text") {

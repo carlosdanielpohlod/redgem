@@ -70,10 +70,24 @@ end
   into one text, where the comma of an `Expires` date leaves the boundary between two cookies to
   guesswork). Within one request, a cookie a redirect sets travels on to where the redirect
   sends it, as a browser sends it, heeding its `Path`, `Domain`, `Secure` and expiry (a login
-  that answers with a redirect reaches the page it sends the game to signed in). Between
-  requests there is no cookie jar: the engine stores none, so to send one back on a later
-  request, keep its `name=value` part (before the first `;`) and pass it in `cookies:`. Like a
+  that answers with a redirect reaches the page it sends the game to signed in). Like a
   `Cookie` header, `cookies:` stays with the origin it was given to when a redirect leaves it.
+- **The cookie jar**: a request with `keep_cookies: true` goes with the game's cookie jar, as a
+  browser's would. The cookies the jar holds for its address travel with it (beside `cookies:`,
+  one of the same name replacing the game's), and the cookies its answers set, a redirect's
+  included, are kept for the next request that keeps cookies, by the same rules (`Domain`,
+  `Path`, `Secure`, `Max-Age` and `Expires`; one already over takes its namesake away). They are
+  in the jar when the request's block runs. `HTTP.cookies_for(url)` is what would go to an
+  address now (a Hash of names to values), and `HTTP.forget_cookies` empties the jar (signing
+  out). The jar lasts while the game runs, through level loads, holds at most 64 cookies, and is
+  never written to disk. Without `keep_cookies:`, a request neither reads nor fills it: keep a
+  cookie's `name=value` part yourself and pass it in `cookies:`.
+
+  ```ruby
+  HTTP.post("https://api.example.com/login", json: { name: name, pass: pass }, keep_cookies: true) do |r|
+    HTTP.get("https://api.example.com/me", keep_cookies: true) { |me| @profile = me.json } if r.ok?
+  end
+  ```
 - **Compressed answers**: requests say `Accept-Encoding: gzip, deflate` (unless your headers name
   one of their own), and a gzip or deflate answer reaches the block decompressed, without its
   `content-encoding` and `content-length` headers. The 8 MB limit holds for the decompressed

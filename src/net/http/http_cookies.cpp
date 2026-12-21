@@ -1,5 +1,5 @@
-// The cookies of one redirect chain (see http_cookies.hpp), read as RFC 6265 reads them where
-// it matters for following a redirect: Domain, Path, Secure, Max-Age and Expires.
+// Cookies kept as a browser keeps them (see http_cookies.hpp), read as RFC 6265 reads them where it
+// matters: Domain, Path, Secure, Max-Age and Expires.
 
 #include "net/http/http_cookies.hpp"
 
@@ -193,7 +193,7 @@ std::optional<long long> max_age(const std::string& text) {
   }
 }
 
-using Offered = RedirectCookies::Offered;
+using Offered = CookieJar::Offered;
 
 // How long an offered cookie lives, as its attributes say.
 struct Lifetime {
@@ -264,61 +264,77 @@ std::optional<Offered> offered_pair(const std::string& header, std::size_t pair_
   offered.name = trimmed(pair.substr(0, name_end));
   offered.value = unquoted(trimmed(pair.substr(name_end + 1)));
   if (!is_cookie_name(offered.name) || !is_cookie_value(offered.value)) return std::nullopt;
-  if (offered.name.size() + offered.value.size() > kLongestRedirectCookie) return std::nullopt;
+  if (offered.name.size() + offered.value.size() > kLongestCookie) return std::nullopt;
   offered.domain = lowered(from.host);
   offered.path = default_path(from);
   return offered;
 }
 
+// When a cookie is over, as its lifetime says it from `now`: Max-Age before Expires, as RFC 6265
+// has it.
+std::optional<std::time_t> over_at(const Lifetime& lifetime, std::time_t now) {
+  if (lifetime.age) return now + static_cast<std::time_t>(std::max(*lifetime.age, 0LL));
+  return lifetime.expires;
+}
+
+bool over_by(const std::optional<std::time_t>& expires, std::time_t now) { return expires && *expires <= now; }
+
 // Whether an offered cookie may stand once its attributes are read, and whether it is over.
-bool finish_offered(Offered& offered, const Lifetime& lifetime, const Url& from) {
+bool finish_offered(Offered& offered, const Lifetime& lifetime, const Url& from, std::time_t now) {
   // A Secure cookie from plain http is refused (this machine apart, as browsers allow it there):
   // a network attacker must not plant one for the https site of the same name.
   if (offered.secure && !from.secure && !this_machine(lowered(from.host))) return false;
-  offered.over = (lifetime.age && *lifetime.age <= 0) ||
-                 (!lifetime.age && lifetime.expires && *lifetime.expires <= std::time(nullptr));
+  offered.expires = over_at(lifetime, now);
+  offered.over = over_by(offered.expires, now);
   return true;
 }
 
-std::optional<Offered> offered_cookie(const std::string& header, const Url& from) {
+std::optional<Offered> offered_cookie(const std::string& header, const Url& from, std::time_t now) {
   const std::size_t pair_end = header.find(kPairEnd);
   std::optional<Offered> offered = offered_pair(header, pair_end, from);
   if (!offered) return std::nullopt;
   Lifetime lifetime;
   if (!read_attributes(header, pair_end, from, *offered, lifetime)) return std::nullopt;
-  if (!finish_offered(*offered, lifetime, from)) return std::nullopt;
+  if (!finish_offered(*offered, lifetime, from, now)) return std::nullopt;
   return offered;
 }
 
 }  // namespace
 
-void RedirectCookies::take(const HttpResponse& answer, const Url& from) {
+void CookieJar::take(const HttpResponse& answer, const Url& from, std::time_t now) {
   for (const auto& [name, value] : answer.headers) {
-    if (name == kSetCookieHeader) keep(offered_cookie(value, from));
+    if (name == kSetCookieHeader) take_header(value, from, now);
   }
 }
 
-void RedirectCookies::keep(const std::optional<Offered>& offered) {
+void CookieJar::take_header(const std::string& set_cookie, const Url& from, std::time_t now) {
+  keep(offered_cookie(set_cookie, from, now), now);
+}
+
+// (The cookies already over go first, making room.)
+void CookieJar::keep(const std::optional<Offered>& offered, std::time_t now) {
   if (!offered) return;
-  const auto same = [&offered](const Cookie& cookie) {
-    return cookie.name == offered->name && cookie.domain == offered->domain && cookie.path == offered->path;
+  const auto gone = [&offered, now](const Cookie& cookie) {
+    const bool same = cookie.name == offered->name && cookie.domain == offered->domain && cookie.path == offered->path;
+    return same || over_by(cookie.expires, now);
   };
-  cookies_.erase(std::remove_if(cookies_.begin(), cookies_.end(), same), cookies_.end());
-  if (offered->over || cookies_.size() >= kMostRedirectCookies) return;
-  cookies_.push_back(
-      {offered->name, offered->value, offered->domain, offered->path, offered->host_only, offered->secure});
+  cookies_.erase(std::remove_if(cookies_.begin(), cookies_.end(), gone), cookies_.end());
+  if (offered->over || cookies_.size() >= kMostCookies) return;
+  cookies_.push_back({offered->name, offered->value, offered->domain, offered->path, offered->host_only,
+                      offered->secure, offered->expires});
 }
 
 // The cookies that belong at an address: its machine, its path, https for a Secure one, the
 // longest path first as a browser sends them (the most particular cookie leads).
-std::vector<const RedirectCookies::Cookie*> RedirectCookies::going_to(const Url& to) const {
+std::vector<const CookieJar::Cookie*> CookieJar::going_to(const Url& to, std::time_t now) const {
   const std::string host = lowered(to.host);
   const std::string path = path_of(to);
   std::vector<const Cookie*> going;
   for (const Cookie& cookie : cookies_) {
     const bool machine = cookie.host_only ? host == cookie.domain : under_domain(host, cookie.domain);
     const bool scheme = !cookie.secure || to.secure || this_machine(host);
-    if (machine && scheme && path_matches(cookie.path, path)) going.push_back(&cookie);
+    const bool goes = machine && scheme && !over_by(cookie.expires, now);
+    if (goes && path_matches(cookie.path, path)) going.push_back(&cookie);
   }
   std::stable_sort(going.begin(), going.end(),
                    [](const Cookie* one, const Cookie* other) { return one->path.size() > other->path.size(); });
@@ -358,8 +374,14 @@ std::vector<std::string> kept_header_pairs(const HttpRequest& request, const std
 
 }  // namespace
 
-void RedirectCookies::apply(HttpRequest& request, const Url& to) const {
-  const std::vector<const Cookie*> going = going_to(to);
+std::vector<std::pair<std::string, std::string>> CookieJar::going(const Url& to, std::time_t now) const {
+  std::vector<std::pair<std::string, std::string>> pairs;
+  for (const Cookie* cookie : going_to(to, now)) pairs.emplace_back(cookie->name, cookie->value);
+  return pairs;
+}
+
+void CookieJar::apply(HttpRequest& request, const Url& to, std::time_t now) const {
+  const std::vector<const Cookie*> going = going_to(to, now);
   if (going.empty()) return;
   std::vector<std::string> replaced;
   replaced.reserve(going.size());
