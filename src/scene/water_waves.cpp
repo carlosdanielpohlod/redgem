@@ -33,10 +33,10 @@ constexpr std::size_t kPhaseFields = 2;  // its phase, its envelope's
 
 struct Wave {
   Across direction;
-  float length;  // meters
-  float height;  // meters
-  float phase;
-  float envelope_phase;
+  float length = 0.0f;  // meters
+  float height = 0.0f;  // meters
+  float phase = 0.0f;
+  float envelope_phase = 0.0f;
 };
 
 Wave wave_of(const WaterDesc& water, std::size_t index) {
