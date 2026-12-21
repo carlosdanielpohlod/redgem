@@ -10,17 +10,16 @@ the same pull request.
   real Windows machine (GitHub's, which has no graphics card) the engine is built with the same
   compiler and its unit, integration and Ruby tests run on every change. Windows are opened there
   only before a release, drawn by Mesa's software renderer (`tools/release/smoke.sh`): the editor
-  and a game for a few frames, and one system test. The editor has been opened and used by hand
-  on a real Windows computer; the games have run there only under Wine.
-- The macOS downloads have only run on GitHub's virtual Macs, which have no graphics card OpenGL
-  can use: there the editor is drawn by Apple's software renderer, some 20 minutes for each
-  editor a test opens, so the Mac runs one case of the editor's system test (the window opens,
-  draws and takes clicks) and the rest of it, and the games' system tests, run on Linux only. The
-  editor has been opened and used by hand on one real Mac, not on both kinds (Apple Silicon and
-  Intel). The app is not signed by a registered Apple developer nor notarized.
+  and a game for a few frames, and one system test. The editor has been used by hand on Windows
+  with a graphics card (an NVIDIA GeForce RTX 4050); the games have run there only under Wine.
+- The editor has been used by hand on a real Mac. In the continuous integration the macOS
+  downloads run on GitHub's virtual Macs, which have no graphics card OpenGL can use: there the
+  editor is drawn by Apple's software renderer, some 20 minutes for each editor a test opens, so
+  the Mac runs one case of the editor's system test (the window opens, draws and takes clicks)
+  and the rest of it, and the games' system tests, run on Linux only. The app is not signed by a
+  registered Apple developer nor notarized.
 - The editor on a Mac builds games for the Mac only: it carries no players for other systems.
-  A built game's Mac app has been checked by unit tests on Linux and GitHub's Macs, never opened
-  on a real Mac.
+  A built game's Mac app is checked by unit tests on Linux and GitHub's Macs.
 - A game's icon is put into a copy of the Windows player by the build; Windows' own loader of
   icons has been seen reading it under Wine only.
 - The Linux programs need a processor with AVX2 and glibc 2.35 or newer (Ubuntu 22.04, Debian 12,

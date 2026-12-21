@@ -44,8 +44,8 @@ and the Mac disk image holds `RedGem.app` to drag into Applications.
   open it there, or run `appimageupdatetool RedGem-x86_64.AppImage`. It then downloads only what
   changed in the latest release.
 - **Windows** builds games for Windows. The engine's automated tests run on Windows, the
-  release checks open the packaged editor and player under Wine, and the editor has been opened
-  and used on a real Windows computer. The programs are not code
+  release checks open the packaged editor and player under Wine, and the editor has been used
+  on Windows with a graphics card. The programs are not code
   signed yet, so SmartScreen warns on first run ("Windows protected your PC"): choose *More
   info*, then *Run anyway*. Signing is ready in the pipeline and waits on a certificate (see
   [Signing the downloads](release-signing.md)).
