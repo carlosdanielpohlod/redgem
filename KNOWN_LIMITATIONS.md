@@ -73,8 +73,6 @@ the same pull request.
   light no farther than a fingertip does. The skin mask (`skin_mask`) reads the base color's UV set
   and its transform (a tiled base color tiles the mask), red only. Where the mask is partly skin,
   the plain part's roughness, metalness and reflectance are already pulled toward skin's.
-- Water hides particles under its surface: smoke or sparks under clear water are not seen through
-  it, as the bottom and see-through objects are. Seen from under the water, they show.
 - The `"textures"` section of `game.json` applies to the game (its window and `redgem shot`), not to
   the editor, which shows every texture at full size. It does not shrink `.ktx2` pictures, which go
   to the card as they are. Compression is BC1 and BC3 on desktop cards and ETC2 on OpenGL ES

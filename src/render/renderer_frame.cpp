@@ -35,10 +35,6 @@ Camera3D default_camera() {
   return camera;
 }
 
-// Whether a frame has particles: a system without any lays nothing out (what is laid out then is
-// an earlier frame's).
-bool has_particles(const ParticleSystem* system) { return system != nullptr && !system->particles().empty(); }
-
 // The picture of several samples a pixel as raylib draws into a target: its framebuffer and size.
 RenderTexture2D target_of(const Multisampled& samples) {
   RenderTexture2D target{};
@@ -163,8 +159,7 @@ void Renderer::Impl::draw_lit_scene(const Camera3D& camera, const ParticleSystem
   ClearBackground(kBlack);
   begin_camera_view(camera);
   draw_sky(camera);
-  draw_surfaces(to_vec3(camera.position), sampled);
-  draw_scene_particles(particles, camera);
+  draw_world(camera, particles, sampled);
   EndMode3D();
   if (glow_gathered) add_gathered_glow();
   draw_view_model(camera);
@@ -209,6 +204,14 @@ void Renderer::Impl::finish_motion(std::size_t first, Vec3 viewer, bool own_moti
   }
 }
 
+// (The particles under the water are drawn with the surfaces, before it: see see_under_water.)
+void Renderer::Impl::draw_world(const Camera3D& camera, const ParticleSystem* particles, bool sampled) {
+  frame_particles = {particles, camera};
+  draw_surfaces(to_vec3(camera.position), sampled);
+  frame_particles = {};
+  draw_scene_particles(particles, camera);
+}
+
 void Renderer::Impl::draw_surfaces(Vec3 viewer, bool sampled) {
   const bool own_motion = motion_in_lit();
   const std::size_t first = draw_opaque(viewer, sampled, own_motion);
@@ -244,6 +247,10 @@ void Renderer::Impl::bind_cube_for_the_frame(const Shader& program, int sampler_
   rlEnableTextureCubemap(texture);
   rlSetUniform(sampler_location, &slot, SHADER_UNIFORM_INT, 1);
   rlActiveTextureSlot(0);
+}
+
+bool render_detail::has_particles(const ParticleSystem* system) {
+  return system != nullptr && !system->particles().empty();
 }
 
 }  // namespace redgem

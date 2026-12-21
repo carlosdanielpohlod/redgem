@@ -76,13 +76,34 @@ void Renderer::Impl::draw_see_through_pass(void (Impl::*draw)(ObjectPass&)) {
 // Water draws what it lets through from a copy of the picture made before it: the see-through
 // things under it are drawn in that picture first, and then left out where it covers them.
 void Renderer::Impl::see_under_water() {
-  if (sees_under_water()) draw_see_through_pass(&Impl::draw_under_water);
+  if (sees_under_water()) {
+    draw_see_through_pass(&Impl::draw_under_water);
+    draw_particles_under_water();
+  }
   if (lit_features.water) capture_water_background();
 }
 
 // (Seen from under the water, its surface keeps no depth and what is under it shows anyway.)
 bool Renderer::Impl::sees_under_water() const {
-  return lit_features.water && underwater_amount(underwater) <= 0.0f && render_math::water_and_more(see_through);
+  return lit_features.water && underwater_amount(underwater) <= 0.0f &&
+         render_math::water_and_more(see_through, has_particles(frame_particles.system));
+}
+
+// The particles where they are behind the water's surface, glowing ones too (added to the picture
+// itself, not gathered: the water shows them). Temporal anti-aliasing's cover needs nothing more:
+// the water over them covers its pixels whole there (see the motion shader).
+void Renderer::Impl::draw_particles_under_water() {
+  if (!has_particles(frame_particles.system)) return;
+  prepare_particles(*frame_particles.system, frame_particles.camera);
+  begin_particles();
+  bind_for_the_frame(particle_shader, particle_uniforms.water_front, kWaterBackgroundSlot, water_front.depth.id);
+  send(particle_shader, particle_uniforms.below_water, render_math::kOn);
+  draw_particle_runs(false);
+  draw_particle_runs(true);
+  send(particle_shader, particle_uniforms.below_water, render_math::kOff);
+  rlSetBlendMode(BLEND_ALPHA);
+  rlEnableBackfaceCulling();
+  rlEnableDepthMask();
 }
 
 // The see-through things (not the water) where they are behind the water's surface, from the eye.

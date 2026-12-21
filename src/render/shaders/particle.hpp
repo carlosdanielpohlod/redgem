@@ -152,6 +152,10 @@ uniform float additive;      // 1 when it adds its light to what is behind it (g
 uniform sampler2D texture0;  // the particle's picture, when it has one
 uniform float textured;      // 1 with a picture, 0 for the soft dot
 uniform sampler2D sceneDepth;
+// While the particles under the water are drawn, before it (see draw_particles_under_water): the
+// depth of its surface, in front of which they are left out.
+uniform sampler2D waterFront;
+uniform float belowWater;
 uniform float nearPlane;
 uniform float farPlane;
 out vec4 finalColor;
@@ -169,6 +173,9 @@ float distanceAt(float depth) {
   float z = depth * SCENE_DEPTH_RANGE - 1.0;
   return SCENE_DEPTH_RANGE * nearPlane * farPlane / (farPlane + nearPlane - z * (farPlane - nearPlane));
 }
+
+// Whether this pixel of the particle lies behind the water's surface (beyond it from the eye).
+bool underWaterFront() { return gl_FragCoord.z > texelFetch(waterFront, ivec2(gl_FragCoord.xy), 0).r; }
 
 // 1 well in front of what is behind it, down to 0 where it meets it.
 float softness() {
@@ -231,6 +238,7 @@ vec3 throughAir(vec3 color) {
 }
 
 void main() {
+  if (belowWater > SWITCH_ON && !underWaterFront()) discard;
   vec4 shape;
   if (textured > SWITCH_ON) {
     shape = texture(texture0, fragTexCoord);

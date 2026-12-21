@@ -288,6 +288,8 @@ struct ParticleUniforms {
   int textured = kNoLocation;
   int additive = kNoLocation;
   int scene_depth = kNoLocation;
+  int water_front = kNoLocation;  // the water's surface while what is under it is drawn
+  int below_water = kNoLocation;
   int near_plane = kNoLocation;
   int far_plane = kNoLocation;
   int sun_color = kNoLocation;

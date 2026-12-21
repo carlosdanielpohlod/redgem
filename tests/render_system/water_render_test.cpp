@@ -21,6 +21,7 @@
 #include "render/shaders/water_waves.hpp"
 #include "render/water_ripple_packet.hpp"
 #include "render_system/render_stage.hpp"
+#include "scene/particles.hpp"
 #include "scene/shapes/primitives.hpp"
 #include "scene/water_waves.hpp"
 #include "temp_dirs.hpp"
@@ -2908,4 +2909,70 @@ TEST_CASE("where the water was a frame before does not decide what is under it n
   const ::Color drained = draw(stage, desc, "water_card_lowered_drained").at(kMiddle, kMiddle);
   REQUIRE(drained.g > kSeenGreen);
   CHECK(std::abs(covered.g - drained.g) <= kSeeThroughTolerance);
+}
+
+namespace {
+constexpr float kParticleLife = 100.0f;  // seconds: it outlives the test
+constexpr float kParticleSize = 1.0f;    // meters across: over the middle of the picture
+
+// A green particle standing still at `height` over the middle of the pond, covering what is behind
+// it or, `glowing`, adding its light.
+ParticleSystem particle_at(float height, bool glowing) {
+  ParticleBurst burst;
+  burst.position = {0.0f, height, 0.0f};
+  burst.count = 1;
+  burst.speed = 0.0f;
+  burst.gravity = 0.0f;
+  burst.life = kParticleLife;
+  burst.look.size = steady(kParticleSize);
+  burst.look.color = steady(Vec3{0.0f, 1.0f, 0.0f});
+  burst.look.alpha = steady(kHalfSeenCard);
+  burst.look.glow = glowing;
+  ParticleSystem particles;
+  particles.burst(burst);
+  return particles;
+}
+
+// The middle of the dark pond with the particle, with its water and without it.
+std::pair<::Color, ::Color> particle_with_and_without_water(const ParticleSystem& particles, const char* name,
+                                                            const char* drained_name, double samples = 1.0) {
+  RenderStage stage;
+  SceneDesc desc = pond_with_card(kUnderSurfaceCard);
+  desc.nodes.pop_back();  // (no card)
+  desc.nodes[kEnvironmentNode].props["msaa"] = samples;
+  stage.upload(desc);
+  const ::Color covered = stage.draw(Scene::from_desc(desc), name, &particles).at(kMiddle, kMiddle);
+  desc.nodes[0].mesh = kNoIndex;
+  stage.upload(desc);
+  return {covered, stage.draw(Scene::from_desc(desc), drained_name, &particles).at(kMiddle, kMiddle)};
+}
+}  // namespace
+
+TEST_CASE("a particle under clear water is seen through it, glowing or not") {
+  for (const bool glowing : {false, true}) {
+    CAPTURE(glowing);
+    const auto [covered, drained] = particle_with_and_without_water(
+        particle_at(kUnderSurfaceCard, glowing), "water_particle_under_surface", "water_particle_under_drained");
+    REQUIRE(drained.g > kSeenGreen);
+    CHECK(std::abs(covered.g - drained.g) <= kSeeThroughTolerance);
+  }
+}
+
+TEST_CASE("with several samples a pixel a particle under clear water is seen through it as with one") {
+  constexpr double kSamples = 4.0;
+  const auto [covered, drained] =
+      particle_with_and_without_water(particle_at(kUnderSurfaceCard, false), "water_particle_under_msaa",
+                                      "water_particle_under_drained_msaa", kSamples);
+  REQUIRE(drained.g > kSeenGreen);
+  CHECK(std::abs(covered.g - drained.g) <= kSeeThroughTolerance);
+}
+
+TEST_CASE("a particle over the water is drawn over it once") {
+  for (const bool glowing : {false, true}) {
+    CAPTURE(glowing);
+    const auto [covered, drained] = particle_with_and_without_water(
+        particle_at(kOverSurfaceCard, glowing), "water_particle_over_surface", "water_particle_over_drained");
+    REQUIRE(drained.g > kSeenGreen);
+    CHECK(std::abs(covered.g - drained.g) <= kSeeThroughTolerance);
+  }
 }
