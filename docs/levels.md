@@ -124,7 +124,9 @@ A blended material is drawn in two steps. What of it is nearly opaque (alpha 0.9
 drawn with the opaque surfaces, so that a dozen hair cards over each other still sort themselves
 out; the rest is drawn after every opaque surface, mixed with what is behind it, one object at a
 time from the farthest to the nearest. Two see-through parts of the same object are not sorted
-between themselves, nor are copies scattered with `Scatter.place`. For many layers of fine cards
+between themselves, nor are copies scattered with `Scatter.place`. Under a lake's or a river's
+surface, the see-through parts are seen through the water as its bottom is: bent by it and tinted
+by its depth. For many layers of fine cards
 (fur, a mane), give the material the custom property `transparency = "dithered"` (Material
 Properties → Custom Properties, exported when the exporter's *Custom Properties* is on): its texels
 are then left out in a fine pattern that thins with their alpha, which needs no sorting at all,

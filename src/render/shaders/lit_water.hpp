@@ -7,6 +7,10 @@ inline constexpr const char* kLitWater = R"GLSL(
 uniform sampler2D waterBackground;
 uniform sampler2D waterDepth;
 uniform float waterReady;
+// While see-through things under the water are drawn, before it (see draw_under_water): the depth
+// of its surface, in front of which they are left out.
+uniform sampler2D waterFront;
+uniform float belowWater;
 uniform vec3 waterAbsorption;
 uniform vec2 waterSurface;  // local horizontal shore width in meters, refraction strength
 uniform vec2 waterPlanes;
@@ -33,6 +37,8 @@ struct WaterNormal {
 };
 // Flowing water's (water_flow.hpp, after this): whether it flows, its normal, and its foam.
 bool waterFlows();
+// Whether this pixel of a see-through thing lies behind the water's surface (beyond it from the eye).
+bool underWaterFront() { return gl_FragCoord.z > texelFetch(waterFront, ivec2(gl_FragCoord.xy), 0).r; }
 bool waterFieldShown();
 WaterNormal waterFlowNormal();
 float waterFlowFoam(float footprint);

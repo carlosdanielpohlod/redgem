@@ -22,7 +22,14 @@ void main() {
   bool faded = fadedAway(fragCopy);  // (left out once its texels are read: see copy_fade.hpp)
 #ifdef WATER
   if (waterEnabled > SWITCH_ON) {
-    if (alphaMixed < SWITCH_ON || waterReady < SWITCH_ON) discard;
+    if (alphaMixed < SWITCH_ON) discard;
+    if (depthOnly > SWITCH_ON) {  // only where its surface is (see draw_water_front)
+      if (faded) discard;
+      finalColor = vec4(0.0);
+      motionColor = vec4(0.0);
+      return;
+    }
+    if (waterReady < SWITCH_ON) discard;
     vec4 water = waterPixel();
     if (faded) discard;
     finalColor = water;
@@ -37,6 +44,9 @@ void main() {
   bool covering = alphaToCoverage > SWITCH_ON;
   if (covering && !drawsImpostor()) alpha = coverage(alpha);  // (an impostor's says how much it covers)
   if (faded || (covering ? alpha < EPSILON : leftOut(alpha))) discard;
+#ifdef WATER
+  if (belowWater > SWITCH_ON && !underWaterFront()) discard;
+#endif
   if (depthOnly > SWITCH_ON) {  // only its depth, of the samples its alpha covers
     finalColor = vec4(vec3(0.0), alpha);
     motionColor = vec4(0.0);

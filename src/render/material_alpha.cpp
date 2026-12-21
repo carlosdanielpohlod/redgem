@@ -125,4 +125,9 @@ bool foliage_changed(const std::vector<MaterialDesc>& was, const std::vector<Mat
 
 void sort_back_to_front(std::vector<SeeThroughDraw>& draws) { std::sort(draws.begin(), draws.end(), farther); }
 
+bool water_and_more(const std::vector<SeeThroughDraw>& draws) {
+  const auto is_water = [](const SeeThroughDraw& draw) { return draw.water; };
+  return std::any_of(draws.begin(), draws.end(), is_water) && !std::all_of(draws.begin(), draws.end(), is_water);
+}
+
 }  // namespace redgem::render_math

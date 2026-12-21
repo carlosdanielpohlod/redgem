@@ -216,8 +216,7 @@ void Renderer::Impl::draw_surfaces(Vec3 viewer, bool sampled) {
   gpu_timers.begin(GpuPass::Motion);
   finish_motion(first, viewer, own_motion);
   gpu_timers.begin(GpuPass::SeeThrough);
-  if (lit_features.water) capture_water_background();
-  camera_see_through = true;
+  camera_see_through = true;  // (the water's copy of the picture is made in it: see see_under_water)
   draw_see_through(first, viewer);
   camera_see_through = false;
   if (motion_needed() && !see_through.empty()) mark_see_through_cover(viewer);
