@@ -111,6 +111,8 @@ struct LitUniforms {
   int water_planes = kNoLocation;
   int water_background = kNoLocation;
   int water_depth = kNoLocation;
+  int water_front = kNoLocation;  // the depth of the water's surface (see draw_under_water)
+  int below_water = kNoLocation;
   int water_field = kNoLocation;
   int water_field_frame = kNoLocation;
   int wet_zones = kNoLocation;  // per frame: where spray wets the scene (render/wet_zones.hpp)

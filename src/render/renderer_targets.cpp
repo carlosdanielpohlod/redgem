@@ -248,6 +248,10 @@ void Renderer::Impl::ensure_water_target() {
   SetTextureFilter(water_background.depth, TEXTURE_FILTER_BILINEAR);
 }
 
+void Renderer::Impl::ensure_water_front_target() {
+  if (!loaded(water_front)) water_front = load_depth_target(hdr.texture.width, hdr.texture.height);
+}
+
 void Renderer::Impl::ensure_glow_target() {
   if (!loaded(glow)) glow = load_target_on(hdr.depth, kHdrFormat);
 }
@@ -355,6 +359,7 @@ void Renderer::Impl::release_targets() {
   release_temporal_targets();
   render_detail::release(scene_samples);
   unload_depth_target(scene_depth);
+  unload_depth_target(water_front);
 }
 
 void Renderer::Impl::release_fixed_targets() {

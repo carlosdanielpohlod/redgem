@@ -12,6 +12,7 @@
 #include <fstream>
 #include <functional>
 #include <limits>
+#include <utility>
 
 #include "render/shader_programs.hpp"
 #include "render/shader_source.hpp"
@@ -2850,4 +2851,61 @@ TEST_CASE("seen from under the water, its fog reaches past the surface to what i
   CHECK(std::abs(a.r - b.r) <= kUnderwaterFogTolerance);
   CHECK(std::abs(a.g - b.g) <= kUnderwaterFogTolerance);
   CHECK(std::abs(a.b - b.b) <= kUnderwaterFogTolerance);
+}
+
+namespace {
+constexpr float kUnderSurfaceCard = -0.2f;  // meters: between the surface and the bottom
+constexpr float kOverSurfaceCard = 0.2f;
+constexpr float kHalfSeenCard = 0.5f;
+constexpr int kSeenGreen = 60;           // of 255: what a half see-through glowing card shows
+constexpr int kSeeThroughTolerance = 6;  // the clear surface's own reflection of the black sky
+
+// The clear, dark pond on a black bottom, with a half see-through green card lying flat at `height`.
+SceneDesc pond_with_card(float height) {
+  SceneDesc desc = clear_dark_pond();
+  desc.materials[1] = redgem::test::glowing_material(kBlackMaterial, 0.0f);
+  MaterialDesc card = redgem::test::glowing_material({0.0f, 1.0f, 0.0f, kHalfSeenCard}, 1.0f);
+  card.alpha_mode = AlphaMode::Blend;
+  desc.materials.push_back(card);
+  desc.meshes.push_back(plane_mesh(static_cast<int>(desc.materials.size()) - 1));
+  desc.nodes.push_back(plane_node("Card", static_cast<int>(desc.meshes.size()) - 1, height));
+  return desc;
+}
+
+// The middle of the pond with its water and without it.
+std::pair<::Color, ::Color> card_with_and_without_water(float height, const char* name, const char* drained_name) {
+  RenderStage stage;
+  SceneDesc desc = pond_with_card(height);
+  const ::Color covered = draw(stage, desc, name).at(kMiddle, kMiddle);
+  desc.nodes[0].mesh = kNoIndex;
+  return {covered, draw(stage, desc, drained_name).at(kMiddle, kMiddle)};
+}
+}  // namespace
+
+TEST_CASE("a see-through object under clear water is seen through it, as the bottom is") {
+  const auto [covered, drained] =
+      card_with_and_without_water(kUnderSurfaceCard, "water_card_under_surface", "water_card_under_drained");
+  REQUIRE(drained.g > kSeenGreen);
+  CHECK(std::abs(covered.g - drained.g) <= kSeeThroughTolerance);
+}
+
+TEST_CASE("a see-through object over the water is mixed over it once") {
+  const auto [covered, drained] =
+      card_with_and_without_water(kOverSurfaceCard, "water_card_over_surface", "water_card_over_drained");
+  REQUIRE(drained.g > kSeenGreen);
+  CHECK(std::abs(covered.g - drained.g) <= kSeeThroughTolerance);
+}
+
+TEST_CASE("where the water was a frame before does not decide what is under it now") {
+  constexpr float kRaisedWater = 0.4f;  // meters: over the card, which is under it in the first frame
+  RenderStage stage;
+  SceneDesc desc = pond_with_card(kOverSurfaceCard);
+  desc.nodes[0].local.position.y = kRaisedWater;
+  draw(stage, desc, "water_card_raised_water");
+  desc.nodes[0].local.position.y = 0.0f;
+  const ::Color covered = draw(stage, desc, "water_card_lowered_water").at(kMiddle, kMiddle);
+  desc.nodes[0].mesh = kNoIndex;
+  const ::Color drained = draw(stage, desc, "water_card_lowered_drained").at(kMiddle, kMiddle);
+  REQUIRE(drained.g > kSeenGreen);
+  CHECK(std::abs(covered.g - drained.g) <= kSeeThroughTolerance);
 }

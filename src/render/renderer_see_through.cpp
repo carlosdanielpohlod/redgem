@@ -53,8 +53,13 @@ bool marked(const std::vector<bool>& marks, int index) {
 
 void Renderer::Impl::draw_see_through(std::size_t first, Vec3 viewer) {
   gather_see_through(first, viewer);
-  if (see_through.empty()) return;
   render_math::sort_back_to_front(see_through);
+  if (camera_see_through) see_under_water();
+  if (see_through.empty()) return;
+  draw_see_through_pass(&Impl::draw_sorted_see_through);
+}
+
+void Renderer::Impl::draw_see_through_pass(void (Impl::*draw)(ObjectPass&)) {
   ObjectPass pass{begin_mesh_pass(shader, lit_instance_slot),
                   lit_uniforms.skinned,
                   lit_morph_locations(),
@@ -62,10 +67,62 @@ void Renderer::Impl::draw_see_through(std::size_t first, Vec3 viewer) {
                   {}};
   rlSetBlendMode(RL_BLEND_ALPHA);
   rlDisableDepthMask();
-  draw_sorted_see_through(pass);
+  (this->*draw)(pass);
   finish_lit_pass(pass);
   rlEnableDepthMask();
   end_mesh_pass();
+}
+
+// Water draws what it lets through from a copy of the picture made before it: the see-through
+// things under it are drawn in that picture first, and then left out where it covers them.
+void Renderer::Impl::see_under_water() {
+  if (sees_under_water()) draw_see_through_pass(&Impl::draw_under_water);
+  if (lit_features.water) capture_water_background();
+}
+
+// (Seen from under the water, its surface keeps no depth and what is under it shows anyway.)
+bool Renderer::Impl::sees_under_water() const {
+  return lit_features.water && underwater_amount(underwater) <= 0.0f && render_math::water_and_more(see_through);
+}
+
+// The see-through things (not the water) where they are behind the water's surface, from the eye.
+void Renderer::Impl::draw_under_water(ObjectPass& pass) {
+  draw_water_front(pass);
+  bind_for_the_frame(shader, lit_uniforms.water_front, kWaterDepthSlot, water_front.depth.id);
+  send(shader, lit_uniforms.below_water, render_math::kOn);
+  drawing_under_water = true;
+  draw_sorted_see_through(pass);
+  drawing_under_water = false;
+  send(shader, lit_uniforms.below_water, render_math::kOff);
+}
+
+// The depth of the water that comes out opaque, apart, with its waves (no colors).
+void Renderer::Impl::draw_water_front(ObjectPass& pass) {
+  ensure_water_front_target();
+  rlDrawRenderBatchActive();
+  rlEnableFramebuffer(water_front.id);
+  rlEnableDepthMask();  // (before the clear, which leaves the depth alone while its writes are off)
+  rlClearScreenBuffers();
+  set_color_writes(false);
+  send(shader, lit_uniforms.depth_only, render_math::kOn);
+  for (const render_math::SeeThroughDraw& draw : see_through) {
+    if (draw.water) draw_water_front_copies(draw, pass);
+  }
+  send(shader, lit_uniforms.depth_only, render_math::kOff);
+  set_color_writes(true);
+  rlDisableDepthMask();
+  rlEnableFramebuffer(drawing_framebuffer());
+}
+
+void Renderer::Impl::draw_water_front_copies(const render_math::SeeThroughDraw& draw, ObjectPass& pass) {
+  const InstanceRun run{slots.id, draw.first, draw.count};
+  face_by_winding(draw.mirrored, pass);
+  use_level_range(draw.range, pass);
+  use_mesh_shape(draw.mesh, pass);
+  for (const GpuPrimitive& part : meshes[static_cast<std::size_t>(draw.mesh)]) {
+    const WaterDesc* water = water_of(part, material_factors);
+    if (water != nullptr && !water_layer(water->flow)) draw_water_copies(part, run, pass);
+  }
 }
 
 void Renderer::Impl::draw_sorted_see_through(ObjectPass& pass) {
@@ -126,10 +183,10 @@ void Renderer::Impl::draw_see_through_copies(const render_math::SeeThroughDraw& 
   use_mesh_shape(draw.mesh, pass);
   for (const GpuPrimitive& part : meshes[static_cast<std::size_t>(draw.mesh)]) {
     if (!render_math::drawn_see_through(factors_of(part.material))) continue;
-    if (factors_of(part.material).water.enabled)
-      draw_water_surface(part, run, pass);
-    else
+    if (!factors_of(part.material).water.enabled)
       draw_primitive(part, run, pass);
+    else if (!drawing_under_water)
+      draw_water_surface(part, run, pass);
   }
 }
 

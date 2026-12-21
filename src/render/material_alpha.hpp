@@ -101,5 +101,7 @@ struct SeeThroughDraw {
 // Water first; then the farthest first, so that each is mixed over what lies behind it; at the
 // same distance, in the order they came.
 void sort_back_to_front(std::vector<SeeThroughDraw>& draws);
+// Whether there is water that comes out opaque and something else see-through, which may be under it.
+bool water_and_more(const std::vector<SeeThroughDraw>& draws);
 
 }  // namespace redgem::render_math

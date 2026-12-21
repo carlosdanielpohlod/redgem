@@ -14,9 +14,6 @@
 namespace redgem {
 namespace {
 using namespace render_detail;
-// These slots belong to the motion and particle programs in other passes; lit has them free.
-constexpr int kWaterDepthSlot = 14;
-constexpr int kWaterBackgroundSlot = 15;
 // A river's field (scene/river_field.hpp): past every slot the frame and materials take.
 constexpr int kWaterFieldSlot = 30;
 constexpr int kWaterFieldUnits = kWaterFieldSlot + 1;

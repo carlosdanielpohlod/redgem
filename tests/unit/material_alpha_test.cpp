@@ -203,6 +203,16 @@ TEST_CASE("a lake's water is drawn before every other see-through surface, a nea
   CHECK(meshes == std::vector<int>{1, 0, 2});
 }
 
+TEST_CASE("what is under a lake's water is drawn apart only when there is both water and something else") {
+  std::vector<SeeThroughDraw> draws = {{9.0f, 0, 0, 1}, {1.0f, 1, 1, 1}};
+  CHECK_FALSE(water_and_more(draws));  // no water
+  draws[1].water = true;
+  CHECK(water_and_more(draws));
+  draws[0].water = true;
+  CHECK_FALSE(water_and_more(draws));  // only water
+  CHECK_FALSE(water_and_more({}));
+}
+
 TEST_CASE("the cover pass leaves out what the see-through pass leaves out") {
   const MaterialDesc glass = material(AlphaMode::Blend, false);
   const AlphaTest see_through = alpha_test(glass, kWind, AlphaPass::SeeThrough);

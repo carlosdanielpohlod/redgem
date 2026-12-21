@@ -105,6 +105,10 @@ inline constexpr int kSkyReflectanceSlot = 13;
 inline constexpr int kSceneDepthSlot = 14;     // what soft particles fade into
 inline constexpr int kMorphTexelSlot = 16;     // every mesh part's shape-key deltas (morph_shapes.hpp)
 inline constexpr int kPreviousTexelSlot = 15;  // the last frame's records and bones (temporal anti-aliasing)
+// These slots belong to the motion and particle programs in other passes; lit has them free. The
+// depth slot holds the water's surface while what is under it is drawn (see draw_under_water).
+inline constexpr int kWaterDepthSlot = 14;
+inline constexpr int kWaterBackgroundSlot = 15;
 // A terrain's three texture arrays (colors, surfaces, weights) take this slot and the two after it.
 inline constexpr int kTerrainTextureSlot = 17;
 inline constexpr int kTerrainSurfaceSlot = kTerrainTextureSlot + 1;
@@ -448,6 +452,8 @@ struct Renderer::Impl {
   bool water_ripple_uniforms_dirty = false;
   std::size_t see_through_slots_first = 0;
   RenderTexture2D water_background{};  // immutable opaque color and depth for the water pass
+  RenderTexture2D water_front{};       // the depth of the water's surface alone (see draw_water_front)
+  bool drawing_under_water = false;    // see-through things under the water are drawn, not the water
   // Rivers' fields (scene/river_field.hpp) on the card, made as a river is first drawn; each kept
   // alive here so no other field comes to have its address.
   std::unordered_map<const FlowField*, unsigned int> water_fields;
@@ -807,6 +813,7 @@ struct Renderer::Impl {
   // draws one sample a pixel from then on.
   void resolve_samples();
   void ensure_water_target();
+  void ensure_water_front_target();
   void capture_water_background();
   void send_water(const WaterDesc& water, render_math::AlphaPass pass);
   void send_water_field(const std::shared_ptr<const FlowField>& field);
@@ -1192,6 +1199,14 @@ struct Renderer::Impl {
   void draw_sorted_see_through(ObjectPass& pass);
   // How far a see-through draw is, to sort them back to front (water layers go last).
   void draw_see_through_copies(const render_math::SeeThroughDraw& draw, ObjectPass& pass);
+  // One pass of the lit program over see-through things, mixing them in and writing no depth.
+  void draw_see_through_pass(void (Impl::*draw)(ObjectPass&));
+  // Before the camera's water is drawn: what is under it, and the copy of the picture it reads.
+  void see_under_water();
+  bool sees_under_water() const;
+  void draw_under_water(ObjectPass& pass);
+  void draw_water_front(ObjectPass& pass);
+  void draw_water_front_copies(const render_math::SeeThroughDraw& draw, ObjectPass& pass);
 
   // --- Scattered copies (renderer_scatter.cpp) -------------------------------------------------
 
