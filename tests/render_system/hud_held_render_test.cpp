@@ -21,6 +21,8 @@ constexpr unsigned char kDark = 70;
 constexpr unsigned char kSome = 80;  // a channel half of a mix shows at least this much
 constexpr float kOpaque = 1.0f;
 constexpr float kHalfSeen = 0.5f;
+constexpr long long kKeptFrame = 7;   // the frame a picture is kept in
+constexpr long long kOtherFrame = 9;  // a frame whose hold was never painted
 
 bool red(::Color c) { return c.r > kBright && c.g < kDark && c.b < kDark; }
 bool blue(::Color c) { return c.b > kBright && c.r < kDark && c.g < kDark; }
@@ -39,9 +41,10 @@ HudItem rect(int y, int height, redgem::Color color) {
   return item;
 }
 
-HudItem kind(HudItem::Kind what, float alpha = kOpaque) {
+HudItem kind(HudItem::Kind what, float alpha = kOpaque, long long frame = 0) {
   HudItem item;
   item.kind = what;
+  item.kept_frame = frame;
   item.width = kPictureSide;
   item.height = kPictureSide;
   item.color = {1.0f, 1.0f, 1.0f, alpha};
@@ -77,4 +80,14 @@ TEST_CASE("a kept picture is drawn the right way up") {
 TEST_CASE("before anything is kept, a kept picture draws nothing") {
   RenderStage stage;
   CHECK(blue(blue_under_held(stage, kOpaque, "held_nothing").at(kMiddle, kMiddle)));
+}
+
+TEST_CASE("a kept picture is drawn only for the frame that kept it") {
+  RenderStage stage;
+  stage.draw_hud({rect(0, kPictureSide, kRed), kind(HudItem::Kind::Hold, kOpaque, kKeptFrame)}, "held_frame_kept");
+  const auto under = [&](long long frame, const char* name) {
+    return stage.draw_hud({rect(0, kPictureSide, kBlue), kind(HudItem::Kind::Held, kOpaque, frame)}, name);
+  };
+  CHECK(red(under(kKeptFrame, "held_frame_same").at(kMiddle, kMiddle)));
+  CHECK(blue(under(kOtherFrame, "held_frame_other").at(kMiddle, kMiddle)));
 }

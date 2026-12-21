@@ -108,22 +108,26 @@ void Renderer::Impl::draw_hud_image(const HudItem& item) {
                  {0.0f, 0.0f}, 0.0f, to_raylib(item.color));
 }
 
-void Renderer::Impl::hold_picture() {
+void Renderer::Impl::hold_picture(const HudItem& item) {
   rlDrawRenderBatchActive();  // (what was drawn so far is in the target)
   const unsigned int drawn = rlGetActiveFramebuffer();
-  const int width = rlGetFramebufferWidth();
-  const int height = rlGetFramebufferHeight();
+  const auto [width, height] = render_detail::drawn_sides();
   if (held_picture.texture.width != width || held_picture.texture.height != height) {
     if (render_detail::loaded(held_picture)) UnloadRenderTexture(held_picture);
     held_picture = LoadRenderTexture(width, height);
   }
   render_detail::copy_buffer(drawn, held_picture.id, width, height, render_detail::Buffer::Color);
   rlEnableFramebuffer(drawn);  // (drawn into again, the target it was: read and written)
+  held_frame = item.kept_frame;
+}
+
+bool Renderer::Impl::keeps_picture_of(long long frame) const {
+  return render_detail::loaded(held_picture) && held_frame == frame;
 }
 
 // (A target's picture is stored bottom row first: read upside down.)
 void Renderer::Impl::draw_held_picture(const HudItem& item) {
-  if (!render_detail::loaded(held_picture)) return;
+  if (!keeps_picture_of(item.kept_frame)) return;
   const Texture2D& picture = held_picture.texture;
   const Rectangle whole{0.0f, 0.0f, static_cast<float>(picture.width), -static_cast<float>(picture.height)};
   const Rectangle over{static_cast<float>(item.x), static_cast<float>(item.y), static_cast<float>(item.width),
@@ -133,7 +137,7 @@ void Renderer::Impl::draw_held_picture(const HudItem& item) {
 
 bool Renderer::Impl::draw_kept(const HudItem& item) {
   if (item.kind == HudItem::Kind::Hold) {
-    hold_picture();
+    hold_picture(item);
   } else if (item.kind == HudItem::Kind::Held) {
     draw_held_picture(item);
   } else {

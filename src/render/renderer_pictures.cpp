@@ -50,6 +50,7 @@ void Renderer::Impl::release_ui_images() {
   ui_images.clear();
   if (loaded(held_picture)) UnloadRenderTexture(held_picture);
   held_picture = RenderTexture2D{};
+  held_frame = render_detail::kNoHeldFrame;
 }
 
 }  // namespace redgem

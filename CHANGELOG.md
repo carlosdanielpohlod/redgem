@@ -26,7 +26,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 ### Added
 
 - `Camera.cut_to(camera, dissolve: seconds)`: a cut that dissolves, the old view (held still)
-  fading out over the new camera's, under the UI, also while paused.
+  fading out over the new camera's, under the UI, also while paused. A cut started during another
+  goes on from what that one showed, with no jump.
 - Leaves lit from behind follow a translucency map: the material's custom property
   `translucency_map` (a texture whose red says where light comes through) or
   `KHR_materials_diffuse_transmission`'s texture and factor, so veins and thick parts glow less.

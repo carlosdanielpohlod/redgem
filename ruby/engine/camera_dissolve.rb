@@ -4,24 +4,32 @@ module Camera
   # seen through the new camera, under that picture, which fades out over the dissolve. The old
   # view is held still as it fades (the renderer draws one camera a frame). It counts the game's
   # unscaled time, so it plays on while the game is paused, and it lies under the UI. A newer cut,
-  # or Camera.main =, stops it at once.
+  # or Camera.main =, stops it at once. Started during another cut, the picture it keeps is what
+  # that cut showed: as dark, and with the view another dissolve held, as faded.
   class Dissolve < Behaviour
     WHOLE = 1.0
 
-    # Starts the dissolve over, `seconds` long. Returns it.
-    def begin_dissolve(seconds)
+    # A picture a cut shows of one kept: how opaque (0 to 255), and the frame it was kept in.
+    Held = Struct.new(:alpha, :frame)
+    NOTHING_HELD = Held.new(0, 0).freeze
+
+    # How dark the picture is before it is kept (it is kept dark: none after).
+    attr_reader :darkness
+
+    # Starts the dissolve over, `seconds` long, from a picture that dark and with that held picture
+    # over it (a cut it takes over from). Returns it.
+    def begin_dissolve(seconds, darkness = 0.0, held = NOTHING_HELD)
       @seconds = seconds
       @elapsed = 0.0
-      @held_at = nil
-      @switched = false
-      @playing = true
-      self
+      @darkness = darkness
+      @held_before = held
+      restart
     end
 
     def playing? = @playing && game_object.alive? && newest?
 
-    # A dissolve never darkens the picture (a cut through black started during one starts from it).
-    def darkness = 0.0
+    # The held picture it shows now (what a cut taking over goes on fading out).
+    def held = @held_at ? Held.new(held_alpha, @held_at) : @held_before
 
     def update(_dt)
       return unless playing?
@@ -30,18 +38,35 @@ module Camera
 
       switch
       @elapsed += Time.unscaled_delta
-      Camera.__show_held(held_alpha)
+      Camera.__show_held(held_alpha, @held_at)
       @playing = share < WHOLE
     end
 
     private
 
+    def restart
+      @held_at = nil
+      @switched = false
+      @playing = true
+      self
+    end
+
     def newest? = Camera.__cut.equal?(self)
 
-    # Keeps this frame's picture of the world, and shows it whole this frame.
+    # Keeps this frame's picture of the world, as the cut taken over left it, and shows it whole.
     def hold
       Camera.__hold_picture
+      show_before
       @held_at = Time.frame
+      @darkness = 0.0
+    end
+
+    # What the cut taken over showed, drawn before the hold (each is put under all drawn so far: the
+    # held picture under the darkness).
+    def show_before
+      alpha = (@darkness * UI::OPAQUE).round
+      Camera.__darken(alpha) if alpha.positive?
+      Camera.__show_held(@held_before.alpha, @held_before.frame) if @held_before.alpha.positive?
     end
 
     def switch

@@ -892,7 +892,9 @@ scene's first camera, and so does the game when the chosen camera is destroyed.
 A dissolve keeps the frame it starts in: from the next frame the game is seen through the new
 camera, under that picture, which fades out over the dissolve's seconds. The old view is held
 still while it fades (the game is drawn through one camera a frame), and like the black it lies
-under the UI. A cut takes a fade or a dissolve, not both.
+under the UI. A cut takes a fade or a dissolve, not both. A cut started while another plays goes on
+from what that one shows: a dissolve keeps the picture as dark as a fade had it, or with the view
+an earlier dissolve held as faded; a fade darkens over a held view, which is gone by its darkest.
 
 `Camera.main` and everything above act on the camera switched to: `follow`, `orbit` and `shake`
 move it. The camera left behind stays where it was, and takes up its follow or orbit again when

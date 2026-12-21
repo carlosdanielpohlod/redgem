@@ -39,6 +39,9 @@ struct HudItem {
   PicturePart part;  // the part of an image drawn (the whole of it unless a script says)
   Color color;       // a gradient's top; what an image is tinted with
   Color bottom;      // a gradient's bottom
+  // Hold: the frame whose picture it keeps; Held: the frame whose kept picture it draws (nothing
+  // when the renderer keeps another, say a hold that was never painted).
+  long long kept_frame = 0;
 };
 
 // One of the controls a touch screen shows, as a see-through circle.

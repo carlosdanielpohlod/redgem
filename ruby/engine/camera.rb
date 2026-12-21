@@ -70,14 +70,15 @@ module Camera
 
   def self.__fade_to(camera, seconds)
     __check(camera, "Camera.cut_to")
-    dark = __darkness
-    @cut = (camera.get_component(Cut) || camera.add_component(Cut)).begin_fade(seconds, dark)
+    cut = camera.get_component(Cut) || camera.add_component(Cut)
+    @cut = cut.begin_fade(seconds, __darkness, __held)
     camera
   end
 
   def self.__dissolve_to(camera, seconds)
     __check(camera, "Camera.cut_to")
-    @cut = (camera.get_component(Dissolve) || camera.add_component(Dissolve)).begin_dissolve(seconds)
+    dissolve = camera.get_component(Dissolve) || camera.add_component(Dissolve)
+    @cut = dissolve.begin_dissolve(seconds, __darkness, __held)
     camera
   end
 
@@ -86,6 +87,9 @@ module Camera
 
   # How dark the cut playing has the picture, 0 to 1 (0 when none plays).
   def self.__darkness = cutting? ? @cut.darkness : 0.0
+
+  # The held picture the cut playing shows over the view (a dissolve's), if any.
+  def self.__held = cutting? ? @cut.held : Dissolve::NOTHING_HELD
 
   # The cut playing now, if any (the newest: an older one stops when it sees it is not).
   def self.__cut = @cut
