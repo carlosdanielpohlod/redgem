@@ -580,9 +580,15 @@ jobs:
         run: |
           $installer = Join-Path $PWD "dist\release\redgem-windows-x86_64-installer.exe"
           Start-Process -Wait $installer -ArgumentList "/S"
-          $version = & "C:\Program Files\RedGem\redgem.exe" --version
+          # The editor is a windowed program: PowerShell neither waits for one nor reads what it
+          # prints, so it is started, waited for, and its output sent to a file.
+          $said = Join-Path $env:RUNNER_TEMP "redgem-version.txt"
+          $run = Start-Process -Wait -PassThru -NoNewWindow `
+            "C:\Program Files\RedGem\redgem.exe" -ArgumentList "--version" `
+            -RedirectStandardOutput $said
+          $version = Get-Content -Raw $said
           Write-Host $version
-          if ($LASTEXITCODE -ne 0 -or $version -notmatch "RedGem") {
+          if ($run.ExitCode -ne 0 -or $version -notmatch "RedGem") {
             throw "the installed editor did not say its version"
           }
           Start-Process -Wait "C:\Program Files\RedGem\Uninstall.exe" `
