@@ -71,6 +71,7 @@ std::map<Edge, int> edge_counts(const std::vector<BlendTriangle>& triangles) {
 // The triangulation as it grows: its triangles (counterclockwise) and the corners round it
 // (counterclockwise), over the spots.
 struct Mesh {
+  // cppcheck-suppress uninitMemberVarNoCtor ; a reference: whoever makes one has to give it
   const std::vector<Spot>& spots;
   std::vector<BlendTriangle> triangles;
   std::vector<std::size_t> hull;
