@@ -1,8 +1,10 @@
-// Switching cameras in a headless game: Camera.main = and Camera.cut_to, at once and through
-// black, back again, while paused, and what a new scene starts with.
+// Switching cameras in a headless game: Camera.main = and Camera.cut_to, at once, through black
+// and dissolving, back again, while paused, and what a new scene starts with.
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <vector>
@@ -225,6 +227,83 @@ TEST_CASE("the black of a cut goes under all the UI of the frame") {
   CHECK(cover.color.r == 0.0f);
   CHECK(cover.color.a > 0.8f);
   CHECK(screen.seen.back().width == kMarkSize);
+}
+
+// The items of a kind in what the UI drew over the last frame.
+std::size_t count_of(const std::vector<HudItem>& hud, HudItem::Kind kind) {
+  return static_cast<std::size_t>(
+      std::count_if(hud.begin(), hud.end(), [kind](const HudItem& item) { return item.kind == kind; }));
+}
+
+TEST_CASE("a dissolve keeps the old view, sees through the new camera from the next frame, and fades it out") {
+  constexpr float kNearlyWhole = 0.95f;
+  constexpr float kQuarterGoneLow = 0.65f;
+  constexpr float kQuarterGoneHigh = 0.85f;
+  TempGame game(kGame);
+  HudPresenter screen;
+  auto engine = game_on(game, two_camera_scene(), screen);
+  ruby(*engine, "Camera.cut_to(Scene.find('Security'), dissolve: 1.0)");
+  CHECK(says(*engine, "Camera.cutting? && Camera.__darkness == 0.0"));
+  frames(*engine, 1);  // the frame that keeps the old view: still drawn through it
+  CHECK(seen_through(*engine, "Camera"));
+  REQUIRE(screen.seen.size() >= 2);
+  CHECK(screen.seen[0].kind == HudItem::Kind::Hold);
+  CHECK(screen.seen[1].kind == HudItem::Kind::Held);
+  CHECK(screen.seen[1].width == kScreen.width);
+  CHECK(screen.seen[1].color.a == 1.0f);
+
+  frames(*engine, 1);
+  CHECK(seen_through(*engine, "Security"));
+  REQUIRE_FALSE(screen.seen.empty());
+  CHECK(count_of(screen.seen, HudItem::Kind::Hold) == 0);
+  CHECK(screen.seen.front().kind == HudItem::Kind::Held);
+  CHECK(screen.seen.front().color.a > kNearlyWhole);
+  frames(*engine, kQuarterWay);
+  CHECK(screen.seen.front().color.a > kQuarterGoneLow);
+  CHECK(screen.seen.front().color.a < kQuarterGoneHigh);
+
+  frames(*engine, kPastTheEnd);
+  CHECK(says(*engine, "!Camera.cutting?"));
+  CHECK(count_of(screen.seen, HudItem::Kind::Held) == 0);
+  CHECK(seen_through(*engine, "Security"));
+  CHECK(engine->scripts().error_count() == 0);
+}
+
+TEST_CASE("a dissolve plays while paused, and a cut through black or Camera.main = stops it") {
+  TempGame game(kGame);
+  NullPresenter screen(kScreen);
+  auto engine = game_on(game, two_camera_scene(), screen);
+  ruby(*engine, "Time.scale = 0; Camera.cut_to(Scene.find('Security'), dissolve: 0.5)");
+  frames(*engine, kOneSecond);
+  CHECK(seen_through(*engine, "Security"));
+  CHECK(says(*engine, "!Camera.cutting?"));
+
+  ruby(*engine, "$dissolve = Camera.cut_to(Scene.find('Camera'), dissolve: 1.0).get_component(Camera::Dissolve)");
+  frames(*engine, kFewFrames);
+  ruby(*engine, "Camera.cut_to(Scene.find('Security'), fade: 1.0)");  // from no darkness at all
+  CHECK(says(*engine, "!$dissolve.playing? && Camera.__darkness == 0.0"));
+  frames(*engine, kPastTheEnd);
+  CHECK(seen_through(*engine, "Security"));
+
+  ruby(*engine, "Camera.cut_to(Scene.find('Camera'), dissolve: 1.0)");
+  frames(*engine, kFewFrames);
+  ruby(*engine, "Camera.main = Scene.find('Security')");
+  CHECK(says(*engine, "!Camera.cutting?"));
+  frames(*engine, kFewFrames);
+  CHECK(seen_through(*engine, "Security"));
+  CHECK(engine->scripts().error_count() == 0);
+}
+
+TEST_CASE("a cut takes a fade or a dissolve, not both, and no dissolve below none") {
+  TempGame game(kGame);
+  NullPresenter screen(kScreen);
+  auto engine = game_on(game, two_camera_scene(), screen);
+  CHECK(error_of(*engine, "Camera.cut_to(Scene.find('Security'), fade: 1, dissolve: 1)").find("not both") !=
+        std::string::npos);
+  CHECK(error_of(*engine, "Camera.cut_to(Scene.find('Security'), dissolve: -1)").find("dissolve") != std::string::npos);
+  CHECK(error_of(*engine, "Camera.cut_to(Scene.find('Hero'), dissolve: 1)").find("holds no camera") !=
+        std::string::npos);
+  CHECK(seen_through(*engine, "Camera"));
 }
 
 TEST_CASE("the helpers move the camera the game is seen through, and wait on the one it left") {

@@ -951,6 +951,8 @@ struct Renderer::Impl {
   // The picture UI.image or a particle asks for, cached on first use. Missing files use a
   // checkerboard and are reported once; null means the GPU could not allocate a texture.
   const Texture2D* ui_image(const std::string& name);
+  // A frame's picture kept for the frames after (HudItem::Kind::Hold): what a dissolve fades out of.
+  RenderTexture2D held_picture{};
   void release_ui_images();
 
   // --- A frame (renderer_frame.cpp) -------------------------------------------------------------
@@ -1605,6 +1607,11 @@ struct Renderer::Impl {
   // How wide a text is drawn, in whole pixels, with a font chain ("" for the built-in face).
   int laid_text_width(const std::string& text, int size, const std::string& font);
   void draw_hud_image(const HudItem& item);
+  // Keeps what the target drawn into shows now in held_picture (HudItem::Kind::Hold).
+  void hold_picture();
+  void draw_held_picture(const HudItem& item);
+  // Keeps the picture, or draws what was kept (a dissolve's): false for any other item.
+  bool draw_kept(const HudItem& item);
   // Draws a text, a rectangle or an image, or starts or ends a clip; returns whether what follows
   // is clipped (`clipped`: whether it was before).
   bool draw_hud_item(const HudItem& item, bool clipped);

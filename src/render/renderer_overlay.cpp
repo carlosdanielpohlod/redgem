@@ -108,9 +108,43 @@ void Renderer::Impl::draw_hud_image(const HudItem& item) {
                  {0.0f, 0.0f}, 0.0f, to_raylib(item.color));
 }
 
+void Renderer::Impl::hold_picture() {
+  rlDrawRenderBatchActive();  // (what was drawn so far is in the target)
+  const unsigned int drawn = rlGetActiveFramebuffer();
+  const int width = rlGetFramebufferWidth();
+  const int height = rlGetFramebufferHeight();
+  if (held_picture.texture.width != width || held_picture.texture.height != height) {
+    if (render_detail::loaded(held_picture)) UnloadRenderTexture(held_picture);
+    held_picture = LoadRenderTexture(width, height);
+  }
+  render_detail::copy_buffer(drawn, held_picture.id, width, height, render_detail::Buffer::Color);
+  rlEnableFramebuffer(drawn);  // (drawn into again, the target it was: read and written)
+}
+
+// (A target's picture is stored bottom row first: read upside down.)
+void Renderer::Impl::draw_held_picture(const HudItem& item) {
+  if (!render_detail::loaded(held_picture)) return;
+  const Texture2D& picture = held_picture.texture;
+  const Rectangle whole{0.0f, 0.0f, static_cast<float>(picture.width), -static_cast<float>(picture.height)};
+  const Rectangle over{static_cast<float>(item.x), static_cast<float>(item.y), static_cast<float>(item.width),
+                       static_cast<float>(item.height)};
+  DrawTexturePro(picture, whole, over, {0.0f, 0.0f}, 0.0f, to_raylib(item.color));
+}
+
+bool Renderer::Impl::draw_kept(const HudItem& item) {
+  if (item.kind == HudItem::Kind::Hold) {
+    hold_picture();
+  } else if (item.kind == HudItem::Kind::Held) {
+    draw_held_picture(item);
+  } else {
+    return false;
+  }
+  return true;
+}
+
 bool Renderer::Impl::draw_hud_item(const HudItem& item, bool clipped) {
   if (is_clip(item.kind)) return clip_hud(item);
-  draw_hud_picture(item);
+  if (!draw_kept(item)) draw_hud_picture(item);
   return clipped;
 }
 

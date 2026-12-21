@@ -47,16 +47,37 @@ module Camera
   end
 
   # Cuts to another camera. With a fade (seconds), the picture goes to black over its first half,
-  # is seen through the new camera from the darkest frame, and comes back over the second half; it
-  # plays on while the game is paused. Without one it cuts at once. A cut started while another
-  # plays darkens on from where that one is. Returns the camera.
-  def self.cut_to(camera, fade: 0.0)
-    seconds = __number(fade, "Camera.cut_to fade", 0.0)
-    return self.main = camera if seconds.zero?
+  # is seen through the new camera from the darkest frame, and comes back over the second half. With
+  # a dissolve (seconds) instead, the old view, held still, fades out over the new one. Either plays
+  # on while the game is paused; without one it cuts at once. A cut started while another plays
+  # darkens on from where that one is. Returns the camera.
+  #   Camera.cut_to(tower_camera, dissolve: 1.5)
+  def self.cut_to(camera, fade: 0.0, dissolve: 0.0)
+    fade = __number(fade, "Camera.cut_to fade", 0.0)
+    dissolve = __number(dissolve, "Camera.cut_to dissolve", 0.0)
+    __one_way(fade, dissolve)
+    return __dissolve_to(camera, dissolve) if dissolve.positive?
+    return self.main = camera if fade.zero?
 
+    __fade_to(camera, fade)
+  end
+
+  def self.__one_way(fade, dissolve)
+    return unless fade.positive? && dissolve.positive?
+
+    raise ArgumentError, "Camera.cut_to takes a fade or a dissolve, not both"
+  end
+
+  def self.__fade_to(camera, seconds)
     __check(camera, "Camera.cut_to")
     dark = __darkness
     @cut = (camera.get_component(Cut) || camera.add_component(Cut)).begin_fade(seconds, dark)
+    camera
+  end
+
+  def self.__dissolve_to(camera, seconds)
+    __check(camera, "Camera.cut_to")
+    @cut = (camera.get_component(Dissolve) || camera.add_component(Dissolve)).begin_dissolve(seconds)
     camera
   end
 

@@ -967,9 +967,9 @@ module Camera
   # sees the game through another camera object at once (a cut in progress stops); nil goes back to the scene's first; a scene loaded anew starts at its first
   %a{redgem:experimental}
   def self.main=: (GameObject | nil camera) -> (GameObject | nil)
-  # cuts to another camera; with a fade (seconds), through black: darker over its first half, cut at the darkest frame, back over the second half, also while paused; returns the camera
+  # cuts to another camera; with a fade (seconds), through black: darker over its first half, cut at the darkest frame, back over the second half; with a dissolve (seconds) instead, the old view, held still, fades out over the new one; either plays on while paused; returns the camera
   %a{redgem:experimental}
-  def self.cut_to: (GameObject camera, ?fade: Numeric) -> GameObject
+  def self.cut_to: (GameObject camera, ?fade: Numeric, ?dissolve: Numeric) -> GameObject
   # whether a cut with a fade is still playing
   %a{redgem:experimental}
   def self.cutting?: () -> bool

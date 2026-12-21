@@ -21,7 +21,9 @@ struct PicturePart {
 // where what follows is drawn (UI.clip): only inside a box (Clip, x/y/width/height), or anywhere
 // again (Unclip).
 struct HudItem {
-  enum class Kind { Text, Rect, Gradient, Image, Clip, Unclip };
+  // Hold keeps what the frame's picture shows so far (the world, under the UI) for the frames
+  // after; Held draws what was kept, over its rectangle, tinted (a dissolve: Camera.cut_to).
+  enum class Kind { Text, Rect, Gradient, Image, Clip, Unclip, Hold, Held };
   Kind kind = Kind::Text;
   std::string text;  // the text, or the image's name (a file in the game's images/ folder)
   std::string font;  // UI text face in fonts/, or a chain of them (font_chain.hpp); empty: the built-in face

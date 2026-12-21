@@ -48,6 +48,8 @@ void Renderer::Impl::release_ui_images() {
     if (loaded(picture)) UnloadTexture(picture);
   }
   ui_images.clear();
+  if (loaded(held_picture)) UnloadRenderTexture(held_picture);
+  held_picture = RenderTexture2D{};
 }
 
 }  // namespace redgem
