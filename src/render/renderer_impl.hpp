@@ -95,6 +95,16 @@ inline constexpr int kNoMaterialYet = -2;    // no material index (kNoIndex is t
 inline constexpr ::Color kWhite{config::kMaxColorByte, config::kMaxColorByte, config::kMaxColorByte,
                                 config::kMaxColorByte};  // also the tint that leaves a drawn texture unchanged
 inline constexpr ::Color kBlack{0, 0, 0, config::kMaxColorByte};
+// What a material's leaves let through on average by their translucency map (Impl::leaf_through),
+// and the textures it was worked out from (0: none), so that it is worked out again only when they
+// change: none for a material that cannot be foliage.
+struct LeafThrough {
+  unsigned int map = 0;
+  unsigned int color = 0;
+  int channel = 0;
+  float mean = 1.0f;
+};
+
 // Texture slots no material uses: bound once per frame.
 inline constexpr int kLocalShadowTextureSlot = 8;  // the atlas of point and spot lights' shadows
 inline constexpr int kReflectionTextureSlot = 9;
@@ -562,9 +572,9 @@ struct Renderer::Impl {
   EmissionOverrides emission_overrides;        // what scripts change of their glow, by name
   std::vector<int> planted_meshes;             // the meshes scattered copies may be drawn with
   std::vector<bool> skinned_materials;         // per material: a part a skeleton moves is drawn with it
-  // Per material: how much light its leaves let through on average by its translucency map, 1
-  // without one (render/leaf_through.hpp): all over its impostors, drawn without the map.
-  std::vector<float> leaf_through;
+  // Per material: how much light its leaves let through on average by its translucency map
+  // (render/leaf_through.hpp), all over its impostors, drawn without the map.
+  std::vector<render_detail::LeafThrough> leaf_through;
   const MaterialDesc fallback_factors;  // of parts without a material: white dielectric
   Material fallback_material{};
   std::vector<std::vector<GpuPrimitive>> meshes;  // per MeshDesc
@@ -880,6 +890,7 @@ struct Renderer::Impl {
   void refresh_material_values(const SceneDesc& desc);
   // Works leaf_through out again for the materials whose map or color picture changed.
   void note_leaf_through(const SceneDesc& desc);
+  render_detail::LeafThrough leaf_key(const MaterialDesc& material) const;
   float leaf_through_of(const SceneDesc& desc, std::size_t material) const;
   float leaf_through_at(int material) const;  // (1 for none)
   Material make_material(redgem::Color base_color) const;

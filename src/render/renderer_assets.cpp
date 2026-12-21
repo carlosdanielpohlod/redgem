@@ -63,17 +63,9 @@ render_math::RgbaPicture rgba_of(const Image& picture) {
   return {static_cast<const std::uint8_t*>(picture.data), picture.width, picture.height};
 }
 
-// Whether a material's leaves let light through as they did: the same map, read the same way, over
-// the same leaves.
-bool same_leaf_map(const MaterialDesc& was, const MaterialDesc& now) {
-  return was.translucency_image == now.translucency_image && was.translucency_channel == now.translucency_channel &&
-         was.base_color_image == now.base_color_image && was.alpha_mode == now.alpha_mode &&
-         was.alpha_cutoff == now.alpha_cutoff;
-}
-
-// Where a material's color picture counts as leaf: at its cutoff, everywhere for an opaque one.
-float leaf_cutoff(const MaterialDesc& material) {
-  return material.alpha_mode == AlphaMode::Opaque ? 0.0f : material.alpha_cutoff;
+// Whether a material's leaves let light through by the same textures, read the same way.
+bool same_leaf_textures(const render_detail::LeafThrough& was, const render_detail::LeafThrough& now) {
+  return was.map == now.map && was.color == now.color && was.channel == now.channel;
 }
 
 // A skinned piece's joints, where the lit shader takes them (vertexBoneIds), 16 bits each. The
@@ -349,29 +341,41 @@ void Renderer::Impl::upload_new_materials(const SceneDesc& desc) {
 }
 
 void Renderer::Impl::note_leaf_through(const SceneDesc& desc) {
-  leaf_through.resize(desc.materials.size(), render_math::kAllLeafThrough);
+  leaf_through.resize(desc.materials.size());
   for (std::size_t i = 0; i < desc.materials.size(); ++i) {
-    const bool known = i < loaded_factors.size() && same_leaf_map(loaded_factors[i], desc.materials[i]);
-    if (!known) leaf_through[i] = leaf_through_of(desc, i);
+    render_detail::LeafThrough now = leaf_key(desc.materials[i]);
+    if (same_leaf_textures(leaf_through[i], now)) continue;
+    now.mean = now.map != 0 ? leaf_through_of(desc, i) : render_math::kAllLeafThrough;
+    leaf_through[i] = now;
   }
 }
 
+render_detail::LeafThrough Renderer::Impl::leaf_key(const MaterialDesc& material) const {
+  const auto id_of = [this](int image) {
+    return has_texture(textures, image) ? textures[static_cast<std::size_t>(image)].id : 0U;
+  };
+  if (!render_math::could_be_foliage(material) || id_of(material.translucency_image) == 0) return {};
+  return {id_of(material.translucency_image), id_of(material.base_color_image), material.translucency_channel,
+          render_math::kAllLeafThrough};
+}
+
+// (The leaves are where the color picture's alpha reaches the usual cutoff: what the material cuts
+// at changes the mean little, and changing it does not read the pictures again.)
 float Renderer::Impl::leaf_through_of(const SceneDesc& desc, std::size_t material) const {
   const MaterialDesc& factors = desc.materials[material];
-  if (!is_index_of(factors.translucency_image, desc.images.size())) return render_math::kAllLeafThrough;
   Image map = cpu_picture(desc, textures, factors.translucency_image);
   if (IsImageValid(map)) ImageFormat(&map, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
   Image color = base_picture(desc, textures, static_cast<int>(material));
   const float mean =
-      render_math::mean_leaf_through(rgba_of(map), factors.translucency_channel, rgba_of(color), leaf_cutoff(factors));
+      render_math::mean_leaf_through(rgba_of(map), factors.translucency_channel, rgba_of(color), kDefaultAlphaCutoff);
   UnloadImage(map);
   UnloadImage(color);
   return mean;
 }
 
 float Renderer::Impl::leaf_through_at(int material) const {
-  return is_index_of(material, leaf_through.size()) ? leaf_through[static_cast<std::size_t>(material)]
-                                                    : render_math::kAllLeafThrough;
+  if (!is_index_of(material, leaf_through.size())) return render_math::kAllLeafThrough;
+  return leaf_through[static_cast<std::size_t>(material)].mean;
 }
 
 void Renderer::Impl::refresh_material_values(const SceneDesc& desc) {
@@ -505,6 +509,7 @@ void Renderer::Impl::release_assets() {
   materials.clear();
   material_factors.clear();
   loaded_factors.clear();
+  leaf_through.clear();
   skinned_materials.clear();
   planted_meshes.clear();  // (the next scene's meshes are other ones)
 }

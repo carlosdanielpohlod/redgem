@@ -98,6 +98,16 @@ TEST_CASE("texture references shift everywhere in a material, extensions include
   CHECK(imported[kName] == "Wood");
 }
 
+TEST_CASE("the textures a material's custom properties name shift too: its skin mask and translucency map") {
+  json material = {{"extras", {{"skin_mask", kLocal}, {"translucency_map", kOtherLocal}, {"foliage", true}}}};
+  const json imported = imported_material(material, json_offsets());
+  CHECK(imported["extras"]["skin_mask"] == kLocal + kTexturesInScene);
+  CHECK(imported["extras"]["translucency_map"] == kOtherLocal + kTexturesInScene);
+  CHECK(imported["extras"]["foliage"] == true);
+  const json plain = imported_material(json{{kName, "Wood"}}, json_offsets());
+  CHECK_FALSE(plain.contains("extras"));
+}
+
 TEST_CASE("the extensions of a model are added to the scene's without repeats") {
   json scene = {{kExtensionsUsed, {kLightsExtension}}};
   const json model = {{kExtensionsUsed, {kLightsExtension, kClearcoat}}};

@@ -359,6 +359,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A model imported into a scene in the editor keeps its skin mask (and translucency map): the
+  texture its custom property names by number now moves with the model's textures.
 - See-through objects (glass, leaves, hair cards) under clear water are seen through it, bent and
   tinted as the bottom is, in place of vanishing at its surface.
 - So are particles under clear water (bubbles, sparks, glowing ones too).
