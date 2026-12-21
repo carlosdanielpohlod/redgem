@@ -15,6 +15,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-21
+
 ### Migrating
 
 - An object hidden only so its own mesh is not drawn, with visible objects under it (an invisible
@@ -22,6 +24,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   `collider_only = true` in place of `visible = false`: its mesh still sizes the collider and is not
   drawn, and what is under it is. The fps template's `Player` and `Bot` do so. Games that hide no
   such parent need no change.
+- `Water.height_at`, `Water.depth_at` and `Water.under?` answer with the waves on, and waves now lift and
+  tip what floats. A game that adds its own bobbing to what these gave takes it out; one that wants the
+  flat surface back sets the water's `wave_height` to 0.
+- A script that sets a bone `look_at` turns to a rotation of its own calls `look_away` first.
+- A texture given to MCP's `material` has to be in the game's `images/` folder: move it there.
 
 ### Added
 
@@ -524,9 +531,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   and an earlier save on disk can be that pointer too. Both now fail saying so, instead of
   reading the pointer as a scene; fetch that scene with Git LFS into a file of its own and
   compare with that file.
-
-### Fixed
-
 - Vector math in scripts is about 50 times faster in a large game (adding two `Vector3` took some 11
   microseconds, now 0.2): each result looked its class up by name among every symbol the game had
   made. Scripts that move many objects gain the most.
@@ -2769,7 +2773,8 @@ First experimental release.
   Wine so far. Builds games for Windows.
 - The platformer, driving and city demos.
 
-[Unreleased]: https://github.com/carlosdanielpohlod/redgem/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/carlosdanielpohlod/redgem/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/carlosdanielpohlod/redgem/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/carlosdanielpohlod/redgem/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/carlosdanielpohlod/redgem/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/carlosdanielpohlod/redgem/compare/v0.7.0...v0.8.0
