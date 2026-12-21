@@ -846,7 +846,9 @@ target_compile_definitions(redgem_editor_system_tests PRIVATE
   REDGEM_PLAYER_FILE="$<TARGET_FILE:redgem_player>"
   REDGEM_FAKE_AGENT_FILE="$<TARGET_FILE:redgem_fake_acp_agent>")
 add_test(NAME system.editor.window COMMAND redgem_editor_system_tests)
-set_tests_properties(system.editor.window PROPERTIES LABELS system RUN_SERIAL TRUE)
+# (Under an hour: a hang fails the test with its log, before a CI job's own limit cancels it bare.)
+set(REDGEM_EDITOR_TEST_SECONDS 3000)
+set_tests_properties(system.editor.window PROPERTIES LABELS system RUN_SERIAL TRUE TIMEOUT ${REDGEM_EDITOR_TEST_SECONDS})
 
 # What the renderer draws, in a real window, read back as pixels: scenes made in code.
 add_executable(redgem_render_system_tests render_system/render_test_main.cpp render_system/render_system_test.cpp
