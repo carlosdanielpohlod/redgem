@@ -374,6 +374,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- The release check of the Windows installer reads the installed editor's version: the windowed
+  editor is now waited for and its output read from a file, where before it was always empty.
 - A model imported into a scene in the editor keeps its skin mask (and translucency map): the
   texture its custom property names by number now moves with the model's textures.
 - See-through objects (glass, leaves, hair cards) under clear water are seen through it, bent and
