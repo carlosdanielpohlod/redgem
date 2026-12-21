@@ -20,7 +20,7 @@ constexpr const char* kOcclusionTexture = "occlusionTexture";
 constexpr const char* kEmissiveTexture = "emissiveTexture";
 constexpr std::size_t kCoatSlots = 3;      // a clearcoat's factor, roughness and normal pictures
 constexpr std::size_t kSpecularSlots = 2;  // the specular strength and color pictures
-constexpr std::size_t kSkinSlots = 1;      // the skin mask
+constexpr std::size_t kMaskSlots = 2;      // the skin mask, the translucency map
 
 // Where a slot is in a material's JSON: under its "pbrMetallicRoughness" or at its top.
 struct SlotPlace {
@@ -196,12 +196,12 @@ int& image_in(MaterialDesc& material, Slot slot) { return material.*field_of(slo
 
 std::vector<int> images_of(const MaterialDesc& material) {
   std::vector<int> images;
-  images.reserve(kSlots.size() + kCoatSlots + kSpecularSlots + kSkinSlots);
+  images.reserve(kSlots.size() + kCoatSlots + kSpecularSlots + kMaskSlots);
   for (const Slot slot : kSlots) images.push_back(image_in(material, slot));
   const ClearcoatDesc& coat = material.clearcoat;
   images.insert(images.end(), {coat.factor_image, coat.roughness_image, coat.normal_image});
   images.insert(images.end(), {material.specular.factor_image, material.specular.color_image});
-  images.push_back(material.skin_mask_image);
+  images.insert(images.end(), {material.skin_mask_image, material.translucency_image});
   return images;
 }
 

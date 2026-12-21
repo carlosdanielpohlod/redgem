@@ -24,10 +24,11 @@ inline constexpr int kSpecularMap = MATERIAL_MAP_IRRADIANCE;
 inline constexpr int kSpecularColorMap = MATERIAL_MAP_PREFILTER;
 inline constexpr int kSpecularUnit = 27;
 inline constexpr int kSpecularColorUnit = 28;
-// The skin mask (MaterialDesc::skin_mask_image) takes the last unused entry, its unit past the
-// impostors' surface (29) and the flowing water's field (30, renderer_water.cpp).
-inline constexpr int kSkinMaskMap = MATERIAL_MAP_BRDF;
-inline constexpr int kSkinMaskUnit = 31;
+// A material's mask takes the last unused entry, its unit past the impostors' surface (29) and the
+// flowing water's field (30, renderer_water.cpp): its skin mask, or a foliage material's
+// translucency map (render_math::mask_image_of).
+inline constexpr int kMaskMap = MATERIAL_MAP_BRDF;
+inline constexpr int kMaskUnit = 31;
 
 // A texture map of materials and the texture unit it is bound to.
 struct MaterialMap {
@@ -35,7 +36,7 @@ struct MaterialMap {
   int unit;
 };
 // The texture maps materials use (base color, emission, normal, metallic-roughness, occlusion,
-// the coat's, the specular ones and the skin mask).
+// the coat's, the specular ones and the mask).
 inline constexpr MaterialMap kMaterialMaps[] = {{MATERIAL_MAP_ALBEDO, MATERIAL_MAP_ALBEDO},
                                                 {MATERIAL_MAP_EMISSION, MATERIAL_MAP_EMISSION},
                                                 {MATERIAL_MAP_NORMAL, MATERIAL_MAP_NORMAL},
@@ -46,7 +47,7 @@ inline constexpr MaterialMap kMaterialMaps[] = {{MATERIAL_MAP_ALBEDO, MATERIAL_M
                                                 {kCoatNormalMap, kCoatNormalMap},
                                                 {kSpecularMap, kSpecularUnit},
                                                 {kSpecularColorMap, kSpecularColorUnit},
-                                                {kSkinMaskMap, kSkinMaskUnit}};
+                                                {kMaskMap, kMaskUnit}};
 
 // Meshes being drawn through one shader, from the view raylib is in (between BeginMode3D and
 // EndMode3D).

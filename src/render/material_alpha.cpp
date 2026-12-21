@@ -90,6 +90,14 @@ float translucency_of(const MaterialDesc& material, float foliage_translucency) 
   return foliage(material) ? foliage_translucency * material.translucency : kNoTranslucency;
 }
 
+int mask_image_of(const MaterialDesc& material) {
+  return material.skin ? material.skin_mask_image : material.translucency_image;
+}
+
+bool translucency_mapped(const MaterialDesc& material) {
+  return foliage(material) && !material.skin && material.translucency_image != kNoIndex;
+}
+
 bool drawn_see_through(const MaterialDesc& material) {
   return material.water.enabled || (blended(material) && !material.dithered);
 }

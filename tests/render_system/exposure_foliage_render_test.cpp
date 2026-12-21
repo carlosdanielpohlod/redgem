@@ -3,6 +3,7 @@
 // bright for a moment, then settles; a leaf between the camera and the sun, or a lamp, glows green.
 #include <doctest/doctest.h>
 
+#include <cstdlib>
 #include <optional>
 #include <string>
 #include <utility>
@@ -132,6 +133,14 @@ SceneDesc letting_through(SceneDesc desc, float share) {
   return desc;
 }
 
+// A scene made by leaf_against_the_sun whose leaf's translucency map is all `texel`, read in `channel`.
+SceneDesc mapped(SceneDesc desc, ::Color texel, int channel = kTranslucencyInRed) {
+  desc.images.push_back(test::solid_picture(texel));
+  desc.materials[0].translucency_image = static_cast<int>(desc.images.size()) - 1;
+  desc.materials[0].translucency_channel = channel;
+  return desc;
+}
+
 // A scene made by leaf_against_the_sun (its sun off) with a lamp just behind the leaf.
 SceneDesc lamp_behind(SceneDesc desc) {
   NodeDesc lamp;
@@ -162,6 +171,28 @@ SceneDesc blended(SceneDesc desc) {
   set.mesh = card.mesh;
   set.places = {card.local};
   scene.scattered().add(set);
+  return stage.draw(scene, name).at(kMiddle, kMiddle);
+}
+
+// The card of a scene made by leaf_against_the_sun, drawn as one scattered copy's impostor once it
+// has settled: a meter across (a fortieth of the card), so that its impostor is sharp enough 10 m
+// off to take over there (asked for from 1 m out).
+::Color middle_of_impostor(RenderStage& stage, SceneDesc desc, const std::string& name) {
+  constexpr std::size_t kCard = 1;  // (after the camera)
+  constexpr float kImpostorFrom = 1.0f;
+  constexpr float kSmaller = 0.025f;
+  constexpr int kSettleDraws = 8;
+  NodeDesc card = desc.nodes[kCard];
+  card.local.scale = card.local.scale * kSmaller;
+  desc.nodes.erase(desc.nodes.begin() + kCard);
+  stage.upload(desc);
+  Scene scene = Scene::from_desc(desc);
+  ScatterSet set;
+  set.mesh = card.mesh;
+  set.places = {card.local};
+  set.impostor.from = kImpostorFrom;
+  scene.scattered().add(set);
+  for (int draw = 1; draw < kSettleDraws; ++draw) stage.draw(scene, name);
   return stage.draw(scene, name).at(kMiddle, kMiddle);
 }
 
@@ -251,6 +282,48 @@ TEST_CASE("a leaf's material says how much of the sunlight comes through it: non
   CHECK(half.g > opaque.g);
   CHECK(whole.g > half.g);
   CHECK(luma(none) == luma(opaque));
+}
+
+TEST_CASE("a leaf lets sunlight through where its translucency map says: none where it is black") {
+  constexpr ::Color kBlack{0, 0, 0, 255};
+  constexpr ::Color kGrey{128, 128, 128, 255};
+  constexpr ::Color kWhiteTexel{255, 255, 255, 255};
+  RenderStage stage;
+  const ::Color opaque = middle_of(stage, leaf_against_the_sun(0.0), "map_opaque");
+  const ::Color whole = middle_of(stage, leaf_against_the_sun(1.0), "map_unmapped");
+  const ::Color black = middle_of(stage, mapped(leaf_against_the_sun(1.0), kBlack), "map_black");
+  const ::Color grey = middle_of(stage, mapped(leaf_against_the_sun(1.0), kGrey), "map_grey");
+  const ::Color white = middle_of(stage, mapped(leaf_against_the_sun(1.0), kWhiteTexel), "map_white");
+  CHECK(luma(black) == luma(opaque));
+  CHECK(grey.g > opaque.g);
+  CHECK(whole.g > grey.g);
+  CHECK(luma(white) == luma(whole));
+}
+
+TEST_CASE("a far leaf's impostor lets through all over what its translucency map lets through on average") {
+  constexpr ::Color kBlack{0, 0, 0, 255};
+  constexpr ::Color kGrey{128, 128, 128, 255};
+  constexpr int kAlike = 3;  // of 765: the same but for the impostor's dithering
+  RenderStage stage;
+  const ::Color opaque = middle_of_impostor(stage, leaf_against_the_sun(0.0), "impostor_map_opaque");
+  const ::Color whole = middle_of_impostor(stage, leaf_against_the_sun(1.0), "impostor_map_unmapped");
+  const ::Color black = middle_of_impostor(stage, mapped(leaf_against_the_sun(1.0), kBlack), "impostor_map_black");
+  const ::Color grey = middle_of_impostor(stage, mapped(leaf_against_the_sun(1.0), kGrey), "impostor_map_grey");
+  CHECK(whole.g > opaque.g + kSeenThrough);
+  CHECK(std::abs(luma(black) - luma(opaque)) <= kAlike);
+  CHECK(grey.g > opaque.g);
+  CHECK(whole.g > grey.g);
+}
+
+TEST_CASE("the glTF extension's translucency map is read in its alpha") {
+  constexpr ::Color kWhiteClear{255, 255, 255, 0};  // white, its alpha none
+  RenderStage stage;
+  const ::Color opaque = middle_of(stage, leaf_against_the_sun(0.0), "map_alpha_opaque");
+  const ::Color in_alpha =
+      middle_of(stage, mapped(leaf_against_the_sun(1.0), kWhiteClear, kTranslucencyInAlpha), "map_alpha_none");
+  const ::Color in_red = middle_of(stage, mapped(leaf_against_the_sun(1.0), kWhiteClear), "map_alpha_red");
+  CHECK(luma(in_alpha) == luma(opaque));
+  CHECK(in_red.g > opaque.g + kSeenThrough);
 }
 
 TEST_CASE("a lamp behind a leaf shines through it, in the leaf's color") {

@@ -31,7 +31,7 @@ constexpr std::pair<int, const char*> kKnownUniforms[] = {
     {SHADER_LOC_MAP_DIFFUSE + kCoatNormalMap, shaders::kCoatNormalMap},
     {SHADER_LOC_MAP_DIFFUSE + kSpecularMap, shaders::kSpecularMap},
     {SHADER_LOC_MAP_DIFFUSE + kSpecularColorMap, shaders::kSpecularColorMap},
-    {SHADER_LOC_MAP_DIFFUSE + kSkinMaskMap, shaders::kSkinMaskMap},
+    {SHADER_LOC_MAP_DIFFUSE + kMaskMap, shaders::kMaterialMask},
 };
 
 constexpr std::pair<int TerrainUniforms::*, const char*> kTerrainUniforms[] = {
@@ -116,6 +116,8 @@ constexpr LitUniform kLitUniforms[] = {
     {&LitUniforms::morph_texels, shaders::kMorphTexels},
     {&LitUniforms::wind, shaders::kWindAmount},
     {&LitUniforms::foliage_translucency, shaders::kFoliageTranslucency},
+    {&LitUniforms::has_translucency_map, shaders::kHasTranslucencyMap},
+    {&LitUniforms::translucency_channel, shaders::kTranslucencyChannel},
     {&LitUniforms::foliage_occlusion, shaders::kFoliageOcclusion},
     {&LitUniforms::crown_middle, shaders::kCrownMiddle},
     {&LitUniforms::crown_reach, shaders::kCrownReach},

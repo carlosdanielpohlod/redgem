@@ -12,6 +12,7 @@
 #include "core/log.hpp"
 #include "render/crown_shade.hpp"
 #include "render/frame_hitches.hpp"
+#include "render/leaf_through.hpp"
 #include "render/material_alpha.hpp"
 #include "render/mesh_builder.hpp"
 #include "render/mesh_pieces.hpp"
@@ -54,6 +55,17 @@ Image base_picture(const SceneDesc& desc, const std::vector<Texture2D>& textures
   Image picture = cpu_picture(desc, textures, image);
   if (IsImageValid(picture)) ImageFormat(&picture, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
   return picture;
+}
+
+// A picture as rendering helpers read it: RGBA bytes, rows top first (none when invalid).
+render_math::RgbaPicture rgba_of(const Image& picture) {
+  if (!IsImageValid(picture)) return {};
+  return {static_cast<const std::uint8_t*>(picture.data), picture.width, picture.height};
+}
+
+// Whether a material's leaves let light through by the same textures, read the same way.
+bool same_leaf_textures(const render_detail::LeafThrough& was, const render_detail::LeafThrough& now) {
+  return was.map == now.map && was.color == now.color && was.channel == now.channel;
 }
 
 // A skinned piece's joints, where the lit shader takes them (vertexBoneIds), 16 bits each. The
@@ -164,9 +176,10 @@ bool has_texture(const std::vector<Texture2D>& textures, int image) {
   return is_index_of(image, textures.size()) && loaded(textures[static_cast<std::size_t>(image)]);
 }
 
-// Whether a map shows white when it has no picture: the color (so it shows as it is) and the skin
-// mask (a mask the material names but the scene could not decode leaves all of it skin, as none does).
-bool white_when_blank(int slot) { return slot == MATERIAL_MAP_ALBEDO || slot == render_detail::kSkinMaskMap; }
+// Whether a map shows white when it has no picture: the color (so it shows as it is) and the mask
+// (one the material names but the scene could not decode leaves all of it skin, or lets light
+// through all of its leaves, as none does).
+bool white_when_blank(int slot) { return slot == MATERIAL_MAP_ALBEDO || slot == render_detail::kMaskMap; }
 
 // What a map of a material without a picture there shows: raylib's white texel for those that are
 // white then, nothing for the others (the shader is told they have none).
@@ -317,7 +330,7 @@ void Renderer::Impl::bind_textures(Material& material, const MaterialDesc& sourc
                                       {render_detail::kCoatNormalMap, source.clearcoat.normal_image},
                                       {render_detail::kSpecularMap, source.specular.factor_image},
                                       {render_detail::kSpecularColorMap, source.specular.color_image},
-                                      {render_detail::kSkinMaskMap, source.skin_mask_image}};
+                                      {render_detail::kMaskMap, render_math::mask_image_of(source)}};
   for (const auto& [slot, image] : maps) bind_map(textures, material, slot, image);
 }
 
@@ -325,6 +338,44 @@ void Renderer::Impl::upload_new_materials(const SceneDesc& desc) {
   for (std::size_t i = materials.size(); i < desc.materials.size(); ++i) {
     materials.push_back(load_material(desc.materials[i]));
   }
+}
+
+void Renderer::Impl::note_leaf_through(const SceneDesc& desc) {
+  leaf_through.resize(desc.materials.size());
+  for (std::size_t i = 0; i < desc.materials.size(); ++i) {
+    render_detail::LeafThrough now = leaf_key(desc.materials[i]);
+    if (same_leaf_textures(leaf_through[i], now)) continue;
+    now.mean = now.map != 0 ? leaf_through_of(desc, i) : render_math::kAllLeafThrough;
+    leaf_through[i] = now;
+  }
+}
+
+render_detail::LeafThrough Renderer::Impl::leaf_key(const MaterialDesc& material) const {
+  const auto id_of = [this](int image) {
+    return has_texture(textures, image) ? textures[static_cast<std::size_t>(image)].id : 0U;
+  };
+  if (!render_math::could_be_foliage(material) || id_of(material.translucency_image) == 0) return {};
+  return {id_of(material.translucency_image), id_of(material.base_color_image), material.translucency_channel,
+          render_math::kAllLeafThrough};
+}
+
+// (The leaves are where the color picture's alpha reaches the usual cutoff: what the material cuts
+// at changes the mean little, and changing it does not read the pictures again.)
+float Renderer::Impl::leaf_through_of(const SceneDesc& desc, std::size_t material) const {
+  const MaterialDesc& factors = desc.materials[material];
+  Image map = cpu_picture(desc, textures, factors.translucency_image);
+  if (IsImageValid(map)) ImageFormat(&map, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+  Image color = base_picture(desc, textures, static_cast<int>(material));
+  const float mean =
+      render_math::mean_leaf_through(rgba_of(map), factors.translucency_channel, rgba_of(color), kDefaultAlphaCutoff);
+  UnloadImage(map);
+  UnloadImage(color);
+  return mean;
+}
+
+float Renderer::Impl::leaf_through_at(int material) const {
+  if (!is_index_of(material, leaf_through.size())) return render_math::kAllLeafThrough;
+  return leaf_through[static_cast<std::size_t>(material)].mean;
 }
 
 void Renderer::Impl::refresh_material_values(const SceneDesc& desc) {
@@ -337,6 +388,7 @@ void Renderer::Impl::refresh_material_values(const SceneDesc& desc) {
     forget_kept_cascades();  // (they cast their shadows by the old ones)
   }
   if (boxes_changed(loaded_factors, desc.materials)) refresh_all_mesh_boxes(desc);
+  note_leaf_through(desc);
   loaded_factors = desc.materials;
   skinned_materials = render_math::skinned_materials(desc);
   refresh_material_factors();
@@ -457,6 +509,7 @@ void Renderer::Impl::release_assets() {
   materials.clear();
   material_factors.clear();
   loaded_factors.clear();
+  leaf_through.clear();
   skinned_materials.clear();
   planted_meshes.clear();  // (the next scene's meshes are other ones)
 }

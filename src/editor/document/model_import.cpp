@@ -7,6 +7,7 @@
 
 #include "core/string_helpers.hpp"
 #include "editor/document/gltf_json.hpp"
+#include "scene/props.hpp"
 
 namespace redgem::model_import {
 namespace {
@@ -133,6 +134,10 @@ nlohmann::json imported_texture(nlohmann::json texture, const JsonOffsets& offse
 
 nlohmann::json imported_material(nlohmann::json material, const JsonOffsets& offsets) {
   shift_texture_refs(material, offsets.textures);
+  if (!material.contains(kExtras) || !material[kExtras].is_object()) return material;
+  // (Custom properties naming a texture by its index: a plain number, not a texture reference.)
+  for (const char* named : {props::kSkinMask, props::kTranslucencyMap})
+    shift_index(material[kExtras], named, offsets.textures);
   return material;
 }
 

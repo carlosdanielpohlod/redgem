@@ -161,6 +161,10 @@ struct UvTransform {
   float offset_v = 0.0f;
 };
 
+// The channel of its picture a material's translucency map says how much light leaves let through in.
+inline constexpr int kTranslucencyInRed = 0;
+inline constexpr int kTranslucencyInAlpha = 3;
+
 struct MaterialDesc {
   std::string name;
   Color base_color;
@@ -204,13 +208,19 @@ struct MaterialDesc {
   // material lets through, 0 to 1 (the material's custom property `translucency`): thick leaves
   // less, a fence cut out as leaves are none.
   float translucency = 1.0f;
+  // Where its leaves let that light through, 0 to 1, in one channel of this picture read through
+  // the base color's UV set (the custom property `translucency_map`, red; or
+  // KHR_materials_diffuse_transmission's texture, alpha): veins and thick parts less. None: alike
+  // all over. Foliage only; a skin material's mask takes its texture unit.
+  int translucency_image = kNoIndex;
+  int translucency_channel = kTranslucencyInRed;
   ClearcoatDesc clearcoat;
   SpecularDesc specular;
   WaterDesc water;
 };
 
 // How many images a material may show: one for each of its texture slots.
-inline constexpr std::size_t kMaterialImages = 11;
+inline constexpr std::size_t kMaterialImages = 12;
 // Every image index a material holds (kNoIndex for an empty slot), to renumber them all at once.
 std::array<int*, kMaterialImages> material_images(MaterialDesc& material);
 

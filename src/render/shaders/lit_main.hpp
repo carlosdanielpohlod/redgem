@@ -53,6 +53,7 @@ void main() {
     return;
   }
   vec3 albedo = baseLinear(texel.rgb) * colDiffuse.rgb * fragColor.rgb * fragTint;
+  if (!drawsImpostor()) noteLeaf();
   float rough = roughness;
   float metal = metallic;
   if (hasSurfaceMap > SWITCH_ON) {

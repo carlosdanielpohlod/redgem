@@ -171,6 +171,13 @@ green instead of going grey. Light through a leaf takes a deeper, more saturated
 leaf's own color. Point and spot lights come through the same way, held back by their own
 shadows. A material lets its own share of that light through with its custom property
 `translucency` (0 to 1, 1 unless said): less for thick leaves, 0 for a fence cut out as leaves are.
+Where on the leaf it comes through can follow a picture: the custom property `translucency_map`, the
+index of a glTF texture whose red says how much of that share each texel lets through (white all
+of it, black none: veins and thick parts darker), read through the base color's UV set and
+transform. A file with `KHR_materials_diffuse_transmission` gives its texture (the alpha) and its
+factor (the share, unless `translucency` says one) the same way; the custom properties win. Far
+trees' impostors, drawn without the map, let its average over the leaves through all over. A
+skin material cannot have one (its skin mask takes the map's place).
 
 **Auto exposure.** With `auto_exposure = true`, each frame the graphics card measures the
 picture's average brightness (of the log of each pixel's, so that a few very bright pixels do not

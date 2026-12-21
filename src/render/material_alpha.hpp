@@ -60,6 +60,11 @@ enum class DepthStage { Whole, DepthOnly, OnDrawnDepth };
 // How much sunlight comes through a material lit from behind: the environment's
 // `foliage_translucency` (0 to 1) times the material's own share for foliage, none for everything else.
 float translucency_of(const MaterialDesc& material, float foliage_translucency);
+// The picture a material's mask shows (mesh_pass.hpp's kMaskMap): a skin material's skin mask,
+// another's translucency map (kNoIndex for none).
+int mask_image_of(const MaterialDesc& material);
+// Whether a material's leaves let light through by its translucency map: foliage, not skin, with one.
+bool translucency_mapped(const MaterialDesc& material);
 // How a scene draws a material: with scattered copies (a plant's), and on parts a skeleton moves.
 struct MaterialUse {
   bool planted = false;

@@ -38,14 +38,15 @@ float bake_cutoff(const MaterialDesc& factors) {
 }
 
 // How an impostor answers light: as the mesh's first part does, its pictures cut out, on both sides
-// (its quad turns to every eye), without the maps its pictures replace.
-MaterialDesc impostor_factors(const MaterialDesc& source) {
+// (its quad turns to every eye), without the maps its pictures replace: its leaves let through all
+// over what the part's translucency map lets through on average (`leaf_through`).
+MaterialDesc impostor_factors(const MaterialDesc& source, float leaf_through) {
   MaterialDesc factors;
   factors.name = source.name;
   factors.metallic = source.metallic;
   factors.roughness = source.roughness;
   factors.foliage = source.foliage;
-  factors.translucency = source.translucency;
+  factors.translucency = source.translucency * leaf_through;
   factors.specular.factor = source.specular.factor;
   factors.alpha_mode = AlphaMode::Mask;
   factors.alpha_cutoff = kPicturesCutoff;
@@ -139,7 +140,7 @@ GpuImpostor Renderer::Impl::bake(int mesh, const render_math::ImpostorAtlas& atl
   const double started = GetTime();
   GpuImpostor impostor{mesh, quad_parts(impostors.size()), {}, {}, make_material(redgem::Color{}), {}, sphere_of(mesh),
                        atlas};
-  impostor.factors = impostor_factors(factors_of(lit_like(mesh)));
+  impostor.factors = impostor_factors(factors_of(lit_like(mesh)), leaf_through_at(lit_like(mesh)));
   upload_pictures(impostor, bake_impostor(bake_program, bake_parts(mesh), impostor.sphere, atlas));
   const double milliseconds = (GetTime() - started) * kMillisecondsPerSecond;
   log::info("impostor of mesh " + std::to_string(mesh) + " baked in " + std::to_string(milliseconds) + " ms");
@@ -156,7 +157,10 @@ int Renderer::Impl::lit_like(int mesh) const {
 }
 
 void Renderer::Impl::refresh_impostor_factors() {
-  for (GpuImpostor& impostor : impostors) impostor.factors = impostor_factors(factors_of(lit_like(impostor.mesh)));
+  for (GpuImpostor& impostor : impostors) {
+    const int material = lit_like(impostor.mesh);
+    impostor.factors = impostor_factors(factors_of(material), leaf_through_at(material));
+  }
 }
 
 std::vector<BakePart> Renderer::Impl::bake_parts(int mesh) const {

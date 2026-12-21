@@ -25,6 +25,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- Leaves lit from behind follow a translucency map: the material's custom property
+  `translucency_map` (a texture whose red says where light comes through) or
+  `KHR_materials_diffuse_transmission`'s texture and factor, so veins and thick parts glow less.
+  Far trees' impostors let the map's average over the leaves through.
 - An open sea breaks white on its crests: a water material's `whitecaps` (0 to 1, none by default)
   whitens the top of each crest in patches of its own that come and go as the crests run on, frayed
   by pores. Far off it fades to the caps' mean whiteness, so a distant sea does not sparkle; waves
@@ -355,6 +359,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- A model imported into a scene in the editor keeps its skin mask (and translucency map): the
+  texture its custom property names by number now moves with the model's textures.
 - See-through objects (glass, leaves, hair cards) under clear water are seen through it, bent and
   tinted as the bottom is, in place of vanishing at its surface.
 - So are particles under clear water (bubbles, sparks, glowing ones too).

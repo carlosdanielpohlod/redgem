@@ -128,6 +128,9 @@ inline constexpr const char* kFoliage = "foliage";
 // How much of the environment's foliage_translucency a foliage material lets through, 0 to 1 (see
 // MaterialDesc::translucency): 0 for a fence or a grille cut out as leaves are.
 inline constexpr const char* kTranslucency = "translucency";
+// The glTF texture whose red says where a foliage material's leaves let that light through, 0 to 1
+// (its index in the file's textures; see MaterialDesc::translucency_image).
+inline constexpr const char* kTranslucencyMap = "translucency_map";
 inline constexpr const char* kWater = "water";
 inline constexpr const char* kWaveHeight = "wave_height";
 inline constexpr const char* kWavelength = "wavelength";

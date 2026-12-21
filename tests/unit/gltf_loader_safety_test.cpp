@@ -616,6 +616,44 @@ TEST_CASE("a material's custom property says how much light it lets through as f
   CHECK(result.scene.materials[3].translucency == 1.0f);
 }
 
+TEST_CASE("where leaves let light through comes from a custom property's texture or the glTF extension's") {
+  constexpr int kCustomMap = 1;  // the second texture: the first is the base color's
+  constexpr int kExtensionMap = 2;
+  constexpr float kShare = 0.4f;
+  const Scratch scratch;
+  Gltf file = triangle();
+  const int image = file.add_view(png_header(1));
+  const json png = {{"bufferView", image}, {"mimeType", "image/png"}};
+  file.doc["images"] = json::array({png, png, png});
+  file.doc["textures"] = json::array({{{"source", 0}}, {{"source", kCustomMap}}, {{"source", kExtensionMap}}});
+  const json extension = {{"diffuseTransmissionFactor", kShare},
+                          {"diffuseTransmissionTexture", {{"index", kExtensionMap}}}};
+  const json both = {{"translucency", 0.7}, {"translucency_map", kCustomMap}};
+  file.doc["materials"] =
+      json::array({{{"extras", {{"translucency_map", kCustomMap}}}},
+                   {{"extensions", {{"KHR_materials_diffuse_transmission", extension}}}},
+                   {{"extras", both}, {"extensions", {{"KHR_materials_diffuse_transmission", extension}}}},
+                   {{"extras", {{"translucency_map", 9}}}},
+                   {{"name", "Plain"}}});
+  const LoadResult result = load_gltf_scene(written(scratch, file));
+  REQUIRE_MESSAGE(result.ok, result.error);
+  REQUIRE(result.scene.materials.size() == 5);
+  const MaterialDesc& custom = result.scene.materials[0];
+  CHECK(custom.translucency_image == kCustomMap);
+  CHECK(custom.translucency_channel == kTranslucencyInRed);  // (a grey picture of its own)
+  CHECK(custom.translucency == 1.0f);
+  const MaterialDesc& standard = result.scene.materials[1];
+  CHECK(standard.translucency_image == kExtensionMap);
+  CHECK(standard.translucency_channel == kTranslucencyInAlpha);  // (the extension's says it in the alpha)
+  CHECK(standard.translucency == doctest::Approx(kShare));
+  const MaterialDesc& said = result.scene.materials[2];  // (the custom properties win)
+  CHECK(said.translucency_image == kCustomMap);
+  CHECK(said.translucency_channel == kTranslucencyInRed);
+  CHECK(said.translucency == doctest::Approx(0.7f));
+  CHECK(result.scene.materials[3].translucency_image == kNoIndex);  // (no such texture)
+  CHECK(result.scene.materials[4].translucency_image == kNoIndex);
+}
+
 TEST_CASE("clearcoat imports its factors and three independent texture slots") {
   constexpr float kCoat = 0.8f;
   constexpr float kRoughness = 0.2f;

@@ -123,6 +123,14 @@ float translucency(const cgltf_material& material) {
   return std::isfinite(said) ? static_cast<float>(std::clamp(said, 0.0, 1.0)) : kAllThrough;
 }
 
+// Whether a material's custom properties say `name` at all.
+bool says(const cgltf_material& material, const char* name) {
+  return material.extras.data != nullptr && parse_extras(material.extras.data).properties.count(name) > 0;
+}
+
+// A share from a file, within 0 to 1 (none when it is not a number).
+float share_of(float said) { return std::isfinite(said) ? std::clamp(said, 0.0f, 1.0f) : 0.0f; }
+
 // Limits also keep malformed custom properties from creating invalid shader arithmetic.
 constexpr double kMaxWaveHeight = 10.0;
 constexpr double kMinWavelength = 0.05;
@@ -204,7 +212,6 @@ void read_shading(const cgltf_material& material, MaterialDesc& out) {
   out.dithered = dithered(material);
   out.skin = skin(material);
   out.foliage = foliage(material);
-  out.translucency = translucency(material);
   if (material.extras.data != nullptr) read_scatter(parse_extras(material.extras.data).properties, out);
 }
 
@@ -278,10 +285,9 @@ void GltfReader::read_specular(const cgltf_material& material, MaterialDesc& out
   out.specular.color_image = image_of(specular.specular_color_texture);
 }
 
-// The picture of the texture a material's `skin_mask` names (by its index in the file), if any.
-int GltfReader::skin_mask_of(const cgltf_material& material) const {
+int GltfReader::named_texture_of(const cgltf_material& material, const char* name) const {
   if (material.extras.data == nullptr) return kNoIndex;
-  const std::optional<double> said = get_number(parse_extras(material.extras.data).properties, props::kSkinMask);
+  const std::optional<double> said = get_number(parse_extras(material.extras.data).properties, name);
   if (!said || !names_texture(said, data_.textures_count)) return kNoIndex;
   cgltf_texture_view view{};
   view.texture = &data_.textures[static_cast<cgltf_size>(*said)];
@@ -294,7 +300,17 @@ void GltfReader::read_detail_textures(const cgltf_material& material, MaterialDe
   out.occlusion_image = image_of(material.occlusion_texture);
   if (out.occlusion_image != kNoIndex) out.occlusion_strength = material.occlusion_texture.scale;
   out.emissive_image = image_of(material.emissive_texture);
-  out.skin_mask_image = skin_mask_of(material);
+  out.skin_mask_image = named_texture_of(material, props::kSkinMask);
+}
+
+void GltfReader::read_translucency(const cgltf_material& material, MaterialDesc& out) const {
+  out.translucency = translucency(material);
+  out.translucency_image = named_texture_of(material, props::kTranslucencyMap);
+  if (out.translucency_image != kNoIndex || !material.has_diffuse_transmission) return;
+  const cgltf_diffuse_transmission& transmission = material.diffuse_transmission;
+  if (!says(material, props::kTranslucency)) out.translucency = share_of(transmission.diffuse_transmission_factor);
+  out.translucency_image = image_of(transmission.diffuse_transmission_texture);
+  out.translucency_channel = kTranslucencyInAlpha;
 }
 
 MaterialDesc GltfReader::load_material(const cgltf_material& material) const {
@@ -310,6 +326,7 @@ MaterialDesc GltfReader::load_material(const cgltf_material& material) const {
   out.emissive = emissive_of(material);
   read_alpha(material, out);
   read_shading(material, out);
+  read_translucency(material, out);
   return out;
 }
 
