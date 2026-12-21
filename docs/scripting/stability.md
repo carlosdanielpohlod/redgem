@@ -25,8 +25,8 @@ and the classes nested in it or made from it are experimental too. A stable meth
 returns only stable classes. A stable class may have a few experimental methods, which are marked
 one by one.
 
-Before 1.0, every release may change anything (see the CHANGELOG): the marks already say which
-calls are meant to stay as they are.
+The releases before 1.0 could change anything (see the CHANGELOG); the promises above hold from
+1.0 on.
 
 ## What is experimental
 

@@ -1,6 +1,6 @@
 # Known limitations
 
-RedGem is experimental. This is what is missing or known to be wrong today: good places to
+This is what is missing or known to be wrong in RedGem today: good places to
 start if you want to [contribute](CONTRIBUTING.md). If you fix one, remove it from this list in
 the same pull request.
 
@@ -10,13 +10,14 @@ the same pull request.
   real Windows machine (GitHub's, which has no graphics card) the engine is built with the same
   compiler and its unit, integration and Ruby tests run on every change. Windows are opened there
   only before a release, drawn by Mesa's software renderer (`tools/release/smoke.sh`): the editor
-  and a game for a few frames, and one system test. The editor and the games have not been used
-  on a Windows machine with a graphics card, only under Wine.
+  and a game for a few frames, and one system test. The editor has been opened and used by hand
+  on a real Windows computer; the games have run there only under Wine.
 - The macOS downloads have only run on GitHub's virtual Macs, which have no graphics card OpenGL
   can use: there the editor is drawn by Apple's software renderer, some 20 minutes for each
   editor a test opens, so the Mac runs one case of the editor's system test (the window opens,
-  draws and takes clicks) and the rest of it, and the games' system tests, run on Linux only. Never
-  tried on a real Mac. The app is not signed by a registered Apple developer nor notarized.
+  draws and takes clicks) and the rest of it, and the games' system tests, run on Linux only. The
+  editor has been opened and used by hand on one real Mac, not on both kinds (Apple Silicon and
+  Intel). The app is not signed by a registered Apple developer nor notarized.
 - The editor on a Mac builds games for the Mac only: it carries no players for other systems.
   A built game's Mac app has been checked by unit tests on Linux and GitHub's Macs, never opened
   on a real Mac.
@@ -680,44 +681,9 @@ the same pull request.
   primitives in the `empty` and `platformer` templates: a template is not yet made from the
   editor's own primitive code.
 
-## Before 1.0
+## Gaps by area
 
-No 1.0 blocker of what a competitive multiplayer first-person shooter needs is open: inputs and
-positions go over an unreliable, sequenced channel (UDP) beside the reliable one whichever way a
-game is played online, hosted directly, on a relay or on a dedicated server.
-
-The menu theme (fonts, colors, buttons, layout, the title screen's background and logo,
-transitions, sounds and music, from `game.json`, Ruby or the editor's Menu panel) is in, but
-marked experimental: its keys may still change. The Menu panel's preview runs in the game played
-(Play): a script's `GameMenu.theme =` or `screen.theme =` goes over the panel's keys there, and
-what a game draws itself (`on_draw_button`, `on_draw_background`) the panel cannot change.
-
-### Gameplay API
-
-- [Quest markers](docs/scripting/quests.md#markers-and-pointers) show only where the tracked quest's
-  objectives happen. `collect` and `check` objectives have no place unless the game says where
-  (`QuestMarkers.locate`).
-- The editor's [Story panel](docs/editor.md#story-panel) runs dialogues and quests without the
-  scene: `check` objectives never pass, `talk_to` objectives have no speaker, and voices are silent.
-- [NPC gizmos](docs/editor.md#npc-gizmos) show, while editing, only the parts an object's
-  properties name (a part a script adds shows once the game runs).
-
-### Shipping
-
-- The packed Android app played on the emulator (see Platforms: not yet on a phone): a packed game
-  (Proving Ground, 0.6.1) unpacked, showed its title screen and played a level with the
-  computer's graphics card. On a computer whose C library is glibc 2.39 (Ubuntu 24.04) the
-  emulator itself crashes as soon as a game draws (emulators 37.1.11 and 37.3.10): with the
-  graphics card, its bundled memory allocator (`emulator/lib64/libtcmalloc_minimal.so.4`) calls
-  itself without end while glibc makes room for a new thread's storage, an emulator bug, not the
-  engine's; the run above swapped in tools/android/emulator_tcmalloc_stand_in.c (how, in it).
-  With SwiftShader graphics it crashed in SwiftShader's compiled drawing code, and has not been
-  tried with the stand-in. The continuous integration only builds the player.
-
-## After 1.0
-
-Gaps that do not block a professional multi-level multiplayer game. Each line is a gap, not a
-promise of how it will be closed.
+Each line is a gap, not a promise of how it will be closed.
 
 ### Editor
 
@@ -751,6 +717,11 @@ promise of how it will be closed.
 
 ### What a shipped game offers its players
 
+- The menu theme (fonts, colors, buttons, layout, the title screen's background and logo,
+  transitions, sounds and music, from `game.json`, Ruby or the editor's Menu panel) is in, but
+  marked experimental: its keys may still change. The Menu panel's preview runs in the game played
+  (Play): a script's `GameMenu.theme =` or `screen.theme =` goes over the panel's keys there, and
+  what a game draws itself (`on_draw_button`, `on_draw_background`) the panel cannot change.
 - The menu's controls page has two cells of keys and two of buttons on a row: a third key for one
   action comes only from a game's script (`Input.bind`), and shows in the row's second cell, which
   rebinding replaces whole. Keys are listed before mouse buttons, whatever cell caught them. It
@@ -828,6 +799,13 @@ promise of how it will be closed.
 
 ### Gameplay API
 
+- [Quest markers](docs/scripting/quests.md#markers-and-pointers) show only where the tracked quest's
+  objectives happen. `collect` and `check` objectives have no place unless the game says where
+  (`QuestMarkers.locate`).
+- The editor's [Story panel](docs/editor.md#story-panel) runs dialogues and quests without the
+  scene: `check` objectives never pass, `talk_to` objectives have no speaker, and voices are silent.
+- [NPC gizmos](docs/editor.md#npc-gizmos) show, while editing, only the parts an object's
+  properties name (a part a script adds shows once the game runs).
 - A dialogue's texts fill their placeholders from GameVariables and the game's placeholder source
   (`Dialogue.placeholder_source`, a Hash or a callable asked by name for what GameVariables has no
   value for); the source is each machine's own, so over the network a placeholder it fills can
@@ -968,6 +946,15 @@ promise of how it will be closed.
 
 ### Shipping
 
+- The packed Android app played on the emulator (see Platforms: not yet on a phone): a packed game
+  (Proving Ground, 0.6.1) unpacked, showed its title screen and played a level with the
+  computer's graphics card. On a computer whose C library is glibc 2.39 (Ubuntu 24.04) the
+  emulator itself crashes as soon as a game draws (emulators 37.1.11 and 37.3.10): with the
+  graphics card, its bundled memory allocator (`emulator/lib64/libtcmalloc_minimal.so.4`) calls
+  itself without end while glibc makes room for a new thread's storage, an emulator bug, not the
+  engine's; the run above swapped in tools/android/emulator_tcmalloc_stand_in.c (how, in it).
+  With SwiftShader graphics it crashed in SwiftShader's compiled drawing code, and has not been
+  tried with the stand-in. The continuous integration only builds the player.
 - The splash picture shows once the window is open: reading the first level's file, before
   that, shows nothing. The Linux menu entry is for a package to install: the build does not add
   it to a menu.
