@@ -775,6 +775,11 @@ const float WATER_CAP_LOW_WAVES = 0.05;
 const float WATER_CAP_HIGH_WAVES = 0.25;
 // Where a pixel spans more of a crest's rise than this (in shares of the highest), the caps are not
 // resolved and become what they cover on average, so a far sea is a little paler, never sparkling.
+// The rise is the most the pixel's footprint could span, at the waves' steepest: the sum of their
+// slopes, in shares of the highest for each dominant wavelength (2 pi times each weight over its
+// relative length, see scene/water_waves.hpp). How it changed between pixels alone is near nothing at
+// each crest's top, where the caps are, and far off neighbours land on like heights by chance.
+const float WATER_CAP_STEEPEST = 12.0;
 const float WATER_CAP_RESOLVED = 0.15;
 const float WATER_CAP_UNRESOLVED = 0.6;
 // What they cover on average at whitecaps 0, 0.2, 0.4 ... 1, gone between in a straight line: worked
@@ -784,8 +789,8 @@ const float WATER_CAP_UNRESOLVED = 0.6;
 const int WATER_CAP_MEAN_STEPS = 5;
 const float WATER_CAP_MEANS[WATER_CAP_MEAN_STEPS + 1] =
   float[WATER_CAP_MEAN_STEPS + 1](0.00074, 0.00275, 0.00806, 0.01823, 0.03559, 0.06244);
-// The crest's share of the highest under this pixel and how much of it the pixel spans: set by
-// waterColor with the derivatives, before anything is traced (see waterCrestOf).
+// The crest's share of the highest under this pixel and how much of its rise the pixel spans: set
+// by waterColor with the derivatives, before anything is traced (see waterCrestOf).
 float waterCrest = 0.0;
 float waterCrestSpan = 0.0;
 bool waterCapsOff() { return waterSurface.z <= 0.0 || waterWaves.x <= 0.0 || waterFlows(); }
@@ -835,7 +840,7 @@ vec3 waterColor() {
   vec3 geometryDy = dFdy(fragPosition);
   float foamFootprint = max(length(geometryDx.xz), length(geometryDy.xz));
   waterCrest = waterCrestOf(fragPosition.xz);
-  waterCrestSpan = fwidth(waterCrest);
+  waterCrestSpan = max(fwidth(waterCrest), foamFootprint / max(waterWaves.y, WATER_MIN_LENGTH) * WATER_CAP_STEEPEST);
   WaterNormal normal = waterFlows() ? waterFlowNormal() : waterNormal();
   float rough = waterRoughness(normal);
   waterFootprint = foamFootprint;

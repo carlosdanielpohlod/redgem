@@ -823,6 +823,29 @@ TEST_CASE("an open sea's crests break white with whitecaps, the more the rougher
   CHECK(rough > some);
 }
 
+namespace {
+
+// Whitened pixels in the far half of the picture (its top), where each pixel spans many fine crests.
+std::size_t far_whitened_pixels(const Picture& picture, const Picture& baseline) {
+  const std::size_t far = static_cast<std::size_t>(picture.width) * static_cast<std::size_t>(picture.height / 2);
+  std::size_t count = 0;
+  for (std::size_t i = 0; i < far; ++i)
+    if (picture.pixels[i].r > baseline.pixels[i].r + kWhitened) ++count;
+  return count;
+}
+
+}  // namespace
+
+TEST_CASE("far off, a sea whose crests are finer than its pixels takes the caps' mean, never scattered white") {
+  RenderStage stage;
+  constexpr float kFineLength = 0.1f;  // meters: many crests to each far pixel
+  SceneDesc fine = choppy_sea(0.0f);
+  fine.materials[0].water.wavelength = kFineLength;
+  const Picture plain = draw(stage, fine, "whitecaps_fine_none");
+  fine.materials[0].water.whitecaps = 1.0f;
+  CHECK(far_whitened_pixels(draw(stage, fine, "whitecaps_fine"), plain) == 0);
+}
+
 TEST_CASE("calm water and a pond's low ripples have no whitecaps, however many are asked for") {
   RenderStage stage;
   constexpr float kPondRipples = 0.04f;  // meters: under the lowest waves that break
