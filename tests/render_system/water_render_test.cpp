@@ -846,6 +846,12 @@ TEST_CASE("far off, a sea whose crests are finer than its pixels takes the caps'
   CHECK(far_whitened_pixels(draw(stage, fine, "whitecaps_fine"), plain) == 0);
 }
 
+TEST_CASE("whitecaps are still drawn across the far half of a choppy sea whose crests span many pixels") {
+  RenderStage stage;
+  const Picture plain = draw(stage, choppy_sea(0.0f), "whitecaps_far_none");
+  CHECK(far_whitened_pixels(draw(stage, choppy_sea(1.0f), "whitecaps_far"), plain) > kMinimumChangingPixels);
+}
+
 TEST_CASE("calm water and a pond's low ripples have no whitecaps, however many are asked for") {
   RenderStage stage;
   constexpr float kPondRipples = 0.04f;  // meters: under the lowest waves that break

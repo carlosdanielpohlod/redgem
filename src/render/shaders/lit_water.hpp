@@ -775,11 +775,12 @@ const float WATER_CAP_LOW_WAVES = 0.05;
 const float WATER_CAP_HIGH_WAVES = 0.25;
 // Where a pixel spans more of a crest's rise than this (in shares of the highest), the caps are not
 // resolved and become what they cover on average, so a far sea is a little paler, never sparkling.
-// The rise is the most the pixel's footprint could span, at the waves' steepest: the sum of their
-// slopes, in shares of the highest for each dominant wavelength (2 pi times each weight over its
+// The rise is what the pixel's footprint spans at the waves' typical slope: the root mean square of
+// their slopes, in shares of the highest for each dominant wavelength (2 pi times each weight over its
 // relative length, see scene/water_waves.hpp). How it changed between pixels alone is near nothing at
-// each crest's top, where the caps are, and far off neighbours land on like heights by chance.
-const float WATER_CAP_STEEPEST = 12.0;
+// each crest's top, where the caps are, and far off neighbours land on like heights by chance; the
+// steepest slope instead (four times this) would flatten caps still many pixels across.
+const float WATER_CAP_SLOPE = 3.2;
 const float WATER_CAP_RESOLVED = 0.15;
 const float WATER_CAP_UNRESOLVED = 0.6;
 // What they cover on average at whitecaps 0, 0.2, 0.4 ... 1, gone between in a straight line: worked
@@ -840,7 +841,7 @@ vec3 waterColor() {
   vec3 geometryDy = dFdy(fragPosition);
   float foamFootprint = max(length(geometryDx.xz), length(geometryDy.xz));
   waterCrest = waterCrestOf(fragPosition.xz);
-  waterCrestSpan = max(fwidth(waterCrest), foamFootprint / max(waterWaves.y, WATER_MIN_LENGTH) * WATER_CAP_STEEPEST);
+  waterCrestSpan = max(fwidth(waterCrest), foamFootprint / max(waterWaves.y, WATER_MIN_LENGTH) * WATER_CAP_SLOPE);
   WaterNormal normal = waterFlows() ? waterFlowNormal() : waterNormal();
   float rough = waterRoughness(normal);
   waterFootprint = foamFootprint;
