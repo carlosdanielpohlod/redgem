@@ -88,10 +88,11 @@
 namespace redgem {
 namespace render_detail {
 
-inline constexpr float kUsualDetail = 0.0f;  // the smallest angle a pass draws: smallest_angle_drawn's own
-inline constexpr float kNoSizeFade = 0.0f;   // a size angle that fades no copy (send_size_angle)
-inline constexpr int kNoLevelRangeYet = -2;  // no level range sent yet (kOwnRange is one: the records')
-inline constexpr int kNoMaterialYet = -2;    // no material index (kNoIndex is the fallback material)
+inline constexpr float kUsualDetail = 0.0f;    // the smallest angle a pass draws: smallest_angle_drawn's own
+inline constexpr float kNoSizeFade = 0.0f;     // a size angle that fades no copy (send_size_angle)
+inline constexpr int kNoLevelRangeYet = -2;    // no level range sent yet (kOwnRange is one: the records')
+inline constexpr long long kNoHeldFrame = -1;  // held_picture keeps no frame's picture
+inline constexpr int kNoMaterialYet = -2;      // no material index (kNoIndex is the fallback material)
 inline constexpr ::Color kWhite{config::kMaxColorByte, config::kMaxColorByte, config::kMaxColorByte,
                                 config::kMaxColorByte};  // also the tint that leaves a drawn texture unchanged
 inline constexpr ::Color kBlack{0, 0, 0, config::kMaxColorByte};
@@ -951,6 +952,9 @@ struct Renderer::Impl {
   // The picture UI.image or a particle asks for, cached on first use. Missing files use a
   // checkerboard and are reported once; null means the GPU could not allocate a texture.
   const Texture2D* ui_image(const std::string& name);
+  // A frame's picture kept for the frames after (HudItem::Kind::Hold): what a dissolve fades out of.
+  RenderTexture2D held_picture{};
+  long long held_frame = render_detail::kNoHeldFrame;  // the frame whose picture held_picture keeps
   void release_ui_images();
 
   // --- A frame (renderer_frame.cpp) -------------------------------------------------------------
@@ -1605,6 +1609,12 @@ struct Renderer::Impl {
   // How wide a text is drawn, in whole pixels, with a font chain ("" for the built-in face).
   int laid_text_width(const std::string& text, int size, const std::string& font);
   void draw_hud_image(const HudItem& item);
+  // Keeps what the target drawn into shows now in held_picture (HudItem::Kind::Hold).
+  void hold_picture(const HudItem& item);
+  void draw_held_picture(const HudItem& item);
+  bool keeps_picture_of(long long frame) const;  // whether held_picture holds what that frame kept
+  // Keeps the picture, or draws what was kept (a dissolve's): false for any other item.
+  bool draw_kept(const HudItem& item);
   // Draws a text, a rectangle or an image, or starts or ends a clip; returns whether what follows
   // is clipped (`clipped`: whether it was before).
   bool draw_hud_item(const HudItem& item, bool clipped);

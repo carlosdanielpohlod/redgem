@@ -53,6 +53,7 @@ set(REDGEM_PRELUDE_SOURCES
   ${CMAKE_SOURCE_DIR}/ruby/engine/camera_shake.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/camera_rig.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/camera_cut.rb
+  ${CMAKE_SOURCE_DIR}/ruby/engine/camera_dissolve.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/animation.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/hitboxes.rb
   ${CMAKE_SOURCE_DIR}/ruby/engine/animation_graph.rb

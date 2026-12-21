@@ -6,6 +6,8 @@
     "Behaviour::Tween",
     "Brain::Transition",
     "Camera::Cut",
+    "Camera::Dissolve",
+    "Camera::Dissolve::Held",
     "Camera::Follow",
     "Camera::Rig",
     "Camera::Shake",
@@ -2870,10 +2872,11 @@
           "static": true,
           "params": [
             {"name": "camera", "type": "GameObject"},
-            {"name": "fade", "type": "Numeric", "keyword": true, "optional": true, "default": "0"}
+            {"name": "fade", "type": "Numeric", "keyword": true, "optional": true, "default": "0"},
+            {"name": "dissolve", "type": "Numeric", "keyword": true, "optional": true, "default": "0"}
           ],
           "returns": {"type": "GameObject"},
-          "about": "cuts to another camera; with a fade (seconds), through black: darker over its first half, cut at the darkest frame, back over the second half, also while paused; returns the camera",
+          "about": "cuts to another camera; with a fade (seconds), through black: darker over its first half, cut at the darkest frame, back over the second half; with a dissolve (seconds) instead, the old view, held still, fades out over the new one; either plays on while paused; returns the camera",
           "example": "Camera.cut_to(Scene.find(\"SecurityCam\"), fade: 0.6)"
         },
         {

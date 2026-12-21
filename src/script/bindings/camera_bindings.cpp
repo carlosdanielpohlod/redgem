@@ -63,18 +63,55 @@ mrb_value camera_check(mrb_state* mrb, mrb_value) {
   return object;
 }
 
+// An item over the whole screen, under everything the UI draws this frame (before it or after).
+void under_the_ui(ScriptContext& ctx, HudItem item) {
+  item.width = ctx.screen_width;
+  item.height = ctx.screen_height;
+  ctx.hud.insert(ctx.hud.begin(), std::move(item));
+}
+
 // Camera.__darken(alpha): black over the whole picture, 0 to 255 opaque, under everything the UI
 // draws this frame, before it or after (the fade of a cut: Camera::Cut).
 mrb_value camera_darken(mrb_state* mrb, mrb_value) {
   mrb_int alpha = 0;
   mrb_get_args(mrb, "i", &alpha);
-  ScriptContext& ctx = context(mrb);
   HudItem cover;
   cover.kind = HudItem::Kind::Rect;
-  cover.width = ctx.screen_width;
-  cover.height = ctx.screen_height;
   cover.color = color_from(kNoLight, kNoLight, kNoLight, std::clamp<mrb_int>(alpha, kNoLight, kFullChannel));
-  ctx.hud.insert(ctx.hud.begin(), std::move(cover));
+  under_the_ui(context(mrb), std::move(cover));
+  return mrb_nil_value();
+}
+
+// The picture Camera.__hold_picture kept in frame `frame`, over the whole picture, `alpha` (0 to
+// 255) opaque.
+void show_held(ScriptContext& ctx, mrb_int alpha, mrb_int frame) {
+  HudItem held;
+  held.kind = HudItem::Kind::Held;
+  held.kept_frame = frame;
+  held.color = color_from(kFullChannel, kFullChannel, kFullChannel, std::clamp<mrb_int>(alpha, kNoLight, kFullChannel));
+  under_the_ui(ctx, std::move(held));
+}
+
+// Camera.__show_held(alpha, frame): the picture Camera.__hold_picture kept in that frame, over the
+// whole picture, 0 to 255 opaque, under everything the UI draws this frame (a dissolve:
+// Camera::Dissolve). Nothing when the renderer no longer keeps it.
+mrb_value camera_show_held(mrb_state* mrb, mrb_value) {
+  mrb_int alpha = 0;
+  mrb_int frame = 0;
+  mrb_get_args(mrb, "ii", &alpha, &frame);
+  show_held(context(mrb), alpha, frame);
+  return mrb_nil_value();
+}
+
+// Camera.__hold_picture: keeps this frame's picture of the world (without the UI) for the frames
+// after, and shows it whole this frame (the frame the hold is drawn in looks as it would have).
+mrb_value camera_hold_picture(mrb_state* mrb, mrb_value) {
+  ScriptContext& ctx = context(mrb);
+  show_held(ctx, kFullChannel, ctx.time.frame);
+  HudItem hold;
+  hold.kind = HudItem::Kind::Hold;
+  hold.kept_frame = ctx.time.frame;
+  under_the_ui(ctx, std::move(hold));  // (before what it shows)
   return mrb_nil_value();
 }
 
@@ -220,6 +257,8 @@ void install_camera_view_functions(mrb_state* mrb, RClass* camera_module) {
   mrb_define_module_function(mrb, camera_module, "__choose", camera_choose, MRB_ARGS_REQ(2));
   mrb_define_module_function(mrb, camera_module, "__check", camera_check, MRB_ARGS_REQ(2));
   mrb_define_module_function(mrb, camera_module, "__darken", camera_darken, MRB_ARGS_REQ(1));
+  mrb_define_module_function(mrb, camera_module, "__hold_picture", camera_hold_picture, MRB_ARGS_NONE());
+  mrb_define_module_function(mrb, camera_module, "__show_held", camera_show_held, MRB_ARGS_REQ(2));
   mrb_define_module_function(mrb, camera_module, "screen_ray", camera_screen_ray, MRB_ARGS_REQ(2));
   mrb_define_module_function(mrb, camera_module, "world_to_screen", camera_world_to_screen, MRB_ARGS_REQ(1));
 }

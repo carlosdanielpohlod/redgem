@@ -870,12 +870,14 @@ A camera with a parent (on a vehicle, a dolly) works too: the helpers place it i
 ## Switch cameras
 
 A scene may hold many cameras: the game is seen through its first one until a script picks
-another. `Camera.main = camera` switches at once; `Camera.cut_to` can fade through black:
+another. `Camera.main = camera` switches at once; `Camera.cut_to` can fade through black, or
+dissolve:
 
 ```ruby
 class SecurityDesk < Behaviour
   def update(_dt)
     Camera.cut_to(find!("LobbyCam"), fade: 0.6) if Input.pressed?(:f1)
+    Camera.cut_to(find!("RoofCam"), dissolve: 1.2) if Input.pressed?(:f2)
     Camera.main = find!("Player Camera") if Input.pressed?(:escape)   # back at once
   end
 end
@@ -886,6 +888,13 @@ comes back over the second half; it plays on while the game is paused, and `Came
 whether it still is. The black covers the world, never the UI. A newer cut darkens on from where
 the last one had the picture; `Camera.main =` stops a cut. `Camera.main = nil` goes back to the
 scene's first camera, and so does the game when the chosen camera is destroyed.
+
+A dissolve keeps the frame it starts in: from the next frame the game is seen through the new
+camera, under that picture, which fades out over the dissolve's seconds. The old view is held
+still while it fades (the game is drawn through one camera a frame), and like the black it lies
+under the UI. A cut takes a fade or a dissolve, not both. A cut started while another plays goes on
+from what that one shows: a dissolve keeps the picture as dark as a fade had it, or with the view
+an earlier dissolve held as faded; a fade darkens over a held view, which is gone by its darkest.
 
 `Camera.main` and everything above act on the camera switched to: `follow`, `orbit` and `shake`
 move it. The camera left behind stays where it was, and takes up its follow or orbit again when

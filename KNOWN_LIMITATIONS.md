@@ -528,8 +528,9 @@ the same pull request.
   bloom is added after it, sharp. A button's border is drawn under its fill, so a translucent
   fill shows the border's color through it. A transition fades or slides the menu's content,
   never the scene behind it.
-- `Camera.cut_to` fades through black only: there is no crossfade (the renderer draws one camera
-  a frame) and no wipe. The black covers the world, never the UI.
+- `Camera.cut_to` fades through black or dissolves; there is no wipe. A dissolve fades out a still
+  picture of the old view (the renderer draws one camera a frame), not the old camera moving on.
+  The black and the dissolve cover the world, never the UI.
 - The choice of camera (`Camera.main =`) belongs to the scene: a scene loaded anew is seen
   through its own first camera, and a cut in progress stops with the scene it played in.
 - The sound listener follows `Camera.main`'s place, its shake (`Camera.shake`) included, but its

@@ -187,6 +187,15 @@ float largest_anisotropy() {
   return largest;
 }
 
+PictureSides drawn_sides() {
+  constexpr std::size_t kViewportValues = 4;  // x, y, width, height
+  constexpr std::size_t kWidthAt = 2;
+  constexpr std::size_t kHeightAt = 3;
+  std::array<GLint, kViewportValues> viewport{};
+  glGetIntegerv(GL_VIEWPORT, viewport.data());
+  return {viewport[kWidthAt], viewport[kHeightAt]};
+}
+
 int largest_target_side() {
   GLint texture = 0;
   GLint buffer = 0;

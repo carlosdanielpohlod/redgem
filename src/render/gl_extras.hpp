@@ -91,6 +91,9 @@ struct PictureSides {
 // Copies the depth of framebuffer `from`, `from_sides`, over the whole of `to`, `to_sides`: each
 // pixel takes the nearest texel's (depth is never blended). The framebuffers stay bound.
 void stretch_depth(unsigned int from, unsigned int to, PictureSides from_sides, PictureSides to_sides);
+// The sides of what is drawn into now, as the viewport covers it (the HUD's: the whole target, in
+// its own pixels, the window's too on a high-density screen).
+PictureSides drawn_sides();
 // Reads a texture with smaller copies `levels` levels sharper (negative) or blurrier than the
 // pixels it covers pick: a 2D texture, or an array of them. (OpenGL ES has no such bias: there the
 // texture is read as it is.)
