@@ -158,6 +158,9 @@ class WithoutBlades {
 };
 
 // raylib numbers what is on the graphics card; zero is what was never loaded (or is released).
+// Whether a frame has particles: a system without any lays nothing out (what is laid out then is
+// an earlier frame's).
+bool has_particles(const ParticleSystem* system);
 inline bool loaded(const Texture2D& texture) { return texture.id != 0; }
 inline bool loaded(const RenderTexture2D& target) { return target.id != 0; }
 inline bool loaded(const Shader& shader) { return shader.id != 0; }
@@ -454,6 +457,11 @@ struct Renderer::Impl {
   RenderTexture2D water_background{};  // immutable opaque color and depth for the water pass
   RenderTexture2D water_front{};       // the depth of the water's surface alone (see draw_water_front)
   bool drawing_under_water = false;    // see-through things under the water are drawn, not the water
+  // The camera's particles this frame, and the camera (those under the water are drawn before it).
+  struct FrameParticles {
+    const ParticleSystem* system = nullptr;
+    Camera3D camera{};
+  } frame_particles;
   // Rivers' fields (scene/river_field.hpp) on the card, made as a river is first drawn; each kept
   // alive here so no other field comes to have its address.
   std::unordered_map<const FlowField*, unsigned int> water_fields;
@@ -950,6 +958,8 @@ struct Renderer::Impl {
   void use_environment(const Environment& env, const Camera3D& camera);
   // The opaque surfaces (with several samples a pixel when `sampled`), where they moved from, and
   // the see-through ones.
+  // The camera's surfaces, then its particles.
+  void draw_world(const Camera3D& camera, const ParticleSystem* particles, bool sampled);
   void draw_surfaces(Vec3 viewer, bool sampled);
   std::size_t draw_opaque(Vec3 viewer, bool sampled, bool own_motion);
   void begin_camera_view(const Camera3D& camera);
@@ -1207,6 +1217,7 @@ struct Renderer::Impl {
   void draw_under_water(ObjectPass& pass);
   void draw_water_front(ObjectPass& pass);
   void draw_water_front_copies(const render_math::SeeThroughDraw& draw, ObjectPass& pass);
+  void draw_particles_under_water();
 
   // --- Scattered copies (renderer_scatter.cpp) -------------------------------------------------
 

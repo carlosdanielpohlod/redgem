@@ -347,6 +347,7 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 - See-through objects (glass, leaves, hair cards) under clear water are seen through it, bent and
   tinted as the bottom is, in place of vanishing at its surface.
+- So are particles under clear water (bubbles, sparks, glowing ones too).
 - A river's water no longer runs through a rock along the line where two of its faces meet, as it
   could at some points (more of them on Apple Silicon).
 - A Mac that draws with no graphics card ("Apple Software Renderer") starts a game at low quality, as

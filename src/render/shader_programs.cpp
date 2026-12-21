@@ -177,6 +177,8 @@ constexpr ParticleUniform kParticleUniforms[] = {
     {&ParticleUniforms::textured, shaders::kParticleTextured},
     {&ParticleUniforms::additive, shaders::kParticleAdditive},
     {&ParticleUniforms::scene_depth, shaders::kSceneDepth},
+    {&ParticleUniforms::water_front, shaders::kWaterFront},
+    {&ParticleUniforms::below_water, shaders::kBelowWater},
     {&ParticleUniforms::near_plane, shaders::kNearPlane},
     {&ParticleUniforms::far_plane, shaders::kFarPlane},
     {&ParticleUniforms::sun_color, shaders::kSunColor},

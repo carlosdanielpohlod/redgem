@@ -210,7 +210,8 @@ TEST_CASE("what is under a lake's water is drawn apart only when there is both w
   CHECK(water_and_more(draws));
   draws[0].water = true;
   CHECK_FALSE(water_and_more(draws));  // only water
-  CHECK_FALSE(water_and_more({}));
+  CHECK(water_and_more(draws, true));  // ... with particles, which may be under it
+  CHECK_FALSE(water_and_more({}, true));
 }
 
 TEST_CASE("the cover pass leaves out what the see-through pass leaves out") {
