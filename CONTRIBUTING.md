@@ -1,6 +1,6 @@
 # Contributing to RedGem
 
-Thanks for wanting to help. RedGem is experimental and has plenty of rough edges: fixes, tests,
+Thanks for wanting to help. RedGem has plenty of rough edges: fixes, tests,
 documentation and small features are all welcome.
 
 Not sure where to start? [Known limitations](KNOWN_LIMITATIONS.md) lists what is missing or

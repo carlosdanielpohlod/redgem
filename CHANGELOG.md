@@ -17,8 +17,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
-- The README opens with how to contribute, shows clips from the 1.0 demo (linked to the full video) and
-  the editor's agent at work, and no longer calls RedGem experimental.
+- The README opens with how to contribute, shows small clips from the 1.0 demo (linked to the full
+  video): the editor's agent at work and a jet over the valley, and no longer calls RedGem experimental (nor
+  does CONTRIBUTING.md).
 
 ## [1.0.0] - 2026-12-21
 

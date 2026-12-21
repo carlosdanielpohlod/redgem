@@ -14,17 +14,18 @@ RedGem is a 3D game engine with an editor and **Ruby** scripting. Build a level 
 import it from **Blender**, test your game with Play, and export a standalone build.
 
 <p align="center">
-  <a href="https://youtu.be/WeQ2VqQzK1U"><img src="docs/images/demo-1.0.webp" alt="A first-person walk down a forest trail in RedGem, sun shafts through the fog" width="900"></a><br>
+  <a href="https://youtu.be/WeQ2VqQzK1U"><img src="docs/images/demo-1.0.webp" alt="A first-person walk down a forest trail in RedGem, sun shafts through the fog" width="560"></a><br>
   <a href="https://youtu.be/WeQ2VqQzK1U"><b>Watch the RedGem 1.0 demo on YouTube</b></a>
 </p>
 
 <p align="center">
-  <img src="docs/images/agent-campfire.webp" alt="The editor's agent asked in chat to add a campfire: it edits the scene, presses Play, and the fire burns in the game" width="900"><br>
-  <sub>The editor's agent tab: asked in chat for a campfire, it edits the scene and checks it in Play.</sub>
+  <img src="docs/images/demo-jet.webp" alt="Two fighter jets flying low over a forested valley and a lake, with a minimap and compass on screen" width="380">
+  <img src="docs/images/agent-campfire.webp" alt="The editor's agent asked in chat to add a campfire: it edits the scene, presses Play, and the fire burns in the game" width="380"><br>
+  <sub>A jet over the valley, and the editor's agent adding a campfire from chat and checking it in Play.</sub>
 </p>
 
 <p align="center">
-  <img src="docs/images/editor-street.webp" alt="The RedGem editor: a parked car on a street at dusk in the Scene view, its Ruby scene script open beside it, and the Inspector" width="900"><br>
+  <img src="docs/images/editor-street.webp" alt="The RedGem editor: a parked car on a street at dusk in the Scene view, its Ruby scene script open beside it, and the Inspector" width="560"><br>
   <sub>The editor on the showcase street. Assets: see <a href="showcase/CREDITS.md">showcase/CREDITS.md</a>.</sub>
 </p>
 
