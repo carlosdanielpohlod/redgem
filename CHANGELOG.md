@@ -2,11 +2,11 @@
 
 What changed in each release of RedGem. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html). Every release so far is experimental:
-until 1.0, a release may change what games rely on (see
-[KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)). From 1.0, a stable call of the scripting API has no
-breaking change within a 1.x minor release, and an experimental one may change in any release
-([API stability](docs/scripting/stability.md)).
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases before 1.0 were
+experimental: any of them could change what games rely on. From 1.0, a stable call of the
+scripting API has no breaking change within a 1.x minor release, and an experimental one may
+change in any release ([API stability](docs/scripting/stability.md)). What is still missing is in
+[KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 
 Each release has these parts, in this order, each only when it has something: **Migrating** (what
 to change in a game made with the release before, step by step, for every breaking change; say
@@ -15,6 +15,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-21
+
 ### Migrating
 
 - An object hidden only so its own mesh is not drawn, with visible objects under it (an invisible
@@ -22,6 +24,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   `collider_only = true` in place of `visible = false`: its mesh still sizes the collider and is not
   drawn, and what is under it is. The fps template's `Player` and `Bot` do so. Games that hide no
   such parent need no change.
+- `Water.height_at`, `Water.depth_at` and `Water.under?` answer with the waves on, and waves now lift and
+  tip what floats. A game that adds its own bobbing to what these gave takes it out; one that wants the
+  flat surface back sets the water's `wave_height` to 0.
+- A script that sets a bone `look_at` turns to a rotation of its own calls `look_away` first.
+- A texture given to MCP's `material` has to be in the game's `images/` folder: move it there.
 
 ### Added
 
@@ -293,6 +300,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- 1.0: from this release a stable call of the scripting API has no breaking change within
+  1.x ([API stability](docs/scripting/stability.md)); experimental ones may still change.
 - `Water.height_at`, `Water.depth_at` and `Water.under?` answer with the waves on, as the bodies float on
   them, where they gave the calm surface; the underwater look follows the waves too, so a camera in a
   trough is under water, and it is whole 15 cm under the surface instead of as deep as the waves are tall.
@@ -526,9 +535,6 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   and an earlier save on disk can be that pointer too. Both now fail saying so, instead of
   reading the pointer as a scene; fetch that scene with Git LFS into a file of its own and
   compare with that file.
-
-### Fixed
-
 - Vector math in scripts is about 50 times faster in a large game (adding two `Vector3` took some 11
   microseconds, now 0.2): each result looked its class up by name among every symbol the game had
   made. Scripts that move many objects gain the most.
@@ -2771,7 +2777,8 @@ First experimental release.
   Wine so far. Builds games for Windows.
 - The platformer, driving and city demos.
 
-[Unreleased]: https://github.com/carlosdanielpohlod/redgem/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/carlosdanielpohlod/redgem/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/carlosdanielpohlod/redgem/compare/v0.9.0...v1.0.0
 [0.9.0]: https://github.com/carlosdanielpohlod/redgem/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/carlosdanielpohlod/redgem/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/carlosdanielpohlod/redgem/compare/v0.7.0...v0.8.0

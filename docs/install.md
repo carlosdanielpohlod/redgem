@@ -4,8 +4,7 @@ description: "Installing RedGem on Linux, Windows and macOS, or building it from
 
 # Install
 
-RedGem is experimental. The editor is developed on Linux; there are Windows and macOS downloads
-too.
+The editor is developed on Linux; there are Windows and macOS downloads too.
 Pick one of the ways below.
 
 ## Download (easiest)
@@ -44,15 +43,16 @@ and the Mac disk image holds `RedGem.app` to drag into Applications.
   It updates itself with [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate):
   open it there, or run `appimageupdatetool RedGem-x86_64.AppImage`. It then downloads only what
   changed in the latest release.
-- **Windows** builds games for Windows. The engine's automated tests run on Windows, and the
-  release checks open the packaged editor and player under Wine. The programs are not code
+- **Windows** builds games for Windows. The engine's automated tests run on Windows, the
+  release checks open the packaged editor and player under Wine, and the editor has been used
+  on Windows with a graphics card. The programs are not code
   signed yet, so SmartScreen warns on first run ("Windows protected your PC"): choose *More
   info*, then *Run anyway*. Signing is ready in the pipeline and waits on a certificate (see
   [Signing the downloads](release-signing.md)).
 - **macOS** needs macOS 11 or newer. It is built and tested on GitHub's Mac machines (macOS 14 on
   Apple Silicon, macOS 15 on Intel), which are virtual machines with no graphics card OpenGL can
   use: there the editor opens, edits, plays and saves a game drawn by Apple's software renderer.
-  It has not been tried on a real Mac yet. It builds games for the Mac only.
+  The editor has also been opened and used on a real Mac. It builds games for the Mac only.
   The app is not signed by a registered Apple developer nor notarized, so macOS refuses it the
   first time: right-click `RedGem.app` and choose *Open* (on macOS 15 and later: try once, then
   *System Settings > Privacy & Security > Open Anyway*), or run
@@ -110,7 +110,7 @@ minutes.
 *Platformer* under *New game*, give it a name, and the editor opens with a level you can play
 right away: press the Play button, move with WASD, jump with Space.
 
-`./build/src/redgem --version` says which version you have (`RedGem 0.9.0`, say): give it when
+`./build/src/redgem --version` says which version you have (`RedGem 1.0.0`, say): give it when
 you report a problem. (`redgem --help` lists everything else the command line does.)
 
 ## Agent panel (optional)
