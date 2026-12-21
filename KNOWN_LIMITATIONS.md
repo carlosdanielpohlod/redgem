@@ -13,8 +13,9 @@ the same pull request.
   and a game for a few frames, and one system test. The editor and the games have not been used
   on a Windows machine with a graphics card, only under Wine.
 - The macOS downloads have only run on GitHub's virtual Macs, which have no graphics card OpenGL
-  can use: there the editor is drawn by Apple's software renderer (its system test takes about
-  an hour instead of a minute), and the games' system tests are not run on the Mac. Never
+  can use: there the editor is drawn by Apple's software renderer, some 20 minutes for each
+  editor a test opens, so the Mac runs one case of the editor's system test (the window opens,
+  draws and takes clicks) and the rest of it, and the games' system tests, run on Linux only. Never
   tried on a real Mac. The app is not signed by a registered Apple developer nor notarized.
 - The editor on a Mac builds games for the Mac only: it carries no players for other systems.
   A built game's Mac app has been checked by unit tests on Linux and GitHub's Macs, never opened
