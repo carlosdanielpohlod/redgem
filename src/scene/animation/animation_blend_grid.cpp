@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "scene/animation/animation_blend_triangles.hpp"
+
 namespace redgem {
 namespace {
 
@@ -44,12 +46,22 @@ bool rectangular(const CompiledAnimationState& state) {
   return state.points.size() / width == height && state.points.size() % width == 0;
 }
 
-bool ordered_coordinates(const CompiledAnimationState& state) {
+bool ordered_coordinates(const CompiledAnimationState& state, const std::vector<AnimationGraphPoint>& points) {
   const std::size_t width = state.first_axis.size();
-  for (std::size_t i = 0; i < state.points.size(); ++i) {
-    if (state.points[i].threshold != state.first_axis[i % width]) return false;
-    if (state.points[i].second_threshold != state.second_axis[i / width]) return false;
+  for (std::size_t i = 0; i < points.size(); ++i) {
+    if (points[i].threshold != state.first_axis[i % width]) return false;
+    if (points[i].second_threshold != state.second_axis[i / width]) return false;
   }
+  return true;
+}
+
+// Whether the points stand on a full rectangular grid, which they are then sorted into.
+bool grid_layout(CompiledAnimationState& state) {
+  if (!rectangular(state)) return false;
+  std::vector<AnimationGraphPoint> sorted = state.points;
+  std::sort(sorted.begin(), sorted.end(), before);
+  if (!ordered_coordinates(state, sorted)) return false;
+  state.points = std::move(sorted);
   return true;
 }
 
@@ -68,24 +80,6 @@ AxisMix along(const std::vector<float>& axis, float value) {
   return {upper - 1, upper, (static_cast<double>(value) - *(next - 1)) / span};
 }
 
-void add_sample(std::vector<AnimationGraphSample>& result, const CompiledAnimationState& state, std::size_t index,
-                double weight, double phase) {
-  const float kept = static_cast<float>(weight);
-  if (kept == 0) return;
-  const auto& point = state.points[index];
-  result.push_back({point.clip, static_cast<float>(phase * point.duration), kept, state.loop});
-}
-
-}  // namespace
-
-bool compile_blend_grid(CompiledAnimationState& state) {
-  if (state.second_parameter.empty()) return true;
-  if (!collect_axes(state)) return false;
-  if (!rectangular(state)) return false;
-  std::sort(state.points.begin(), state.points.end(), before);
-  return ordered_coordinates(state);
-}
-
 std::vector<AnimationGraphSample> grid_samples(const CompiledAnimationState& state, float first, float second,
                                                double phase) {
   const AxisMix x = along(state.first_axis, first);
@@ -93,11 +87,36 @@ std::vector<AnimationGraphSample> grid_samples(const CompiledAnimationState& sta
   const std::size_t width = state.first_axis.size();
   std::vector<AnimationGraphSample> result;
   result.reserve(kGridCorners);
-  add_sample(result, state, y.lower * width + x.lower, (1 - x.weight) * (1 - y.weight), phase);
-  add_sample(result, state, y.lower * width + x.upper, x.weight * (1 - y.weight), phase);
-  add_sample(result, state, y.upper * width + x.lower, (1 - x.weight) * y.weight, phase);
-  add_sample(result, state, y.upper * width + x.upper, x.weight * y.weight, phase);
+  add_blend_sample(result, state, y.lower * width + x.lower, (1 - x.weight) * (1 - y.weight), phase);
+  add_blend_sample(result, state, y.lower * width + x.upper, x.weight * (1 - y.weight), phase);
+  add_blend_sample(result, state, y.upper * width + x.lower, (1 - x.weight) * y.weight, phase);
+  add_blend_sample(result, state, y.upper * width + x.upper, x.weight * y.weight, phase);
   return result;
+}
+
+}  // namespace
+
+void add_blend_sample(std::vector<AnimationGraphSample>& result, const CompiledAnimationState& state, std::size_t index,
+                      double weight, double phase) {
+  const float kept = static_cast<float>(weight);
+  if (kept == 0) return;
+  const auto& point = state.points[index];
+  result.push_back({point.clip, static_cast<float>(phase * point.duration), kept, state.loop});
+}
+
+bool compile_blend_grid(CompiledAnimationState& state) {
+  if (state.second_parameter.empty()) return true;
+  if (!collect_axes(state)) return false;
+  if (grid_layout(state)) return true;
+  state.first_axis.clear();
+  state.second_axis.clear();
+  return compile_blend_triangles(state);
+}
+
+std::vector<AnimationGraphSample> blend_2d_samples(const CompiledAnimationState& state, float first, float second,
+                                                   double phase) {
+  if (!state.triangles.empty()) return triangle_samples(state, first, second, phase);
+  return grid_samples(state, first, second, phase);
 }
 
 }  // namespace redgem

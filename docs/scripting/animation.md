@@ -32,10 +32,12 @@ character's rest pose. Rotations mix normalized quaternions on the same hemisphe
 Installation and parameter updates reject synchronized clip speeds outside the representable
 float range, preserving the active controller and its previous parameter values.
 
-For movement on two axes, use a complete rectangular grid. Points can be in any order; each
-combination of the distinct x and y coordinates must appear exactly once, with at least two
-coordinates per axis. Both parameters must be distinct, declared numbers. Missing corners,
-duplicate points, unknown clips and nonfinite coordinates are rejected at installation.
+For movement on two axes, place clips at points of the two parameters. Points can be in any
+order. When each combination of the distinct x and y coordinates appears exactly once (at least
+two per axis), they form a rectangular grid. Any other layout of at least three points not all on
+one line is blended by the triangles between them. Both parameters must be distinct, declared
+numbers. Duplicate points, points all on one line, unknown clips and nonfinite coordinates are
+rejected at installation.
 
 ```ruby
 graph = Animation::Graph.new(initial: :move, parameters: {strafe: 0.0, forward: 0.0})
@@ -48,8 +50,18 @@ animation.set(:strafe, sideways_speed)
 animation.set(:forward, forward_speed)
 ```
 
-The four corners of the enclosing cell mix bilinearly. Outside the grid, each axis clamps to
-its nearest endpoint. Zero-weight corners are omitted; shared phase and weighted cycle duration
+On a grid, the four corners of the enclosing cell mix bilinearly, and outside the grid each axis
+clamps to its nearest endpoint. Off a grid, the points are joined into triangles once, as they
+are installed (each triangle's circle holds no other point). Inside a triangle its three clips
+mix by where the parameters are in it; outside them all, the two clips at the ends of the nearest
+outer edge mix by where along it is nearest. An idle in the middle with walks round it:
+
+```ruby
+graph.blend_2d(:move, parameters: [:strafe, :forward], clips: [
+  [[0.0, 0.0], :Idle], [[0.0, 1.0], :Walk], [[-1.0, 0.0], :StrafeLeft], [[1.0, 0.0], :StrafeRight]
+])
+```
+ Zero-weight corners are omitted; shared phase and weighted cycle duration
 work as for one-dimensional blends. The evaluated tracks are replicated by `NetworkSync`.
 The larger snapshots use protocol version 2; machines with different protocols cannot join.
 
@@ -60,7 +72,8 @@ frame boundary; changing parameters during a fade does not interrupt it.
 
 `animation.state` returns the current destination state's name as a String, including during a
 fade, or `nil` under manual control. `clip` and `time` refer to the dominant destination clip;
-equal weights choose the earlier blend point (grid points are ordered by y, then x). `pause` freezes the graph's clocks and fade.
+equal weights choose the earlier blend point (grid points are ordered by y, then x; points off a
+grid keep the order given). `pause` freezes the graph's clocks and fade.
 Calling `use` again installs a fresh controller with its defaults.
 
 `mix` and `unmix` retain the graph and affect the separate overlay as usual. A valid manual
@@ -72,8 +85,8 @@ active graph.
 time. Receivers advance those tracks without installing a graph or evaluating its conditions.
 Only the owner changes parameters. Every machine needs the same clips; malformed or unknown
 graph tracks are ignored without replacing the active controller. Graphs currently support
-flat clip states, one-dimensional blends and rectangular two-dimensional grids; there are no
-hierarchical trees or irregular point-cloud blends.
+flat clip states, one-dimensional blends and two-dimensional blends; there are no hierarchical
+trees.
 
 ## Events
 

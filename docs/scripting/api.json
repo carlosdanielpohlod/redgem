@@ -3705,7 +3705,7 @@
             {"name": "speed", "type": "Numeric", "keyword": true, "optional": true, "default": "1.0"}
           ],
           "returns": {"type": "self"},
-          "about": "a rectangular two-dimensional grid: parameters: [:x, :y], clips: [[[x, y], :Clip], ...]"
+          "about": "a state that blends clips by two numbers, at points on a rectangular grid or anywhere: parameters: [:x, :y], clips: [[[x, y], :Clip], ...]"
         },
         {
           "name": "transition",

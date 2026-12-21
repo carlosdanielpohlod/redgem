@@ -276,6 +276,7 @@ unit/temp_dirs_test.cpp
   unit/foot_plant_test.cpp
   unit/limb_reach_test.cpp
   unit/animation_blend_grid_test.cpp
+  unit/animation_blend_triangles_test.cpp
   unit/animation_graph_test.cpp
   unit/animation_graph_player_test.cpp
   unit/animation_graph_integration_test.cpp

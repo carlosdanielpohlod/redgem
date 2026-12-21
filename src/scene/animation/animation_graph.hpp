@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <map>
 #include <optional>
@@ -20,7 +21,8 @@ struct AnimationBlendPoint {
   float second_threshold = 0.0f;
 };
 
-// An empty parameter denotes a clip; a second parameter selects a rectangular two-dimensional grid.
+// An empty parameter denotes a clip; a second parameter a two-dimensional blend: a rectangular grid
+// of points, or points laid out any other way (blended by the triangles between them).
 struct AnimationGraphState {
   std::string name;
   std::string parameter;
@@ -55,6 +57,15 @@ struct AnimationGraphPoint {
   float second_threshold = 0.0f;
 };
 
+// Three points of a two-dimensional blend off a grid (indices into its points, lowest first).
+inline constexpr std::size_t kBlendCorners = 3;
+using BlendTriangle = std::array<std::size_t, kBlendCorners>;
+// An edge round the outside of those triangles, from its lower point to its higher.
+struct BlendEdge {
+  std::size_t from = 0;
+  std::size_t to = 0;
+};
+
 struct CompiledAnimationState {
   std::string name;
   std::string parameter;
@@ -62,8 +73,10 @@ struct CompiledAnimationState {
   bool loop = true;
   float speed = 1.0f;
   std::string second_parameter{};
-  std::vector<float> first_axis{};
+  std::vector<float> first_axis{};  // a grid's: empty off a grid
   std::vector<float> second_axis{};
+  std::vector<BlendTriangle> triangles{};  // off a grid: the triangles between its points (Delaunay)
+  std::vector<BlendEdge> outline{};        // ... and the edges round them
 };
 
 struct CompiledAnimationTransition {

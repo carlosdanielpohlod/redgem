@@ -115,8 +115,8 @@ the same pull request.
   over the step, even when the script meant it as a jump (further is drawn where it lands). An
   object a script places each `update` from a body's `transform.position` follows the step pose
   (`render_position` is where it is drawn).
-- Animation graphs support clip states, one-dimensional blends and rectangular two-dimensional grids. State fades complete
-  before another transition is evaluated; there are no hierarchical trees or irregular two-dimensional point clouds.
+- Animation graphs support clip states, one-dimensional blends and two-dimensional blends. State
+  fades complete before another transition is evaluated; there are no hierarchical trees.
 - Root motion comes from a character's own clips only: the scene's clips (`Animation`) move
   nothing. A graph received from another machine fires no events there. In a blend or a fade, a
   clip shown with less than a quarter of the weight fires no events (the leading one always does).

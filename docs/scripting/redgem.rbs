@@ -1235,7 +1235,7 @@ class Animation::Graph
   # a state that blends clips by a number: clips: [[0.0, :Idle], [5.0, :Run]]
   %a{redgem:stable}
   def blend_1d: (Symbol name, parameter: Symbol, clips: Array[[Numeric, String | Symbol]], ?loop: bool, ?speed: Numeric) -> self
-  # a rectangular two-dimensional grid: parameters: [:x, :y], clips: [[[x, y], :Clip], ...]
+  # a state that blends clips by two numbers, at points on a rectangular grid or anywhere: parameters: [:x, :y], clips: [[[x, y], :Clip], ...]
   %a{redgem:experimental}
   def blend_2d: (Symbol name, parameters: [Symbol, Symbol], clips: Array[[[Numeric, Numeric], String | Symbol]], ?loop: bool, ?speed: Numeric) -> self
   # goes from one state to another when a parameter says so
