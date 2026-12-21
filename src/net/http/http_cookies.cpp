@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <cctype>
 #include <ctime>
+#include <limits>
 #include <optional>
+#include <string_view>
 
 #include "core/string_helpers.hpp"
 #include "net/http/http_message.hpp"
@@ -19,6 +21,7 @@ constexpr const char* kCookieHeader = "cookie";
 constexpr const char* kCookieName = "Cookie";
 constexpr char kPairEnd = ';';
 constexpr char kNameEnd = '=';
+constexpr std::string_view kPairJoin = "; ";  // between the pairs of a Cookie header
 constexpr char kPathStart = '/';
 constexpr char kQueryStart = '?';
 constexpr char kDomainDot = '.';
@@ -272,9 +275,12 @@ std::optional<Offered> offered_pair(const std::string& header, std::size_t pair_
 
 // When a cookie is over, as its lifetime says it from `now`: Max-Age before Expires, as RFC 6265
 // has it.
+// (An age past the last moment a time can say lasts until then.)
 std::optional<std::time_t> over_at(const Lifetime& lifetime, std::time_t now) {
-  if (lifetime.age) return now + static_cast<std::time_t>(std::max(*lifetime.age, 0LL));
-  return lifetime.expires;
+  constexpr std::time_t kLastMoment = std::numeric_limits<std::time_t>::max();
+  if (!lifetime.age) return lifetime.expires;
+  const long long age = std::max(*lifetime.age, 0LL);
+  return age > kLastMoment - now ? kLastMoment : now + static_cast<std::time_t>(age);
 }
 
 bool over_by(const std::optional<std::time_t>& expires, std::time_t now) { return expires && *expires <= now; }
@@ -311,7 +317,7 @@ void CookieJar::take_header(const std::string& set_cookie, const Url& from, std:
   keep(offered_cookie(set_cookie, from, now), now);
 }
 
-// (The cookies already over go first, making room.)
+// (The cookies already over go first, making room; in a jar still full, the oldest gives way.)
 void CookieJar::keep(const std::optional<Offered>& offered, std::time_t now) {
   if (!offered) return;
   const auto gone = [&offered, now](const Cookie& cookie) {
@@ -319,7 +325,8 @@ void CookieJar::keep(const std::optional<Offered>& offered, std::time_t now) {
     return same || over_by(cookie.expires, now);
   };
   cookies_.erase(std::remove_if(cookies_.begin(), cookies_.end(), gone), cookies_.end());
-  if (offered->over || cookies_.size() >= kMostCookies) return;
+  if (offered->over) return;
+  if (cookies_.size() >= kMostCookies) cookies_.erase(cookies_.begin());
   cookies_.push_back({offered->name, offered->value, offered->domain, offered->path, offered->host_only,
                       offered->secure, offered->expires});
 }
@@ -359,7 +366,10 @@ void kept_pairs(const std::string& value, const std::vector<std::string>& replac
 
 std::string joined_pairs(const std::vector<std::string>& pairs) {
   std::string header;
-  for (const std::string& pair : pairs) header += (header.empty() ? "" : "; ") + pair;
+  for (const std::string& pair : pairs) {
+    if (!header.empty()) header += kPairJoin;
+    header += pair;
+  }
   return header;
 }
 
@@ -374,6 +384,27 @@ std::vector<std::string> kept_header_pairs(const HttpRequest& request, const std
 
 }  // namespace
 
+namespace {
+
+std::size_t header_length(const std::vector<std::string>& pairs) {
+  std::size_t length = 0;
+  for (const std::string& pair : pairs) length += pair.size() + kPairJoin.size();
+  return length;
+}
+
+}  // namespace
+
+// (The most particular lead: the cookies past what a header may hold are the least particular.)
+void CookieJar::add_fitting(const std::vector<const Cookie*>& going, std::vector<std::string>& pairs) {
+  std::size_t length = header_length(pairs);
+  for (const Cookie* cookie : going) {
+    std::string pair = cookie->name + kNameEnd + cookie->value;
+    if (length + pair.size() > kMaxHttpHeaderValueBytes) continue;
+    length += pair.size() + kPairJoin.size();
+    pairs.push_back(std::move(pair));
+  }
+}
+
 std::vector<std::pair<std::string, std::string>> CookieJar::going(const Url& to, std::time_t now) const {
   std::vector<std::pair<std::string, std::string>> pairs;
   for (const Cookie* cookie : going_to(to, now)) pairs.emplace_back(cookie->name, cookie->value);
@@ -387,7 +418,7 @@ void CookieJar::apply(HttpRequest& request, const Url& to, std::time_t now) cons
   replaced.reserve(going.size());
   for (const Cookie* cookie : going) replaced.push_back(cookie->name);
   std::vector<std::string> pairs = kept_header_pairs(request, replaced);
-  for (const Cookie* cookie : going) pairs.push_back(cookie->name + kNameEnd + cookie->value);
+  add_fitting(going, pairs);
   remove_header(request.headers, kCookieHeader);
   request.headers.emplace_back(kCookieName, joined_pairs(pairs));
 }

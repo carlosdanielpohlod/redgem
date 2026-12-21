@@ -17,8 +17,8 @@
 // response.set_cookies, for a game that keeps and sends cookies itself (cookies:).
 namespace redgem::net {
 
-// The most cookies a jar holds (one redirect chain's, or the game's), and the longest one (its
-// name and value): a server setting more has the rest dropped.
+// The most cookies a jar holds (one redirect chain's, or the game's: past it, the oldest gives way
+// to a new one), and the longest one (its name and value: a longer one is not kept).
 inline constexpr std::size_t kMostCookies = 64;
 inline constexpr std::size_t kLongestCookie = 4096;
 
@@ -46,7 +46,8 @@ class CookieJar {
   void take_header(const std::string& set_cookie, const Url& from, std::time_t now = std::time(nullptr));
   // Puts the cookies that belong at `to` (its machine, its path, https for a Secure one, and not
   // over by `now`) into the request's Cookie header, beside the cookies the game itself sent: one
-  // the jar holds replaces the game's of the same name, as the newer of the two.
+  // the jar holds replaces the game's of the same name, as the newer of the two. The header stays
+  // within kMaxHttpHeaderValueBytes: the least particular cookies past it stay behind.
   void apply(HttpRequest& request, const Url& to, std::time_t now = std::time(nullptr)) const;
   // The cookies that would go to `to` by `now`, name and value, in the order they would go.
   std::vector<std::pair<std::string, std::string>> going(const Url& to, std::time_t now = std::time(nullptr)) const;
@@ -64,6 +65,7 @@ class CookieJar {
   };
   void keep(const std::optional<Offered>& offered, std::time_t now);
   std::vector<const Cookie*> going_to(const Url& to, std::time_t now) const;
+  static void add_fitting(const std::vector<const Cookie*>& going, std::vector<std::string>& pairs);
   std::vector<Cookie> cookies_;  // in the order they were first set
 };
 

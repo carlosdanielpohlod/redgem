@@ -79,7 +79,8 @@ end
   `Path`, `Secure`, `Max-Age` and `Expires`; one already over takes its namesake away). They are
   in the jar when the request's block runs. `HTTP.cookies_for(url)` is what would go to an
   address now (a Hash of names to values), and `HTTP.forget_cookies` empties the jar (signing
-  out). The jar lasts while the game runs, through level loads, holds at most 64 cookies, and is
+  out). The jar lasts while the game runs, through level loads, holds at most 64 cookies (the
+  oldest gives way to a new one), sends at most 8 KB of them (the most particular first), and is
   never written to disk. Without `keep_cookies:`, a request neither reads nor fills it: keep a
   cookie's `name=value` part yourself and pass it in `cookies:`.
 

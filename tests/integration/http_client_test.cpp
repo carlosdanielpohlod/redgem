@@ -418,6 +418,18 @@ TEST_CASE("requests that keep cookies share the client's jar, a redirect's cooki
   CHECK_FALSE(contains(server.last_request(), "Cookie:"));
 }
 
+TEST_CASE("a jar's cookie does not follow a redirect to where its Path does not reach") {
+  HttpTestServer server(HttpTestServer::Kind::Plain, http_answer("200 OK", "{}"));
+  server.answer_in_turn({http_answer("200 OK", "{}", "Set-Cookie: admin=1; Path=/admin\r\n"),
+                         redirect_to("302 Found", "/public/b"), http_answer("200 OK", "{}")});
+  net::HttpClient client;
+  answer(client, start(client, keeping_cookies(server.url("/admin/login"))));
+  answer(client, start(client, keeping_cookies(server.url("/admin/a"))));
+  CHECK(server.requests() == 3);
+  CHECK(contains(server.last_request(), "GET /public/b "));
+  CHECK_FALSE(contains(server.last_request(), "admin=1"));
+}
+
 TEST_CASE("a request that does not keep cookies neither sends the jar's nor fills it") {
   HttpTestServer setter(HttpTestServer::Kind::Plain, http_answer("200 OK", "{}", "Set-Cookie: session=7; Path=/\r\n"));
   net::HttpClient client;

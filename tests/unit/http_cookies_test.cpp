@@ -128,13 +128,47 @@ TEST_CASE("the jar lets a cookie go once its Max-Age or its Expires is past, Max
   CHECK(jar.going(at("example.com"), kNow).empty());
 }
 
-TEST_CASE("a full jar drops a new cookie, unless one already over makes room") {
-  CookieJar jar;
+void fill(CookieJar& jar, const std::string& lifetime) {
   for (std::size_t made = 0; made < kMostCookies; ++made) {
-    jar.take_header("c" + std::to_string(made) + "=1; Max-Age=60; Path=/", at("example.com"), kNow);
+    jar.take_header("c" + std::to_string(made) + "=1; Path=/" + lifetime, at("example.com"), kNow);
   }
+}
+
+TEST_CASE("a full jar lets its oldest cookie go for a new one, any cookie already over first") {
+  CookieJar jar;
+  fill(jar, "");
   jar.take_header("late=1; Path=/", at("example.com"), kNow);
-  CHECK(jar.going(at("example.com"), kNow).size() == kMostCookies);
-  jar.take_header("later=1; Path=/", at("example.com"), kNow + kMinute + 1);
-  CHECK(names_going(jar, kNow + kMinute + 1) == std::vector<std::string>{"later"});
+  const std::vector<std::string> names = names_going(jar, kNow);
+  CHECK(names.size() == kMostCookies);
+  CHECK(names.front() == "c1");
+  CHECK(names.back() == "late");
+
+  CookieJar lasting;
+  fill(lasting, "; Max-Age=60");
+  lasting.take_header("c0=1; Path=/", at("example.com"), kNow);  // (lasts: the rest are over by later)
+  lasting.take_header("later=1; Path=/", at("example.com"), kNow + kMinute + 1);
+  CHECK(names_going(lasting, kNow + kMinute + 1) == std::vector<std::string>{"c0", "later"});
+}
+
+TEST_CASE("an age past what a time can say keeps the cookie, and replaces its namesake") {
+  CookieJar jar;
+  jar.take_header("session=1; Path=/", at("example.com"), kNow);
+  jar.take_header("session=2; Max-Age=9223372036854775807; Path=/", at("example.com"), kNow);
+  CHECK(jar.going(at("example.com"), kNow) == std::vector<std::pair<std::string, std::string>>{{"session", "2"}});
+}
+
+TEST_CASE("the jar's Cookie header stays within a header's size, the most particular cookies in it") {
+  constexpr std::size_t kLargeValue = 4000;
+  const std::string large(kLargeValue, 'v');
+  CookieJar jar;
+  jar.take_header("wide=" + large + "; Path=/", at("example.com"), kNow);
+  jar.take_header("middle=" + large + "; Path=/a", at("example.com"), kNow);
+  jar.take_header("narrow=" + large + "; Path=/a/b", at("example.com"), kNow);
+  HttpRequest request;
+  jar.apply(request, at("example.com", "/a/b/c"), kNow);
+  const std::string header = cookie_header(request);
+  CHECK(header.size() <= kMaxHttpHeaderValueBytes);
+  CHECK(header.rfind("narrow=", 0) == 0);
+  CHECK(header.find("; middle=") != std::string::npos);
+  CHECK(header.find("wide=") == std::string::npos);
 }

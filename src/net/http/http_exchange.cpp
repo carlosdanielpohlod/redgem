@@ -151,11 +151,19 @@ struct Chain {
   CookieJar cookies;  // the jar it went with, and what this chain's answers set, for where it goes
 };
 
+// The request as it goes to where the chain is: with the jar's cookies that belong there (made
+// for each hop, so none follows a redirect to where its Path or Domain does not reach).
+HttpRequest with_jar(const Chain& chain) {
+  HttpRequest sent = chain.next;
+  chain.cookies.apply(sent, chain.at);
+  return sent;
+}
+
 // One hop of the chain: the answer when the chain ends there, nothing when it goes on to where
 // the answer sends the request.
 std::optional<HttpResponse> hop(Chain& chain, const std::shared_ptr<const TrustStore>& trust, const Patience& patience,
                                 int redirects) {
-  HttpResponse response = exchange_once(chain.next, chain.at, trust, patience);
+  HttpResponse response = exchange_once(with_jar(chain), chain.at, trust, patience);
   keep_set_cookies(response, chain.at, chain.set_cookies);
   if (!goes_on(chain.next, response)) {
     return with_set_cookies(std::move(response), std::move(chain.set_cookies), chain.at);
@@ -165,7 +173,6 @@ std::optional<HttpResponse> hop(Chain& chain, const std::shared_ptr<const TrustS
   if (!redirect_again(redirects, chain.next, chain.at, response, error)) {
     return with_set_cookies(HttpResponse::failure(error), std::move(chain.set_cookies), chain.at);
   }
-  chain.cookies.apply(chain.next, chain.at);
   return std::nullopt;
 }
 
@@ -176,7 +183,6 @@ HttpResponse exchange(const HttpRequest& request, const Url& url, const std::sha
   // (The timeout is the whole request's, its redirects and all.)
   const Patience patience(request.timeout_seconds, cancel, clock);
   Chain chain{request, url, {}, request.jar ? *request.jar : CookieJar{}};
-  if (request.jar) chain.cookies.apply(chain.next, chain.at);
   for (int redirects = 0;; ++redirects) {
     if (auto answer = hop(chain, trust, patience, redirects)) return std::move(*answer);
   }
