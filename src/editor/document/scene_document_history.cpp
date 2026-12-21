@@ -22,7 +22,7 @@ bool same_coat(const ClearcoatDesc& a, const ClearcoatDesc& b) {
 bool same_water(const WaterDesc& a, const WaterDesc& b) {
   return a.enabled == b.enabled && a.wave_height == b.wave_height && a.wavelength == b.wavelength &&
          a.speed == b.speed && same_vec3(a.absorption, b.absorption) && a.foam_width == b.foam_width &&
-         a.refraction == b.refraction;
+         a.refraction == b.refraction && a.whitecaps == b.whitecaps;
 }
 
 // The pictures of its texture slots.

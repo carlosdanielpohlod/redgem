@@ -136,6 +136,7 @@ inline constexpr const char* kAbsorptionRed = "absorption_red";
 inline constexpr const char* kAbsorptionGreen = "absorption_green";
 inline constexpr const char* kAbsorptionBlue = "absorption_blue";
 inline constexpr const char* kFoamWidth = "foam_width";
+inline constexpr const char* kWhitecaps = "whitecaps";
 inline constexpr const char* kRefraction = "refraction";
 
 // --- Physics: what `body` and `collider` may be set to ----------------------------

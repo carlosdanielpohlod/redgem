@@ -105,7 +105,7 @@ void Renderer::Impl::send_water(const WaterDesc& water, render_math::AlphaPass p
   send(shader, lit_uniforms.water_flow, flow_of(water));
   send(shader, lit_uniforms.water_ropes, ropes_of(water));
   send(shader, lit_uniforms.water_absorption, render_math::to_raylib(water.absorption));
-  send(shader, lit_uniforms.water_surface, Vector2{water.foam_width, water.refraction});
+  send(shader, lit_uniforms.water_surface, Vector3{water.foam_width, water.refraction, water.whitecaps});
   send_water_field(water.field);
 }
 

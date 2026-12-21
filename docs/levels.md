@@ -1011,6 +1011,7 @@ water depth and absorption instead.
 | `absorption_blue` | `0.035` | Blue light absorption per meter, from 0 to 10. |
 | `foam_width` | `0.4` | Nominal local horizontal width of a shore foam band, in meters; 0 disables it. World-space patches vary its reach from 0.85 to 1.15 times this value. |
 | `refraction` | `0.035` | Refraction strength, from 0 to 0.1; the default uses water's IOR of 1.333 and 0 keeps the bottom undistorted. |
+| `whitecaps` | `0` | How much of the waves' crests break white, from 0 (none) to 1 (a rough sea). Still water only; waves lower than 5 cm (`wave_height`) break none, and they break fully from 25 cm. |
 
 The Blender helper `scene_kit.water_material("Pond", wave_height=0.04, wavelength=2.0)`
 creates the material and its custom properties. Optional keyword arguments override the table
@@ -1022,6 +1023,14 @@ twentieth of it. The fine ripples, half a meter long and less on a pond, grow wi
 more than about 4 meters, so there are ripples of every size up to the waves themselves; the finer
 ones, not drawn, blur the sky the water mirrors. Those ripples come in groups, strong here and weak
 a few crests on, so a wide sea shows no regular weave.
+
+A windy sea breaks white on its crests: `whitecaps` from 0.2 for a fresh breeze to 1 for a gale.
+Each crest whitens near its top, in patches of its own about a third of the wavelength across, frayed
+by pores a little over a meter wide; as the crests run on, the caps come and go. Seen from far
+off, where a pixel spans more of a crest than the caps can be drawn on, the sea takes the caps' mean
+whiteness instead, a little paler, so a distant sea never sparkles with them. A pond's ripples stay
+clear: waves lower than 5 cm break none, and the caps grow to full from there to 25 cm. They are a
+look on the surface: the waves do not curl over or throw spray.
 
 Use a subdivided mesh: vertex spacing at most one tenth of the smallest visible geometric
 wavelength avoids angular silhouettes. Three traveling waves displace geometry; finer ripples

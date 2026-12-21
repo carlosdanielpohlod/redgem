@@ -20,7 +20,7 @@ constexpr float kBrightestGlow = 1000.0f;   // as Material.set_emission takes it
 constexpr float kStrongestNormal = 100.0f;  // as a terrain layer's normal_scale is capped
 // Water's ranges, as the scene file's custom properties are held to them (docs/levels.md, Water
 // surfaces): wave_height, wave_speed, each absorption and foam_width to 10, wavelength 0.05 to
-// 1000 meters, refraction to 0.1.
+// 1000 meters, refraction to 0.1, whitecaps to 1.
 constexpr float kMostWater = 10.0f;
 constexpr float kShortestWavelength = 0.05f;
 constexpr float kLongestWavelength = 1000.0f;
@@ -153,7 +153,7 @@ struct Field {
   std::string (*show)(const MaterialDesc&);
 };
 
-constexpr std::size_t kFieldCount = 24;
+constexpr std::size_t kFieldCount = 25;
 constexpr std::array<Field, kFieldCount> kFields = {{
     {"name", [](MaterialDesc& m, const json& v) { m.name = name_of(v); },
      [](const MaterialDesc& m) { return property_text(PropertyValue{m.name}); }},
@@ -209,6 +209,9 @@ constexpr std::array<Field, kFieldCount> kFields = {{
     {"refraction",
      [](MaterialDesc& m, const json& v) { m.water.refraction = number_in("refraction", v, {kNone, kMostRefraction}); },
      [](const MaterialDesc& m) { return unit_text(m.water.refraction); }},
+    {"whitecaps",
+     [](MaterialDesc& m, const json& v) { m.water.whitecaps = number_in("whitecaps", v, {kNone, kWhole}); },
+     [](const MaterialDesc& m) { return unit_text(m.water.whitecaps); }},
 }};
 
 const std::array<Field, kFieldCount>& fields() { return kFields; }
