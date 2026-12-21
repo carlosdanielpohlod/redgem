@@ -80,6 +80,9 @@ uniform sampler2D specularMap;     // A: times specularWeight
 uniform float hasSpecularMap;
 uniform sampler2D specularColorMap;  // sRGB RGB: times specularF0
 uniform float hasSpecularColorMap;
+// One channel of a material's own: where skin is (lit_skin.hpp), or where leaves let light
+// through (lit_foliage.hpp). (A material is skin or foliage, never both.)
+uniform sampler2D materialMask;
 uniform float alphaCutoff;
 uniform float alphaToCoverage;     // 1: cut-out edges are smoothed by the picture's samples
 uniform float alphaCeiling;        // at or above: not drawn (see material_alpha.hpp)

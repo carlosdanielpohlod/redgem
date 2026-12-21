@@ -20,8 +20,7 @@ inline constexpr const char* kLitSkin = R"GLSL(
 uniform float skin;              // on: the material is lit as skin
 uniform float skinScatter;       // how far light spreads in its flesh, times the usual
 uniform vec3 skinScatterColor;   // how far each channel spreads, as a share of the farthest
-uniform float hasSkinMask;       // on: the red of skinMaskMap says where the material is skin
-uniform sampler2D skinMaskMap;
+uniform float hasSkinMask;       // on: the red of materialMask says where the material is skin
 
 const float SKIN_F0 = 0.028;  // the share of light skin reflects head-on
 // How far (meters) light spreads in the flesh before it comes back out, for the channel that goes
@@ -73,7 +72,7 @@ void noteSkin(vec3 flatNormal, vec3 here) {
   float curve = length(fwidth(flatNormal)) / max(length(fwidth(here)), SKIN_SMALLEST_STEP);
   skinCurve = min(curve, 1.0 / SKIN_SMALLEST_RADIUS);
   skinFlatNormal = flatNormal;
-  skinShare = hasSkinMask > SWITCH_ON ? texture(skinMaskMap, fragTexCoord).r : 1.0;
+  skinShare = hasSkinMask > SWITCH_ON ? texture(materialMask, fragTexCoord).r : 1.0;
 }
 
 bool skinHere() { return isSkin() && skinShare > 0.0; }

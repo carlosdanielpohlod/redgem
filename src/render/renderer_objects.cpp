@@ -34,8 +34,21 @@ float on_with(int image) { return image != kNoIndex ? kOn : kOff; }
 float specular_map_on(int image) {
   return has_texture_units(render_detail::kSpecularColorUnit + 1) ? on_with(image) : kOff;
 }
+// Whether the card has the unit a material's mask is bound to.
+bool has_mask_unit() { return has_texture_units(render_detail::kMaskUnit + 1); }
 // On for a skin mask the material has, when the card has the unit it is bound to.
-float skin_mask_on(int image) { return has_texture_units(render_detail::kSkinMaskUnit + 1) ? on_with(image) : kOff; }
+float skin_mask_on(int image) { return has_mask_unit() ? on_with(image) : kOff; }
+// On for a foliage material's translucency map, when the card has the unit it is bound to.
+float translucency_map_on(const MaterialDesc& factors) {
+  return has_mask_unit() && render_math::translucency_mapped(factors) ? kOn : kOff;
+}
+// The channel of the mask a translucency map says it in: that one of the four at 1.
+Vector4 translucency_channel(int channel) {
+  Vector4 picked{kOff, kOff, kOff, kOff};
+  const std::array<float*, kVec4> channels{&picked.x, &picked.y, &picked.z, &picked.w};
+  *channels[static_cast<std::size_t>(std::clamp(channel, 0, static_cast<int>(kVec4) - 1))] = kOn;
+  return picked;
+}
 
 // Whether a view of the world draws an object over `drawn` (its own span, or its impostor's): one
 // the frame has a record of, not the view model's (drawn apart), that casts a shadow when the pass
@@ -165,10 +178,17 @@ void Renderer::Impl::send_surface(const MaterialDesc& factors) {
   send(shader, lit_uniforms.roughness, factors.roughness);
   send(shader, lit_uniforms.emissive, to_raylib(factors.emissive));
   send(shader, lit_uniforms.has_emissive_map, on_with(factors.emissive_image));
-  send(shader, lit_uniforms.foliage_translucency, render_math::translucency_of(factors, foliage_translucency));
-  send(shader, lit_uniforms.foliage_occlusion, render_math::crown_strength_of(factors, foliage_occlusion));
+  send_foliage(factors);
   send_skin(factors);
   send_specular(factors.specular);
+}
+
+// How much light its leaves let through, and where, and how much their crown darkens them (lit_foliage.hpp).
+void Renderer::Impl::send_foliage(const MaterialDesc& factors) {
+  send(shader, lit_uniforms.foliage_translucency, render_math::translucency_of(factors, foliage_translucency));
+  send(shader, lit_uniforms.has_translucency_map, translucency_map_on(factors));
+  send(shader, lit_uniforms.translucency_channel, translucency_channel(factors.translucency_channel));
+  send(shader, lit_uniforms.foliage_occlusion, render_math::crown_strength_of(factors, foliage_occlusion));
 }
 
 // Whether, where and how it is lit as skin (lit_skin.hpp).

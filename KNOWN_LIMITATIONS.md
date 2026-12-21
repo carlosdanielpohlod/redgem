@@ -354,7 +354,8 @@ the same pull request.
   WebP textures and texture transforms. A material takes one texture transform, its base color's
   (or its first slot's that has one), for every picture read through the base color's UV set;
   pictures on the other set are not moved, and far trees' impostor pictures ignore it.
-  Transmission, sheen, anisotropy and volume are ignored.
+  Diffuse transmission is read for foliage only (see leaves lit from behind); transmission, sheen,
+  anisotropy and volume are ignored.
 - Indirect light comes from the sky and one live capture around the camera. What hides the sky
   from a surface (a roof, a canopy, a wall) is seen from sixteen directions over the sky, each a
   view 160 m across round the camera, and read with the ambient occlusion (with
@@ -383,9 +384,11 @@ the same pull request.
   renderer: a game drawn through two cameras in the same frame (a split screen) shares one
   exposure, which starts anew whenever the camera drawn changes. It has been seen on desktop
   OpenGL only.
-- Leaves lit from behind (`foliage_translucency`) let the same share of light through all over a
-  material (its `translucency`): there is no thickness or translucency map, so a leaf's veins
-  and its thin edge glow alike.
+- Leaves lit from behind (`foliage_translucency`) let light through by a translucency map
+  (`translucency_map`, or `KHR_materials_diffuse_transmission`'s texture) only up close: a far
+  tree's impostor lets the map's average through all over its leaves. There is no thickness from
+  the mesh itself: without a map, a leaf's veins and its thin edge glow alike. The extension's
+  color (its tint of the light through) is ignored: light through a leaf takes the leaf's own color.
 - Leaves darkened inside their crown (`foliage_occlusion`) are shaded by where they sit in the box
   round the mesh's leaves, not by the leaves really between them and the sky: a crown of two
   clumps is shaded as one, and a tree whose leaves and bark share a material takes its whole

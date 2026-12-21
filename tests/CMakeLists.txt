@@ -194,6 +194,7 @@ unit/temp_dirs_test.cpp
   unit/scatter_test.cpp
   unit/scatter_spacing_test.cpp
   unit/grass_blades_test.cpp
+  unit/leaf_through_test.cpp
   unit/decals_test.cpp
   unit/triangle_index_test.cpp
   unit/capture_views_test.cpp

@@ -562,7 +562,10 @@ struct Renderer::Impl {
   EmissionOverrides emission_overrides;        // what scripts change of their glow, by name
   std::vector<int> planted_meshes;             // the meshes scattered copies may be drawn with
   std::vector<bool> skinned_materials;         // per material: a part a skeleton moves is drawn with it
-  const MaterialDesc fallback_factors;         // of parts without a material: white dielectric
+  // Per material: how much light its leaves let through on average by its translucency map, 1
+  // without one (render/leaf_through.hpp): all over its impostors, drawn without the map.
+  std::vector<float> leaf_through;
+  const MaterialDesc fallback_factors;  // of parts without a material: white dielectric
   Material fallback_material{};
   std::vector<std::vector<GpuPrimitive>> meshes;  // per MeshDesc
   std::vector<Bounds> mesh_bounds;                // per MeshDesc, in the mesh's own space
@@ -875,6 +878,10 @@ struct Renderer::Impl {
   void send_morph_texels();
   // Every material's values as they are now (cheap: nothing goes to the graphics card).
   void refresh_material_values(const SceneDesc& desc);
+  // Works leaf_through out again for the materials whose map or color picture changed.
+  void note_leaf_through(const SceneDesc& desc);
+  float leaf_through_of(const SceneDesc& desc, std::size_t material) const;
+  float leaf_through_at(int material) const;  // (1 for none)
   Material make_material(redgem::Color base_color) const;
   Material load_material(const MaterialDesc& source) const;
   void bind_textures(Material& material, const MaterialDesc& source) const;
@@ -1136,6 +1143,7 @@ struct Renderer::Impl {
   };
   void send_base_uv(const Shader& program, const BaseUvUniforms& at, float base, const UvTransform& transform) const;
   void send_clearcoat(const ClearcoatDesc& coat);
+  void send_foliage(const MaterialDesc& factors);
   void send_skin(const MaterialDesc& factors);
   void send_specular(const SpecularDesc& specular);
   void cover_edges(bool cut_out);

@@ -641,6 +641,7 @@ redgem_add_library(redgem_runtime
   render/terrain_textures.cpp
   render/terrain_look.cpp
   render/blade_columns.cpp
+  render/leaf_through.cpp
   render/ground_cover.cpp
   render/renderer_water.cpp
   render/renderer_view_model.cpp

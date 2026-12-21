@@ -10,6 +10,18 @@ inline constexpr const char* kLitFoliage = R"GLSL(
 // 0 to 1 of the light (sun, lamps and sky) a leaf lets through: the environment's, times the
 // material's own share (0: not foliage, or a fence that lets none through).
 uniform float foliageTranslucency;
+uniform float hasTranslucencyMap;  // on: a channel of materialMask says where leaves let it through
+uniform vec4 translucencyChannel;  // which (that one at 1)
+
+// The share of that light the leaf lets through here (noteLeaf): its map's, or all of it.
+float leafThrough = 1.0;
+
+// Notes where the leaf drawn lets light through, from its map (veins and thick parts less).
+void noteLeaf() {
+  if (foliageTranslucency > 0.0 && hasTranslucencyMap > SWITCH_ON) {
+    leafThrough = clamp(dot(texture(materialMask, fragTexCoord), translucencyChannel), 0.0, 1.0);
+  }
+}
 
 // Of the light through a leaf, the share that glows most looking into the sun: the rest spreads
 // out as a soft light all over the leaf's back.
@@ -49,14 +61,14 @@ vec3 throughLeaf(vec3 n, vec3 v, vec3 toLight, vec3 light, vec3 albedo) {
   if (!litThrough(n, toLight)) return vec3(0.0);
   float glare = pow(clamp(dot(-v, toLight), 0.0, 1.0), LEAF_GLARE_POWER);
   float through = mix(dot(-n, toLight), glare, LEAF_GLARE_SHARE);
-  return leafTint(albedo) * light * foliageTranslucency * through;
+  return leafTint(albedo) * light * foliageTranslucency * leafThrough * through;
 }
 
 // The light from all around (the sky above a canopy) that comes through a leaf from its far side,
 // before the creases' occlusion: why leaves seen from under a tree glow green instead of going grey.
 vec3 aroundThroughLeaf(vec3 n, vec3 albedo) {
   if (foliageTranslucency <= 0.0) return vec3(0.0);
-  return leafTint(albedo) * lightAround(-n) * foliageTranslucency * LEAF_AROUND_SHARE;
+  return leafTint(albedo) * lightAround(-n) * foliageTranslucency * leafThrough * LEAF_AROUND_SHARE;
 }
 )GLSL";
 

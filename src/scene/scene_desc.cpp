@@ -99,7 +99,7 @@ std::array<int*, kMaterialImages> material_images(MaterialDesc& material) {
           &material.emissive_image,        &coat.factor_image,
           &coat.roughness_image,           &coat.normal_image,
           &material.specular.factor_image, &material.specular.color_image,
-          &material.skin_mask_image};
+          &material.skin_mask_image,       &material.translucency_image};
 }
 
 bool reads_second_uv_set(const MaterialDesc& material) {

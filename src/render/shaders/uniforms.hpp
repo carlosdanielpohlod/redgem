@@ -199,12 +199,15 @@ inline constexpr const char* kAutoExposure = "autoExposure";
 inline constexpr const char* kExposureCompensation = "exposureCompensation";
 // Sunlight through leaves lit from behind (lit_foliage.hpp).
 inline constexpr const char* kFoliageTranslucency = "foliageTranslucency";
+inline constexpr const char* kHasTranslucencyMap = "hasTranslucencyMap";
+inline constexpr const char* kTranslucencyChannel = "translucencyChannel";
+// A material's own mask: where it is skin, or where its leaves let light through (lit_fragment.hpp).
+inline constexpr const char* kMaterialMask = "materialMask";
 // Materials lit as skin (lit_skin.hpp).
 inline constexpr const char* kSkin = "skin";
 inline constexpr const char* kSkinScatter = "skinScatter";
 inline constexpr const char* kSkinScatterColor = "skinScatterColor";
 inline constexpr const char* kHasSkinMask = "hasSkinMask";
-inline constexpr const char* kSkinMaskMap = "skinMaskMap";
 // How much of the sky a surface sees (lit_sky_occlusion.hpp).
 inline constexpr const char* kSkyOcclusionMap = "skyOcclusionMap";
 inline constexpr const char* kSkyViews = "skyViews";

@@ -25,6 +25,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- Leaves lit from behind follow a translucency map: the material's custom property
+  `translucency_map` (a texture whose red says where light comes through) or
+  `KHR_materials_diffuse_transmission`'s texture and factor, so veins and thick parts glow less.
+  Far trees' impostors let the map's average over the leaves through.
 - An open sea breaks white on its crests: a water material's `whitecaps` (0 to 1, none by default)
   whitens the top of each crest in patches of its own that come and go as the crests run on, frayed
   by pores. Far off it fades to the caps' mean whiteness, so a distant sea does not sparkle; waves

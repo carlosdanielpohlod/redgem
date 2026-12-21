@@ -14,8 +14,9 @@ constexpr float kBumpy = 0.5f;                // the normal map's scale in the d
 constexpr int kKtx2Image = 2;                 // the picture the KTX2 case adds after the document's two
 constexpr std::size_t kCoatPictures = 3;      // factor, roughness, normal
 constexpr std::size_t kSpecularPictures = 2;  // strength, color
-constexpr std::size_t kSkinPictures = 1;      // the skin mask
+constexpr std::size_t kMaskPictures = 2;      // the skin mask, the translucency map
 constexpr int kSkinMaskImage = 12;
+constexpr int kTranslucencyImage = 13;
 constexpr int kCoatNormalImage = 9;
 constexpr int kSpecularColorImage = 11;
 
@@ -31,7 +32,7 @@ Json document() {
 
 }  // namespace
 
-TEST_CASE("every slot of a material description is reached, and its coat's, specular and skin pictures count too") {
+TEST_CASE("every slot of a material description is reached, and its coat's, specular and mask pictures count too") {
   MaterialDesc material;
   int number = 0;
   for (const Slot slot : kSlots) image_in(material, slot) = number++;
@@ -43,11 +44,13 @@ TEST_CASE("every slot of a material description is reached, and its coat's, spec
   material.clearcoat.normal_image = kCoatNormalImage;
   material.specular.color_image = kSpecularColorImage;
   material.skin_mask_image = kSkinMaskImage;
+  material.translucency_image = kTranslucencyImage;
   const std::vector<int> images = images_of(material);
-  CHECK(images.size() == kSlots.size() + kCoatPictures + kSpecularPictures + kSkinPictures);
+  CHECK(images.size() == kSlots.size() + kCoatPictures + kSpecularPictures + kMaskPictures);
   CHECK(images[kSlots.size() + kCoatPictures - 1] == kCoatNormalImage);
   CHECK(images[kSlots.size() + kCoatPictures + kSpecularPictures - 1] == kSpecularColorImage);
-  CHECK(images.back() == kSkinMaskImage);
+  CHECK(images[images.size() - 2] == kSkinMaskImage);
+  CHECK(images.back() == kTranslucencyImage);
 }
 
 TEST_CASE("a material's slots are read through its textures, the WebP picture first") {
