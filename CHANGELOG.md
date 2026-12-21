@@ -25,6 +25,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `keep_cookies: true` on an HTTP request: the game's cookie jar, as a browser keeps one. Its
+  cookies for the address go with the request and the cookies the answers set are kept for the
+  next one; `HTTP.cookies_for(url)` and `HTTP.forget_cookies`.
 - `Camera.cut_to(camera, dissolve: seconds)`: a cut that dissolves, the old view (held still)
   fading out over the new camera's, under the UI, also while paused. A cut started during another
   goes on from what that one showed, with no jump.

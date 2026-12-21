@@ -1,5 +1,6 @@
 #include "net/http/http_client.hpp"
 
+#include <algorithm>
 #include <condition_variable>
 #include <mutex>
 #include <optional>
@@ -121,6 +122,7 @@ int HttpClient::start(HttpRequest request, std::string& error) {
   std::optional<Url> url = error.empty() ? parse_url(request.url, error) : std::nullopt;
   if (!url) return 0;
   const int id = next_id_++;
+  if (request.keep_cookies) lend_jar(id, request);
   if (jobs_.size() < kMaxHttpRequestsInFlight) {
     launch(id, std::move(request), std::move(*url));
   } else {
@@ -128,6 +130,12 @@ int HttpClient::start(HttpRequest request, std::string& error) {
                                                   std::to_string(kMaxHttpRequestsInFlight) + ")")});
   }
   return id;
+}
+
+// The jar as it is now goes with request `id`; what its answers set comes back to the jar.
+void HttpClient::lend_jar(int id, HttpRequest& request) {
+  request.jar = std::make_shared<const CookieJar>(jar_);
+  keeping_cookies_.push_back(id);
 }
 
 bool HttpClient::wait(float seconds) const {
@@ -160,7 +168,27 @@ std::vector<HttpResult> HttpClient::poll() {
     }
   }
   jobs_.swap(still_out);
+  keep_cookies_of(results);
   return results;
+}
+
+// The cookies the answers of requests that keep cookies set, into the jar (the order they came).
+void HttpClient::keep_cookies_of(const std::vector<HttpResult>& results) {
+  for (const HttpResult& result : results) {
+    const auto keeping = std::find(keeping_cookies_.begin(), keeping_cookies_.end(), result.id);
+    if (keeping == keeping_cookies_.end()) continue;
+    keeping_cookies_.erase(keeping);
+    for (const SetCookie& cookie : result.response.set_cookies) {
+      std::string error;
+      if (const auto from = parse_url(cookie.url, error)) jar_.take_header(cookie.header, *from);
+    }
+  }
+}
+
+std::vector<std::pair<std::string, std::string>> HttpClient::cookies_for(const std::string& url) const {
+  std::string error;
+  const std::optional<Url> to = parse_url(url, error);
+  return to ? jar_.going(*to) : std::vector<std::pair<std::string, std::string>>{};
 }
 
 // A finished job's answer.

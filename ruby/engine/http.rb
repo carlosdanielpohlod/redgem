@@ -18,9 +18,13 @@
 # Set-Cookie the answer carried (a redirect's own included), as its own text with its attributes,
 # for the game to keep and send back with cookies: on a later request. Within one request a
 # cookie a redirect sets travels on to where the redirect sends it, heeding its Path, Domain,
-# Secure and expiry; between requests the engine keeps no cookie jar and stores none. When a
-# level is loaded, the blocks of requests still on their way are not called (the
-# requests still go out); when the game ends, those requests are given up.
+# Secure and expiry. keep_cookies: true sends the request with the game's cookie jar instead, as a
+# browser would: the cookies it holds for the address go with it (beside cookies:, replacing one of
+# the same name), and the cookies its answers set are kept, for the next request that keeps
+# cookies (HTTP.cookies_for(url) says what would go; HTTP.forget_cookies empties it). The jar lasts
+# while the game runs, levels and all, and is never written to disk. When a level is loaded, the
+# blocks of requests still on their way are not called (the requests still go out); when the game
+# ends, those requests are given up.
 module HTTP
   DEFAULT_TIMEOUT = 15.0   # seconds
   DEFAULT_REDIRECTS = 10   # followed when redirects: is true, as it is by default
@@ -58,42 +62,27 @@ module HTTP
 
   class << self
     # redirects: false gives the block a redirect's own answer (its status and Location) instead
-    # of following it; a whole number follows that many (0 as false).
-    def get(url, headers: {}, cookies: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
-      request(:get, url, headers: headers, cookies: cookies, timeout: timeout, redirects: redirects, &)
-    end
+    # of following it; a whole number follows that many (0 as false). Each takes request's options.
+    def get(url, **, &) = request(:get, url, **, &)
 
-    def delete(url, headers: {}, cookies: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
-      request(:delete, url, headers: headers, cookies: cookies, timeout: timeout, redirects: redirects, &)
-    end
+    def delete(url, **, &) = request(:delete, url, **, &)
 
     # json: sends a value as JSON (a hash, an array...); body: sends a text as it is.
-    def post(url, json: nil, body: nil, headers: {}, cookies: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
-      request(:post, url,
-              json: json, body: body, headers: headers, cookies: cookies, timeout: timeout,
-              redirects: redirects, &)
-    end
+    def post(url, **, &) = request(:post, url, **, &)
 
-    def put(url, json: nil, body: nil, headers: {}, cookies: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
-      request(:put, url,
-              json: json, body: body, headers: headers, cookies: cookies, timeout: timeout,
-              redirects: redirects, &)
-    end
+    def put(url, **, &) = request(:put, url, **, &)
 
-    def patch(url, json: nil, body: nil, headers: {}, cookies: {}, timeout: DEFAULT_TIMEOUT, redirects: true, &)
-      request(:patch, url,
-              json: json, body: body, headers: headers, cookies: cookies, timeout: timeout,
-              redirects: redirects, &)
-    end
+    def patch(url, **, &) = request(:patch, url, **, &)
 
     # Any of them by its method's name. The request's number (what is waiting for it).
     def request(verb, url, json: nil, body: nil, headers: {}, cookies: {}, timeout: DEFAULT_TIMEOUT,
-                redirects: true, &block)
+                redirects: true, keep_cookies: false, &block)
       raise ArgumentError, "HTTP: give json: or body:, not both" unless json.nil? || body.nil?
 
       headers = with_cookies(texts(headers), cookies)
       body = encode(json, headers) unless json.nil?
-      id = __start(verb.to_s.upcase, url.to_s, headers, body.to_s, timeout.to_f, redirects_followed(redirects))
+      id = __start(verb.to_s.upcase, url.to_s, headers, body.to_s, timeout.to_f, redirects_followed(redirects),
+                   keep_cookies)
       @waiting[id] = block if block
       id
     end

@@ -492,11 +492,11 @@ the same pull request.
 
 ## Web requests (HTTP)
 
-- There is no cookie jar between requests, no streaming, no uploads of files: cookies go where a
-  script sends them (`cookies:`) and come back as `response.set_cookies`, each `Set-Cookie` as it
-  came (a redirect's own included), for the script to keep and send again itself. Within one
-  request, a cookie a redirect sets travels on to where the redirect sends it, heeding its Path,
-  Domain, Secure and expiry; the engine stores none past that request. A request and its answer are each held whole in memory (at most 8 MB, decompressed).
+- There is no streaming and no uploads of files. The game's cookie jar (`keep_cookies: true`)
+  lives while the game runs and is never written to disk, so a game that keeps a login past a
+  restart stores the cookie itself (`response.set_cookies`) and sends it with `cookies:`; it holds
+  64 cookies at most, and `HttpOnly` and `SameSite` mean nothing to it (there are no page scripts
+  and no other sites). A request and its answer are each held whole in memory (at most 8 MB, decompressed).
   Answers compressed with anything but gzip or deflate (br, zstd) are not decompressed (the
   engine does not ask for them).
 - Redirects stop after 10, or after as many as `redirects:` says (a whole number up to 50).

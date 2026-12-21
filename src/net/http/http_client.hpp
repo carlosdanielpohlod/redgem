@@ -4,9 +4,11 @@
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/clock.hpp"
+#include "net/http/http_cookies.hpp"
 #include "net/http/http_request.hpp"
 #include "net/http/http_trust.hpp"
 #include "net/http/http_url.hpp"
@@ -29,7 +31,9 @@ inline constexpr std::chrono::milliseconds kHttpShutdownWait{2000};
 // The web requests of one game (HTTP in Ruby). Each runs on a thread of its own, so the game never
 // waits; poll() collects the answers on the game's thread, as the network's events are. When the
 // client goes (its game ended), the requests still on their way are given up, their connections
-// hung up, and their threads joined, kHttpShutdownWait at most: nobody hears of them.
+// hung up, and their threads joined, kHttpShutdownWait at most: nobody hears of them. A request
+// that keeps cookies (HttpRequest::keep_cookies) goes with the client's cookie jar, which lasts as
+// long as the client: the cookies an answer sets are in it from the poll that collects it.
 class HttpClient {
  public:
   // Secure answers are checked against `trust`; the system's authorities when null. Timeouts are
@@ -46,6 +50,10 @@ class HttpClient {
   int start(HttpRequest request, std::string& error);
   // The answers that came since the last call.
   std::vector<HttpResult> poll();
+  // The cookies the jar would send to `url` now, name and value (none for an address that is no good).
+  std::vector<std::pair<std::string, std::string>> cookies_for(const std::string& url) const;
+  // Empties the cookie jar.
+  void forget_cookies() { jar_.clear(); }
   // Requests sent whose answers were not collected yet.
   std::size_t in_flight() const { return jobs_.size(); }
   // Sleeps until an answer waits for the next poll, `seconds` at most: for a program with nothing
@@ -60,6 +68,8 @@ class HttpClient {
 
   void launch(int id, HttpRequest request, Url url);
   void collect(Job& job, std::vector<HttpResult>& results);
+  void lend_jar(int id, HttpRequest& request);
+  void keep_cookies_of(const std::vector<HttpResult>& results);
 
   std::shared_ptr<const TrustStore> trust_;
   std::shared_ptr<const Clock> clock_;
@@ -68,6 +78,8 @@ class HttpClient {
   std::shared_ptr<Ends> ends_;
   int collected_ = 0;  // answers of requests that went out, collected by poll
   int next_id_ = 1;
+  CookieJar jar_;
+  std::vector<int> keeping_cookies_;  // the requests on their way that keep cookies, by number
 };
 
 }  // namespace redgem::net

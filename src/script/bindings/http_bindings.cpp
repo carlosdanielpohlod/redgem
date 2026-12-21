@@ -38,29 +38,62 @@ net::HttpHeaders headers_from(mrb_state* mrb, mrb_value hash) {
   return headers;
 }
 
+// HTTP.__start's arguments as they come.
+struct StartArgs {
+  const char* method = nullptr;
+  const char* url = nullptr;
+  mrb_value headers{};
+  mrb_value body{};
+  mrb_float timeout = 0.0;
+  mrb_int redirects = net::kDefaultHttpRedirects;
+  mrb_bool keep_cookies = FALSE;
+};
+
 // The request a script's HTTP.__start arguments describe.
 // An ArgumentError for a negative timeout.
 net::HttpRequest request_from_args(mrb_state* mrb) {
-  const char* method = nullptr;
-  const char* url = nullptr;
-  mrb_value headers;
-  mrb_value body;
-  mrb_float timeout = 0.0;
-  mrb_int redirects = net::kDefaultHttpRedirects;
-  mrb_get_args(mrb, "zzHSfi", &method, &url, &headers, &body, &timeout, &redirects);
-  timeout = at_least(mrb, timeout, 0.0, "a web request's timeout");
-  return net::HttpRequest{
-      method, url, headers_from(mrb, headers), text_of(body), static_cast<float>(timeout), static_cast<int>(redirects)};
+  StartArgs args;
+  mrb_get_args(mrb, "zzHSfib", &args.method, &args.url, &args.headers, &args.body, &args.timeout, &args.redirects,
+               &args.keep_cookies);
+  const mrb_float timeout = at_least(mrb, args.timeout, 0.0, "a web request's timeout");
+  return net::HttpRequest{args.method,
+                          args.url,
+                          headers_from(mrb, args.headers),
+                          text_of(args.body),
+                          static_cast<float>(timeout),
+                          static_cast<int>(args.redirects),
+                          args.keep_cookies != FALSE};
 }
 
-// HTTP.__start(method, url, headers, body, timeout, redirects): the number its answer comes under.
-// redirects is how many are followed, as the prelude read it (true, false or a whole number).
+// HTTP.__start(method, url, headers, body, timeout, redirects, keep_cookies): the number its
+// answer comes under. redirects is how many are followed, as the prelude read it (true, false or a
+// whole number); keep_cookies, whether it goes with the game's cookie jar.
 // An ArgumentError, saying why, for a request that cannot go as it is.
 mrb_value http_start(mrb_state* mrb, mrb_value) {
   std::string error;
   const int id = http(mrb).start(request_from_args(mrb), error);
   if (id == 0) mrb_raisef(mrb, E_ARGUMENT_ERROR, "HTTP: %s", error.c_str());
   return mrb_int_value(mrb, id);
+}
+
+// HTTP.cookies_for(url): the cookies the game's jar would send there now, a Hash of names to
+// values.
+mrb_value http_cookies_for(mrb_state* mrb, mrb_value) {
+  const char* url = nullptr;
+  mrb_get_args(mrb, "z", &url);
+  const mrb_value cookies = mrb_hash_new(mrb);
+  for (const auto& [name, value] : http(mrb).cookies_for(url)) {
+    const mrb_value key = text_value(mrb, name);
+    // (The first of a name is the one with the longest path: the most particular.)
+    if (!mrb_hash_key_p(mrb, cookies, key)) mrb_hash_set(mrb, cookies, key, text_value(mrb, value));
+  }
+  return cookies;
+}
+
+// HTTP.forget_cookies: empties the game's cookie jar.
+mrb_value http_forget_cookies(mrb_state* mrb, mrb_value) {
+  http(mrb).forget_cookies();
+  return mrb_nil_value();
 }
 
 // HTTP.__json(value): what a request's json: becomes, as text.
@@ -94,7 +127,9 @@ mrb_value http_parse_json(mrb_state* mrb, mrb_value) {
 
 void install_http_bindings(mrb_state* mrb) {
   RClass* http_module = mrb_define_module(mrb, "HTTP");
-  mrb_define_module_function(mrb, http_module, "__start", http_start, MRB_ARGS_REQ(6));
+  mrb_define_module_function(mrb, http_module, "__start", http_start, MRB_ARGS_REQ(7));
+  mrb_define_module_function(mrb, http_module, "cookies_for", http_cookies_for, MRB_ARGS_REQ(1));
+  mrb_define_module_function(mrb, http_module, "forget_cookies", http_forget_cookies, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, http_module, "__json", http_json, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, http_module, "__parse_json", http_parse_json, MRB_ARGS_REQ(1));
 }

@@ -19,12 +19,12 @@ bool waits(Flow flow) { return flow == Flow::WantRead || flow == Flow::WantWrite
 
 constexpr const char* kSetCookieHeader = "set-cookie";  // an answer's names are in lower case
 
-// The Set-Cookie headers of `response`, kept after the ones already kept: a redirect's cookies
-// are the game's to keep too. (Within the chain they also travel on, as http_cookies.hpp says;
-// between requests the engine keeps none.)
-void keep_set_cookies(const HttpResponse& response, std::vector<std::string>& kept) {
+// The Set-Cookie headers of `response`, which came from `from`, kept after the ones already kept:
+// a redirect's cookies are the game's to keep too. (Within the chain they also travel on, as
+// http_cookies.hpp says.)
+void keep_set_cookies(const HttpResponse& response, const Url& from, std::vector<SetCookie>& kept) {
   for (const auto& [name, value] : response.headers) {
-    if (name == kSetCookieHeader) kept.push_back(value);
+    if (name == kSetCookieHeader) kept.push_back({value, url_text(from)});
   }
 }
 
@@ -138,7 +138,7 @@ HttpResponse finished(HttpResponse response, const Url& url) {
 }
 
 // The answer as the game gets it, carrying every Set-Cookie the way there gave it.
-HttpResponse with_set_cookies(HttpResponse response, std::vector<std::string> set_cookies, const Url& url) {
+HttpResponse with_set_cookies(HttpResponse response, std::vector<SetCookie> set_cookies, const Url& url) {
   response.set_cookies = std::move(set_cookies);
   return finished(std::move(response), url);
 }
@@ -147,16 +147,24 @@ HttpResponse with_set_cookies(HttpResponse response, std::vector<std::string> se
 struct Chain {
   HttpRequest next;
   Url at;
-  std::vector<std::string> set_cookies;
-  RedirectCookies cookies;  // what this chain's answers set, for where they send the request
+  std::vector<SetCookie> set_cookies;
+  CookieJar cookies;  // the jar it went with, and what this chain's answers set, for where it goes
 };
+
+// The request as it goes to where the chain is: with the jar's cookies that belong there (made
+// for each hop, so none follows a redirect to where its Path or Domain does not reach).
+HttpRequest with_jar(const Chain& chain) {
+  HttpRequest sent = chain.next;
+  chain.cookies.apply(sent, chain.at);
+  return sent;
+}
 
 // One hop of the chain: the answer when the chain ends there, nothing when it goes on to where
 // the answer sends the request.
 std::optional<HttpResponse> hop(Chain& chain, const std::shared_ptr<const TrustStore>& trust, const Patience& patience,
                                 int redirects) {
-  HttpResponse response = exchange_once(chain.next, chain.at, trust, patience);
-  keep_set_cookies(response, chain.set_cookies);
+  HttpResponse response = exchange_once(with_jar(chain), chain.at, trust, patience);
+  keep_set_cookies(response, chain.at, chain.set_cookies);
   if (!goes_on(chain.next, response)) {
     return with_set_cookies(std::move(response), std::move(chain.set_cookies), chain.at);
   }
@@ -165,7 +173,6 @@ std::optional<HttpResponse> hop(Chain& chain, const std::shared_ptr<const TrustS
   if (!redirect_again(redirects, chain.next, chain.at, response, error)) {
     return with_set_cookies(HttpResponse::failure(error), std::move(chain.set_cookies), chain.at);
   }
-  chain.cookies.apply(chain.next, chain.at);
   return std::nullopt;
 }
 
@@ -175,7 +182,7 @@ HttpResponse exchange(const HttpRequest& request, const Url& url, const std::sha
                       const HttpCancel& cancel, const Clock& clock) {
   // (The timeout is the whole request's, its redirects and all.)
   const Patience patience(request.timeout_seconds, cancel, clock);
-  Chain chain{request, url, {}, {}};
+  Chain chain{request, url, {}, request.jar ? *request.jar : CookieJar{}};
   for (int redirects = 0;; ++redirects) {
     if (auto answer = hop(chain, trust, patience, redirects)) return std::move(*answer);
   }
