@@ -760,7 +760,9 @@ float waterFoamShoreDistance(vec3 geometric, float footprint, out vec2 away) {
 // about a quarter of it: a crest whitens from WATER_CAP_CALMEST of that up with whitecaps near 0,
 // from WATER_CAP_ROUGHEST with 1, softly over WATER_CAP_SOFT. Patches a share of the wavelength
 // across raise and lower that line, so each crest breaks in places of its own, and the crests running
-// through them make the caps come and go; pores a little over a meter across fray them.
+// through them make the caps come and go; pores a little over a meter across fray them. Waves lower
+// than WATER_CAP_LOW_WAVES (meters) break none, and they break fully from WATER_CAP_HIGH_WAVES: a
+// pond's ripples stay clear.
 const float WATER_CAP_CALMEST = 0.65;
 const float WATER_CAP_ROUGHEST = 0.22;
 const float WATER_CAP_SOFT = 0.15;
@@ -769,26 +771,43 @@ const float WATER_CAP_PATCH_SWAY = 0.3;     // of the highest crest: how far a s
 const float WATER_CAP_GRAIN_FREQUENCY = 0.7;  // inverse meters
 const vec2 WATER_CAP_GRAIN_OFFSET = vec2(-3.1, 5.7);
 const float WATER_CAP_MAX_COVERAGE = 0.85;
+const float WATER_CAP_LOW_WAVES = 0.05;
+const float WATER_CAP_HIGH_WAVES = 0.25;
 // Where a pixel spans more of a crest's rise than this (in shares of the highest), the caps are not
 // resolved and become what they cover on average, so a far sea is a little paler, never sparkling.
 const float WATER_CAP_RESOLVED = 0.15;
 const float WATER_CAP_UNRESOLVED = 0.6;
-const float WATER_CAP_MEAN = 0.06;  // of the sea, at whitecaps 1, once unresolved
+// What they cover on average at whitecaps 0, 0.2, 0.4 ... 1, gone between in a straight line: worked
+// out over many places of the waves and the patches, with the pores' mean. (Neither the spread of the
+// waves' heights nor the patches, a share of the wavelength, change with it, so one table holds for
+// every sea. The water render tests check it against the caps themselves.)
+const int WATER_CAP_MEAN_STEPS = 5;
+const float WATER_CAP_MEANS[WATER_CAP_MEAN_STEPS + 1] =
+  float[WATER_CAP_MEAN_STEPS + 1](0.00074, 0.00275, 0.00806, 0.01823, 0.03559, 0.06244);
+// The crest's share of the highest under this pixel and how much of it the pixel spans: set by
+// waterColor with the derivatives, before anything is traced (see waterCrestOf).
+float waterCrest = 0.0;
+float waterCrestSpan = 0.0;
 bool waterCapsOff() { return waterSurface.z <= 0.0 || waterWaves.x <= 0.0 || waterFlows(); }
+float waterCrestOf(vec2 p) { return waterCapsOff() ? 0.0 : waterShape(p, waterClock.x).x / waterWaves.x; }
 float waterCapLine(vec2 p) {
   float spot = waterFoamNoise(p / max(waterWaves.y * WATER_CAP_PATCH_SHARE, WATER_MIN_LENGTH));
   float line = mix(WATER_CAP_CALMEST, WATER_CAP_ROUGHEST, waterSurface.z);
   return line + (spot - HALF) * WATER_CAP_PATCH_SWAY;
 }
+float waterCapMean() {
+  float at = clamp(waterSurface.z, 0.0, 1.0) * float(WATER_CAP_MEAN_STEPS);
+  int below = min(int(at), WATER_CAP_MEAN_STEPS - 1);
+  return mix(WATER_CAP_MEANS[below], WATER_CAP_MEANS[below + 1], at - float(below));
+}
 float waterCaps(float footprint) {
   if (waterCapsOff()) return 0.0;
   vec2 p = fragPosition.xz;
-  float crest = waterShape(p, waterClock.x).x / waterWaves.x;
   float line = waterCapLine(p);
   float pores = waterFoamPores(p * WATER_CAP_GRAIN_FREQUENCY + WATER_CAP_GRAIN_OFFSET, footprint * WATER_CAP_GRAIN_FREQUENCY);
-  float cap = smoothstep(line, line + WATER_CAP_SOFT, crest) * pores * WATER_CAP_MAX_COVERAGE;
-  float resolved = 1.0 - smoothstep(WATER_CAP_RESOLVED, WATER_CAP_UNRESOLVED, fwidth(crest));
-  return mix(WATER_CAP_MEAN * waterSurface.z, cap, resolved);
+  float cap = smoothstep(line, line + WATER_CAP_SOFT, waterCrest) * pores * WATER_CAP_MAX_COVERAGE;
+  float resolved = 1.0 - smoothstep(WATER_CAP_RESOLVED, WATER_CAP_UNRESOLVED, waterCrestSpan);
+  return mix(waterCapMean(), cap, resolved) * smoothstep(WATER_CAP_LOW_WAVES, WATER_CAP_HIGH_WAVES, waterWaves.x);
 }
 
 // How much of the water foam covers: the shore's and an open sea's whitecaps, faded in with the water
@@ -815,6 +834,8 @@ vec3 waterColor() {
   vec3 geometryDx = dFdx(fragPosition);
   vec3 geometryDy = dFdy(fragPosition);
   float foamFootprint = max(length(geometryDx.xz), length(geometryDy.xz));
+  waterCrest = waterCrestOf(fragPosition.xz);
+  waterCrestSpan = fwidth(waterCrest);
   WaterNormal normal = waterFlows() ? waterFlowNormal() : waterNormal();
   float rough = waterRoughness(normal);
   waterFootprint = foamFootprint;

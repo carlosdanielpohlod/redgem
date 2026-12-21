@@ -823,13 +823,16 @@ TEST_CASE("an open sea's crests break white with whitecaps, the more the rougher
   CHECK(rough > some);
 }
 
-TEST_CASE("calm water has no whitecaps, and neither does water with no waves to break") {
+TEST_CASE("calm water and a pond's low ripples have no whitecaps, however many are asked for") {
   RenderStage stage;
-  SceneDesc calm = choppy_sea(0.0f);
-  calm.materials[0].water.wave_height = 0.0f;
-  const Picture plain = draw(stage, calm, "whitecaps_calm");
-  calm.materials[0].water.whitecaps = 1.0f;
-  CHECK(changed(plain, draw(stage, calm, "whitecaps_calm_asked")) == 0);
+  constexpr float kPondRipples = 0.04f;  // meters: under the lowest waves that break
+  for (const float height : {0.0f, kPondRipples}) {
+    SceneDesc calm = choppy_sea(0.0f);
+    calm.materials[0].water.wave_height = height;
+    const Picture plain = draw(stage, calm, "whitecaps_calm");
+    calm.materials[0].water.whitecaps = 1.0f;
+    CHECK(changed(plain, draw(stage, calm, "whitecaps_calm_asked")) == 0);
+  }
 }
 
 namespace {
@@ -3053,4 +3056,64 @@ TEST_CASE("a particle over the water is drawn over it once") {
     REQUIRE(drained.g > kSeenGreen);
     CHECK(std::abs(covered.g - drained.g) <= kSeeThroughTolerance);
   }
+}
+
+namespace {
+
+// The caps' code with what it reads from the rest of the water shader: `waterSurface` a variable each
+// pixel sets, so one probe asks for several amounts of whitecaps.
+constexpr const char* kCapsProbeHead = R"GLSL(
+#define waterSurface probeSurface
+vec3 probeSurface = vec3(0.0);
+vec3 fragPosition = vec3(0.0);
+const float HALF = 0.5;
+bool waterFlows() { return false; }
+)GLSL";
+// Each of the first pixels of the bottom row averages the caps, at their pores' mean, over places far
+// apart on a wide sea, for one amount of whitecaps, and checks that what they become far off
+// (waterCapMean) is that average: within a share of it, or a small whiteness for the faintest.
+constexpr const char* kCapsMeanMain = R"GLSL(
+out vec4 finalColor;
+const int CAPS_PROBE_AMOUNTS = 4;
+const float CAPS_PROBE_ASKED[CAPS_PROBE_AMOUNTS] = float[CAPS_PROBE_AMOUNTS](0.1, 0.5, 0.7, 1.0);
+const int CAPS_PROBE_SIDE = 128;           // places a side
+const float CAPS_PROBE_SPAN = 1500.0;      // of the probe's wavelengths across
+const vec2 CAPS_PROBE_OFFSET = vec2(17.3, 41.9);  // off the waves' own grid
+const float CAPS_PROBE_SHARE = 0.2;
+const float CAPS_PROBE_LEAST = 0.0015;
+float capsAverage() {
+  float sum = 0.0;
+  for (int i = 0; i < CAPS_PROBE_SIDE; ++i) {
+    for (int j = 0; j < CAPS_PROBE_SIDE; ++j) {
+      vec2 p = (vec2(i, j) / float(CAPS_PROBE_SIDE) - 0.5) * CAPS_PROBE_SPAN * waterWaves.y + CAPS_PROBE_OFFSET;
+      float line = waterCapLine(p);
+      sum += smoothstep(line, line + WATER_CAP_SOFT, waterShape(p, 0.0).x / waterWaves.x);
+    }
+  }
+  return sum / float(CAPS_PROBE_SIDE * CAPS_PROBE_SIDE) * WATER_FOAM_MEAN_POROSITY * WATER_CAP_MAX_COVERAGE;
+}
+void main() {
+  int column = int(gl_FragCoord.x);
+  if (column >= CAPS_PROBE_AMOUNTS || int(gl_FragCoord.y) > 0) { finalColor = vec4(1.0); return; }
+  probeSurface = vec3(0.0, 0.0, CAPS_PROBE_ASKED[column]);
+  float far = waterCapMean();
+  bool close = abs(capsAverage() - far) <= max(far * CAPS_PROBE_SHARE, CAPS_PROBE_LEAST);
+  finalColor = vec4(close ? 1.0 : 0.0, 1.0, 1.0, 1.0);
+}
+)GLSL";
+
+std::string caps_probe_source() {
+  return std::string(shaders::kDesktopVersionLine) + "\n" + shaders::kWaterWaves + kCapsProbeHead +
+         refraction_source_section("const uvec2 WATER_FOAM_HASH_SCALE", "bool waterFoamUnsupported(") +
+         refraction_source_section("// An open sea's crests breaking white", "// How much of the water foam covers:") +
+         kCapsMeanMain;
+}
+
+}  // namespace
+
+TEST_CASE("far off, whitecaps cover what they cover on average close by, at every amount") {
+  RenderStage stage;
+  const Picture probe = shader_wave_probe(caps_probe_source());
+  constexpr int kPassed = 255;
+  CHECK(std::all_of(probe.pixels.begin(), probe.pixels.end(), [](const ::Color& pixel) { return pixel.r == kPassed; }));
 }

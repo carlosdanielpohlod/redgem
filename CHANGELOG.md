@@ -27,7 +27,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 - An open sea breaks white on its crests: a water material's `whitecaps` (0 to 1, none by default)
   whitens the top of each crest in patches of its own that come and go as the crests run on, frayed
-  by pores. Far off it fades to the caps' mean whiteness, so a distant sea does not sparkle. The
+  by pores. Far off it fades to the caps' mean whiteness, so a distant sea does not sparkle; waves
+  under 5 cm (a pond's) break none, and the caps grow to full by 25 cm. The
   editor's assistant sets it with the material tool, and the Blender kit's water material takes it.
 - `blend_2d` takes clips at points laid out any way, not only on a rectangular grid: an idle in
   the middle with walks round it, say. Off a grid, the three clips of the triangle round the
