@@ -249,9 +249,11 @@ the same pull request.
   `msaa`, the lit pass cannot keep motion per sample, so the scene's opaque objects are drawn a
   second time for their motion, as before.
 - Water supports animated horizontal surfaces, depth absorption, screen-space refraction,
-  screen-space reflections with an environment fallback, shore foam and local impact/wake ripples
-  from physical bodies, buoyancy and an underwater camera look. It has no fluid simulation,
-  breaking waves or planar reflections, and no cheaper view of coasts far away (both follow-ups).
+  screen-space reflections with an environment fallback, shore foam, whitecaps on an open sea's
+  crests and local impact/wake ripples from physical bodies, buoyancy and an underwater camera look.
+  It has no fluid simulation or planar reflections, and no cheaper view of coasts far away (both
+  follow-ups). Whitecaps are a look on the surface: crests do not curl over or throw spray, flowing
+  water takes none, and a moving ship leaves no white wake behind it.
   Buoyancy samples each body's collider box (spheres and capsules too) as 2 × 2 columns against
   the surface with its waves: these lift and tip bodies but do not carry them along, the ripples
   bodies make lift nothing, and a body waves reach cannot be kept asleep. In a network game each machine runs the waves on its own

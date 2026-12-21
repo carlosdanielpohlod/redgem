@@ -12,7 +12,7 @@ uniform float waterReady;
 uniform sampler2D waterFront;
 uniform float belowWater;
 uniform vec3 waterAbsorption;
-uniform vec2 waterSurface;  // local horizontal shore width in meters, refraction strength
+uniform vec3 waterSurface;  // local horizontal shore width in meters, refraction strength, whitecaps
 uniform vec2 waterPlanes;
 uniform mat4 matView;
 uniform mat4 matProjection;
@@ -755,11 +755,48 @@ float waterFoamShoreDistance(vec3 geometric, float footprint, out vec2 away) {
   return max(waterFoamPlaneDistance(surface, bottom, normal, slope, away), waterFoamLeastDistance(surface, bottom, normal));
 }
 
-// How much of the water foam covers: the shore's, faded in with the water itself from where it meets
-// the ground (`edge`, waterEdge: the shore distance is the smoothed bottom's, so it is not nothing
-// where the water's mesh meets the real ground), and flowing water's own white water.
+// An open sea's crests breaking white (`whitecaps`, 0 to 1). The waves' heights are shares of the
+// highest they reach (their weights add up to 1, see scene/water_waves.hpp), most of the sea within
+// about a quarter of it: a crest whitens from WATER_CAP_CALMEST of that up with whitecaps near 0,
+// from WATER_CAP_ROUGHEST with 1, softly over WATER_CAP_SOFT. Patches a share of the wavelength
+// across raise and lower that line, so each crest breaks in places of its own, and the crests running
+// through them make the caps come and go; pores a little over a meter across fray them.
+const float WATER_CAP_CALMEST = 0.65;
+const float WATER_CAP_ROUGHEST = 0.22;
+const float WATER_CAP_SOFT = 0.15;
+const float WATER_CAP_PATCH_SHARE = 0.35;   // of the dominant wavelength
+const float WATER_CAP_PATCH_SWAY = 0.3;     // of the highest crest: how far a spot moves the line
+const float WATER_CAP_GRAIN_FREQUENCY = 0.7;  // inverse meters
+const vec2 WATER_CAP_GRAIN_OFFSET = vec2(-3.1, 5.7);
+const float WATER_CAP_MAX_COVERAGE = 0.85;
+// Where a pixel spans more of a crest's rise than this (in shares of the highest), the caps are not
+// resolved and become what they cover on average, so a far sea is a little paler, never sparkling.
+const float WATER_CAP_RESOLVED = 0.15;
+const float WATER_CAP_UNRESOLVED = 0.6;
+const float WATER_CAP_MEAN = 0.06;  // of the sea, at whitecaps 1, once unresolved
+bool waterCapsOff() { return waterSurface.z <= 0.0 || waterWaves.x <= 0.0 || waterFlows(); }
+float waterCapLine(vec2 p) {
+  float spot = waterFoamNoise(p / max(waterWaves.y * WATER_CAP_PATCH_SHARE, WATER_MIN_LENGTH));
+  float line = mix(WATER_CAP_CALMEST, WATER_CAP_ROUGHEST, waterSurface.z);
+  return line + (spot - HALF) * WATER_CAP_PATCH_SWAY;
+}
+float waterCaps(float footprint) {
+  if (waterCapsOff()) return 0.0;
+  vec2 p = fragPosition.xz;
+  float crest = waterShape(p, waterClock.x).x / waterWaves.x;
+  float line = waterCapLine(p);
+  float pores = waterFoamPores(p * WATER_CAP_GRAIN_FREQUENCY + WATER_CAP_GRAIN_OFFSET, footprint * WATER_CAP_GRAIN_FREQUENCY);
+  float cap = smoothstep(line, line + WATER_CAP_SOFT, crest) * pores * WATER_CAP_MAX_COVERAGE;
+  float resolved = 1.0 - smoothstep(WATER_CAP_RESOLVED, WATER_CAP_UNRESOLVED, fwidth(crest));
+  return mix(WATER_CAP_MEAN * waterSurface.z, cap, resolved);
+}
+
+// How much of the water foam covers: the shore's and an open sea's whitecaps, faded in with the water
+// itself from where it meets the ground (`edge`, waterEdge: the shore distance is the smoothed
+// bottom's, so it is not nothing where the water's mesh meets the real ground), and flowing water's
+// own white water.
 float waterFoam(float shoreDistance, vec2 away, float footprint, float edge) {
-  if (!waterFlows()) return waterFoamCoverage(shoreDistance, footprint) * edge;
+  if (!waterFlows()) return max(waterFoamCoverage(shoreDistance, footprint) * edge, waterCaps(footprint) * edge);
   // (A river with a field has its foam round rock and banks in it already.)
   float shore = waterFieldShown() ? 0.0 : waterFlowShoreFoam(shoreDistance, away, footprint) * edge;
   return max(shore, waterFlowFoam(footprint));

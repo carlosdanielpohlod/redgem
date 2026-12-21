@@ -39,7 +39,8 @@ Json water(const WaterDesc& value) {
           {"speed", value.speed},
           {"absorption", vector(value.absorption)},
           {"foam", value.foam_width},
-          {"refraction", value.refraction}};
+          {"refraction", value.refraction},
+          {"whitecaps", value.whitecaps}};
 }
 
 Json clearcoat(const ClearcoatDesc& value, const std::vector<std::string>& images) {

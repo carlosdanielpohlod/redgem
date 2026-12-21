@@ -131,6 +131,7 @@ constexpr double kMaxWaveSpeed = 10.0;
 constexpr double kMaxAbsorption = 10.0;  // inverse meters
 constexpr double kMaxFoamWidth = 10.0;
 constexpr double kMaxRefraction = 0.1;
+constexpr double kMaxWhitecaps = 1.0;
 
 float water_number(const PropertyMap& properties, const char* key, float fallback, double low, double high) {
   const double value = get_number(properties, key).value_or(fallback);
@@ -147,6 +148,7 @@ WaterDesc water_of(const cgltf_material& material) {
   water.speed = water_number(properties, props::kWaveSpeed, water.speed, 0.0, kMaxWaveSpeed);
   water.foam_width = water_number(properties, props::kFoamWidth, water.foam_width, 0.0, kMaxFoamWidth);
   water.refraction = water_number(properties, props::kRefraction, water.refraction, 0.0, kMaxRefraction);
+  water.whitecaps = water_number(properties, props::kWhitecaps, water.whitecaps, 0.0, kMaxWhitecaps);
   water.absorption.x = water_number(properties, props::kAbsorptionRed, water.absorption.x, 0.0, kMaxAbsorption);
   water.absorption.y = water_number(properties, props::kAbsorptionGreen, water.absorption.y, 0.0, kMaxAbsorption);
   water.absorption.z = water_number(properties, props::kAbsorptionBlue, water.absorption.z, 0.0, kMaxAbsorption);

@@ -294,9 +294,9 @@ void check_strengths(const MaterialDesc& edited, const Json& fields, const std::
 // always taken, and its tuning stays in the file for when it is turned back on.
 void check_water(const MaterialDesc& edited, const Json& fields) {
   if (edited.water.enabled) return;
-  constexpr std::array<const char*, 8> kWaterFields = {"wave_height",    "wavelength",       "wave_speed",
+  constexpr std::array<const char*, 9> kWaterFields = {"wave_height",    "wavelength",       "wave_speed",
                                                        "absorption_red", "absorption_green", "absorption_blue",
-                                                       "foam_width",     "refraction"};
+                                                       "foam_width",     "refraction",       "whitecaps"};
   for (const char* key : kWaterFields)
     if (fields.contains(key)) throw std::invalid_argument(std::string(key) + " is for water: give water true too");
 }

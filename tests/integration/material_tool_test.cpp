@@ -246,7 +246,8 @@ TEST_CASE("material set makes a material water, tunes it, and saves both") {
                                                            {"absorption_green", 0.2},
                                                            {"absorption_blue", 0.1},
                                                            {"foam_width", 1.5},
-                                                           {"refraction", 0.05}}));
+                                                           {"refraction", 0.05},
+                                                           {"whitecaps", 0.6}}));
   REQUIRE_MESSAGE(ok(done), done.dump());
   const std::string listed = game.list({{"object", "Wall"}});
   CHECK(has(listed, "water = true"));
@@ -255,6 +256,7 @@ TEST_CASE("material set makes a material water, tunes it, and saves both") {
   CHECK(has(listed, "absorption_blue = 0.1"));
   CHECK(has(listed, "foam_width = 1.5"));
   CHECK(has(listed, "refraction = 0.05"));
+  CHECK(has(listed, "whitecaps = 0.6"));
   const SceneDocument saved = game.saved();  // read back from the file, not the call's answer
   const MaterialDesc& wall = saved.material(material_called(saved, "Wall"));
   CHECK(wall.water.enabled);
@@ -266,6 +268,7 @@ TEST_CASE("material set makes a material water, tunes it, and saves both") {
   CHECK(wall.water.absorption.z == doctest::Approx(0.1));
   CHECK(wall.water.foam_width == doctest::Approx(1.5));
   CHECK(wall.water.refraction == doctest::Approx(0.05));
+  CHECK(wall.water.whitecaps == doctest::Approx(0.6));
   // With water there, its tuning alone can be set.
   REQUIRE(ok(game.call(set({{"material", "Wall"}}, {{"wave_height", 0.3}}))));
   const SceneDocument tuned = game.saved();
@@ -273,6 +276,10 @@ TEST_CASE("material set makes a material water, tunes it, and saves both") {
   // Turning it off alone is taken, and the file keeps its tuning; tuning it while off is not.
   CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"water", false}, {"wave_height", 0.4}})),
                        doctest::Contains("wave_height is for water"), std::invalid_argument);
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"water", false}, {"whitecaps", 0.2}})),
+                       doctest::Contains("whitecaps is for water"), std::invalid_argument);
+  CHECK_THROWS_WITH_AS(game.call(set({{"material", "Wall"}}, {{"whitecaps", 1.5}})),
+                       doctest::Contains("whitecaps takes a number from 0 to 1"), std::invalid_argument);
   REQUIRE(ok(game.call(set({{"material", "Wall"}}, {{"water", false}}))));
   CHECK(has(game.list({{"object", "Wall"}}), "water = false"));
   const SceneDocument again = game.saved();

@@ -128,6 +128,7 @@ struct WaterDesc {
   Vec3 absorption = kWaterAbsorption;
   float foam_width = kWaterFoamWidth;  // local horizontal shore width in world meters
   float refraction = kWaterRefraction;
+  float whitecaps = 0.0f;  // how much of an open sea's crests break white: 0 none, 1 a rough sea
   WaterFlow flow = WaterFlow::Still;
   float aeration = 1.0f;  // a falling sheet's: how soon it takes in air and whitens (1 as usual)
   float wet = 0.0f;       // meters round its mesh that its spray wets (darker, glossy): 0 none

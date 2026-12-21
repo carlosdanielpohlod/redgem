@@ -659,12 +659,14 @@ TEST_CASE("water material extras import bounded physical controls without changi
   constexpr float kHeight = 0.15f;
   constexpr float kLength = 4.0f;
   constexpr float kRedAbsorption = 0.7f;
+  constexpr float kWhitecaps = 0.4f;
   file.doc["materials"] = json::array({{{"extras",
                                          {{"water", true},
                                           {"wave_height", kHeight},
                                           {"wavelength", kLength},
                                           {"absorption_red", kRedAbsorption},
-                                          {"foam_width", 0.0}}}},
+                                          {"foam_width", 0.0},
+                                          {"whitecaps", kWhitecaps}}}},
                                        json::object()});
   const LoadResult result = load_gltf_scene(written(scratch, file));
   REQUIRE_MESSAGE(result.ok, result.error);
@@ -674,7 +676,9 @@ TEST_CASE("water material extras import bounded physical controls without changi
   CHECK(water.wavelength == doctest::Approx(kLength));
   CHECK(water.absorption.x == doctest::Approx(kRedAbsorption));
   CHECK(water.foam_width == 0.0f);
+  CHECK(water.whitecaps == doctest::Approx(kWhitecaps));
   CHECK_FALSE(result.scene.materials.back().water.enabled);
+  CHECK(result.scene.materials.back().water.whitecaps == 0.0f);
 }
 
 TEST_CASE("invalid water lengths and negative coefficients are kept in the supported range") {
@@ -688,7 +692,8 @@ TEST_CASE("invalid water lengths and negative coefficients are kept in the suppo
                                           {"wavelength", 0.0},
                                           {"wave_speed", -1.0},
                                           {"absorption_red", -1.0},
-                                          {"refraction", kEnormousRefraction}}}}});
+                                          {"refraction", kEnormousRefraction},
+                                          {"whitecaps", kEnormousRefraction}}}}});
   const LoadResult result = load_gltf_scene(written(scratch, file));
   REQUIRE_MESSAGE(result.ok, result.error);
   const WaterDesc& water = result.scene.materials.front().water;
@@ -698,6 +703,7 @@ TEST_CASE("invalid water lengths and negative coefficients are kept in the suppo
   CHECK(water.speed == 0.0f);
   CHECK(water.absorption.x == 0.0f);
   CHECK(water.refraction <= kRefractionLimit);
+  CHECK(water.whitecaps == 1.0f);
 }
 
 TEST_CASE("a caller's smaller glTF budget is enforced before accessor data is read") {

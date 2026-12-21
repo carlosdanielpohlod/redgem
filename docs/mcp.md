@@ -396,6 +396,7 @@ material is shared: every object drawn with it changes with it.
 | `wave_height`, `wavelength`, `wave_speed` | The waves: how high they rise (0 to 10 meters), how long they are (0.05 to 1000 meters) and how fast they run (0, still, to 10). For `water` only: give `water` `true` too, or the call is refused. |
 | `absorption_red`, `absorption_green`, `absorption_blue` | How much of each color the water absorbs per meter of depth, 0 to 10. For `water` only, as above. |
 | `foam_width`, `refraction` | How wide the foam band at the shore is (0 to 10 meters; 0 is none) and how strongly the bottom is bent through the surface (0 to 0.1). For `water` only, as above. |
+| `whitecaps` | How much of the waves' crests break white, from 0 (none) to 1 (a rough sea). For `water` only, as above. |
 
 `textures` puts a picture of the game's `images/` folder (`"images/bark.png"`; a subfolder of
 `images/` is fine) in a slot: `base_color`, `metallic_roughness`, `normal`, `occlusion` or

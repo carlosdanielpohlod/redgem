@@ -20,7 +20,8 @@
 //                        occlusionTexture strength, kept only with a picture in the occlusion slot)
 //   water                true or false: drawn as a water surface (the material's custom property
 //                        water); wave_height 0..10, wavelength 0.05..1000, wave_speed 0..10,
-//                        absorption_red/green/blue 0..10, foam_width 0..10 and refraction 0..0.1
+//                        absorption_red/green/blue 0..10, foam_width 0..10, refraction 0..0.1 and
+//                        whitecaps 0..1
 //                        tune it, as the scene file's custom properties of those names do
 
 #include <string>

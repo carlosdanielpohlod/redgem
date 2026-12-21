@@ -13,6 +13,7 @@
 #include <functional>
 #include <limits>
 #include <utility>
+#include <vector>
 
 #include "render/shader_programs.hpp"
 #include "render/shader_source.hpp"
@@ -782,6 +783,83 @@ TEST_CASE("water shore foam brightens a shallow edge and remains optional") {
   // Open water pockets can include the center pixel; the band must still brighten visible patches.
   CHECK(brighter_pixels(foam, plain) > kMinimumChangingPixels);
 }
+namespace {
+
+// A choppy sea in small: crests a couple of meters apart over a deep, black bottom.
+constexpr float kChopHeight = 0.3f;
+constexpr float kChopLength = 2.0f;
+constexpr float kDeepBottom = -20.0f;
+constexpr int kWhitened = 60;  // levels of red more: white foam over the dark water, not a brighter glint
+constexpr float kSomeWhitecaps = 0.3f;
+
+SceneDesc choppy_sea(float whitecaps) {
+  SceneDesc desc = pond();
+  desc.materials[0].water.wave_height = kChopHeight;
+  desc.materials[0].water.wavelength = kChopLength;
+  desc.materials[0].water.speed = 0.0f;
+  desc.materials[0].water.whitecaps = whitecaps;
+  desc.materials[1] = redgem::test::glowing_material(kBlackMaterial, 0.0f);
+  desc.nodes[1].local.position.y = kDeepBottom;
+  desc.nodes[kEnvironmentNode].props["grain"] = 0.0;
+  return desc;
+}
+
+std::size_t whitened_pixels(const Picture& picture, const Picture& baseline) {
+  std::size_t count = 0;
+  for (std::size_t i = 0; i < picture.pixels.size(); ++i)
+    if (picture.pixels[i].r > baseline.pixels[i].r + kWhitened) ++count;
+  return count;
+}
+
+}  // namespace
+
+TEST_CASE("an open sea's crests break white with whitecaps, the more the rougher, and not without") {
+  RenderStage stage;
+  const Picture plain = draw(stage, choppy_sea(0.0f), "whitecaps_none");
+  CHECK(changed(plain, draw(stage, choppy_sea(0.0f), "whitecaps_none_again")) == 0);
+  const std::size_t some = whitened_pixels(draw(stage, choppy_sea(kSomeWhitecaps), "whitecaps_some"), plain);
+  const std::size_t rough = whitened_pixels(draw(stage, choppy_sea(1.0f), "whitecaps_rough"), plain);
+  CHECK(some > kMinimumChangingPixels);
+  CHECK(rough > some);
+}
+
+TEST_CASE("calm water has no whitecaps, and neither does water with no waves to break") {
+  RenderStage stage;
+  SceneDesc calm = choppy_sea(0.0f);
+  calm.materials[0].water.wave_height = 0.0f;
+  const Picture plain = draw(stage, calm, "whitecaps_calm");
+  calm.materials[0].water.whitecaps = 1.0f;
+  CHECK(changed(plain, draw(stage, calm, "whitecaps_calm_asked")) == 0);
+}
+
+namespace {
+
+// Which pixels of a moving rough sea are whitecaps at `clock`: whitened over the same sea without them.
+std::vector<bool> whitecaps_at(RenderStage& stage, double clock) {
+  SceneDesc plain = choppy_sea(0.0f);
+  SceneDesc capped = choppy_sea(1.0f);
+  plain.materials[0].water.speed = 1.0f;
+  capped.materials[0].water.speed = 1.0f;
+  stage.set_water_clock(clock);
+  const Picture water = draw(stage, plain, "whitecaps_plain_moving");
+  const Picture caps = draw(stage, capped, "whitecaps_moving");
+  std::vector<bool> white(caps.pixels.size());
+  for (std::size_t i = 0; i < caps.pixels.size(); ++i) white[i] = caps.pixels[i].r > water.pixels[i].r + kWhitened;
+  return white;
+}
+
+}  // namespace
+
+TEST_CASE("whitecaps come and go as the crests run through the places they break in") {
+  RenderStage stage;
+  const std::vector<bool> now = whitecaps_at(stage, 0.0);
+  const std::vector<bool> later = whitecaps_at(stage, kLater);
+  std::size_t moved = 0;
+  for (std::size_t i = 0; i < now.size(); ++i)
+    if (now[i] != later[i]) ++moved;
+  CHECK(moved > kMinimumChangingPixels);
+}
+
 TEST_CASE("an opaque object above water keeps its pixels when refraction changes") {
   RenderStage stage;
   SceneDesc desc = pond();

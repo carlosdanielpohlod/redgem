@@ -131,6 +131,7 @@ void write_water(nlohmann::json& out, const WaterDesc& water) {
   extras[props::kAbsorptionBlue] = water.absorption.z;
   extras[props::kFoamWidth] = water.foam_width;
   extras[props::kRefraction] = water.refraction;
+  extras[props::kWhitecaps] = water.whitecaps;
 }
 
 // A node gets a new entry when it came from none, or when another node took the one it came from.
