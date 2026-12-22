@@ -856,7 +856,7 @@ everything first.
 Paint from the command line, which writes the splat pictures beside the file:
 
 ```bash
-redgem scene paint games/ilha Island        # (--scene name for a scene of scenes/)
+redgem scene paint games/island Island        # (--scene name for a scene of scenes/)
 ```
 
 Or from a script while the game runs. What a script paints is kept until the scene is loaded
@@ -899,7 +899,7 @@ Drag over the ground to paint. Each stroke is one undo step. **Save** writes the
 weights beside the layers file (`terrains/<name>.splat0.png`, and `.splat1.png` past four
 layers). Play shows the weights as painted, saved or not.
 
-A typical island: paint the whole terrain by rules first (`redgem scene paint games/ilha Island`),
+A typical island: paint the whole terrain by rules first (`redgem scene paint games/island Island`),
 open it in the editor, then paint by hand where the rules miss: a sand path to the beach, grass
 around the houses, dirt where the boats are pulled up. The rules do not run again on their own, so
 the hand-painted weights stay until `redgem scene paint` runs again.
