@@ -73,7 +73,8 @@ Json surface_parameters(const MaterialDesc& value) {
           {"double_sided", value.double_sided},
           {"dithered", value.dithered},
           {"foliage", value.foliage ? Json(*value.foliage) : Json(nullptr)},
-          {"translucency", value.translucency}};
+          {"translucency", value.translucency},
+          {"translucency_color", vector(value.translucency_color)}};
 }
 
 Json skin_parameters(const MaterialDesc& value) {

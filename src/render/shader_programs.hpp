@@ -145,6 +145,7 @@ struct LitUniforms {
   int foliage_translucency = kNoLocation;
   int has_translucency_map = kNoLocation;  // on: a channel of the material's mask says where leaves let it through
   int translucency_channel = kNoLocation;  // which (one of its four set to 1)
+  int translucency_color = kNoLocation;    // the tint light through a leaf takes
   int foliage_occlusion = kNoLocation;
   int crown_middle = kNoLocation;  // the box round the drawn mesh's leaves (render/crown_shade.hpp)
   int crown_reach = kNoLocation;

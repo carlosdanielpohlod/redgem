@@ -387,8 +387,7 @@ the same pull request.
 - Leaves lit from behind (`foliage_translucency`) let light through by a translucency map
   (`translucency_map`, or `KHR_materials_diffuse_transmission`'s texture) only up close: a far
   tree's impostor lets the map's average through all over its leaves. There is no thickness from
-  the mesh itself: without a map, a leaf's veins and its thin edge glow alike. The extension's
-  color (its tint of the light through) is ignored: light through a leaf takes the leaf's own color.
+  the mesh itself: without a map, a leaf's veins and its thin edge glow alike.
 - Leaves darkened inside their crown (`foliage_occlusion`) are shaded by where they sit in the box
   round the mesh's leaves, not by the leaves really between them and the sky: a crown of two
   clumps is shaded as one, and a tree whose leaves and bark share a material takes its whole

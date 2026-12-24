@@ -118,6 +118,7 @@ constexpr LitUniform kLitUniforms[] = {
     {&LitUniforms::foliage_translucency, shaders::kFoliageTranslucency},
     {&LitUniforms::has_translucency_map, shaders::kHasTranslucencyMap},
     {&LitUniforms::translucency_channel, shaders::kTranslucencyChannel},
+    {&LitUniforms::translucency_color, shaders::kTranslucencyColor},
     {&LitUniforms::foliage_occlusion, shaders::kFoliageOcclusion},
     {&LitUniforms::crown_middle, shaders::kCrownMiddle},
     {&LitUniforms::crown_reach, shaders::kCrownReach},

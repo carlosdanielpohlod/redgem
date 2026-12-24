@@ -141,6 +141,13 @@ SceneDesc mapped(SceneDesc desc, ::Color texel, int channel = kTranslucencyInRed
   return desc;
 }
 
+// A scene made by leaf_against_the_sun whose leaf's light through is tinted `tint`
+// (KHR_materials_diffuse_transmission's color factor).
+SceneDesc tinted(SceneDesc desc, Vec3 tint) {
+  desc.materials[0].translucency_color = tint;
+  return desc;
+}
+
 // A scene made by leaf_against_the_sun (its sun off) with a lamp just behind the leaf.
 SceneDesc lamp_behind(SceneDesc desc) {
   NodeDesc lamp;
@@ -324,6 +331,22 @@ TEST_CASE("the glTF extension's translucency map is read in its alpha") {
   const ::Color in_red = middle_of(stage, mapped(leaf_against_the_sun(1.0), kWhiteClear), "map_alpha_red");
   CHECK(luma(in_alpha) == luma(opaque));
   CHECK(in_red.g > opaque.g + kSeenThrough);
+}
+
+TEST_CASE("the tint of the light through a leaf holds back the channels it says none of") {
+  constexpr Vec3 kNoGreen{1.0f, 0.0f, 1.0f};  // magenta: no green comes through a green leaf
+  constexpr int kAlike = 3;                   // of 255: the same but for the impostor's dithering
+  RenderStage stage;
+  const ::Color opaque = middle_of(stage, leaf_against_the_sun(0.0), "tint_opaque");
+  const ::Color untinted = middle_of(stage, leaf_against_the_sun(1.0), "tint_none");
+  const ::Color held = middle_of(stage, tinted(leaf_against_the_sun(1.0), kNoGreen), "tint_no_green");
+  CHECK(untinted.g > opaque.g + kSeenThrough);  // green comes through untinted
+  CHECK(held.g == opaque.g);                    // and none of it through the tint
+  const ::Color far_opaque = middle_of_impostor(stage, leaf_against_the_sun(0.0), "tint_impostor_opaque");
+  const ::Color far_untinted = middle_of_impostor(stage, leaf_against_the_sun(1.0), "tint_impostor_none");
+  const ::Color far_held = middle_of_impostor(stage, tinted(leaf_against_the_sun(1.0), kNoGreen), "tint_impostor_held");
+  CHECK(far_untinted.g > far_opaque.g + kSeenThrough);
+  CHECK(std::abs(far_held.g - far_opaque.g) <= kAlike);  // a far tree's impostor is tinted alike
 }
 
 TEST_CASE("a lamp behind a leaf shines through it, in the leaf's color") {

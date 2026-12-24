@@ -214,6 +214,9 @@ struct MaterialDesc {
   // all over. Foliage only; a skin material's mask takes its texture unit.
   int translucency_image = kNoIndex;
   int translucency_channel = kTranslucencyInRed;
+  // The tint that light takes coming through, linear RGB, 0 to 1 a channel
+  // (KHR_materials_diffuse_transmission's color factor): white, the leaf's own color alone.
+  Vec3 translucency_color = Vec3::one();
   ClearcoatDesc clearcoat;
   SpecularDesc specular;
   WaterDesc water;

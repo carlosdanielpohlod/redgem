@@ -44,7 +44,8 @@ bool same_material(const MaterialDesc& x, const MaterialDesc& y) {
   return same_color(x.base_color, y.base_color) && x.metallic == y.metallic && x.roughness == y.roughness &&
          same_vec3(x.emissive, y.emissive) && x.name == y.name && same_coat(x.clearcoat, y.clearcoat) &&
          same_specular(x.specular, y.specular) && same_water(x.water, y.water) && x.dithered == y.dithered &&
-         same_skin(x, y) && x.foliage == y.foliage && x.translucency == y.translucency && same_pictures(x, y);
+         same_skin(x, y) && x.foliage == y.foliage && x.translucency == y.translucency &&
+         same_vec3(x.translucency_color, y.translucency_color) && same_pictures(x, y);
 }
 
 bool same_materials(const std::vector<MaterialDesc>& a, const std::vector<MaterialDesc>& b) {

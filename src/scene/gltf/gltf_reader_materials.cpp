@@ -306,8 +306,13 @@ void GltfReader::read_detail_textures(const cgltf_material& material, MaterialDe
 void GltfReader::read_translucency(const cgltf_material& material, MaterialDesc& out) const {
   out.translucency = translucency(material);
   out.translucency_image = named_texture_of(material, props::kTranslucencyMap);
-  if (out.translucency_image != kNoIndex || !material.has_diffuse_transmission) return;
+  if (!material.has_diffuse_transmission) return;
   const cgltf_diffuse_transmission& transmission = material.diffuse_transmission;
+  // The extension's tint of the light through, even where the custom map and share win over its
+  // own: no custom property says a tint.
+  const Vec3 tint = vec3_from(transmission.diffuse_transmission_color_factor);
+  out.translucency_color = {share_of(tint.x), share_of(tint.y), share_of(tint.z)};
+  if (out.translucency_image != kNoIndex) return;
   if (!says(material, props::kTranslucency)) out.translucency = share_of(transmission.diffuse_transmission_factor);
   out.translucency_image = image_of(transmission.diffuse_transmission_texture);
   out.translucency_channel = kTranslucencyInAlpha;

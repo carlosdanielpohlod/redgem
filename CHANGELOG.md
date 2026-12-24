@@ -15,6 +15,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+### Added
+
+- Light through a leaf takes `KHR_materials_diffuse_transmission`'s color factor as its tint, on
+  the leaf and on a far tree's impostor alike, even where a custom `translucency_map` wins over
+  the extension's texture.
+
 ### Changed
 
 - The README opens with how to contribute, shows small clips from the 1.0 demo (linked to the full

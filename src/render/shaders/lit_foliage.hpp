@@ -12,6 +12,7 @@ inline constexpr const char* kLitFoliage = R"GLSL(
 uniform float foliageTranslucency;
 uniform float hasTranslucencyMap;  // on: a channel of materialMask says where leaves let it through
 uniform vec4 translucencyChannel;  // which (that one at 1)
+uniform vec3 translucencyColor;    // the tint light through a leaf takes besides its own color
 
 // The share of that light the leaf lets through here (noteLeaf): its map's, or all of it.
 float leafThrough = 1.0;
@@ -48,11 +49,11 @@ const float LEAF_AROUND_SHARE = 0.6;
 vec3 lightAround(vec3 n);  // (lit_sky.hpp)
 
 // The color light coming through a leaf of color `albedo` takes: deeper, as bright, and never more
-// than all of the light in any channel.
+// than all of the light in any channel, tinted by the material's translucency color.
 vec3 leafTint(vec3 albedo) {
   float bright = dot(albedo, LEAF_LUMA);
   vec3 deep = mix(albedo, albedo * albedo / max(bright, EPSILON), LEAF_DEPTH);
-  return min(deep * bright / max(dot(deep, LEAF_LUMA), EPSILON), vec3(1.0));
+  return min(deep * bright / max(dot(deep, LEAF_LUMA), EPSILON), vec3(1.0)) * translucencyColor;
 }
 
 // The light of color `light` from `toLight` that comes through a leaf lit from behind, before its
