@@ -41,6 +41,7 @@ class PlannedInputSource final : public InputSource {
   GamepadSample gamepad(std::size_t pad) const override { return held_.gamepad(pad); }
   const TouchLayout* touch_layout() const override { return held_.touch_layout(); }
   void show_touch_controls(bool show) override { held_.show_touch_controls(show); }
+  void scale_touch_controls(float scale) override { held_.scale_touch_controls(scale); }
   void fit_surface(float width, float height) override { playback_.advance(held_, {width, height}); }
 
  private:

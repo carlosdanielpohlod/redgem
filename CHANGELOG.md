@@ -17,6 +17,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Added
 
+- `redgem assets` (and MCP `asset_search`) finds a model (a prefab too) by the names of the
+  materials, nodes and animations inside it, as it already did by the names of its meshes,
+  read from its glTF (a `.gltf` file, or a `.glb` file's JSON chunk) without loading it.
 - Light through a leaf takes `KHR_materials_diffuse_transmission`'s color factor as its tint, on
   the leaf and on a far tree's impostor alike, even where a custom `translucency_map` wins over
   the extension's texture.
@@ -27,6 +30,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   video): the editor's agent at work and a jet over the valley, and no longer calls RedGem experimental (nor
   does CONTRIBUTING.md).
 - The ground-painting example in the levels guide uses a neutral game folder name.
+
+### Fixed
+
+- Right-to-left text longer than 64 KB is now put in its order on screen, like shorter text,
+  instead of being drawn as written.
+- A touch screen's stick and buttons follow the player's interface size (`Settings.ui_scale`),
+  as the rest of the interface does, instead of the screen's height alone: bigger or smaller
+  controls, further from or closer to the edges they sit by, answering to fingers where they
+  are drawn.
 
 ## [1.0.0] - 2026-12-21
 

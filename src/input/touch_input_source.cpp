@@ -28,7 +28,7 @@ GamepadSample TouchInputSource::gamepad(std::size_t pad) const {
   const GamepadSample plugged = devices_.gamepad(pad);
   if (pad != kFirstGamepad) return plugged;
   shown_ = wanted_ && !plugged.connected;
-  return shown_ ? touch_.update(read_touches(), width_, height_) : plugged;
+  return shown_ ? touch_.update(read_touches(), width_, height_, touch_scale_) : plugged;
 }
 
 }  // namespace redgem
