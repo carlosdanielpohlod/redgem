@@ -48,9 +48,9 @@ constexpr int kBright = 450;        // and an unmarked one's above this
 constexpr int kLight = 300;         // a painted pixel's sum is above this, a dark wall's below kDark
 constexpr int kStrongly = 60;       // a tinted channel is this much over the others, at least
 constexpr std::size_t kSeen = 200;  // pixels of a mark, at least
-constexpr double kThickFog = 1.0;  // per meter: the wall, about 4 m off, is well inside it
-constexpr double kSkyLight = 1.0;  // the sky's light on the fog
-constexpr int kClose = 30;         // luma a fogged mark is within of the fogged wall beside it
+constexpr double kThickFog = 1.0;   // per meter: the wall, about 4 m off, is well inside it
+constexpr double kSkyLight = 1.0;   // the sky's light on the fog
+constexpr int kClose = 30;          // luma a fogged mark is within of the fogged wall beside it
 constexpr float kLeftOfMiddle = 0.45f;
 constexpr float kRightOfMiddle = 0.55f;
 

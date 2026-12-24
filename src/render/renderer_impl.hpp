@@ -802,6 +802,7 @@ struct Renderer::Impl {
   void find_depth_program(render_detail::DepthProgram& program);
   void compile_depth_shaders();
   void compile_scene_shaders();
+  void compile_decal_shader();
   void compile_post_shaders();
   // The lit shader with these features (compiled again only when they change: the sky picture or
   // soft shadows switched on or off).
@@ -1345,6 +1346,7 @@ struct Renderer::Impl {
   const Texture2D* decal_picture(const std::string& image);
   // Darkens what the scene's opaque surfaces drew under each decal; nothing is written to depth.
   void draw_decals();
+  void draw_decal_run(std::size_t first, std::size_t past);
   void begin_decals();
   void end_decals();
   void release_decals();

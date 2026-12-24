@@ -101,25 +101,27 @@ const Texture2D* Renderer::Impl::decal_picture(const std::string& image) {
   return &decal_spot;
 }
 
+// One run of marks that mix the same way, in the order placed: the batch is flushed only where
+// how they mix switches. A darkening run goes out twice, multiplied in and then with its air's
+// light added back, before any mark placed over it.
+void Renderer::Impl::draw_decal_run(std::size_t first, std::size_t past) {
+  const bool paint = frame_decals[first].paint;
+  mix_as(paint, false, decal_shader, decal_paint, decal_air_glow);
+  for (std::size_t i = first; i < past; ++i)
+    send_corners(frame_decals[i].corners, *frame_decals[i].picture, frame_decals[i].color);
+  if (paint) return;
+  mix_as(false, true, decal_shader, decal_paint, decal_air_glow);
+  for (std::size_t i = first; i < past; ++i)
+    send_corners(frame_decals[i].corners, *frame_decals[i].picture, frame_decals[i].color);
+}
+
 void Renderer::Impl::draw_decals() {
   if (frame_decals.empty()) return;
   begin_decals();
-  // In the order placed (a later mark lies over an earlier one), a run of marks that mix the same
-  // way at a time: the batch is flushed only where how they mix switches. A darkening run goes
-  // out twice, multiplied in and then with its air's light added back, before any mark placed
-  // over it.
   for (std::size_t first = 0; first < frame_decals.size();) {
     std::size_t past = first + 1;
     while (past < frame_decals.size() && frame_decals[past].paint == frame_decals[first].paint) ++past;
-    const bool paint = frame_decals[first].paint;
-    mix_as(paint, false, decal_shader, decal_paint, decal_air_glow);
-    for (std::size_t i = first; i < past; ++i)
-      send_corners(frame_decals[i].corners, *frame_decals[i].picture, frame_decals[i].color);
-    if (!paint) {
-      mix_as(false, true, decal_shader, decal_paint, decal_air_glow);
-      for (std::size_t i = first; i < past; ++i)
-        send_corners(frame_decals[i].corners, *frame_decals[i].picture, frame_decals[i].color);
-    }
+    draw_decal_run(first, past);
     first = past;
   }
   end_decals();
