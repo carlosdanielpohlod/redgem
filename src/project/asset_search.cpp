@@ -394,40 +394,48 @@ std::optional<std::string> model_json(const fs::path& file) {
   return extension == ".gltf" ? gltf_json(model) : glb_json(model);
 }
 
-// A mesh's name in its glTF, or nothing when it has none worth listing.
-std::optional<std::string> mesh_name(const nlohmann::json& mesh) {
-  if (!mesh.is_object() || !mesh.contains("name") || !mesh["name"].is_string()) return std::nullopt;
-  std::string name = mesh["name"].get<std::string>();
+// A named thing's name in its glTF (a mesh, a material, a node, an animation), or nothing
+// when it has none worth listing.
+std::optional<std::string> gltf_name(const nlohmann::json& thing) {
+  if (!thing.is_object() || !thing.contains("name") || !thing["name"].is_string()) return std::nullopt;
+  std::string name = thing["name"].get<std::string>();
   if (name.empty()) return std::nullopt;
   return name;
 }
 
-// The names of a glTF's meshes, each once in the order it holds them.
-std::vector<std::string> mesh_names_of(const nlohmann::json& gltf) {
-  std::vector<std::string> names;
-  for (const nlohmann::json& mesh : gltf["meshes"]) {
+// Keeps the names of one kind of thing in a glTF (`meshes`, `materials`, `nodes`,
+// `animations`), each once, while there is room for them.
+void keep_gltf_names(std::vector<std::string>& names, const nlohmann::json& gltf, const char* kind) {
+  if (!gltf.contains(kind) || !gltf[kind].is_array()) return;
+  for (const nlohmann::json& thing : gltf[kind]) {
     if (names.size() >= kMostInsideNames) break;
-    const std::optional<std::string> name = mesh_name(mesh);
+    const std::optional<std::string> name = gltf_name(thing);
     if (name && std::find(names.begin(), names.end(), *name) == names.end()) names.push_back(*name);
   }
+}
+
+// The names inside a glTF: its meshes', its materials', its nodes' and its animations', each
+// once, in that order and the order it holds them.
+std::vector<std::string> model_names_of(const nlohmann::json& gltf) {
+  std::vector<std::string> names;
+  for (const char* kind : {"meshes", "materials", "nodes", "animations"}) keep_gltf_names(names, gltf, kind);
   return names;
 }
 
-// The names of the meshes inside a model file: a file that is no glTF this reader takes
-// gives none.
-std::vector<std::string> model_mesh_names(const fs::path& file) {
+// The names inside a model file: a file that is no glTF this reader takes gives none.
+std::vector<std::string> model_inside_names(const fs::path& file) {
   const std::optional<std::string> text = model_json(file);
   if (!text) return {};
   const nlohmann::json gltf = nlohmann::json::parse(*text, nullptr, false);
-  if (!gltf.is_object() || !gltf.contains("meshes") || !gltf["meshes"].is_array()) return {};
-  return mesh_names_of(gltf);
+  if (!gltf.is_object()) return {};
+  return model_names_of(gltf);
 }
 
-// The names inside an asset that has them: a script's definitions, a model's meshes.
+// The names inside an asset that has them: a script's definitions, a model's own names.
 void fill_inside_names(const fs::path& game_dir, AssetEntry& asset) {
   if (asset.kind == AssetKind::Script) asset.inside = script_defined_names(game_dir / asset.path);
   if (asset.kind == AssetKind::Model || asset.kind == AssetKind::Prefab)
-    asset.inside = model_mesh_names(game_dir / asset.path);
+    asset.inside = model_inside_names(game_dir / asset.path);
 }
 
 SearchFields asset_fields(const AssetEntry& asset) {

@@ -380,9 +380,9 @@ case aside, a line each: its kind and its path inside the game. A script also ma
 and module names it defines (`redgem assets games/my_game OrcBrain` finds the script defining
 `OrcBrain`, or assigning it with `OrcBrain = Class.new`), read from its `class` and `module`
 lines and its `Class.new`, `Struct.new` and `Module.new` assignments without running it. A model
-(a prefab too) also matches the names of the meshes inside it, read from its glTF (a `.gltf`
-file, or a `.glb` file's JSON chunk) without loading it. An
-asset's kind is its folder:
+(a prefab too) also matches the names inside it (its meshes, materials, nodes and
+animations), read from its glTF (a `.gltf` file, or a `.glb` file's JSON chunk) without
+loading it. An asset's kind is its folder:
 `model` (`models/`), `texture` (`images/`), `sound` (`sounds/`), `script` (`scripts/`) and
 `prefab` (`prefabs/`); its tags are the subfolders it is in (`models/enemies/orc.glb` is tagged
 `enemies`). The best matches come first: a name that is the word, then one that starts with it,
