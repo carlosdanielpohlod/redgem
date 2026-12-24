@@ -661,11 +661,11 @@ TEST_CASE("where leaves let light through comes from a custom property's texture
   CHECK(said.translucency_image == kCustomMap);
   CHECK(said.translucency_channel == kTranslucencyInRed);
   CHECK(said.translucency == doctest::Approx(0.7f));
-  CHECK(said.translucency_color.y == doctest::Approx(0.25f));  // but the tint is the extension's still
+  CHECK(said.translucency_color.y == doctest::Approx(0.25f));       // but the tint is the extension's still
   CHECK(result.scene.materials[3].translucency_image == kNoIndex);  // (no such texture)
   CHECK(result.scene.materials[4].translucency_image == kNoIndex);
   CHECK(result.scene.materials[4].translucency_color.y == 1.0f);  // plain: white
-  const MaterialDesc& clamped = result.scene.materials[5];         // a tint outside 0 to 1, held in
+  const MaterialDesc& clamped = result.scene.materials[5];        // a tint outside 0 to 1, held in
   CHECK(clamped.translucency_color.x == 1.0f);
   CHECK(clamped.translucency_color.y == 0.0f);
   CHECK(clamped.translucency_color.z == doctest::Approx(0.5f));
