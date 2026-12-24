@@ -12,9 +12,14 @@
 namespace redgem {
 namespace {
 
-constexpr unsigned char kFirstNonAscii = 0x80;         // below it no letter is right-to-left
-constexpr std::size_t kMaxOrderedBytes = 64u * 1024u;  // longer texts are drawn as written
-constexpr SBLevel kRightToLeftBit = 1;                 // odd embedding levels run right to left
+constexpr unsigned char kFirstNonAscii = 0x80;           // below it no letter is right-to-left
+constexpr std::size_t kOrderedChunkBytes = 64u * 1024u;  // a text is ordered a chunk at a time
+constexpr unsigned char kFirstParagraphControl = 0x1c;   // the file, group and record separators
+constexpr unsigned char kLastParagraphControl = 0x1e;    // end a paragraph, as a line break does
+constexpr unsigned char kCrLf[] = {'\r', '\n'};          // one separator, not two
+constexpr unsigned char kNelUtf8[] = {0xc2, 0x85};       // U+0085, next line
+constexpr unsigned char kPsUtf8[] = {0xe2, 0x80, 0xa9};  // U+2029, paragraph separator
+constexpr SBLevel kRightToLeftBit = 1;                   // odd embedding levels run right to left
 constexpr SBCodepoint kNoMirror = 0;
 constexpr SBCodepoint kZeroWidthJoiner = 0x200d;  // joins emoji into one picture (a family)
 constexpr SBCodepoint kFirstSkinTone = 0x1f3fb;   // emoji modifiers, which tint the emoji before them
@@ -50,7 +55,6 @@ struct Cluster {
 bool plain_ascii(const std::string& text) {
   return std::all_of(text.begin(), text.end(), [](char c) { return static_cast<unsigned char>(c) < kFirstNonAscii; });
 }
-bool unordered(const std::string& text) { return plain_ascii(text) || text.size() > kMaxOrderedBytes; }
 bool right_to_left(const SBRun& run) { return (run.level & kRightToLeftBit) != 0; }
 bool is_mark(SBCodepoint codepoint) { return SBGeneralCategoryIsMark(SBCodepointGetGeneralCategory(codepoint)); }
 bool in_range(SBCodepoint codepoint, SBCodepoint first, SBCodepoint last) {
@@ -191,7 +195,7 @@ SBUInteger append_paragraph_runs(std::vector<VisualRun>& runs, const std::string
   return length;
 }
 
-// A text that needs no ordering (plain ASCII, or too long to order), cut at its line breaks.
+// A text that needs no ordering (plain ASCII), cut at its line breaks.
 std::vector<VisualRun> plain_runs(const std::string& text) {
   std::vector<VisualRun> runs;
   std::size_t start = 0;
@@ -205,32 +209,100 @@ std::vector<VisualRun> plain_runs(const std::string& text) {
   return runs;
 }
 
+bool byte_at(const std::string& text, std::size_t index, unsigned char byte) {
+  return index < text.size() && static_cast<unsigned char>(text[index]) == byte;
+}
+
+// How many bytes the separator at `index` takes when the text has exactly those bytes there.
+template <std::size_t Count>
+std::size_t separator_match(const std::string& text, std::size_t index, const unsigned char (&bytes)[Count]) {
+  for (std::size_t i = 0; i < Count; ++i)
+    if (!byte_at(text, index + i, bytes[i])) return 0;
+  return Count;
+}
+
+// How many bytes the paragraph separator at `index` takes, 0 when there is none: the
+// characters the bidirectional algorithm ends a paragraph at, a line break and its kin. Their
+// bytes never occur inside another character, so a text can be scanned for them byte by byte.
+std::size_t separator_bytes(const std::string& text, std::size_t index) {
+  const unsigned char lead = static_cast<unsigned char>(text[index]);
+  if (lead == '\r') return byte_at(text, index + 1, '\n') ? separator_match(text, index, kCrLf) : 1;
+  if (lead == '\n' || (lead >= kFirstParagraphControl && lead <= kLastParagraphControl)) return 1;
+  if (lead == kNelUtf8[0]) return separator_match(text, index, kNelUtf8);
+  if (lead == kPsUtf8[0]) return separator_match(text, index, kPsUtf8);
+  return 0;
+}
+
+// Just past the first paragraph separator at or after `from`, or the end of the text.
+std::size_t paragraph_end(const std::string& text, std::size_t from) {
+  for (std::size_t i = from; i < text.size(); ++i) {
+    const std::size_t separator = separator_bytes(text, i);
+    if (separator != 0) return i + separator;
+  }
+  return text.size();
+}
+
+// The end of the chunk starting at `start`: about kOrderedChunkBytes on, cut just after a
+// paragraph separator so no paragraph is ever split between chunks (each is ordered on its
+// own, so a cut there changes nothing). A paragraph longer than a chunk is one chunk.
+std::size_t chunk_end(const std::string& text, std::size_t start) {
+  if (text.size() - start <= kOrderedChunkBytes) return text.size();
+  const std::size_t limit = start + kOrderedChunkBytes;
+  std::size_t cut = 0;
+  for (std::size_t i = start; i < limit; ++i) {
+    const std::size_t separator = separator_bytes(text, i);
+    if (separator != 0) cut = i + separator;
+  }
+  return cut != 0 ? cut : paragraph_end(text, limit);
+}
+
+// One chunk's letters in drawing order; false when they could not be ordered.
+bool append_ordered(std::string& out, const std::string& chunk) {
+  const SBCodepointSequence sequence{SBStringEncodingUTF8, chunk.data(), chunk.size()};
+  const Algorithm algorithm(SBAlgorithmCreate(&sequence));
+  if (!algorithm) return false;
+  for (SBUInteger offset = 0; offset < chunk.size();) {
+    const SBUInteger taken = append_paragraph(out, chunk, algorithm.get(), offset);
+    if (taken == 0) return false;
+    offset += taken;
+  }
+  return true;
+}
+
+// One chunk's runs, in drawing order; false when they could not be ordered.
+bool append_ordered_runs(std::vector<VisualRun>& runs, const std::string& chunk) {
+  const SBCodepointSequence sequence{SBStringEncodingUTF8, chunk.data(), chunk.size()};
+  const Algorithm algorithm(SBAlgorithmCreate(&sequence));
+  if (!algorithm) return false;
+  for (SBUInteger offset = 0; offset < chunk.size();) {
+    const SBUInteger taken = append_paragraph_runs(runs, chunk, algorithm.get(), offset);
+    if (taken == 0) return false;
+    offset += taken;
+  }
+  return true;
+}
+
 }  // namespace
 
 std::string visual_order(const std::string& text) {
-  if (unordered(text)) return text;
-  const SBCodepointSequence sequence{SBStringEncodingUTF8, text.data(), text.size()};
-  const Algorithm algorithm(SBAlgorithmCreate(&sequence));
-  if (!algorithm) return text;
+  if (plain_ascii(text)) return text;
   std::string out;
-  for (SBUInteger offset = 0; offset < text.size();) {
-    const SBUInteger taken = append_paragraph(out, text, algorithm.get(), offset);
-    if (taken == 0) return text;
-    offset += taken;
+  out.reserve(text.size());
+  for (std::size_t start = 0; start < text.size();) {
+    const std::size_t end = chunk_end(text, start);
+    if (!append_ordered(out, text.substr(start, end - start))) return text;
+    start = end;
   }
   return out;
 }
 
 std::vector<VisualRun> visual_runs(const std::string& text) {
-  if (unordered(text)) return plain_runs(text);
-  const SBCodepointSequence sequence{SBStringEncodingUTF8, text.data(), text.size()};
-  const Algorithm algorithm(SBAlgorithmCreate(&sequence));
-  if (!algorithm) return plain_runs(text);
+  if (plain_ascii(text)) return plain_runs(text);
   std::vector<VisualRun> runs;
-  for (SBUInteger offset = 0; offset < text.size();) {
-    const SBUInteger taken = append_paragraph_runs(runs, text, algorithm.get(), offset);
-    if (taken == 0) return plain_runs(text);
-    offset += taken;
+  for (std::size_t start = 0; start < text.size();) {
+    const std::size_t end = chunk_end(text, start);
+    if (!append_ordered_runs(runs, text.substr(start, end - start))) return plain_runs(text);
+    start = end;
   }
   return runs;
 }

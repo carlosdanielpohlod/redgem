@@ -23,6 +23,7 @@ class TouchInputSource final : public InputSource {
   std::string typed_text() const override { return devices_.typed_text(); }
   const TouchLayout* touch_layout() const override { return shown_ ? &touch_.layout() : nullptr; }
   void show_touch_controls(bool show) override { wanted_ = show; }
+  void scale_touch_controls(float scale) override { touch_scale_ = scale; }
   void fit_surface(float width, float height) override;
 
  private:
@@ -31,6 +32,7 @@ class TouchInputSource final : public InputSource {
   mutable TouchControls touch_;
   mutable bool shown_ = false;
   bool wanted_ = true;
+  float touch_scale_ = 1.0f;  // the player's interface scale, as the controls are sized by it
   // The size of what the game is drawn on: the controls are laid out on it.
   float width_ = 0.0f;
   float height_ = 0.0f;

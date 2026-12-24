@@ -742,8 +742,7 @@ Each line is a gap, not a promise of how it will be closed.
   line-breaking rules). Sizes scale with the
   screen from one reference screen (game.json's `"ui"`) and one player multiplier
   (`Settings.ui_scale`): there are no per-screen layouts (a phone held upright gets the same
-  layout, only its height matched), and the touch screen's stick and buttons follow the screen's
-  height but not the player's multiplier. There is no layout engine (rows, columns, stacks) and no
+  layout, only its height matched). There is no layout engine (rows, columns, stacks) and no
   scroll region for anything other than rows of one height.
 - On Android the on-screen keyboard types the letters that have a key of their own on it (with
   Shift, digits and signs). Letters a keyboard sends as a whole text (some accented letters, emoji,
@@ -782,11 +781,10 @@ Each line is a gap, not a promise of how it will be closed.
   SheenBidi) one line at a time; the line breaks `UI.wrap` chooses are made before that ordering
   and shaping, and each wrapped line goes the way of its own first strong letter, so a line of a
   right-to-left paragraph that starts with a number or a Latin word is laid out left to right. A
-  right-to-left line is still placed by its left edge (use `align: :right`). Texts over 64 KB are
-  shaped left to right as written, with no right-to-left ordering. A mark is shaped with its
-  letter, by its letter's face, even when another face of the chain has the mark and that one
-  does not (it then shows the face's fallback glyph). There is no vertical text, and the
-  editor's own interface text is drawn without shaping.
+  right-to-left line is still placed by its left edge (use `align: :right`). A mark is shaped
+  with its letter, by its letter's face, even when another face of the chain has the mark and
+  that one does not (it then shows the face's fallback glyph). There is no vertical text, and
+  the editor's own interface text is drawn without shaping.
 - The built-in font supports its own glyphs; other scripts, such as CJK, need a game-provided font,
   and a fallback chain (`UI.font = [:latin, :cjk, :emoji]`) of at most four game faces, then the
   built-in one, draws each letter with the first face that has it. Color emoji faces (bitmap or
@@ -1156,12 +1154,13 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   from `Class.new`, `Struct.new` or `Module.new` on one line, read from the first 256 KiB of
   each `.rb` file under `scripts/` without running it; a name made another way (`const_set`,
   `Helper = Other`, an assignment split over lines) is not searched. A model (a prefab too) is
-  also found by the names of its meshes, read from its glTF (a `.gltf` file whole, or a `.glb`
-  file's JSON chunk, at most 8 MiB of it) without loading it; what else is inside it (its
-  materials, its nodes, its animations) is not searched, and a model whose glTF is past that
-  size is known by its file name alone. It reads at most 10,000 files of each kind (and says
-  which folder had more). `api` covers the engine's classes only, not the game's own
-  behaviours: read the game's scripts for those.
+  also found by the names inside it (its meshes, its materials, its nodes, its animations),
+  read from its glTF (a `.gltf` file whole, or a `.glb` file's JSON chunk, at most 8 MiB of
+  it) without loading it; what else is inside it (its images, its skins, its cameras) is not
+  searched, and a model whose glTF is past that size is known by its file name alone. It
+  reads at most 10,000 files of each kind (and says which folder had more). `api` covers
+  the engine's classes only, not the game's own behaviours: read the game's scripts for
+  those.
 - The opt-in MCP editor bridge ([docs/mcp.md](docs/mcp.md)) supports live inspection, atomic node
   edits (set, add of the GameObject menu's kinds, copies, groups and removals of several objects),
   selection of several objects and framing, undo/redo, save, play controls, single stepping,

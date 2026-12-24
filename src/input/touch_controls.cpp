@@ -7,7 +7,8 @@ namespace redgem {
 
 namespace {
 
-// Everything is sized by the screen's height, so it fits a thumb on any phone held sideways.
+// Everything is sized by the screen's height times the player's interface scale (the `unit`
+// below), so it fits a thumb on any phone held sideways, bigger or smaller as the player asked.
 constexpr float kStickZone = 0.45f;    // share of the screen's width, from the left, where a thumb starts the stick
 constexpr float kStickRadius = 0.17f;  // of the height: how far the thumb travels for a full push
 constexpr float kKnobRadius = 0.075f;
@@ -44,10 +45,10 @@ StickPush stick_push(float dx, float dy, float reach) {
   return push;
 }
 
-void TouchControls::place_buttons(float width, float height) {
-  layout_.a = {width - kAFromRight * height, height - kAFromBottom * height, kButtonRadius * height, false};
-  layout_.b = {width - kBFromRight * height, height - kBFromBottom * height, kButtonRadius * height, false};
-  layout_.start = {width - kStartFromRight * height, kStartFromTop * height, kSmallButtonRadius * height, false};
+void TouchControls::place_buttons(float width, float height, float unit) {
+  layout_.a = {width - kAFromRight * unit, height - kAFromBottom * unit, kButtonRadius * unit, false};
+  layout_.b = {width - kBFromRight * unit, height - kBFromBottom * unit, kButtonRadius * unit, false};
+  layout_.start = {width - kStartFromRight * unit, kStartFromTop * unit, kSmallButtonRadius * unit, false};
 }
 
 const TouchPoint* TouchControls::held_thumb(const std::vector<TouchPoint>& touches, float height) const {
@@ -82,12 +83,12 @@ const TouchPoint* TouchControls::find_thumb(const std::vector<TouchPoint>& touch
   return thumb;
 }
 
-void TouchControls::place_stick(bool held, StickPush push, float height) {
-  const float reach = kStickRadius * height;
-  const float rest_x = held ? base_x_ : kRestingStickX * height;
-  const float rest_y = held ? base_y_ : height - kRestingStickFromBottom * height;
+void TouchControls::place_stick(bool held, StickPush push, float height, float unit) {
+  const float reach = kStickRadius * unit;
+  const float rest_x = held ? base_x_ : kRestingStickX * unit;
+  const float rest_y = held ? base_y_ : height - kRestingStickFromBottom * unit;
   layout_.stick_base = {rest_x, rest_y, reach, held};
-  layout_.stick_knob = {rest_x + push.x * reach, rest_y + push.y * reach, kKnobRadius * height, held};
+  layout_.stick_knob = {rest_x + push.x * reach, rest_y + push.y * reach, kKnobRadius * unit, held};
 }
 
 void TouchControls::press_buttons(const std::vector<TouchPoint>& touches) {
@@ -110,12 +111,13 @@ GamepadSample TouchControls::as_gamepad(StickPush push) const {
   return pad;
 }
 
-GamepadSample TouchControls::update(const std::vector<TouchPoint>& touches, float width, float height) {
-  place_buttons(width, height);
+GamepadSample TouchControls::update(const std::vector<TouchPoint>& touches, float width, float height, float scale) {
+  const float unit = height * (std::isfinite(scale) && scale > 0.0f ? scale : 1.0f);
+  place_buttons(width, height, unit);
   const TouchPoint* thumb = find_thumb(touches, width, height);
   StickPush push;
-  if (thumb != nullptr) push = stick_push(thumb->x - base_x_, thumb->y - base_y_, kStickRadius * height);
-  place_stick(thumb != nullptr, push, height);
+  if (thumb != nullptr) push = stick_push(thumb->x - base_x_, thumb->y - base_y_, kStickRadius * unit);
+  place_stick(thumb != nullptr, push, height, unit);
   press_buttons(touches);
   return as_gamepad(push);
 }
