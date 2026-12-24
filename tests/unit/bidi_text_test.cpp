@@ -13,6 +13,12 @@ constexpr const char* kShalom = "שלום";       // Hebrew, as typed (logical o
 constexpr const char* kShalomDrawn = "םולש";  // the same letters, left to right on screen
 constexpr const char* kArabicMarked = "بَت";   // beh with a fatha above it, then teh
 constexpr const char* kArabicDrawn = "تبَ";    // teh, then beh still carrying its fatha
+
+std::string repeated(const std::string& piece, std::size_t times) {
+  std::string text;
+  for (std::size_t i = 0; i < times; ++i) text += piece;
+  return text;
+}
 }  // namespace
 
 TEST_CASE("left-to-right text is drawn as written") {
@@ -50,11 +56,30 @@ TEST_CASE("each line takes its own direction and keeps its line break") {
   CHECK(visual_order(std::string(kShalom) + "\n\n") == std::string(kShalomDrawn) + "\n\n");
 }
 
-TEST_CASE("very long texts are drawn as written, without ordering work") {
-  constexpr std::size_t kLongRepeats = 20000;
-  std::string text;
-  for (std::size_t i = 0; i < kLongRepeats; ++i) text += kShalom;
-  CHECK(visual_order(text) == text);
+TEST_CASE("a right-to-left text over 64 KB is ordered, line by line") {
+  constexpr std::size_t kLongRepeats = 10000;  // 13 bytes a line: 130 KB in all
+  const std::string text = repeated(std::string(kShalom) + " 123\n", kLongRepeats);
+  CHECK(visual_order(text) == repeated(std::string("123 ") + kShalomDrawn + "\n", kLongRepeats));
+}
+
+TEST_CASE("one right-to-left paragraph over 64 KB is ordered whole, not in pieces") {
+  constexpr std::size_t kLongRepeats = 10000;  // 8 bytes a word: an 80 KB paragraph
+  const std::string text = repeated(kShalom, kLongRepeats) + " abc 123";
+  // The Latin words belong at the left of the whole paragraph, however long it is.
+  CHECK(visual_order(text) == "abc 123 " + repeated(kShalomDrawn, kLongRepeats));
+}
+
+TEST_CASE("a mixed text over 64 KB keeps each line's direction, in its runs too") {
+  constexpr std::size_t kLongRepeats = 10000;  // 17 bytes a line: 170 KB in all
+  const std::string text = repeated(std::string("abc ") + kShalom + " def\n", kLongRepeats);
+  CHECK(visual_order(text) == repeated(std::string("abc ") + kShalomDrawn + " def\n", kLongRepeats));
+  const std::vector<VisualRun> runs = visual_runs(text);
+  constexpr std::size_t kRunsPerLine = 4;  // "abc ", the Hebrew word, " def", the line break
+  REQUIRE(runs.size() == kRunsPerLine * kLongRepeats);
+  CHECK(runs[1].text == kShalom);
+  CHECK(runs[1].right_to_left);
+  CHECK(runs[runs.size() - 3].text == kShalom);
+  CHECK(runs[runs.size() - 3].right_to_left);
 }
 
 TEST_CASE("runs are in drawing order, their letters as written for shaping") {
