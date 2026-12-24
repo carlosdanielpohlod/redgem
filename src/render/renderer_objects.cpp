@@ -188,6 +188,7 @@ void Renderer::Impl::send_foliage(const MaterialDesc& factors) {
   send(shader, lit_uniforms.foliage_translucency, render_math::translucency_of(factors, foliage_translucency));
   send(shader, lit_uniforms.has_translucency_map, translucency_map_on(factors));
   send(shader, lit_uniforms.translucency_channel, translucency_channel(factors.translucency_channel));
+  send(shader, lit_uniforms.translucency_color, to_raylib(factors.translucency_color));
   send(shader, lit_uniforms.foliage_occlusion, render_math::crown_strength_of(factors, foliage_occlusion));
 }
 

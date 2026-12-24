@@ -20,6 +20,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - `redgem assets` (and MCP `asset_search`) finds a model (a prefab too) by the names of the
   materials, nodes and animations inside it, as it already did by the names of its meshes,
   read from its glTF (a `.gltf` file, or a `.glb` file's JSON chunk) without loading it.
+- Light through a leaf takes `KHR_materials_diffuse_transmission`'s color factor as its tint, on
+  the leaf and on a far tree's impostor alike, even where a custom `translucency_map` wins over
+  the extension's texture.
 
 ### Changed
 

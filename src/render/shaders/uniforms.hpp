@@ -201,6 +201,7 @@ inline constexpr const char* kExposureCompensation = "exposureCompensation";
 inline constexpr const char* kFoliageTranslucency = "foliageTranslucency";
 inline constexpr const char* kHasTranslucencyMap = "hasTranslucencyMap";
 inline constexpr const char* kTranslucencyChannel = "translucencyChannel";
+inline constexpr const char* kTranslucencyColor = "translucencyColor";
 // A material's own mask: where it is skin, or where its leaves let light through (lit_fragment.hpp).
 inline constexpr const char* kMaterialMask = "materialMask";
 // Materials lit as skin (lit_skin.hpp).

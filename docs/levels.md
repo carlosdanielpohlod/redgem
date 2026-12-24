@@ -174,8 +174,10 @@ shadows. A material lets its own share of that light through with its custom pro
 Where on the leaf it comes through can follow a picture: the custom property `translucency_map`, the
 index of a glTF texture whose red says how much of that share each texel lets through (white all
 of it, black none: veins and thick parts darker), read through the base color's UV set and
-transform. A file with `KHR_materials_diffuse_transmission` gives its texture (the alpha) and its
-factor (the share, unless `translucency` says one) the same way; the custom properties win. Far
+transform. A file with `KHR_materials_diffuse_transmission` gives its texture (the alpha), its
+factor (the share, unless `translucency` says one) and its color factor (the tint the light
+through takes, besides the leaf's own color) the same way; the custom properties win over the
+texture and the share, and the tint still applies. Far
 trees' impostors, drawn without the map, let its average over the leaves through all over. A
 skin material cannot have one (its skin mask takes the map's place).
 

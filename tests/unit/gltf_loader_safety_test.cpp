@@ -627,31 +627,52 @@ TEST_CASE("where leaves let light through comes from a custom property's texture
   file.doc["images"] = json::array({png, png, png});
   file.doc["textures"] = json::array({{{"source", 0}}, {{"source", kCustomMap}}, {{"source", kExtensionMap}}});
   const json extension = {{"diffuseTransmissionFactor", kShare},
-                          {"diffuseTransmissionTexture", {{"index", kExtensionMap}}}};
+                          {"diffuseTransmissionTexture", {{"index", kExtensionMap}}},
+                          {"diffuseTransmissionColorFactor", json::array({1.0, 0.25, 0.0})}};
+  const json wild = {{"diffuseTransmissionColorFactor", json::array({2.0, -1.0, 0.5})}};
+  const json untinted_extension = {{"diffuseTransmissionFactor", kShare}};
   const json both = {{"translucency", 0.7}, {"translucency_map", kCustomMap}};
   file.doc["materials"] =
       json::array({{{"extras", {{"translucency_map", kCustomMap}}}},
                    {{"extensions", {{"KHR_materials_diffuse_transmission", extension}}}},
                    {{"extras", both}, {"extensions", {{"KHR_materials_diffuse_transmission", extension}}}},
                    {{"extras", {{"translucency_map", 9}}}},
-                   {{"name", "Plain"}}});
+                   {{"name", "Plain"}},
+                   {{"extensions", {{"KHR_materials_diffuse_transmission", wild}}}},
+                   {{"extensions", {{"KHR_materials_diffuse_transmission", untinted_extension}}}}});
   const LoadResult result = load_gltf_scene(written(scratch, file));
   REQUIRE_MESSAGE(result.ok, result.error);
-  REQUIRE(result.scene.materials.size() == 5);
+  REQUIRE(result.scene.materials.size() == 7);
   const MaterialDesc& custom = result.scene.materials[0];
   CHECK(custom.translucency_image == kCustomMap);
   CHECK(custom.translucency_channel == kTranslucencyInRed);  // (a grey picture of its own)
   CHECK(custom.translucency == 1.0f);
+  CHECK(custom.translucency_color.x == 1.0f);  // no extension: no tint but the leaf's own color
+  CHECK(custom.translucency_color.y == 1.0f);
+  CHECK(custom.translucency_color.z == 1.0f);
   const MaterialDesc& standard = result.scene.materials[1];
   CHECK(standard.translucency_image == kExtensionMap);
   CHECK(standard.translucency_channel == kTranslucencyInAlpha);  // (the extension's says it in the alpha)
   CHECK(standard.translucency == doctest::Approx(kShare));
+  CHECK(standard.translucency_color.x == 1.0f);  // the extension's color factor, the tint through
+  CHECK(standard.translucency_color.y == doctest::Approx(0.25f));
+  CHECK(standard.translucency_color.z == 0.0f);
   const MaterialDesc& said = result.scene.materials[2];  // (the custom properties win)
   CHECK(said.translucency_image == kCustomMap);
   CHECK(said.translucency_channel == kTranslucencyInRed);
   CHECK(said.translucency == doctest::Approx(0.7f));
+  CHECK(said.translucency_color.y == doctest::Approx(0.25f));       // but the tint is the extension's still
   CHECK(result.scene.materials[3].translucency_image == kNoIndex);  // (no such texture)
   CHECK(result.scene.materials[4].translucency_image == kNoIndex);
+  CHECK(result.scene.materials[4].translucency_color.y == 1.0f);  // plain: white
+  const MaterialDesc& clamped = result.scene.materials[5];        // a tint outside 0 to 1, held in
+  CHECK(clamped.translucency_color.x == 1.0f);
+  CHECK(clamped.translucency_color.y == 0.0f);
+  CHECK(clamped.translucency_color.z == doctest::Approx(0.5f));
+  const MaterialDesc& untinted = result.scene.materials[6];  // the extension, no color said: white
+  CHECK(untinted.translucency_color.x == 1.0f);
+  CHECK(untinted.translucency_color.y == 1.0f);
+  CHECK(untinted.translucency_color.z == 1.0f);
 }
 
 TEST_CASE("clearcoat imports its factors and three independent texture slots") {
