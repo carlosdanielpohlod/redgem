@@ -22,6 +22,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   does CONTRIBUTING.md).
 - The ground-painting example in the levels guide uses a neutral game folder name.
 
+### Fixed
+
+- Right-to-left text longer than 64 KB is now put in its order on screen, like shorter text,
+  instead of being drawn as written.
+
 ## [1.0.0] - 2026-12-21
 
 ### Migrating

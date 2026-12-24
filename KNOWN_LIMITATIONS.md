@@ -782,11 +782,10 @@ Each line is a gap, not a promise of how it will be closed.
   SheenBidi) one line at a time; the line breaks `UI.wrap` chooses are made before that ordering
   and shaping, and each wrapped line goes the way of its own first strong letter, so a line of a
   right-to-left paragraph that starts with a number or a Latin word is laid out left to right. A
-  right-to-left line is still placed by its left edge (use `align: :right`). Texts over 64 KB are
-  shaped left to right as written, with no right-to-left ordering. A mark is shaped with its
-  letter, by its letter's face, even when another face of the chain has the mark and that one
-  does not (it then shows the face's fallback glyph). There is no vertical text, and the
-  editor's own interface text is drawn without shaping.
+  right-to-left line is still placed by its left edge (use `align: :right`). A mark is shaped
+  with its letter, by its letter's face, even when another face of the chain has the mark and
+  that one does not (it then shows the face's fallback glyph). There is no vertical text, and
+  the editor's own interface text is drawn without shaping.
 - The built-in font supports its own glyphs; other scripts, such as CJK, need a game-provided font,
   and a fallback chain (`UI.font = [:latin, :cjk, :emoji]`) of at most four game faces, then the
   built-in one, draws each letter with the first face that has it. Color emoji faces (bitmap or
