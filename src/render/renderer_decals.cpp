@@ -2,6 +2,8 @@
 // opaque objects they lie on and before anything see-through. Each darkens what is under it (its
 // color multiplies it), so a mark takes the light and shade of its surface without being lit; a
 // painted one is laid over it in its own color instead, lighter than its surface if its color is.
+// Both are seen through the scene's air as their surface is (shaders/decal.hpp): a darkening mark
+// is drawn a second time to add back the air's light its multiplying took off.
 
 #include "render/culling.hpp"
 #include "render/renderer_impl.hpp"
@@ -32,12 +34,15 @@ bool on_a_drawn_object(const std::vector<ObjectSight>& sights, ObjectId id, Vec3
   return shown_from(sights[static_cast<std::size_t>(id)], viewer, scale);
 }
 
-// How a mark mixes with what is drawn under it. The picture's alpha is left alone either way: it
+// How a mark mixes with what is drawn under it. The picture's alpha is left alone every way: it
 // is not see-through where a mark is. Darkening multiplies (what the shader gives is the color to
-// multiply by); painting covers, as opaque as the mark is there.
-void blend_decal(bool paint) {
+// multiply by), then its air's light is added back; painting covers, as opaque as the mark is
+// there, its color already through the air.
+void blend_decal(bool paint, bool air_glow) {
   if (paint) {
     rlSetBlendFactorsSeparate(RL_SRC_ALPHA, RL_ONE_MINUS_SRC_ALPHA, RL_ZERO, RL_ONE, RL_FUNC_ADD, RL_FUNC_ADD);
+  } else if (air_glow) {
+    rlSetBlendFactorsSeparate(RL_ONE, RL_ONE, RL_ZERO, RL_ONE, RL_FUNC_ADD, RL_FUNC_ADD);
   } else {
     rlSetBlendFactorsSeparate(RL_DST_COLOR, RL_ZERO, RL_ZERO, RL_ONE, RL_FUNC_ADD, RL_FUNC_ADD);
   }
@@ -45,10 +50,11 @@ void blend_decal(bool paint) {
 }
 
 // Switching how marks mix: what is batched so far goes out under the old way first.
-void mix_as(bool paint, const Shader& shader, int paint_switch) {
+void mix_as(bool paint, bool air_glow, const Shader& shader, int paint_switch, int air_glow_switch) {
   rlDrawRenderBatchActive();
-  blend_decal(paint);
+  blend_decal(paint, air_glow);
   send(shader, paint_switch, paint ? render_math::kOn : render_math::kOff);
+  send(shader, air_glow_switch, air_glow ? render_math::kOn : render_math::kOff);
 }
 
 // (The picture is given after rlBegin: a batch that turns to triangles starts on the blank one.)
@@ -98,15 +104,23 @@ const Texture2D* Renderer::Impl::decal_picture(const std::string& image) {
 void Renderer::Impl::draw_decals() {
   if (frame_decals.empty()) return;
   begin_decals();
-  // In the order placed (a later mark lies over an earlier one), switching how they mix only when
-  // the next mark mixes the other way: the batch is flushed there, and only there.
-  bool painting = !frame_decals.front().paint;  // the other way, so the first mark switches it
-  for (const FrameDecal& decal : frame_decals) {
-    if (decal.paint != painting) {
-      painting = decal.paint;
-      mix_as(painting, decal_shader, decal_paint);
+  // In the order placed (a later mark lies over an earlier one), a run of marks that mix the same
+  // way at a time: the batch is flushed only where how they mix switches. A darkening run goes
+  // out twice, multiplied in and then with its air's light added back, before any mark placed
+  // over it.
+  for (std::size_t first = 0; first < frame_decals.size();) {
+    std::size_t past = first + 1;
+    while (past < frame_decals.size() && frame_decals[past].paint == frame_decals[first].paint) ++past;
+    const bool paint = frame_decals[first].paint;
+    mix_as(paint, false, decal_shader, decal_paint, decal_air_glow);
+    for (std::size_t i = first; i < past; ++i)
+      send_corners(frame_decals[i].corners, *frame_decals[i].picture, frame_decals[i].color);
+    if (!paint) {
+      mix_as(false, true, decal_shader, decal_paint, decal_air_glow);
+      for (std::size_t i = first; i < past; ++i)
+        send_corners(frame_decals[i].corners, *frame_decals[i].picture, frame_decals[i].color);
     }
-    send_corners(decal.corners, *decal.picture, decal.color);
+    first = past;
   }
   end_decals();
 }
@@ -114,6 +128,11 @@ void Renderer::Impl::draw_decals() {
 void Renderer::Impl::begin_decals() {
   rlDrawRenderBatchActive();
   BeginShaderMode(decal_shader);
+  if (air.on) {  // the atmosphere's aerial table, as the particles read it (begin_particles)
+    rlActiveTextureSlot(kAerialSlot);
+    rlEnableTexture(air.aerial.texture.id);
+    rlActiveTextureSlot(0);
+  }
   rlDisableDepthMask();
   rlDisableBackfaceCulling();
   set_polygon_offset(true);

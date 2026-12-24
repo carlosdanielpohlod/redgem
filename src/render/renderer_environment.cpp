@@ -9,6 +9,7 @@
 
 #include "render/scene_lights.hpp"
 #include "render/shaders/atmosphere.hpp"
+#include "render/shaders/decal.hpp"
 #include "render/shaders/particle.hpp"
 #include "render/shaders/uniforms.hpp"
 
@@ -31,6 +32,7 @@ void Renderer::Impl::apply_lights(SceneLights lights, const Environment& env, Ve
   send_lights(sun_direction, sun_color, env.ambient, points);
   send_particle_lights(sun_direction, sun_color, env, points);
   send_particle_air(env, sun_color, viewer);
+  send_decal_air(env, sun_direction, sun_color, viewer);
   send_atmosphere(env);
   send_sky_dome(env, sun_direction, sun_color);
   send_sky_light(env);
@@ -140,6 +142,18 @@ void Renderer::Impl::send_particle_air(const Environment& env, Vector3 sun_color
   send(particle_shader, shaders::kViewPosition, to_raylib(viewer));
   send(particle_shader, shaders::kParticleAir, air.on ? render_math::kOn : render_math::kOff);
   if (air.on) send_air_reading(particle_shader, env);
+}
+
+// The air between the decals and the eye, as the particles' (send_particle_air): the fog and
+// haze, the sun that lights them toward the eye, and the atmosphere's when it is on (its aerial
+// table is bound as the decals are drawn).
+void Renderer::Impl::send_decal_air(const Environment& env, Vector3 sun_direction, Vector3 sun_color, Vec3 viewer) {
+  send_air_layers(decal_shader, env, sun_color);
+  send(decal_shader, shaders::kSunDirection, sun_direction);
+  send(decal_shader, shaders::kSunColor, sun_color);
+  send(decal_shader, shaders::kViewPosition, to_raylib(viewer));
+  send(decal_shader, shaders::kDecalAir, air.on ? render_math::kOn : render_math::kOff);
+  if (air.on) send_air_reading(decal_shader, env);
 }
 
 // The sky the lit shader takes its light from all around: the picture's or the air's harmonics

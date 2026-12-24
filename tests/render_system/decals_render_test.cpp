@@ -1,9 +1,11 @@
 // System test: decals in a real window. A mark placed on a wall (a mesh) and on a sculpted terrain
 // darkens what is under it there, and only there; its color tints it; a painted mark lightens a
-// dark wall, beside darkening ones; and past the limit the oldest mark is gone from the picture.
+// dark wall, beside darkening ones; in thick fog both kinds fade into it as the wall does; and
+// past the limit the oldest mark is gone from the picture.
 
 #include <doctest/doctest.h>
 
+#include <cstdlib>
 #include <string>
 
 #include "render_system/render_stage.hpp"
@@ -46,6 +48,9 @@ constexpr int kBright = 450;        // and an unmarked one's above this
 constexpr int kLight = 300;         // a painted pixel's sum is above this, a dark wall's below kDark
 constexpr int kStrongly = 60;       // a tinted channel is this much over the others, at least
 constexpr std::size_t kSeen = 200;  // pixels of a mark, at least
+constexpr double kThickFog = 1.0;  // per meter: the wall, about 4 m off, is well inside it
+constexpr double kSkyLight = 1.0;  // the sky's light on the fog
+constexpr int kClose = 30;         // luma a fogged mark is within of the fogged wall beside it
 constexpr float kLeftOfMiddle = 0.45f;
 constexpr float kRightOfMiddle = 0.55f;
 
@@ -84,6 +89,18 @@ SceneDesc wall_scene(redgem::Color color = kWhite) {
   wall.mesh = 0;
   wall.local.scale = kWallSize;
   scene.nodes.push_back(wall);
+  return scene;
+}
+
+// The wall in thick white fog lit by the sky, with no atmosphere over it: what is seen of it is
+// nearly all the fog's light.
+SceneDesc foggy_wall_scene() {
+  SceneDesc scene = wall_scene();
+  PropertyMap& props = scene.nodes.front().props;
+  props[props::environment::kFogDensity] = kThickFog;
+  props[props::environment::kFogColor] = std::string("#ffffff");
+  props[props::environment::kAmbient] = kSkyLight;
+  props[props::environment::kAtmosphere] = false;
   return scene;
 }
 
@@ -222,4 +239,19 @@ TEST_CASE("painted and darkening decals side by side each mix their own way") {
   CHECK(marked.find(reddish).count > kSeen);
   CHECK(marked.find(dark).count > kSeen);  // both dark marks, either side of the painted one
   CHECK(luma(marked.at(0.1f, 0.1f)) > kBright);
+}
+
+TEST_CASE("in thick fog, darkening and painted decals fade into it as the wall does") {
+  RenderStage stage;
+  const SceneDesc desc = foggy_wall_scene();
+  const Scene scene = Scene::from_desc(desc);
+  DecalSystem decals;
+  const Picture bare = draw(stage, desc, scene, decals, "decals_bare_wall_in_fog");
+  // Black marks of both kinds: with no fog on them they would stay black against the fogged wall.
+  REQUIRE(decals.place(scene, desc, mark({-kAside, 0.0f, kWallFace}, kFacingCamera)));
+  REQUIRE(decals.place(scene, desc, mark({kAside, 0.0f, kWallFace}, kFacingCamera, kBlack, true)));
+  const Picture marked = draw(stage, desc, scene, decals, "decals_in_fog");
+  REQUIRE(light(bare.at(kMiddle, kMiddle)));  // the fog's light over the wall
+  CHECK(marked.find(dark).count == 0);        // neither mark is left dark in it
+  CHECK(std::abs(luma(marked.at(kMiddle, kMiddle)) - luma(bare.at(kMiddle, kMiddle))) < kClose);
 }

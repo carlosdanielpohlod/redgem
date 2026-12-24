@@ -779,6 +779,7 @@ struct Renderer::Impl {
   std::vector<FrameDecal> frame_decals;
   Shader decal_shader{};
   int decal_paint = -1;                                  // its paint switch (shaders::kDecalPaint)
+  int decal_air_glow = -1;                               // its air-glow switch (shaders::kDecalAirGlow)
   Texture2D decal_spot{};                                // what a decal without a picture shows: a soft round spot
   std::vector<render_math::SeeThroughDraw> see_through;  // the frame's, in the order they are drawn
   std::vector<bool> see_through_meshes;                  // by mesh: whether a part of it is drawn see-through
@@ -1080,6 +1081,7 @@ struct Renderer::Impl {
   void send_atmosphere(const Environment& env);
   void send_air_layers(const Shader& program, const Environment& env, Vector3 sun_color) const;
   void send_particle_air(const Environment& env, Vector3 sun_color, Vec3 viewer);
+  void send_decal_air(const Environment& env, Vector3 sun_direction, Vector3 sun_color, Vec3 viewer);
   render_math::SkyAround sky_around(const Environment& env) const;
   void send_sky_dome(const Environment& env, Vector3 sun_direction, Vector3 sun_color);
   // A dome around the camera, behind everything (no depth written).

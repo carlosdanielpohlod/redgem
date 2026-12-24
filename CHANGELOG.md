@@ -15,6 +15,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+### Fixed
+
+- Decals fade into the fog with distance as the surfaces they lie on do, darkening and painted
+  (`paint: true`) marks alike; a distant mark no longer stays dark against a fogged wall.
+
 ### Changed
 
 - The README opens with how to contribute, shows small clips from the 1.0 demo (linked to the full
