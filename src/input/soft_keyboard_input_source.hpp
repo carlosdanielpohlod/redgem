@@ -36,6 +36,7 @@ class SoftKeyboardInputSource final : public InputSource {
   TextComposition composition() const override { return devices_.composition(); }
   const TouchLayout* touch_layout() const override { return devices_.touch_layout(); }
   void show_touch_controls(bool show) override { devices_.show_touch_controls(show); }
+  void scale_touch_controls(float scale) override { devices_.scale_touch_controls(scale); }
   void fit_surface(float width, float height) override { devices_.fit_surface(width, height); }
   // Shows or hides the keyboard, and hands the frame starting what was typed for it.
   void request_text_input(const TextInputRequest& request) override;

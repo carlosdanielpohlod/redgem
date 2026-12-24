@@ -12,6 +12,7 @@ constexpr float kViewHeight = 400.0f;
 constexpr float kSmallWidth = 200.0f;
 constexpr float kSmallHeight = 100.0f;
 constexpr float kHalf = 0.5f;
+constexpr float kTwice = 2.0f;  // the largest interface scale a player can ask for
 
 }  // namespace
 
@@ -42,6 +43,20 @@ TEST_CASE("the touch controls are laid out on what the game is drawn on, not on 
     CHECK(circle.y < kSmallHeight);
   }
   CHECK(small.a.radius < large.a.radius);
+}
+
+TEST_CASE("the player's interface scale reaches the touch controls") {
+  const ScriptedInputSource devices;
+  TouchInputSource screen(devices);
+  screen.fit_surface(kViewWidth, kViewHeight);
+  screen.gamepad(kFirstGamepad);
+  const TouchLayout plain = *screen.touch_layout();
+  screen.scale_touch_controls(kTwice);
+  screen.gamepad(kFirstGamepad);
+  const TouchLayout scaled = *screen.touch_layout();
+  CHECK(scaled.a.radius == doctest::Approx(plain.a.radius * kTwice));
+  CHECK(kViewWidth - scaled.a.x == doctest::Approx((kViewWidth - plain.a.x) * kTwice));
+  CHECK(scaled.stick_base.radius == doctest::Approx(plain.stick_base.radius * kTwice));
 }
 
 TEST_CASE("a plugged-in gamepad is read instead of the screen, and its controls are not shown") {

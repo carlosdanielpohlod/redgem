@@ -22,6 +22,13 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   does CONTRIBUTING.md).
 - The ground-painting example in the levels guide uses a neutral game folder name.
 
+### Fixed
+
+- A touch screen's stick and buttons follow the player's interface size (`Settings.ui_scale`),
+  as the rest of the interface does, instead of the screen's height alone: bigger or smaller
+  controls, further from or closer to the edges they sit by, answering to fingers where they
+  are drawn.
+
 ## [1.0.0] - 2026-12-21
 
 ### Migrating

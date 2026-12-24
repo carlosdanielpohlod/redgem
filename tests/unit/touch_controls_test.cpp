@@ -16,6 +16,8 @@ constexpr float kLanding = 300.0f;  // where the left thumb lands, both ways
 constexpr float kFarPush = 400.0f;  // pixels: much further than the stick reaches, yet a move a thumb makes
 constexpr float kRightSide = 1200.0f;
 constexpr int kWanderSteps = 10;  // frames a thumb takes to slide across the screen
+constexpr float kTwice = 2.0f;    // the largest interface scale a player can ask for
+constexpr float kHalf = 0.5f;     // and the smallest
 
 float axis(const GamepadSample& pad, GamepadAxis which) { return pad.axes[static_cast<std::size_t>(which)]; }
 bool button(const GamepadSample& pad, GamepadButton which) { return pad.buttons[static_cast<std::size_t>(which)]; }
@@ -87,6 +89,57 @@ TEST_CASE("the controls keep their proportions on any screen") {
   large.update({}, kWidth * 2.0f, kHeight * 2.0f);
   CHECK(large.layout().a.radius == doctest::Approx(small.layout().a.radius * 2.0f));
   CHECK(large.layout().a.x == doctest::Approx(small.layout().a.x * 2.0f));
+}
+
+TEST_CASE("the player's interface scale sizes the controls and their reach, as it does the interface") {
+  TouchControls plain, bigger, smaller, explicit_one, unscaled;
+  plain.update({}, kWidth, kHeight);
+  bigger.update({}, kWidth, kHeight, kTwice);
+  smaller.update({}, kWidth, kHeight, kHalf);
+  explicit_one.update({}, kWidth, kHeight, 1.0f);
+  unscaled.update({}, kWidth, kHeight, 0.0f);  // no scale at all is the game's own
+  const TouchLayout at = plain.layout();
+  const TouchLayout scaled = bigger.layout();
+
+  // At 1 nothing moved, and neither did a scale that is none.
+  CHECK(explicit_one.layout().a.x == doctest::Approx(at.a.x));
+  CHECK(explicit_one.layout().a.radius == doctest::Approx(at.a.radius));
+  CHECK(explicit_one.layout().stick_base.x == doctest::Approx(at.stick_base.x));
+  CHECK(unscaled.layout().a.radius == doctest::Approx(at.a.radius));
+
+  // Every circle is twice as big, and twice as far from the edge it sits by.
+  CHECK(scaled.stick_base.radius == doctest::Approx(at.stick_base.radius * kTwice));
+  CHECK(scaled.stick_knob.radius == doctest::Approx(at.stick_knob.radius * kTwice));
+  CHECK(scaled.a.radius == doctest::Approx(at.a.radius * kTwice));
+  CHECK(scaled.b.radius == doctest::Approx(at.b.radius * kTwice));
+  CHECK(scaled.start.radius == doctest::Approx(at.start.radius * kTwice));
+  CHECK(kWidth - scaled.a.x == doctest::Approx((kWidth - at.a.x) * kTwice));
+  CHECK(kHeight - scaled.a.y == doctest::Approx((kHeight - at.a.y) * kTwice));
+  CHECK(kWidth - scaled.b.x == doctest::Approx((kWidth - at.b.x) * kTwice));
+  CHECK(scaled.start.y == doctest::Approx(at.start.y * kTwice));
+  CHECK(scaled.stick_base.x == doctest::Approx(at.stick_base.x * kTwice));
+  CHECK(kHeight - scaled.stick_base.y == doctest::Approx((kHeight - at.stick_base.y) * kTwice));
+  // Half the scale is half the size, closer into the corner.
+  CHECK(smaller.layout().a.radius == doctest::Approx(at.a.radius * kHalf));
+  CHECK(kWidth - smaller.layout().a.x == doctest::Approx((kWidth - at.a.x) * kHalf));
+
+  // What a finger answers to moves with what is drawn: the middle of the bigger A presses it,
+  // and that same spot is off the plain button altogether.
+  TouchControls pressed, missed;
+  const GamepadSample on_scaled = pressed.update({{kOtherFinger, scaled.a.x, scaled.a.y}}, kWidth, kHeight, kTwice);
+  CHECK(button(on_scaled, GamepadButton::A));
+  CHECK(pressed.layout().a.pressed);
+  const GamepadSample on_plain = missed.update({{kOtherFinger, scaled.a.x, scaled.a.y}}, kWidth, kHeight);
+  CHECK_FALSE(button(on_plain, GamepadButton::A));
+
+  // A thumb travels twice as far for a full push: the plain reach is half of one now, and the
+  // knob stays under the thumb.
+  TouchControls held;
+  held.update({{kThumb, kLanding, kLanding}}, kWidth, kHeight, kTwice);
+  const GamepadSample pad =
+      held.update({{kThumb, kLanding + at.stick_base.radius, kLanding}}, kWidth, kHeight, kTwice);
+  CHECK(axis(pad, GamepadAxis::LeftX) == doctest::Approx(kHalf));
+  CHECK(held.layout().stick_knob.x == doctest::Approx(kLanding + at.stick_base.radius));
 }
 
 TEST_CASE("a finger that lands on a button with the lifted thumb's number is a button press, not the stick") {

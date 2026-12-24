@@ -44,20 +44,24 @@ StickPush stick_push(float dx, float dy, float reach);
 // stick, A, B and Start), so a game that works with a gamepad works on a phone as it is.
 class TouchControls {
  public:
-  // The gamepad the fingers on a screen of that size amount to.
-  GamepadSample update(const std::vector<TouchPoint>& touches, float width, float height);
+  // The gamepad the fingers on a screen of that size amount to. `scale` is the player's own
+  // interface scale (Settings.ui_scale, held to its range by the caller): the stick and the
+  // buttons are that many times as big, and as far from the edges they sit by, as at 1, and a
+  // thumb travels that much further for a full push. A scale that is none of those (not a
+  // number, or not above 0) is 1.
+  GamepadSample update(const std::vector<TouchPoint>& touches, float width, float height, float scale = 1.0f);
   const TouchLayout& layout() const { return layout_; }
 
  private:
   static constexpr int kNoTouch = -1;
 
-  void place_buttons(float width, float height);
+  void place_buttons(float width, float height, float unit);
   // The finger that was on the stick, if it is still down.
   const TouchPoint* held_thumb(const std::vector<TouchPoint>& touches, float height) const;
   // A finger newly down on the left part of the screen, which takes the stick; null when none is.
   const TouchPoint* landed_thumb(const std::vector<TouchPoint>& touches, float width);
   const TouchPoint* find_thumb(const std::vector<TouchPoint>& touches, float width, float height);
-  void place_stick(bool held, StickPush push, float height);
+  void place_stick(bool held, StickPush push, float height, float unit);
   void press_buttons(const std::vector<TouchPoint>& touches);
   GamepadSample as_gamepad(StickPush push) const;
 

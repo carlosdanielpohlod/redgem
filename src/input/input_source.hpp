@@ -50,6 +50,9 @@ class InputSource {
   virtual const struct TouchLayout* touch_layout() const { return nullptr; }
   // Shows or hides a touch screen's controls (a game with a touch interface of its own hides them).
   virtual void show_touch_controls(bool) {}
+  // Says the player's own interface scale (Settings.ui_scale, held to its range), every frame:
+  // a touch screen's controls are as big again as the rest of the interface is.
+  virtual void scale_touch_controls(float) {}
   // Says how large what the game is drawn on is, in pixels, every frame: what is laid out over
   // the game (a touch screen's controls) is laid out on that, wherever on a window it sits.
   virtual void fit_surface(float, float) {}
@@ -88,10 +91,11 @@ class ScriptedInputSource final : public InputSource {
     // the fingers are read: the layout is its by-product, as on a real touch screen.)
     if (pad != 0) return gamepads_.at(pad);
     shown_ = touches_.has_value() && wanted_ && !gamepads_.at(pad).connected;
-    return shown_ ? controls_.update(*touches_, width_, height_) : gamepads_.at(pad);
+    return shown_ ? controls_.update(*touches_, width_, height_, touch_scale_) : gamepads_.at(pad);
   }
   const TouchLayout* touch_layout() const override { return shown_ ? &controls_.layout() : nullptr; }
   void show_touch_controls(bool show) override { wanted_ = show; }
+  void scale_touch_controls(float scale) override { touch_scale_ = scale; }
   void fit_surface(float width, float height) override {
     width_ = width;
     height_ = height;
@@ -145,6 +149,7 @@ class ScriptedInputSource final : public InputSource {
   mutable TouchControls controls_;
   mutable bool shown_ = false;  // the on-screen controls stand in for the first gamepad
   bool wanted_ = true;
+  float touch_scale_ = 1.0f;  // the player's interface scale, as the controls are sized by it
   float width_ = 0.0f;  // the size of the screen the fingers are on
   float height_ = 0.0f;
   std::string typed_;
