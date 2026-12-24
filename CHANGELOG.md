@@ -15,6 +15,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+### Added
+
+- `redgem assets` (and MCP `asset_search`) finds a model (a prefab too) by the names of the
+  materials, nodes and animations inside it, as it already did by the names of its meshes,
+  read from its glTF (a `.gltf` file, or a `.glb` file's JSON chunk) without loading it.
+
 ### Changed
 
 - The README opens with how to contribute, shows small clips from the 1.0 demo (linked to the full
