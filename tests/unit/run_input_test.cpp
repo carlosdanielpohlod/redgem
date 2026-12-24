@@ -298,6 +298,19 @@ TEST_CASE("fingers at once work the on-screen controls, the first of them the po
   CHECK(source.touch_layout() == nullptr);
 }
 
+TEST_CASE("the player's interface scale sizes the played touch screen's controls") {
+  constexpr float kTwice = 2.0f;
+  ScriptedInputSource source;
+  source.set_touches({}, kScreen.width, kScreen.height);
+  source.gamepad(0);
+  REQUIRE(source.touch_layout() != nullptr);
+  const float plain_radius = source.touch_layout()->a.radius;
+  source.scale_touch_controls(kTwice);
+  source.gamepad(0);
+  REQUIRE(source.touch_layout() != nullptr);
+  CHECK(source.touch_layout()->a.radius == doctest::Approx(plain_radius * kTwice));
+}
+
 TEST_CASE("a tapping finger lifts after its frame; the held ones stay down") {
   ScriptedInputSource source;
   PluggedPads plugged{};

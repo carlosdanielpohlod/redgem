@@ -12,6 +12,7 @@
 #include "app/touch_circles.hpp"
 #include "core/config.hpp"
 #include "core/exit_codes.hpp"
+#include "render/display_settings.hpp"
 #include "scene/camera_ray.hpp"
 
 namespace redgem {
@@ -98,6 +99,7 @@ void Engine::start_scripts() {
 
 void Engine::read_input() {
   input_source().show_touch_controls(context_.touch_controls);
+  input_source().scale_touch_controls(held_ui_scale(context_.display.ui_scale));
   const SurfaceSize surface = presenter_->surface_size();
   input_source().fit_surface(static_cast<float>(surface.width), static_cast<float>(surface.height));
   // (The text fields of the frame before: this one draws its own.)

@@ -742,8 +742,7 @@ Each line is a gap, not a promise of how it will be closed.
   line-breaking rules). Sizes scale with the
   screen from one reference screen (game.json's `"ui"`) and one player multiplier
   (`Settings.ui_scale`): there are no per-screen layouts (a phone held upright gets the same
-  layout, only its height matched), and the touch screen's stick and buttons follow the screen's
-  height but not the player's multiplier. There is no layout engine (rows, columns, stacks) and no
+  layout, only its height matched). There is no layout engine (rows, columns, stacks) and no
   scroll region for anything other than rows of one height.
 - On Android the on-screen keyboard types the letters that have a key of their own on it (with
   Shift, digits and signs). Letters a keyboard sends as a whole text (some accented letters, emoji,
