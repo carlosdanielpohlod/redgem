@@ -36,6 +36,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   as the rest of the interface does, instead of the screen's height alone: bigger or smaller
   controls, further from or closer to the edges they sit by, answering to fingers where they
   are drawn.
+- Decals fade into the fog with distance as the surfaces they lie on do, darkening and painted
+  (`paint: true`) marks alike; a distant mark no longer stays dark against a fogged wall.
 
 ## [1.0.0] - 2026-12-21
 

@@ -99,9 +99,9 @@ the same pull request.
   same everywhere. Its sunlight is shadowed by eight looks into the sun's shadow map along the
   first 150 m from the eye of each ray (fog past them, past the shadow map, or in the last meter
   before a surface is all lit): a shaft narrower than a step shows grainy until temporal
-  anti-aliasing smooths it. Only fog in front of surfaces is shadowed: fog over the sky, and
-  particles' fog, are lit as in the open, and what water reflects takes unshadowed fog between
-  the water and it. Shadows of point and spot lights do not shadow fog.
+  anti-aliasing smooths it. Only fog in front of surfaces is shadowed: fog over the sky,
+  particles' fog and decals' fog are lit as in the open, and what water reflects takes
+  unshadowed fog between the water and it. Shadows of point and spot lights do not shadow fog.
 - Where the air starts (`fog_start`, `fog_ramp`), each ray's air is taken from that point on, but
   over the ramp the share that comes in is spread evenly along the rest of the ray, so low fog
   climbing a slope just past the start is a little off. Setting a start or ramp where both were 0
@@ -166,10 +166,10 @@ the same pull request.
   a mark is cut short past 512 triangles. The triangles of a dense mesh (512 or more in a part) are
   sorted for that as the scene loads, about 20 ms for each 130 000 (kept, about 2 MB); a model
   spawned later is sorted at the first mark on it. A mesh reshaped in place while the game runs is
-  not sorted again: new marks on what moved may fall short. They are not in reflections, and fog
-  does not lighten them with distance. A mesh that changes shape after a mark is placed (a sculpted
-  terrain in the editor) leaves the mark as it was. Skinned meshes, meshes with shape keys, and
-  see-through or cut-out materials (glass, leaves, a fence) take none.
+  not sorted again: new marks on what moved may fall short. They are not in reflections. A mesh
+  that changes shape after a mark is placed (a sculpted terrain in the editor) leaves the mark as
+  it was. Skinned meshes, meshes with shape keys, and see-through or cut-out materials (glass,
+  leaves, a fence) take none.
 - Particle shadow casting is opt-in sun-facing alpha-cutout sprites (`cast_shadow: true`), not
   volumetric density shadows, from the sun and from point and spot lights that cast shadows (a
   sprite facing each of their views). Lit particles receive filtered scene sun shadows and those
