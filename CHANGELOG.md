@@ -15,6 +15,12 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ## [Unreleased]
 
+### Added
+
+- `redgem assets` (and MCP `asset_search`) finds a model (a prefab too) by the names of the
+  materials, nodes and animations inside it, as it already did by the names of its meshes,
+  read from its glTF (a `.gltf` file, or a `.glb` file's JSON chunk) without loading it.
+
 ### Changed
 
 - The README opens with how to contribute, shows small clips from the 1.0 demo (linked to the full
@@ -24,6 +30,8 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- Right-to-left text longer than 64 KB is now put in its order on screen, like shorter text,
+  instead of being drawn as written.
 - A touch screen's stick and buttons follow the player's interface size (`Settings.ui_scale`),
   as the rest of the interface does, instead of the screen's height alone: bigger or smaller
   controls, further from or closer to the edges they sit by, answering to fingers where they
