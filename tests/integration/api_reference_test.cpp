@@ -80,9 +80,9 @@ constexpr const char* kReflection = R"ruby(
   end
 
   # The methods called on the class or module itself that a game may call: mruby 4 lists the
-  # private ones among them, where the reference is of the public ones.
+  # private ones among the singleton methods, where the reference is of the public ones.
   def __api_singleton(owner)
-    owner.singleton_methods(false) - owner.private_methods(false)
+    owner.public_methods(false)
   end
 
   def __api_methods
