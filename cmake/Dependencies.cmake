@@ -390,6 +390,9 @@ add_custom_command(
   VERBATIM)
 add_custom_target(mruby_build DEPENDS "${REDGEM_MRUBY_LIB}")
 
+# CMake checks an imported target's include paths exist when it generates, and mruby's build
+# only makes this one when it runs, so make the empty directory for it now.
+file(MAKE_DIRECTORY "${REDGEM_MRUBY_BUILD_DIR}/${REDGEM_MRUBY_TARGET}/include")
 add_library(mruby_lib STATIC IMPORTED GLOBAL)
 # (As mruby is built: see cmake/mruby_build_config.rb. Both change what mrb_state holds, so whatever
 # includes mruby's headers must be compiled with them too.)
