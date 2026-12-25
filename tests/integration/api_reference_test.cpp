@@ -72,7 +72,9 @@ constexpr const char* kReflection = R"ruby(
     out << [name, space] unless name.empty?
     names = begin; space.constants; rescue NotImplementedError; []; end
     names.sort.each do |constant|
-      value = space.const_get(constant)
+      # mruby 4 lists Object's constants under every module, but const_get on a module does not
+      # find them there; those are walked from Object itself, so one that is not here is skipped.
+      value = begin; space.const_get(constant); rescue NameError; next; end
       __api_walk(value, name.empty? ? constant.to_s : "#{name}::#{constant}", seen, out) if value.is_a?(Module)
     end
   end

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -90,15 +91,17 @@ class Shape {
         if (!statements(body.nodes[i], accepted)) return false;
       return true;
     }
-    // A plain begin/end or a parenthesised group only groups its statements; one with a rescue,
-    // else or ensure clause is executable setup and is refused by the predicate below.
-    if (tagged(node, PM_BEGIN_NODE)) {
-      const auto* group = as<pm_begin_node_t>(node);
-      if (!group->rescue_clause && !group->else_clause && !group->ensure_clause)
-        return statements(reinterpret_cast<Node*>(group->statements), accepted);
-    }
-    if (tagged(node, PM_PARENTHESES_NODE)) return statements(as<pm_parentheses_node_t>(node)->body, accepted);
+    if (const std::optional<Node*> inner = grouped(node)) return statements(*inner, accepted);
     return accepted(node);
+  }
+  // A plain begin/end or a parenthesised group only groups its statements; one with a rescue,
+  // else or ensure clause is executable setup and is refused by the predicate instead.
+  std::optional<Node*> grouped(Node* node) const {
+    if (tagged(node, PM_PARENTHESES_NODE)) return as<pm_parentheses_node_t>(node)->body;
+    if (!tagged(node, PM_BEGIN_NODE)) return std::nullopt;
+    const auto* group = as<pm_begin_node_t>(node);
+    if (group->rescue_clause || group->else_clause || group->ensure_clause) return std::nullopt;
+    return reinterpret_cast<Node*>(group->statements);
   }
   bool reject(Node* node, const char* reason) {
     problem_ = "line " + std::to_string(parser_.line(node ? node->location.start : nullptr)) + ": " + reason +
@@ -180,16 +183,15 @@ class Shape {
     const bool visibility = method == "private" || method == "protected" || method == "public";
     const pm_node_list_t& arguments =
         as<pm_arguments_node_t>(reinterpret_cast<const Node*>(call->arguments))->arguments;
-    for (std::size_t i = 0; i < arguments.size; ++i) {
-      if (!take()) return false;
-      Node* argument = arguments.nodes[i];
-      const bool literal_name = tagged(argument, PM_SYMBOL_NODE) || tagged(argument, PM_STRING_NODE);
-      if (!literal_name && !(visibility && plain_def(argument))) return false;
-    }
-    return true;
+    return sequence(arguments, 0, [this, visibility](Node* argument, int) {
+      return take() && helper_argument(argument, visibility);
+    });
   }
-  const char* unsupported(Node* node) const {
-    if (tagged(node, PM_CLASS_NODE)) return "nested class declaration";
+  bool helper_argument(Node* argument, bool visibility) const {
+    if (tagged(argument, PM_SYMBOL_NODE) || tagged(argument, PM_STRING_NODE)) return true;
+    return visibility && plain_def(argument);
+  }
+  bool assignment(Node* node) const {
     constexpr pm_node_type_t assignments[] = {PM_CONSTANT_WRITE_NODE,
                                               PM_CONSTANT_PATH_WRITE_NODE,
                                               PM_CONSTANT_AND_WRITE_NODE,
@@ -204,8 +206,11 @@ class Shape {
                                               PM_GLOBAL_VARIABLE_WRITE_NODE,
                                               PM_MULTI_WRITE_NODE,
                                               PM_SHAREABLE_CONSTANT_NODE};
-    if (std::find(std::begin(assignments), std::end(assignments), node->type) != std::end(assignments))
-      return "class assignment or computed constant initializer";
+    return std::find(std::begin(assignments), std::end(assignments), node->type) != std::end(assignments);
+  }
+  const char* unsupported(Node* node) const {
+    if (tagged(node, PM_CLASS_NODE)) return "nested class declaration";
+    if (assignment(node)) return "class assignment or computed constant initializer";
     if (tagged(node, PM_CALL_NODE) && !as<pm_call_node_t>(node)->receiver) return "unsupported declaration call";
     return "executable class setup";
   }
