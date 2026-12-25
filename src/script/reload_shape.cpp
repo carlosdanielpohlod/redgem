@@ -73,7 +73,8 @@ class Shape {
   const std::string& problem() const { return problem_; }
   bool file(Node* root) {
     if (!tagged(root, PM_PROGRAM_NODE)) return reject(root, "expected a file scope");
-    if (!statements(as<pm_program_node_t>(root)->statements, [this](Node* node) { return declaration(node); }))
+    if (!statements(reinterpret_cast<Node*>(as<pm_program_node_t>(root)->statements),
+                    [this](Node* node) { return declaration(node); }))
       return false;
     return classes_ == 1 || reject(root, "expected one behaviour class");
   }
@@ -94,7 +95,7 @@ class Shape {
     if (tagged(node, PM_BEGIN_NODE)) {
       const auto* group = as<pm_begin_node_t>(node);
       if (!group->rescue_clause && !group->else_clause && !group->ensure_clause)
-        return statements(group->statements, accepted);
+        return statements(reinterpret_cast<Node*>(group->statements), accepted);
     }
     if (tagged(node, PM_PARENTHESES_NODE)) return statements(as<pm_parentheses_node_t>(node)->body, accepted);
     return accepted(node);
@@ -177,7 +178,8 @@ class Shape {
     if (!declaration_helper(method)) return false;
     if (!call->arguments) return true;
     const bool visibility = method == "private" || method == "protected" || method == "public";
-    const pm_node_list_t& arguments = as<pm_arguments_node_t>(call->arguments)->arguments;
+    const pm_node_list_t& arguments =
+        as<pm_arguments_node_t>(reinterpret_cast<const Node*>(call->arguments))->arguments;
     for (std::size_t i = 0; i < arguments.size; ++i) {
       if (!take()) return false;
       Node* argument = arguments.nodes[i];
