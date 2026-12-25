@@ -62,10 +62,16 @@ struct Parser {
     // the input: that last one is where the reader has to look, and the line the old parser
     // named, so it is the one said.
     if (const pm_diagnostic_t* ended = end_of_input_problem())
-      return "line " + std::to_string(end_line()) + ": " + ended->message;
+      return "line " + std::to_string(end_line()) + ": " + said(ended->message);
     const auto* problem = reinterpret_cast<const pm_diagnostic_t*>(context->p->error_list.head);
-    const char* message = problem && problem->message ? problem->message : "syntax error";
-    return "line " + std::to_string(line(problem ? problem->location.start : nullptr)) + ": " + message;
+    return "line " + std::to_string(line(problem ? problem->location.start : nullptr)) + ": " +
+           said(problem ? problem->message : nullptr);
+  }
+  // A diagnostic's message as the old parser said it: "syntax error, unexpected ...".
+  static std::string said(const char* message) {
+    if (message == nullptr || *message == '\0') return "syntax error";
+    const std::string_view text(message);
+    return text.rfind("syntax error", 0) == 0 ? std::string(text) : "syntax error, " + std::string(text);
   }
   const pm_diagnostic_t* end_of_input_problem() const {
     for (const pm_list_node_t* node = context->p->error_list.head; node != nullptr; node = node->next) {
