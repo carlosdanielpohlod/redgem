@@ -284,7 +284,7 @@ void ScriptBudget::raise(mrb_state* mrb, const mrb_code* pc, const Frame& frame,
 }
 
 void budget_hook(mrb_state* mrb, const mrb_irep*, const mrb_code* pc, mrb_value*) {
-  auto* budget = static_cast<ScriptBudget*>(mrb->allocf_ud);
+  auto* budget = static_cast<ScriptBudget*>(mrb->ud);
   if (ScriptSampler* sampler = budget->sampler()) sampler->on_instruction(mrb);
   if (budget->stop_requested()) budget->on_stop_request(mrb, pc);
 }

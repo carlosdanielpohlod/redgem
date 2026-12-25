@@ -160,8 +160,10 @@ RClass* define_timeout_class(mrb_state* mrb) {
 
 }  // namespace
 
-// (The allocator's data is how the code fetch hook finds the budget: mruby has no other slot free.)
-RubyVm::RubyVm() : mrb_(mrb_open_allocf(mrb_default_allocf, &budget_)), symbols_(mrb_) {
+// (The interpreter's auxiliary data is how the code fetch hook finds the budget: mruby 4.x
+// took the allocator slot that used to carry it, and this is the slot it leaves free.)
+RubyVm::RubyVm() : mrb_(mrb_open()), symbols_(mrb_) {
+  if (mrb_ != nullptr) mrb_->ud = &budget_;
   if (mrb_ == nullptr) throw std::runtime_error("cannot create the mruby interpreter");
   budget_.attach(mrb_, define_timeout_class(mrb_));
   reload_hooks_ = class_reload_hooks(mrb_, mrb_->class_class);

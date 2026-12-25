@@ -108,7 +108,8 @@ FetchContent_Declare(mruby
   GIT_SHALLOW TRUE
   # mruby-compiler carries the Prism parser as a submodule since 4.1; without it the
   # compiler does not build (the release tarballs carry it, a bare tag archive does not).
-  GIT_SUBMODULES_RECURSE TRUE)
+  GIT_SUBMODULES_RECURSE TRUE
+  PATCH_COMMAND ${CMAKE_COMMAND} -P ${CMAKE_SOURCE_DIR}/cmake/PatchMrubyMingwSetjmp.cmake)
 
 # --- Editor UI: Dear ImGui (docking), its raylib backend and ImGuizmo -----------------
 FetchContent_Declare(imgui
