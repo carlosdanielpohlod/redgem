@@ -264,17 +264,17 @@ TEST_CASE("a script is found by constants it aliases from another constant on on
     CHECK(paths(search_assets(assets, {aliased, AssetKind::Script, std::nullopt, kNoSearchLimit})) ==
           std::vector<std::string>{"scripts/aliases.rb"});
   }
-  for (const char* not_defined :
-       {"Ghost", "Instance", "Frozen", "Fallback", "Chosen", "NamespacedCall", "ChainTwin", "ChainPair", "Quoted",
-        "Split", "Compared", "Buried", "AfterEnd"}) {
+  for (const char* not_defined : {"Ghost", "Instance", "Frozen", "Fallback", "Chosen", "NamespacedCall", "ChainTwin",
+                                  "ChainPair", "Quoted", "Split", "Compared", "Buried", "AfterEnd"}) {
     CHECK(search_assets(assets, {not_defined, std::nullopt, std::nullopt, kNoSearchLimit}).found.empty());
   }
   const ToolResult found = tool({kAssetsCommand, game.dir().string(), "Helper"});
   CHECK(found.out == "script scripts/aliases.rb\n");
 }
 
-TEST_CASE("a model is found by the names inside it: meshes, materials, nodes, animations, images, skins, cameras "
-          "and punctual lights") {
+TEST_CASE(
+    "a model is found by the names inside it: meshes, materials, nodes, animations, images, skins, cameras "
+    "and punctual lights") {
   const SmallGame game("meshes");
   write_glb(game, "models/enemies/orc.glb",
             R"({"meshes":[{"name":"OrcBody"},{"name":"OrcAxe"},{"name":"OrcBody"},{}],)"
@@ -297,9 +297,9 @@ TEST_CASE("a model is found by the names inside it: meshes, materials, nodes, an
   CHECK(asset_at(assets, "models/enemies/orc.glb").inside ==
         std::vector<std::string>{"OrcBody", "OrcAxe", "OrcSkin", "OrcRoot", "OrcRoar", "OrcFace", "OrcSkeleton",
                                  "OrcCam", "OrcTorch"});
-  CHECK(asset_at(assets, "models/tower.gltf").inside ==
-        std::vector<std::string>{"TowerTop", "TowerStone", "TowerRoot", "BellSwing", "TowerFlag", "TowerRig",
-                                 "TowerCam", "BellLamp"});
+  CHECK(asset_at(assets, "models/tower.gltf").inside == std::vector<std::string>{"TowerTop", "TowerStone", "TowerRoot",
+                                                                                 "BellSwing", "TowerFlag", "TowerRig",
+                                                                                 "TowerCam", "BellLamp"});
   CHECK(asset_at(assets, "models/statue.gltf").inside == std::vector<std::string>{"Marble"});
   CHECK(asset_at(assets, "prefabs/door.glb").inside == std::vector<std::string>{"DoorLeaf", "DoorCreak"});
   CHECK(asset_at(assets, "models/broken.glb").inside.empty());
