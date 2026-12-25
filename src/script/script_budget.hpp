@@ -182,7 +182,7 @@ class BudgetResume {
   ScriptBudget& budget_;
 };
 
-// mruby's code fetch hook, for an interpreter whose allocator data is its ScriptBudget.
+// mruby's code fetch hook (defined with the RubyVm, whose budget it feeds).
 void budget_hook(mrb_state* mrb, const mrb_irep* irep, const mrb_code* pc, mrb_value* regs);
 
 }  // namespace redgem

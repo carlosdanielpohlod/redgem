@@ -17,6 +17,7 @@
 
 namespace redgem {
 class ReloadOwnership;
+class ScriptHost;
 
 struct RubyResult {
   bool ok = true;
@@ -36,6 +37,10 @@ class RubyVm {
   RubyVm& operator=(const RubyVm&) = delete;
 
   mrb_state* state() { return mrb_; }
+  // The host that runs a game on this interpreter, if one does: the bindings reach it through
+  // the interpreter (script_host()), whose auxiliary data is this RubyVm.
+  void set_host(ScriptHost* host) { host_ = host; }
+  ScriptHost* host() const { return host_; }
 
   RubyResult enable_reload_tracking();
   RubyResult eval(const std::string& code, const std::string& file_name);
@@ -82,6 +87,7 @@ class RubyVm {
   ReloadHooks reload_hooks_{};
   std::unique_ptr<ReloadOwnership> reload_ownership_;
   SymbolCache symbols_;  // (after the interpreter it is for)
+  ScriptHost* host_ = nullptr;
 };
 
 }  // namespace redgem

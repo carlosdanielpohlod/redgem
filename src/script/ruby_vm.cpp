@@ -160,10 +160,11 @@ RClass* define_timeout_class(mrb_state* mrb) {
 
 }  // namespace
 
-// (The interpreter's auxiliary data is how the code fetch hook finds the budget: mruby 4.x
-// took the allocator slot that used to carry it, and this is the slot it leaves free.)
+// (The interpreter's auxiliary data is how the code fetch hook and the bindings find their way
+// back here: mruby 4.x took the allocator slot that used to carry the budget, and this is the
+// slot it leaves free. It is the RubyVm, which holds both the budget and the host.)
 RubyVm::RubyVm() : mrb_(mrb_open()), symbols_(mrb_) {
-  if (mrb_ != nullptr) mrb_->ud = &budget_;
+  if (mrb_ != nullptr) mrb_->ud = this;
   if (mrb_ == nullptr) throw std::runtime_error("cannot create the mruby interpreter");
   budget_.attach(mrb_, define_timeout_class(mrb_));
   reload_hooks_ = class_reload_hooks(mrb_, mrb_->class_class);
@@ -260,6 +261,12 @@ RubyResult RubyVm::call(mrb_value receiver, const char* method, const std::vecto
 RubyResult RubyVm::call_with(mrb_value receiver, const char* method, const ArgumentsMaker& make) {
   MadeCallRequest request{receiver, method, &make, &symbols_};
   return run_protected(run_made_call, &request);
+}
+
+void budget_hook(mrb_state* mrb, const mrb_irep*, const mrb_code* pc, mrb_value*) {
+  ScriptBudget& budget = static_cast<RubyVm*>(mrb->ud)->budget_keeper();
+  if (ScriptSampler* sampler = budget.sampler()) sampler->on_instruction(mrb);
+  if (budget.stop_requested()) budget.on_stop_request(mrb, pc);
 }
 
 }  // namespace redgem
