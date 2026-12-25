@@ -237,12 +237,12 @@ RubyVm::~RubyVm() {
 }
 
 RubyResult RubyVm::check_syntax(const std::string& code, const std::string& file_name) {
+  // The parse first, for where the error is: compiling what does not parse only prints the
+  // compiler's own diagnostics and answers with an error that names no line.
+  if (const std::optional<std::string> problem = syntax_error(mrb_, code)) return {false, mrb_nil_value(), *problem};
   EvalRequest request{&code, &file_name, true};
   const int arena = mrb_gc_arena_save(mrb_);
   RubyResult result = run_protected(run_eval, &request);
-  if (!result.ok) {
-    if (const std::optional<std::string> problem = syntax_error(mrb_, code)) result.error = *problem;
-  }
   result.value = mrb_nil_value();  // nothing ran: there is nothing to hand back
   mrb_gc_arena_restore(mrb_, arena);
   return result;
