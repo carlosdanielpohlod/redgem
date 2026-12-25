@@ -53,23 +53,22 @@ class ReloadEvaluation {
   bool completed_ = false;
 };
 
+// One compile at a time (see script_compile_mutex): the Prism compiler keeps process-wide
+// state even built thread-local, and rooms compiling beside each other segfaulted in codegen.
+// Running what a script defines is a call, not this, so a slow level holds up no other room.
+mrb_value load_source_locked(mrb_state* mrb, const EvalRequest& request) {
+  const std::lock_guard<std::recursive_mutex> compiling(script_compile_mutex());
+  RubyContext context(mrb);
+  mrbc_filename(mrb, context.get(), request.file_name->c_str());
+  context->no_exec = request.compile_only;
+  context->capture_errors = request.compile_only;  // report instead of printing to stderr
+  return mrb_load_nstring_cxt(mrb, request.code->data(), static_cast<mrb_int>(request.code->size()), context.get());
+}
+
 mrb_value evaluate_source(mrb_state* mrb, void* userdata) {
   const auto* request = static_cast<const EvalRequest*>(userdata);
   ReloadEvaluation evaluation(request->ownership, *request->file_name);
-  mrb_value result;
-  {
-    // One compile at a time (see script_compile_mutex): the Prism compiler keeps process-wide
-    // state even built thread-local, and rooms compiling beside each other segfaulted in
-    // codegen. Running what a script defines is a call, not this, so a slow level holds up
-    // no other room.
-    const std::lock_guard<std::recursive_mutex> compiling(script_compile_mutex());
-    RubyContext context(mrb);
-    mrbc_filename(mrb, context.get(), request->file_name->c_str());
-    context->no_exec = request->compile_only;
-    context->capture_errors = request->compile_only;  // report instead of printing to stderr
-    result =
-        mrb_load_nstring_cxt(mrb, request->code->data(), static_cast<mrb_int>(request->code->size()), context.get());
-  }
+  const mrb_value result = load_source_locked(mrb, *request);
   if (mrb->exc != nullptr) mrb_exc_raise(mrb, mrb_obj_value(mrb->exc));
   evaluation.complete();
   return result;
