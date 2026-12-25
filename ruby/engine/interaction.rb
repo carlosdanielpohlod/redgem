@@ -141,5 +141,9 @@ module Interaction
       (@handlers[event] || []).dup.each { |block| block.call(actor, target.game_object) }
       true
     end
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :usable?, :within?, :in_front?, :before, :degrees_between, :in_sight?, :interactable_of, :client?,
+            :request, :tell
   end
 end

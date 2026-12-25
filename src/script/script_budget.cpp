@@ -283,12 +283,6 @@ void ScriptBudget::raise(mrb_state* mrb, const mrb_code* pc, const Frame& frame,
   mrb_raise(mrb, timeout_class_, message.c_str());
 }
 
-void budget_hook(mrb_state* mrb, const mrb_irep*, const mrb_code* pc, mrb_value*) {
-  auto* budget = static_cast<ScriptBudget*>(mrb->allocf_ud);
-  if (ScriptSampler* sampler = budget->sampler()) sampler->on_instruction(mrb);
-  if (budget->stop_requested()) budget->on_stop_request(mrb, pc);
-}
-
 std::uint64_t script_watchdog_wakes() { return watchdog_wakes.load(std::memory_order_relaxed); }
 
 std::uint64_t script_watchdog_rests() { return watchdog_rests.load(std::memory_order_seq_cst); }

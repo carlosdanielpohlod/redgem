@@ -11,6 +11,7 @@
 #include "scene/scene_ids.hpp"
 #include "script/ruby_vm.hpp"
 #include "script/ruby_classes.hpp"
+#include "allocation_failure.hpp"
 #include "test_support.hpp"
 #include "temp_dirs.hpp"
 
@@ -605,33 +606,13 @@ end
   checked(vm, "raise if $side_effect; raise unless Mover::HELP == \"plain help\n\"");
 }
 
-namespace {
-thread_local mrb_allocf allocation_delegate = nullptr;
-void* reject_allocation(mrb_state* mrb, void* pointer, std::size_t bytes, void* userdata) {
-  return bytes == 0 ? allocation_delegate(mrb, pointer, bytes, userdata) : nullptr;
-}
-class AllocationFailure {
- public:
-  explicit AllocationFailure(mrb_state* mrb) : mrb_(mrb), original_(mrb->allocf) {
-    allocation_delegate = original_;
-    mrb_->allocf = reject_allocation;
-  }
-  ~AllocationFailure() { mrb_->allocf = original_; }
-  AllocationFailure(const AllocationFailure&) = delete;
-  AllocationFailure& operator=(const AllocationFailure&) = delete;
-
- private:
-  mrb_state* mrb_;
-  mrb_allocf original_;
-};
-}  // namespace
 TEST_CASE("script reload: allocation failure while initializing tracking is a protected error") {
   RubyVm vm;
   // Enough rooted values to require backing storage instead of mruby's embedded small array.
   checked(vm, "class Behaviour; end; class Mover < Behaviour; A=1; B=2; C=3; D=4; E=5; F=6; def value; 1; end; end");
   RubyResult result;
   {
-    AllocationFailure failed(vm.state());
+    test::AllocationFailure failed;
     result = vm.enable_reload_tracking();
   }
   CHECK_FALSE(result.ok);

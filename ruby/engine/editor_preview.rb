@@ -86,5 +86,9 @@ module EditorPreview
         next: quest.next_stage, stages: quest.definition ? story_order(quest.definition) : [],
         objectives: quest.objectives.map { |objective| { text: objective.text, done: objective.done? } } }
     end
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :act, :stepped, :forget_files, :conversation_state, :choices_of, :quests_state, :story_order, :chain,
+            :next_in_story?, :quest_state
   end
 end

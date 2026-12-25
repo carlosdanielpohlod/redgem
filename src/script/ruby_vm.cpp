@@ -1,4 +1,5 @@
 #include "script/ruby_vm.hpp"
+#include "script/reload_shape.hpp"
 #include "script/ruby_context.hpp"
 #include "script/reload_ownership.hpp"
 
@@ -52,15 +53,22 @@ class ReloadEvaluation {
   bool completed_ = false;
 };
 
+// One compile at a time (see script_compile_mutex): the Prism compiler keeps process-wide
+// state even built thread-local, and rooms compiling beside each other segfaulted in codegen.
+// Running what a script defines is a call, not this, so a slow level holds up no other room.
+mrb_value load_source_locked(mrb_state* mrb, const EvalRequest& request) {
+  const std::lock_guard<std::recursive_mutex> compiling(script_compile_mutex());
+  RubyContext context(mrb);
+  mrbc_filename(mrb, context.get(), request.file_name->c_str());
+  context->no_exec = request.compile_only;
+  context->capture_errors = request.compile_only;  // report instead of printing to stderr
+  return mrb_load_nstring_cxt(mrb, request.code->data(), static_cast<mrb_int>(request.code->size()), context.get());
+}
+
 mrb_value evaluate_source(mrb_state* mrb, void* userdata) {
   const auto* request = static_cast<const EvalRequest*>(userdata);
   ReloadEvaluation evaluation(request->ownership, *request->file_name);
-  RubyContext context(mrb);
-  mrbc_filename(mrb, context.get(), request->file_name->c_str());
-  context->no_exec = request->compile_only;
-  context->capture_errors = request->compile_only;  // report instead of printing to stderr
-  const mrb_value result =
-      mrb_load_nstring_cxt(mrb, request->code->data(), static_cast<mrb_int>(request->code->size()), context.get());
+  const mrb_value result = load_source_locked(mrb, *request);
   if (mrb->exc != nullptr) mrb_exc_raise(mrb, mrb_obj_value(mrb->exc));
   evaluation.complete();
   return result;
@@ -142,8 +150,12 @@ void append_backtrace(mrb_state* mrb, mrb_value exception, std::string& out) {
 
 mrb_value run_describe(mrb_state* mrb, void* userdata) {
   const auto* request = static_cast<const DescribeRequest*>(userdata);
-  const mrb_value message = mrb_funcall(mrb, request->exception, "inspect", 0);
-  *request->out = mrb_str_to_cstr(mrb, mrb_obj_as_string(mrb, message));
+  const mrb_value message = mrb_funcall(mrb, request->exception, "message", 0);
+  const std::string said = mrb_str_to_cstr(mrb, mrb_obj_as_string(mrb, message));
+  const std::string kind = mrb_obj_classname(mrb, request->exception);
+  // "boom (RuntimeError)": what mruby's inspect of an exception said before 4.x wrapped it as
+  // "#<RuntimeError: boom>", and what the tools read a message's place and hint from.
+  *request->out = said.empty() || said == kind ? kind : said + " (" + kind + ")";
   append_backtrace(mrb, request->exception, *request->out);
   return mrb_nil_value();
 }
@@ -160,8 +172,11 @@ RClass* define_timeout_class(mrb_state* mrb) {
 
 }  // namespace
 
-// (The allocator's data is how the code fetch hook finds the budget: mruby has no other slot free.)
-RubyVm::RubyVm() : mrb_(mrb_open_allocf(mrb_default_allocf, &budget_)), symbols_(mrb_) {
+// (The interpreter's auxiliary data is how the code fetch hook and the bindings find their way
+// back here: mruby 4.x took the allocator slot that used to carry the budget, and this is the
+// slot it leaves free. It is the RubyVm, which holds both the budget and the host.)
+RubyVm::RubyVm() : mrb_(mrb_open()), symbols_(mrb_) {
+  if (mrb_ != nullptr) mrb_->ud = this;
   if (mrb_ == nullptr) throw std::runtime_error("cannot create the mruby interpreter");
   budget_.attach(mrb_, define_timeout_class(mrb_));
   reload_hooks_ = class_reload_hooks(mrb_, mrb_->class_class);
@@ -229,6 +244,9 @@ RubyVm::~RubyVm() {
 }
 
 RubyResult RubyVm::check_syntax(const std::string& code, const std::string& file_name) {
+  // The parse first, for where the error is: compiling what does not parse only prints the
+  // compiler's own diagnostics and answers with an error that names no line.
+  if (const std::optional<std::string> problem = syntax_error(mrb_, code)) return {false, mrb_nil_value(), *problem};
   EvalRequest request{&code, &file_name, true};
   const int arena = mrb_gc_arena_save(mrb_);
   RubyResult result = run_protected(run_eval, &request);
@@ -258,6 +276,12 @@ RubyResult RubyVm::call(mrb_value receiver, const char* method, const std::vecto
 RubyResult RubyVm::call_with(mrb_value receiver, const char* method, const ArgumentsMaker& make) {
   MadeCallRequest request{receiver, method, &make, &symbols_};
   return run_protected(run_made_call, &request);
+}
+
+void budget_hook(mrb_state* mrb, const mrb_irep*, const mrb_code* pc, mrb_value*) {
+  ScriptBudget& budget = static_cast<RubyVm*>(mrb->ud)->budget_keeper();
+  if (ScriptSampler* sampler = budget.sampler()) sampler->on_instruction(mrb);
+  if (budget.stop_requested()) budget.on_stop_request(mrb, pc);
 }
 
 }  // namespace redgem

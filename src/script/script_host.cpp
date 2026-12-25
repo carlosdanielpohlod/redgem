@@ -56,7 +56,7 @@ bool is_ruby_prelude_source(std::string_view source) {
   return false;
 }
 
-ScriptHost& script_host(mrb_state* mrb) { return *static_cast<ScriptHost*>(mrb->ud); }
+ScriptHost& script_host(mrb_state* mrb) { return *static_cast<RubyVm*>(mrb->ud)->host(); }
 
 ScriptHost::ScriptHost(ScriptContext& context, std::filesystem::path scripts_dir, bool live_reload)
     : live_reload_(live_reload),
@@ -66,7 +66,7 @@ ScriptHost::ScriptHost(ScriptContext& context, std::filesystem::path scripts_dir
       locale_(starting_locale(locales_)) {
   context_.character_walkers.clear();  // (the walkers of a host before are gone)
   mrb_state* mrb = vm_.state();
-  mrb->ud = this;
+  vm_.set_host(this);
   start_roots();
   install_bindings(mrb);
   load_prelude();

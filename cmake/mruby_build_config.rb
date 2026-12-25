@@ -6,9 +6,12 @@
 # and reach the engine, and nothing else. Left out on purpose: files, directories, sockets and
 # processes (the stdlib-io gembox: File, IO, Dir, sockets, backticks, IO.popen), and running
 # text as code (mruby-eval, mruby-binding). A script has no way to touch the player's files or
-# start a program.
+# start a program. Regular expressions stay out too: mruby 4.1 puts mruby-regexp in the stdlib
+# gembox, and a pattern matched in C runs where the script budget's instruction hook cannot
+# stop it, so it is taken back out below rather than handed to scripts by the upgrade.
 def redgem_gems(conf)
   conf.gembox 'stdlib'
+  conf.gems.delete 'mruby-regexp' # in stdlib since mruby 4.1; left out on purpose (see above)
   conf.gembox 'stdlib-ext'
   conf.gembox 'math'
   conf.gem core: 'mruby-metaprog'   # __send__, instance_variable_set, const_get: the prelude uses them
@@ -19,6 +22,10 @@ def redgem_gems(conf)
   # stopped (src/script/script_budget.hpp). The engine is compiled with the same definition
   # (cmake/Dependencies.cmake), as it changes what mrb_state holds.
   conf.compilers.each { |compiler| compiler.defines << 'MRB_USE_DEBUG_HOOK' }
+  # Rooms of a dedicated server compile their scripts on threads of their own, each on its own
+  # interpreter: the Prism compiler's process-wide state would have them corrupt each other's
+  # parse (and segfault) without this.
+  conf.compilers.each { |compiler| compiler.defines << 'MRC_USE_THREAD_LOCAL' }
 end
 
 # For the machine doing the build (a Windows build still needs it: it compiles mruby's own tools).

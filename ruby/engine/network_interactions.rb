@@ -30,5 +30,8 @@ module Network
 
       Interactable.all.map(&:game_object).select { |object| object.name == key }
     end
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :receive_interact, :actor_of, :owned_by?, :objects_called
   end
 end

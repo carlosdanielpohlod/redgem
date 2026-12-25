@@ -3,7 +3,7 @@ include(FetchContent)
 include(ExternalProject)
 
 set(REDGEM_RAYLIB_TAG  "5.5")
-set(REDGEM_MRUBY_TAG   "3.4.0")
+set(REDGEM_MRUBY_TAG   "4.1.1")
 set(REDGEM_CGLTF_TAG   "v1.15")
 set(REDGEM_JOLT_TAG    "v5.3.0")
 set(REDGEM_DOCTEST_TAG "v2.4.11")
@@ -105,7 +105,11 @@ FetchContent_Declare(doctest
 FetchContent_Declare(mruby
   GIT_REPOSITORY https://github.com/mruby/mruby.git
   GIT_TAG ${REDGEM_MRUBY_TAG}
-  GIT_SHALLOW TRUE)
+  GIT_SHALLOW TRUE
+  # mruby-compiler carries the Prism parser as a submodule since 4.1; without it the
+  # compiler does not build (the release tarballs carry it, a bare tag archive does not).
+  GIT_SUBMODULES_RECURSE TRUE
+  PATCH_COMMAND ${CMAKE_COMMAND} -P ${CMAKE_SOURCE_DIR}/cmake/PatchMrubyMingwSetjmp.cmake)
 
 # --- Editor UI: Dear ImGui (docking), its raylib backend and ImGuizmo -----------------
 FetchContent_Declare(imgui
@@ -387,11 +391,16 @@ add_custom_command(
   VERBATIM)
 add_custom_target(mruby_build DEPENDS "${REDGEM_MRUBY_LIB}")
 
+# CMake checks an imported target's include paths exist when it generates, and mruby's build
+# only makes this one when it runs, so make the empty directory for it now.
+file(MAKE_DIRECTORY "${REDGEM_MRUBY_BUILD_DIR}/${REDGEM_MRUBY_TARGET}/include")
 add_library(mruby_lib STATIC IMPORTED GLOBAL)
 # (As mruby is built: see cmake/mruby_build_config.rb. Both change what mrb_state holds, so whatever
 # includes mruby's headers must be compiled with them too.)
 set_target_properties(mruby_lib PROPERTIES
   IMPORTED_LOCATION "${REDGEM_MRUBY_LIB}"
-  INTERFACE_INCLUDE_DIRECTORIES "${mruby_SOURCE_DIR}/include"
+  # The build's own include first: since mruby 4.0 presym is always on, and its generated
+  # mruby/presym/id.h (which the source headers include) lives there, not in the sources.
+  INTERFACE_INCLUDE_DIRECTORIES "${REDGEM_MRUBY_BUILD_DIR}/${REDGEM_MRUBY_TARGET}/include;${mruby_SOURCE_DIR}/include"
   INTERFACE_COMPILE_DEFINITIONS "MRB_USE_CXX_EXCEPTION;MRB_USE_DEBUG_HOOK")
 add_dependencies(mruby_lib mruby_build)

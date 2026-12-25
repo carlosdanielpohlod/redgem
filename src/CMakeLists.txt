@@ -756,8 +756,14 @@ redgem_add_library(redgem_runtime
   app/crash_handlers_windows.cpp)
 redgem_embed_texts(redgem_runtime game)
 # (The prelude is the runtime's alone: no other library is given the folder it is generated in.)
-target_include_directories(redgem_runtime PRIVATE ${REDGEM_GENERATED_DIR}
-  "${mruby_SOURCE_DIR}/mrbgems/mruby-compiler/core")
+target_include_directories(redgem_runtime PRIVATE ${REDGEM_GENERATED_DIR})
+# script/reload_shape.cpp reads the AST of the pinned mruby compiler (Prism since mruby 4.1): its own
+# headers, Prism's, and the Prism headers mruby's build generates into its build folder. As system
+# headers, so their warnings are not reported against the engine.
+target_include_directories(redgem_runtime SYSTEM PRIVATE
+  "${mruby_SOURCE_DIR}/mrbgems/mruby-compiler/include"
+  "${mruby_SOURCE_DIR}/mrbgems/mruby-compiler/lib/prism/include"
+  "${CMAKE_BINARY_DIR}/mruby/prism/include")
 target_link_libraries(redgem_runtime PUBLIC redgem_net raylib Jolt mruby_lib cgltf_headers nlohmann_json::nlohmann_json m)
 target_link_libraries(redgem_runtime PRIVATE freetype redgem_sheenbidi redgem_harfbuzz meshoptimizer)
 target_link_libraries(redgem_runtime PRIVATE ${CMAKE_DL_LIBS})  # render/window.cpp keeps the OpenGL libraries loaded

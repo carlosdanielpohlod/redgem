@@ -18,6 +18,7 @@
 #include "integration/swordsman.hpp"
 #include "net/rooms/relay_server.hpp"
 #include "socket_rounds.hpp"
+#include "allocation_failure.hpp"
 #include "test_support.hpp"
 #include "temp_dirs.hpp"
 
@@ -341,29 +342,18 @@ TEST_CASE("a message's name is shown in the log with nothing in it that fakes a 
   CHECK(lines.front().find("odd\n") == std::string::npos);
 }
 
-namespace {
-
-// An allocator that has nothing left to give (and still takes back what it is handed).
-void* no_memory_left(mrb_state* mrb, void* block, std::size_t size, void* userdata) {
-  if (size == 0) return mrb_default_allocf(mrb, block, size, userdata);
-  return nullptr;
-}
-
-}  // namespace
-
 TEST_CASE("no memory for what a message carries loses the message, not the game") {
   Lan lan;
   Engine& machine = lan.add_machine();
-  mrb_state* mrb = machine.scripts().vm().state();
   net::NetworkEvent event;
   event.peer = 2;
   event.name = std::string(net::kMaxNameBytes, 'n');  // (too long to fit inside a Ruby string's own header)
   event.data = std::vector<std::string>(kManyTexts, std::string(net::kMaxNameBytes, 't'));
   const int errors_before = machine.scripts().error_count();
-  const mrb_allocf real = mrb->allocf;
-  mrb->allocf = no_memory_left;
-  machine.scripts().dispatch(event);  // (outside the protected call, this ended the program)
-  mrb->allocf = real;
+  {
+    test::AllocationFailure no_memory_left;
+    machine.scripts().dispatch(event);  // (outside the protected call, this ended the program)
+  }
   CHECK(machine.scripts().error_count() == errors_before + 1);
   CHECK(ruby(machine, "1 + 1") == "2");
 }

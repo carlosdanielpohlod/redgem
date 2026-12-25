@@ -26,6 +26,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- Scripts run on mruby 4.1.1 (was 3.4.0): the Prism compiler in place of lrama, pattern
+  matching (`case`/`in`) and the 4.x language fixes. What a script can reach is unchanged:
+  mruby 4.1's new `Regexp`, which its stdlib gembox would have handed to scripts, is left out,
+  as a pattern matched in C runs where the script time budget cannot stop it.
 - The README opens with how to contribute, shows small clips from the 1.0 demo (linked to the full
   video): the editor's agent at work and a jet over the valley, and no longer calls RedGem experimental (nor
   does CONTRIBUTING.md).

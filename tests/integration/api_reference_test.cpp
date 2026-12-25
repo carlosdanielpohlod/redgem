@@ -72,16 +72,24 @@ constexpr const char* kReflection = R"ruby(
     out << [name, space] unless name.empty?
     names = begin; space.constants; rescue NotImplementedError; []; end
     names.sort.each do |constant|
-      value = space.const_get(constant)
+      # mruby 4 lists Object's constants under every module, but const_get on a module does not
+      # find them there; those are walked from Object itself, so one that is not here is skipped.
+      value = begin; space.const_get(constant); rescue NameError; next; end
       __api_walk(value, name.empty? ? constant.to_s : "#{name}::#{constant}", seen, out) if value.is_a?(Module)
     end
+  end
+
+  # The methods called on the class or module itself that a game may call: mruby 4 lists the
+  # private ones among the singleton methods, where the reference is of the public ones.
+  def __api_singleton(owner)
+    owner.singleton_methods(false).select { |name| owner.respond_to?(name) }
   end
 
   def __api_methods
     owners = []
     __api_walk(Object, "", {}, owners)
     owners.map do |name, owner|
-      owner.singleton_methods(false).map { |m| "#{name}.#{m}" } +
+      __api_singleton(owner).map { |m| "#{name}.#{m}" } +
         owner.public_instance_methods(false).map { |m| "#{name}##{m}" }
     end.flatten.join("\n")
   end
@@ -92,7 +100,7 @@ constexpr const char* kReflection = R"ruby(
     owner = __api_owner(path)
     chain = owner.is_a?(Class) ? owner.ancestors.take_while { |above| above != Object } : [owner]
     return chain.any? { |each| each.public_instance_methods(false).include?(method) } unless on_class
-    (method == :new && owner.is_a?(Class)) || chain.any? { |each| each.singleton_methods(false).include?(method) }
+    (method == :new && owner.is_a?(Class)) || chain.any? { |each| __api_singleton(each).include?(method) }
   end
 
   # "module", "class", or "class < Behaviour" for one that comes from another than Object.

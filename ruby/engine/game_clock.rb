@@ -131,5 +131,8 @@ module GameClock
     end
 
     def whole_day?(day) = day.is_a?(Integer) && day >= FIRST_DAY
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :__value, :__checked_seconds, :__checked_speed, :__number, :time_of_day, :start_at, :check, :whole_day?
   end
 end

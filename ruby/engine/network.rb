@@ -359,5 +359,9 @@ module Network
 
       [kinds.count { |kind| %i[req opt].include?(kind) }, most].min
     end
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :listen, :newer_view?, :forget_view_time, :happened, :react, :told_for, :arguments_for, :told_about,
+            :relay_pin, :join_room, :relay_address, :receive, :receive_engine_message, :hand_to, :arguments_taken
   end
 end

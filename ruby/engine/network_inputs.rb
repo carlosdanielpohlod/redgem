@@ -190,5 +190,11 @@ module Network
       (@newest_input || {}).delete(peer)
       (@applied_inputs || {}).delete(peer)
     end
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :check_input_size, :oversized_input?, :most_queued_inputs, :keep_pending, :send_input, :receive_input,
+            :keep_received_input, :keep_input, :in_order, :overflow, :fresh_input?, :in_window?, :newest_input,
+            :input_floor, :passed, :skip_inputs, :catch_up, :dropped_inputs, :acknowledge, :receive_input_ack,
+            :applied, :forget_inputs, :forget_inputs_of
   end
 end

@@ -126,5 +126,9 @@ module GameVariables
       @values = values.compact
       changed.each { |name| heard(name, @values[name], nil, true) }
     end
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :client?, :number?, :text?, :checked_name, :checked_value, :checked_all, :change, :heard, :store,
+            :announce, :full_for?, :put_all
   end
 end

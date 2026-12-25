@@ -212,5 +212,9 @@ module Quests
     end
 
     def tell(event, *values) = (@handlers[event] || []).dup.each { |block| block.call(*values) }
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :client?, :host_only!, :definition_of, :quest_named, :started_names, :stage_key?, :progress_key,
+            :progress_of, :name_of, :checked_stage, :tell
   end
 end

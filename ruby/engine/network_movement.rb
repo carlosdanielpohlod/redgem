@@ -75,5 +75,8 @@ module Network
     end
 
     def host_correction?(data, from) = from == HOST && Said.correction?(data)
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :placed_sync, :tell_placed, :receive_place, :receive_correction, :host_correction?
   end
 end

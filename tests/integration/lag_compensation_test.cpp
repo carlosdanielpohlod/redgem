@@ -160,7 +160,7 @@ TEST_CASE("Physics.rewind on the host's own time, or without a time, judges wher
   CHECK(ruby(range.host(), "Physics.rewind(nil) { box_below?($target.transform.position.x) }") == "true");
   CHECK(ruby(range.host(), "Physics.rewind(Network.time + 5) { box_below?($target.transform.position.x) }") == "true");
   CHECK(ruby(range.host(), "Physics.rewind(Network.time) { 7 }") == "7");
-  CHECK(ruby(range.host(), "Physics.max_rewind") == "0.35");
+  CHECK(ruby(range.host(), "(Physics.max_rewind - 0.35).abs < 0.001") == "true");
   // A guest does not rewind: it judges nothing.
   CHECK(ruby(range.guest(), "Physics.rewind(0.0) { :ran }") == "ran");
 }

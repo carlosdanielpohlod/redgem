@@ -1,7 +1,7 @@
 # A game's scripts may be someone else's code: the Ruby they run in can compute and reach the
 # engine, and has no way to the player's files, to other programs or to the network on its own.
 class SandboxTest < RedGemTest::Case
-  FORBIDDEN_CONSTANTS = %i[File IO Dir Socket TCPSocket UDPSocket BasicSocket FileTest Binding].freeze
+  FORBIDDEN_CONSTANTS = %i[File IO Dir Socket TCPSocket UDPSocket BasicSocket FileTest Binding Regexp MatchData].freeze
   FORBIDDEN_METHODS = %i[eval system exec spawn fork open binding exit!].freeze
   CODE_AS_TEXT = "1 + 1".freeze
   HALF_MORE = 1.5

@@ -513,7 +513,9 @@ the same pull request.
 ## Scripting
 
 - Scripts run on mruby, not on the Ruby you install on your machine: no gems, no `require`, no
-  files, sockets or `eval` (on purpose: a game cannot touch the player's machine).
+  files, sockets or `eval` (on purpose: a game cannot touch the player's machine), and no
+  `Regexp`: mruby 4.1's stdlib gembox carries one, and it is left out because a pattern matched
+  in C runs where the script time budget cannot stop it.
 - All text the engine and editor show is English. Games translate their own texts.
 - `Environment` changes the scene's look on one machine only: a game played together changes it
   on every machine. Changing `sky_image` to a picture that has not been drawn yet reads it from

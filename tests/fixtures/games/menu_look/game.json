@@ -1,5 +1,6 @@
 {
   "title": "Menu Look",
   "window_width": 640,
-  "window_height": 360
+  "window_height": 360,
+  "quality": "high"
 }
