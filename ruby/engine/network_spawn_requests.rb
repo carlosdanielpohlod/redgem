@@ -57,5 +57,9 @@ module Network
 
       @spawnable.include?(template) || source.props[:prefab]
     end
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :receive_spawn, :receive_spawned, :removed_away?, :host_listing?, :receive_despawn, :spawn_allowed?,
+            :speaks_for?, :in_game?, :free_key?, :key_taken?, :room_for?, :spawnable?
   end
 end

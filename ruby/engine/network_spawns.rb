@@ -209,5 +209,12 @@ module Network
     def note_scene_reset_away
       @despawned_away.concat(keys_spawned_by(@my_id)) if reconnecting?
     end
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :check_authority, :refuse_spawn, :enter_game, :next_key, :spawned_by, :keys_spawned_by, :place,
+            :spawned_body?, :record_of, :adopt_local_objects, :adopt, :remove_objects_of, :take_over_objects,
+            :take_over_spawned, :count_past_old_host_keys, :remove_objects, :owns?, :remove, :keep_only_my_objects,
+            :greet, :send_spawned_to, :spawned_records, :welcome_back, :catch_up_after_drop, :tell_what_changed_away,
+            :mine?, :note_despawned_away, :note_scene_reset_away
   end
 end

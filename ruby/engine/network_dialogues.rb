@@ -97,6 +97,11 @@ module Network
     def forget_talks_of(peer) = Dialogue.__forget(peer)
 
     def forget_all_talks(_peer) = Dialogue.__network_gone
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :speaker_key, :receive_talk, :dialogue_here, :speaker_called, :tell_host, :receive_step, :following?,
+            :follow_step, :take_step, :receive_talk_at, :receive_talk_left, :receive_variable, :receive_variables,
+            :tell_variables, :forget_talks_of, :forget_all_talks
   end
 
   # What machines say of conversations and variables, checked before it is used.
@@ -135,6 +140,9 @@ module Network
       def no_or_index?(choice) = choice.nil? || (choice.is_a?(Integer) && choice >= 0)
 
       def variable?(pair) = list?(pair, PAIR_SIZE) && GameVariables.__pair?(*pair)
+      # (Named: mruby 4.1 makes a singleton method public whatever the
+      # visibility above it says, so the ones meant private are said.)
+      private :dialogue?, :node?, :no_or_node?, :no_or_key?, :step_parts?, :no_or_index?, :variable?
     end
   end
 end

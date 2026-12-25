@@ -79,6 +79,9 @@ module Dialogue
       def advance(effect, conversation) = Dialogue.quests.set_stage(effect["quest"], effect["to"], conversation)
 
       def event(effect, conversation) = Dialogue.__event(effect["event"], effect["data"], conversation)
+      # (Named: mruby 4.1 makes a singleton method public whatever the
+      # visibility above it says, so the ones meant private are said.)
+      private :holds?, :value_of, :kind_of, :set, :add, :advance, :event
     end
   end
 end

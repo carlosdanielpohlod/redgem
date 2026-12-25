@@ -149,5 +149,9 @@ module HTTP
       headers[CONTENT_TYPE] = JSON_TYPE unless headers.keys.any? { |name| name.downcase == CONTENT_TYPE.downcase }
       __json(json)
     end
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :redirects_followed, :texts, :with_cookies, :cookie_header?, :cookie_pair, :cookie_name?,
+            :cookie_name_byte?, :cookie_value?, :encode
   end
 end

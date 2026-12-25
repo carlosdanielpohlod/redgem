@@ -147,6 +147,11 @@ module Quests
       Debug.warn("Quests.replace: quest #{name} has no stage #{stage.inspect}: it is left out")
       false
     end
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :advance, :count?, :matching, :did?, :target?, :recipient?, :talked_to?, :in_dialogue?, :at_node?,
+            :same_name?, :digits?, :add, :settle_all, :settle, :ready?, :move, :clear_progress, :poll, :passes?,
+            :passed?, :moved, :progressed, :variables_of, :saved_progress, :field, :known_stage?, :restorable?
   end
 
   # (QuestMarkers' and QuestTracker's too: whether an object called `name` is the one an objective names.)

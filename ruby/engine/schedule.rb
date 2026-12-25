@@ -82,5 +82,8 @@ class Schedule < Behaviour
 
       [time, activity]
     end
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :entries_of, :check, :split_entry
   end
 end

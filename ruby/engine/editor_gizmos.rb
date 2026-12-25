@@ -26,5 +26,8 @@ module EditorGizmos
     def nav_agent(part) = part.destination ? { destination: part.destination, waypoints: part.waypoints.dup } : {}
 
     def clock(minute) = format(GameClock::CLOCK_FORMAT, *minute.divmod(GameClock::MINUTES_PER_HOUR))
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :interactable, :perception, :schedule, :nav_agent, :clock
   end
 end

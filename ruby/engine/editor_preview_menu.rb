@@ -58,5 +58,8 @@ module EditorPreview
 
       camera.add_component(GameMenu, start_open: false)
     end
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :menu_settings, :keys_as_texts, :schema_keys, :schema_key, :preview_menu, :menu_on_camera
   end
 end

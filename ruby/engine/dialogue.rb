@@ -263,5 +263,9 @@ module Dialogue
 
       sync.owner
     end
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :source_placeholders, :source_placeholder, :placeholder_values, :placeholder_value, :source_value,
+            :hash_value, :placeholder_names, :ended, :tell, :client?, :player_of
   end
 end

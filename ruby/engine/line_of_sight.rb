@@ -34,5 +34,8 @@ module LineOfSight
     # Whether what a ray hit is the target, is under it (a character's collider on a child), or
     # carries it (a door, for its handle).
     def related?(hit, target) = part_of?(hit, target) || part_of?(target, hit)
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :unblocked?, :related?
   end
 end

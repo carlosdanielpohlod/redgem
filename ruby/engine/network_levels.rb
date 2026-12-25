@@ -212,6 +212,10 @@ module Network
         held.each { |message| Network.__deliver(*message) }
         ready_handler&.call(name)
       end
+      # (Named: mruby 4.1 makes a singleton method public whatever the
+      # visibility above it says, so the ones meant private are said.)
+      private :refuse, :announce, :started?, :start, :begin_waiting, :unshown?, :failed?, :here?, :waiting_on?,
+              :going?, :time_to_go?, :failed_to_load, :wait_for_the_others, :give_up, :say_ready, :decide, :finish
     end
   end
 
@@ -270,5 +274,9 @@ module Network
       forget_players(peer)
       Level.abandon
     end
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :receive_level, :receive_level_played, :level_order?, :receive_level_ready, :receive_level_go,
+            :forget_peer, :forget_game
   end
 end

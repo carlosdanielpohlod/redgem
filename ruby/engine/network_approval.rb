@@ -89,5 +89,8 @@ module Network
       @identities = {}
       @names = {}
     end
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :consider, :forget_player, :forget_players
   end
 end

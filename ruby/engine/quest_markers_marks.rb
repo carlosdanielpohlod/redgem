@@ -141,5 +141,10 @@ module QuestMarkers
     def dot(x, y, size, color)
       UI.rect(x: x - size * HALF, y: y - size * HALF, width: size, height: size, color: color, radius: size * HALF)
     end
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :shown?, :walls_known?, :current_marks, :mark_of, :place_of, :with_children, :walled, :behind_wall?,
+            :named_place, :nearest_copy, :mark_at, :screen_spot, :toward, :too_near?, :behind, :room, :unit, :paint,
+            :paint_engines, :dots, :tip, :picture, :label, :dot
   end
 end

@@ -8,6 +8,9 @@ module Network
     def receive_quest_report(data, from)
       Quests.__report(*data) if host? && from != HOST && Said.quest_report?(data)
     end
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :receive_quest_report
   end
 
   module Said
@@ -26,6 +29,9 @@ module Network
       end
 
       def report_count?(count) = count.is_a?(Integer) && count.between?(1, Quests::MAX_COUNT)
+      # (Named: mruby 4.1 makes a singleton method public whatever the
+      # visibility above it says, so the ones meant private are said.)
+      private :report_parts?, :report_count?
     end
   end
 end

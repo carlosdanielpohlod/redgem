@@ -98,6 +98,9 @@ class Brain < Behaviour
       raise ArgumentError, "Brain transition takes #{TRANSITION_OPTIONS.inspect}, not #{unknown.inspect}" unless
         unknown.empty?
     end
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :transition_of, :check_options
   end
 
   # The state it is in (nil before its first frame), and the one before.

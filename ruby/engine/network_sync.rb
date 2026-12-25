@@ -78,6 +78,9 @@ module Network
       __deliver(DESPAWN, [key], :all) if shared_by_me?(entry[:owner])
       note_despawned_away(key, entry[:owner])
     end
+    # (Named: mruby 4.1 makes a singleton method public whatever the
+    # visibility above it says, so the ones meant private are said.)
+    private :refuse_long, :refuse_taken, :holds_key?, :spawned_as?, :shared_by_me?, :receive_sync, :forget_spawned
   end
 end
 
