@@ -103,7 +103,13 @@ makes one the first time it starts, and prints its fingerprint every time.
 
 One address may hold 24 machines and 8 open rooms on a relay. When many players share one
 address (a campus, some mobile networks), raise them: `--per-address <number>` (up to 1024) and
-`--rooms-per-address <number>` (up to 256).
+`--rooms-per-address <number>` (up to 256). How many TLS handshakes one address may start is
+limited too, on the relay, a dedicated server and a game hosted by a player: a burst of twice
+the machines the address may hold (at least 48), then an eighth of that number a second (at
+least 8). Connections past that are hung up on before their handshake, so a flood from one
+address cannot make the relay spend a key exchange and a signature on each; a party behind one
+address joining or reconnecting together stays under it, and raising `--per-address` raises it
+with it.
 
 The relay also uses the same port number over UDP (open UDP 7778 as well as TCP): the poses and
 input commands of the machines in its rooms go through it there (see "Poses and input commands

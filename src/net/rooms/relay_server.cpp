@@ -20,6 +20,7 @@ bool is_for(int to, int peer) { return to == kEveryone || to == peer; }
 
 bool RelayServer::start(std::uint16_t port, std::string& error, std::shared_ptr<const TlsIdentity> identity) {
   identity_ = std::move(identity);
+  handshakes_.reset(limits_.connections_per_address);
   listener_ = Socket::listen_on(port, error);
   if (!listener_.valid()) return false;
   port_ = listener_.local_port();

@@ -11,6 +11,7 @@
 
 #include "net/byte_allowance.hpp"
 #include "net/connection.hpp"
+#include "net/handshake_allowance.hpp"
 #include "net/datagram/datagram_channel.hpp"
 #include "net/input_window.hpp"
 #include "net/interest.hpp"
@@ -341,6 +342,7 @@ class RelayServer {
   // the relay. (Those who went are taken out as they are dropped.)
   std::map<std::string, Room> rooms_;
   CodeGuessers guessers_;
+  HandshakeAllowance handshakes_;  // TLS handshakes one address may start (encrypted only)
   std::size_t max_buffered_bytes_ = kMaxRelayBufferedBytes;
   RelayLimits limits_;
   float accept_rest_ = 0.0f;  // seconds until newcomers are taken again (see kAcceptRestSeconds)

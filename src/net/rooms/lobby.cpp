@@ -26,6 +26,7 @@ bool Lobby::open(std::uint16_t port, std::string& error, int connections_per_add
                  std::shared_ptr<const TlsIdentity> identity) {
   connections_per_address_ = connections_per_address;
   identity_ = std::move(identity);
+  handshakes_.reset(connections_per_address_);
   listener_ = Socket::listen_on(port, error);
   if (!listener_.valid()) return false;
   port_ = listener_.local_port();
@@ -43,6 +44,9 @@ std::vector<Arrival> Lobby::poll(float seconds, const AddressCount& in_rooms) {
 void Lobby::accept_newcomers(const AddressCount& in_rooms) {
   for (Socket guest; listener_.accept(guest) == IoStatus::Ok;) {
     if (!room_to_wait(guest.peer_address(), in_rooms)) continue;  // hung up on
+    // A handshake costs a key exchange and a signature: one address may start only so many.
+    // (Plaintext has no handshake to spend, and only the engine's tests use it.)
+    if (identity_ != nullptr && !handshakes_.may_handshake(guest.peer_address())) continue;
     newcomers_.push_back(
         {Connection::accepted(std::move(guest), kMaxPendingPerServed, identity_), std::nullopt, nullptr, {}});
   }

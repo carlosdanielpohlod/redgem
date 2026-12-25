@@ -1268,3 +1268,44 @@ TEST_CASE("an interest radius set in an open room leaves the held places be, and
   REQUIRE(room.meeting.until([&] { return heard(HeldRoom::kThirdSeat, "hero-2").size() == 2; }));
   CHECK(heard_at_x(heard(HeldRoom::kThirdSeat, "hero-2")) == doctest::Approx(6.0f));
 }
+
+TEST_CASE("a relay lets one address start only so many TLS handshakes, then makes it wait") {
+  RelayServer relay;
+  std::string error;
+  const auto identity = TlsIdentity::generate(error);  // (a relay always encrypts)
+  REQUIRE_MESSAGE(relay.start(0, error, identity), error);
+  // One knock: connect and say nothing, as a handshake flood does. Taken when the relay holds
+  // the connection, hung up on when it does not; either way it is closed again before returning.
+  const auto knock = [&relay, &error] {
+    Socket caller = Socket::connect_to(kLocalhost, relay.port(), error);
+    REQUIRE(caller.valid());
+    bool taken = false;
+    for (int round = 0; round < kMaxRounds && !taken; ++round) {
+      relay.poll(kRoundSeconds);
+      taken = relay.connection_count() == 1;
+      std::vector<std::uint8_t> arrived;
+      if (caller.read(arrived, 1) == IoStatus::Closed) break;  // hung up on: no handshake for it
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    caller.close();
+    for (int round = 0; round < kMaxRounds && relay.connection_count() != 0; ++round) {
+      relay.poll(kRoundSeconds);
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return taken;
+  };
+  // The whole burst is let through at once: every machine the address may hold, twice over.
+  const auto began = std::chrono::steady_clock::now();
+  int taken = 0;
+  while (knock()) {
+    ++taken;
+    // What time passing earns back is the only way past the burst, so this ends: a flood is
+    // refused once the burst and the refill of the time it took are spent.
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+    REQUIRE(taken <= static_cast<int>(kLeastHandshakeBurst + kLeastHandshakesPerSecond * seconds) + 1);
+  }
+  CHECK(taken >= static_cast<int>(kLeastHandshakeBurst));
+  // And it is a wait, not a ban: a moment later the same address is let through again.
+  std::this_thread::sleep_for(std::chrono::milliseconds(300));
+  CHECK(knock());
+}

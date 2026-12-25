@@ -17,6 +17,7 @@
 #include "core/math.hpp"
 #include "net/byte_allowance.hpp"
 #include "net/connection.hpp"
+#include "net/handshake_allowance.hpp"
 #include "net/input_window.hpp"
 #include "net/interest.hpp"
 #include "net/datagram/datagram_channel.hpp"
@@ -713,6 +714,7 @@ class NetworkSession {
   std::string room_;
   Socket listener_;
   std::shared_ptr<const TlsIdentity> identity_;  // what a game hosted here proves itself with (null: plaintext)
+  HandshakeAllowance handshakes_;  // TLS handshakes one address may start, hosting (encrypted only)
   std::vector<Link> links_;
   std::vector<int> peers_;
   std::vector<RoomAsking> room_asking_;
