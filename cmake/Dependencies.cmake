@@ -3,7 +3,7 @@ include(FetchContent)
 include(ExternalProject)
 
 set(REDGEM_RAYLIB_TAG  "5.5")
-set(REDGEM_MRUBY_TAG   "3.4.0")
+set(REDGEM_MRUBY_TAG   "4.1.1")
 set(REDGEM_CGLTF_TAG   "v1.15")
 set(REDGEM_JOLT_TAG    "v5.3.0")
 set(REDGEM_DOCTEST_TAG "v2.4.11")
@@ -105,7 +105,10 @@ FetchContent_Declare(doctest
 FetchContent_Declare(mruby
   GIT_REPOSITORY https://github.com/mruby/mruby.git
   GIT_TAG ${REDGEM_MRUBY_TAG}
-  GIT_SHALLOW TRUE)
+  GIT_SHALLOW TRUE
+  # mruby-compiler carries the Prism parser as a submodule since 4.1; without it the
+  # compiler does not build (the release tarballs carry it, a bare tag archive does not).
+  GIT_SUBMODULES_RECURSE TRUE)
 
 # --- Editor UI: Dear ImGui (docking), its raylib backend and ImGuizmo -----------------
 FetchContent_Declare(imgui
