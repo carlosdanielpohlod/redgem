@@ -124,8 +124,12 @@ Perception.noise(at: transform.position)                               # a foots
 Perception.noise(at: muzzle.transform.position, loudness: 3.0, source: game_object)  # a shot
 ```
 
-Every Perception no further than its `hearing` times the noise's `loudness` hears it, walls or
-not; the noise's `source` does not hear itself. Its object's behaviours hear
+Every Perception no further than its `hearing` times the noise's `loudness` hears it; the noise's
+`source` does not hear itself. A static body between the noise and a listener — a wall, a floor —
+muffles it, as a wall muffles a sound (see `Audio.occlusion` in the
+[gameplay guide](gameplay.md)): behind one, the noise is heard only 0.4 as far
+(`Perception::MUFFLED` of the reach), not blocked outright, and moving bodies and characters do
+not muffle. Its object's behaviours hear
 `on_hear(noise)`, with the noise's `position`, `loudness`, `source` and `distance` from them.
 `Perception.noise` returns the objects that heard it.
 

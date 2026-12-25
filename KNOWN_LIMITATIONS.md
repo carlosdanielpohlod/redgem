@@ -828,14 +828,17 @@ Each line is a gap, not a promise of how it will be closed.
   keeps its own `GameClock`; `Save.checkpoint` keeps the clock of the machine that made it and
   `Save.restore_checkpoint` puts it back, but a game that saves its own way still saves the clock
   itself. A Perception's sight is one ray from its eyes to a point on each watched object (a body
-  mostly behind a low wall is hidden, and a thin gap shows it whole), it looks every frame for
-  every watched object, and
-  hearing goes through walls. Brains and Perceptions work on the host only: a noise made on a
-  client is heard by nobody, so a client's footsteps reach the host's NPCs only through the game's
-  own messages. A brain's state is not saved with `Save`. An Interactor's line of sight is one ray
-  between the actor's and the target's positions (a target whose position is inside the ground or a
-  wall is never in sight, and a thin gap can show something mostly hidden), there is no use of an
-  object's part, and its prompt is one line at a fixed place on the screen, which names the key
+  mostly behind a low wall is hidden, and a thin gap shows it whole), and it looks every frame for
+  every watched object. Its hearing is muffled by a static body in the way (heard 0.4 as far, as a
+  sound behind a wall is heard quieter), by one ray each way from its eyes to the noise: the share
+  is the same whatever the wall is made of or how thick it is, a noise round a corner is judged by
+  the straight line through the wall, and moving bodies and characters do not muffle. Brains and
+  Perceptions work on the host only: a noise made on a client is heard by nobody, so a client's
+  footsteps reach the host's NPCs only through the game's own messages. A brain's state is not
+  saved with `Save`. An Interactor's line of sight is one ray between the actor's and the target's
+  positions (a target whose position is inside the ground or a wall is never in sight, and a thin
+  gap can show something mostly hidden), there is no use of an object's part, and its prompt is one
+  line at a fixed place on the screen, which names the key
   bound even on a phone (the engine cannot tell a touch screen from the on-screen controls being
   turned on). Over the network the host runs every use, checking sight from the hero's late pose:
   a client hears of what it did only through the game's own messages, and the host does not check

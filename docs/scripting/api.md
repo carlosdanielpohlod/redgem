@@ -1383,7 +1383,7 @@ Whether one thing can see another: a ray to it hits nothing else first. *Experim
 
 A behaviour: what an NPC sees (a cone checked by a ray) and hears (a radius); its behaviours hear on_see, on_lose_sight and on_hear. *Experimental.* See [npcs.md#perception](npcs.md#perception).
 
-- `Perception.noise(at: Vector3, loudness: Numeric = 1.0, source: GameObject | nil = nil) -> Array[GameObject]`: a noise at a point, heard by every Perception near enough (loudness scales how far); the objects that heard it *Experimental.*
+- `Perception.noise(at: Vector3, loudness: Numeric = 1.0, source: GameObject | nil = nil) -> Array[GameObject]`: a noise at a point, heard by every Perception near enough (loudness scales how far, a static body in the way muffles it to 0.4 of the reach); the objects that heard it *Experimental.*
 - `Perception.all -> Array[Perception]`: every Perception of the scene *Experimental.*
 - `sees?(GameObject object) -> bool`: whether an object is in sight now: in range, in the cone, not hidden *Experimental.*
 - `in_sight -> Array[GameObject]`: what it sees, as of its last update *Experimental.*
