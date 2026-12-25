@@ -150,7 +150,7 @@ class ScriptedInputSource final : public InputSource {
   mutable bool shown_ = false;  // the on-screen controls stand in for the first gamepad
   bool wanted_ = true;
   float touch_scale_ = 1.0f;  // the player's interface scale, as the controls are sized by it
-  float width_ = 0.0f;  // the size of the screen the fingers are on
+  float width_ = 0.0f;        // the size of the screen the fingers are on
   float height_ = 0.0f;
   std::string typed_;
   TextComposition composition_;
