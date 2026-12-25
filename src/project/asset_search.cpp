@@ -245,9 +245,29 @@ bool take_assignment(std::string_view& rest) {
   return plain;
 }
 
+// Whether what is left of a line ends the statement on it: nothing, a comment, or a `;`
+// (what follows that is another statement, not part of this one).
+bool ends_statement(std::string_view rest) {
+  rest = skip_blanks(rest);
+  return rest.empty() || rest.front() == '#' || rest.front() == ';';
+}
+
+// Whether `text` is a bare constant path and nothing else of the statement ("Other",
+// "Game::Items::Sword", "::TopHelper", each maybe with a comment after it): an alias, so the
+// name assigned it is defined here. A call on it (`Other.new`, `Other.freeze`), an operator
+// (`Other || Fallback`) or anything else after it makes something else, for all this reader
+// knows, so it is not one.
+bool aliases_a_constant(std::string_view text) {
+  text = skip_blanks(text);
+  std::size_t taken = 0;
+  return take_constant_path(text, taken).has_value() && ends_statement(text.substr(taken));
+}
+
 // The names one line assigns from a maker above ("Helper = Class.new(Super) do",
-// "Game::Point = Struct.new(:x, :y)", "Lazy ||= Module.new"), a chain of them included
-// ("Twin = Pair = Class.new"): empty when the line assigns a constant anything else.
+// "Game::Point = Struct.new(:x, :y)", "Lazy ||= Module.new") or by aliasing another constant
+// ("Helper = Other", "Game::Helper = Ns::Other"), a chain of them included
+// ("Twin = Pair = Class.new", "Twin = Pair = Other"): empty when the line assigns a constant
+// anything else.
 std::vector<std::string> assigned_on_line(std::string_view line) {
   std::vector<std::string> names;
   std::string_view rest = skip_blanks(line);
@@ -258,14 +278,14 @@ std::vector<std::string> assigned_on_line(std::string_view line) {
     rest = rest.substr(taken);
     if (!take_assignment(rest)) return {};
     names.push_back(*name);
-    if (makes_a_class(rest)) return names;
+    if (makes_a_class(rest) || aliases_a_constant(rest)) return names;
     rest = skip_blanks(rest);  // a chain's next constant, or nothing this reader knows
   }
 }
 
 // The names one line of a script defines ("class OrcBrain < Behaviour", "module Game::Items",
-// "Helper = Class.new"), or none: `class << self`, a comment and a name made another way
-// define none here.
+// "Helper = Class.new", "Helper = Other"), or none: `class << self`, a comment and a name made
+// another way define none here.
 std::vector<std::string> defined_on_line(std::string_view line) {
   constexpr std::string_view kWords[] = {"class", "module"};
   line = skip_blanks(line);
@@ -394,8 +414,8 @@ std::optional<std::string> model_json(const fs::path& file) {
   return extension == ".gltf" ? gltf_json(model) : glb_json(model);
 }
 
-// A named thing's name in its glTF (a mesh, a material, a node, an animation), or nothing
-// when it has none worth listing.
+// A named thing's name in its glTF (a mesh, a material, a node, an animation, an image, a
+// skin, a camera, a punctual light), or nothing when it has none worth listing.
 std::optional<std::string> gltf_name(const nlohmann::json& thing) {
   if (!thing.is_object() || !thing.contains("name") || !thing["name"].is_string()) return std::nullopt;
   std::string name = thing["name"].get<std::string>();
@@ -403,22 +423,40 @@ std::optional<std::string> gltf_name(const nlohmann::json& thing) {
   return name;
 }
 
-// Keeps the names of one kind of thing in a glTF (`meshes`, `materials`, `nodes`,
-// `animations`), each once, while there is room for them.
-void keep_gltf_names(std::vector<std::string>& names, const nlohmann::json& gltf, const char* kind) {
-  if (!gltf.contains(kind) || !gltf[kind].is_array()) return;
-  for (const nlohmann::json& thing : gltf[kind]) {
+// Keeps the names of the things in one glTF array, each once, while there is room for them.
+void keep_names_of(std::vector<std::string>& names, const nlohmann::json& things) {
+  if (!things.is_array()) return;
+  for (const nlohmann::json& thing : things) {
     if (names.size() >= kMostInsideNames) break;
     const std::optional<std::string> name = gltf_name(thing);
     if (name && std::find(names.begin(), names.end(), *name) == names.end()) names.push_back(*name);
   }
 }
 
-// The names inside a glTF: its meshes', its materials', its nodes' and its animations', each
-// once, in that order and the order it holds them.
+// Keeps the names of one kind of thing in a glTF (`meshes`, `materials`, `nodes`,
+// `animations`, `images`, `skins`, `cameras`).
+void keep_gltf_names(std::vector<std::string>& names, const nlohmann::json& gltf, const char* kind) {
+  if (gltf.contains(kind)) keep_names_of(names, gltf[kind]);
+}
+
+// The punctual lights a glTF holds, under its `KHR_lights_punctual` extension, or nothing
+// when it holds none this reader takes.
+const nlohmann::json* punctual_lights(const nlohmann::json& gltf) {
+  if (!gltf.contains("extensions") || !gltf["extensions"].is_object()) return nullptr;
+  const nlohmann::json& extensions = gltf["extensions"];
+  if (!extensions.contains("KHR_lights_punctual") || !extensions["KHR_lights_punctual"].is_object()) return nullptr;
+  const nlohmann::json& punctual = extensions["KHR_lights_punctual"];
+  return punctual.contains("lights") ? &punctual["lights"] : nullptr;
+}
+
+// The names inside a glTF: its meshes', its materials', its nodes', its animations', its
+// images', its skins', its cameras' and its punctual lights', each once, in that order and
+// the order it holds them.
 std::vector<std::string> model_names_of(const nlohmann::json& gltf) {
   std::vector<std::string> names;
-  for (const char* kind : {"meshes", "materials", "nodes", "animations"}) keep_gltf_names(names, gltf, kind);
+  for (const char* kind : {"meshes", "materials", "nodes", "animations", "images", "skins", "cameras"})
+    keep_gltf_names(names, gltf, kind);
+  if (const nlohmann::json* lights = punctual_lights(gltf)) keep_names_of(names, *lights);
   return names;
 }
 

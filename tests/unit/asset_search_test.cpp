@@ -230,28 +230,81 @@ TEST_CASE("a script is found by constants it assigns from Class.new, Struct.new 
   CHECK(found.out == "script scripts/made.rb\n");
 }
 
-TEST_CASE("a model is found by the names of the meshes, materials, nodes and animations inside it") {
+TEST_CASE("a script is found by constants it aliases from another constant on one line") {
+  const SmallGame game("aliases");
+  write(game, "scripts/aliases.rb",
+        "Helper = OrcBrain\n"
+        "Game::SwordHelper = Game::Items::Sword\n"
+        "::TopHelper = ::OrcBrain\n"
+        "Lazy ||= OrcBrain\n"
+        "Twin = Pair = OrcBrain\n"
+        "Noted = OrcBrain # the brain\n"
+        "Ended = OrcBrain; Helper\n"
+        "# Ghost = OrcBrain\n"
+        "Instance = OrcBrain.new\n"
+        "Frozen = OrcBrain.freeze\n"
+        "Fallback = OrcBrain || OtherBrain\n"
+        "Chosen = OrcBrain ? OrcBrain : OtherBrain\n"
+        "NamespacedCall = Game::Items::Sword.new\n"
+        "ChainTwin = ChainPair = OrcBrain.new\n"
+        "lower = OrcBrain\n"
+        "Quoted = \"OrcBrain\"\n"
+        "Split =\n"
+        "  OrcBrain\n"
+        "Compared == OrcBrain\n"
+        "=begin\n"
+        "Buried = OrcBrain\n"
+        "=end\n"
+        "__END__\n"
+        "AfterEnd = OrcBrain\n");
+  const std::vector<AssetEntry> assets = game_assets(game.dir()).entries;
+  CHECK(asset_at(assets, "scripts/aliases.rb").inside ==
+        std::vector<std::string>{"Helper", "Game::SwordHelper", "TopHelper", "Lazy", "Twin", "Pair", "Noted", "Ended"});
+  for (const char* aliased : {"Helper", "SwordHelper", "TopHelper", "Lazy", "Pair", "Noted", "Ended"}) {
+    CHECK(paths(search_assets(assets, {aliased, AssetKind::Script, std::nullopt, kNoSearchLimit})) ==
+          std::vector<std::string>{"scripts/aliases.rb"});
+  }
+  for (const char* not_defined :
+       {"Ghost", "Instance", "Frozen", "Fallback", "Chosen", "NamespacedCall", "ChainTwin", "ChainPair", "Quoted",
+        "Split", "Compared", "Buried", "AfterEnd"}) {
+    CHECK(search_assets(assets, {not_defined, std::nullopt, std::nullopt, kNoSearchLimit}).found.empty());
+  }
+  const ToolResult found = tool({kAssetsCommand, game.dir().string(), "Helper"});
+  CHECK(found.out == "script scripts/aliases.rb\n");
+}
+
+TEST_CASE("a model is found by the names inside it: meshes, materials, nodes, animations, images, skins, cameras "
+          "and punctual lights") {
   const SmallGame game("meshes");
   write_glb(game, "models/enemies/orc.glb",
             R"({"meshes":[{"name":"OrcBody"},{"name":"OrcAxe"},{"name":"OrcBody"},{}],)"
             R"("materials":[{"name":"OrcSkin"},{"name":"OrcBody"},{"name":""}],)"
             R"("nodes":[{"name":"OrcRoot"},{}],"animations":[{"name":"OrcRoar"},{"name":"OrcSkin"}],)"
-            R"("images":[{"name":"OrcFace"}]})");
+            R"("images":[{"name":"OrcFace"},{}],"skins":[{"name":"OrcSkeleton"}],)"
+            R"("cameras":[{"name":"OrcCam"}],"textures":[{"name":"OrcTexture"}],)"
+            R"("extensions":{"KHR_lights_punctual":{"lights":[{"name":"OrcTorch"},{"name":"OrcSkin"},{}]}}})");
   write(game, "models/tower.gltf",
         R"({"meshes":[{"name":"TowerTop"}],"materials":[{"name":"TowerStone"}],)"
-        R"("nodes":[{"name":"TowerRoot"}],"animations":[{"name":"BellSwing"}]})");
-  write(game, "models/statue.gltf", R"({"materials":[{"name":"Marble"}]})");
+        R"("nodes":[{"name":"TowerRoot"}],"animations":[{"name":"BellSwing"}],)"
+        R"("images":[{"name":"TowerFlag"}],"skins":[{"name":"TowerRig"}],)"
+        R"("cameras":[{"name":"TowerCam"}],)"
+        R"("extensions":{"KHR_lights_punctual":{"lights":[{"name":"BellLamp"}]}}})");
+  write(game, "models/statue.gltf",
+        R"({"materials":[{"name":"Marble"}],"extensions":{"KHR_lights_punctual":{"lights":"StatueLamp"}}})");
   write_glb(game, "prefabs/door.glb", R"({"meshes":[{"name":"DoorLeaf"}],"animations":[{"name":"DoorCreak"}]})");
   write(game, "models/broken.glb", "not a model at all");
   const std::vector<AssetEntry> assets = game_assets(game.dir()).entries;
   CHECK(asset_at(assets, "models/enemies/orc.glb").inside ==
-        std::vector<std::string>{"OrcBody", "OrcAxe", "OrcSkin", "OrcRoot", "OrcRoar"});
+        std::vector<std::string>{"OrcBody", "OrcAxe", "OrcSkin", "OrcRoot", "OrcRoar", "OrcFace", "OrcSkeleton",
+                                 "OrcCam", "OrcTorch"});
   CHECK(asset_at(assets, "models/tower.gltf").inside ==
-        std::vector<std::string>{"TowerTop", "TowerStone", "TowerRoot", "BellSwing"});
+        std::vector<std::string>{"TowerTop", "TowerStone", "TowerRoot", "BellSwing", "TowerFlag", "TowerRig",
+                                 "TowerCam", "BellLamp"});
   CHECK(asset_at(assets, "models/statue.gltf").inside == std::vector<std::string>{"Marble"});
   CHECK(asset_at(assets, "prefabs/door.glb").inside == std::vector<std::string>{"DoorLeaf", "DoorCreak"});
   CHECK(asset_at(assets, "models/broken.glb").inside.empty());
-  for (const char* inside : {"OrcAxe", "OrcSkin", "OrcRoot", "OrcRoar"}) {
+  for (const char* inside :
+       {"OrcAxe", "OrcSkin", "OrcRoot", "OrcRoar", "OrcFace", "OrcSkeleton", "OrcCam", "OrcTorch"}) {
     CHECK(paths(search_assets(assets, {inside, std::nullopt, std::nullopt, kNoSearchLimit})) ==
           std::vector<std::string>{"models/enemies/orc.glb"});
   }
@@ -259,14 +312,16 @@ TEST_CASE("a model is found by the names of the meshes, materials, nodes and ani
         std::vector<std::string>{"models/tower.gltf"});
   CHECK(paths(search_assets(assets, {"TowerTop", AssetKind::Model, std::nullopt, kNoSearchLimit})) ==
         std::vector<std::string>{"models/tower.gltf"});
-  for (const char* inside : {"TowerStone", "TowerRoot", "BellSwing"}) {
+  for (const char* inside : {"TowerStone", "TowerRoot", "BellSwing", "TowerFlag", "TowerRig", "TowerCam", "BellLamp"}) {
     CHECK(paths(search_assets(assets, {inside, AssetKind::Model, std::nullopt, kNoSearchLimit})) ==
           std::vector<std::string>{"models/tower.gltf"});
   }
   CHECK(paths(search_assets(assets, {"Marble", std::nullopt, std::nullopt, kNoSearchLimit})) ==
         std::vector<std::string>{"models/statue.gltf"});
-  // What else is inside a model is not searched: its images, say.
-  CHECK(search_assets(assets, {"OrcFace", std::nullopt, std::nullopt, kNoSearchLimit}).found.empty());
+  // What else is inside a model is not searched: its textures, say, and a malformed
+  // punctual-lights extension gives no light names.
+  CHECK(search_assets(assets, {"OrcTexture", std::nullopt, std::nullopt, kNoSearchLimit}).found.empty());
+  CHECK(search_assets(assets, {"StatueLamp", std::nullopt, std::nullopt, kNoSearchLimit}).found.empty());
   const ToolResult found = tool({kAssetsCommand, game.dir().string(), "DoorCreak"});
   CHECK(found.out == "prefab prefabs/door.glb\n");
 }
