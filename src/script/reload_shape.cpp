@@ -43,16 +43,20 @@ struct Parser {
   // The tree and everything beside it come from the context's arena and go back with it in
   // mrc_ccontext_free(), so the tree is never destroyed node by node here.
   Node* parse(const std::string& source) {
+    Node* root = parse_quietly(source);
+    if (const std::optional<std::string> problem = first_problem()) throw std::runtime_error(*problem);
+    return root;
+  }
+  Node* parse_quietly(const std::string& source) {
     code = &source;
     pm_parser_init(context->p, reinterpret_cast<const uint8_t*>(source.data()), source.size(), nullptr);
-    Node* root = pm_parse(context->p);
-    if (context->p->error_list.size != 0) {
-      const auto* problem = reinterpret_cast<const pm_diagnostic_t*>(context->p->error_list.head);
-      const char* message = problem && problem->message ? problem->message : "syntax error";
-      throw std::runtime_error("line " + std::to_string(line(problem ? problem->location.start : nullptr)) + ": " +
-                               message);
-    }
-    return root;
+    return pm_parse(context->p);
+  }
+  std::optional<std::string> first_problem() const {
+    if (context->p->error_list.size == 0) return std::nullopt;
+    const auto* problem = reinterpret_cast<const pm_diagnostic_t*>(context->p->error_list.head);
+    const char* message = problem && problem->message ? problem->message : "syntax error";
+    return "line " + std::to_string(line(problem ? problem->location.start : nullptr)) + ": " + message;
   }
   std::string_view name(pm_constant_id_t id) const {
     if (id == PM_CONSTANT_ID_UNSET) return {};
@@ -85,14 +89,15 @@ class Shape {
   bool statements(Node* node, const Predicate& accepted) {
     if (!node) return true;
     if (!take()) return false;
-    if (tagged(node, PM_STATEMENTS_NODE)) {
-      const pm_node_list_t& body = as<pm_statements_node_t>(node)->body;
-      for (std::size_t i = 0; i < body.size; ++i)
-        if (!statements(body.nodes[i], accepted)) return false;
-      return true;
-    }
+    if (tagged(node, PM_STATEMENTS_NODE)) return each_statement(as<pm_statements_node_t>(node)->body, accepted);
     if (const std::optional<Node*> inner = grouped(node)) return statements(*inner, accepted);
     return accepted(node);
+  }
+  template <class Predicate>
+  bool each_statement(const pm_node_list_t& body, const Predicate& accepted) {
+    for (std::size_t i = 0; i < body.size; ++i)
+      if (!statements(body.nodes[i], accepted)) return false;
+    return true;
   }
   // A plain begin/end or a parenthesised group only groups its statements; one with a rescue,
   // else or ensure clause is executable setup and is refused by the predicate instead.
@@ -192,22 +197,22 @@ class Shape {
     return visibility && plain_def(argument);
   }
   bool assignment(Node* node) const {
-    constexpr pm_node_type_t assignments[] = {PM_CONSTANT_WRITE_NODE,
-                                              PM_CONSTANT_PATH_WRITE_NODE,
-                                              PM_CONSTANT_AND_WRITE_NODE,
-                                              PM_CONSTANT_OR_WRITE_NODE,
-                                              PM_CONSTANT_OPERATOR_WRITE_NODE,
-                                              PM_CONSTANT_PATH_AND_WRITE_NODE,
-                                              PM_CONSTANT_PATH_OR_WRITE_NODE,
-                                              PM_CONSTANT_PATH_OPERATOR_WRITE_NODE,
-                                              PM_LOCAL_VARIABLE_WRITE_NODE,
-                                              PM_INSTANCE_VARIABLE_WRITE_NODE,
-                                              PM_CLASS_VARIABLE_WRITE_NODE,
-                                              PM_GLOBAL_VARIABLE_WRITE_NODE,
-                                              PM_MULTI_WRITE_NODE,
-                                              PM_SHAREABLE_CONSTANT_NODE};
-    return std::find(std::begin(assignments), std::end(assignments), node->type) != std::end(assignments);
+    return std::find(std::begin(kAssignments), std::end(kAssignments), node->type) != std::end(kAssignments);
   }
+  static constexpr pm_node_type_t kAssignments[] = {PM_CONSTANT_WRITE_NODE,
+                                                    PM_CONSTANT_PATH_WRITE_NODE,
+                                                    PM_CONSTANT_AND_WRITE_NODE,
+                                                    PM_CONSTANT_OR_WRITE_NODE,
+                                                    PM_CONSTANT_OPERATOR_WRITE_NODE,
+                                                    PM_CONSTANT_PATH_AND_WRITE_NODE,
+                                                    PM_CONSTANT_PATH_OR_WRITE_NODE,
+                                                    PM_CONSTANT_PATH_OPERATOR_WRITE_NODE,
+                                                    PM_LOCAL_VARIABLE_WRITE_NODE,
+                                                    PM_INSTANCE_VARIABLE_WRITE_NODE,
+                                                    PM_CLASS_VARIABLE_WRITE_NODE,
+                                                    PM_GLOBAL_VARIABLE_WRITE_NODE,
+                                                    PM_MULTI_WRITE_NODE,
+                                                    PM_SHAREABLE_CONSTANT_NODE};
   const char* unsupported(Node* node) const {
     if (tagged(node, PM_CLASS_NODE)) return "nested class declaration";
     if (assignment(node)) return "class assignment or computed constant initializer";
@@ -232,5 +237,10 @@ void require_reload_shape(mrb_state* mrb, const std::string& code, const std::st
   Parser parser(mrb);
   Shape shape(parser, name, base);
   if (!shape.file(parser.parse(code))) throw std::runtime_error(shape.problem());
+}
+std::optional<std::string> syntax_error(mrb_state* mrb, const std::string& code) {
+  Parser parser(mrb);
+  parser.parse_quietly(code);
+  return parser.first_problem();
 }
 }  // namespace redgem

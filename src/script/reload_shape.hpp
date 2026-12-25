@@ -1,5 +1,6 @@
 #pragma once
 #include <mruby.h>
+#include <optional>
 #include <string>
 
 namespace redgem {
@@ -7,4 +8,7 @@ namespace redgem {
 // Arbitrary executable class/file setup needs a fresh Play session.
 void require_reload_shape(mrb_state* mrb, const std::string& code, const std::string& class_name,
                           const std::string& superclass);
+// The first syntax error in the code, as "line N: message", or nothing when it parses. (The
+// interpreter's own SyntaxError no longer says where, since the Prism compiler.)
+std::optional<std::string> syntax_error(mrb_state* mrb, const std::string& code);
 }  // namespace redgem
