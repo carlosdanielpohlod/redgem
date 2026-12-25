@@ -167,6 +167,25 @@ TEST_CASE("a datagram a far network holds arrives turns later, not at once") {
   CHECK(x_of(game.table.heard(Game::kHostSeat, kPoseMessageName).back()) == doctest::Approx(1.0f));
 }
 
+TEST_CASE("what the host sends meets each guest's own link: one guest's loss and another's lag") {
+  Game game(true);
+  REQUIRE(game.table.until([&game] { return game.all_on_datagrams(); }));
+  // The first guest's link loses everything the host sends it; the second guest's holds it.
+  game.guest.impair_incoming_datagrams({1.0f, 0.0f, 0.0f, false});
+  game.other.impair_incoming_datagrams({0.0f, 0.0f, 0.0f, false, kDelayTurns, 0});
+  REQUIRE(game.host.send_pose("hero", {1.0f, 2.0f, 3.0f}, redgem::Quat::identity()));
+  game.table.rounds(kDelayTurns / 2);
+  CHECK(game.table.heard(Game::kGuestSeat, kPoseMessageName).empty());
+  CHECK(game.table.heard(Game::kOtherSeat, kPoseMessageName).empty());  // held, not lost
+  REQUIRE(game.table.until([&game] { return !game.table.heard(Game::kOtherSeat, kPoseMessageName).empty(); }));
+  CHECK(x_of(game.table.heard(Game::kOtherSeat, kPoseMessageName).back()) == doctest::Approx(1.0f));
+  game.table.rounds(kSettleRounds);
+  CHECK(game.table.heard(Game::kGuestSeat, kPoseMessageName).empty());
+  // What goes over TCP is never dropped, lossy link or not.
+  REQUIRE(game.host.send("chat", "hello", kFirstGuest));
+  REQUIRE(game.table.until([&game] { return !game.table.heard(Game::kGuestSeat, "chat").empty(); }));
+}
+
 TEST_CASE("with UDP blocked a guest gives up on datagrams, and nothing it sends is lost") {
   Game game;
   game.guest.impair_datagrams({0.0f, 0.0f, 0.0f, true});

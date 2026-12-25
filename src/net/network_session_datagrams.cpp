@@ -30,12 +30,19 @@ void NetworkSession::serve_datagrams(const std::shared_ptr<SharedDatagramPort>& 
   served_udp_ = SharedDatagramPort::room_of(port);
   served_out_ = std::make_unique<ImpairedLink>(*served_udp_);
   served_out_->impair(impairment_);
+  served_out_->impair_incoming(incoming_impairment_);
 }
 
 void NetworkSession::impair_datagrams(const DatagramImpairment& impairment) {
   impairment_ = impairment;
   impaired_.impair(impairment);
   if (served_out_) served_out_->impair(impairment);
+}
+
+void NetworkSession::impair_incoming_datagrams(const DatagramImpairment& impairment) {
+  incoming_impairment_ = impairment;
+  impaired_.impair_incoming(impairment);
+  if (served_out_) served_out_->impair_incoming(impairment);
 }
 
 void NetworkSession::offer_datagrams(Link& link) {
@@ -76,10 +83,13 @@ bool NetworkSession::takes_offer(const OfferedDatagrams& offered) const {
 
 void NetworkSession::receive_datagrams(std::vector<NetworkEvent>& events) {
   if (served_out_) return receive_served_datagrams(events);
-  std::string from;
-  std::uint16_t port = 0;
-  for (int taken = 0; taken < kMaxMessagesPerPoll && !offline() && udp_.receive(udp_arrived_, from, port); ++taken)
-    take_datagram(from, port, events);
+  // Through the impaired link, so what arrives meets what impair_incoming_datagrams said.
+  for (int taken = 0; taken < kMaxMessagesPerPoll && !offline(); ++taken) {
+    std::optional<stun::Datagram> arrival = impaired_.receive();
+    if (!arrival) return;
+    udp_arrived_ = std::move(arrival->bytes);
+    take_datagram(arrival->address, arrival->port, events);
+  }
 }
 
 void NetworkSession::receive_served_datagrams(std::vector<NetworkEvent>& events) {

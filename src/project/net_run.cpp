@@ -211,57 +211,31 @@ std::string lag_text(const std::string& whose, const std::string& actor, const L
          "\n";
 }
 
-// What share of the datagrams `who` sends is dropped on the way; nothing when none is.
-std::string drop_text(const std::string& who, int drop_percent) {
+// What share of the datagrams on `whose` link is dropped on the way, each way; nothing when
+// none is.
+std::string drop_text(const std::string& whose, int drop_percent) {
   if (drop_percent == 0) return {};
-  return "about " + std::to_string(drop_percent) + "% of the datagrams " + who +
-         " sends (poses and input commands) are dropped on the way; what goes over TCP still gets "
-         "through, as it would once sent again\n";
-}
-
-// How long the host's or the server's datagrams are held, said as the frames and the
-// milliseconds they are, and how far the hold varies.
-std::string held_datagrams_text(int frames, int jitter_frames, int tick_hz) {
-  if (frames == 0)
-    return "up to " + std::to_string(jitter_frames) + " frames (" + std::to_string(frames_ms(jitter_frames, tick_hz)) +
-           " ms), varying from datagram to datagram";
-  std::string text = std::to_string(frames) + " frames (" + std::to_string(frames_ms(frames, tick_hz)) + " ms)";
-  if (jitter_frames != 0)
-    text += ", varying by up to " + std::to_string(jitter_frames) + " frames (" +
-            std::to_string(frames_ms(jitter_frames, tick_hz)) + " ms) either way from datagram to datagram";
-  return text;
-}
-
-// What the host's or the server's datagrams meet on the way, when the guests have settings of
-// their own: the run's lag, its variation and its drop, the same to every guest, as what it
-// sends over TCP goes by each guest's own link. Nothing when the run holds and drops nothing.
-std::string host_datagrams_text(const std::string& who, const LinkSettings& link, int tick_hz) {
-  const int frames = frames_of(link.latency_ms, tick_hz);
-  const int jitter_frames = frames_of(link.jitter_ms, tick_hz);
-  if (frames == 0 && jitter_frames == 0) return drop_text(who, link.drop_percent);
-  std::string text = who + "'s datagrams (poses and input commands) are held " +
-                     held_datagrams_text(frames, jitter_frames, tick_hz) + " on the way to every guest";
-  if (link.drop_percent != 0) text += ", and about " + std::to_string(link.drop_percent) + "% of them are dropped";
-  return text + "; what it sends over TCP goes by each guest's own link\n";
+  return "about " + std::to_string(drop_percent) + "% of the datagrams on " + whose +
+         " link (poses and input commands, each way) are dropped on the way; what goes over TCP "
+         "still gets through, as it would once sent again\n";
 }
 
 // What the guests' links do to what they carry: the lag and its variation, and the drop, the
-// datagrams a guest sends held and dropped as what it sends over TCP is held. On the run's
-// settings that is a line for every guest at once; with settings of their own, a line (or two)
-// a guest, and what the host's or the server's datagrams meet after them, as it kept the run's.
+// datagrams on a guest's link held and dropped each way as what it carries over TCP is held.
+// On the run's settings that is a line for every guest at once; with settings of their own, a
+// line (or two) a guest.
 std::string impairment_text(const NetRunRequest& request, int tick_hz, const GameSettings& settings) {
   if (request.guest_links.empty())
     return lag_text("each guest's", "a guest", {request.latency_ms, request.jitter_ms, request.drop_percent}, tick_hz,
                     settings, true) +
-           drop_text("each machine", request.drop_percent);
+           drop_text("each guest's", request.drop_percent);
   std::string text;
   for (int guest = 1; guest <= request.guests; ++guest) {
     const LinkSettings link = link_of(request, guest);
     const std::string name = std::string(kGuestName) + std::to_string(guest);
-    text += lag_text(name + "'s", name, link, tick_hz, settings, false) + drop_text(name, link.drop_percent);
+    text += lag_text(name + "'s", name, link, tick_hz, settings, false) + drop_text(name + "'s", link.drop_percent);
   }
-  return text + host_datagrams_text(request.dedicated ? "the server" : "the host",
-                                    {request.latency_ms, request.jitter_ms, request.drop_percent}, tick_hz);
+  return text;
 }
 
 class NetPlay {
@@ -290,9 +264,10 @@ class NetPlay {
     return made;
   }
 
-  // What the network does to the datagrams a machine sends: held the link's lag, varying by its
-  // jitter, and the share dropped on the way. The host and the server keep the run's settings,
-  // the same to every guest; a guest may have its own.
+  // What a guest's link does to the datagrams on it, each way: held the link's lag, varying by
+  // its jitter, and the share dropped on the way. The guest's own sending meets it going out,
+  // and what the host or the server sends that guest meets it coming in, so no two guests need
+  // meet the same network; the host and the server send clean.
   net::DatagramImpairment impairment(const LinkSettings& link) const {
     return {static_cast<float>(link.drop_percent / kPercent),
             0.0f,
@@ -302,15 +277,11 @@ class NetPlay {
             turns_of(link.jitter_ms)};
   }
 
-  // The run's own link settings, as the host or the server sends by them.
-  LinkSettings run_link() const { return {request_.latency_ms, request_.jitter_ms, request_.drop_percent}; }
-
   // The port the guests join: the hosting player's, or the dedicated server's.
   std::uint16_t open_host() {
     if (request_.dedicated) return open_server();
     machines_.push_back(machine(kHostName));
     Engine& host = *machines_.back()->engine;
-    host.network().impair_datagrams(impairment(run_link()));
     const std::string hosted = shown(host, kHost);
     if (hosted != kTrue) throw std::runtime_error("the host could not host the game: " + hosted);
     return host.network().port();
@@ -322,7 +293,6 @@ class NetPlay {
     settings.port = 0;
     settings.limits = {server::kGamesPlayers, server::kOneRoom};  // (the guests play one game together)
     settings.threads = 1;
-    settings.impairment = impairment(run_link());
     server_ = std::make_unique<server::GameServer>(std::move(settings));
     std::string error;
     if (!server_->start(error)) throw std::runtime_error("the server could not start: " + error);
@@ -344,6 +314,7 @@ class NetPlay {
     joining.line->delay(turns_of(link.latency_ms));
     joining.line->jitter(turns_of(link.jitter_ms), kJitterSeed + static_cast<std::uint32_t>(guest));
     joining.engine->network().impair_datagrams(impairment(link));
+    joining.engine->network().impair_incoming_datagrams(impairment(link));
     const std::string asked =
         "Network.join('" + std::string(net::kThisMachine) + "', port: " + std::to_string(joining.line->port()) + ")";
     const std::string joined = shown(*joining.engine, kWatchJoin + asked);
