@@ -3,6 +3,7 @@
   "version": "1.2.0",
   "window_width": 640,
   "window_height": 360,
+  "quality": "high",
   "menu": {
     "theme": {
       "heading_font": "Mono",
