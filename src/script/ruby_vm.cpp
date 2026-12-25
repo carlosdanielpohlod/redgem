@@ -53,15 +53,27 @@ class ReloadEvaluation {
   bool completed_ = false;
 };
 
+// Compiles the source, under the one compile lock (see script_compile_mutex): what it makes is
+// run by the caller, outside the lock, so a room loading a slow level holds up no other room.
+struct RProc* compile_source(mrb_state* mrb, const EvalRequest& request) {
+  const std::lock_guard<std::recursive_mutex> compiling(script_compile_mutex());
+  RubyContext context(mrb);
+  mrbc_filename(mrb, context.get(), request.file_name->c_str());
+  context->capture_errors = request.compile_only;  // report instead of printing to stderr
+  mrb_parser_state* parser = mrb_parse_nstring(mrb, request.code->data(), request.code->size(), context.get());
+  if (parser == nullptr) return nullptr;
+  struct RProc* proc = parser->nerr == 0 ? mrb_generate_code(mrb, parser) : nullptr;
+  mrb_parser_free(parser);
+  return proc;
+}
+
 mrb_value evaluate_source(mrb_state* mrb, void* userdata) {
   const auto* request = static_cast<const EvalRequest*>(userdata);
   ReloadEvaluation evaluation(request->ownership, *request->file_name);
-  RubyContext context(mrb);
-  mrbc_filename(mrb, context.get(), request->file_name->c_str());
-  context->no_exec = request->compile_only;
-  context->capture_errors = request->compile_only;  // report instead of printing to stderr
-  const mrb_value result =
-      mrb_load_nstring_cxt(mrb, request->code->data(), static_cast<mrb_int>(request->code->size()), context.get());
+  struct RProc* proc = compile_source(mrb, *request);
+  if (proc == nullptr && mrb->exc != nullptr) mrb_exc_raise(mrb, mrb_obj_value(mrb->exc));
+  if (proc == nullptr) mrb_raise(mrb, E_RUNTIME_ERROR, "cannot compile the script");
+  const mrb_value result = request->compile_only ? mrb_nil_value() : mrb_top_run(mrb, proc, mrb_top_self(mrb), 0);
   if (mrb->exc != nullptr) mrb_exc_raise(mrb, mrb_obj_value(mrb->exc));
   evaluation.complete();
   return result;

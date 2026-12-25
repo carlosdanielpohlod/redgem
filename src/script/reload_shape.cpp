@@ -52,6 +52,7 @@ struct Parser {
   }
   Node* parse_quietly(const std::string& source) {
     code = &source;
+    const std::lock_guard<std::recursive_mutex> compiling(script_compile_mutex());
     pm_parser_init(context->p, reinterpret_cast<const uint8_t*>(source.data()), source.size(), nullptr);
     return pm_parse(context->p);
   }
@@ -60,14 +61,18 @@ struct Parser {
     // A missing `end` is reported where each unclosed statement opened, and once at the end of
     // the input: that last one is where the reader has to look, and the line the old parser
     // named, so it is the one said.
-    const pm_diagnostic_t* problem = nullptr;
-    for (const pm_list_node_t* node = context->p->error_list.head; node != nullptr; node = node->next) {
-      const auto* found = reinterpret_cast<const pm_diagnostic_t*>(node);
-      if (problem == nullptr) problem = found;
-      if (at_end_of_input(found)) return "line " + std::to_string(end_line()) + ": " + found->message;
-    }
+    if (const pm_diagnostic_t* ended = end_of_input_problem())
+      return "line " + std::to_string(end_line()) + ": " + ended->message;
+    const auto* problem = reinterpret_cast<const pm_diagnostic_t*>(context->p->error_list.head);
     const char* message = problem && problem->message ? problem->message : "syntax error";
     return "line " + std::to_string(line(problem ? problem->location.start : nullptr)) + ": " + message;
+  }
+  const pm_diagnostic_t* end_of_input_problem() const {
+    for (const pm_list_node_t* node = context->p->error_list.head; node != nullptr; node = node->next) {
+      const auto* found = reinterpret_cast<const pm_diagnostic_t*>(node);
+      if (at_end_of_input(found)) return found;
+    }
+    return nullptr;
   }
   static bool at_end_of_input(const pm_diagnostic_t* problem) {
     return problem->message != nullptr &&
@@ -253,6 +258,10 @@ void require_reload_shape(mrb_state* mrb, const std::string& code, const std::st
   Parser parser(mrb);
   Shape shape(parser, name, base);
   if (!shape.file(parser.parse(code))) throw std::runtime_error(shape.problem());
+}
+std::recursive_mutex& script_compile_mutex() {
+  static std::recursive_mutex mutex;
+  return mutex;
 }
 std::optional<std::string> syntax_error(mrb_state* mrb, const std::string& code) {
   Parser parser(mrb);
