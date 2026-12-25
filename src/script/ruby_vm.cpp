@@ -143,8 +143,12 @@ void append_backtrace(mrb_state* mrb, mrb_value exception, std::string& out) {
 
 mrb_value run_describe(mrb_state* mrb, void* userdata) {
   const auto* request = static_cast<const DescribeRequest*>(userdata);
-  const mrb_value message = mrb_funcall(mrb, request->exception, "inspect", 0);
-  *request->out = mrb_str_to_cstr(mrb, mrb_obj_as_string(mrb, message));
+  const mrb_value message = mrb_funcall(mrb, request->exception, "message", 0);
+  const std::string said = mrb_str_to_cstr(mrb, mrb_obj_as_string(mrb, message));
+  const std::string kind = mrb_obj_classname(mrb, request->exception);
+  // "boom (RuntimeError)": what mruby's inspect of an exception said before 4.x wrapped it as
+  // "#<RuntimeError: boom>", and what the tools read a message's place and hint from.
+  *request->out = said.empty() || said == kind ? kind : said + " (" + kind + ")";
   append_backtrace(mrb, request->exception, *request->out);
   return mrb_nil_value();
 }

@@ -18,6 +18,9 @@
 #ifndef MRC_PRISM_ARENA
 #define MRC_PRISM_ARENA
 #endif
+#ifndef MRC_USE_THREAD_LOCAL
+#define MRC_USE_THREAD_LOCAL  // as the compiler is built (cmake/mruby_build_config.rb)
+#endif
 #include <mrc_ccontext.h>
 
 namespace redgem {
@@ -54,10 +57,20 @@ struct Parser {
   }
   std::optional<std::string> first_problem() const {
     if (context->p->error_list.size == 0) return std::nullopt;
-    const auto* problem = reinterpret_cast<const pm_diagnostic_t*>(context->p->error_list.head);
+    // A missing `end` is reported where each unclosed statement opened, and once at the end of
+    // the input: that last one is where the reader has to look, and the line the old parser
+    // named, so it is the one said.
+    const pm_diagnostic_t* problem = nullptr;
+    for (const pm_list_node_t* node = context->p->error_list.head; node != nullptr; node = node->next) {
+      const auto* found = reinterpret_cast<const pm_diagnostic_t*>(node);
+      if (problem == nullptr) problem = found;
+      if (found->message != nullptr && std::string_view(found->message).find("end-of-input") != std::string_view::npos)
+        return "line " + std::to_string(end_line()) + ": " + found->message;
+    }
     const char* message = problem && problem->message ? problem->message : "syntax error";
     return "line " + std::to_string(line(problem ? problem->location.start : nullptr)) + ": " + message;
   }
+  int end_line() const { return 1 + static_cast<int>(std::count(code->begin(), code->end(), '\n')); }
   std::string_view name(pm_constant_id_t id) const {
     if (id == PM_CONSTANT_ID_UNSET) return {};
     const pm_constant_t* constant = pm_constant_pool_id_to_constant(&context->p->constant_pool, id);
