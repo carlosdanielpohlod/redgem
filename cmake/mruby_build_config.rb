@@ -22,6 +22,10 @@ def redgem_gems(conf)
   # stopped (src/script/script_budget.hpp). The engine is compiled with the same definition
   # (cmake/Dependencies.cmake), as it changes what mrb_state holds.
   conf.compilers.each { |compiler| compiler.defines << 'MRB_USE_DEBUG_HOOK' }
+  # Rooms of a dedicated server compile their scripts on threads of their own, each on its own
+  # interpreter: the Prism compiler's process-wide state would have them corrupt each other's
+  # parse (and segfault) without this.
+  conf.compilers.each { |compiler| compiler.defines << 'MRC_USE_THREAD_LOCAL' }
 end
 
 # For the machine doing the build (a Windows build still needs it: it compiles mruby's own tools).
