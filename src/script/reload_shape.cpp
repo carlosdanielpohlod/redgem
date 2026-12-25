@@ -64,11 +64,14 @@ struct Parser {
     for (const pm_list_node_t* node = context->p->error_list.head; node != nullptr; node = node->next) {
       const auto* found = reinterpret_cast<const pm_diagnostic_t*>(node);
       if (problem == nullptr) problem = found;
-      if (found->message != nullptr && std::string_view(found->message).find("end-of-input") != std::string_view::npos)
-        return "line " + std::to_string(end_line()) + ": " + found->message;
+      if (at_end_of_input(found)) return "line " + std::to_string(end_line()) + ": " + found->message;
     }
     const char* message = problem && problem->message ? problem->message : "syntax error";
     return "line " + std::to_string(line(problem ? problem->location.start : nullptr)) + ": " + message;
+  }
+  static bool at_end_of_input(const pm_diagnostic_t* problem) {
+    return problem->message != nullptr &&
+           std::string_view(problem->message).find("end-of-input") != std::string_view::npos;
   }
   int end_line() const { return 1 + static_cast<int>(std::count(code->begin(), code->end(), '\n')); }
   std::string_view name(pm_constant_id_t id) const {
