@@ -136,8 +136,7 @@ TEST_CASE("the player's interface scale sizes the controls and their reach, as i
   // knob stays under the thumb.
   TouchControls held;
   held.update({{kThumb, kLanding, kLanding}}, kWidth, kHeight, kTwice);
-  const GamepadSample pad =
-      held.update({{kThumb, kLanding + at.stick_base.radius, kLanding}}, kWidth, kHeight, kTwice);
+  const GamepadSample pad = held.update({{kThumb, kLanding + at.stick_base.radius, kLanding}}, kWidth, kHeight, kTwice);
   CHECK(axis(pad, GamepadAxis::LeftX) == doctest::Approx(kHalf));
   CHECK(held.layout().stick_knob.x == doctest::Approx(kLanding + at.stick_base.radius));
 }
