@@ -44,6 +44,10 @@ TEST_CASE("a property the engine reads takes only the values it can read") {
   CHECK(takes("lod_level", 2.0));
   CHECK_FALSE(takes("lod_level", 1.5));
   CHECK_FALSE(takes("joint_damping", 2.0));
+  CHECK(takes("redline_rpm", 9000.0));
+  CHECK_FALSE(takes("redline_rpm", 1000.0));
+  CHECK(takes("shift_up_rpm", 8000.0));
+  CHECK_FALSE(takes("shift_down_rpm", 0.0));
   CHECK(takes("joint_low", -90.0));
 }
 

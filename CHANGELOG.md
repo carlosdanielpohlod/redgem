@@ -122,6 +122,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   between spaced evenly, reverse following first), and `low_rpm_torque`, `torque_peak_at` and
   `high_rpm_torque` (the share of `engine_torque` at low revs and at the redline, and where
   between them it peaks).
+- A vehicle's engine revs come from its properties, in revs a minute: `redline_rpm` (1500 to
+  30000, 6000 by default), and `shift_up_rpm` and `shift_down_rpm` (1100 to 30000, 4000 and 2000
+  by default), the revs it shifts at in every gear. Shift down must be under shift up, and
+  shift up at most the redline, or all three go back to the defaults with a warning.
 - A relay's STUN answers are limited per address (a burst of 32, then 8 a second): a probe asks
   a few times over five seconds, so an honest address never meets the limit, and a flood from
   one address, forged or not, is answered at that rate while other addresses are answered as

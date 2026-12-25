@@ -203,6 +203,8 @@ environment object, its [settings](#environment) are checked as `environment` ch
 | a gear ratio, 0.1 to 10 | `first_gear_ratio`, `top_gear_ratio` |
 | a share of `engine_torque`, 0 to 1 | `low_rpm_torque`, `high_rpm_torque` |
 | a share of the redline, 0.01 to 0.99 | `torque_peak_at` |
+| revs a minute, 1500 to 30000 | `redline_rpm` |
+| revs a minute, 1100 to 30000 | `shift_up_rpm`, `shift_down_rpm` |
 | a whole number, 1 to 16 | `lod_level` |
 | pixels, a power of two from 256 to 4096 | `impostor_atlas` |
 | a whole number, 4 to 32 | `impostor_views` |
