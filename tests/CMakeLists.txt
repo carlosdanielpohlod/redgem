@@ -1,5 +1,6 @@
 add_executable(redgem_tests
   test_main.cpp
+  allocation_failure.cpp
   unit/math_test.cpp
   unit/secret_text_test.cpp
   unit/string_helpers_test.cpp
