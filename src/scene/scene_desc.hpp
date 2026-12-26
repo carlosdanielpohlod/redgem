@@ -38,6 +38,10 @@ struct ImageData {
   std::string file_extension;         // file-type hint for the image decoder
   // Its file's bytes were let go (release_picture_files): the picture lives on the card only.
   bool released = false;
+  // The fallback picture of a texture that shows its KTX2 one instead, which no material shows:
+  // the scene still lists it (the file names it, and the editor keeps it), but it is not decoded,
+  // uploaded or counted as decoded memory. One a material comes to show (in the editor) is.
+  bool unshown_fallback = false;
 };
 
 // Lets go of the file bytes of the first `count` pictures (those the graphics card holds by now),
@@ -261,6 +265,9 @@ struct PrimitiveDesc {
   // is a compact part of it, worth drawing only where a view sees it (render/piece_culling.hpp).
   bool ordered_by_place = false;
 };
+
+// Whether any material shows the scene's image `image` in one of its texture slots.
+bool picture_shown(const std::vector<MaterialDesc>& materials, int image);
 
 // How a scene's image is read: as a color when a material's color slot shows it.
 PictureUse picture_use(const std::vector<MaterialDesc>& materials, int image);

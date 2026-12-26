@@ -92,6 +92,22 @@ std::vector<PictureUse> picture_uses(const std::vector<MaterialDesc>& materials,
   return uses;
 }
 
+bool picture_shown(const std::vector<MaterialDesc>& materials, int image) {
+  if (image == kNoIndex) return false;
+  for (const MaterialDesc& material : materials) {
+    // The same slots material_images renumbers, read instead of written.
+    const ClearcoatDesc& coat = material.clearcoat;
+    const int shown[] = {material.base_color_image,      material.metallic_roughness_image,
+                         material.normal_image,          material.occlusion_image,
+                         material.emissive_image,        coat.factor_image,
+                         coat.roughness_image,           coat.normal_image,
+                         material.specular.factor_image, material.specular.color_image,
+                         material.skin_mask_image,       material.translucency_image};
+    if (std::find(std::begin(shown), std::end(shown), image) != std::end(shown)) return true;
+  }
+  return false;
+}
+
 std::array<int*, kMaterialImages> material_images(MaterialDesc& material) {
   ClearcoatDesc& coat = material.clearcoat;
   return {&material.base_color_image,      &material.metallic_roughness_image,

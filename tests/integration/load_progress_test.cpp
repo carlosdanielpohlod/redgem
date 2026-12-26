@@ -137,6 +137,27 @@ TEST_CASE("a background read says it is done once it is, and what it said never 
   CHECK(slot.progress() == doctest::Approx(kHalfDone));
 }
 
+TEST_CASE("a fallback nothing shows is not decoded, and one a material shows is") {
+  const auto bytes =
+      read_file_up_to(std::filesystem::path(test::fixture("images")) / "sniff.png", kMaxEncodedImageBytes);
+  REQUIRE(bytes.has_value());
+  SceneDesc scene;
+  scene.images = {ImageData{*bytes, ".png"}, ImageData{*bytes, ".png"}};
+  scene.images[0].unshown_fallback = true;  // its texture shows its KTX2 picture instead
+  MaterialDesc material;
+  material.base_color_image = 1;
+  scene.materials = {material};
+  decode_scene_pictures(scene);
+  REQUIRE(scene.decoded_images.size() == 2);
+  CHECK(scene.decoded_images[0].empty());
+  CHECK_FALSE(scene.decoded_images[0].unreadable);
+  CHECK_FALSE(scene.decoded_images[1].empty());
+  // Shown after all (as in the editor): it is decoded like any other picture.
+  scene.materials[0].base_color_image = 0;
+  decode_scene_pictures(scene);
+  CHECK_FALSE(scene.decoded_images[0].empty());
+}
+
 TEST_CASE("decoding a scene's pictures says the share decoded after each") {
   const auto bytes =
       read_file_up_to(std::filesystem::path(test::fixture("images")) / "sniff.png", kMaxEncodedImageBytes);

@@ -88,3 +88,24 @@ TEST_CASE("a KTX2 base color and emission draw their source colors") {
   CHECK(picture.find(red).count > kVisiblePixels);
   CHECK(picture.find(blue).count > kVisiblePixels);
 }
+
+TEST_CASE("the plain fallback of a texture showing its KTX2 picture is not uploaded") {
+  RenderStage stage;
+  const auto fallback = read_file_up_to(test::fixture("images/sniff.png"), kMaxEncodedImageBytes);
+  REQUIRE(fallback.has_value());
+  SceneDesc desc;
+  desc.images = {ImageData{*fallback, ".png"}, ImageData{ktx2_bytes("etc1s_opaque"), ".ktx2"}};
+  desc.images[0].unshown_fallback = true;
+  MaterialDesc material;
+  material.base_color_image = 1;
+  desc.materials = {material};
+  stage.upload(desc);
+  CHECK(stage.scene_texture(0).id == 0);
+  CHECK(stage.scene_texture(1).id != 0);
+  // Both pictures are dealt with, so both files' bytes may be let go.
+  CHECK(stage.scene_texture_count() == desc.images.size());
+  // Shown after all (as in the editor): it goes up on the next sync.
+  desc.materials[0].base_color_image = 0;
+  stage.sync(desc);
+  CHECK(stage.scene_texture(0).id != 0);
+}

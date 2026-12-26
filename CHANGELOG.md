@@ -47,6 +47,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   is heard only 0.4 as far (`Perception::MUFFLED` of its reach) instead of through the wall at
   full reach. Moving bodies and characters do not muffle, and a noise near enough is still heard
   through the wall.
+- The plain fallback of a texture that shows its KTX2 picture (`KHR_texture_basisu`) is no longer
+  decoded or uploaded, and no longer counts as decoded memory in the scene memory budget. A
+  fallback whose KTX2 picture the engine cannot read is still shown as before.
 
 ### Fixed
 
