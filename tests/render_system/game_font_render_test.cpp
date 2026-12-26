@@ -237,9 +237,9 @@ TEST_CASE("the faces of a chain line up on the first usable face's baseline") {
   fonts.set_directory(files.folder);
   const auto glyph_top = [&fonts](const std::string& chain, const std::string& text) {
     const auto pieces = fonts.layout(chain, text, kTallText, 0.0f);
-    CHECK(pieces.size() == 1);
-    CHECK(!pieces.empty() && pieces[0].glyphs.size() == 1);
-    return pieces.empty() || pieces[0].glyphs.empty() ? 0.0f : pieces[0].glyphs[0].at.y;
+    const bool one_glyph = pieces.size() == 1 && pieces[0].glyphs.size() == 1;
+    CHECK(one_glyph);
+    return one_glyph ? pieces[0].glyphs[0].at.y : 0.0f;
   };
   const float block_alone = glyph_top("mono", kFullBlock);
   CHECK(glyph_top("latin:mono", kFullBlock) - block_alone == doctest::Approx(kBaselineMove).epsilon(kRoundedShares));
