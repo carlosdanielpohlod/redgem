@@ -42,7 +42,7 @@ struct ImageData {
   // A KTX2 picture's transcoder, opened as the scene is read (to fall back when it refuses the
   // data) and kept for the upload, which transcodes from the same opening; let go with the
   // bytes. Mutable because the read and the upload both meet the picture as const.
-  mutable std::optional<OpenKtx2> ktx2_transcoder;
+  mutable std::optional<OpenKtx2> ktx2_transcoder{};
 };
 
 // Lets go of the file bytes of the first `count` pictures (those the graphics card holds by now),
