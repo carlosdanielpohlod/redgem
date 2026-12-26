@@ -52,6 +52,32 @@ bool shows_ktx2(const std::vector<ImageData>& images, int ktx2, const cgltf_text
   return readable_ktx2(images, ktx2) || fallback_image(texture) == nullptr;
 }
 
+// The fallback picture of `texture` that no material shows because the texture shows its KTX2
+// one instead, as an image number; kNoIndex when there is none. A fallback another texture or
+// material does show is not one, and neither is one whose KTX2 picture was refused: that texture
+// shows its fallback, so a material using it shows the fallback too.
+int unshown_fallback_of(const cgltf_texture& texture, const cgltf_data& data, const std::vector<ImageData>& images,
+                        const std::vector<MaterialDesc>& materials) {
+  if (!has_basisu_image(texture)) return kNoIndex;
+  const int ktx2 = static_cast<int>(texture.basisu_image - data.images);
+  if (!shows_ktx2(images, ktx2, texture)) return kNoIndex;
+  const cgltf_image* fallback = fallback_image(texture);
+  if (fallback == nullptr) return kNoIndex;
+  const int image = static_cast<int>(fallback - data.images);
+  if (image == ktx2 || !is_index_of(image, images.size())) return kNoIndex;
+  return picture_shown(materials, image) ? kNoIndex : image;
+}
+
+// Marks each such fallback (ImageData::unshown_fallback), so it is not decoded, uploaded or
+// counted as decoded memory.
+void mark_unshown_fallbacks(const cgltf_data& data, std::vector<ImageData>& images,
+                            const std::vector<MaterialDesc>& materials) {
+  for (cgltf_size i = 0; i < data.textures_count; ++i) {
+    const int image = unshown_fallback_of(data.textures[i], data, images, materials);
+    if (image != kNoIndex) images[static_cast<std::size_t>(image)].unshown_fallback = true;
+  }
+}
+
 std::vector<std::uint8_t> embedded_bytes(const cgltf_buffer_view& view) {
   const auto* bytes = static_cast<const std::uint8_t*>(cgltf_buffer_view_data(&view));
   if (bytes == nullptr) return {};
@@ -340,6 +366,7 @@ void GltfReader::load_materials() {
   for (cgltf_size i = 0; i < data_.materials_count; ++i) {
     result_.scene.materials.push_back(load_material(data_.materials[i]));
   }
+  mark_unshown_fallbacks(data_, result_.scene.images, result_.scene.materials);
 }
 
 }  // namespace redgem

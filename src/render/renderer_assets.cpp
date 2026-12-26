@@ -224,9 +224,16 @@ bool has_decoded(const SceneDesc& desc, std::size_t image) {
   return image < desc.decoded_images.size() && !desc.decoded_images[image].empty();
 }
 
+// Whether a picture is a fallback nothing shows because its texture shows its KTX2 one instead:
+// it is not sent to the card at all. (One a material has come to show, in the editor, is sent.)
+bool unshown_fallback(const SceneDesc& desc, std::size_t image) {
+  return desc.images[image].unshown_fallback && !picture_shown(desc.materials, static_cast<int>(image));
+}
+
 // Roughly what a picture sends: its pixels and their smaller copies, or its file's bytes when it
-// was not decoded yet.
+// was not decoded yet. One that is not sent sends nothing.
 std::size_t picture_bytes(const SceneDesc& desc, std::size_t image) {
+  if (unshown_fallback(desc, image)) return 0;
   if (has_decoded(desc, image)) return decoded_bytes(desc.decoded_images[image]);
   return desc.images[image].encoded.size();
 }
@@ -240,9 +247,9 @@ Texture2D Renderer::scene_texture(int image) const {
 }
 
 std::size_t Renderer::scene_texture_count() const {
-  const auto& textures = impl_->textures;
-  const auto unloaded = std::find_if(textures.begin(), textures.end(), [](const Texture2D& t) { return !loaded(t); });
-  return static_cast<std::size_t>(unloaded - textures.begin());
+  // Every picture dealt with so far: on the card, or left off it as an unshown fallback (whose
+  // file's bytes may go with the others').
+  return impl_->textures.size();
 }
 
 std::uint64_t Renderer::scene_upload_count() const { return impl_->scene_uploads; }
@@ -256,10 +263,16 @@ void Renderer::end_scene_texture_use() {
 }
 
 void Renderer::Impl::upload_new_textures(const SceneDesc& desc) {
+  // A fallback left off the card while nothing showed it goes up once a material shows it.
+  for (std::size_t i = 0; i < textures.size() && i < desc.images.size(); ++i) {
+    if (!loaded(textures[i]) && desc.images[i].unshown_fallback && picture_shown(desc.materials, static_cast<int>(i)))
+      textures[i] = scene_picture(desc, i);
+  }
   for (std::size_t i = textures.size(); i < desc.images.size(); ++i) textures.push_back(scene_picture(desc, i));
 }
 
 Texture2D Renderer::Impl::scene_picture(const SceneDesc& desc, std::size_t image) {
+  if (unshown_fallback(desc, image)) return Texture2D{};
   static const DecodedPicture kNotDecoded;
   const bool decoded = image < desc.decoded_images.size();
   const PictureUse use = picture_use(desc.materials, static_cast<int>(image));

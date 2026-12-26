@@ -180,7 +180,10 @@ void decode_scene_pictures(SceneDesc& scene, const ProgressReport& on_progress) 
   scene.decoded_images.reserve(scene.images.size());
   const std::vector<PictureUse> uses = picture_uses(scene.materials, scene.images.size());
   for (std::size_t i = 0; i < scene.images.size(); ++i) {
-    scene.decoded_images.push_back(render_detail::decode_scene_picture(scene.images[i], uses[i]));
+    // A fallback nothing shows because its texture shows its KTX2 picture stays undecoded.
+    const bool unshown = scene.images[i].unshown_fallback && !picture_shown(scene.materials, static_cast<int>(i));
+    scene.decoded_images.push_back(unshown ? DecodedPicture{}
+                                           : render_detail::decode_scene_picture(scene.images[i], uses[i]));
     if (on_progress) on_progress(load_progress::share_of(i + 1, scene.images.size()));
   }
 }

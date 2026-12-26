@@ -60,7 +60,8 @@ class Renderer {
   void drop_staged();
   // Borrows an uploaded image for this frame, or returns an empty texture. Never unload it.
   Texture2D scene_texture(int image) const;
-  // How many of the scene's first pictures are on the card (up to the first that did not go up).
+  // How many of the scene's first pictures have been dealt with: on the card, or left off it as a
+  // fallback nothing shows (its texture shows its KTX2 picture instead).
   std::size_t scene_texture_count() const;
   std::uint64_t scene_upload_count() const;
   // Keep replaced scene textures alive until queued UI draws have finished.

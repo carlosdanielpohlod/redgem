@@ -117,7 +117,10 @@ std::uint64_t decoded_size(const ImageData& image) {
 
 std::uint64_t decoded_bytes(const std::vector<ImageData>& images) {
   std::uint64_t bytes = 0;
-  for (const ImageData& image : images) bytes = plus(bytes, decoded_size(image));
+  for (const ImageData& image : images) {
+    // A fallback nothing shows because its texture shows its KTX2 picture is never decoded.
+    if (!image.unshown_fallback) bytes = plus(bytes, decoded_size(image));
+  }
   return bytes;
 }
 

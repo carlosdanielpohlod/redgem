@@ -54,6 +54,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - A scene KTX2 texture's transcoder is opened once, as the scene is read, and kept with the
   picture for its upload, instead of being opened again there (and again for every material
   slot that shows it while reading). Nothing drawn changes.
+- The plain fallback of a texture that shows its KTX2 picture (`KHR_texture_basisu`) is no longer
+  decoded or uploaded, and no longer counts as decoded memory in the scene memory budget. A
+  fallback whose KTX2 picture the engine cannot read is still shown as before.
 
 ### Fixed
 

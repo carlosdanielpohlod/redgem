@@ -351,6 +351,29 @@ TEST_CASE("glTF KHR_texture_basisu shows its KTX2 picture over the plain fallbac
   REQUIRE(loaded.scene.images.size() == 2);
   CHECK(loaded.scene.images[1].file_extension == ".ktx2");
   CHECK(starts_as_ktx2(loaded.scene.images[1].encoded.data(), loaded.scene.images[1].encoded.size()));
+  // The plain fallback is still listed, but marked unshown: it is not decoded, uploaded or
+  // counted as decoded memory, so only the KTX2 picture counts.
+  CHECK(loaded.scene.images[kFallbackImage].unshown_fallback);
+  CHECK_FALSE(loaded.scene.images[kKtx2Image].unshown_fallback);
+  CHECK_FALSE(loaded.scene.images[kFallbackImage].encoded.empty());
+  CHECK(gltf_budget::decoded_bytes(loaded.scene.images) ==
+        counted_bytes(ImageSize{kAlphaSide, kAlphaSide}, kAlphaLevels));
+  std::vector<ImageData> both = loaded.scene.images;
+  both[kFallbackImage].unshown_fallback = false;
+  CHECK(gltf_budget::decoded_bytes(both) > gltf_budget::decoded_bytes(loaded.scene.images));
+}
+
+TEST_CASE("a plain fallback another material shows is not left unshown") {
+  Ktx2Scene scene;
+  auto doc = basisu_scene();
+  doc["textures"].push_back({{"source", kFallbackImage}});
+  doc["materials"].push_back({{"pbrMetallicRoughness", {{"baseColorTexture", {{"index", 1}}}}}});
+  const auto loaded = scene.load(doc);
+  REQUIRE_MESSAGE(loaded.ok, loaded.error);
+  REQUIRE(loaded.scene.materials.size() == 2);
+  CHECK(loaded.scene.materials[0].base_color_image == kKtx2Image);
+  CHECK(loaded.scene.materials[1].base_color_image == kFallbackImage);
+  CHECK_FALSE(loaded.scene.images[kFallbackImage].unshown_fallback);
 }
 
 TEST_CASE("a KTX2 picture the engine cannot read leaves the texture its fallback, when it has one") {
@@ -380,4 +403,9 @@ TEST_CASE("a KTX2 picture the engine cannot read leaves the texture its fallback
   REQUIRE_MESSAGE(loaded.ok, loaded.error);
   REQUIRE(loaded.scene.materials.size() == 1);
   CHECK(loaded.scene.materials[0].base_color_image == shown);
+  // The fallback is what shows (or there is none): it is not marked unshown, so it is decoded,
+  // uploaded and counted as before.
+  REQUIRE(loaded.scene.images.size() == 2);
+  CHECK_FALSE(loaded.scene.images[kFallbackImage].unshown_fallback);
+  if (shown == kFallbackImage) CHECK(gltf_budget::decoded_bytes(loaded.scene.images) > 0);
 }

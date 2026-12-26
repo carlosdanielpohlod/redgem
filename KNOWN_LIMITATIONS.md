@@ -320,10 +320,11 @@ the same pull request.
   the Inspector has no plain fallback (the saved file requires `KHR_texture_basisu`), and one
   bigger than its import settings' `max_size` is refused there, as it cannot be scaled down.
   Elsewhere (`UI.image`, particle and sky pictures) a `.ktx2` file is decoded to RGBA8. A scene
-  loads every image it lists, so the plain fallback of a texture that shows its KTX2 picture is
-  uploaded (and counted) too. The
-  scene memory budget counts a KTX2 picture that goes up compressed at the largest compressed
-  format's size over its levels (an opaque one on BC1 or ETC1 takes half that on the card), and
+  still lists and reads every image it names, but the fallback of a texture that shows its KTX2
+  picture is not decoded or uploaded, and does not count as decoded memory in the scene memory
+  budget; its file's bytes still count toward loading the scene. The scene memory budget counts
+  a KTX2 picture that goes up compressed at the largest compressed format's size over its levels
+  (an opaque one on BC1 or ETC1 takes half that on the card), and
   one on a card that takes no compressed format still counts compressed though it goes up as
   RGBA8. A PNG, JPEG or WebP picture a game compresses automatically still counts at its decoded
   RGBA8 size in that budget: it is decoded on the CPU before it is encoded, so the budget counts

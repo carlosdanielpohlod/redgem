@@ -72,6 +72,7 @@ class RenderStage {
   void begin_scene_texture_use() { renderer_->begin_scene_texture_use(); }
   void end_scene_texture_use() { renderer_->end_scene_texture_use(); }
   Texture2D scene_texture(int image) const { return renderer_->scene_texture(image); }
+  std::size_t scene_texture_count() const { return renderer_->scene_texture_count(); }
   // Where the scene's pictures (a sky picture) and its particles' are looked for.
   void set_images_dir(const std::filesystem::path& dir) { renderer_->set_images_dir(dir); }
   // The decals the next draws show; null for none.
