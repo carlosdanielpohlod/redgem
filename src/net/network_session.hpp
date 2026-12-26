@@ -263,6 +263,11 @@ class NetworkSession {
   // What the network does to the datagrams this machine sends from now on: some lost, some sent
   // twice or late, or none getting through (UDP blocked). For the engine's tests, and game_net.
   void impair_datagrams(const DatagramImpairment& impairment);
+  // What the network does to the datagrams that arrive here from now on: some lost, every one
+  // held the delay (varying by the jitter), or none getting through. A guest's own link, on
+  // what the host or the server sends that guest: each guest's link its own, where what the
+  // host sends would otherwise meet the same network on its way to every guest.
+  void impair_incoming_datagrams(const DatagramImpairment& impairment);
   // Sends this machine's datagrams from another UDP port, as a router that maps it anew would.
   void move_datagram_port();
   // What the host dropped of the others' input commands in this game (oversized ones here, and
@@ -735,7 +740,8 @@ class NetworkSession {
   // On a dedicated server's room: its way to the server's UDP port, and that as impaired.
   std::unique_ptr<RoomDatagrams> served_udp_;
   std::unique_ptr<ImpairedLink> served_out_;
-  DatagramImpairment impairment_;  // what impair_datagrams said last
+  DatagramImpairment impairment_;           // what impair_datagrams said last
+  DatagramImpairment incoming_impairment_;  // ... and impair_incoming_datagrams
   bool unreliable_turn_ = false;   // a message that came over datagrams is being handled
   // A guest's input commands sent over datagrams and not acked yet (the newest kRepeatedInputs).
   struct UnackedInput {

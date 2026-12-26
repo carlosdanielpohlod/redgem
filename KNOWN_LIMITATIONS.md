@@ -1191,11 +1191,10 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   objects the editor imported (they carry `model_file`).
 - MCP's `game_net` plays in real time, so 600 frames take ten seconds. Its lag and jitter are
   in whole frames (a 100 ms link at 60 Hz holds what it carries six frames, give or take the
-  jitter), and they hold the datagrams too: a guest's poses and input commands are held its
-  link's lag, varying by its jitter from datagram to datagram. A guest's own `guest_links` drop
-  drops what that guest sends; what the host or the server sends is held the run's lag and
-  jitter and drops at the run's `drop_percent`, the same to every guest. What goes over TCP is
-  never dropped, as a retransmission would deliver it in the end. While it plays, the
+  jitter), and they hold the datagrams too, each way on a guest's link: poses and input
+  commands are held that link's lag, varying by its jitter from datagram to datagram, and drop
+  at its `drop_percent`, whichever machine sent them. What goes over TCP is never dropped, as
+  a retransmission would deliver it in the end. While it plays, the
   host's or the server's port listens on every network of the computer, as a hosted game's does.
   Its dedicated server opens one room, so `players` past the game's `network.max_players` are
   turned away, not given a room of their own.

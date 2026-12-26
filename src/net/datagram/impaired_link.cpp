@@ -1,6 +1,7 @@
 #include "net/datagram/impaired_link.hpp"
 
 #include <algorithm>
+#include <utility>
 
 namespace redgem::net {
 
@@ -44,7 +45,37 @@ void ImpairedLink::turn() {
   }
 }
 
+std::optional<stun::Datagram> ImpairedLink::receive() {
+  if (arrived_.empty() && incoming_clean()) return inner_.receive();
+  // What has arrived is taken in, lost or held as the incoming impairment says, and the first
+  // of it that is due goes on: a shorter hold lets a later datagram past an earlier one, as on
+  // a real network.
+  while (std::optional<stun::Datagram> arrived = inner_.receive()) {
+    if (incoming_.blocked || happens_incoming(incoming_.lost)) continue;
+    arrived_.push_back({turn_ + next_incoming_delay(), std::move(*arrived)});
+  }
+  for (auto waiting = arrived_.begin(); waiting != arrived_.end(); ++waiting) {
+    if (waiting->due > turn_) continue;
+    stun::Datagram datagram = std::move(waiting->datagram);
+    arrived_.erase(waiting);
+    return datagram;
+  }
+  return std::nullopt;
+}
+
+bool ImpairedLink::incoming_clean() const {
+  return !incoming_.blocked && incoming_.lost <= 0.0f && incoming_.delay_turns <= 0 && incoming_.jitter_turns <= 0;
+}
+
+int ImpairedLink::next_incoming_delay() {
+  if (incoming_.jitter_turns <= 0) return std::max(0, incoming_.delay_turns);
+  std::uniform_int_distribution<int> spread(-incoming_.jitter_turns, incoming_.jitter_turns);
+  return std::max(0, incoming_.delay_turns + spread(incoming_random_));
+}
+
 bool ImpairedLink::happens(float share) { return share > 0.0f && chance_(random_) < share; }
+
+bool ImpairedLink::happens_incoming(float share) { return share > 0.0f && chance_(incoming_random_) < share; }
 
 void ImpairedLink::send_held() {
   if (!held_) return;

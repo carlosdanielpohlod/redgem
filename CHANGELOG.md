@@ -102,8 +102,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - MCP's `game_net` takes `guest_links`: a list in guest order, an entry a guest at most, each
   entry any of `latency_ms`, `jitter_ms` and `drop_percent` in place of the run's settings (a
   field left out, and a guest past the list, keep the run's), so a far, lossy guest can play
-  beside a near, clean one. A guest's own `drop_percent` drops the datagrams that guest sends;
-  the host's or the server's keep the run's. The answer says what each guest's link did.
+  beside a near, clean one. A guest's settings are its link's, each way: its `drop_percent`
+  drops the datagrams that guest sends and the ones the host or the server sends that guest
+  alike. The answer says what each guest's link did.
 - `redgem assets` (and MCP `asset_search`) finds a script by a constant it assigns from
   `Class.new`, `Struct.new` or `Module.new` (`Point = Struct.new(:x, :y)`), as it already did
   by its `class` and `module` lines, still without running the script.
@@ -278,11 +279,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - MCP's `game_query` `physics` counts every joint, whoever made it: the scene's objects' and
   the ones scripts made with `Physics.joint`, how many broke, and how many of the scene's
   objects' scripts removed.
-- MCP's `game_net` holds the datagrams too: a guest's poses and input commands are held its
-  link's `latency_ms`, varying by its `jitter_ms` from datagram to datagram (its `guest_links`
-  settings, when given), and the host's or the server's are held the run's lag and jitter, the
-  same to every guest, as their `drop_percent` already was. The answer says what the host's or
-  the server's datagrams met when the guests have settings of their own.
+- MCP's `game_net` holds the datagrams too, each way on a guest's link: poses and input
+  commands are held that link's `latency_ms`, varying by its `jitter_ms` from datagram to
+  datagram (its `guest_links` settings, when given), whichever machine sent them, as their
+  `drop_percent` already was. The answer says what each guest's link did.
 - `redgem assets` (and MCP `asset_search`) finds a model (a prefab too) by the names of the
   meshes inside it, read from its glTF (a `.gltf` file, or a `.glb` file's JSON chunk) without
   loading it, as it already found a script by the classes it defines.
