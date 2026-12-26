@@ -1,6 +1,6 @@
 # The menu's controls page, reached from its settings screen: which player's bindings it shows (a
 # choice at the top), then a row for each action and each side of each axis (see
-# GameMenu::ControlsPage), its keys in two cells and its gamepad buttons in two more. Up and down
+# GameMenu::ControlsPage), its keys in three cells and its gamepad buttons in two more. Up and down
 # move between the rows, left and right between a row's cells; Enter, a gamepad's A or a click on a
 # cell waits for the key or button that takes its place (Escape or a gamepad's Back calls that off,
 # and B too for a keys' cell); a click also moves the focus there. Delete, Backspace or a gamepad's
@@ -12,10 +12,10 @@
 # the focused one), a cell with a conflict in colors.conflict.
 class GameMenu < Behaviour
   class ControlsScreen < Screen
-    ROW_WIDTH = 720
+    ROW_WIDTH = 760
     ROW_HEIGHT = 36
     ROW_GAP = 6
-    LABEL_SHARE = 0.3         # how much of a row its name takes, on the left; the cells share the rest
+    LABEL_SHARE = 0.26        # how much of a row its name takes, on the left; the cells share the rest
     CELL_GAP = 8              # pixels between a row's name and its cells, and between the cells
     LINE_HEIGHT = 30          # pixels the column captions take above the rows, and the note under them
     CONFLICT_MARK = " !".freeze
@@ -95,7 +95,8 @@ class GameMenu < Behaviour
     def captions(y)
       size = @menu.scaled(UI.theme[:sizes, :caption])
       [I18n.t("game.controls.keyboard"), I18n.t("game.controls.gamepad")].each_with_index do |caption, column|
-        UI.text(caption, x: cell_x(column * ControlsPage::SLOTS), y: y, size: size, color: UI.theme[:colors, :caption])
+        x = cell_x(ControlsPage::SLOTS.first(column).sum)
+        UI.text(caption, x: x, y: y, size: size, color: UI.theme[:colors, :caption])
       end
     end
 

@@ -722,13 +722,13 @@ Each line is a gap, not a promise of how it will be closed.
   marked experimental: its keys may still change. The Menu panel's preview runs in the game played
   (Play): a script's `GameMenu.theme =` or `screen.theme =` goes over the panel's keys there, and
   what a game draws itself (`on_draw_button`, `on_draw_background`) the panel cannot change.
-- The menu's controls page has two cells of keys and two of buttons on a row: a third key for one
-  action comes only from a game's script (`Input.bind`), and shows in the row's second cell, which
-  rebinding replaces whole. Keys are listed before mouse buttons, whatever cell caught them. It
-  lists every action and axis the game declared. Gamepads cannot rumble (raylib 5.5 has no
-  vibration on desktops nor on Android): `Input.rumble` is a hook that does nothing and
-  `Input.rumble?` is false. A capture catches keys, mouse buttons, the
-  wheel and gamepad buttons, not sticks, triggers or mouse movement. Keys are named for their place
+- The menu's controls page has three cells of keys and two of buttons on a row: a fourth key (or a
+  third button) for one action comes only from a game's script (`Input.bind`), and shows in the
+  row's last cell of its kind, which rebinding replaces whole. Keys are listed before mouse
+  buttons, whatever cell caught them. It lists every action and axis the game declared. Gamepads
+  cannot rumble (raylib 5.5 has no vibration on desktops nor on Android): `Input.rumble` is a hook
+  that does nothing and `Input.rumble?` is false. A capture catches keys, mouse buttons, the wheel
+  and gamepad buttons, not sticks, triggers or mouse movement. Keys are named for their place
   on a US keyboard, and the page shows them by those names whatever the layout types.
 - A text field shows an input method's composition (its pre-edit text, underlined) while a word
   is being composed, and the committed text joins the field's. On Windows the composition is read

@@ -34,6 +34,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- The menu's controls page has a third cell for a row's keys, beside the two it had (and the two
+  for gamepad buttons): a third key a game bound shows in a cell of its own, and rebinding or
+  clearing that cell leaves the first two keys in their places. A fourth key still shares the
+  third cell, which rebinding replaces whole.
 - Scripts run on mruby 4.1.1 (was 3.4.0): the Prism compiler in place of lrama, pattern
   matching (`case`/`in`) and the 4.x language fixes. What a script can reach is unchanged:
   mruby 4.1's new `Regexp`, which its stdlib gembox would have handed to scripts, is left out,

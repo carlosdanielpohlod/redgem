@@ -1,9 +1,10 @@
 # What the menu's controls page holds and does, apart from how it is drawn (see
 # GameMenu::ControlsScreen): a row for each of the game's actions and for each side of each of its
 # axes, for one player at a time. Each row has two columns, the player's keys and mouse buttons, and
-# their gamepad buttons, and each column SLOTS cells: its first binding, its second (W and Up), the
-# last cell showing any more a game bound. Rebinding a cell waits for the next key, mouse button or
-# wheel turn (a keys' cell) or gamepad button (a buttons' cell) pressed, and that one takes the
+# their gamepad buttons, and each column its SLOTS cells (three of keys, two of buttons): its first
+# binding, its second (W and Up), a third key, the last cell showing any more a game bound.
+# Rebinding a cell waits for the next key, mouse button or wheel turn (a keys' cell) or gamepad
+# button (a buttons' cell) pressed, and that one takes the
 # place of what the cell had; the row's other cells keep their own, in their places. Clearing a
 # cell takes its bindings away. The click that asked for the wait is not taken for the binding, and
 # the one caught clicks nothing on the page; a click while a buttons' cell waits works the page as
@@ -16,12 +17,14 @@ class GameMenu < Behaviour
   class ControlsPage
     KEYS = 0       # the cell of a row's keys and mouse buttons
     BUTTONS = 1    # the cell of its gamepad buttons
-    SLOTS = 2      # cells a column has on each row: the first binding, then the second and any more
+    SLOTS = [3, 2].freeze # cells a column has on a row, keys then buttons: one binding each, the last any more
     FIRST_SLOT = 0
     SLOT_BINDINGS = 1   # how many bindings a cell holds, but the last (which holds the rest)
     WAITING_COLUMN = 1  # where `waiting` ([row, column, slot]) holds its column
     # A row's cells, left to right: [column, slot].
-    CELLS = [KEYS, BUTTONS].flat_map { |column| (FIRST_SLOT...SLOTS).map { |slot| [column, slot].freeze } }.freeze
+    CELLS = [KEYS, BUTTONS].flat_map do |column|
+      (FIRST_SLOT...SLOTS.fetch(column)).map { |slot| [column, slot].freeze }
+    end.freeze
     # What the bindings of each cell start with.
     PREFIXES = [[Input::KEY_PREFIX, Input::MOUSE_PREFIX].freeze, [Input::PAD_PREFIX].freeze].freeze
     SIDES = %i[negative positive].freeze
@@ -73,7 +76,7 @@ class GameMenu < Behaviour
     # from there on.
     def slot_bindings(row, column, slot)
       all = bindings(row, column)
-      last_slot?(slot) ? all.drop(slot) : Array(all[slot])
+      last_slot?(column, slot) ? all.drop(slot) : Array(all[slot])
     end
 
     # What a cell shows (or, with no slot, a whole column): its bindings by name, or "None". An
@@ -176,14 +179,14 @@ class GameMenu < Behaviour
       return if now.include?(binding)
 
       unbind_all(row, now)
-      put(now, slot, binding).each { |one| Input.bind(row.name, one, side: row.side, pad: @player) }
+      put(now, column, slot, binding).each { |one| Input.bind(row.name, one, side: row.side, pad: @player) }
     end
 
     # A column's bindings with a slot's taken by `binding` (a slot past the last binding: added at
     # the end).
-    def put(now, slot, binding)
+    def put(now, column, slot, binding)
       wanted = now.dup
-      wanted[[slot, now.size].min, last_slot?(slot) ? now.size : SLOT_BINDINGS] = [binding]
+      wanted[[slot, now.size].min, last_slot?(column, slot) ? now.size : SLOT_BINDINGS] = [binding]
       wanted
     end
 
@@ -192,7 +195,7 @@ class GameMenu < Behaviour
     end
 
     def shown(row, column, slot) = slot.nil? ? bindings(row, column) : slot_bindings(row, column, slot)
-    def last_slot?(slot) = slot == SLOTS - 1
+    def last_slot?(column, slot) = slot == SLOTS.fetch(column) - 1
     def row_bindings(row) = bindings(row, KEYS) + bindings(row, BUTTONS)
     def stick_of(row) = row.side && Input.axis_stick(row.name)
 
