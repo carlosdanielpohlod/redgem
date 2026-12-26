@@ -24,6 +24,9 @@ void NetworkSession::accept_newcomers() {
   for (Socket guest; listener_.accept(guest) == IoStatus::Ok;) {
     // (Too many waiting already: the newcomer is hung up on.)
     if (!room_to_wait(guest.peer_address())) continue;
+    // A handshake costs a key exchange and a signature: one address may start only so many.
+    // (Plaintext has no handshake to spend, and only the engine's tests use it.)
+    if (identity_ != nullptr && !handshakes_.may_handshake(guest.peer_address())) continue;
     // Let in when it says hello (see admit), if the game has room.
     add_link(Connection::accepted(std::move(guest), kMaxPendingBytes, identity_), 0);
   }

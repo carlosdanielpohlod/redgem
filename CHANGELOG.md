@@ -26,6 +26,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - Light through a leaf takes `KHR_materials_diffuse_transmission`'s color factor as its tint, on
   the leaf and on a far tree's impostor alike, even where a custom `translucency_map` wins over
   the extension's texture.
+- TLS handshakes are limited per address on a relay, a dedicated server and a hosted game: a
+  burst of twice the machines one address may hold (at least 48), then an eighth of that number
+  a second (at least 8), so a flood of connections from one address cannot make it spend a key
+  exchange and a signature on each. A party behind one address joining or reconnecting together
+  stays under it, and raising `--per-address` raises it too.
 
 ### Changed
 

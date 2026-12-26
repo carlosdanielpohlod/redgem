@@ -8,6 +8,7 @@
 
 #include "net/rooms/code_guessers.hpp"
 #include "net/connection.hpp"
+#include "net/handshake_allowance.hpp"
 #include "net/socket/socket.hpp"
 
 namespace redgem::net {
@@ -75,6 +76,7 @@ class Lobby {
   std::shared_ptr<const TlsIdentity> identity_;  // null: plaintext
   std::vector<Newcomer> newcomers_;
   CodeGuessers guessers_;
+  HandshakeAllowance handshakes_;  // TLS handshakes one address may start (encrypted only)
   int connections_per_address_ = kDefaultConnectionsPerAddress;
 };
 

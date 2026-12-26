@@ -303,6 +303,7 @@ redgem_add_library(redgem_net
   net/network_session_reconnect.cpp
   net/resume_token.cpp
   net/rooms/room_codes.cpp
+  net/handshake_allowance.cpp
   net/rooms/code_guessers.cpp
   net/rooms/lobby.cpp
   net/discovery/nearby_games.cpp

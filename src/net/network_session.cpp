@@ -55,6 +55,8 @@ bool NetworkSession::host(std::uint16_t port, std::string& error, int waiting_pe
   if (!listener_.valid()) return false;
   port_ = listener_.local_port();
   identity_ = std::move(identity);
+  // Sized for a whole room behind one address, or as many waiting as the game allows there.
+  handshakes_.reset(std::max(room_size_, waiting_per_address_));
   open_datagrams(port_);
   start_hosting();
   return true;

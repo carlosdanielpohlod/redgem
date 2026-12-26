@@ -1062,8 +1062,11 @@ Each line is a gap, not a promise of how it will be closed.
 - No certificate rotation or revocation: a relay or server that loses its data folder (or its key)
   gets a new fingerprint, and games that pinned the old one refuse it until they are updated.
   Its certificate is self-signed, valid until 2099, and not checked against any authority.
-- A TLS handshake costs the relay and the server some CPU (an ECDHE key exchange and an ECDSA
-  signature): a flood of handshakes is limited only by the connections each address may hold.
+- A TLS handshake costs the relay, the server and a hosted game some CPU (an ECDHE key exchange
+  and an ECDSA signature): one address may start a burst of twice the machines it may hold (at
+  least 48), then an eighth of that number a second (at least 8), and connections past that are
+  hung up on before their handshake. A flood spread over many addresses is still bounded only
+  by the connections each may hold and the machines served at once.
 - Finding games on the local network (`Network.search`) is not authenticated: any machine there
   can announce a game.
 - Plaintext is kept only inside the engine, for its own tests of the protocol: a game, the relay

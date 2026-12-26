@@ -38,7 +38,11 @@ below. The same goes for a [relay](scripting/multiplayer.md#over-the-internet-ro
 | `--status-log` | None | Writes the status to the log every so many seconds |
 
 It writes what happens to its output (rooms opened and closed, how many players) and stops
-cleanly on Ctrl+C or `SIGTERM`: every room is closed and its players are told.
+cleanly on Ctrl+C or `SIGTERM`: every room is closed and its players are told. How many TLS
+handshakes one address may start is limited too: a burst of twice `--per-address` (at least
+48), then an eighth of it a second (at least 8), and connections past that are hung up on
+before their handshake, so a flood from one address cannot make the server spend a key
+exchange and a signature on each.
 
 Every connection is encrypted. The first time it starts, the server makes a TLS identity of its own
 in its data folder (`tls-certificate.pem`, and `tls-private-key.pem`, readable by its owner only)
