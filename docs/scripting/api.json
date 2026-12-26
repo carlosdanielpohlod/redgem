@@ -11,6 +11,7 @@
     "Camera::Follow",
     "Camera::Rig",
     "Camera::Shake",
+    "Camera::Wipe",
     "Dialogue::Rules",
     "GameMenu::BindingNames",
     "GameMenu::CameraPath",
