@@ -50,6 +50,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Fixed
 
+- The faces of a font chain (`UI.font = [:latin, :cjk, :emoji]`) now line up on the first
+  usable face's baseline, instead of each starting at the top of the line, so fallback letters
+  no longer sit higher or lower than the letters around them.
 - Right-to-left text longer than 64 KB is now put in its order on screen, like shorter text,
   instead of being drawn as written.
 - A touch screen's stick and buttons follow the player's interface size (`Settings.ui_scale`),
