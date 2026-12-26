@@ -12,10 +12,7 @@ void RelayServer::accept_newcomers() {
   Socket guest;
   IoStatus taken = listener_.accept(guest);
   for (; taken == IoStatus::Ok; taken = listener_.accept(guest)) {
-    if (!room_for(guest.peer_address())) continue;  // hung up on
-    // A handshake costs a key exchange and a signature: one address may start only so many.
-    // (Plaintext has no handshake to spend, and only the engine's tests use it.)
-    if (identity_ != nullptr && !handshakes_.may_handshake(guest.peer_address())) continue;
+    if (!may_connect(guest.peer_address())) continue;  // hung up on
     auto member = std::make_unique<Member>();
     member->connection = Connection::accepted(std::move(guest), kMaxPendingPerServed, identity_);
     member->connection.gather_writes();  // (sent at the end of each poll, see RelayServer::poll)
@@ -23,6 +20,13 @@ void RelayServer::accept_newcomers() {
   }
   // Someone is waiting and the system has no connection to give: asked again after a rest.
   if (taken == IoStatus::Closed) accept_rest_ = kAcceptRestSeconds;
+}
+
+bool RelayServer::may_connect(const std::string& address) {
+  if (!room_for(address)) return false;
+  // A handshake costs a key exchange and a signature: one address may start only so many.
+  // (Plaintext has no handshake to spend, and only the engine's tests use it.)
+  return identity_ == nullptr || handshakes_.may_handshake(address);
 }
 
 bool RelayServer::room_for(const std::string& address) const {

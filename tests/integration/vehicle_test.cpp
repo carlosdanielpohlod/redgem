@@ -210,9 +210,8 @@ TEST_CASE("a vehicle's drive, torque and suspension come from its props, and wro
   CHECK(diesel.warnings.size() == 1);
   CHECK(diesel.vehicle.redline_rpm == doctest::Approx(config::kVehicleRedlineRpm));
   CHECK(diesel.vehicle.shift_up_rpm == doctest::Approx(config::kVehicleShiftUpRpm));
-  const BodyConfig hunting = body_config_from_props({{"body", std::string("vehicle")},
-                                                     {"shift_up_rpm", kLateShiftDown},
-                                                     {"shift_down_rpm", kLateShiftDown}});
+  const BodyConfig hunting = body_config_from_props(
+      {{"body", std::string("vehicle")}, {"shift_up_rpm", kLateShiftDown}, {"shift_down_rpm", kLateShiftDown}});
   CHECK(hunting.warnings.size() == 1);
   CHECK(hunting.vehicle.shift_up_rpm == doctest::Approx(config::kVehicleShiftUpRpm));
   CHECK(hunting.vehicle.shift_down_rpm == doctest::Approx(config::kVehicleShiftDownRpm));

@@ -202,7 +202,8 @@ class RelayServer {
   void accept_newcomers();
   // Whether it rests from newcomers now (see kAcceptRestSeconds).
   bool resting() const { return accept_rest_ > 0.0f; }
-  // Whether one more machine from `address` may connect.
+  // Whether one more machine from `address` may connect, and may start its handshake now.
+  bool may_connect(const std::string& address);
   bool room_for(const std::string& address) const;
   int connections_from(const std::string& address) const;
   int rooms_opened_by(const std::string& address) const;

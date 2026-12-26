@@ -45,15 +45,18 @@ void ImpairedLink::turn() {
   }
 }
 
-std::optional<stun::Datagram> ImpairedLink::receive() {
-  if (arrived_.empty() && incoming_clean()) return inner_.receive();
-  // What has arrived is taken in, lost or held as the incoming impairment says, and the first
-  // of it that is due goes on: a shorter hold lets a later datagram past an earlier one, as on
-  // a real network.
+void ImpairedLink::take_in_arrivals() {
   while (std::optional<stun::Datagram> arrived = inner_.receive()) {
     if (incoming_.blocked || happens_incoming(incoming_.lost)) continue;
     arrived_.push_back({turn_ + next_incoming_delay(), std::move(*arrived)});
   }
+}
+
+std::optional<stun::Datagram> ImpairedLink::receive() {
+  if (arrived_.empty() && incoming_clean()) return inner_.receive();
+  // The first of what arrived that is due goes on: a shorter hold lets a later datagram past an
+  // earlier one, as on a real network.
+  take_in_arrivals();
   for (auto waiting = arrived_.begin(); waiting != arrived_.end(); ++waiting) {
     if (waiting->due > turn_) continue;
     stun::Datagram datagram = std::move(waiting->datagram);
