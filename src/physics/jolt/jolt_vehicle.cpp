@@ -99,14 +99,20 @@ void torque_curve(const VehicleTuning& tuning, JPH::WheeledVehicleControllerSett
   curve.AddPoint(1.0f, tuning.high_rpm_torque);
 }
 
+// The engine: its most torque, idling at the usual revs and no faster than the redline, with
+// its torque curve.
+void engine(const VehicleTuning& tuning, JPH::WheeledVehicleControllerSettings& controller) {
+  controller.mEngine.mMaxTorque = tuning.engine_torque;
+  controller.mEngine.mMinRPM = config::kVehicleIdleRpm;
+  controller.mEngine.mMaxRPM = tuning.redline_rpm;
+  torque_curve(tuning, controller);
+}
+
 // An engine whose torque is shared equally between the axles it drives.
 JPH::Ref<JPH::WheeledVehicleControllerSettings> controller_settings(const std::vector<WheelDesc>& wheels,
                                                                     const VehicleTuning& tuning) {
   JPH::Ref<JPH::WheeledVehicleControllerSettings> controller = new JPH::WheeledVehicleControllerSettings();
-  controller->mEngine.mMaxTorque = tuning.engine_torque;
-  controller->mEngine.mMinRPM = config::kVehicleIdleRpm;
-  controller->mEngine.mMaxRPM = tuning.redline_rpm;
-  torque_curve(tuning, *controller);
+  engine(tuning, *controller);
   gear_box(tuning, *controller);
   const std::vector<AxleLayout::Axle> driven = driven_axles(layout_axles(wheels), tuning.drive);
   const float torque_share = driven.empty() ? 0.0f : 1.0f / static_cast<float>(driven.size());
