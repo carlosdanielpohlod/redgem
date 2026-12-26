@@ -56,6 +56,16 @@ constexpr double kShortestGear = 10.0;  // against the usual first's 2.66: the r
 constexpr double kLatePeak = 0.95;
 // Of the default car's speed after the same time at full throttle.
 constexpr float kSlower = 0.8f;
+constexpr double kHighRedline = 9000.0;    // revs a minute, against the usual car's 6000
+constexpr double kLateShiftUp = 8000.0;    // the revs it shifts up at
+constexpr double kLateShiftDown = 3000.0;  // and down at
+constexpr double kDieselRedline = 3500.0;  // under the usual shift up, so on its own no gearbox
+constexpr double kLowRedline = 2000.0;     // in one short gear, the revs run out early
+constexpr double kLowShiftUp = 1800.0;
+constexpr double kLowShiftDown = 1200.0;
+constexpr double kEarlyShiftUp = 1500.0;    // shifts up almost at once, into top gear
+constexpr double kEarlyShiftDown = 1100.0;  // and stays there, bogging down
+constexpr float kBoggedDown = 0.85f;        // of the default car's speed after the same time
 
 Bounds box_bounds(Vec3 half) {
   Bounds bounds;
@@ -136,7 +146,10 @@ TEST_CASE("a vehicle's drive, torque and suspension come from its props, and wro
                                                    {"top_gear_ratio", kLongTopGear},
                                                    {"low_rpm_torque", kWeakLowTorque},
                                                    {"torque_peak_at", kEarlyPeak},
-                                                   {"high_rpm_torque", kFadingHighTorque}});
+                                                   {"high_rpm_torque", kFadingHighTorque},
+                                                   {"redline_rpm", kHighRedline},
+                                                   {"shift_up_rpm", kLateShiftUp},
+                                                   {"shift_down_rpm", kLateShiftDown}});
   CHECK(tuned.warnings.empty());
   CHECK(tuned.vehicle.drive == VehicleDrive::Rear);
   CHECK(tuned.vehicle.engine_torque == doctest::Approx(kWeakTorque));
@@ -151,12 +164,18 @@ TEST_CASE("a vehicle's drive, torque and suspension come from its props, and wro
   CHECK(tuned.vehicle.low_rpm_torque == doctest::Approx(kWeakLowTorque));
   CHECK(tuned.vehicle.torque_peak_at == doctest::Approx(kEarlyPeak));
   CHECK(tuned.vehicle.high_rpm_torque == doctest::Approx(kFadingHighTorque));
+  CHECK(tuned.vehicle.redline_rpm == doctest::Approx(kHighRedline));
+  CHECK(tuned.vehicle.shift_up_rpm == doctest::Approx(kLateShiftUp));
+  CHECK(tuned.vehicle.shift_down_rpm == doctest::Approx(kLateShiftDown));
   CHECK(standard.gear_count == config::kVehicleGearCount);
   CHECK(standard.first_gear_ratio == doctest::Approx(config::kVehicleFirstGearRatio));
   CHECK(standard.top_gear_ratio == doctest::Approx(config::kVehicleTopGearRatio));
   CHECK(standard.low_rpm_torque == doctest::Approx(config::kVehicleLowRpmTorque));
   CHECK(standard.torque_peak_at == doctest::Approx(config::kVehicleTorquePeakAt));
   CHECK(standard.high_rpm_torque == doctest::Approx(config::kVehicleHighRpmTorque));
+  CHECK(standard.redline_rpm == doctest::Approx(config::kVehicleRedlineRpm));
+  CHECK(standard.shift_up_rpm == doctest::Approx(config::kVehicleShiftUpRpm));
+  CHECK(standard.shift_down_rpm == doctest::Approx(config::kVehicleShiftDownRpm));
   const BodyConfig wrong = body_config_from_props({{"body", std::string("vehicle")},
                                                    {"drive", std::string("sideways")},
                                                    {"engine_torque", -1.0},
@@ -167,8 +186,11 @@ TEST_CASE("a vehicle's drive, torque and suspension come from its props, and wro
                                                    {"top_gear_ratio", kShortFirstGear},
                                                    {"low_rpm_torque", -0.1},
                                                    {"torque_peak_at", 1.0},
-                                                   {"high_rpm_torque", 2.0}});
-  CHECK(wrong.warnings.size() == 9);
+                                                   {"high_rpm_torque", 2.0},
+                                                   {"redline_rpm", 1000.0},
+                                                   {"shift_up_rpm", 99999.0},
+                                                   {"shift_down_rpm", 0.0}});
+  CHECK(wrong.warnings.size() == 12);
   CHECK(wrong.vehicle.gear_count == config::kVehicleGearCount);
   CHECK(wrong.vehicle.first_gear_ratio == doctest::Approx(config::kVehicleFirstGearRatio));
   CHECK(wrong.vehicle.top_gear_ratio == doctest::Approx(config::kVehicleTopGearRatio));
@@ -179,6 +201,21 @@ TEST_CASE("a vehicle's drive, torque and suspension come from its props, and wro
   CHECK(wrong.vehicle.drive == VehicleDrive::All);
   CHECK(wrong.vehicle.engine_torque == doctest::Approx(config::kVehicleEngineMaxTorque));
   CHECK(wrong.vehicle.suspension_damping == doctest::Approx(config::kVehicleSuspensionDamping));
+  CHECK(wrong.vehicle.redline_rpm == doctest::Approx(config::kVehicleRedlineRpm));
+  CHECK(wrong.vehicle.shift_up_rpm == doctest::Approx(config::kVehicleShiftUpRpm));
+  CHECK(wrong.vehicle.shift_down_rpm == doctest::Approx(config::kVehicleShiftDownRpm));
+  // A redline under the usual shift up, or shifting down where it shifts up, is no gearbox:
+  // all three revs go back to the usual car's, with a warning.
+  const BodyConfig diesel = body_config_from_props({{"body", std::string("vehicle")}, {"redline_rpm", kDieselRedline}});
+  CHECK(diesel.warnings.size() == 1);
+  CHECK(diesel.vehicle.redline_rpm == doctest::Approx(config::kVehicleRedlineRpm));
+  CHECK(diesel.vehicle.shift_up_rpm == doctest::Approx(config::kVehicleShiftUpRpm));
+  const BodyConfig hunting = body_config_from_props({{"body", std::string("vehicle")},
+                                                     {"shift_up_rpm", kLateShiftDown},
+                                                     {"shift_down_rpm", kLateShiftDown}});
+  CHECK(hunting.warnings.size() == 1);
+  CHECK(hunting.vehicle.shift_up_rpm == doctest::Approx(config::kVehicleShiftUpRpm));
+  CHECK(hunting.vehicle.shift_down_rpm == doctest::Approx(config::kVehicleShiftDownRpm));
 }
 
 TEST_CASE("a weaker engine drives slower, and a car driven by either axle alone still drives") {
@@ -224,6 +261,27 @@ TEST_CASE("one short gear and a late torque peak drive slower than the usual car
   CHECK(standard->vehicle_forward_speed(kCar) > kMinCruiseSpeed);
   CHECK(short_geared->vehicle_forward_speed(kCar) < standard->vehicle_forward_speed(kCar) * kSlower);
   CHECK(peaky->vehicle_forward_speed(kCar) < standard->vehicle_forward_speed(kCar) * kSlower);
+}
+
+TEST_CASE("a low redline runs out of revs, and shifting up early bogs the car down") {
+  auto standard = world_with_car();
+  auto short_geared = world_with_car(
+      {{"gear_count", kOneGear}, {"first_gear_ratio", kShortestGear}, {"top_gear_ratio", kShortestGear}});
+  auto low_redline = world_with_car({{"gear_count", kOneGear},
+                                     {"first_gear_ratio", kShortestGear},
+                                     {"top_gear_ratio", kShortestGear},
+                                     {"redline_rpm", kLowRedline},
+                                     {"shift_up_rpm", kLowShiftUp},
+                                     {"shift_down_rpm", kLowShiftDown}});
+  auto early_shifting = world_with_car({{"shift_up_rpm", kEarlyShiftUp}, {"shift_down_rpm", kEarlyShiftDown}});
+  for (PhysicsWorld* world : {standard.get(), short_geared.get(), low_redline.get(), early_shifting.get()}) {
+    run(*world, kSettleSteps);
+    world->set_vehicle_input(kCar, kFullThrottle);
+    run(*world, kDriveSteps);
+  }
+  CHECK(standard->vehicle_forward_speed(kCar) > kMinCruiseSpeed);
+  CHECK(low_redline->vehicle_forward_speed(kCar) < short_geared->vehicle_forward_speed(kCar) * kMuchSlower);
+  CHECK(early_shifting->vehicle_forward_speed(kCar) < standard->vehicle_forward_speed(kCar) * kBoggedDown);
 }
 
 TEST_CASE("a longer suspension holds the car higher") {
