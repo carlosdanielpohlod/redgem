@@ -25,6 +25,8 @@ constexpr double kFullBlur = 1.0;
 constexpr double kNoFill = 0.0;        // the view model's fill light off
 constexpr mrb_int kNoLight = 0;        // a channel of black, and a cover that hides nothing
 constexpr mrb_int kFullChannel = 255;  // a channel at its most: a cover that hides everything
+constexpr double kNothingWiped = 0.0;  // a held picture shown whole (a dissolve)
+constexpr double kAllWiped = 1.0;      // a wipe's edge has crossed the whole picture
 
 // The main camera's own description, or nullptr when the scene has no camera.
 CameraDesc* main_camera(mrb_state* mrb) {
@@ -83,23 +85,26 @@ mrb_value camera_darken(mrb_state* mrb, mrb_value) {
 }
 
 // The picture Camera.__hold_picture kept in frame `frame`, over the whole picture, `alpha` (0 to
-// 255) opaque.
-void show_held(ScriptContext& ctx, mrb_int alpha, mrb_int frame) {
+// 255) opaque, with `wiped` of its width gone from the left.
+void show_held(ScriptContext& ctx, mrb_int alpha, mrb_int frame, double wiped = kNothingWiped) {
   HudItem held;
   held.kind = HudItem::Kind::Held;
   held.kept_frame = frame;
+  held.wiped = static_cast<float>(std::clamp(wiped, kNothingWiped, kAllWiped));
   held.color = color_from(kFullChannel, kFullChannel, kFullChannel, std::clamp<mrb_int>(alpha, kNoLight, kFullChannel));
   under_the_ui(ctx, std::move(held));
 }
 
-// Camera.__show_held(alpha, frame): the picture Camera.__hold_picture kept in that frame, over the
-// whole picture, 0 to 255 opaque, under everything the UI draws this frame (a dissolve:
-// Camera::Dissolve). Nothing when the renderer no longer keeps it.
+// Camera.__show_held(alpha, frame, wiped = 0): the picture Camera.__hold_picture kept in that
+// frame, over the whole picture, 0 to 255 opaque, under everything the UI draws this frame (a
+// dissolve: Camera::Dissolve; with `wiped`, a wipe: Camera::Wipe). Nothing when the renderer no
+// longer keeps it.
 mrb_value camera_show_held(mrb_state* mrb, mrb_value) {
   mrb_int alpha = 0;
   mrb_int frame = 0;
-  mrb_get_args(mrb, "ii", &alpha, &frame);
-  show_held(context(mrb), alpha, frame);
+  mrb_float wiped = kNothingWiped;
+  mrb_get_args(mrb, "ii|f", &alpha, &frame, &wiped);
+  show_held(context(mrb), alpha, frame, wiped);
   return mrb_nil_value();
 }
 
@@ -258,7 +263,7 @@ void install_camera_view_functions(mrb_state* mrb, RClass* camera_module) {
   mrb_define_module_function(mrb, camera_module, "__check", camera_check, MRB_ARGS_REQ(2));
   mrb_define_module_function(mrb, camera_module, "__darken", camera_darken, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, camera_module, "__hold_picture", camera_hold_picture, MRB_ARGS_NONE());
-  mrb_define_module_function(mrb, camera_module, "__show_held", camera_show_held, MRB_ARGS_REQ(2));
+  mrb_define_module_function(mrb, camera_module, "__show_held", camera_show_held, MRB_ARGS_ARG(2, 1));
   mrb_define_module_function(mrb, camera_module, "screen_ray", camera_screen_ray, MRB_ARGS_REQ(2));
   mrb_define_module_function(mrb, camera_module, "world_to_screen", camera_world_to_screen, MRB_ARGS_REQ(1));
 }

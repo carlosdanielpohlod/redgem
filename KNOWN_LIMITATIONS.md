@@ -529,9 +529,10 @@ the same pull request.
   bloom is added after it, sharp. A button's border is drawn under its fill, so a translucent
   fill shows the border's color through it. A transition fades or slides the menu's content,
   never the scene behind it.
-- `Camera.cut_to` fades through black or dissolves; there is no wipe. A dissolve fades out a still
+- `Camera.cut_to` fades through black, dissolves or wipes, and a wipe goes one way only: an edge
+  crossing from the left, with no choice of direction or edge. A dissolve or a wipe leaves a still
   picture of the old view (the renderer draws one camera a frame), not the old camera moving on.
-  The black and the dissolve cover the world, never the UI.
+  The black, the dissolve and the wipe cover the world, never the UI.
 - The choice of camera (`Camera.main =`) belongs to the scene: a scene loaded anew is seen
   through its own first camera, and a cut in progress stops with the scene it played in.
 - The sound listener follows `Camera.main`'s place, its shake (`Camera.shake`) included, but its
@@ -791,7 +792,8 @@ Each line is a gap, not a promise of how it will be closed.
   built-in one, draws each letter with the first face that has it. Color emoji faces (bitmap or
   color tables) are not drawn: only outline (monochrome) emoji faces. Each face caches at most 2048
   glyphs; four named game fonts can be cached at once, with at most 32 MB per font file. The
-  faces of a chain are placed by the top of their line, not lined up on one baseline.
+  faces of a chain are lined up on the first usable face's baseline, so a face with a taller
+  ascent or a deeper descent than that one's can draw above or below the line.
   A letter no face of the chain has shows as the built-in face's question mark, and a shaped
   glyph a full face has no room for as its own face's question mark.
 

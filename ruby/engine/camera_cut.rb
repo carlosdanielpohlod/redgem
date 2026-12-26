@@ -3,7 +3,8 @@ module Camera
   # darkens over the first half of the fade, the game is seen through that camera from the darkest
   # frame on, and the picture comes back over the second half. It counts the game's unscaled time,
   # so it plays on while the game is paused. A newer cut, or Camera.main =, stops it at once. Started
-  # during a dissolve, the view that dissolve held fades out under the darkness by the darkest frame.
+  # during a dissolve or a wipe, the view that cut held fades out under the darkness by the darkest
+  # frame, as wiped as it was.
   class Cut < Behaviour
     HALFWAY = 0.5
     WHOLE = 1.0
@@ -27,7 +28,7 @@ module Camera
     def playing? = @playing && game_object.alive? && newest?
 
     # The held picture it shows now, fading out (what a cut taking over goes on from).
-    def held = Dissolve::Held.new(held_alpha, @held_before.frame)
+    def held = Dissolve::Held.new(held_alpha, @held_before.frame, @held_before.wiped)
 
     def update(_dt)
       return unless playing?
@@ -65,10 +66,11 @@ module Camera
       Camera.__darken(alpha) if alpha.positive?
     end
 
-    # The view a dissolve taken over held, under the black (put under it), gone by the darkest frame.
+    # The view a dissolve or wipe taken over held, under the black (put under it), gone by the
+    # darkest frame.
     def show_held
       alpha = held_alpha
-      Camera.__show_held(alpha, @held_before.frame) if alpha.positive?
+      Camera.__show_held(alpha, @held_before.frame, @held_before.wiped) if alpha.positive?
     end
 
     def held_alpha = (@held_before.alpha * (WHOLE - (share / HALFWAY)).clamp(0.0, WHOLE)).round

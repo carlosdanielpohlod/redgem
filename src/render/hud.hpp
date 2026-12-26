@@ -22,7 +22,8 @@ struct PicturePart {
 // again (Unclip).
 struct HudItem {
   // Hold keeps what the frame's picture shows so far (the world, under the UI) for the frames
-  // after; Held draws what was kept, over its rectangle, tinted (a dissolve: Camera.cut_to).
+  // after; Held draws what was kept, over its rectangle, tinted (a dissolve or a wipe:
+  // Camera.cut_to).
   enum class Kind { Text, Rect, Gradient, Image, Clip, Unclip, Hold, Held };
   Kind kind = Kind::Text;
   std::string text;  // the text, or the image's name (a file in the game's images/ folder)
@@ -42,6 +43,9 @@ struct HudItem {
   // Hold: the frame whose picture it keeps; Held: the frame whose kept picture it draws (nothing
   // when the renderer keeps another, say a hold that was never painted).
   long long kept_frame = 0;
+  // Held: how much of the kept picture's width is gone from the left, 0 to 1 (a wipe's edge has
+  // crossed that much of it; none of it for a dissolve, which fades the whole picture).
+  float wiped = 0.0f;
 };
 
 // One of the controls a touch screen shows, as a see-through circle.
