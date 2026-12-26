@@ -2873,10 +2873,11 @@
           "params": [
             {"name": "camera", "type": "GameObject"},
             {"name": "fade", "type": "Numeric", "keyword": true, "optional": true, "default": "0"},
-            {"name": "dissolve", "type": "Numeric", "keyword": true, "optional": true, "default": "0"}
+            {"name": "dissolve", "type": "Numeric", "keyword": true, "optional": true, "default": "0"},
+            {"name": "wipe", "type": "Numeric", "keyword": true, "optional": true, "default": "0"}
           ],
           "returns": {"type": "GameObject"},
-          "about": "cuts to another camera; with a fade (seconds), through black: darker over its first half, cut at the darkest frame, back over the second half; with a dissolve (seconds) instead, the old view, held still, fades out over the new one; either plays on while paused; returns the camera",
+          "about": "cuts to another camera; with a fade (seconds), through black: darker over its first half, cut at the darkest frame, back over the second half; with a dissolve (seconds) instead, the old view, held still, fades out over the new one; with a wipe (seconds), an edge crosses the old view from the left, the new one showing where it has passed; any of them plays on while paused; returns the camera",
           "example": "Camera.cut_to(Scene.find(\"SecurityCam\"), fade: 0.6)"
         },
         {
@@ -2885,7 +2886,7 @@
           "static": true,
           "params": [],
           "returns": {"type": "bool"},
-          "about": "whether a cut with a fade is still playing"
+          "about": "whether a cut (fade, dissolve or wipe) is still playing"
         },
         {
           "name": "screen_ray",

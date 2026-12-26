@@ -504,8 +504,8 @@ The camera the game is seen through, and what it does on its own: follow, orbit,
 
 - `Camera.main -> GameObject | nil`: the camera object the game is seen through: the one chosen with main= or cut_to, else the scene's first
 - `Camera.main = GameObject | nil camera`: sees the game through another camera object at once (a cut in progress stops); nil goes back to the scene's first; a scene loaded anew starts at its first *Experimental.*
-- `Camera.cut_to(GameObject camera, fade: Numeric = 0, dissolve: Numeric = 0) -> GameObject`: cuts to another camera; with a fade (seconds), through black: darker over its first half, cut at the darkest frame, back over the second half; with a dissolve (seconds) instead, the old view, held still, fades out over the new one; either plays on while paused; returns the camera *Experimental.*
-- `Camera.cutting? -> bool`: whether a cut with a fade is still playing *Experimental.*
+- `Camera.cut_to(GameObject camera, fade: Numeric = 0, dissolve: Numeric = 0, wipe: Numeric = 0) -> GameObject`: cuts to another camera; with a fade (seconds), through black: darker over its first half, cut at the darkest frame, back over the second half; with a dissolve (seconds) instead, the old view, held still, fades out over the new one; with a wipe (seconds), an edge crosses the old view from the left, the new one showing where it has passed; any of them plays on while paused; returns the camera *Experimental.*
+- `Camera.cutting? -> bool`: whether a cut (fade, dissolve or wipe) is still playing *Experimental.*
 - `Camera.screen_ray(Numeric x, Numeric y) -> [Vector3, Vector3] | nil`: [origin, direction] through a point of the screen, in the interface's units (UI.mouse_x, UI.mouse_y)
 - `Camera.world_to_screen(Vector3 | GameObject point) -> [Float, Float] | nil`: [x, y]: where a Vector3 (or an object) is on the screen, in the units UI draws in; nil behind the camera *Experimental.*
 - `Camera.fov -> Float | nil`: its vertical field of view, in degrees

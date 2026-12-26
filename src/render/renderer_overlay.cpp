@@ -125,14 +125,18 @@ bool Renderer::Impl::keeps_picture_of(long long frame) const {
   return render_detail::loaded(held_picture) && held_frame == frame;
 }
 
-// (A target's picture is stored bottom row first: read upside down.)
+// (A target's picture is stored bottom row first: read upside down. A wipe has taken `wiped` of
+// its width from the left: what is left of it is drawn where it was, the new view showing through
+// where the edge has passed.)
 void Renderer::Impl::draw_held_picture(const HudItem& item) {
   if (!keeps_picture_of(item.kept_frame)) return;
   const Texture2D& picture = held_picture.texture;
-  const Rectangle whole{0.0f, 0.0f, static_cast<float>(picture.width), -static_cast<float>(picture.height)};
-  const Rectangle over{static_cast<float>(item.x), static_cast<float>(item.y), static_cast<float>(item.width),
-                       static_cast<float>(item.height)};
-  DrawTexturePro(picture, whole, over, {0.0f, 0.0f}, 0.0f, to_raylib(item.color));
+  const float wiped = std::clamp(item.wiped, 0.0f, 1.0f);
+  const Rectangle kept{wiped * static_cast<float>(picture.width), 0.0f,
+                       (1.0f - wiped) * static_cast<float>(picture.width), -static_cast<float>(picture.height)};
+  const Rectangle over{static_cast<float>(item.x) + wiped * static_cast<float>(item.width), static_cast<float>(item.y),
+                       (1.0f - wiped) * static_cast<float>(item.width), static_cast<float>(item.height)};
+  DrawTexturePro(picture, kept, over, {0.0f, 0.0f}, 0.0f, to_raylib(item.color));
 }
 
 bool Renderer::Impl::draw_kept(const HudItem& item) {
