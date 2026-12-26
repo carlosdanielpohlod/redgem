@@ -1151,17 +1151,19 @@ see [docs/assistants.md](docs/assistants.md) and [docs/mcp.md](docs/mcp.md). Not
   holds its frame for that long.
 - The asset search (`redgem assets`, MCP `asset_search`) knows an asset's kind by its folder and
   its tags by the subfolders it sits in: a game has no tag files or other metadata. A script is
-  also found by the class and module names it defines with `class`/`module` lines or assigns
-  from `Class.new`, `Struct.new` or `Module.new` on one line, read from the first 256 KiB of
-  each `.rb` file under `scripts/` without running it; a name made another way (`const_set`,
-  `Helper = Other`, an assignment split over lines) is not searched. A model (a prefab too) is
-  also found by the names inside it (its meshes, its materials, its nodes, its animations),
-  read from its glTF (a `.gltf` file whole, or a `.glb` file's JSON chunk, at most 8 MiB of
-  it) without loading it; what else is inside it (its images, its skins, its cameras) is not
-  searched, and a model whose glTF is past that size is known by its file name alone. It
-  reads at most 10,000 files of each kind (and says which folder had more). `api` covers
-  the engine's classes only, not the game's own behaviours: read the game's scripts for
-  those.
+  also found by the class and module names it defines with `class`/`module` lines, assigns
+  from `Class.new`, `Struct.new` or `Module.new` on one line, or aliases from another constant
+  on one line (`Helper = Other`, `Helper = Ns::Other`), read from the first 256 KiB of each
+  `.rb` file under `scripts/` without running it; a name made another way (`const_set`, an
+  alias with anything after the constant (`Helper = Other.freeze`,
+  `Helper = Other || Fallback`), an assignment split over lines) is not searched. A model (a
+  prefab too) is also found by the names inside it (its meshes, its materials, its nodes, its
+  animations, its images, its skins, its cameras, its punctual lights), read from its glTF (a
+  `.gltf` file whole, or a `.glb` file's JSON chunk, at most 8 MiB of it) without loading it;
+  what else is inside it (its textures, its scenes, its accessors) is not searched, and a
+  model whose glTF is past that size is known by its file name alone. It reads at most 10,000
+  files of each kind (and says which folder had more). `api` covers the engine's classes only,
+  not the game's own behaviours: read the game's scripts for those.
 - The opt-in MCP editor bridge ([docs/mcp.md](docs/mcp.md)) supports live inspection, atomic node
   edits (set, add of the GameObject menu's kinds, copies, groups and removals of several objects),
   selection of several objects and framing, undo/redo, save, play controls, single stepping,
