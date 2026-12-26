@@ -112,6 +112,9 @@ class GameFonts {
                                    float spacing);
   // The baseline a chain lines up on, as a share of a text's size: its first usable face's.
   static std::optional<float> chain_baseline(const std::vector<Face*>& faces);
+  // How far down a face's glyphs move, in a text `size` pixels tall, to line its baseline up
+  // with the chain's; none when either baseline could not be read.
+  static float baseline_shift(const Face& face, std::optional<float> baseline, float size);
   // Where a glyph is in its face's atlas; the face's '?' when the glyph has no room there.
   static std::optional<int> atlas_place(const Face& face, std::uint32_t glyph);
   // A shaped glyph placed at the pen, in a text `size` pixels tall, moved down by

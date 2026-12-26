@@ -371,21 +371,20 @@ std::optional<float> GameFonts::chain_baseline(const std::vector<Face*>& faces) 
   }
   return std::nullopt;
 }
+float GameFonts::baseline_shift(const Face& face, std::optional<float> baseline, float size) {
+  if (!baseline.has_value() || !face.file->baseline_share.has_value()) return 0.0f;
+  return (*baseline - *face.file->baseline_share) * size;
+}
 std::vector<FontPiece> GameFonts::pieces_of(const std::vector<ShapedRun>& shaped, const std::vector<Face*>& faces,
                                             float size, float spacing) {
   // The faces of a chain line up on one baseline, so a text in the first usable face alone sits
-  // where it always did, and a fallback face's glyphs move down (or up) by the difference
-  // between the baselines. A face whose metrics could not be read keeps its own top.
+  // where it always did, and a fallback face's glyphs move by the difference between baselines.
   const std::optional<float> baseline = chain_baseline(faces);
-  const auto shift_of = [baseline, size](const Face& face) {
-    if (!baseline.has_value() || !face.file->baseline_share.has_value()) return 0.0f;
-    return (*baseline - *face.file->baseline_share) * size;
-  };
   std::vector<FontPiece> pieces;
   pieces.reserve(shaped.size());
   for (const ShapedRun& piece : shaped) {
     Face& face = *faces[piece.run->face];
-    pieces.push_back(piece_of(piece, face, size, spacing, shift_of(face)));
+    pieces.push_back(piece_of(piece, face, size, spacing, baseline_shift(face, baseline, size)));
   }
   return pieces;
 }
