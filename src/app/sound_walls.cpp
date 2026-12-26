@@ -2,8 +2,6 @@
 
 namespace redgem {
 
-bool static_body_between(const PhysicsWorld& physics, Vec3 from, Vec3 to) {
-  return physics.static_between(from, to);
-}
+bool static_body_between(const PhysicsWorld& physics, Vec3 from, Vec3 to) { return physics.static_between(from, to); }
 
 }  // namespace redgem

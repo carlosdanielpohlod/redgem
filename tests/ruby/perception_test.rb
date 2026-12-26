@@ -5,6 +5,12 @@ module Physics
   class << self
     attr_accessor :in_the_way, :wall_between, :static_checks
 
+    def reset!
+      self.in_the_way = nil
+      self.wall_between = false
+      self.static_checks = 0
+    end
+
     def raycast(*_ray, **_filters) = in_the_way
 
     def __static_between(_from, _to)
@@ -64,9 +70,7 @@ class PerceptionTest < RedGemTest::Case
   def setup
     Perception.__scene_reset
     Interaction.__scene_reset
-    Physics.in_the_way = nil
-    Physics.wall_between = false
-    Physics.static_checks = 0
+    Physics.reset!
     @guard = SensedObject.new("Guard", Vector3.zero)
     @perception = with(@guard, Perception.new, fov: NARROW_FOV)
     @hero = SensedObject.new("Hero", Vector3.new(0, 0, -AHEAD))
