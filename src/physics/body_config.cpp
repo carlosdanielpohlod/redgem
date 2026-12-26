@@ -205,6 +205,9 @@ constexpr TuningRange kTopGearRange{props::kTopGearRatio, config::kLeastGearRati
 constexpr TuningRange kLowTorqueRange{props::kLowRpmTorque, 0.0f, config::kMostTorqueShare};
 constexpr TuningRange kPeakAtRange{props::kTorquePeakAt, config::kLeastTorquePeakAt, config::kMostTorquePeakAt};
 constexpr TuningRange kHighTorqueRange{props::kHighRpmTorque, 0.0f, config::kMostTorqueShare};
+constexpr TuningRange kRedlineRange{props::kRedlineRpm, config::kLeastRedlineRpm, config::kMostEngineRpm};
+constexpr TuningRange kShiftUpRange{props::kShiftUpRpm, config::kLeastShiftRpm, config::kMostEngineRpm};
+constexpr TuningRange kShiftDownRange{props::kShiftDownRpm, config::kLeastShiftRpm, config::kMostEngineRpm};
 
 // How many forward gears: a whole number, or the usual car's with a warning.
 void read_gear_count(const PropertyMap& props, BodyConfig& config) {
@@ -246,6 +249,29 @@ void read_torque_curve(const PropertyMap& props, BodyConfig& config) {
   read_tuning(props, kHighTorqueRange, config.vehicle.high_rpm_torque, config);
 }
 
+// It shifts down under where it shifts up, and up at the redline at the latest: revs any other
+// way round would leave it hunting between gears or never shifting up, so all three go back to
+// the usual car's, with a warning.
+void settle_revs(BodyConfig& config) {
+  VehicleTuning& tuning = config.vehicle;
+  if (tuning.shift_down_rpm < tuning.shift_up_rpm && tuning.shift_up_rpm <= tuning.redline_rpm) return;
+  std::ostringstream warning;
+  warning << props::kShiftDownRpm << " must be under " << props::kShiftUpRpm << ", and " << props::kShiftUpRpm
+          << " at most " << props::kRedlineRpm << ", using " << config::kVehicleShiftDownRpm << ", "
+          << config::kVehicleShiftUpRpm << " and " << config::kVehicleRedlineRpm;
+  config.warnings.push_back(warning.str());
+  tuning.redline_rpm = config::kVehicleRedlineRpm;
+  tuning.shift_up_rpm = config::kVehicleShiftUpRpm;
+  tuning.shift_down_rpm = config::kVehicleShiftDownRpm;
+}
+
+void read_revs(const PropertyMap& props, BodyConfig& config) {
+  read_tuning(props, kRedlineRange, config.vehicle.redline_rpm, config);
+  read_tuning(props, kShiftUpRange, config.vehicle.shift_up_rpm, config);
+  read_tuning(props, kShiftDownRange, config.vehicle.shift_down_rpm, config);
+  settle_revs(config);
+}
+
 void read_vehicle(const PropertyMap& props, BodyConfig& config) {
   if (config.type != BodyType::Vehicle) return;
   VehicleTuning& tuning = config.vehicle;
@@ -257,6 +283,7 @@ void read_vehicle(const PropertyMap& props, BodyConfig& config) {
   read_tuning(props, kGripRange, tuning.tire_grip, config);
   read_gears(props, config);
   read_torque_curve(props, config);
+  read_revs(props, config);
 }
 
 }  // namespace

@@ -1,6 +1,8 @@
 # What an NPC sees and hears. Its sight is a cone in front of its eyes, out to a range, and what is
 # in the cone must be in the line of sight (see LineOfSight): a wall hides the player. Its hearing
-# is a radius: a noise made with Perception.noise is heard by every Perception close enough.
+# is a radius: a noise made with Perception.noise is heard by every Perception close enough, and a
+# static body between the noise and the listener muffles it, as a wall muffles a sound (see
+# Audio.occlusion): behind one, a noise is heard only MUFFLED as far, not blocked outright.
 #
 #   guard.add_component(Perception, sight: 15.0, fov: 90.0, hearing: 12.0)
 #   Perception.noise(at: transform.position, loudness: 2.0)   # a gunshot: heard twice as far
@@ -25,6 +27,9 @@ class Perception < Behaviour
   EYES = 1.6            # meters above the origin
   AIM = 1.0             # meters above a watched object's origin
   HEARING = 10.0        # meters, for a noise of loudness 1
+  # The share of that reach a noise behind a static body is heard from: the share of its volume a
+  # sound behind a wall is heard at (Audio.occlusion's default).
+  MUFFLED = 0.4
   LOUDNESS = 1.0
   HALF = 0.5
   DEGREES_PER_RADIAN = 180.0 / Math::PI
@@ -49,8 +54,9 @@ class Perception < Behaviour
 
     def registered = @registered ||= []
 
-    # A noise at a point. loudness scales how far it is heard (2: twice each listener's hearing).
-    # source (an object) hears nothing of its own noise. The objects that heard it.
+    # A noise at a point. loudness scales how far it is heard (2: twice each listener's hearing),
+    # and a static body in the way muffles it to MUFFLED of that reach. source (an object) hears
+    # nothing of its own noise. The objects that heard it.
     def noise(at:, loudness: LOUDNESS, source: nil)
       loudness = number(loudness, :loudness)
       return [] unless perceives_here?
@@ -133,12 +139,16 @@ class Perception < Behaviour
   end
 
   # A noise was made: it hears it when near enough (a Noise), else nil. The object it is on when
-  # it heard.
+  # it heard. A static body between its eyes and the noise muffles the noise to MUFFLED of the
+  # reach; the wall is asked after only for a noise past that muffled reach and inside the open
+  # one, so a noise nearer or further costs no ray, and none is cast per frame.
   def __hear(position, loudness, source)
     return nil if source == game_object
 
     distance = transform.position.distance_to(position)
-    return nil if distance > hearing * loudness
+    reach = hearing * loudness
+    return nil if distance > reach
+    return nil if distance > reach * MUFFLED && Physics.__static_between(eye_point, position)
 
     game_object.__notify(:on_hear, Noise.new(position, loudness, source, distance))
     game_object

@@ -90,6 +90,14 @@ mrb_value physics_overlap(mrb_state* mrb, mrb_value) {
   return hits_value(mrb, physics(mrb).overlap(shape, to_vec3(mrb, center), filter));
 }
 
+// __static_between(from, to): whether a static body stands between two points, as one muffles a
+// sound (moving bodies and characters do not count). A Perception's hearing asks it.
+mrb_value physics_static_between(mrb_state* mrb, mrb_value) {
+  mrb_value from, to;
+  mrb_get_args(mrb, "oo", &from, &to);
+  return mrb_bool_value(physics(mrb).static_between(to_vec3(mrb, from), to_vec3(mrb, to)));
+}
+
 mrb_value physics_layers(mrb_state* mrb, mrb_value) {
   const std::size_t count = physics(mrb).layers().count();
   mrb_value names = mrb_ary_new_capa(mrb, static_cast<mrb_int>(count));
@@ -105,6 +113,7 @@ void install_physics_query_bindings(mrb_state* mrb) {
   mrb_define_module_function(mrb, physics_module, "__raycast_all", physics_raycast_all, MRB_ARGS_REQ(5));
   mrb_define_module_function(mrb, physics_module, "__cast", physics_cast, MRB_ARGS_REQ(7));
   mrb_define_module_function(mrb, physics_module, "__overlap", physics_overlap, MRB_ARGS_REQ(6));
+  mrb_define_module_function(mrb, physics_module, "__static_between", physics_static_between, MRB_ARGS_REQ(2));
   mrb_define_module_function(mrb, physics_module, "layers", physics_layers, MRB_ARGS_NONE());
 }
 

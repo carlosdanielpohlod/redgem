@@ -263,6 +263,10 @@ class PhysicsWorld {
   // (a body may be crossed more than once: each floor of a building made as one mesh; a solid
   // shape where the ray goes in). And whether a shape at `center` overlaps any of them.
   virtual std::vector<RaycastHit> static_surfaces(Vec3 origin, Vec3 direction, float max_distance) const = 0;
+  // Whether a static body stands between two points (a wall muffling a sound, or a noise an NPC
+  // hears): a ray each way through the static bodies above, since a one-sided surface is crossed
+  // one way only. A body either point is on or in (the ground under it) is no wall.
+  bool static_between(Vec3 from, Vec3 to) const;
   virtual bool overlaps_static(const QueryShape& shape, Vec3 center) const = 0;
   // The box around the static bodies, in world space, as their colliders are (not valid when there
   // are none).
