@@ -37,6 +37,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   video): the editor's agent at work and a jet over the valley, and no longer calls RedGem experimental (nor
   does CONTRIBUTING.md).
 - The ground-painting example in the levels guide uses a neutral game folder name.
+- A `Perception`'s hearing is muffled by a static body in the way, as a sound behind a wall is
+  heard quieter (`Audio.occlusion`): a noise made with `Perception.noise` behind a wall or a floor
+  is heard only 0.4 as far (`Perception::MUFFLED` of its reach) instead of through the wall at
+  full reach. Moving bodies and characters do not muffle, and a noise near enough is still heard
+  through the wall.
 
 ### Fixed
 
