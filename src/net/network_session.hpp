@@ -719,7 +719,7 @@ class NetworkSession {
   std::string room_;
   Socket listener_;
   std::shared_ptr<const TlsIdentity> identity_;  // what a game hosted here proves itself with (null: plaintext)
-  HandshakeAllowance handshakes_;  // TLS handshakes one address may start, hosting (encrypted only)
+  HandshakeAllowance handshakes_;                // TLS handshakes one address may start, hosting (encrypted only)
   std::vector<Link> links_;
   std::vector<int> peers_;
   std::vector<RoomAsking> room_asking_;
@@ -744,7 +744,7 @@ class NetworkSession {
   std::unique_ptr<ImpairedLink> served_out_;
   DatagramImpairment impairment_;           // what impair_datagrams said last
   DatagramImpairment incoming_impairment_;  // ... and impair_incoming_datagrams
-  bool unreliable_turn_ = false;   // a message that came over datagrams is being handled
+  bool unreliable_turn_ = false;            // a message that came over datagrams is being handled
   // A guest's input commands sent over datagrams and not acked yet (the newest kRepeatedInputs).
   struct UnackedInput {
     std::int64_t sequence = 0;

@@ -61,6 +61,8 @@ class ImpairedLink final : public stun::DatagramLink {
   bool happens_incoming(float share);
   // Whether nothing is done to what arrives, so it is taken as it comes.
   bool incoming_clean() const;
+  // Takes in what has arrived, lost or held as the incoming impairment says.
+  void take_in_arrivals();
   // Sends the datagram held back, if any: the one after it went first.
   void send_held();
   // Sends one datagram on, or holds it for the delay: true when it went or is held, as its
