@@ -34,9 +34,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
-- A scene KTX2 texture's transcoder is opened once, as the scene is read, and kept with the
-  picture for its upload, instead of being opened again there (and again for every material
-  slot that shows it while reading). Nothing drawn changes.
+- The menu's controls page has a third cell for a row's keys, beside the two it had (and the two
+  for gamepad buttons): a third key a game bound shows in a cell of its own, and rebinding or
+  clearing that cell leaves the first two keys in their places. A fourth key still shares the
+  third cell, which rebinding replaces whole.
 - Scripts run on mruby 4.1.1 (was 3.4.0): the Prism compiler in place of lrama, pattern
   matching (`case`/`in`) and the 4.x language fixes. What a script can reach is unchanged:
   mruby 4.1's new `Regexp`, which its stdlib gembox would have handed to scripts, is left out,
@@ -50,9 +51,15 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   is heard only 0.4 as far (`Perception::MUFFLED` of its reach) instead of through the wall at
   full reach. Moving bodies and characters do not muffle, and a noise near enough is still heard
   through the wall.
+- A scene KTX2 texture's transcoder is opened once, as the scene is read, and kept with the
+  picture for its upload, instead of being opened again there (and again for every material
+  slot that shows it while reading). Nothing drawn changes.
 
 ### Fixed
 
+- The faces of a font chain (`UI.font = [:latin, :cjk, :emoji]`) now line up on the first
+  usable face's baseline, instead of each starting at the top of the line, so fallback letters
+  no longer sit higher or lower than the letters around them.
 - Right-to-left text longer than 64 KB is now put in its order on screen, like shorter text,
   instead of being drawn as written.
 - A touch screen's stick and buttons follow the player's interface size (`Settings.ui_scale`),
@@ -85,6 +92,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - `Camera.cut_to(camera, dissolve: seconds)`: a cut that dissolves, the old view (held still)
   fading out over the new camera's, under the UI, also while paused. A cut started during another
   goes on from what that one showed, with no jump.
+- `Camera.cut_to(camera, wipe: seconds)`: a cut that wipes, an edge crossing the old view (held
+  still) from the left over the wipe's seconds, the new camera's view showing where it has passed,
+  under the UI, also while paused. A cut started during another goes on from what that one showed,
+  as wiped as it was, with no jump.
 - Leaves lit from behind follow a translucency map: the material's custom property
   `translucency_map` (a texture whose red says where light comes through) or
   `KHR_materials_diffuse_transmission`'s texture and factor, so veins and thick parts glow less.

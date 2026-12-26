@@ -1,5 +1,5 @@
-// Switching cameras in a headless game: Camera.main = and Camera.cut_to, at once, through black
-// and dissolving, back again, while paused, and what a new scene starts with.
+// Switching cameras in a headless game: Camera.main = and Camera.cut_to, at once, through black,
+// dissolving and wiping, back again, while paused, and what a new scene starts with.
 
 #include <doctest/doctest.h>
 
@@ -358,16 +358,156 @@ TEST_CASE("a fade started during a dissolve fades the held view out under the bl
   CHECK(engine->scripts().error_count() == 0);
 }
 
-TEST_CASE("a cut takes a fade or a dissolve, not both, and no dissolve below none") {
+TEST_CASE("a cut takes a fade, a dissolve or a wipe, not more than one, and none below none") {
   TempGame game(kGame);
   NullPresenter screen(kScreen);
   auto engine = game_on(game, two_camera_scene(), screen);
-  CHECK(error_of(*engine, "Camera.cut_to(Scene.find('Security'), fade: 1, dissolve: 1)").find("not both") !=
+  CHECK(error_of(*engine, "Camera.cut_to(Scene.find('Security'), fade: 1, dissolve: 1)").find("not more than one") !=
+        std::string::npos);
+  CHECK(error_of(*engine, "Camera.cut_to(Scene.find('Security'), dissolve: 1, wipe: 1)").find("not more than one") !=
+        std::string::npos);
+  CHECK(error_of(*engine, "Camera.cut_to(Scene.find('Security'), fade: 1, wipe: 1)").find("not more than one") !=
         std::string::npos);
   CHECK(error_of(*engine, "Camera.cut_to(Scene.find('Security'), dissolve: -1)").find("dissolve") != std::string::npos);
+  CHECK(error_of(*engine, "Camera.cut_to(Scene.find('Security'), wipe: -1)").find("wipe") != std::string::npos);
   CHECK(error_of(*engine, "Camera.cut_to(Scene.find('Hero'), dissolve: 1)").find("holds no camera") !=
         std::string::npos);
+  CHECK(error_of(*engine, "Camera.cut_to(Scene.find('Hero'), wipe: 1)").find("holds no camera") != std::string::npos);
   CHECK(seen_through(*engine, "Camera"));
+}
+
+TEST_CASE("a wipe keeps the old view, sees through the new camera from the next frame, and takes it away") {
+  constexpr float kBarelyWiped = 0.1f;  // a frame or two into a one-second wipe
+  constexpr float kQuarterLow = 0.15f;  // a quarter of the way through it, and then some
+  constexpr float kQuarterHigh = 0.4f;
+  TempGame game(kGame);
+  HudPresenter screen;
+  auto engine = game_on(game, two_camera_scene(), screen);
+  ruby(*engine, "Camera.cut_to(Scene.find('Security'), wipe: 1.0)");
+  CHECK(says(*engine, "Camera.cutting? && Camera.__darkness == 0.0"));
+  frames(*engine, 1);  // the frame that keeps the old view: still drawn through it, whole
+  CHECK(seen_through(*engine, "Camera"));
+  REQUIRE(screen.seen.size() >= 2);
+  CHECK(screen.seen[0].kind == HudItem::Kind::Hold);
+  CHECK(screen.seen[1].kind == HudItem::Kind::Held);
+  CHECK(screen.seen[1].width == kScreen.width);
+  CHECK(screen.seen[1].color.a == 1.0f);
+  CHECK(screen.seen[1].wiped == 0.0f);
+
+  frames(*engine, 1);
+  CHECK(seen_through(*engine, "Security"));
+  REQUIRE_FALSE(screen.seen.empty());
+  CHECK(count_of(screen.seen, HudItem::Kind::Hold) == 0);
+  CHECK(screen.seen.front().kind == HudItem::Kind::Held);
+  CHECK(screen.seen.front().color.a == 1.0f);  // taken away, not faded
+  CHECK(screen.seen.front().wiped > 0.0f);
+  CHECK(screen.seen.front().wiped < kBarelyWiped);
+  frames(*engine, kQuarterWay);
+  CHECK(screen.seen.front().color.a == 1.0f);
+  CHECK(screen.seen.front().wiped > kQuarterLow);
+  CHECK(screen.seen.front().wiped < kQuarterHigh);
+
+  frames(*engine, kPastTheEnd);
+  CHECK(says(*engine, "!Camera.cutting?"));
+  CHECK(count_of(screen.seen, HudItem::Kind::Held) == 0);
+  CHECK(seen_through(*engine, "Security"));
+  CHECK(engine->scripts().error_count() == 0);
+}
+
+TEST_CASE("a wipe plays while paused, and Camera.main = stops it") {
+  TempGame game(kGame);
+  NullPresenter screen(kScreen);
+  auto engine = game_on(game, two_camera_scene(), screen);
+  ruby(*engine, "Time.scale = 0; Camera.cut_to(Scene.find('Security'), wipe: 0.5)");
+  frames(*engine, kOneSecond);
+  CHECK(seen_through(*engine, "Security"));
+  CHECK(says(*engine, "!Camera.cutting?"));
+
+  ruby(*engine, "$wipe = Camera.cut_to(Scene.find('Camera'), wipe: 1.0).get_component(Camera::Wipe)");
+  frames(*engine, kFewFrames);
+  ruby(*engine, "Camera.main = Scene.find('Security')");
+  CHECK(says(*engine, "!Camera.cutting? && !$wipe.playing?"));
+  frames(*engine, kFewFrames);
+  CHECK(seen_through(*engine, "Security"));
+  CHECK(engine->scripts().error_count() == 0);
+}
+
+TEST_CASE("a cut started during a wipe goes on from the picture as wiped as it was") {
+  TempGame game(kGame);
+  HudPresenter screen;
+  auto engine = game_on(game, two_camera_scene(), screen);
+  ruby(*engine, "Camera.cut_to(Scene.find('Security'), wipe: 1.0)");
+  frames(*engine, kQuarterWay);
+  const long long kept = screen.seen.front().kept_frame;
+  const float wiped = screen.seen.front().wiped;
+  REQUIRE(wiped > 0.0f);
+  ruby(*engine, "$held = Camera.__held; Camera.cut_to(Scene.find('Camera'), fade: 1.0)");
+  CHECK(says(*engine, "$held.alpha == 255 && $held.frame == " + std::to_string(kept)));
+  CHECK(says(*engine, "($held.wiped - " + std::to_string(wiped) + ").abs < 0.001"));
+  frames(*engine, 1);
+  REQUIRE(screen.seen.size() >= 2);
+  CHECK(screen.seen[0].kind == HudItem::Kind::Held);  // under the black, still wiped: no jump back
+  CHECK(screen.seen[0].kept_frame == kept);
+  CHECK(screen.seen[0].wiped == wiped);
+  CHECK(screen.seen[1].kind == HudItem::Kind::Rect);
+  frames(*engine, kAfterHalfway);
+  CHECK(count_of(screen.seen, HudItem::Kind::Held) == 0);
+  CHECK(seen_through(*engine, "Camera"));
+  CHECK(engine->scripts().error_count() == 0);
+}
+
+TEST_CASE("a dissolve to a camera a wipe cut to before dissolves, and a wipe after it wipes") {
+  TempGame game(kGame);
+  HudPresenter screen;
+  auto engine = game_on(game, two_camera_scene(), screen);
+  ruby(*engine, "Camera.cut_to(Scene.find('Security'), wipe: 0.5)");
+  frames(*engine, kOneSecond);
+  REQUIRE(says(*engine, "!Camera.cutting?"));
+  ruby(*engine, "Camera.cut_to(Scene.find('Camera'), wipe: 0.5)");
+  frames(*engine, kOneSecond);
+  REQUIRE(says(*engine, "!Camera.cutting?"));
+
+  // Security carries the Wipe from the first cut: a dissolve to it must not wipe again.
+  ruby(*engine, "Camera.cut_to(Scene.find('Security'), dissolve: 1.0)");
+  frames(*engine, kQuarterWay);
+  REQUIRE_FALSE(screen.seen.empty());
+  CHECK(screen.seen.front().kind == HudItem::Kind::Held);
+  CHECK(screen.seen.front().wiped == 0.0f);
+  CHECK(screen.seen.front().color.a < 1.0f);
+  frames(*engine, kPastTheEnd);
+  CHECK(seen_through(*engine, "Security"));
+
+  ruby(*engine, "Camera.cut_to(Scene.find('Camera'), dissolve: 0.5)");
+  frames(*engine, kOneSecond);
+  ruby(*engine, "Camera.cut_to(Scene.find('Security'), wipe: 1.0)");
+  frames(*engine, kQuarterWay);
+  REQUIRE_FALSE(screen.seen.empty());
+  CHECK(screen.seen.front().kind == HudItem::Kind::Held);
+  CHECK(screen.seen.front().color.a == 1.0f);
+  CHECK(screen.seen.front().wiped > 0.0f);
+  CHECK(engine->scripts().error_count() == 0);
+}
+
+TEST_CASE("a wipe started during a fade keeps the picture as dark as the fade had it") {
+  TempGame game(kGame);
+  HudPresenter screen;
+  auto engine = game_on(game, two_camera_scene(), screen);
+  ruby(*engine, "Camera.cut_to(Scene.find('Security'), fade: 1.0)");
+  frames(*engine, kQuarterWay);
+  ruby(*engine, "$dark = Camera.__darkness; Camera.cut_to(Scene.find('Camera'), wipe: 1.0)");
+  frames(*engine, 1);  // the frame that keeps the picture: the black drawn before the hold
+  REQUIRE(screen.seen.size() >= 3);
+  CHECK(screen.seen[0].kind == HudItem::Kind::Rect);
+  CHECK(screen.seen[0].color.a > 0.0f);
+  CHECK(says(*engine, "($dark * 255).round == " + std::to_string(std::lround(screen.seen[0].color.a * kChannelTop))));
+  CHECK(screen.seen[1].kind == HudItem::Kind::Hold);
+  CHECK(screen.seen[2].kind == HudItem::Kind::Held);
+  CHECK(screen.seen[2].wiped == 0.0f);
+  frames(*engine, kQuarterWay);
+  CHECK(count_of(screen.seen, HudItem::Kind::Rect) == 0);  // the darkness is in the kept picture now
+  CHECK(screen.seen.front().wiped > 0.0f);
+  CHECK(says(*engine, "Camera.__darkness == 0.0"));
+  CHECK(engine->scripts().error_count() == 0);
 }
 
 TEST_CASE("the helpers move the camera the game is seen through, and wait on the one it left") {

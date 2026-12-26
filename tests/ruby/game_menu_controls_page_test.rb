@@ -1,8 +1,8 @@
 # The menu's controls page as it holds and does things, without a game and without drawing: its
 # rows and what their cells show, a capture filling a cell (or called off), each player's own
 # bindings, going back to the game's, and keys bound to two rows. (A second key or button in a row's
-# second cells, and clearing a cell: game_menu_second_bindings_test.rb.) (Drawn and worked by keys, a
-# gamepad and the mouse: game_menu_controls_test.rb, and with a game running, kept for the next
+# second and third cells, and clearing a cell: game_menu_second_bindings_test.rb.) (Drawn and
+# worked by keys, a gamepad and the mouse: game_menu_controls_test.rb, and with a game running, kept for the next
 # run: tests/system/platformer/display_settings_test.rb.)
 class GameMenuControlsPageTest < RedGemTest::Case
   KEYS = GameMenu::ControlsPage::KEYS

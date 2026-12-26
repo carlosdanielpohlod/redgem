@@ -194,17 +194,17 @@ which stick moves an axis (`:left_x`, or `nil`): it is the game's, the same for 
 `GameMenu`'s settings screen has a Controls button that opens a ready-made controls page (the
 `:controls` screen). At its top, a choice of the player whose bindings it shows (1 to 4: the first
 also has the keyboard). Under it, a row for each action and one for each side of each axis, every
-one the game declared, in four cells: two for the player's keys and mouse buttons, and two for
-their gamepad buttons. The first cell of each shows the first binding and the second the next (W
-and Up both move up), the second also listing any more a game bound; an axis' stick shows in its
-first buttons' cell, though no player rebinds it. Up and down move between the rows, left and
-right between a row's cells.
+one the game declared, in five cells: three for the player's keys and mouse buttons, and two for
+their gamepad buttons. The first cell of each shows the first binding, the second the next (W
+and Up both move up) and the third a third key, the last cell of each also listing any more a
+game bound; an axis' stick shows in its first buttons' cell, though no player rebinds it. Up and
+down move between the rows, left and right between a row's cells.
 
 Enter, a gamepad's A or a click on a cell (which also moves the focus there) waits for the next
 key, mouse button or wheel turn (a keys' cell) or gamepad button (a buttons' cell): that one takes
 the place of what the cell had, and the row's other cells keep theirs, in their places; caught for
-an empty second cell, it is added beside the first. One the row already has changes nothing.
-Delete, Backspace or a gamepad's Y clears the focused cell (the note under the rows says so). Keys
+an empty second or third cell, it is added beside the others. One the row already has changes
+nothing. Delete, Backspace or a gamepad's Y clears the focused cell (the note under the rows says so). Keys
 are listed before mouse buttons, so a mouse button caught for the first cell of a row that has a
 key shows after it. A button pressed for a keys' cell (or a key for a
 buttons'), or a button of another player's gamepad, is not for it, and it waits on; any keyboard
@@ -872,14 +872,15 @@ A camera with a parent (on a vehicle, a dolly) works too: the helpers place it i
 ## Switch cameras
 
 A scene may hold many cameras: the game is seen through its first one until a script picks
-another. `Camera.main = camera` switches at once; `Camera.cut_to` can fade through black, or
-dissolve:
+another. `Camera.main = camera` switches at once; `Camera.cut_to` can fade through black,
+dissolve, or wipe:
 
 ```ruby
 class SecurityDesk < Behaviour
   def update(_dt)
     Camera.cut_to(find!("LobbyCam"), fade: 0.6) if Input.pressed?(:f1)
     Camera.cut_to(find!("RoofCam"), dissolve: 1.2) if Input.pressed?(:f2)
+    Camera.cut_to(find!("YardCam"), wipe: 0.8) if Input.pressed?(:f3)
     Camera.main = find!("Player Camera") if Input.pressed?(:escape)   # back at once
   end
 end
@@ -892,11 +893,14 @@ the last one had the picture; `Camera.main =` stops a cut. `Camera.main = nil` g
 scene's first camera, and so does the game when the chosen camera is destroyed.
 
 A dissolve keeps the frame it starts in: from the next frame the game is seen through the new
-camera, under that picture, which fades out over the dissolve's seconds. The old view is held
-still while it fades (the game is drawn through one camera a frame), and like the black it lies
-under the UI. A cut takes a fade or a dissolve, not both. A cut started while another plays goes on
-from what that one shows: a dissolve keeps the picture as dark as a fade had it, or with the view
-an earlier dissolve held as faded; a fade darkens over a held view, which is gone by its darkest.
+camera, under that picture, which fades out over the dissolve's seconds. A wipe keeps that frame
+the same way, but the picture does not fade: an edge crosses it from the left over the wipe's
+seconds, the new view showing where the edge has passed. The old view is held still while it fades
+or wipes (the game is drawn through one camera a frame), and like the black both lie under the UI.
+A cut takes a fade, a dissolve or a wipe, not more than one. A cut started while another plays goes
+on from what that one shows: a dissolve or a wipe keeps the picture as dark as a fade had it, or
+with the view an earlier dissolve held as faded or a wipe had taken; a fade darkens over a held
+view, as wiped as it was, which is gone by its darkest.
 
 `Camera.main` and everything above act on the camera switched to: `follow`, `orbit` and `shake`
 move it. The camera left behind stays where it was, and takes up its follow or orbit again when

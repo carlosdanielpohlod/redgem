@@ -163,12 +163,15 @@ std::vector<int> font_coverage(const std::uint8_t* data, std::size_t size) {
   return codes;
 }
 
-float font_em_share(const std::uint8_t* data, std::size_t size) {
-  constexpr float kWholeSize = 1.0f;
+FontMetrics font_metrics(const std::uint8_t* data, std::size_t size) {
+  FontMetrics metrics;
   const FontFace decoder(data, size, kCoveragePixels);
-  if (!decoder.ready) return kWholeSize;
+  if (!decoder.ready) return metrics;
   const int height = decoder.face->ascender - decoder.face->descender;  // what request_pixel_height sizes by
-  return height > 0 ? static_cast<float>(decoder.face->units_per_EM) / static_cast<float>(height) : kWholeSize;
+  if (height <= 0) return metrics;
+  metrics.em_share = static_cast<float>(decoder.face->units_per_EM) / static_cast<float>(height);
+  metrics.baseline_share = static_cast<float>(decoder.face->ascender) / static_cast<float>(height);
+  return metrics;
 }
 
 }  // namespace redgem

@@ -48,24 +48,27 @@ module Camera
 
   # Cuts to another camera. With a fade (seconds), the picture goes to black over its first half,
   # is seen through the new camera from the darkest frame, and comes back over the second half. With
-  # a dissolve (seconds) instead, the old view, held still, fades out over the new one. Either plays
-  # on while the game is paused; without one it cuts at once. A cut started while another plays
-  # darkens on from where that one is. Returns the camera.
+  # a dissolve (seconds) instead, the old view, held still, fades out over the new one; with a wipe
+  # (seconds), an edge crosses the old view from the left, the new one showing where it has passed.
+  # Any of them plays on while the game is paused; without one it cuts at once. A cut started while
+  # another plays goes on from what that one shows. Returns the camera.
   #   Camera.cut_to(tower_camera, dissolve: 1.5)
-  def self.cut_to(camera, fade: 0.0, dissolve: 0.0)
+  def self.cut_to(camera, fade: 0.0, dissolve: 0.0, wipe: 0.0)
     fade = __number(fade, "Camera.cut_to fade", 0.0)
     dissolve = __number(dissolve, "Camera.cut_to dissolve", 0.0)
-    __one_way(fade, dissolve)
+    wipe = __number(wipe, "Camera.cut_to wipe", 0.0)
+    __one_way(fade, dissolve, wipe)
     return __dissolve_to(camera, dissolve) if dissolve.positive?
+    return __wipe_to(camera, wipe) if wipe.positive?
     return self.main = camera if fade.zero?
 
     __fade_to(camera, fade)
   end
 
-  def self.__one_way(fade, dissolve)
-    return unless fade.positive? && dissolve.positive?
+  def self.__one_way(*ways)
+    return unless ways.count(&:positive?) > 1
 
-    raise ArgumentError, "Camera.cut_to takes a fade or a dissolve, not both"
+    raise ArgumentError, "Camera.cut_to takes a fade, a dissolve or a wipe, not more than one"
   end
 
   def self.__fade_to(camera, seconds)
@@ -77,18 +80,26 @@ module Camera
 
   def self.__dissolve_to(camera, seconds)
     __check(camera, "Camera.cut_to")
-    dissolve = camera.get_component(Dissolve) || camera.add_component(Dissolve)
+    # A Wipe is a Dissolve, and get_component would hand one back: a dissolve wants its own.
+    dissolve = camera.behaviours.find { |behaviour| behaviour.instance_of?(Dissolve) } || camera.add_component(Dissolve)
     @cut = dissolve.begin_dissolve(seconds, __darkness, __held)
     camera
   end
 
-  # Whether a cut with a fade (Camera.cut_to) is still playing.
+  def self.__wipe_to(camera, seconds)
+    __check(camera, "Camera.cut_to")
+    wipe = camera.get_component(Wipe) || camera.add_component(Wipe)
+    @cut = wipe.begin_wipe(seconds, __darkness, __held)
+    camera
+  end
+
+  # Whether a cut (Camera.cut_to with a fade, a dissolve or a wipe) is still playing.
   def self.cutting? = @cut&.playing? || false
 
   # How dark the cut playing has the picture, 0 to 1 (0 when none plays).
   def self.__darkness = cutting? ? @cut.darkness : 0.0
 
-  # The held picture the cut playing shows over the view (a dissolve's), if any.
+  # The held picture the cut playing shows over the view (a dissolve's or a wipe's), if any.
   def self.__held = cutting? ? @cut.held : Dissolve::NOTHING_HELD
 
   # The cut playing now, if any (the newest: an older one stops when it sees it is not).
