@@ -20,6 +20,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 - `redgem assets` (and MCP `asset_search`) finds a model (a prefab too) by the names of the
   materials, nodes and animations inside it, as it already did by the names of its meshes,
   read from its glTF (a `.gltf` file, or a `.glb` file's JSON chunk) without loading it.
+- `redgem assets` (and MCP `asset_search`) also finds a model (a prefab too) by the names of
+  the images, skins, cameras and punctual lights inside it, and a script by a constant it
+  aliases from another constant on one line (`Helper = Other`, `Helper = Ns::Other`).
 - Light through a leaf takes `KHR_materials_diffuse_transmission`'s color factor as its tint, on
   the leaf and on a far tree's impostor alike, even where a custom `translucency_map` wins over
   the extension's texture.
@@ -34,6 +37,11 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   video): the editor's agent at work and a jet over the valley, and no longer calls RedGem experimental (nor
   does CONTRIBUTING.md).
 - The ground-painting example in the levels guide uses a neutral game folder name.
+- A `Perception`'s hearing is muffled by a static body in the way, as a sound behind a wall is
+  heard quieter (`Audio.occlusion`): a noise made with `Perception.noise` behind a wall or a floor
+  is heard only 0.4 as far (`Perception::MUFFLED` of its reach) instead of through the wall at
+  full reach. Moving bodies and characters do not muffle, and a noise near enough is still heard
+  through the wall.
 
 ### Fixed
 
