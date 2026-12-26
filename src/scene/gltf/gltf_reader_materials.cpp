@@ -41,8 +41,9 @@ const cgltf_image* fallback_image(const cgltf_texture& texture) {
 // reads: one the transcoder takes, not only one whose header passes (newer Basis formats do).
 bool readable_ktx2(const std::vector<ImageData>& images, int image) {
   if (!is_index_of(image, images.size())) return false;
-  const std::vector<std::uint8_t>& encoded = images[static_cast<std::size_t>(image)].encoded;
-  return opens_ktx2(encoded.data(), encoded.size());
+  const ImageData& picture = images[static_cast<std::size_t>(image)];
+  // Kept with the picture, so its upload transcodes from this opening, not a second one.
+  return opened_ktx2(picture.ktx2_transcoder, picture.encoded.data(), picture.encoded.size()).readable();
 }
 
 // A texture shows its KTX2 picture (KHR_texture_basisu) when the engine reads it, or when it has

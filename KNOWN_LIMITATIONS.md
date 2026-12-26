@@ -327,8 +327,11 @@ the same pull request.
   one on a card that takes no compressed format still counts compressed though it goes up as
   RGBA8. A PNG, JPEG or WebP picture a game compresses automatically still counts at its decoded
   RGBA8 size in that budget: it is decoded on the CPU before it is encoded, so the budget counts
-  the memory loading it takes, not what it keeps on the card. The KTX2 transcoder is opened once per KTX2 texture as the scene is
-  read (to fall back when it refuses the data), and again when it is uploaded.
+  the memory loading it takes, not what it keeps on the card. A scene KTX2 picture's transcoder
+  is opened once, as the scene is read (to fall back when it refuses the data), and kept with the
+  picture for its upload, so its tables stay in memory until the picture's bytes are let go; a
+  KTX2 picture decoded outside a scene (a UI, particle or sky picture) is opened for that decode
+  alone.
 - Point and spot lights cast shadows only when their object sets `cast_shadow = true`, at most
   four a frame (fewer under lower quality presets) and at most two of them point lights, each in
   512-texel tiles of one atlas: a large room lit by one point light gets coarse shadow edges, and

@@ -51,6 +51,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   is heard only 0.4 as far (`Perception::MUFFLED` of its reach) instead of through the wall at
   full reach. Moving bodies and characters do not muffle, and a noise near enough is still heard
   through the wall.
+- A scene KTX2 texture's transcoder is opened once, as the scene is read, and kept with the
+  picture for its upload, instead of being opened again there (and again for every material
+  slot that shows it while reading). Nothing drawn changes.
 
 ### Fixed
 
