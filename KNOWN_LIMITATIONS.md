@@ -328,8 +328,11 @@ the same pull request.
   one on a card that takes no compressed format still counts compressed though it goes up as
   RGBA8. A PNG, JPEG or WebP picture a game compresses automatically still counts at its decoded
   RGBA8 size in that budget: it is decoded on the CPU before it is encoded, so the budget counts
-  the memory loading it takes, not what it keeps on the card. The KTX2 transcoder is opened once per KTX2 texture as the scene is
-  read (to fall back when it refuses the data), and again when it is uploaded.
+  the memory loading it takes, not what it keeps on the card. A scene KTX2 picture's transcoder
+  is opened once, as the scene is read (to fall back when it refuses the data), and kept with the
+  picture for its upload, so its tables stay in memory until the picture's bytes are let go; a
+  KTX2 picture decoded outside a scene (a UI, particle or sky picture) is opened for that decode
+  alone.
 - Point and spot lights cast shadows only when their object sets `cast_shadow = true`, at most
   four a frame (fewer under lower quality presets) and at most two of them point lights, each in
   512-texel tiles of one atlas: a large room lit by one point light gets coarse shadow edges, and
@@ -530,9 +533,10 @@ the same pull request.
   bloom is added after it, sharp. A button's border is drawn under its fill, so a translucent
   fill shows the border's color through it. A transition fades or slides the menu's content,
   never the scene behind it.
-- `Camera.cut_to` fades through black or dissolves; there is no wipe. A dissolve fades out a still
+- `Camera.cut_to` fades through black, dissolves or wipes, and a wipe goes one way only: an edge
+  crossing from the left, with no choice of direction or edge. A dissolve or a wipe leaves a still
   picture of the old view (the renderer draws one camera a frame), not the old camera moving on.
-  The black and the dissolve cover the world, never the UI.
+  The black, the dissolve and the wipe cover the world, never the UI.
 - The choice of camera (`Camera.main =`) belongs to the scene: a scene loaded anew is seen
   through its own first camera, and a cut in progress stops with the scene it played in.
 - The sound listener follows `Camera.main`'s place, its shake (`Camera.shake`) included, but its
@@ -723,13 +727,13 @@ Each line is a gap, not a promise of how it will be closed.
   marked experimental: its keys may still change. The Menu panel's preview runs in the game played
   (Play): a script's `GameMenu.theme =` or `screen.theme =` goes over the panel's keys there, and
   what a game draws itself (`on_draw_button`, `on_draw_background`) the panel cannot change.
-- The menu's controls page has two cells of keys and two of buttons on a row: a third key for one
-  action comes only from a game's script (`Input.bind`), and shows in the row's second cell, which
-  rebinding replaces whole. Keys are listed before mouse buttons, whatever cell caught them. It
-  lists every action and axis the game declared. Gamepads cannot rumble (raylib 5.5 has no
-  vibration on desktops nor on Android): `Input.rumble` is a hook that does nothing and
-  `Input.rumble?` is false. A capture catches keys, mouse buttons, the
-  wheel and gamepad buttons, not sticks, triggers or mouse movement. Keys are named for their place
+- The menu's controls page has three cells of keys and two of buttons on a row: a fourth key (or a
+  third button) for one action comes only from a game's script (`Input.bind`), and shows in the
+  row's last cell of its kind, which rebinding replaces whole. Keys are listed before mouse
+  buttons, whatever cell caught them. It lists every action and axis the game declared. Gamepads
+  cannot rumble (raylib 5.5 has no vibration on desktops nor on Android): `Input.rumble` is a hook
+  that does nothing and `Input.rumble?` is false. A capture catches keys, mouse buttons, the wheel
+  and gamepad buttons, not sticks, triggers or mouse movement. Keys are named for their place
   on a US keyboard, and the page shows them by those names whatever the layout types.
 - A text field shows an input method's composition (its pre-edit text, underlined) while a word
   is being composed, and the committed text joins the field's. On Windows the composition is read
@@ -792,7 +796,8 @@ Each line is a gap, not a promise of how it will be closed.
   built-in one, draws each letter with the first face that has it. Color emoji faces (bitmap or
   color tables) are not drawn: only outline (monochrome) emoji faces. Each face caches at most 2048
   glyphs; four named game fonts can be cached at once, with at most 32 MB per font file. The
-  faces of a chain are placed by the top of their line, not lined up on one baseline.
+  faces of a chain are lined up on the first usable face's baseline, so a face with a taller
+  ascent or a deeper descent than that one's can draw above or below the line.
   A letter no face of the chain has shows as the built-in face's question mark, and a shaped
   glyph a full face has no room for as its own face's question mark.
 

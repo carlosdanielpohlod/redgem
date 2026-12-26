@@ -37,6 +37,7 @@ class GameMenuControlsTest < RedGemTest::Case
   RUN = GameMenu::ControlsPage::Row.new(:run, nil)
   FIRST = 0
   SECOND = 1
+  THIRD = 2
 
   def setup
     Input.cancel_capture
@@ -98,8 +99,8 @@ class GameMenuControlsTest < RedGemTest::Case
   def test_keys_and_a_gamepad_pick_a_cell_and_confirming_it_waits_for_its_binding
     opened, controls = opened_page
     pressing(UI::DOWN) { opened.update(0) }
-    2.times { pressing(UI::RIGHT) { opened.update(0) } }
-    assert_equal BUTTONS, controls.column, "(past the keys' two cells)"
+    3.times { pressing(UI::RIGHT) { opened.update(0) } }
+    assert_equal BUTTONS, controls.column, "(past the keys' three cells)"
     pressing(UI::CONFIRM) { opened.update(0) }
     assert_equal [controls.page.rows.first, BUTTONS, FIRST], controls.page.waiting
   end
@@ -109,6 +110,7 @@ class GameMenuControlsTest < RedGemTest::Case
     opened.update(0)
     assert controls.cells.key?([:jump, nil, KEYS, FIRST])
     assert controls.cells.key?([:jump, nil, KEYS, SECOND])
+    assert controls.cells.key?([:jump, nil, KEYS, THIRD])
     assert controls.cells.key?([:horizontal, :negative, BUTTONS, SECOND])
   end
 

@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "core/ktx2_image.hpp"
 #include "core/math.hpp"
 #include "scene/blade_look.hpp"
 #include "scene/ground/terrain_layers.hpp"
@@ -38,6 +39,10 @@ struct ImageData {
   std::string file_extension;         // file-type hint for the image decoder
   // Its file's bytes were let go (release_picture_files): the picture lives on the card only.
   bool released = false;
+  // A KTX2 picture's transcoder, opened as the scene is read (to fall back when it refuses the
+  // data) and kept for the upload, which transcodes from the same opening; let go with the
+  // bytes. Mutable because the read and the upload both meet the picture as const.
+  mutable std::optional<OpenKtx2> ktx2_transcoder{};
   // The fallback picture of a texture that shows its KTX2 one instead, which no material shows:
   // the scene still lists it (the file names it, and the editor keeps it), but it is not decoded,
   // uploaded or counted as decoded memory. One a material comes to show (in the editor) is.

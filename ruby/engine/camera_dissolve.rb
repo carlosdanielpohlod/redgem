@@ -5,13 +5,14 @@ module Camera
   # view is held still as it fades (the renderer draws one camera a frame). It counts the game's
   # unscaled time, so it plays on while the game is paused, and it lies under the UI. A newer cut,
   # or Camera.main =, stops it at once. Started during another cut, the picture it keeps is what
-  # that cut showed: as dark, and with the view another dissolve held, as faded.
+  # that cut showed: as dark, and with the view another dissolve or wipe held, as faded or wiped.
   class Dissolve < Behaviour
     WHOLE = 1.0
 
-    # A picture a cut shows of one kept: how opaque (0 to 255), and the frame it was kept in.
-    Held = Struct.new(:alpha, :frame)
-    NOTHING_HELD = Held.new(0, 0).freeze
+    # A picture a cut shows of one kept: how opaque (0 to 255), the frame it was kept in, and how
+    # much of its width a wipe has taken from the left (0 to 1; none for a dissolve).
+    Held = Struct.new(:alpha, :frame, :wiped)
+    NOTHING_HELD = Held.new(0, 0, 0.0).freeze
 
     # How dark the picture is before it is kept (it is kept dark: none after).
     attr_reader :darkness
@@ -29,7 +30,7 @@ module Camera
     def playing? = @playing && game_object.alive? && newest?
 
     # The held picture it shows now (what a cut taking over goes on fading out).
-    def held = @held_at ? Held.new(held_alpha, @held_at) : @held_before
+    def held = @held_at ? Held.new(held_alpha, @held_at, wiped) : @held_before
 
     def update(_dt)
       return unless playing?
@@ -38,7 +39,7 @@ module Camera
 
       switch
       @elapsed += Time.unscaled_delta
-      Camera.__show_held(held_alpha, @held_at)
+      Camera.__show_held(held_alpha, @held_at, wiped)
       @playing = share < WHOLE
     end
 
@@ -66,7 +67,7 @@ module Camera
     def show_before
       alpha = (@darkness * UI::OPAQUE).round
       Camera.__darken(alpha) if alpha.positive?
-      Camera.__show_held(@held_before.alpha, @held_before.frame) if @held_before.alpha.positive?
+      Camera.__show_held(@held_before.alpha, @held_before.frame, @held_before.wiped) if @held_before.alpha.positive?
     end
 
     def switch
@@ -80,5 +81,9 @@ module Camera
     def share = (@elapsed / @seconds).clamp(0.0, WHOLE)
 
     def held_alpha = ((WHOLE - share) * UI::OPAQUE).round
+
+    # How much of the held picture's width is gone from the left: none, it fades whole (a wipe
+    # takes it away instead: Camera::Wipe).
+    def wiped = 0.0
   end
 end
