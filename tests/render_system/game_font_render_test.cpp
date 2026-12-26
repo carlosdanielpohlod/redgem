@@ -224,6 +224,33 @@ TEST_CASE("a font chain draws each letter with the first face that has it") {
   CHECK(fallback[0].glyphs[0].source.width > 0.0f);
 }
 
+TEST_CASE("the faces of a chain line up on the first usable face's baseline") {
+  // Inter's baseline sits 1984/2478 of the way down a text, JetBrains Mono's 1020/1320: at this
+  // size the mono face's glyphs move down by the difference when Inter leads the chain, and
+  // Inter's move up by it when mono leads, instead of both faces starting at the top.
+  constexpr float kTallText = 144.0f;
+  constexpr float kBaselineMove = 4.02f;
+  constexpr double kRoundedShares = 0.02;
+  RenderStage stage;
+  ChainFiles files;
+  GameFonts fonts;
+  fonts.set_directory(files.folder);
+  const auto glyph_top = [&fonts](const std::string& chain, const std::string& text) {
+    const auto pieces = fonts.layout(chain, text, kTallText, 0.0f);
+    CHECK(pieces.size() == 1);
+    CHECK(!pieces.empty() && pieces[0].glyphs.size() == 1);
+    return pieces.empty() || pieces[0].glyphs.empty() ? 0.0f : pieces[0].glyphs[0].at.y;
+  };
+  const float block_alone = glyph_top("mono", kFullBlock);
+  CHECK(glyph_top("latin:mono", kFullBlock) - block_alone == doctest::Approx(kBaselineMove).epsilon(kRoundedShares));
+  const float turned_alone = glyph_top("latin", kTurnedE);
+  CHECK(glyph_top("mono:latin", kTurnedE) - turned_alone == doctest::Approx(-kBaselineMove).epsilon(kRoundedShares));
+  // The leading face itself does not move, and a broken leading face leaves the next face's
+  // baseline as the one the chain lines up on.
+  CHECK(glyph_top("latin:mono", "A") == glyph_top("latin", "A"));
+  CHECK(glyph_top("broken:mono", kFullBlock) == block_alone);
+}
+
 TEST_CASE("letters are as far apart as the face says at the size they are drawn") {
   constexpr double kRoundedToPixels = 0.06;  // the glyphs' own sizes are whole pixels of their atlas
   RenderStage stage;

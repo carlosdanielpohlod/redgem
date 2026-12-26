@@ -104,7 +104,9 @@ float laid_out_width(const std::vector<FontPiece>& pieces) {
 
 void GameFonts::read_coverage(File& file) {
   file.coverage = font_coverage(file.bytes.data(), file.bytes.size());
-  file.em_share = font_em_share(file.bytes.data(), file.bytes.size());
+  const FontMetrics metrics = font_metrics(file.bytes.data(), file.bytes.size());
+  file.em_share = metrics.em_share;
+  file.baseline_share = metrics.baseline_share;
 }
 
 int GameFonts::raster_pixels(int pixels) {
@@ -308,7 +310,8 @@ PlacedGlyph GameFonts::with_margin(const PlacedGlyph& glyph, float margin, float
   return wider;
 }
 
-std::optional<PlacedGlyph> GameFonts::placed_glyph(const Face& face, const ShapedGlyph& glyph, float pen, float size) {
+std::optional<PlacedGlyph> GameFonts::placed_glyph(const Face& face, const ShapedGlyph& glyph, float pen, float size,
+                                                   float baseline_shift) {
   if (face.failed) return std::nullopt;
   const std::optional<int> place = atlas_place(face, glyph.glyph);
   if (!place.has_value()) return std::nullopt;
@@ -320,28 +323,30 @@ std::optional<PlacedGlyph> GameFonts::placed_glyph(const Face& face, const Shape
   PlacedGlyph placed;
   placed.source = source;
   placed.at = {pen + glyph.x_offset * em + static_cast<float>(info.offsetX) * scale,
-               -glyph.y_offset * em + static_cast<float>(info.offsetY) * scale};
+               baseline_shift - glyph.y_offset * em + static_cast<float>(info.offsetY) * scale};
   placed.size = {source.width * scale, source.height * scale};
   return with_margin(placed, static_cast<float>(face.font.glyphPadding), scale);
 }
 
-void GameFonts::place_glyphs(FontPiece& piece, const ShapedRun& shaped, Face& face, float size, float between) {
+void GameFonts::place_glyphs(FontPiece& piece, const ShapedRun& shaped, Face& face, float size, float between,
+                             float baseline_shift) {
   float pen = 0.0f;
   bool first = true;
   for (const ShapedGlyph& glyph : shaped.glyphs) {
     if (!first) pen += between;
     first = false;
-    if (const std::optional<PlacedGlyph> placed = placed_glyph(face, glyph, pen, size)) piece.glyphs.push_back(*placed);
+    if (const std::optional<PlacedGlyph> placed = placed_glyph(face, glyph, pen, size, baseline_shift))
+      piece.glyphs.push_back(*placed);
     pen += glyph.x_advance * size * face.file->em_share;
   }
   piece.width = pen;
 }
 
-FontPiece GameFonts::piece_of(const ShapedRun& shaped, Face& face, float size, float spacing) {
+FontPiece GameFonts::piece_of(const ShapedRun& shaped, Face& face, float size, float spacing, float baseline_shift) {
   FontPiece piece;
   piece.text = shaped.run->text;
   const float between = script_takes_letter_spacing(shaped.run->script) ? spacing : 0.0f;
-  place_glyphs(piece, shaped, face, size, between);
+  place_glyphs(piece, shaped, face, size, between, baseline_shift);
   if (!face.failed && !piece.glyphs.empty()) piece.texture = &face.font.texture;
   return piece;
 }
@@ -360,11 +365,28 @@ std::vector<FontPiece> GameFonts::layout(const std::string& chain, const std::st
   place_pieces(pieces, size, spacing);
   return pieces;
 }
+std::optional<float> GameFonts::chain_baseline(const std::vector<Face*>& faces) {
+  for (const Face* face : faces) {
+    if (!face->failed && face->file->baseline_share.has_value()) return face->file->baseline_share;
+  }
+  return std::nullopt;
+}
 std::vector<FontPiece> GameFonts::pieces_of(const std::vector<ShapedRun>& shaped, const std::vector<Face*>& faces,
                                             float size, float spacing) {
+  // The faces of a chain line up on one baseline, so a text in the first usable face alone sits
+  // where it always did, and a fallback face's glyphs move down (or up) by the difference
+  // between the baselines. A face whose metrics could not be read keeps its own top.
+  const std::optional<float> baseline = chain_baseline(faces);
+  const auto shift_of = [baseline, size](const Face& face) {
+    if (!baseline.has_value() || !face.file->baseline_share.has_value()) return 0.0f;
+    return (*baseline - *face.file->baseline_share) * size;
+  };
   std::vector<FontPiece> pieces;
   pieces.reserve(shaped.size());
-  for (const ShapedRun& piece : shaped) pieces.push_back(piece_of(piece, *faces[piece.run->face], size, spacing));
+  for (const ShapedRun& piece : shaped) {
+    Face& face = *faces[piece.run->face];
+    pieces.push_back(piece_of(piece, face, size, spacing, shift_of(face)));
+  }
   return pieces;
 }
 void GameFonts::set_directory(const std::filesystem::path& directory) {
