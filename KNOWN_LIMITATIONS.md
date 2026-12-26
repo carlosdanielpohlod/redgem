@@ -791,7 +791,8 @@ Each line is a gap, not a promise of how it will be closed.
   built-in one, draws each letter with the first face that has it. Color emoji faces (bitmap or
   color tables) are not drawn: only outline (monochrome) emoji faces. Each face caches at most 2048
   glyphs; four named game fonts can be cached at once, with at most 32 MB per font file. The
-  faces of a chain are placed by the top of their line, not lined up on one baseline.
+  faces of a chain are lined up on the first usable face's baseline, so a face with a taller
+  ascent or a deeper descent than that one's can draw above or below the line.
   A letter no face of the chain has shows as the built-in face's question mark, and a shaped
   glyph a full face has no room for as its own face's question mark.
 

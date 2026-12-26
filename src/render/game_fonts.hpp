@@ -58,8 +58,8 @@ class GameFonts {
   static int raster_pixels(int pixels);
   // The text laid out with a font chain (render/font_chain.hpp), `size` pixels tall: ordered by
   // direction (render/bidi_text.hpp), each piece shaped by the first face that has its letters
-  // (render/text_shaping.hpp), with `spacing` extra pixels between letters where the script
-  // allows it.
+  // (render/text_shaping.hpp) and lined up on the first usable face's baseline, with `spacing`
+  // extra pixels between letters where the script allows it.
   std::vector<FontPiece> layout(const std::string& chain, const std::string& text, float size, float spacing);
   // Whether a face has a glyph for a letter and room for it (the built-in face for an empty name).
   bool covers(const std::string& name, int codepoint, int pixels = kDefaultPixels);
@@ -68,9 +68,10 @@ class GameFonts {
 
  private:
   struct File {
-    std::vector<std::uint8_t> bytes;  // the built-in face's too, copied from where it is embedded
-    std::vector<int> coverage;        // the letters the file has, in increasing order
-    float em_share = 1.0f;            // how much of a text's size its em is (font_em_share)
+    std::vector<std::uint8_t> bytes;      // the built-in face's too, copied from where it is embedded
+    std::vector<int> coverage;            // the letters the file has, in increasing order
+    float em_share = 1.0f;                // how much of a text's size its em is (FontMetrics)
+    std::optional<float> baseline_share;  // how far down a text its baseline sits (FontMetrics)
     bool failed = false;
     // Shapes with the bytes above, which it reads where they lie: let go before them.
     std::unique_ptr<ShapingFace> shaping;
@@ -104,15 +105,23 @@ class GameFonts {
   static std::string drawable_text(const TextRun& run, const Face& face);
   std::vector<ShapedRun> shape_runs(const std::vector<TextRun>& runs, const std::vector<Face*>& faces);
   void hold_glyphs(const std::vector<ShapedRun>& shaped, const std::vector<Face*>& faces);
-  FontPiece piece_of(const ShapedRun& shaped, Face& face, float size, float spacing);
-  static void place_glyphs(FontPiece& piece, const ShapedRun& shaped, Face& face, float size, float between);
+  FontPiece piece_of(const ShapedRun& shaped, Face& face, float size, float spacing, float baseline_shift);
+  static void place_glyphs(FontPiece& piece, const ShapedRun& shaped, Face& face, float size, float between,
+                           float baseline_shift);
   std::vector<FontPiece> pieces_of(const std::vector<ShapedRun>& shaped, const std::vector<Face*>& faces, float size,
                                    float spacing);
+  // The baseline a chain lines up on, as a share of a text's size: its first usable face's.
+  static std::optional<float> chain_baseline(const std::vector<Face*>& faces);
+  // How far down a face's glyphs move, in a text `size` pixels tall, to line its baseline up
+  // with the chain's; none when either baseline could not be read.
+  static float baseline_shift(const Face& face, std::optional<float> baseline, float size);
   // Where a glyph is in its face's atlas; the face's '?' when the glyph has no room there.
   static std::optional<int> atlas_place(const Face& face, std::uint32_t glyph);
-  // A shaped glyph placed at the pen, in a text `size` pixels tall; none when it draws nothing
-  // (a space, or a face that could not be decoded).
-  static std::optional<PlacedGlyph> placed_glyph(const Face& face, const ShapedGlyph& glyph, float pen, float size);
+  // A shaped glyph placed at the pen, in a text `size` pixels tall, moved down by
+  // `baseline_shift` so its face's baseline lines up with the chain's; none when it draws
+  // nothing (a space, or a face that could not be decoded).
+  static std::optional<PlacedGlyph> placed_glyph(const Face& face, const ShapedGlyph& glyph, float pen, float size,
+                                                 float baseline_shift);
   static PlacedGlyph with_margin(const PlacedGlyph& glyph, float margin, float scale);
   static void index_atlas(Face& face);
   const Font& fallback(const std::string& name, const std::string& text, int pixels);
