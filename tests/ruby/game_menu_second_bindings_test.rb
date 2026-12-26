@@ -1,7 +1,7 @@
-# A second key or button for one action (W and Up), on the menu's controls page: each in a cell of
-# its own, a key caught for the second cell added beside the first, the first replaced with the
-# second kept in its place, clearing one cell, and a key the row already has. First as the page
-# holds it, then worked by keys and a gamepad (said by the test). (The rest of the page:
+# A second key or button for one action (W and Up), and a third key, on the menu's controls page:
+# each in a cell of its own, a key caught for the second or third cell added beside the others, the
+# first replaced with the rest kept in their places, clearing one cell, and a key the row already
+# has. First as the page holds it, then worked by keys and a gamepad (said by the test). (The rest of the page:
 # game_menu_controls_page_test.rb and game_menu_controls_test.rb.)
 class << UI
   # What the test presses this frame: [keys, gamepad buttons] pairs, as UI's constants name them.
@@ -22,6 +22,7 @@ class GameMenuSecondBindingsTest < RedGemTest::Case
   SECOND_PAD = 1
   FIRST = 0
   SECOND = 1
+  THIRD = 2
   CLEAR = GameMenu::ControlsScreen::CLEAR
   Row = GameMenu::ControlsPage::Row
   JUMP = Row.new(:jump, nil)
@@ -57,18 +58,20 @@ class GameMenuSecondBindingsTest < RedGemTest::Case
     UI.pressed_now = []
   end
 
-  def test_a_row_has_two_cells_for_keys_and_two_for_buttons
+  def test_a_row_has_three_cells_for_keys_and_two_for_buttons
     cells = GameMenu::ControlsPage::CELLS
-    assert_equal [[KEYS, FIRST], [KEYS, SECOND], [BUTTONS, FIRST], [BUTTONS, SECOND]], cells
+    assert_equal [[KEYS, FIRST], [KEYS, SECOND], [KEYS, THIRD], [BUTTONS, FIRST], [BUTTONS, SECOND]], cells
   end
 
   def test_each_of_a_rows_keys_shows_in_a_cell_of_its_own
     shown = page
     assert_equal %w[W Up], [shown.text(UP, KEYS, FIRST), shown.text(UP, KEYS, SECOND)]
     assert_equal "W, Up", shown.text(UP, KEYS)
-    assert_equal "None", shown.text(JUMP, KEYS, SECOND)
+    assert_equal %w[None None], [shown.text(JUMP, KEYS, SECOND), shown.text(UP, KEYS, THIRD)]
     Input.bind(:vertical, key: :i, side: :positive)
-    assert_equal "Up, I", shown.text(UP, KEYS, SECOND), "the last cell shows any more"
+    assert_equal "I", shown.text(UP, KEYS, THIRD)
+    Input.bind(:vertical, key: :k, side: :positive)
+    assert_equal "I, K", shown.text(UP, KEYS, THIRD), "the last cell shows any more"
   end
 
   def test_an_axis_stick_shows_in_its_first_buttons_cell_only
@@ -149,9 +152,9 @@ class GameMenuSecondBindingsTest < RedGemTest::Case
   def test_right_stops_at_the_last_cell_and_left_at_the_first
     opened, controls = opened_page
     pressing(UI::DOWN) { opened.update(0) }
-    4.times { pressing(UI::RIGHT) { opened.update(0) } }
+    5.times { pressing(UI::RIGHT) { opened.update(0) } }
     assert_equal [BUTTONS, SECOND], [controls.column, controls.slot]
-    5.times { pressing(UI::LEFT) { opened.update(0) } }
+    6.times { pressing(UI::LEFT) { opened.update(0) } }
     assert_equal [KEYS, FIRST], [controls.column, controls.slot]
   end
 
@@ -179,7 +182,7 @@ class GameMenuSecondBindingsTest < RedGemTest::Case
     opened, controls = opened_page
     controls.page.player = SECOND_PAD
     on_jump(controls)
-    2.times { pressing(UI::RIGHT) { opened.update(0) } } # their first buttons' cell
+    3.times { pressing(UI::RIGHT) { opened.update(0) } } # their first buttons' cell
     clear_on(opened, Input::FIRST_PAD)
     assert_equal ["pad:a"], Input.bindings(:jump, pad: SECOND_PAD)
     clear_on(opened, SECOND_PAD)

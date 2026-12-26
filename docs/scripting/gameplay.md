@@ -194,17 +194,17 @@ which stick moves an axis (`:left_x`, or `nil`): it is the game's, the same for 
 `GameMenu`'s settings screen has a Controls button that opens a ready-made controls page (the
 `:controls` screen). At its top, a choice of the player whose bindings it shows (1 to 4: the first
 also has the keyboard). Under it, a row for each action and one for each side of each axis, every
-one the game declared, in four cells: two for the player's keys and mouse buttons, and two for
-their gamepad buttons. The first cell of each shows the first binding and the second the next (W
-and Up both move up), the second also listing any more a game bound; an axis' stick shows in its
-first buttons' cell, though no player rebinds it. Up and down move between the rows, left and
-right between a row's cells.
+one the game declared, in five cells: three for the player's keys and mouse buttons, and two for
+their gamepad buttons. The first cell of each shows the first binding, the second the next (W
+and Up both move up) and the third a third key, the last cell of each also listing any more a
+game bound; an axis' stick shows in its first buttons' cell, though no player rebinds it. Up and
+down move between the rows, left and right between a row's cells.
 
 Enter, a gamepad's A or a click on a cell (which also moves the focus there) waits for the next
 key, mouse button or wheel turn (a keys' cell) or gamepad button (a buttons' cell): that one takes
 the place of what the cell had, and the row's other cells keep theirs, in their places; caught for
-an empty second cell, it is added beside the first. One the row already has changes nothing.
-Delete, Backspace or a gamepad's Y clears the focused cell (the note under the rows says so). Keys
+an empty second or third cell, it is added beside the others. One the row already has changes
+nothing. Delete, Backspace or a gamepad's Y clears the focused cell (the note under the rows says so). Keys
 are listed before mouse buttons, so a mouse button caught for the first cell of a row that has a
 key shows after it. A button pressed for a keys' cell (or a key for a
 buttons'), or a button of another player's gamepad, is not for it, and it waits on; any keyboard
