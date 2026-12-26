@@ -102,7 +102,7 @@ OpenKtx2 open_ktx2(const std::uint8_t* data, std::size_t size) {
   picture.data_ = data;
   picture.size_ = size;
   if (std::unique_ptr<Transcoder> transcoder = opened_transcoder(data, size))
-    picture.transcoder_ = std::make_shared<Impl>(Impl{std::move(transcoder)});
+    picture.transcoder_.reset(new Impl{std::move(transcoder)});
   return picture;
 }
 
