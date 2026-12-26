@@ -540,9 +540,11 @@ Give the chassis a **vehicle** body and mark its wheel children with `wheel = tr
 `drive` (`all`, `front` or `rear`), `engine_torque`, `suspension_travel`, `suspension_frequency`,
 `suspension_damping`, `tire_grip` (how hard its tires hold the road, times the usual car's:
 0 is ice), its gears (`gear_count`, `first_gear_ratio` and `top_gear_ratio`, the ones between
-spaced evenly) and its engine's torque curve (`low_rpm_torque`, `torque_peak_at` and
+spaced evenly), its engine's torque curve (`low_rpm_torque`, `torque_peak_at` and
 `high_rpm_torque`: the share of `engine_torque` at low revs and at the redline, and where
-between them it peaks) tune how it drives (see the custom properties in [Levels](../levels.md)).
+between them it peaks) and its engine's revs (`redline_rpm`, the revs a minute it cannot pass,
+and `shift_up_rpm` and `shift_down_rpm`, the revs it shifts at) tune how it drives (see the
+custom properties in [Levels](../levels.md)).
 
 ```ruby
 def fixed_update(_dt)

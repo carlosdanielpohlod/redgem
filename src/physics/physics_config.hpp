@@ -111,6 +111,17 @@ inline constexpr float kVehicleHighRpmTorque = 0.8f;
 inline constexpr float kMostTorqueShare = 1.0f;  // a share of `engine_torque`: the peak itself
 inline constexpr float kLeastTorquePeakAt = 0.01f;
 inline constexpr float kMostTorquePeakAt = 0.99f;
+// The engine's revs, in revs a minute (unless `redline_rpm`, `shift_up_rpm` and
+// `shift_down_rpm` say): the redline it cannot pass, and the revs it shifts up and down at, the
+// same in every gear. It idles at 1000, which no prop sets, so the least redline keeps clear of
+// that and a shift down stays above it, or it would never come.
+inline constexpr float kVehicleIdleRpm = 1000.0f;
+inline constexpr float kVehicleRedlineRpm = 6000.0f;
+inline constexpr float kVehicleShiftUpRpm = 4000.0f;
+inline constexpr float kVehicleShiftDownRpm = 2000.0f;
+inline constexpr float kLeastRedlineRpm = 1500.0f;
+inline constexpr float kLeastShiftRpm = 1100.0f;
+inline constexpr float kMostEngineRpm = 30000.0f;  // past a racing engine's redline
 // Lowers the chassis center of mass by this fraction of its half height (keeps cars upright).
 inline constexpr float kVehicleCenterOfMassDrop = 0.6f;
 inline constexpr float kVehicleWheelConvexRadiusFraction = 0.1f;

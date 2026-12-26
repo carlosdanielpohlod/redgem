@@ -1,11 +1,22 @@
-# What a Perception sees (range, cone, line of sight) and hears (radius, loudness), and what its
-# object's behaviours hear of it. The tests run in an empty scene: the objects are stand-ins, and
-# a ray hits what the test puts in its way.
+# What a Perception sees (range, cone, line of sight) and hears (radius, loudness, a wall
+# muffling), and what its object's behaviours hear of it. The tests run in an empty scene: the
+# objects are stand-ins, and a ray hits what the test puts in its way.
 module Physics
   class << self
-    attr_accessor :in_the_way
+    attr_accessor :in_the_way, :wall_between, :static_checks
+
+    def reset!
+      self.in_the_way = nil
+      self.wall_between = false
+      self.static_checks = 0
+    end
 
     def raycast(*_ray, **_filters) = in_the_way
+
+    def __static_between(_from, _to)
+      self.static_checks = static_checks.to_i + 1
+      wall_between
+    end
   end
 end
 
@@ -54,11 +65,12 @@ class PerceptionTest < RedGemTest::Case
   LOUD = 2.0
   NEAR_NOISE = 8.0        # meters: inside the default hearing
   FAR_NOISE = 15.0        # past it, for a noise of loudness 1
+  MUFFLED_NOISE = 3.0     # inside the muffled reach (Perception::MUFFLED of the default hearing)
 
   def setup
     Perception.__scene_reset
     Interaction.__scene_reset
-    Physics.in_the_way = nil
+    Physics.reset!
     @guard = SensedObject.new("Guard", Vector3.zero)
     @perception = with(@guard, Perception.new, fov: NARROW_FOV)
     @hero = SensedObject.new("Hero", Vector3.new(0, 0, -AHEAD))
@@ -141,6 +153,26 @@ class PerceptionTest < RedGemTest::Case
   def test_loudness_carries_a_noise_further
     assert Perception.noise(at: Vector3.new(FAR_NOISE, 0, 0)).empty?
     assert_equal [@guard], Perception.noise(at: Vector3.new(FAR_NOISE, 0, 0), loudness: LOUD)
+  end
+
+  def test_a_wall_muffles_a_noise_instead_of_blocking_it
+    Physics.wall_between = true
+    assert Perception.noise(at: Vector3.new(NEAR_NOISE, 0, 0), source: @hero).empty?,
+           "inside the open hearing, past the muffled reach: the wall keeps it from the guard"
+    assert_equal [@guard], Perception.noise(at: Vector3.new(MUFFLED_NOISE, 0, 0), source: @hero),
+                 "near enough, a noise is heard through the wall, muffled"
+    assert Perception.noise(at: Vector3.new(FAR_NOISE, 0, 0), loudness: LOUD).empty?,
+           "loudness scales the muffled reach too, and this is past it"
+  end
+
+  def test_no_wall_is_looked_for_outside_the_muffled_band
+    Physics.wall_between = true
+    Perception.noise(at: Vector3.new(MUFFLED_NOISE, 0, 0))
+    Perception.noise(at: Vector3.new(FAR_NOISE, 0, 0))
+    assert_equal 0, Physics.static_checks, "nearer than the muffled reach, or further than the open one"
+    Physics.wall_between = false
+    assert_equal [@guard], Perception.noise(at: Vector3.new(NEAR_NOISE, 0, 0))
+    assert_equal 1, Physics.static_checks, "between the two reaches, the wall decides"
   end
 
   def test_a_listener_does_not_hear_its_own_noise

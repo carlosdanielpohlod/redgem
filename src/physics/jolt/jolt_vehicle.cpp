@@ -72,8 +72,11 @@ std::vector<AxleLayout::Axle> driven_axles(const AxleLayout& layout, VehicleDriv
 }
 
 // The forward gears, first to top, each the same share smaller than the one before; reverse the
-// same share bigger than first as the usual car's is.
+// same share bigger than first as the usual car's is. It shifts up and down at the revs it is
+// told, the same in every gear.
 void gear_box(const VehicleTuning& tuning, JPH::WheeledVehicleControllerSettings& controller) {
+  controller.mTransmission.mShiftUpRPM = tuning.shift_up_rpm;
+  controller.mTransmission.mShiftDownRPM = tuning.shift_down_rpm;
   auto& ratios = controller.mTransmission.mGearRatios;
   ratios.clear();
   const int steps = tuning.gear_count - 1;
@@ -101,6 +104,8 @@ JPH::Ref<JPH::WheeledVehicleControllerSettings> controller_settings(const std::v
                                                                     const VehicleTuning& tuning) {
   JPH::Ref<JPH::WheeledVehicleControllerSettings> controller = new JPH::WheeledVehicleControllerSettings();
   controller->mEngine.mMaxTorque = tuning.engine_torque;
+  controller->mEngine.mMinRPM = config::kVehicleIdleRpm;
+  controller->mEngine.mMaxRPM = tuning.redline_rpm;
   torque_curve(tuning, *controller);
   gear_box(tuning, *controller);
   const std::vector<AxleLayout::Axle> driven = driven_axles(layout_axles(wheels), tuning.drive);

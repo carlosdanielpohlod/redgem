@@ -30,8 +30,11 @@ constexpr double kFastestMotor = 1.0e5;      // degrees per second
 constexpr double kStrongest = 1.0e12;        // newtons or newton meters
 constexpr double kStiffestSpring = 1000.0;   // hertz
 using config::kLeastGearRatio;
+using config::kLeastRedlineRpm;
+using config::kLeastShiftRpm;
 using config::kLeastTorquePeakAt;
 using config::kLeastVehicleTuning;
+using config::kMostEngineRpm;
 using config::kMostEngineTorque;
 using config::kMostGearCount;
 using config::kMostGearRatio;
@@ -77,6 +80,9 @@ constexpr Word kWords[] = {
     number(props::kLowRpmTorque, 0.0, kMostTorqueShare),
     number(props::kTorquePeakAt, kLeastTorquePeakAt, kMostTorquePeakAt),
     number(props::kHighRpmTorque, 0.0, kMostTorqueShare),
+    number(props::kRedlineRpm, kLeastRedlineRpm, kMostEngineRpm),
+    number(props::kShiftUpRpm, kLeastShiftRpm, kMostEngineRpm),
+    number(props::kShiftDownRpm, kLeastShiftRpm, kMostEngineRpm),
     number(props::kMass, kLightest, kHeaviest),
     number(props::kDensity, kLightest, kDensest),
     text(props::kLayer),
