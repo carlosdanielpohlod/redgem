@@ -12,11 +12,11 @@
 # the focused one), a cell with a conflict in colors.conflict.
 class GameMenu < Behaviour
   class ControlsScreen < Screen
-    ROW_WIDTH = 760
+    ROW_WIDTH = 780
     ROW_HEIGHT = 36
     ROW_GAP = 6
-    LABEL_SHARE = 0.26        # how much of a row its name takes, on the left; the cells share the rest
-    CELL_GAP = 8              # pixels between a row's name and its cells, and between the cells
+    LABEL_SHARE = 0.2         # how much of a row its name takes, on the left; the cells share the rest
+    CELL_GAP = 6              # pixels between a row's name and its cells, and between the cells
     LINE_HEIGHT = 30          # pixels the column captions take above the rows, and the note under them
     CONFLICT_MARK = " !".freeze
     WAITING_MARK = "...".freeze
