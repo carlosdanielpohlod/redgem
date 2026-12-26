@@ -86,28 +86,61 @@ bool decode_full_size_into(Transcoder& transcoder, std::uint8_t* output, std::si
 
 }  // namespace
 
-std::optional<TranscodedPicture> transcode_ktx2(const std::uint8_t* data, std::size_t size,
-                                                const GpuTextureSupport& support) {
-  const std::unique_ptr<Transcoder> transcoder = opened_transcoder(data, size);
-  if (!transcoder) return std::nullopt;
-  TranscodedPicture picture;
-  picture.has_alpha = transcoder->get_has_alpha() != 0;
-  picture.format = best_block_format(support, picture.has_alpha);
-  const auto levels = static_cast<std::uint32_t>(transcoder->get_level_index().size());
-  for (std::uint32_t level = 0; level < levels; ++level) {
-    std::optional<TranscodedLevel> transcoded = transcode_level(*transcoder, level, picture.format);
-    if (!transcoded) return std::nullopt;
-    picture.levels.push_back(std::move(*transcoded));
-  }
+struct OpenKtx2::Impl {
+  std::unique_ptr<Transcoder> transcoder;
+};
+
+OpenKtx2::OpenKtx2() = default;
+OpenKtx2::~OpenKtx2() = default;
+OpenKtx2::OpenKtx2(const OpenKtx2& other) = default;
+OpenKtx2& OpenKtx2::operator=(const OpenKtx2& other) = default;
+OpenKtx2::OpenKtx2(OpenKtx2&& other) noexcept = default;
+OpenKtx2& OpenKtx2::operator=(OpenKtx2&& other) noexcept = default;
+
+OpenKtx2 open_ktx2(const std::uint8_t* data, std::size_t size) {
+  OpenKtx2 picture;
+  picture.data_ = data;
+  picture.size_ = size;
+  if (std::unique_ptr<Transcoder> transcoder = opened_transcoder(data, size))
+    picture.transcoder_ = std::make_shared<Impl>(Impl{std::move(transcoder)});
   return picture;
 }
 
-bool opens_ktx2(const std::uint8_t* data, std::size_t size) { return opened_transcoder(data, size) != nullptr; }
+const OpenKtx2& opened_ktx2(std::optional<OpenKtx2>& slot, const std::uint8_t* data, std::size_t size) {
+  if (!slot || slot->data_ != data || slot->size_ != size) slot = open_ktx2(data, size);
+  return *slot;
+}
+
+bool opens_ktx2(const std::uint8_t* data, std::size_t size) { return open_ktx2(data, size).readable(); }
+
+std::optional<TranscodedPicture> transcode_ktx2(const OpenKtx2& picture, const GpuTextureSupport& support) {
+  if (!picture.readable()) return std::nullopt;
+  Transcoder& transcoder = *picture.transcoder_->transcoder;
+  TranscodedPicture out;
+  out.has_alpha = transcoder.get_has_alpha() != 0;
+  out.format = best_block_format(support, out.has_alpha);
+  const auto levels = static_cast<std::uint32_t>(transcoder.get_level_index().size());
+  for (std::uint32_t level = 0; level < levels; ++level) {
+    std::optional<TranscodedLevel> transcoded = transcode_level(transcoder, level, out.format);
+    if (!transcoded) return std::nullopt;
+    out.levels.push_back(std::move(*transcoded));
+  }
+  return out;
+}
+
+std::optional<TranscodedPicture> transcode_ktx2(const std::uint8_t* data, std::size_t size,
+                                                const GpuTextureSupport& support) {
+  return transcode_ktx2(open_ktx2(data, size), support);
+}
+
+bool decode_ktx2_rgba_into(const OpenKtx2& picture, std::uint8_t* output, std::size_t capacity) {
+  if (output == nullptr || !picture.readable()) return false;
+  return decode_full_size_into(*picture.transcoder_->transcoder, output, capacity);
+}
 
 bool decode_ktx2_rgba_into(const std::uint8_t* data, std::size_t size, std::uint8_t* output, std::size_t capacity) {
   if (output == nullptr) return false;
-  const std::unique_ptr<Transcoder> transcoder = opened_transcoder(data, size);
-  return transcoder && decode_full_size_into(*transcoder, output, capacity);
+  return decode_ktx2_rgba_into(open_ktx2(data, size), output, capacity);
 }
 
 std::optional<TranscodedLevel> decode_ktx2_rgba(const std::uint8_t* data, std::size_t size) {

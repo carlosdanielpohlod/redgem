@@ -58,8 +58,9 @@ Image decode_webp_picture(const EncodedImage& encoded) {
 }
 
 // A KTX2 picture's full-size level as RGBA8, transcoded straight into memory raylib owns (MemFree,
-// as UnloadImage does).
-Image decode_ktx2_picture(const std::vector<std::uint8_t>& encoded) {
+// as UnloadImage does): from the opening kept in `slot` when the scene carries one, so the
+// picture is not opened again for its upload.
+Image decode_ktx2_picture(const std::vector<std::uint8_t>& encoded, std::optional<OpenKtx2>* slot = nullptr) {
   const std::optional<Ktx2Header> header = read_ktx2_header(encoded.data(), encoded.size());
   if (!header) return {};
   const int width = static_cast<int>(header->size.width);
@@ -67,8 +68,10 @@ Image decode_ktx2_picture(const std::vector<std::uint8_t>& encoded) {
   const auto capacity = static_cast<std::size_t>(width) * height * kRgbaChannels;
   auto* data = static_cast<std::uint8_t*>(RL_MALLOC(capacity));
   if (data == nullptr) return {};
-  if (decode_ktx2_rgba_into(encoded.data(), encoded.size(), data, capacity))
-    return {data, width, height, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
+  const bool decoded = slot != nullptr
+                           ? decode_ktx2_rgba_into(opened_ktx2(*slot, encoded.data(), encoded.size()), data, capacity)
+                           : decode_ktx2_rgba_into(encoded.data(), encoded.size(), data, capacity);
+  if (decoded) return {data, width, height, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
   MemFree(data);
   return {};
 }
@@ -150,10 +153,11 @@ bool goes_up_compressed(const std::vector<std::uint8_t>& encoded) {
 }
 
 // The texture of a KTX2 picture kept compressed; an empty one (id 0) for any other picture.
-Texture2D compressed_scene_texture(const std::vector<std::uint8_t>& encoded) {
-  if (!goes_up_compressed(encoded)) return Texture2D{};
-  const std::optional<TranscodedPicture> picture =
-      transcode_ktx2(encoded.data(), encoded.size(), gpu_texture_support());
+// Transcoded from the opening the scene read kept with the picture, not a second one.
+Texture2D compressed_scene_texture(const ImageData& image) {
+  if (!goes_up_compressed(image.encoded)) return Texture2D{};
+  const std::optional<TranscodedPicture> picture = transcode_ktx2(
+      opened_ktx2(image.ktx2_transcoder, image.encoded.data(), image.encoded.size()), gpu_texture_support());
   return picture ? upload_compressed(*picture) : Texture2D{};
 }
 
@@ -190,7 +194,9 @@ MipColors mip_colors(PictureUse use) { return use == PictureUse::CutOutColor ? M
 // A scene's picture decoded on the CPU, no bigger than the game's cap, with its smaller copies
 // made in linear light when it is a color one (nothing when it cannot be read). Caller releases it.
 Image decoded_scene_picture(const ImageData& image, PictureUse use) {
-  Image decoded = decode_picture(image.encoded);
+  Image decoded = starts_as_ktx2(image.encoded.data(), image.encoded.size())
+                      ? decode_ktx2_picture(image.encoded, &image.ktx2_transcoder)
+                      : decode_picture(image.encoded);
   if (!IsImageValid(decoded)) return decoded;
   fit_picture(decoded, texture_cap().load());
   const int channels = byte_channels(decoded.format);
@@ -247,7 +253,7 @@ Image decode_picture(const std::vector<std::uint8_t>& encoded) {
 
 Texture2D load_scene_texture(const ImageData& image, PictureUse use) {
   count_frame_event(FrameEvent::TextureUpload);
-  Texture2D texture = compressed_scene_texture(image.encoded);
+  Texture2D texture = compressed_scene_texture(image);
   if (texture.id == 0) texture = decoded_scene_texture(image, use);
   return filtered(texture);
 }

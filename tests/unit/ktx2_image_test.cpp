@@ -243,6 +243,39 @@ TEST_CASE("the transcoder opens Basis data, and not a file whose header alone pa
   }
 }
 
+TEST_CASE("a KTX2 picture opened once is kept for its upload, refused ones too") {
+  const auto opaque = ktx2_bytes(kOpaqueFixture);
+  std::optional<OpenKtx2> slot;
+  const OpenKtx2& opened = opened_ktx2(slot, opaque.data(), opaque.size());
+  CHECK(opened.readable());
+  // The same bytes again: the opening already kept, not a second one.
+  CHECK(&opened_ktx2(slot, opaque.data(), opaque.size()) == &opened);
+  // Transcoding and decoding from that opening give what opening afresh gives.
+  const auto kept = transcode_ktx2(opened, GpuTextureSupport{});
+  const auto fresh = transcode_ktx2(opaque.data(), opaque.size(), GpuTextureSupport{});
+  REQUIRE(kept.has_value());
+  REQUIRE(fresh.has_value());
+  REQUIRE(kept->levels.size() == fresh->levels.size());
+  for (std::size_t level = 0; level < kept->levels.size(); ++level)
+    CHECK(kept->levels[level].bytes == fresh->levels[level].bytes);
+  std::vector<std::uint8_t> pixels(std::size_t{kOpaqueWidth} * kOpaqueHeight * kRgbaBytes);
+  CHECK(decode_ktx2_rgba_into(opened, pixels.data(), pixels.size()));
+  CHECK(pixels.front() > kBright);  // the red top-left pixel
+  // A copy of the picture, whose bytes live elsewhere, is opened on its own bytes.
+  const std::vector<std::uint8_t> copied = opaque;
+  const OpenKtx2& reopened = opened_ktx2(slot, copied.data(), copied.size());
+  CHECK(reopened.readable());
+  CHECK(transcode_ktx2(reopened, GpuTextureSupport{}).has_value());
+  // A refusal is kept too, so the same picture is not opened again to be refused again.
+  const auto other = not_basis_data(opaque);
+  std::optional<OpenKtx2> refused_slot;
+  const OpenKtx2& refused = opened_ktx2(refused_slot, other.data(), other.size());
+  CHECK_FALSE(refused.readable());
+  CHECK(&opened_ktx2(refused_slot, other.data(), other.size()) == &refused);
+  CHECK_FALSE(transcode_ktx2(refused, GpuTextureSupport{}).has_value());
+  CHECK_FALSE(decode_ktx2_rgba_into(refused, pixels.data(), pixels.size()));
+}
+
 TEST_CASE("a KTX2 picture decodes to RGBA8 pixels close to what was compressed") {
   const auto opaque = ktx2_bytes(kOpaqueFixture);
   const auto flat = decode_ktx2_rgba(opaque.data(), opaque.size());

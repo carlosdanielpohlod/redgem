@@ -34,6 +34,9 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
 
 ### Changed
 
+- A scene KTX2 texture's transcoder is opened once, as the scene is read, and kept with the
+  picture for its upload, instead of being opened again there (and again for every material
+  slot that shows it while reading). Nothing drawn changes.
 - Scripts run on mruby 4.1.1 (was 3.4.0): the Prism compiler in place of lrama, pattern
   matching (`case`/`in`) and the 4.x language fixes. What a script can reach is unchanged:
   mruby 4.1's new `Regexp`, which its stdlib gembox would have handed to scripts, is left out,
