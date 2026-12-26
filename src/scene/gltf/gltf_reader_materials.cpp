@@ -51,22 +51,29 @@ bool shows_ktx2(const std::vector<ImageData>& images, int ktx2, const cgltf_text
   return readable_ktx2(images, ktx2) || fallback_image(texture) == nullptr;
 }
 
-// Marks each fallback picture no material shows because its texture shows its KTX2 one instead
-// (ImageData::unshown_fallback), so it is not decoded, uploaded or counted as decoded memory. A
-// fallback another texture or material does show is left alone, as is one whose KTX2 picture was
-// refused: that texture shows its fallback, so a material using it shows the fallback too.
+// The fallback picture of `texture` that no material shows because the texture shows its KTX2
+// one instead, as an image number; kNoIndex when there is none. A fallback another texture or
+// material does show is not one, and neither is one whose KTX2 picture was refused: that texture
+// shows its fallback, so a material using it shows the fallback too.
+int unshown_fallback_of(const cgltf_texture& texture, const cgltf_data& data, const std::vector<ImageData>& images,
+                        const std::vector<MaterialDesc>& materials) {
+  if (!has_basisu_image(texture)) return kNoIndex;
+  const int ktx2 = static_cast<int>(texture.basisu_image - data.images);
+  if (!shows_ktx2(images, ktx2, texture)) return kNoIndex;
+  const cgltf_image* fallback = fallback_image(texture);
+  if (fallback == nullptr) return kNoIndex;
+  const int image = static_cast<int>(fallback - data.images);
+  if (image == ktx2 || !is_index_of(image, images.size())) return kNoIndex;
+  return picture_shown(materials, image) ? kNoIndex : image;
+}
+
+// Marks each such fallback (ImageData::unshown_fallback), so it is not decoded, uploaded or
+// counted as decoded memory.
 void mark_unshown_fallbacks(const cgltf_data& data, std::vector<ImageData>& images,
                             const std::vector<MaterialDesc>& materials) {
   for (cgltf_size i = 0; i < data.textures_count; ++i) {
-    const cgltf_texture& texture = data.textures[i];
-    if (!has_basisu_image(texture)) continue;
-    const int ktx2 = static_cast<int>(texture.basisu_image - data.images);
-    if (!shows_ktx2(images, ktx2, texture)) continue;
-    const cgltf_image* fallback = fallback_image(texture);
-    if (fallback == nullptr) continue;
-    const int image = static_cast<int>(fallback - data.images);
-    if (image == ktx2 || !is_index_of(image, images.size())) continue;
-    if (!picture_shown(materials, image)) images[static_cast<std::size_t>(image)].unshown_fallback = true;
+    const int image = unshown_fallback_of(data.textures[i], data, images, materials);
+    if (image != kNoIndex) images[static_cast<std::size_t>(image)].unshown_fallback = true;
   }
 }
 
