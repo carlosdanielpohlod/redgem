@@ -71,6 +71,10 @@ when a game needs no change), **Added**, **Changed**, **Fixed**. A release moves
   are drawn.
 - Decals fade into the fog with distance as the surfaces they lie on do, darkening and painted
   (`paint: true`) marks alike; a distant mark no longer stays dark against a fogged wall.
+- A damaged or made-up ETC1S KTX2 texture whose Huffman tables hold a single long code no
+  longer makes the Basis transcoder read past its decoding tree while transcoding. Nothing
+  drawn changes for a sound picture. The input the nightly fuzzer found for it stays in the
+  ktx2 fuzz corpus, replayed by every build.
 
 ## [1.0.0] - 2026-12-21
 

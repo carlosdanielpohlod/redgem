@@ -191,7 +191,9 @@ FetchContent_Declare(libwebp
 
 # --- Basis Universal (KTX2 textures, KHR_texture_basisu): only its transcoder is built ---------
 # Its encoder, tools, web demos and test pictures are deleted once the archive is unpacked: the
-# engine never builds them, and the sources the build keeps stay small.
+# engine never builds them, and the sources the build keeps stay small. Its Huffman decoding
+# tree is padded to a whole pair of slots (see that script), so a made-up ETC1S picture cannot
+# make the transcoder read past it.
 set(REDGEM_BASISU_COMMIT "21fb6e242b1e425a7557c5655bb1b475f71933ca") # v2_0_3
 set(REDGEM_BASISU_SHA256 "4109cc260a4ec07510478132174965d5d8c68fd53ad178f111222940e39f4cb9")
 set(REDGEM_BASISU_UNUSED bin contrib encoder encoder_lib example example_capi example_transcoding OpenCL python
@@ -199,7 +201,8 @@ set(REDGEM_BASISU_UNUSED bin contrib encoder encoder_lib example example_capi ex
 FetchContent_Declare(basis_universal
   URL https://codeload.github.com/BinomialLLC/basis_universal/tar.gz/${REDGEM_BASISU_COMMIT}
   URL_HASH SHA256=${REDGEM_BASISU_SHA256}
-  PATCH_COMMAND ${CMAKE_COMMAND} -E rm -rf ${REDGEM_BASISU_UNUSED})
+  PATCH_COMMAND ${CMAKE_COMMAND} -E rm -rf ${REDGEM_BASISU_UNUSED}
+    COMMAND ${CMAKE_COMMAND} -P ${CMAKE_SOURCE_DIR}/cmake/PatchBasisuHuffmanTree.cmake)
 
 # --- meshoptimizer (levels of detail: a model's meshes simplified on import) --------------------
 # Only its library is built: no demo, no tools, no glTF packer.
